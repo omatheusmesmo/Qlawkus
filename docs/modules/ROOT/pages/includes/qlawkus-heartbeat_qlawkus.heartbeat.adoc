@@ -7,27 +7,6 @@ h|[.header-title]##Configuration property##
 h|Type
 h|Default
 
-a|icon:lock[title=Fixed at build time] [[qlawkus-heartbeat_qlawkus-heartbeat-typed-decision-model]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-typed-decision-model[`+++qlawkus.heartbeat.typed-decision-model+++`]##
-ifdef::add-copy-button-to-config-props[]
-config_property_copy_button:+++qlawkus.heartbeat.typed-decision-model+++[]
-endif::add-copy-button-to-config-props[]
-
-
-[.description]
---
-Use the named LangChain4j heartbeat DecisionModel in place of the local chat classifier.
-
-
-ifdef::add-copy-button-to-env-var[]
-Environment variable: env_var_with_copy_button:+++QLAWKUS_HEARTBEAT_TYPED_DECISION_MODEL+++[]
-endif::add-copy-button-to-env-var[]
-ifndef::add-copy-button-to-env-var[]
-Environment variable: `+++QLAWKUS_HEARTBEAT_TYPED_DECISION_MODEL+++`
-endif::add-copy-button-to-env-var[]
---
-|boolean
-|`+++false+++`
-
 a| [[qlawkus-heartbeat_qlawkus-heartbeat-minimum-interval-minutes]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-minimum-interval-minutes[`+++qlawkus.heartbeat.minimum-interval-minutes+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.heartbeat.minimum-interval-minutes+++[]
@@ -57,7 +36,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Maximum number of model requests admitted each UTC day.
+Maximum number of heartbeat turns admitted each UTC day.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -70,27 +49,6 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++48+++`
 
-a| [[qlawkus-heartbeat_qlawkus-heartbeat-maximum-decision-tokens]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-maximum-decision-tokens[`+++qlawkus.heartbeat.maximum-decision-tokens+++`]##
-ifdef::add-copy-button-to-config-props[]
-config_property_copy_button:+++qlawkus.heartbeat.maximum-decision-tokens+++[]
-endif::add-copy-button-to-config-props[]
-
-
-[.description]
---
-Maximum reported input and output token total accepted for an individual decision.
-
-
-ifdef::add-copy-button-to-env-var[]
-Environment variable: env_var_with_copy_button:+++QLAWKUS_HEARTBEAT_MAXIMUM_DECISION_TOKENS+++[]
-endif::add-copy-button-to-env-var[]
-ifndef::add-copy-button-to-env-var[]
-Environment variable: `+++QLAWKUS_HEARTBEAT_MAXIMUM_DECISION_TOKENS+++`
-endif::add-copy-button-to-env-var[]
---
-|int
-|`+++1600+++`
-
 a| [[qlawkus-heartbeat_qlawkus-heartbeat-deadline-seconds]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-deadline-seconds[`+++qlawkus.heartbeat.deadline-seconds+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.heartbeat.deadline-seconds+++[]
@@ -99,7 +57,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Overall deadline for a run, in seconds, including its observation and notification.
+Overall deadline for a run, in seconds, including the agent turn and the notification. A turn that uses tools needs more than a single model call, so the default is two minutes (120 seconds).
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -110,7 +68,28 @@ Environment variable: `+++QLAWKUS_HEARTBEAT_DEADLINE_SECONDS+++`
 endif::add-copy-button-to-env-var[]
 --
 |int
-|`+++15+++`
+|`+++120+++`
+
+a| [[qlawkus-heartbeat_qlawkus-heartbeat-ack-max-chars]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-ack-max-chars[`+++qlawkus.heartbeat.ack-max-chars+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.heartbeat.ack-max-chars+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Longest reply, in characters, that is still dropped when it carries `HEARTBEAT_OK`. A longer reply with the token is sent to the owner without it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_HEARTBEAT_ACK_MAX_CHARS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_HEARTBEAT_ACK_MAX_CHARS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++300+++`
 
 a| [[qlawkus-heartbeat_qlawkus-heartbeat-enabled]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-enabled[`+++qlawkus.heartbeat.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
@@ -162,7 +141,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Initial owner instructions for a new installation.
+Initial owner checklist for a new installation, run as an agent turn on every beat.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -173,7 +152,7 @@ Environment variable: `+++QLAWKUS_HEARTBEAT_PROMPT+++`
 endif::add-copy-button-to-env-var[]
 --
 |string
-|`+++Check for missed or invalid scheduled tasks and whether curated memory is available. Notify the owner only if scheduled tasks need attention and a destination is configured. Otherwise record the observations without sending a message.+++`
+|`+++Check for missed or invalid scheduled tasks and whether curated memory is available. Tell the owner only if scheduled tasks need attention. Otherwise there is nothing to say.+++`
 
 a| [[qlawkus-heartbeat_qlawkus-heartbeat-provider]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-provider[`+++qlawkus.heartbeat.provider+++`]##
 ifdef::add-copy-button-to-config-props[]

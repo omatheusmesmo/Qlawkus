@@ -30,8 +30,8 @@ public class HeartbeatTool {
     }
 
     @ToolAccess(AccessClass.READ)
-    @Tool("Show heartbeat state, budgets and known notification providers. The heartbeat is an autonomous read-only check, "
-            + "and scheduled reminders use scheduleTask.")
+    @Tool("Show heartbeat state, budgets and known notification providers. The heartbeat is a periodic agent turn that "
+            + "runs the owner's checklist, and scheduled reminders use scheduleTask.")
     public String heartbeatStatus() {
         if (!directOwner()) {
             return "Heartbeat settings require a direct request in an authorized owner conversation.";
@@ -40,14 +40,16 @@ public class HeartbeatTool {
     }
 
     @ToolAccess(AccessClass.UPDATE)
-    @Tool("Save heartbeat settings only when the owner requests them in this conversation. The heartbeat checks for missed "
-            + "or invalid schedules and whether curated memory exists. Put that choice in the instructions, and use "
-            + "heartbeatStatus to find a provider already accepted for this owner. Do not reuse a task prompt as a heartbeat.")
+    @Tool("Save heartbeat settings only when the owner requests them in this conversation. Every beat runs the "
+            + "instructions as an agent turn with your tools, where anything that changes something waits for the owner's "
+            + "approval, and only a reply other than HEARTBEAT_OK reaches the owner. Write the instructions as a short "
+            + "checklist, and use heartbeatStatus to find a provider already accepted for this owner. "
+            + "Do not reuse a task prompt as a heartbeat.")
     public String configureHeartbeat(
             @P("Whether to enable the heartbeat.") boolean enabled,
             @P("Interval in minutes, at least the configured minimum.") int intervalMinutes,
             @P("Owner-approved heartbeat instructions, up to 1000 characters.") String prompt,
-            @P(value = "An accepted notification provider name. Omit for silent observation.", required = false) String provider) {
+            @P(value = "An accepted notification provider name. Omit to keep alerts local.", required = false) String provider) {
         if (!directOwner()) {
             return "Heartbeat settings require a direct request in an authorized owner conversation.";
         }

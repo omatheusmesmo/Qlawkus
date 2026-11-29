@@ -8,6 +8,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -45,5 +46,11 @@ class ChatCompletionEmitterTest {
   @Test
   void emptyBatchDoesNotCompleteTheTurn() {
     assertFalse(ChatCompletionEmitter.isTurnComplete(List.<ChatMessage>of()));
+  }
+
+  @Test
+  void theHeartbeatConversationIsNotMinedForFactsOrSkills() {
+    assertFalse(ChatCompletionEmitter.tracks(ConversationId.HEARTBEAT));
+    assertTrue(ChatCompletionEmitter.tracks(ConversationId.SHARED));
   }
 }

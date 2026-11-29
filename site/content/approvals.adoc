@@ -53,6 +53,8 @@ The build reads the class from the verb at the start of the method name, so a to
 
 Only the whole first word counts (`listEvents` is a read, `fileList` and `listing` are not). A method whose first word is none of these is `EXECUTE`: the most restrictive class, so a tool the build cannot place is never treated as harmless.
 
+The heartbeat is the one place a class decides on its own. Its turn runs with nobody watching, so while it runs every tool that is not a `READ` waits for your approval, whatever `qlawkus.approval.tools` says, and so does a tool whose class is unknown. See xref:scheduler.adoc#_heartbeat[Heartbeat].
+
 Where the verb is missing from the table or says something other than what the tool does (`heartbeatStatus` only reads, `sendInput` types into a shell, `uploadFile` creates, `applyPatch` can delete), put `@ToolAccess` on the method, or on the bean when every tool of it agrees. A method annotation wins over the bean annotation, and either wins over the verb:
 
 [source,java]

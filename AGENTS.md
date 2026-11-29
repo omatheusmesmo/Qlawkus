@@ -59,7 +59,7 @@ Multi-module Maven monorepo with a Quarkus extension pattern (`client/deployment
 - **`messaging/`** - Messaging extension (core + Discord/Telegram/Slack/WhatsApp adapters). Details: [agents/messaging.md](agents/messaging.md).
 - **`integration-tests/`** - Per-feature integration test modules (smoke, cognition, markdown-only, google, terminal, brag, code-review, messaging, tool-access). Each is a standalone Quarkus app (`packaging=quarkus`), except `tool-access`. `markdown-only` is the proof of the database-free distribution (boots with no datasource); `cognition` depends on `cognition-pgvector` to exercise the Postgres path. `tool-access` is plain JUnit with no Quarkus app and pins the access class of every tool, see [agents/approvals.md](agents/approvals.md). `image-no-database` is the published image as a test: pgvector, Brag and the Google tools on the classpath with no JDBC URL, which must boot on files with every database off.
 - **`testing-internal/`** - Shared test utilities (depends on `qlawkus-client`).
-- **`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs an owner-configured, bounded health check. Details: [agents/scheduler.md](agents/scheduler.md).
+- **`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs the owner's checklist as a periodic agent turn. Details: [agents/scheduler.md](agents/scheduler.md).
 
 `app/` depends on `client`, `cognition-pgvector`, all `tools/*`, and `messaging` (core + discord + telegram). Slack and WhatsApp adapters are built but not in `app/` pom.
 

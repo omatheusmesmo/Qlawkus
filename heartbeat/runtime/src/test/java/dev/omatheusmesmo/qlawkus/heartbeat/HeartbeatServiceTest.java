@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.heartbeat;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatDecision.Action;
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
@@ -19,12 +18,15 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -34,84 +36,129 @@ class HeartbeatServiceTest {
     Path directory;
 
     @Test
-    void observesEveryThirtyMinutesByDefaultAndKeepsNoticesLocalWithoutADestination() {
+    void runsTheOwnerPromptAsATurnEveryThirtyMinutesAndDropsAnAcknowledgement() {
         var fixture = new Fixture();
         var heartbeat = fixture.service();
         assertTrue(heartbeat.status().settings().enabled());
         assertEquals(HeartbeatConfig.DEFAULT_PROMPT, heartbeat.status().settings().prompt());
         fixture.clock.advance(Duration.ofMinutes(29));
         heartbeat.tick();
-        assertEquals(0, fixture.modelCalls.get());
+        assertEquals(0, fixture.turnCalls.get());
 
-        fixture.recommend(Action.NOTIFY_SCHEDULES);
-        fixture.minute(heartbeat);
-        assertEquals(Outcome.OBSERVED, heartbeat.status().lastRun().outcome());
-        assertEquals(2, heartbeat.status().lastRun().taskIssues());
-        assertEquals(0, fixture.delivery.sends.get());
-
-        heartbeat.configure(new HeartbeatSettings(true, 1, "Check schedule and memory health.", null));
-        fixture.recommend(Action.NO_OP);
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Check the logs and the traces.", null));
         fixture.minute(heartbeat);
         assertEquals(Outcome.NO_OP, heartbeat.status().lastRun().outcome());
-        assertEquals(2, fixture.modelCalls.get());
+        assertEquals(2, heartbeat.status().lastRun().taskIssues());
+        assertEquals(1, fixture.turnCalls.get());
+        String prompt = fixture.prompts.get(0);
+        assertTrue(prompt.contains("Check the logs and the traces."));
+        assertTrue(prompt.contains("HEARTBEAT_OK"));
+        assertTrue(prompt.contains("scheduled tasks: 3"));
+        assertTrue(prompt.contains("with problems: 2"));
+        assertFalse(prompt.contains("fixture-owner-chat"));
         assertEquals(0, fixture.delivery.sends.get());
         assertEquals(1.0, fixture.meters.counter(AgentMeters.HEARTBEAT_RUNS, "outcome", "no_op").count());
     }
 
     @Test
-    void bindsAndChecksTheKnownDiscordDestinationAndDeduplicatesAcrossRestart() {
+    void anAlertWithoutADestinationStaysLocal() {
         var fixture = new Fixture();
         var heartbeat = fixture.service();
-        fixture.recommend(Action.NOTIFY_SCHEDULES);
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", null));
+        fixture.reply.set(() -> "Error spike in the scheduler.");
+        fixture.minute(heartbeat);
+        assertEquals(Outcome.OBSERVED, heartbeat.status().lastRun().outcome());
+        assertNull(fixture.destinations.get(0));
+        assertEquals(0, fixture.delivery.sends.get());
+    }
+
+    @Test
+    void sendsAnAlertToTheBoundChatOnceAndRepeatsItOnlyAfterACleanRun() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
         assertThrows(IllegalArgumentException.class,
-                () -> heartbeat.configure(new HeartbeatSettings(true, 1, "Alert me to broken schedules.", "unknown")));
-        heartbeat.configure(new HeartbeatSettings(true, 1, "Alert me to broken schedules.", "discord"));
+                () -> heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", "unknown")));
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", "discord"));
+        fixture.reply.set(() -> "Error spike in the scheduler.");
         fixture.minute(heartbeat);
         assertEquals(Outcome.NOTIFIED, heartbeat.status().lastRun().outcome());
-        assertEquals(new TaskDestination("discord", "fixture-owner-chat"), fixture.delivery.target);
-        assertEquals(1, fixture.delivery.sends.get());
+        var destination = new TaskDestination("discord", "fixture-owner-chat");
+        assertEquals(destination, fixture.delivery.target);
+        assertEquals(destination, fixture.destinations.get(0));
+        assertEquals("Error spike in the scheduler.", fixture.delivery.lastNotice);
 
         var restored = fixture.service();
         restored.tick();
-        assertEquals(1, fixture.modelCalls.get());
+        assertEquals(1, fixture.turnCalls.get());
         fixture.minute(restored);
         assertEquals(Outcome.DUPLICATE, restored.status().lastRun().outcome());
         assertEquals(1, fixture.delivery.sends.get());
 
+        fixture.reply.set(() -> "HEARTBEAT_OK");
+        fixture.minute(restored);
+        assertEquals(Outcome.NO_OP, restored.status().lastRun().outcome());
+        fixture.reply.set(() -> "Error spike in the scheduler.");
+        fixture.minute(restored);
+        assertEquals(Outcome.NOTIFIED, restored.status().lastRun().outcome());
+        assertEquals(2, fixture.delivery.sends.get());
+
         fixture.chats.remember("discord", "different-fixture-chat");
-        fixture.observed.set(new HeartbeatObservations(4, 1, "changed", true));
+        fixture.reply.set(() -> "A different problem.");
         fixture.minute(restored);
         assertEquals(Outcome.DESTINATION_UNAVAILABLE, restored.status().lastRun().outcome());
-        assertEquals(1, fixture.delivery.sends.get());
+        assertEquals(2, fixture.delivery.sends.get());
     }
 
     @Test
-    void consumesDailyBudgetBeforeAModelCallAndRejectsUnbudgetedResponses() {
+    void capsAnAlertToWhatAChatAccepts() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", "discord"));
+        fixture.reply.set(() -> "x".repeat(5000));
+        fixture.minute(heartbeat);
+        assertEquals(Outcome.NOTIFIED, heartbeat.status().lastRun().outcome());
+        assertTrue(fixture.delivery.lastNotice.length() <= 1800);
+    }
+
+    @Test
+    void aFailedTurnBacksOffAndNeverRaisesTheOwnersChat() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", "discord"));
+        fixture.reply.set(() -> {
+            throw new IllegalStateException("provider down fixture");
+        });
+        fixture.minute(heartbeat);
+        assertEquals(Outcome.TURN_FAILED, heartbeat.status().lastRun().outcome());
+        assertEquals(fixture.clock.instant().plus(Duration.ofMinutes(2)), heartbeat.status().nextRun());
+        assertEquals(0, fixture.delivery.sends.get());
+    }
+
+    @Test
+    void consumesDailyBudgetBeforeATurn() {
         var fixture = new Fixture();
         fixture.dailyRuns = 1;
         var heartbeat = fixture.service();
         heartbeat.configure(new HeartbeatSettings(true, 1, "Check for scheduling issues.", "discord"));
-        fixture.answer.set(new HeartbeatDecision(Action.NOTIFY_SCHEDULES, 1601));
         fixture.minute(heartbeat);
-        assertEquals(Outcome.BUDGET_EXHAUSTED, heartbeat.status().lastRun().outcome());
-        assertEquals(0, fixture.delivery.sends.get());
+        assertEquals(Outcome.NO_OP, heartbeat.status().lastRun().outcome());
         assertEquals(0, heartbeat.status().remainingDailyRuns());
 
         fixture.minute(heartbeat);
-        assertEquals(1, fixture.modelCalls.get());
+        assertEquals(Outcome.BUDGET_EXHAUSTED, heartbeat.status().lastRun().outcome());
+        assertEquals(1, fixture.turnCalls.get());
         assertEquals(Instant.parse("2026-11-24T00:00:00Z"), heartbeat.status().nextRun());
         var recovered = fixture.service();
         assertEquals(0, recovered.status().remainingDailyRuns());
         fixture.clock.now = Instant.parse("2026-11-24T00:01:00Z");
-        fixture.recommend(Action.NO_OP);
         recovered.tick();
-        assertEquals(2, fixture.modelCalls.get());
+        assertEquals(2, fixture.turnCalls.get());
     }
 
     @Test
     void failedDeliveryBacksOffAndDoesNotReplayAnUncertainSend() {
         var fixture = new Fixture();
-        fixture.recommend(Action.NOTIFY_SCHEDULES);
+        fixture.reply.set(() -> "Error spike in the scheduler.");
         fixture.delivery.fail = true;
         var heartbeat = fixture.service();
         heartbeat.configure(new HeartbeatSettings(true, 1, "Notify me about problems.", "discord"));
@@ -120,7 +167,7 @@ class HeartbeatServiceTest {
         assertEquals(Outcome.DELIVERY_FAILED, heartbeat.status().lastRun().outcome());
         assertEquals(fixture.clock.instant().plus(Duration.ofMinutes(2)), heartbeat.status().nextRun());
         fixture.minute(heartbeat);
-        assertEquals(1, fixture.modelCalls.get());
+        assertEquals(1, fixture.turnCalls.get());
 
         fixture.delivery.fail = false;
         fixture.minute(heartbeat);
@@ -134,7 +181,7 @@ class HeartbeatServiceTest {
         fixture.executor = Thread::startVirtualThread;
         var entered = new CountDownLatch(1);
         var resume = new CountDownLatch(1);
-        fixture.beforeAnswer = () -> {
+        fixture.beforeTurn = () -> {
             entered.countDown();
             try {
                 assertTrue(resume.await(4, TimeUnit.SECONDS));
@@ -152,7 +199,7 @@ class HeartbeatServiceTest {
             fixture.clock.advance(Duration.ofMinutes(4));
             heartbeat.tick();
             assertEquals(Outcome.RUNNING, heartbeat.status().lastRun().outcome());
-            assertEquals(1, fixture.modelCalls.get());
+            assertEquals(1, fixture.turnCalls.get());
             assertEquals(1.0, fixture.meters.counter(AgentMeters.HEARTBEAT_RUNS, "outcome", "overlap_skipped").count());
         } finally {
             resume.countDown();
@@ -177,10 +224,10 @@ class HeartbeatServiceTest {
         restored.tick();
         assertEquals(Outcome.INTERRUPTED, restored.status().lastRun().outcome());
         assertEquals(Outcome.INTERRUPTED, fixture.state.load().lastRun().outcome());
-        assertEquals(0, fixture.modelCalls.get());
+        assertEquals(0, fixture.turnCalls.get());
         assertEquals(23, restored.status().remainingDailyRuns());
         fixture.minute(restored);
-        assertEquals(1, fixture.modelCalls.get());
+        assertEquals(1, fixture.turnCalls.get());
     }
 
     private final class Fixture {
@@ -190,36 +237,36 @@ class HeartbeatServiceTest {
         final SimpleMeterRegistry meters = new SimpleMeterRegistry();
         final HeartbeatStateFile state = new HeartbeatStateFile(directory.resolve("heartbeat.json"),
                 JsonMapper.builder().build());
-        final AtomicInteger modelCalls = new AtomicInteger();
-        final AtomicReference<HeartbeatDecision> answer = new AtomicReference<>(new HeartbeatDecision(Action.NO_OP, 10));
-        final AtomicReference<HeartbeatObservations> observed = new AtomicReference<>(new HeartbeatObservations(3, 2, "fixture", true));
+        final AtomicInteger turnCalls = new AtomicInteger();
+        final List<String> prompts = new ArrayList<>();
+        final List<TaskDestination> destinations = new ArrayList<>();
+        final AtomicReference<Supplier<String>> reply = new AtomicReference<>(() -> "HEARTBEAT_OK");
+        final AtomicReference<HeartbeatObservations> observed = new AtomicReference<>(new HeartbeatObservations(3, 2, true));
         int dailyRuns = 24;
         Executor executor = Runnable::run;
-        Runnable beforeAnswer = () -> {};
+        Runnable beforeTurn = () -> {};
 
         HeartbeatService service() {
-            return new HeartbeatService(new TestConfig(dailyRuns), state, chats, () -> delivery, observed::get, request -> {
-                modelCalls.incrementAndGet();
-                assertFalse(request.toString().contains("fixture-owner-chat"));
-                beforeAnswer.run();
-                return answer.get();
-            }, clock, executor, new AgentMeters(meters), ignored -> {});
+            return new HeartbeatService(new TestConfig(dailyRuns), state, chats, () -> delivery, observed::get,
+                    (prompt, destination) -> {
+                        turnCalls.incrementAndGet();
+                        prompts.add(prompt);
+                        destinations.add(destination);
+                        beforeTurn.run();
+                        return reply.get().get();
+                    }, clock, executor, new AgentMeters(meters), ignored -> {});
         }
 
         void minute(HeartbeatService service) {
             clock.advance(Duration.ofMinutes(1));
             service.tick();
         }
-
-        void recommend(Action action) {
-            answer.set(new HeartbeatDecision(action, 10));
-        }
     }
 
     private record TestConfig(int maximumDailyRuns) implements HeartbeatConfig {
         public int minimumIntervalMinutes() { return 1; }
-        public int maximumDecisionTokens() { return 1600; }
         public int deadlineSeconds() { return 15; }
+        public int ackMaxChars() { return 300; }
         public boolean enabled() { return true; }
         public int intervalMinutes() { return 30; }
         public Optional<String> prompt() { return Optional.empty(); }
@@ -238,13 +285,13 @@ class HeartbeatServiceTest {
     private static final class TestDelivery implements OwnerNoticeDelivery {
         final AtomicInteger sends = new AtomicInteger();
         TaskDestination target;
+        String lastNotice;
         boolean fail;
         public boolean isAvailable(String provider) { return provider.equals("discord"); }
         public void send(TaskDestination destination, String notice, Duration remaining) {
             target = destination;
             sends.incrementAndGet();
-            assertTrue(notice.startsWith("Heartbeat found"));
-            assertFalse(notice.contains("fixture-owner-chat"));
+            lastNotice = notice;
             if (fail) {
                 throw new IllegalStateException("sensitive error fixture");
             }

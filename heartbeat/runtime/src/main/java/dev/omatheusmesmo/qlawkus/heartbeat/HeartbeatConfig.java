@@ -14,8 +14,7 @@ import java.util.Optional;
 public interface HeartbeatConfig {
 
     String DEFAULT_PROMPT = "Check for missed or invalid scheduled tasks and whether curated memory is available. "
-            + "Notify the owner only if scheduled tasks need attention and a destination is configured. "
-            + "Otherwise record the observations without sending a message.";
+            + "Tell the owner only if scheduled tasks need attention. Otherwise there is nothing to say.";
 
     /** Minimum configurable interval in minutes. The hard minimum is one minute. */
     @WithDefault("1")
@@ -23,23 +22,29 @@ public interface HeartbeatConfig {
     @Max(HeartbeatSettings.MAX_INTERVAL_MINUTES)
     int minimumIntervalMinutes();
 
-    /** Maximum number of model requests admitted each UTC day. */
+    /** Maximum number of heartbeat turns admitted each UTC day. */
     @WithDefault("48")
     @Min(1)
     @Max(1440)
     int maximumDailyRuns();
 
-    /** Maximum reported input and output token total accepted for an individual decision. */
-    @WithDefault("1600")
+    /**
+     * Overall deadline for a run, in seconds, including the agent turn and the notification. A turn that
+     * uses tools needs more than a single model call, so the default is two minutes (120 seconds).
+     */
+    @WithDefault("120")
     @Min(1)
-    @Max(32768)
-    int maximumDecisionTokens();
-
-    /** Overall deadline for a run, in seconds, including its observation and notification. */
-    @WithDefault("15")
-    @Min(1)
-    @Max(30)
+    @Max(600)
     int deadlineSeconds();
+
+    /**
+     * Longest reply, in characters, that is still dropped when it carries {@code HEARTBEAT_OK}. A longer
+     * reply with the token is sent to the owner without it.
+     */
+    @WithDefault("300")
+    @Min(0)
+    @Max(2000)
+    int ackMaxChars();
 
     /** Enables heartbeat on a new installation. Persisted settings take precedence after bootstrap. */
     @WithDefault("true")
@@ -51,7 +56,7 @@ public interface HeartbeatConfig {
     @Max(HeartbeatSettings.MAX_INTERVAL_MINUTES)
     int intervalMinutes();
 
-    /** Initial owner instructions for a new installation. */
+    /** Initial owner checklist for a new installation, run as an agent turn on every beat. */
     @WithDefault(DEFAULT_PROMPT)
     Optional<String> prompt();
 
