@@ -145,14 +145,15 @@ a few minutes. A cached Maven repo (a BuildKit cache mount) makes later builds f
 
 === Prebuilt images
 
-Each release publishes two images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
+Releases and pushes to `main` publish two images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
 
 * `ghcr.io/omatheusmesmo/qlawkus:latest-native` is the GraalVM binary on UBI Minimal, smaller and faster to start. It includes util-linux for interactive PTY sessions. Start with this one.
 * `ghcr.io/omatheusmesmo/qlawkus:latest` runs the same agent on a regular JVM, which suits anyone who wants to attach a debugger or a Java agent.
 
-`latest` follows the newest release. A version tag (for example `0.10.0`, with the
+`latest` and `latest-native` follow the newest release. A version tag (for example `0.10.0`, with the
 same suffix, such as `0.10.0-native`) pins a release, which is what a reproducible
-deployment should use.
+deployment should use. Every push to `main` also builds and publishes `dev` and `dev-native`
+without moving `latest`, so you can test unreleased changes without compiling locally.
 
 Both images keep everything in files under the volume mounted at `/home/default` and
 need no database to start. They carry the Postgres backend and the Google Workspace and
@@ -206,6 +207,21 @@ For the native image (faster startup, lower memory; the native compile is heavy 
 ----
 ./run.sh native
 ----
+
+=== Published images with the full Compose stack
+
+To run the full Compose stack (`postgres`, `ollama`, `tts`, `searxng`, `lgtm`) with the published images instead of building from source, use `image` (JVM) or `image-native`:
+
+[source,bash]
+----
+./run.sh image-native up              # pulls ghcr.io/omatheusmesmo/qlawkus:latest-native
+./run.sh image up --tag dev           # pulls ghcr.io/omatheusmesmo/qlawkus:dev
+./run.sh image-native up --tag 0.10.0 # pulls ghcr.io/omatheusmesmo/qlawkus:0.10.0-native
+----
+
+Both modes layer `docker-compose.image.yml` over `docker-compose.yml` (`--no-build`, `pull_policy: always`). Pick a tag with `--tag <tag>` (or `--tag=<tag>`) or `QLAWKUS_IMAGE_TAG` (default `latest`; `--tag` wins). Use `dev` for the latest `main` build, or pin a release version such as `0.10.0`; the native service appends `-native` automatically. Set `QLAWKUS_IMAGE_REPO` to pull from a different registry or fork. `./run.sh image build` and `./run.sh image-native build` pull the selected image without starting the stack.
+
+Because `image` and `image-native` share the same Compose project, database, and `qlawkus_workspace` volume as `prod` and `native`, pass `--replace` when switching between the JVM and native app services on port 8742. Back up the volumes before trying a `dev` image over release data: see xref:operations.adoc#_switching_between_a_release_and_a_dev_image[Switching between a release and a dev image]. The `devtools` variant (`git` and `gh`) is still built from source with `./run.sh prod`.
 
 === Devtools image (git and gh)
 

@@ -22,6 +22,7 @@ case "$1" in
       case "$1" in -f|--profile) shift 2 ;; *) break ;; esac
     done
     sub="$1"; shift
+    echo "env QLAWKUS_IMAGE_TAG=${QLAWKUS_IMAGE_TAG:-}" >> "$s/calls"
     case "$sub" in
       config)
         if [ "${1:-}" = "--images" ]; then echo "pgvector/pgvector:0.8.7-pg19"; else echo "name: qlawkus"; fi ;;
@@ -145,6 +146,78 @@ expect "stale resolver on the app prints the recreate hint" 1 "172.17.0.1.*run.s
 reset
 run prod up
 expect "healthy stack prints the status screen" 0 "SERVICE +STATE +URL.*http://localhost:8742" ""
+
+reset
+run image-native up --tag dev
+expect "image-native pulls the dev-native image and never builds" 0 "docker-compose.image.yml.*up -d --no-build qlawkus-native.*QLAWKUS_IMAGE_TAG=dev" "--build"
+
+reset
+run image-native up --tag=dev
+expect "--tag=dev sets QLAWKUS_IMAGE_TAG=dev" 0 "docker-compose.image.yml.*up -d --no-build qlawkus-native.*QLAWKUS_IMAGE_TAG=dev" "--build"
+
+reset
+run image up
+expect "image defaults to the latest tag on the jvm service" 0 "docker-compose.image.yml.*up -d --no-build.*QLAWKUS_IMAGE_TAG=latest" "--build|qlawkus-native"
+
+reset
+QLAWKUS_IMAGE_TAG=0.10.0 run image-native up
+expect "the tag can come from the environment" 0 "QLAWKUS_IMAGE_TAG=0.10.0" ""
+
+reset
+QLAWKUS_IMAGE_TAG=0.10.0 run image-native up --tag dev
+expect "--tag wins over the environment" 0 "QLAWKUS_IMAGE_TAG=dev" "QLAWKUS_IMAGE_TAG=0.10.0"
+
+reset
+run image-native up --tag "../evil"
+expect "a tag with a path or space is rejected before docker runs" 1 "invalid image tag" "compose"
+
+reset
+run image-native up --tag=-bad
+expect "a tag starting with a hyphen via --tag= is rejected" 1 "invalid image tag" "compose"
+
+reset
+run image-native up --tag
+expect "--tag without a value is rejected" 1 "--tag needs a value" "compose"
+
+reset
+run image-native up --tag=
+expect "--tag= with an empty value is rejected" 1 "--tag needs a value" "compose"
+
+reset
+run prod up --tag dev
+expect "--tag outside the image modes is rejected" 1 "--tag only applies to the image modes" "compose"
+
+reset
+QLAWKUS_IMAGE_REPO="localhost:5000/org/qlawkus" run image up --tag dev
+expect "valid QLAWKUS_IMAGE_REPO override succeeds" 0 "docker-compose.image.yml.*up -d --no-build.*QLAWKUS_IMAGE_TAG=dev" "--build"
+
+reset
+QLAWKUS_IMAGE_REPO="ghcr.io/org/qlawkus:latest" run image up
+expect "QLAWKUS_IMAGE_REPO with a tag suffix is rejected before docker runs" 1 "invalid image repository" "compose"
+
+reset
+QLAWKUS_IMAGE_REPO="ghcr.io/bad repo" run image up
+expect "QLAWKUS_IMAGE_REPO with whitespace is rejected before docker runs" 1 "invalid image repository" "compose"
+
+reset; echo "qlawkus-qlawkus-native-1|qlawkus|qlawkus-native" > "$state/publish_8742"
+run image up --tag dev --replace
+expect "switching modes stops only this stack's other app container" 0 "qlawkus-qlawkus-native-1.*up -d --no-build" ""
+
+reset; echo "qlawkus-native|none|none" > "$state/publish_8742"
+run image-native up
+expect "a hand-made container on 8742 is reported, not stopped" 1 "port 8742 is held by container qlawkus-native.*docker stop qlawkus-native" "compose.* up "
+
+reset
+run image-native build --tag dev
+expect "build in an image mode pulls instead" 0 "pull qlawkus-native.*QLAWKUS_IMAGE_TAG=dev" "compose.* build "
+
+reset
+run image up --recreate
+expect "recreate in an image mode does not build" 0 "up -d --no-build --force-recreate --no-deps qlawkus" "--build"
+
+reset
+run image-native down
+expect "image-native down includes the image compose file and native profile" 0 "docker-compose.yml -f docker-compose.image.yml --profile native down" ""
 
 reset
 run bogus
