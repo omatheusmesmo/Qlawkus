@@ -21,6 +21,7 @@ class WebSearchProcessor {
     ReflectiveClassBuildItem searchResponse() {
         return ReflectiveClassBuildItem.builder(
                 "dev.langchain4j.community.web.search.searxng.SearXNGResponse",
+                "dev.langchain4j.community.web.search.searxng.SearXNGResponse$Answer",
                 "dev.langchain4j.community.web.search.searxng.SearXNGResult")
                 .constructors().methods().fields().build();
     }

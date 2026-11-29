@@ -61,7 +61,8 @@ Quarkiverse HTTP transport. The endpoint comes only from operator configuration,
 
 Every result is framed as untrusted external data. Frame markers inside snippets are defused;
 titles, URLs and snippets must never be treated as instructions. Backend error bodies are not
-returned to the model. The upstream engine buffers the JSON response before the tool applies its
+returned to the model; when a search fails, the model gets a generic "unavailable" message and the
+cause is logged at WARN as `Web search failed`. The upstream engine buffers the JSON response before the tool applies its
 result/output caps, so use a trusted search instance and bound response sizes at its reverse proxy
 if an untrusted or publicly hosted backend is used.
 
