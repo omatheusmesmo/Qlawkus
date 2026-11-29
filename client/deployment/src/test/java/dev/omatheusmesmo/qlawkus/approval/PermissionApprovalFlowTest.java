@@ -6,10 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionAuditEntry;
 import dev.omatheusmesmo.qlawkus.permission.PermissionAuditLog;
 import dev.omatheusmesmo.qlawkus.permission.PermissionChangeAction;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
+import dev.omatheusmesmo.qlawkus.permission.PermissionProposalTool;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
@@ -47,6 +49,9 @@ class PermissionApprovalFlowTest {
     private PermissionPolicy policy;
     private PermissionService permissions;
     private ApprovalService approvals;
+    private CapturingNotifier notifier;
+    private AgentDeliveryContext delivery;
+    private PermissionProposalTool proposalTool;
 
     @BeforeEach
     void setUp() {
@@ -54,12 +59,14 @@ class PermissionApprovalFlowTest {
         PermissionStateFile file = new PermissionStateFile(root.resolve("permissions"));
         policy = new PermissionPolicy(PermissionState.empty(), List.of(), REGISTRY, file);
         List<OwnerAction> actions = new ArrayList<>();
-        approvals = new ApprovalService(store, new Config(), name -> Optional.empty(), new SilentNotifier(), text -> text,
-                Runnable::run, new AgentDeliveryContext(), AgentMeters.disabled(), Clock.systemUTC(), actions,
-                policy);
+        notifier = new CapturingNotifier();
+        delivery = new AgentDeliveryContext();
+        approvals = new ApprovalService(store, new Config(), name -> Optional.empty(), notifier, text -> text,
+                Runnable::run, delivery, AgentMeters.disabled(), Clock.systemUTC(), actions, policy);
         permissions = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 50),
                 approvals, tool -> Optional.empty(), Clock.systemUTC());
         actions.add(new PermissionChangeAction(permissions));
+        proposalTool = new PermissionProposalTool(permissions, delivery);
         permissions.set("calendar", "delete", "deny", PermissionService.Actor.admin("admin"), ORIGIN);
     }
 
@@ -105,9 +112,65 @@ class PermissionApprovalFlowTest {
         assertEquals(ApprovalStatus.FAILED, store.find(asked.requestId()).orElseThrow().status());
     }
 
-    private static final class SilentNotifier implements ApprovalNotifier {
+    @Test
+    void naturalLanguageProposalCreatesPendingPromptAndAppliesOnlyWhenOwnerApproves() {
+        delivery.set("conv-telegram-42", "telegram", "42");
+        String result = proposalTool.proposePermissionChange("cell", "calendar", "delete", null, "allow", null);
+
+        assertTrue(result.contains("NOT been applied"), result);
+        assertEquals(PermissionLevel.DENY, policy.levelOf("deleteEvent"));
+        assertEquals(1, notifier.prompts.size());
+        ApprovalRequest created = notifier.prompts.get(0);
+        assertEquals("telegram", created.providerId());
+        assertEquals("42", created.chatId());
+        assertTrue(result.contains(created.id()), result);
+        assertTrue(created.preview().contains("calendar.delete: deny -> allow"), created.preview());
+
+        ApprovalService.Decision decision = approvals.approve(created.id(), "messaging:telegram:42");
+        assertTrue(decision.accepted());
+        assertEquals(PermissionLevel.ALLOW, policy.levelOf("deleteEvent"));
+        assertEquals(ApprovalStatus.EXECUTED, store.find(created.id()).orElseThrow().status());
+        PermissionAuditEntry entry = permissions.audit().stream()
+                .filter(item -> created.id().equals(item.requestId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("model:conv-telegram-42", entry.actor());
+        assertEquals("telegram", entry.channel());
+        assertEquals("messaging:telegram:42", entry.approvedBy());
+        assertEquals("deny", entry.before());
+        assertEquals("allow", entry.after());
+    }
+
+    @Test
+    void tighteningProposalThroughToolAlsoWaitsForOwnerApprovalAndHandlesStaleOrDenied() {
+        delivery.set("conv-discord-9", "discord", "9");
+        permissions.set("calendar", "delete", "allow", PermissionService.Actor.admin("admin"), ORIGIN);
+
+        String tightenResult = proposalTool.proposePermissionChange("cell", "calendar", "delete", null, "deny", null);
+        ApprovalRequest tightenRequest = notifier.prompts.get(0);
+        assertEquals(PermissionLevel.ALLOW, policy.levelOf("deleteEvent"));
+        assertTrue(tightenResult.contains(tightenRequest.id()), tightenResult);
+
+        approvals.deny(tightenRequest.id(), "messaging:discord:9");
+        assertEquals(PermissionLevel.ALLOW, policy.levelOf("deleteEvent"));
+        assertEquals(ApprovalStatus.DENIED, store.find(tightenRequest.id()).orElseThrow().status());
+
+        proposalTool.proposePermissionChange("cell", "calendar", "delete", null, "ask", null);
+        ApprovalRequest staleRequest = notifier.prompts.get(1);
+        permissions.set("calendar", "delete", "deny", PermissionService.Actor.admin("admin"), ORIGIN);
+        approvals.approve(staleRequest.id(), "messaging:discord:9");
+        assertEquals(PermissionLevel.DENY, policy.levelOf("deleteEvent"));
+        assertEquals(ApprovalStatus.FAILED, store.find(staleRequest.id()).orElseThrow().status());
+    }
+
+    private static final class CapturingNotifier implements ApprovalNotifier {
+        final List<ApprovalRequest> prompts = new ArrayList<>();
+
         @Override
         public void notifyOrigin(ApprovalRequest request, String text) {
+            if (request.status() == ApprovalStatus.PENDING) {
+                prompts.add(request);
+            }
         }
 
         @Override

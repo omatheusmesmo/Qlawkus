@@ -47,6 +47,7 @@ listSpecialists	READ	INFERRED
 makeDirectory	CREATE	DECLARED
 mcpAuthorizationStatus	READ	DECLARED
 modifyEmailLabels	UPDATE	DECLARED
+proposePermissionChange	READ	DECLARED
 publishSkill	CREATE	DECLARED
 queryLogs	READ	INFERRED
 queryMetrics	READ	INFERRED

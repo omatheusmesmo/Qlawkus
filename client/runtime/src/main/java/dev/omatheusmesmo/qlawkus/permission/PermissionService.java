@@ -30,14 +30,18 @@ import java.util.regex.Pattern;
 /**
  * The only writer of the permission policy. Every surface that changes it (the REST API, the
  * {@code /permissions} chat command, and the console and chat buttons later) is a thin frontend over
- * these methods, and no tool exposes any of them, so the model has no path to a change.
+ * these methods. Model-facing tools may call only the {@code propose*} methods, which always queue an
+ * owner approval request and never apply a change directly.
  *
- * <p>Changes are asymmetric. Tightening ({@code allow} to {@code ask}, {@code ask} to {@code deny},
+ * <p>Direct changes are asymmetric. Tightening ({@code allow} to {@code ask}, {@code ask} to {@code deny},
  * {@code allow} to {@code deny}) applies at once for anyone, since being stricter has no risk. Loosening
  * applies at once only for an {@link Actor} that {@linkplain Actor#mayLoosen() may}, which is the
  * authenticated admin; for a chat sender it is recorded as an owner approval request and applied
  * exactly once when the owner decides it, after re-checking that the policy still holds what the
  * request was made against.
+ *
+ * <p>Proposed changes ({@code proposeCell}, {@code proposeTool}, {@code proposePreset}, {@code proposeReset})
+ * never apply directly, even when tightening and regardless of {@link Actor#mayLoosen()}.
  */
 @ApplicationScoped
 public class PermissionService {
@@ -64,6 +68,12 @@ public class PermissionService {
         public static Actor chat(String providerId, String userId) {
             return new Actor("messaging:" + providerId + ":" + userId, providerId, false);
         }
+
+        public static Actor model(String conversationId, String channel) {
+            String id = conversationId == null || conversationId.isBlank() ? "unknown" : conversationId.strip();
+            String resolvedChannel = channel == null || channel.isBlank() ? "agent" : channel.strip();
+            return new Actor("model:" + id, resolvedChannel, false);
+        }
     }
 
     public enum Status {
@@ -88,6 +98,15 @@ public class PermissionService {
 
     private record Change(String kind, String target, UnaryOperator<PermissionState> apply, String before,
             String after, String preview, ObjectNode arguments) {
+    }
+
+    private sealed interface Preparation permits Prepared, Rejected {
+    }
+
+    private record Prepared(Change change, boolean unchanged) implements Preparation {
+    }
+
+    private record Rejected(Outcome outcome) implements Preparation {
     }
 
     private final PermissionPolicy policy;
@@ -120,19 +139,61 @@ public class PermissionService {
      */
     public synchronized Outcome set(String group, String operation, String level, Actor actor,
             AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareCell(group, operation, level), actor, origin, false);
+    }
+
+    /** Proposes setting one cell or operation default; never applies directly. */
+    public synchronized Outcome proposeCell(String group, String operation, String level, Actor actor,
+            AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareCell(group, operation, level), actor, origin, true);
+    }
+
+    /** Sets the exception for one tool. */
+    public synchronized Outcome setTool(String tool, String level, Actor actor, AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareTool(tool, level), actor, origin, false);
+    }
+
+    /** Proposes setting the exception for one tool; never applies directly. */
+    public synchronized Outcome proposeTool(String tool, String level, Actor actor,
+            AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareTool(tool, level), actor, origin, true);
+    }
+
+    /** Replaces the runtime policy with a preset's operation defaults. */
+    public synchronized Outcome applyPreset(String name, Actor actor, AgentDeliveryContext.Snapshot origin) {
+        return handle(preparePreset(name), actor, origin, false);
+    }
+
+    /** Proposes replacing the runtime policy with a preset's operation defaults; never applies directly. */
+    public synchronized Outcome proposePreset(String name, Actor actor, AgentDeliveryContext.Snapshot origin) {
+        return handle(preparePreset(name), actor, origin, true);
+    }
+
+    /** Drops every runtime change, back to the configuration and the extension suggestions. */
+    public synchronized Outcome reset(Actor actor, AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareReset(), actor, origin, false);
+    }
+
+    /** Proposes dropping every runtime change; never applies directly. */
+    public synchronized Outcome proposeReset(Actor actor, AgentDeliveryContext.Snapshot origin) {
+        return handle(prepareReset(), actor, origin, true);
+    }
+
+    private Preparation prepareCell(String group, String operation, String level) {
         Optional<AccessClass> parsedOperation = PermissionConfigReader.parseOperation(operation);
         Optional<PermissionLevel> parsedLevel = PermissionLevel.parse(level);
         if (parsedOperation.isEmpty()) {
-            return rejected("'" + operation + "' is not an operation; use read, create, update, delete, send or execute");
+            return new Rejected(rejected("'" + operation
+                    + "' is not an operation; use read, create, update, delete, send or execute"));
         }
         if (parsedLevel.isEmpty()) {
-            return rejected("'" + level + "' is not a level; use allow, ask or deny");
+            return new Rejected(rejected("'" + level + "' is not a level; use allow, ask or deny"));
         }
         String normalizedGroup = group == null ? "" : group.strip().toLowerCase(Locale.ROOT);
         boolean defaultRow = DEFAULT_GROUP.equals(normalizedGroup);
         if (!defaultRow && !policy.matrix().groups().contains(normalizedGroup)) {
-            return rejected("'" + group + "' is not a known group; known groups: "
-                    + String.join(", ", policy.matrix().groups()) + ", or '" + DEFAULT_GROUP + "'");
+            return new Rejected(rejected("'" + group + "' is not a known group; known groups: "
+                    + String.join(", ", policy.matrix().groups()) + ", or '" + DEFAULT_GROUP + "'"));
         }
         AccessClass accessClass = parsedOperation.get();
         PermissionLevel wanted = parsedLevel.get();
@@ -151,17 +212,16 @@ public class PermissionService {
                         : state.withCell(normalizedGroup, accessClass, wanted),
                 current.label(), wanted.label(),
                 "Permission change: " + target + ": " + current.label() + " -> " + wanted.label(), arguments);
-        return submit(change, actor, origin, current == wanted);
+        return new Prepared(change, current == wanted);
     }
 
-    /** Sets the exception for one tool. */
-    public synchronized Outcome setTool(String tool, String level, Actor actor, AgentDeliveryContext.Snapshot origin) {
+    private Preparation prepareTool(String tool, String level) {
         Optional<PermissionLevel> parsedLevel = PermissionLevel.parse(level);
         if (tool == null || !TOOL_NAME.matcher(tool).matches()) {
-            return rejected("'" + tool + "' is not a tool name");
+            return new Rejected(rejected("'" + tool + "' is not a tool name"));
         }
         if (parsedLevel.isEmpty()) {
-            return rejected("'" + level + "' is not a level; use allow, ask or deny");
+            return new Rejected(rejected("'" + level + "' is not a level; use allow, ask or deny"));
         }
         PermissionLevel wanted = parsedLevel.get();
         PermissionLevel current = policy.levelOf(tool);
@@ -173,14 +233,14 @@ public class PermissionService {
         Change change = new Change("tool", "tool:" + tool, state -> state.withTool(tool, wanted), current.label(),
                 wanted.label(), "Permission change: tool " + tool + ": " + current.label() + " -> " + wanted.label(),
                 arguments);
-        return submit(change, actor, origin, current == wanted);
+        return new Prepared(change, current == wanted);
     }
 
-    /** Replaces the runtime policy with a preset's operation defaults. */
-    public synchronized Outcome applyPreset(String name, Actor actor, AgentDeliveryContext.Snapshot origin) {
+    private Preparation preparePreset(String name) {
         Optional<Map<AccessClass, PermissionLevel>> levels = PermissionPresets.find(name);
         if (levels.isEmpty()) {
-            return rejected("'" + name + "' is not a preset; use " + String.join(", ", PermissionPresets.names()));
+            return new Rejected(rejected("'" + name + "' is not a preset; use "
+                    + String.join(", ", PermissionPresets.names())));
         }
         String presetName = name.strip().toLowerCase(Locale.ROOT);
         PermissionState before = policy.runtime();
@@ -190,18 +250,25 @@ public class PermissionService {
         arguments.put("revision", before.revision());
         Change change = new Change("preset", "preset", state -> state.withPreset(presetName, levels.get()),
                 describe(before), presetName, "Permission change: apply the " + presetName + " preset", arguments);
-        return submit(change, actor, origin, false);
+        return new Prepared(change, false);
     }
 
-    /** Drops every runtime change, back to the configuration and the extension suggestions. */
-    public synchronized Outcome reset(Actor actor, AgentDeliveryContext.Snapshot origin) {
+    private Preparation prepareReset() {
         PermissionState before = policy.runtime();
         ObjectNode arguments = JSON.createObjectNode();
         arguments.put("kind", "reset");
         arguments.put("revision", before.revision());
         Change change = new Change("reset", "reset", PermissionState::cleared, describe(before), "defaults",
                 "Permission change: reset every runtime change", arguments);
-        return submit(change, actor, origin, before.isEmpty());
+        return new Prepared(change, before.isEmpty());
+    }
+
+    private Outcome handle(Preparation preparation, Actor actor, AgentDeliveryContext.Snapshot origin,
+            boolean proposalOnly) {
+        return switch (preparation) {
+            case Rejected rejected -> rejected.outcome();
+            case Prepared prepared -> submit(prepared.change(), actor, origin, prepared.unchanged(), proposalOnly);
+        };
     }
 
     /**
@@ -279,13 +346,15 @@ public class PermissionService {
         return audit.list();
     }
 
-    private Outcome submit(Change change, Actor actor, AgentDeliveryContext.Snapshot origin, boolean unchanged) {
+    private Outcome submit(Change change, Actor actor, AgentDeliveryContext.Snapshot origin, boolean unchanged,
+            boolean proposalOnly) {
         if (unchanged) {
             return new Outcome(Status.UNCHANGED, "Nothing to change: " + change.target() + " is already "
                     + change.after() + ".", null);
         }
         PermissionState candidate = change.apply().apply(policy.runtime());
-        if (actor.mayLoosen() || !loosens(policy.matrix(), policy.matrixFor(candidate))) {
+        boolean loosens = loosens(policy.matrix(), policy.matrixFor(candidate));
+        if (!proposalOnly && (actor.mayLoosen() || !loosens)) {
             apply(change, actor, null, null);
             return new Outcome(Status.APPLIED, change.target() + ": " + change.before() + " -> " + change.after()
                     + ".", null);
@@ -296,8 +365,11 @@ public class PermissionService {
         try {
             Optional<String> id = approvals.requestOwnerAction(PermissionChangeAction.NAME,
                     JSON.writeValueAsString(arguments), change.preview(), origin);
-            return id.map(requestId -> new Outcome(Status.PENDING, change.preview().replaceFirst("^Permission change: ",
-                            "") + " loosens the policy, so it needs the owner's approval", requestId))
+            String summary = change.preview().replaceFirst("^Permission change: ", "");
+            String reason = loosens
+                    ? summary + " loosens the policy, so it needs the owner's approval"
+                    : summary + " needs the owner's approval";
+            return id.map(requestId -> new Outcome(Status.PENDING, reason, requestId))
                     .orElseGet(() -> rejected("too many requests are already waiting for the owner"));
         } catch (JsonProcessingException e) {
             return rejected("the change could not be recorded");
