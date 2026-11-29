@@ -1,16 +1,21 @@
 name: Publish images
 
-run-name: Publish images ${{ inputs.version }}
+run-name: Publish images ${{ github.event_name == 'push' && 'dev' || inputs.version }}
 
 # Builds the JVM and native container images in-container (the Dockerfiles compile the reactor
 # themselves, so no host Maven step is needed) and pushes them to GHCR. Both are the image
 # composition: they run on files with no database and switch to Postgres when a datasource is
 # configured, and carry the Google Workspace and Brag tools, whose databases stay off until their URL
-# is given. The devtools variant (git and gh) is built from source (QLAWKUS_IMAGE_VARIANT=devtools). Called by
-# release-perform.yml with the release tag; dispatch it by hand on a branch to rehearse the build
-# (push defaults to false, so nothing leaves the runner).
+# is given. The devtools variant (git and gh) is built from source (QLAWKUS_IMAGE_VARIANT=devtools).
+# Runs on every push to main (publishing dev and dev-native without tagging latest; back-to-back
+# pushes cancel superseded runs), is called by release-perform.yml with the release tag, and can be
+# dispatched by hand on a branch to rehearse the build (push defaults to false, so nothing leaves
+# the runner).
 
 on:
+  push:
+    branches:
+      - main
   workflow_call:
     inputs:
       version:
@@ -45,6 +50,10 @@ on:
         type: boolean
         default: false
 
+concurrency:
+  group: publish-images-${{ github.event_name == 'push' && 'dev' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 permissions:
   contents: read
   packages: write
@@ -60,30 +69,42 @@ jobs:
     outputs:
       owner: ${{ steps.resolve.outputs.owner }}
       version: ${{ steps.resolve.outputs.version }}
+      push: ${{ steps.resolve.outputs.push }}
       release: ${{ steps.resolve.outputs.release }}
     env:
+      EVENT_NAME: ${{ github.event_name }}
       INPUT_VERSION: ${{ inputs.version }}
       INPUT_PUSH: ${{ inputs.push }}
     steps:
       - id: resolve
-        name: Resolve owner, version and release flag
+        name: Resolve owner, version, push and release flag
         run: |
-          VERSION="${INPUT_VERSION#v}"
+          if [[ "${EVENT_NAME}" == "push" ]]; then
+            VERSION="dev"
+            PUSH="true"
+          else
+            VERSION="${INPUT_VERSION#v}"
+            PUSH="false"
+            if [[ "${INPUT_PUSH}" == "true" ]]; then
+              PUSH="true"
+            fi
+          fi
           if [[ ! "${VERSION}" =~ ^[A-Za-z0-9._-]+$ ]]; then
             echo "Invalid image version: ${VERSION}" >&2
             exit 1
           fi
           RELEASE=false
-          if [[ "${INPUT_PUSH}" == "true" && "${VERSION}" != *-SNAPSHOT && "${VERSION}" != "dev" ]]; then
+          if [[ "${PUSH}" == "true" && "${VERSION}" != *-SNAPSHOT && "${VERSION}" != "dev" ]]; then
             RELEASE=true
           fi
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
           {
             echo "owner=${OWNER}"
             echo "version=${VERSION}"
+            echo "push=${PUSH}"
             echo "release=${RELEASE}"
           } >> "${GITHUB_OUTPUT}"
-          echo "Images: ghcr.io/${OWNER}/qlawkus:${VERSION} (latest tags: ${RELEASE})"
+          echo "Images: ghcr.io/${OWNER}/qlawkus:${VERSION} (push: ${PUSH}, latest tags: ${RELEASE})"
 
   images:
     name: Image ${{ matrix.name }}
@@ -134,7 +155,7 @@ jobs:
             org.opencontainers.image.revision=${{ steps.source.outputs.revision }}
 
       - name: Log in to GHCR
-        if: inputs.push
+        if: needs.prepare.outputs.push == 'true'
         uses: docker/login-action@v4
         with:
           registry: ghcr.io
@@ -150,7 +171,7 @@ jobs:
           context: .
           file: ${{ matrix.dockerfile }}
           build-args: ${{ matrix.build-args }}
-          push: ${{ inputs.push }}
+          push: ${{ needs.prepare.outputs.push == 'true' }}
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

@@ -23,11 +23,13 @@ Modes:
   local    Ollama for both primary and fallback models, no external LLM key.  -> docker-compose.local.yml
   prod     NVIDIA primary + Ollama fallback + TTS (set LLM_API_KEY in .env).   -> docker-compose.yml
   native   prod stack, app compiled to a GraalVM native binary (heavy build).  -> docker-compose.yml (profile native)
+  image         prod stack with the published JVM image instead of a local build.   -> docker-compose.yml + docker-compose.image.yml
+  image-native  the same with the published native image.                           -> docker-compose.yml + docker-compose.image.yml (profile native)
 
 Actions (default: up):
   up       Check the host first, then build (if needed), start the stack in the
            background and wait for the agent's /q/health/ready.
-  build    Build images only, do not start.
+  build    Build images only, do not start (pulls in image modes).
   down     Stop and remove the stack containers (volumes are kept).
   logs     Follow the app logs.
   restart  Rebuild and recreate just the app container (same as: up --recreate).
@@ -40,11 +42,25 @@ Options:
   --recreate  Force-recreate only the app container. Use it when a container was left
               with a stale resolver after a failed start and cannot resolve its peers.
   --no-wait   Do not wait for the agent to become ready.
+  --tag TAG   Image tag for the image modes (default latest, or QLAWKUS_IMAGE_TAG): latest is the
+              last release, dev is the latest main build, 0.10.0 is a specific release. The
+              native image is the same tag with -native.
 
 migrate-postgres:
   Moves the data of the PostgreSQL 17 volume (qlawkus_pgdata) into the PostgreSQL 19
   volume (qlawkus_postgres) by dump and restore, with row counts compared. The stack
   must be stopped; the old volume is never modified or removed. See scripts/migrate-postgres.sh.
+
+The image modes pull the published image and never build. Every mode runs the same compose
+project with the same named volumes (the workspace and the database), so switching between a
+release and a dev image is a restart of the app container on the other tag:
+
+    ./run.sh image-native up --replace              # the last release
+    ./run.sh image-native up --replace --tag dev    # the latest main build
+
+Only one app container runs at a time (they share port 8742 and the instance lock). A dev image
+may migrate the database and the state files forward, and an older release may not read them back,
+so copy the volumes first (see site/content/operations.adoc, "Switching between a release and a dev image").
 
 Before it builds, up refuses to start when host port 8742, 5432 or 3000 is held by
 something this stack would not reuse, and when the old PostgreSQL volume holds data but
@@ -54,6 +70,8 @@ Environment:
   QLAWKUS_IMAGE_VARIANT  base (default) or devtools: the JVM image plus git and gh,
                          which the code-review tools shell out to. local/prod only.
   QLAWKUS_READY_TIMEOUT  Seconds to wait for readiness after up (default 300).
+  QLAWKUS_IMAGE_TAG      Image tag of the image modes (default latest); --tag wins.
+  QLAWKUS_IMAGE_REPO     Image repository of the image modes (default ghcr.io/omatheusmesmo/qlawkus).
 
 Examples:
   ./run.sh prod            # check, build and start the production stack
@@ -62,6 +80,8 @@ Examples:
   ./run.sh native build
   ./run.sh prod logs
   ./run.sh prod up --recreate
+  ./run.sh image-native up --replace --tag dev   # the latest main build, same volumes
+  ./run.sh image-native up --replace             # back to the last release
   ./run.sh migrate-postgres
   QLAWKUS_IMAGE_VARIANT=devtools ./run.sh prod   # JVM image with git and gh
 EOF
@@ -73,15 +93,24 @@ positional=()
 replace=0
 recreate=0
 wait_ready=1
-for arg in "$@"; do
-  case "$arg" in
+tag_option=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
     -h|--help) usage; exit 0 ;;
     --replace) replace=1 ;;
     --recreate) recreate=1 ;;
     --no-wait) wait_ready=0 ;;
-    -*) echo "Unknown option: $arg" >&2; echo; usage; exit 1 ;;
-    *) positional+=("$arg") ;;
+    --tag)
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != -* ]] || die "--tag needs a value, for example --tag dev"
+      tag_option="$2"
+      shift ;;
+    --tag=*)
+      tag_option="${1#--tag=}"
+      [ -n "$tag_option" ] || die "--tag needs a value, for example --tag dev" ;;
+    -*) echo "Unknown option: $1" >&2; echo; usage; exit 1 ;;
+    *) positional+=("$1") ;;
   esac
+  shift
 done
 
 mode="${positional[0]:-}"
@@ -93,6 +122,8 @@ set_mode() {
     local)  files=(-f docker-compose.local.yml); app_svc="qlawkus";        other_svc="qlawkus-native"; profile=() ;;
     prod)   files=(-f docker-compose.yml);       app_svc="qlawkus";        other_svc="qlawkus-native"; profile=() ;;
     native) files=(-f docker-compose.yml);       app_svc="qlawkus-native"; other_svc="qlawkus";        profile=(--profile native) ;;
+    image)        files=(-f docker-compose.yml -f docker-compose.image.yml); app_svc="qlawkus";        other_svc="qlawkus-native"; profile=() ;;
+    image-native) files=(-f docker-compose.yml -f docker-compose.image.yml); app_svc="qlawkus-native"; other_svc="qlawkus";        profile=(--profile native) ;;
     *) return 1 ;;
   esac
 }
@@ -320,6 +351,25 @@ if [ "$mode" = native ] && [ "${QLAWKUS_IMAGE_VARIANT:-base}" != base ]; then
   exit 1
 fi
 
+image_mode=0
+case "$mode" in image|image-native) image_mode=1 ;; esac
+
+if [ "$image_mode" = 1 ]; then
+  QLAWKUS_IMAGE_TAG="${tag_option:-${QLAWKUS_IMAGE_TAG:-latest}}"
+  [[ "$QLAWKUS_IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] \
+    || die "invalid image tag '$QLAWKUS_IMAGE_TAG': use letters, digits, '.', '_' and '-' only"
+  if [ -n "${QLAWKUS_IMAGE_REPO:-}" ]; then
+    [[ "$QLAWKUS_IMAGE_REPO" != *..* ]] \
+      && [[ "$QLAWKUS_IMAGE_REPO" =~ ^([A-Za-z0-9._-]+(:[0-9]+)?/)?[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] \
+      || die "invalid image repository '$QLAWKUS_IMAGE_REPO'"
+  fi
+  export QLAWKUS_IMAGE_TAG
+  build_flag="--no-build"
+else
+  [ -z "$tag_option" ] || die "--tag only applies to the image modes (image, image-native)"
+  build_flag="--build"
+fi
+
 # In native mode the profile-less jvm 'qlawkus' service must NOT start (it shares
 # port 8742), so the services are listed explicitly. local/prod use the default set.
 native_services=(qlawkus-native postgres ollama ollama-init tts tts-init lgtm)
@@ -329,7 +379,7 @@ export COMPOSE_DOCKER_CLI_BUILD=1
 
 recreate_app() {
   preflight_ports "$APP_PORT:$app_svc"
-  dc up -d --build --force-recreate --no-deps "$app_svc" || start_failed $?
+  dc up -d "$build_flag" --force-recreate --no-deps "$app_svc" || start_failed $?
   after_start
 }
 
@@ -340,15 +390,16 @@ case "$action" in
     else
       check_postgres_volume
       preflight_ports "$APP_PORT:$app_svc" "$PG_PORT:postgres" "$GRAFANA_PORT:lgtm"
-      if [ "$mode" = native ]; then
-        dc up -d --build "${native_services[@]}" || start_failed $?
+      if [ "$app_svc" = qlawkus-native ]; then
+        dc up -d "$build_flag" "${native_services[@]}" || start_failed $?
       else
-        dc up -d --build || start_failed $?
+        dc up -d "$build_flag" || start_failed $?
       fi
       after_start
     fi
     ;;
-  build)   dc build "$app_svc" ;;
+  build)
+    if [ "$image_mode" = 1 ]; then dc pull "$app_svc"; else dc build "$app_svc"; fi ;;
   down)    dc down ;;
   logs)    dc logs -f "$app_svc" ;;
   restart) recreate_app ;;

@@ -130,6 +130,34 @@ Running scheduled jobs are abandoned, not awaited. A nightly consolidation makes
 
 The reference stack sets `quarkus.shutdown.delay=3s` (so load balancers can stop sending traffic before it stops serving) and `quarkus.shutdown.timeout=20s` for every listener together, and the reference Deployment sets `terminationGracePeriodSeconds: 30`. Raise one without the other and a clean drain turns into a kill. The timeout also caps in-flight HTTP: an `/api/chat` stream can run for minutes, so a long turn is cut rather than holding the rollout. Working memory is append-only, so a cut turn loses a reply, not state.
 
+[#_switching_between_a_release_and_a_dev_image]
+== Switching between a release and a dev image
+
+`./run.sh image` and `./run.sh image-native` layer `docker-compose.image.yml` over `docker-compose.yml`, so they run in the same `qlawkus` Compose project and reuse the same PostgreSQL databases (`qlawkus_postgres` volume) and the `qlawkus_workspace` volume as `./run.sh prod` and `./run.sh native`. Only one app container can run at a time because both services share host port 8742 and the single-instance lock under `/home/default/.qlawkus/.instance.lock`. Switching tags or switching between JVM and native replaces only that app container:
+
+[source,bash]
+----
+./run.sh image-native up --replace --tag dev   # try the latest main build
+./run.sh image-native up --replace             # switch back to latest release
+----
+
+WARNING: State moves forward, not backward. A `dev` image (or a newer release) may apply new Flyway migrations to PostgreSQL and write newer file formats or configuration schemas into `qlawkus_workspace`. An older release image booted against that upgraded database or workspace can fail Flyway schema validation (`qlawkus-migrations`) or fail to parse the newer state files.
+
+Back up both the workspace volume and PostgreSQL before switching to a `dev` image over live release state. Stop the agent container first so files are idle, while leaving `postgres` running for `pg_dump`:
+
+[source,bash]
+----
+docker compose stop qlawkus qlawkus-native
+mkdir -p backup
+docker run --rm -v qlawkus_workspace:/data:ro -v "$PWD/backup":/out alpine \
+  tar czf /out/workspace.tgz -C /data .
+for db in qlawkus qlawkus_google_auth qlawkus_brag; do
+  docker compose exec -T postgres pg_dump -U qlawkus -Fc "$db" > "backup/$db.dump"
+done
+----
+
+If you later return to an older release that cannot read the upgraded schema or state, restore `workspace.tgz` and the database dumps before starting that release (see xref:storage.adoc#_back_up_and_restore_state[Back up and restore state]), and keep `QLAWKUS_SECRETS_KEYSTORE_PASSWORD` safe so `secrets.p12` remains readable.
+
 == PostgreSQL debug history
 
 The reference app keeps an execution history in the existing Postgres database. Distributions that include `cognition.pgvector` can enable it with `qlawkus.debug-history.enabled=true`. Read it using the same credentials as the other admin endpoints. On a `markdown` boot there is no Postgres side, so the endpoint answers `409` instead of rows.
