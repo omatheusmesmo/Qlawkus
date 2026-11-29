@@ -1,20 +1,32 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -39,9 +51,21 @@ class PermissionEnforcementTest {
     @Inject
     ToolAccessRegistry registry;
 
+    @Inject
+    PermissionPolicy policy;
+
+    @Inject
+    ApprovalService approvals;
+
+    @Inject
+    AgentConfig agentConfig;
+
     @AfterEach
     void reset() {
         permissions.reset(ADMIN, ORIGIN);
+        approvals.list().stream()
+                .filter(request -> request.status() == ApprovalStatus.PENDING)
+                .forEach(request -> approvals.deny(request.id(), "test-cleanup"));
     }
 
     private Set<String> catalog() {
@@ -90,10 +114,20 @@ class PermissionEnforcementTest {
     }
 
     @Test
-    void theModelHasNoToolThatReachesThePermissionPolicy() {
-        assertTrue(catalog().stream().noneMatch(name -> name.toLowerCase().contains("permission")), catalog().toString());
-        assertTrue(registry.entries().stream().map(ToolAccessEntry::origin)
-                .noneMatch(origin -> origin.contains(".permission.")));
+    void theModelHasNoToolThatReachesThePermissionPolicy() throws Exception {
+        Set<String> permissionTools = catalog().stream()
+                .filter(name -> name.toLowerCase().contains("permission"))
+                .collect(Collectors.toSet());
+        assertEquals(Set.of("proposePermissionChange"), permissionTools);
+
+        List<ToolAccessEntry> permissionEntries = registry.entries().stream()
+                .filter(entry -> entry.origin().contains(".permission."))
+                .toList();
+        assertEquals(1, permissionEntries.size(), permissionEntries.toString());
+        ToolAccessEntry proposalEntry = permissionEntries.get(0);
+        assertEquals("proposePermissionChange", proposalEntry.tool());
+        assertEquals(AccessClass.READ, proposalEntry.accessClass());
+        assertEquals(AccessSource.DECLARED, proposalEntry.source());
 
         RegisterAiService declaration = AgentService.class.getAnnotation(RegisterAiService.class);
         for (Class<?> declared : declaration.tools()) {
@@ -102,5 +136,46 @@ class PermissionEnforcementTest {
                     .map(Method::getReturnType)
                     .forEach(type -> assertFalse(type.getName().contains(".permission."), type.getName()));
         }
+
+        permissions.applyPreset("readonly", ADMIN, ORIGIN);
+        assertTrue(catalog().contains("proposePermissionChange"));
+        assertFalse(approvalPolicy.requires("proposePermissionChange"));
+
+        permissions.applyPreset("ask-writes", ADMIN, ORIGIN);
+        assertTrue(catalog().contains("proposePermissionChange"));
+        assertFalse(approvalPolicy.requires("proposePermissionChange"));
+
+        Path stateFile = Path.of(agentConfig.state().root(), PermissionStateFile.DIRECTORY, PermissionStateFile.FILE);
+        String stateBefore = Files.exists(stateFile) ? Files.readString(stateFile) : "";
+        int pendingBefore = approvals.pendingCount();
+
+        ToolExecutor proposalExecutor = executorFor("proposePermissionChange");
+        String tightenReply = proposalExecutor.execute(ToolExecutionRequest.builder()
+                .name("proposePermissionChange")
+                .arguments("{\"kind\":\"tool\",\"tool\":\"" + TOOL + "\",\"level\":\"deny\"}")
+                .build(), "conv-tighten");
+        assertTrue(tightenReply.contains("NOT been applied"), tightenReply);
+        assertEquals(PermissionLevel.ALLOW, policy.levelOf(TOOL));
+        assertEquals(pendingBefore + 1, approvals.pendingCount());
+        assertEquals(stateBefore, Files.exists(stateFile) ? Files.readString(stateFile) : "");
+
+        permissions.setTool(TOOL, "deny", ADMIN, ORIGIN);
+        String stateAfterAdmin = Files.readString(stateFile);
+        String loosenReply = proposalExecutor.execute(ToolExecutionRequest.builder()
+                .name("proposePermissionChange")
+                .arguments("{\"kind\":\"tool\",\"tool\":\"" + TOOL + "\",\"level\":\"allow\"}")
+                .build(), "conv-loosen");
+        assertTrue(loosenReply.contains("NOT been applied"), loosenReply);
+        assertEquals(PermissionLevel.DENY, policy.levelOf(TOOL));
+        assertEquals(pendingBefore + 2, approvals.pendingCount());
+        assertEquals(stateAfterAdmin, Files.readString(stateFile));
+    }
+
+    private ToolExecutor executorFor(String name) {
+        return provider.provideTools(null).tools().entrySet().stream()
+                .filter(entry -> entry.getKey().name().equals(name))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElseThrow();
     }
 }

@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -339,6 +340,78 @@ class PermissionServiceTest {
         assertEquals(AccessClass.EXECUTE, explanation.accessClass());
         assertEquals("external", explanation.group());
         assertFalse(explanation.reasons().isEmpty());
+    }
+
+    @Test
+    void modelActorNeverMayLoosenAndFormatsConversationAndChannel() {
+        PermissionService.Actor model = PermissionService.Actor.model("conv-42", "telegram");
+
+        assertEquals("model:conv-42", model.name());
+        assertEquals("telegram", model.channel());
+        assertFalse(model.mayLoosen());
+
+        PermissionService.Actor fallback = PermissionService.Actor.model(null, " ");
+        assertEquals("model:unknown", fallback.name());
+        assertEquals("agent", fallback.channel());
+        assertFalse(fallback.mayLoosen());
+    }
+
+    @Test
+    void proposeCellNeverAppliesTighteningOrLooseningDirectly() {
+        PermissionService.Actor model = PermissionService.Actor.model("conv-1", "telegram");
+
+        PermissionService.Outcome tighten = service.proposeCell("calendar", "delete", "ask", model, ORIGIN);
+        assertEquals(PENDING, tighten.status());
+        assertNotNull(tighten.requestId());
+        assertEquals(ALLOW, levelOf("deleteEvent"));
+        assertFalse(Files.exists(root.resolve("permissions").resolve("state.json")));
+
+        PermissionService.Outcome adminProposed = service.proposeCell("calendar", "delete", "deny", ADMIN, ORIGIN);
+        assertEquals(PENDING, adminProposed.status());
+        assertEquals(ALLOW, levelOf("deleteEvent"));
+
+        service.set("calendar", "delete", "deny", ADMIN, ORIGIN);
+        PermissionService.Outcome loosen = service.proposeCell("calendar", "delete", "allow", model, ORIGIN);
+        assertEquals(PENDING, loosen.status());
+        assertEquals(DENY, levelOf("deleteEvent"));
+        assertEquals(3, gate.requests.size());
+        assertEquals("Permission change: calendar.delete: allow -> ask", gate.requests.get(0).preview());
+        assertTrue(gate.requests.get(2).arguments().contains("\"actor\":\"model:conv-1\""));
+    }
+
+    @Test
+    void proposeToolPresetAndResetAlwaysQueueWhenValidAndChanged() {
+        PermissionService.Actor model = PermissionService.Actor.model("conv-2", "discord");
+
+        assertEquals(PENDING, service.proposeTool("deleteEvent", "deny", model, ORIGIN).status());
+        assertEquals(ALLOW, levelOf("deleteEvent"));
+
+        assertEquals(PENDING, service.proposePreset("readonly", model, ORIGIN).status());
+        assertEquals(ALLOW, levelOf("deleteEvent"));
+
+        assertEquals(UNCHANGED, service.proposeReset(model, ORIGIN).status());
+
+        service.set("calendar", "delete", "deny", ADMIN, ORIGIN);
+        assertEquals(PENDING, service.proposeReset(model, ORIGIN).status());
+        assertEquals(DENY, levelOf("deleteEvent"));
+    }
+
+    @Test
+    void proposeRejectsInvalidInputsUnchangedAndFullQueueWithoutMutatingPolicy() {
+        PermissionService.Actor model = PermissionService.Actor.model("conv-3", "telegram");
+
+        assertEquals(UNCHANGED, service.proposeCell("calendar", "delete", "allow", model, ORIGIN).status());
+        assertEquals(UNCHANGED, service.proposeTool("deleteEvent", "allow", model, ORIGIN).status());
+        assertEquals(REJECTED, service.proposeCell("calender", "delete", "ask", model, ORIGIN).status());
+        assertEquals(REJECTED, service.proposeCell("calendar", "remove", "ask", model, ORIGIN).status());
+        assertEquals(REJECTED, service.proposeCell("calendar", "delete", "maybe", model, ORIGIN).status());
+        assertEquals(REJECTED, service.proposeTool("bad name!", "ask", model, ORIGIN).status());
+        assertEquals(REJECTED, service.proposePreset("paranoid", model, ORIGIN).status());
+        assertTrue(gate.requests.isEmpty());
+
+        gate.refuse = true;
+        assertEquals(REJECTED, service.proposeCell("calendar", "delete", "ask", model, ORIGIN).status());
+        assertEquals(ALLOW, levelOf("deleteEvent"));
     }
 
     private static final class RecordingGate implements ApprovalGate {
