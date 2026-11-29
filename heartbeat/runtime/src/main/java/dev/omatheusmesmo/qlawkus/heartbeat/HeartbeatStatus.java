@@ -8,6 +8,6 @@ import java.util.List;
 @RegisterForReflection
 public record HeartbeatStatus(HeartbeatSettings settings, Instant nextRun, HeartbeatRun lastRun,
                               int minimumIntervalMinutes, int maximumDailyRuns, int remainingDailyRuns,
-                              int maximumDecisionTokens, int deadlineSeconds, List<String> availableProviders,
+                              int deadlineSeconds, List<String> availableProviders,
                               boolean destinationAvailable, boolean storageAvailable) {
 }

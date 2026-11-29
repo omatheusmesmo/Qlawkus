@@ -13,6 +13,9 @@ public final class ConversationId {
     /** Internal agent reflections (e.g. startup), kept out of the user thread. */
     public static final String SYSTEM = "qlawkus-system";
 
+    /** The heartbeat turn, cleared around each run and kept out of post-turn extraction. */
+    public static final String HEARTBEAT = "qlawkus-heartbeat";
+
     /** Isolated conversation for the REST API when shared context is disabled. */
     public static final String REST = "qlawkus-rest";
 

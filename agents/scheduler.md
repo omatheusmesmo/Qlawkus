@@ -33,9 +33,11 @@ Pinned by `RoutineRunnerTest`, `RoutinePromptsTest` and `RoutinesDisabledByDefau
 
 ## heartbeat/
 
-**`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs an owner-configured, bounded health check.
+**`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs the owner's checklist as an agent turn on a timer.
 It persists settings and a notification ledger under the agent state root.
-Its decision model receives aggregate schedule and curated-memory observations and chooses from a fixed set of read-only checks and known-owner notifications.
+`AgentHeartbeatTurn` runs the prompt through `AgentRunner` in the `ConversationId.HEARTBEAT` conversation, emptied before and after each run, on the `batch` workload, with the bound owner chat as delivery context so an approval prompt reaches the owner. `ChatCompletionEmitter` skips that conversation, because the extractors would otherwise mine an unattended turn every beat.
+`HeartbeatApprovalRequirement` makes every tool that is not a `READ` wait for the owner while the delivery context names the heartbeat conversation, using `ToolAccessRegistry`, so an unclassified tool waits too. It reaches only `@QlawTool` tools, like every approval.
+The answer goes through `HeartbeatReply`: `HEARTBEAT_OK` at either end of a short reply is dropped, anything else is the alert. The alert is deduplicated by hash in the notification ledger until a clean beat clears it, and the write-ahead of that ledger entry before the send is kept, so an uncertain send is never replayed.
 An optional notification SPI in `client` is implemented by `messaging`.
 The Schedule console configures it through `/api/admin/heartbeat`.
 See `site/content/scheduler.adoc`.

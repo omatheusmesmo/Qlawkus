@@ -41,8 +41,7 @@
             ? last.taskIssues + " schedule issues · " + (last.hasCuratedMemory ? "curated memory present" : "no curated memory")
             : "—");
         output("budget", status.remainingDailyRuns + " of " + status.maximumDailyRuns
-            + " calls left today · " + status.maximumDecisionTokens + " tokens per decision · "
-            + status.deadlineSeconds + " second deadline");
+            + " turns left today · " + status.deadlineSeconds + " second limit per turn");
     }
 
     async function request(options) {

@@ -1,0 +1,75 @@
+package dev.omatheusmesmo.qlawkus.it.console;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.heartbeat.AgentHeartbeatTurn;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import io.quarkus.arc.Arc;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@QuarkusTest
+class AgentHeartbeatTurnTest {
+
+    @Inject
+    AgentHeartbeatTurn turn;
+
+    @Inject
+    AgentDeliveryContext delivery;
+
+    @Inject
+    ApprovalPolicy approvals;
+
+    @InjectMock
+    AgentRunner agent;
+
+    @InjectMock
+    WorkingMemoryStore memory;
+
+    @Test
+    void runsThePromptInItsOwnConversationWithTheOwnerChatAndWaitsForWritesOnlyThere() {
+        var seen = new AtomicReference<String>();
+        Mockito.when(agent.chat(Mockito.eq(ConversationId.HEARTBEAT), Mockito.anyString())).thenAnswer(call -> {
+            seen.set(String.join("|", WorkloadContext.current(), delivery.memoryId(), delivery.providerId(),
+                    delivery.chatId(), String.valueOf(Arc.container().requestContext().isActive()),
+                    String.valueOf(approvals.requires("sendEmail")), String.valueOf(approvals.requires("heartbeatStatus"))));
+            return "HEARTBEAT_OK";
+        });
+
+        String reply = turn.run("Check the logs.", new TaskDestination("discord", "owner-chat"));
+
+        assertEquals("HEARTBEAT_OK", reply);
+        assertEquals("batch|" + ConversationId.HEARTBEAT + "|discord|owner-chat|true|true|false", seen.get());
+        Mockito.verify(memory, Mockito.times(2)).deleteMessages(ConversationId.HEARTBEAT);
+        assertFalse(delivery.hasDeliveryInfo());
+        assertFalse(approvals.requires("sendEmail"));
+    }
+
+    @Test
+    void clearsTheConversationAndTheDeliveryWhenTheTurnFails() {
+        Mockito.when(agent.chat(Mockito.eq(ConversationId.HEARTBEAT), Mockito.anyString()))
+                .thenThrow(new IllegalStateException("provider down fixture"));
+
+        try {
+            turn.run("Check the logs.", null);
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("fixture"));
+        }
+
+        Mockito.verify(memory, Mockito.times(2)).deleteMessages(ConversationId.HEARTBEAT);
+        assertFalse(approvals.requires("sendEmail"));
+    }
+}

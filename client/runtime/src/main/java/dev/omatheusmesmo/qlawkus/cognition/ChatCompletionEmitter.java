@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
@@ -31,7 +32,7 @@ public class ChatCompletionEmitter {
   Event<ChatCompletedEvent> chatCompleted;
 
   void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-    if (!isTurnComplete(event.messages())) {
+    if (!tracks(event.memoryId()) || !isTurnComplete(event.messages())) {
       return;
     }
     List<ChatMessage> window = workingMemoryStore.getMessages(event.memoryId());
@@ -41,6 +42,11 @@ public class ChatCompletionEmitter {
     Log.infof("Firing ChatCompletedEvent with %d messages from memoryId=%s",
         window.size(), event.memoryId());
     chatCompleted.fireAsync(new ChatCompletedEvent(window));
+  }
+
+  /** The heartbeat turn is unattended housekeeping, so nothing is learned from it. */
+  static boolean tracks(String memoryId) {
+    return !ConversationId.HEARTBEAT.equals(memoryId);
   }
 
   static boolean isTurnComplete(List<ChatMessage> appended) {
