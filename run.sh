@@ -13,6 +13,7 @@ GRAFANA_PORT=3000
 OLD_PG_VOLUME="${OLD_VOLUME:-qlawkus_pgdata}"
 NEW_PG_VOLUME="${NEW_VOLUME:-qlawkus_postgres}"
 READY_TIMEOUT="${QLAWKUS_READY_TIMEOUT:-300}"
+WORKSPACE_VOLUME=qlawkus_workspace
 
 usage() {
   cat <<'EOF'
@@ -25,6 +26,7 @@ Modes:
   native   prod stack, app compiled to a GraalVM native binary (heavy build).  -> docker-compose.yml (profile native)
   image         prod stack with the published JVM image instead of a local build.   -> docker-compose.yml + docker-compose.image.yml
   image-native  the same with the published native image.                           -> docker-compose.yml + docker-compose.image.yml (profile native)
+                With --storage files, the image modes add docker-compose.files.yml and start the app alone.
 
 Actions (default: up):
   up       Check the host first, then build (if needed), start the stack in the
@@ -38,13 +40,19 @@ Actions (default: up):
 
 Options:
   --replace   Stop the app container of the other mode (jvm vs native share port 8742)
-              of this same stack instead of refusing. Nothing else is ever stopped.
+              of this same stack instead of refusing. In the image modes it also takes over a
+              container started by hand on the workspace volume: it prints the command that backs
+              up the volume, then stops, renames (never removes) and sets --restart=no on it.
+              Nothing else is ever stopped.
   --recreate  Force-recreate only the app container. Use it when a container was left
               with a stale resolver after a failed start and cannot resolve its peers.
   --no-wait   Do not wait for the agent to become ready.
   --tag TAG   Image tag for the image modes (default latest, or QLAWKUS_IMAGE_TAG): latest is the
               last release, dev is the latest main build, 0.10.0 is a specific release. The
               native image is the same tag with -native.
+  --storage S Image modes only: postgres (default, the whole stack as prod runs it) or files
+              (only the app service, on the same workspace volume, with the file backend and no
+              PostgreSQL). Use files to keep the memory of a container run by hand with docker run.
 
 migrate-postgres:
   Moves the data of the PostgreSQL 17 volume (qlawkus_pgdata) into the PostgreSQL 19
@@ -65,6 +73,9 @@ so copy the volumes first (see site/content/operations.adoc, "Switching between 
 Before it builds, up refuses to start when host port 8742, 5432 or 3000 is held by
 something this stack would not reuse, and when the old PostgreSQL volume holds data but
 the new one does not exist yet (starting would create an empty database).
+In the image modes, up also refuses when a container without a compose project uses the
+qlawkus_workspace volume (a container started by hand): its memory is in files, so the stack
+would split it. Either --replace takes it over, or --storage files keeps the files under compose.
 
 Environment:
   QLAWKUS_IMAGE_VARIANT  base (default) or devtools: the JVM image plus git and gh,
@@ -82,6 +93,7 @@ Examples:
   ./run.sh prod up --recreate
   ./run.sh image-native up --replace --tag dev   # the latest main build, same volumes
   ./run.sh image-native up --replace             # back to the last release
+  ./run.sh image up --storage files --replace    # take over a hand-run container, keep file storage
   ./run.sh migrate-postgres
   QLAWKUS_IMAGE_VARIANT=devtools ./run.sh prod   # JVM image with git and gh
 EOF
@@ -94,6 +106,7 @@ replace=0
 recreate=0
 wait_ready=1
 tag_option=""
+storage_option=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -107,6 +120,13 @@ while [ "$#" -gt 0 ]; do
     --tag=*)
       tag_option="${1#--tag=}"
       [ -n "$tag_option" ] || die "--tag needs a value, for example --tag dev" ;;
+    --storage)
+      [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != -* ]] || die "--storage needs a value: files or postgres"
+      storage_option="$2"
+      shift ;;
+    --storage=*)
+      storage_option="${1#--storage=}"
+      [ -n "$storage_option" ] || die "--storage needs a value: files or postgres" ;;
     -*) echo "Unknown option: $1" >&2; echo; usage; exit 1 ;;
     *) positional+=("$1") ;;
   esac
@@ -219,6 +239,41 @@ preflight_ports() {
     echo "       or rerun with --replace to stop only $other_svc: ./run.sh $mode $action --replace" >&2
   fi
   [ "$conflicts" = 0 ] || die "nothing was built or started; free the port(s) above and retry"
+}
+
+hand_run_containers() {
+  local id name proj
+  while IFS='|' read -r id name proj; do
+    if [ -n "$id" ] && [ -z "$proj" ]; then echo "$name"; fi
+  done < <(docker ps -a --filter "volume=$WORKSPACE_VOLUME" \
+    --format '{{.ID}}|{{.Names}}|{{.Label "com.docker.compose.project"}}' 2>/dev/null)
+}
+
+preflight_hand_run() {
+  local hand name stamp
+  hand=$(hand_run_containers)
+  [ -n "$hand" ] || return 0
+  if [ "$replace" != 1 ]; then
+    while read -r name; do
+      echo "error: container $name was started by hand (no compose project) and keeps its memory in file storage on volume $WORKSPACE_VOLUME." >&2
+    done <<<"$hand"
+    cat >&2 <<EOF
+       Starting this stack on the same volume would take port $APP_PORT from it and run the agent on
+       another backend. Choose one:
+         ./run.sh $mode up --replace          stop it (never removed), rename it with a timestamp, set --restart=no
+         ./run.sh $mode up --storage files    keep file storage: only the app service, on the same volume, no PostgreSQL
+EOF
+    die "nothing was built or started; choose one of the two options above"
+  fi
+  echo "Before the switch, back up the workspace volume (it is only read):"
+  echo "    mkdir -p backup && docker run --rm -v $WORKSPACE_VOLUME:/data:ro -v \"\$PWD/backup\":/out alpine tar czf /out/workspace.tgz -C /data ."
+  while read -r name; do
+    stamp=$(date +%Y%m%d-%H%M%S)
+    docker update --restart=no "$name" >/dev/null
+    docker stop "$name" >/dev/null
+    docker rename "$name" "$name-$stamp" >/dev/null
+    echo "Stopped $name (not removed), renamed it to $name-$stamp and set --restart=no"
+  done <<<"$hand"
 }
 
 app_ready() {
@@ -353,6 +408,7 @@ fi
 
 image_mode=0
 case "$mode" in image|image-native) image_mode=1 ;; esac
+files_storage=0
 
 if [ "$image_mode" = 1 ]; then
   QLAWKUS_IMAGE_TAG="${tag_option:-${QLAWKUS_IMAGE_TAG:-latest}}"
@@ -365,8 +421,14 @@ if [ "$image_mode" = 1 ]; then
   fi
   export QLAWKUS_IMAGE_TAG
   build_flag="--no-build"
+  case "${storage_option:-postgres}" in
+    postgres) ;;
+    files) files+=(-f docker-compose.files.yml); files_storage=1 ;;
+    *) die "invalid --storage '$storage_option': use files or postgres" ;;
+  esac
 else
   [ -z "$tag_option" ] || die "--tag only applies to the image modes (image, image-native)"
+  [ -z "$storage_option" ] || die "--storage only applies to the image modes (image, image-native)"
   build_flag="--build"
 fi
 
@@ -378,6 +440,7 @@ export DOCKER_BUILDKIT=1
 export COMPOSE_DOCKER_CLI_BUILD=1
 
 recreate_app() {
+  if [ "$image_mode" = 1 ]; then preflight_hand_run; fi
   preflight_ports "$APP_PORT:$app_svc"
   dc up -d "$build_flag" --force-recreate --no-deps "$app_svc" || start_failed $?
   after_start
@@ -388,12 +451,18 @@ case "$action" in
     if [ "$recreate" = 1 ]; then
       recreate_app
     else
-      check_postgres_volume
-      preflight_ports "$APP_PORT:$app_svc" "$PG_PORT:postgres" "$GRAFANA_PORT:lgtm"
-      if [ "$app_svc" = qlawkus-native ]; then
-        dc up -d "$build_flag" "${native_services[@]}" || start_failed $?
+      if [ "$image_mode" = 1 ]; then preflight_hand_run; fi
+      if [ "$files_storage" = 1 ]; then
+        preflight_ports "$APP_PORT:$app_svc"
+        dc up -d "$build_flag" --no-deps "$app_svc" || start_failed $?
       else
-        dc up -d "$build_flag" || start_failed $?
+        check_postgres_volume
+        preflight_ports "$APP_PORT:$app_svc" "$PG_PORT:postgres" "$GRAFANA_PORT:lgtm"
+        if [ "$app_svc" = qlawkus-native ]; then
+          dc up -d "$build_flag" "${native_services[@]}" || start_failed $?
+        else
+          dc up -d "$build_flag" || start_failed $?
+        fi
       fi
       after_start
     fi

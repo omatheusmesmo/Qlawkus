@@ -1,0 +1,31 @@
+# Keeps the agent's memory in files on the workspace volume: ./run.sh image --storage files and
+# ./run.sh image-native --storage files layer it over docker-compose.yml and docker-compose.image.yml.
+# The backend is read at boot from QLAWKUS_COGNITION_BACKEND and the datasource URLs. An empty value
+# here overrides the base file and any .env value (a null entry would pass those through), and a blank
+# URL counts as not configured, so no database is switched on.
+services:
+  qlawkus:
+    environment:
+      QLAWKUS_COGNITION_BACKEND: markdown
+      QUARKUS_DATASOURCE_JDBC_URL: ""
+      QUARKUS_DATASOURCE_USERNAME: ""
+      QUARKUS_DATASOURCE_PASSWORD: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_JDBC_URL: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_USERNAME: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_PASSWORD: ""
+      QUARKUS_DATASOURCE_BRAG_JDBC_URL: ""
+      QUARKUS_DATASOURCE_BRAG_USERNAME: ""
+      QUARKUS_DATASOURCE_BRAG_PASSWORD: ""
+
+  qlawkus-native:
+    environment:
+      QLAWKUS_COGNITION_BACKEND: markdown
+      QUARKUS_DATASOURCE_JDBC_URL: ""
+      QUARKUS_DATASOURCE_USERNAME: ""
+      QUARKUS_DATASOURCE_PASSWORD: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_JDBC_URL: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_USERNAME: ""
+      QUARKUS_DATASOURCE_GOOGLE_AUTH_PASSWORD: ""
+      QUARKUS_DATASOURCE_BRAG_JDBC_URL: ""
+      QUARKUS_DATASOURCE_BRAG_USERNAME: ""
+      QUARKUS_DATASOURCE_BRAG_PASSWORD: ""
