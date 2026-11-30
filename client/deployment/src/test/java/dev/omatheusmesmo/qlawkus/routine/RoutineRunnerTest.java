@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.awaitility.Awaitility;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -62,18 +63,38 @@ class RoutineRunnerTest {
     @InjectMock
     OwnerChatDirectory owners;
 
+    private int expectedDeliveries;
+
     @BeforeEach
     void reset() {
+        expectedDeliveries = 0;
         Delivered.ALL.clear();
         delivery.clear();
         when(owners.mostRecent()).thenReturn(Optional.of(TELEGRAM));
+    }
+
+    /**
+     * Every run with a destination sends its notice asynchronously. A test that does not wait for it
+     * would let it land in the next test's list, so each test drains its own before it ends.
+     */
+    @AfterEach
+    void drain() {
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> Delivered.ALL.size() >= expectedDeliveries);
+    }
+
+    private RoutineOutcome run(Routine routine) {
+        RoutineOutcome outcome = routines.runScheduled(routine);
+        if (outcome != RoutineOutcome.NO_DESTINATION) {
+            expectedDeliveries++;
+        }
+        return outcome;
     }
 
     @Test
     void theWeeklyReportGoesToTheOwnersMostRecentChat() {
         when(agent.chat(anyString(), anyString())).thenReturn("Shipped three PRs.");
 
-        assertEquals(RoutineOutcome.SENT, routines.runScheduled(Routine.WEEKLY));
+        assertEquals(RoutineOutcome.SENT, run(Routine.WEEKLY));
 
         awaitDelivery();
         assertEquals(List.of("telegram|42|Shipped three PRs."), Delivered.ALL);
@@ -83,7 +104,7 @@ class RoutineRunnerTest {
     void theModelIsAskedForTheRoutinesOwnPrompt() {
         when(agent.chat(anyString(), anyString())).thenReturn("ok");
 
-        routines.runScheduled(Routine.MORNING);
+        run(Routine.MORNING);
 
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(agent).chat(anyString(), prompt.capture());
@@ -101,7 +122,7 @@ class RoutineRunnerTest {
             return "report";
         });
 
-        routines.runScheduled(Routine.WEEKLY);
+        run(Routine.WEEKLY);
 
         assertEquals(WorkloadContext.BATCH, workload.get(), "nobody is waiting on a routine");
         assertEquals("telegram:42", chat.get(), "the tools of the turn can see where the answer goes");
@@ -112,7 +133,7 @@ class RoutineRunnerTest {
     void withNoKnownChatTheAgentIsNotEvenAsked() {
         when(owners.mostRecent()).thenReturn(Optional.empty());
 
-        assertEquals(RoutineOutcome.NO_DESTINATION, routines.runScheduled(Routine.WEEKLY));
+        assertEquals(RoutineOutcome.NO_DESTINATION, run(Routine.WEEKLY));
 
         verify(agent, never()).chat(anyString(), anyString());
     }
@@ -121,7 +142,7 @@ class RoutineRunnerTest {
     void aFailedRunTellsTheOwnerWithoutLeakingTheErrorMessage() {
         when(agent.chat(anyString(), anyString())).thenThrow(new IllegalStateException("token sk-secret rejected"));
 
-        assertEquals(RoutineOutcome.FAILED, routines.runScheduled(Routine.WEEKLY));
+        assertEquals(RoutineOutcome.FAILED, run(Routine.WEEKLY));
 
         awaitDelivery();
         String notice = Delivered.ALL.getFirst();
@@ -135,7 +156,7 @@ class RoutineRunnerTest {
     void aBlankReplyIsReportedInsteadOfDroppedSilently() {
         when(agent.chat(anyString(), anyString())).thenReturn("  ");
 
-        assertEquals(RoutineOutcome.NO_REPORT, routines.runScheduled(Routine.MORNING));
+        assertEquals(RoutineOutcome.NO_REPORT, run(Routine.MORNING));
 
         awaitDelivery();
         assertTrue(Delivered.ALL.getFirst().contains("Monday briefing"), Delivered.ALL.getFirst());
@@ -145,13 +166,13 @@ class RoutineRunnerTest {
     void aFailedRunIsNotRetried() {
         when(agent.chat(anyString(), anyString())).thenThrow(new IllegalStateException("down"));
 
-        routines.runScheduled(Routine.WEEKLY);
+        run(Routine.WEEKLY);
 
         verify(agent, times(1)).chat(anyString(), anyString());
     }
 
-    private static void awaitDelivery() {
-        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !Delivered.ALL.isEmpty());
+    private void awaitDelivery() {
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> Delivered.ALL.size() >= expectedDeliveries);
     }
 
     @ApplicationScoped
