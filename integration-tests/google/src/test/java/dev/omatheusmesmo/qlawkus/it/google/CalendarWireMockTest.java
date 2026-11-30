@@ -2,10 +2,13 @@ package dev.omatheusmesmo.qlawkus.it.google;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +25,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -271,6 +275,77 @@ class CalendarWireMockTest {
         String result = calendarTool.listEvents(7);
 
         assertTrue(result.contains("ID: evt-listed"), "The id must be visible. Got: " + result);
+    }
+
+    @Test
+    void listEvents_showsTheSeriesIdOnEveryOccurrenceOfTheSeries() {
+        wiremock.register(WireMock.get(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {
+                                  "items": [
+                                    {
+                                      "id": "series1_20261207T120000Z",
+                                      "recurringEventId": "series1",
+                                      "summary": "Weekly sync",
+                                      "start": { "dateTime": "2026-12-07T09:00:00-03:00" },
+                                      "end": { "dateTime": "2026-12-07T09:30:00-03:00" },
+                                      "attendees": []
+                                    },
+                                    {
+                                      "id": "series1_20261214T120000Z",
+                                      "recurringEventId": "series1",
+                                      "summary": "Weekly sync",
+                                      "start": { "dateTime": "2026-12-14T09:00:00-03:00" },
+                                      "end": { "dateTime": "2026-12-14T09:30:00-03:00" },
+                                      "attendees": []
+                                    }
+                                  ]
+                                }
+                                """)));
+
+        String result = calendarTool.listEvents(14);
+
+        assertEquals(2, countOccurrences(result, "series ID: series1"), "Got: " + result);
+    }
+
+    @Test
+    void updateEvent_onTheSeriesIdPatchesTheSeriesPath() {
+        stubEvent("series1", "Weekly sync");
+        wiremock.register(WireMock.patch(urlPathEqualTo("/calendar/v3/calendars/primary/events/series1"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(STANDUP.formatted("series1", "Weekly sync", "series1"))));
+
+        String result = calendarTool.updateEvent("series1", "Weekly sync", null,
+                "2026-12-07T10:00:00-03:00", "2026-12-07T10:30:00-03:00", null, null, null, null);
+
+        assertTrue(result.contains("time"), "Got: " + result);
+        wiremock.verifyThat(1, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/series1"))
+                .withQueryParam("sendUpdates", equalTo("all"))
+                .withRequestBody(equalToJson("""
+                        {
+                          "start": { "dateTime": "2026-12-07T10:00:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "end": { "dateTime": "2026-12-07T10:30:00-03:00", "timeZone": "America/Sao_Paulo" }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void updateAndDeleteDescribeOccurrenceVersusSeriesIds() throws NoSuchMethodException {
+        Method update = CalendarTool.class.getMethod("updateEvent", String.class, String.class, String.class,
+                String.class, String.class, String.class, String.class, List.class, String.class);
+        Method delete = CalendarTool.class.getMethod("deleteEvent", String.class, String.class);
+
+        for (Method method : List.of(update, delete)) {
+            String description = String.join("", method.getAnnotation(Tool.class).value());
+            assertTrue(description.contains("the series ID changes every occurrence"), description);
+            String eventIdHelp = method.getParameters()[0].getAnnotation(P.class).value();
+            assertTrue(eventIdHelp.contains("the series ID changes every occurrence"), eventIdHelp);
+        }
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        return (text.length() - text.replace(needle, "").length()) / needle.length();
     }
 
     @Test
