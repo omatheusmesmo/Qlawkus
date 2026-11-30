@@ -116,7 +116,7 @@ class CrewToolsTest {
                         entry("runCommand", AccessClass.EXECUTE),
                         entry("deleteFile", AccessClass.DELETE),
                         entry("startCrew", AccessClass.EXECUTE),
-                        entry("cancelCrew", AccessClass.DELETE)))),
+                        entry("cancelCrew", AccessClass.UPDATE)))),
                 delivery);
 
         assertFalse(requirement.requires("deleteFile"));

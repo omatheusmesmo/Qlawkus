@@ -57,8 +57,8 @@ public class CrewTools {
         return authorized(() -> describe(crews.status(id)));
     }
 
-    @ToolAccess(AccessClass.DELETE)
-    @Tool("Cancel the queued and running workers of a crew.")
+    @ToolAccess(AccessClass.UPDATE)
+    @Tool("Cancel the queued and running workers of a crew. A cancelled worker runs no further tool call.")
     public String cancelCrew(@P("The crew id.") String id) {
         if (insideWorker()) {
             return NO_NESTING;

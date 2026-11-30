@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -26,6 +27,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
@@ -177,6 +179,56 @@ class CrewServiceTest {
         assertEquals(1, notices.size());
         service.cancel(started.id());
         assertEquals(1, notices.size());
+    }
+
+    @Test
+    void aWorkerThatKeepsGoingAfterTheCancelHasEveryNextToolCallRefused() {
+        CountDownLatch stubborn = new CountDownLatch(1);
+        AtomicReference<CrewService> self = new AtomicReference<>();
+        List<Optional<String>> toolCalls = new CopyOnWriteArrayList<>();
+        CrewService service = service(4, 1, Duration.ofMinutes(1), conversation -> {
+            toolCalls.add(self.get().refusal(conversation));
+            enter();
+            awaitUninterruptibly(stubborn);
+            toolCalls.add(self.get().refusal(conversation));
+            return "late";
+        });
+        self.set(service);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        service.cancel(started.id());
+        stubborn.countDown();
+        await(() -> toolCalls.size() == 2);
+
+        assertTrue(toolCalls.get(0).isEmpty(), "a running worker's calls go through");
+        assertTrue(toolCalls.get(1).orElseThrow().startsWith("Not run"),
+                "the model loop does not stop on the interrupt, so the call itself must be refused");
+    }
+
+    @Test
+    void aWorkerPastItsDeadlineHasItsNextToolCallRefusedAndOtherConversationsAreLeftAlone() {
+        CountDownLatch stubborn = new CountDownLatch(1);
+        AtomicReference<CrewService> self = new AtomicReference<>();
+        List<Optional<String>> toolCalls = new CopyOnWriteArrayList<>();
+        CrewService service = service(4, 1, Duration.ofMillis(100), conversation -> {
+            enter();
+            awaitUninterruptibly(stubborn);
+            toolCalls.add(self.get().refusal(conversation));
+            return "late";
+        });
+        self.set(service);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> states(service, started.id()).get(0) == WorkerState.TIMEOUT);
+
+        stubborn.countDown();
+        await(() -> toolCalls.size() == 1);
+
+        assertTrue(toolCalls.get(0).isPresent());
+        assertTrue(service.refusal("telegram:42").isEmpty());
+        assertTrue(service.refusal(null).isEmpty());
+        assertTrue(service.refusal("qlawkus-crew-0123456789abcdef-a").isPresent(),
+                "a worker conversation of no running crew has nothing left to do");
     }
 
     @Test

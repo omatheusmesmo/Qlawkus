@@ -1,17 +1,23 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.util.Collections;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,6 +29,21 @@ class QlawToolProviderTest {
 
     @Inject
     ToolQuarantine quarantine;
+
+    @Inject
+    AgentDeliveryContext delivery;
+
+    @ApplicationScoped
+    static class VetoForOneConversation implements ToolCallVeto {
+
+        static final String VETOED = "qlawkus-vetoed-by-test";
+        static final String REFUSAL = "Not run: the conversation was stopped by the test.";
+
+        @Override
+        public Optional<String> refusal(String memoryId) {
+            return VETOED.equals(memoryId) ? Optional.of(REFUSAL) : Optional.empty();
+        }
+    }
 
     @Test
     void provideTools_returnsEmptyWhenNoExtensionTools() {
@@ -79,8 +100,24 @@ class QlawToolProviderTest {
         }
     }
 
-    private java.util.Set<String> names() {
+    @Test
+    void everyToolOfAVetoedConversationIsRefusedBeforeItRuns() {
+        try {
+            delivery.set(VetoForOneConversation.VETOED, null, null);
+
+            provider.provideTools(null).tools().forEach((spec, executor) -> {
+                ToolExecutionRequest request = ToolExecutionRequest.builder().id("1").name(spec.name())
+                        .arguments("{}").build();
+                assertEquals(VetoForOneConversation.REFUSAL, executor.execute(request, VetoForOneConversation.VETOED),
+                        spec.name() + " ran although its conversation was vetoed");
+            });
+        } finally {
+            delivery.clear();
+        }
+    }
+
+    private Set<String> names() {
         return provider.provideTools(null).tools().keySet().stream().map(spec -> spec.name())
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
     }
 }
