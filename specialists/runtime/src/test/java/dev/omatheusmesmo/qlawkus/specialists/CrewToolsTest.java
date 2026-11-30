@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,9 +42,10 @@ class CrewToolsTest {
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     @AfterEach
-    void clear() {
+    void clear() throws InterruptedException {
         delivery.clear();
         executor.shutdownNow();
+        assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS), "a crew still writes to the state directory");
     }
 
     @Test
@@ -108,6 +111,45 @@ class CrewToolsTest {
         assertEquals("20", defaultOf("retention"));
         assertEquals("200000", defaultOf("maxTokens"));
         assertEquals("30", defaultOf("maxToolCalls"));
+        assertEquals("reply", defaultOf("onFinish"));
+        assertEquals("60s", defaultOf("replyTimeout"));
+    }
+
+    @Test
+    void theCrewRemembersTheTextOfTheTurnThatStartedItAndTheStatusShowsItsSummary() {
+        CrewService service = crews = new CrewService(
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, SpecialistsConfig.OnFinish.REPLY),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> "result text",
+                prompt -> "All good, the release is fine.", executor, notice -> {
+                }, reply -> {
+                }, text -> text, Clock.systemUTC());
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        AgentTurn turn = AgentTurn.open("telegram:42", "telegram", false).request("Check the release.");
+
+        String started;
+        try {
+            started = tools.startCrew("research", TASKS);
+        } finally {
+            turn.close("ok");
+        }
+
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        assertEquals("Check the release.", service.status(id).request());
+        await(() -> tools.crewStatus(id).contains("All good"));
+        assertTrue(tools.crewStatus(id).contains("summary"), tools.crewStatus(id));
+        assertTrue(tools.crewStatus(id).contains("untrusted"), tools.crewStatus(id));
+    }
+
+    @Test
+    void aCrewStartedOutsideAnyTurnHasNoRequest() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+
+        String started = tools.startCrew("research", TASKS);
+
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        assertEquals(null, crews.status(id).request());
     }
 
     @Test

@@ -32,7 +32,7 @@ public class AgentRunner {
 
     public String chat(String memoryId, String message) {
         AgentReplyStyle style = languages.resolve(memoryId, message, AgentReplyStyle.DEFAULT);
-        AgentTurn turn = AgentTurn.open(memoryId, AgentTurn.channelOf(memoryId, delivery), false, style);
+        AgentTurn turn = AgentTurn.open(memoryId, AgentTurn.channelOf(memoryId, delivery), false, style).request(message);
         FailureSummary failure = null;
         try (AgentTurn.Binding ignored = turn.bind()) {
             String soul = soulEngine.getSystemMessage(memoryId).orElse("");

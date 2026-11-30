@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
@@ -31,12 +32,15 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
@@ -54,6 +58,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,31}");
     private static final int MAX_TITLE = 120;
     private static final int MAX_BRIEF = 2_000;
+    private static final int MAX_REQUEST = 2_000;
     private static final int MAX_TOOLS = 30;
     private static final int MAX_APPROVAL_SUMMARY = 500;
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
@@ -61,6 +66,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final String CREW_MDC = "crew";
     private static final List<SpecialistsConfig.Tier> DEFAULT_PERMITTED =
             List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK);
+    private static final CrewSynthesisTurn NO_SYNTHESIS = prompt -> {
+        throw new IllegalStateException("No synthesis turn is wired.");
+    };
+    private static final Consumer<WorkflowResultReadyEvent> NO_REPLIES = reply -> { };
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
@@ -74,8 +83,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final SpecialistsConfig.CrewSettings settings;
     private final CrewStore store;
     private final CrewWorkerTurn turn;
+    private final CrewSynthesisTurn synthesis;
     private final Executor executor;
     private final Consumer<MessageCardReadyEvent> notices;
+    private final Consumer<WorkflowResultReadyEvent> replies;
     private final UnaryOperator<String> redactor;
     private final Clock clock;
     private final int concurrency;
@@ -89,17 +100,26 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private boolean stopping;
 
     @Inject
-    CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, SecretRedactor redactor,
-            Event<MessageCardReadyEvent> results, WorkloadGuards workloads, AgentMeters meters) {
-        this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn,
+    CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, CrewSynthesisTurn synthesis,
+            SecretRedactor redactor, Event<MessageCardReadyEvent> cards, Event<WorkflowResultReadyEvent> replies,
+            WorkloadGuards workloads, AgentMeters meters) {
+        this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
-                results::fireAsync, redactor::redact, Clock.systemUTC(),
+                cards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
             Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
         this(settings, store, turn, executor, notices, redactor, clock, 0);
+    }
+
+    /** {@code notices} carries the finish card and {@code replies} the agent's own synthesized answer. */
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock) {
+        this(settings, store, turn, synthesis, executor, notices, replies, redactor, clock, 0, newTimers(),
+                AgentMeters.disabled(), DEFAULT_PERMITTED);
     }
 
     /**
@@ -130,6 +150,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead, ScheduledExecutorService timers, AgentMeters meters,
             List<SpecialistsConfig.Tier> permitted) {
+        this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, bulkhead, timers,
+                meters, permitted);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
+        this.synthesis = synthesis;
         this.timers = timers;
         this.meters = meters;
         this.permitted = List.copyOf(permitted);
@@ -138,6 +167,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this.turn = turn;
         this.executor = executor;
         this.notices = notices;
+        this.replies = replies;
         this.redactor = redactor;
         this.clock = clock;
         this.concurrency = bulkhead > 0 ? Math.min(settings.concurrency(), bulkhead) : settings.concurrency();
@@ -162,6 +192,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     /** Puts a crew on the board and returns without waiting for its workers. */
     synchronized Crew start(String title, List<CrewTask> tasks, CrewOrigin origin) {
+        return start(title, tasks, origin, null);
+    }
+
+    /**
+     * Puts a crew on the board and returns without waiting for its workers. {@code request} is what the owner
+     * asked in the turn that starts it, kept redacted and bounded so the closing turn can quote it.
+     */
+    synchronized Crew start(String title, List<CrewTask> tasks, CrewOrigin origin, String request) {
         if (!settings.enabled()) {
             throw new SpecialistProblem(409, "Crews are turned off.");
         }
@@ -173,7 +211,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         var now = clock.instant();
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
                 tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task),
-                        modelOf(task), now)).toList(), 0, null);
+                        modelOf(task), now)).toList(), 0, null,
+                request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
         active = crew;
         Log.infof("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(), concurrency);
@@ -203,7 +242,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             ended = settle(job, WorkerState.FAILED, null, toolCeilingError());
             job.halted = true;
         }
-        announce(ended);
+        close(ended, false);
         return Optional.of(toolCeilingRefusal());
     }
 
@@ -287,7 +326,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             alive.stream().filter(job -> job.crewId.equals(id)).forEach(Job::abandon);
             cancelled = conclude(AgentMeters.CREW_CANCELLED);
         }
-        announce(cancelled);
+        close(cancelled, true);
         return cancelled;
     }
 
@@ -329,7 +368,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
             prune();
         }
-        recovered.forEach(this::announce);
+        recovered.forEach(this::notice);
     }
 
     /** Interrupts the workers and leaves the board as it is, so the next start cancels what was unfinished. */
@@ -384,7 +423,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 alive.remove(job);
                 dispatch();
             }
-            announce(finished);
+            close(finished, false);
         }
     }
 
@@ -425,7 +464,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 saveQuietly(active);
             }
         }
-        announce(ended);
+        close(ended, false);
     }
 
     private Crew stopForBudget() {
@@ -460,7 +499,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             finished = settle(job, WorkerState.TIMEOUT, null, null);
             job.interrupt();
         }
-        announce(finished);
+        close(finished, false);
     }
 
     /** Records a worker's outcome once. Returns the crew when this was its last unfinished worker. */
@@ -539,15 +578,90 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return crew.workers().stream().filter(worker -> worker.state() == state).count();
     }
 
-    private void announce(Crew crew) {
-        if (crew == null || !crew.origin().hasChat()) {
+    private void close(Crew crew, boolean cancelled) {
+        if (crew == null) {
+            return;
+        }
+        if (settings.onFinish() != SpecialistsConfig.OnFinish.REPLY) {
+            notice(crew);
+            return;
+        }
+        try {
+            executor.execute(() -> reply(crew, cancelled));
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew %s reply could not be started (%s)", crew.id(), failure.getClass().getSimpleName());
+            notice(crew);
+        }
+    }
+
+    private void reply(Crew crew, boolean cancelled) {
+        Log.infof("Crew reply started crew=%s", crew.id());
+        String answer = null;
+        try {
+            CompletableFuture<String> call = CompletableFuture.supplyAsync(
+                    () -> synthesize(crew, cancelled), executor);
+            try {
+                answer = call.get(settings.replyTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            } catch (TimeoutException failure) {
+                call.cancel(true);
+                Log.warnf("Crew reply failed crew=%s error=timeout", crew.id());
+            } catch (ExecutionException failure) {
+                Log.warnf("Crew reply failed crew=%s error=%s", crew.id(),
+                        failure.getCause().getClass().getSimpleName());
+            } catch (InterruptedException failure) {
+                call.cancel(true);
+                Log.warnf("Crew reply failed crew=%s error=interrupted", crew.id());
+            }
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew reply failed crew=%s error=%s", crew.id(), failure.getClass().getSimpleName());
+        } finally {
+            clearCancellationInterrupt();
+        }
+        if (answer == null || answer.isBlank()) {
+            Log.infof("Crew reply fell back to the notice crew=%s", crew.id());
+            notice(crew);
+            return;
+        }
+        String clean = redactor.apply(answer.strip());
+        recordSummary(crew.id(), bounded(clean, settings.maxResultChars()));
+        if (!crew.origin().hasChat()) {
+            Log.infof("Crew reply stored crew=%s", crew.id());
+            return;
+        }
+        send(crew, clean);
+        Log.infof("Crew reply delivered crew=%s", crew.id());
+    }
+
+    private String synthesize(Crew crew, boolean cancelled) {
+        MDC.put(CREW_MDC, crew.id());
+        try {
+            return synthesis.run(CrewResultFrame.prompt(crew, cancelled));
+        } finally {
+            MDC.remove(CREW_MDC);
+        }
+    }
+
+    private synchronized void recordSummary(String id, String summary) {
+        store.find(id).ifPresent(stored -> saveQuietly(stored.withSummary(summary)));
+    }
+
+    private void notice(Crew crew) {
+        if (!crew.origin().hasChat()) {
             return;
         }
         try {
             notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
                     CrewCards.finished(crew, settings.maxTokens())));
         } catch (RuntimeException failure) {
-            Log.warnf("Crew %s completion notice was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
+            Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
+        }
+    }
+
+    private void send(Crew crew, String text) {
+        try {
+            replies.accept(new WorkflowResultReadyEvent(crew.origin().providerId(), crew.origin().chatId(), text));
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
     }
 

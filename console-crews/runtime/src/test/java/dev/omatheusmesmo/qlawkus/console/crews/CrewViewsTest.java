@@ -150,11 +150,11 @@ class CrewViewsTest {
     }
 
     private static Crew crew(String id, Instant createdAt, CrewWorker... workers) {
-        return new Crew(id, "title " + id.charAt(0), "owner", createdAt, REST, false, List.of(workers), 0, null);
+        return new Crew(id, "title " + id.charAt(0), "owner", createdAt, REST, false, List.of(workers), 0, null, null, null);
     }
 
     private static Crew crew(String id, Instant createdAt, CrewOrigin origin) {
-        return new Crew(id, "title", "owner", createdAt, origin, false, List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null);
+        return new Crew(id, "title", "owner", createdAt, origin, false, List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null, null, null);
     }
 
     private static CrewWorker worker(String name, WorkerState state, Instant started, Instant finished) {

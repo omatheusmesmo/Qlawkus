@@ -238,6 +238,48 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++30+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-on-finish]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-on-finish[`+++qlawkus.specialists.crew.on-finish+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.on-finish+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What the chat that started a crew gets when its last worker settles. `reply` runs one model call that writes a short summary answering the owner's request from the results, with a line for any worker that failed, timed out or was cancelled, and an offer of the details; the call is offered no tool, and nothing it says is learned. The full results stay available through the crew status. A crew started without a chat keeps the summary on its board entry and sends nothing. `notice` sends a note with the state of each worker and no model turn. A call that fails or times out falls back to the notice.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_ON_FINISH+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_ON_FINISH+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`reply`, `notice`
+|`+++reply+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-reply-timeout]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-reply-timeout[`+++qlawkus.specialists.crew.reply-timeout+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.reply-timeout+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Longest the reply of `on-finish=reply` may take, counted from the moment the reply starts. When it runs out the chat gets the notice instead, and an answer that arrives later is dropped.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_REPLY_TIMEOUT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_REPLY_TIMEOUT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-specialists_qlawkus-specialists[icon:question-circle[title=More information about the Duration format]]
+|`+++60S+++`
+
 |===
 
 ifndef::no-duration-note[]
