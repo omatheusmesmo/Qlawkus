@@ -29,6 +29,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -48,6 +49,14 @@ public class CalendarTool {
     private static final String MEET_SOLUTION = "hangoutsMeet";
 
     private static final Pattern PLAIN_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    private static final int MAX_RECURRENCE_LINES = 5;
+
+    private static final int MAX_ECHOED_LINE = 80;
+
+    private static final String RRULE_PREFIX = "RRULE:";
+
+    private static final List<String> RECURRENCE_PREFIXES = List.of(RRULE_PREFIX, "EXRULE:", "RDATE:", "EXDATE:");
 
     @Inject
     GoogleCalendarConfig config;
@@ -99,7 +108,7 @@ public class CalendarTool {
     }
 
     @Tool("Create a Google Calendar event. Provide summary, start time and end time. Optionally provide location, attendee email addresses, "
-            + "and set addMeetLink to true to add a Google Meet video link.")
+            + "set addMeetLink to true to add a Google Meet video link, and give recurrence rules to repeat the event.")
     public String createEvent(
             @P("Event title or summary") String summary,
             @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00, or a plain date such as 2026-05-10 for an all-day event") String startTime,
@@ -108,7 +117,8 @@ public class CalendarTool {
             @P(value = "List of attendee email addresses", required = false) List<String> attendeeEmails,
             @P(value = "IANA time zone for the event, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone,
             @P(value = "Description of the event", required = false) String description,
-            @P(value = "Add a Google Meet video link", required = false) Boolean addMeetLink) {
+            @P(value = "Add a Google Meet video link", required = false) Boolean addMeetLink,
+            @P(value = "Recurrence rules as RFC 5545 lines, for example RRULE:FREQ=WEEKLY;BYDAY=MO,WE or RRULE:FREQ=MONTHLY;BYDAY=1FR;COUNT=6. Each line starts with RRULE:, EXRULE:, RDATE: or EXDATE:. Leave it out for a single event.", required = false) List<String> recurrence) {
 
         String zone = zoneOrDefault(timeZone);
         if (!isKnownZone(zone)) {
@@ -139,6 +149,12 @@ public class CalendarTool {
                     + "or plain dates, e.g. 2026-05-10, for an all-day event.";
         }
 
+        List<String> recurrenceRules = recurrenceLines(recurrence);
+        String recurrenceRefusal = recurrenceRefusal(recurrenceRules);
+        if (recurrenceRefusal != null) {
+            return recurrenceRefusal;
+        }
+
         List<CalendarEventAttendee> attendees = List.of();
         if (attendeeEmails != null && !attendeeEmails.isEmpty()) {
             attendees = attendeeEmails.stream()
@@ -154,12 +170,13 @@ public class CalendarTool {
         Integer conferenceDataVersion = wantsMeet ? CONFERENCE_DATA_VERSION : null;
 
         CalendarEvent event = new CalendarEvent(
-                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData);
+                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData, recurrenceRules);
 
         try {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
                     calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
-            return "Event created: " + formatEvent(created);
+            String reply = "Event created: " + formatEvent(created);
+            return recurrenceRules == null ? reply : reply + " | Repeats: " + String.join("; ", recurrenceRules);
         } catch (Exception e) {
             Log.errorf(e, "Failed to create Google Calendar event");
             return diagnoseFailure("create calendar event", e);
@@ -407,6 +424,47 @@ public class CalendarTool {
 
     private static boolean isPlainDate(String value) {
         return value != null && PLAIN_DATE.matcher(value).matches();
+    }
+
+    private static List<String> recurrenceLines(List<String> recurrence) {
+        if (recurrence == null || recurrence.isEmpty()) {
+            return null;
+        }
+        return recurrence.stream()
+                .map(line -> line == null ? "" : line.strip())
+                .toList();
+    }
+
+    private static String recurrenceRefusal(List<String> lines) {
+        if (lines == null) {
+            return null;
+        }
+        if (lines.size() > MAX_RECURRENCE_LINES) {
+            return "Give at most " + MAX_RECURRENCE_LINES + " recurrence lines.";
+        }
+        for (String line : lines) {
+            if (RECURRENCE_PREFIXES.stream().noneMatch(prefix -> startsWithIgnoringCase(line, prefix))) {
+                return "Recurrence line '" + echoed(line) + "' must start with RRULE:, EXRULE:, RDATE: or EXDATE:.";
+            }
+            if (startsWithIgnoringCase(line, RRULE_PREFIX) && !hasFreq(line)) {
+                return "Recurrence line '" + echoed(line) + "' needs FREQ, for example RRULE:FREQ=WEEKLY;BYDAY=MO.";
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasFreq(String rrule) {
+        return Arrays.stream(rrule.substring(RRULE_PREFIX.length()).split(";"))
+                .anyMatch(part -> startsWithIgnoringCase(part, "FREQ="));
+    }
+
+    /** RFC 5545 names are case-insensitive, so {@code rrule:freq=weekly} is as valid as its uppercase form. */
+    private static boolean startsWithIgnoringCase(String text, String prefix) {
+        return text.regionMatches(true, 0, prefix, 0, prefix.length());
+    }
+
+    private static String echoed(String line) {
+        return line.length() > MAX_ECHOED_LINE ? line.substring(0, MAX_ECHOED_LINE) : line;
     }
 
     private static EventDateTime eventTime(String isoTime, String zone) {

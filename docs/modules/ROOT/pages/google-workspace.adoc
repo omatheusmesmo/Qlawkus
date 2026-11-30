@@ -145,7 +145,7 @@ The xref:console.adoc[Console] onboarding wizard can run this same authorization
 |Tool |Description
 
 |`listEvents` |List upcoming events for the next N days. Each event shows its `ID`, which the tools below need.
-|`createEvent` |Create an event (summary, start/end times, optional location, attendees, `timeZone`, `description` and `addMeetLink`). With `addMeetLink` set to true the event gets a Google Meet video link, and the reply shows it. For an all-day event give plain dates such as `2026-12-24`; the end date is inclusive, so a 24 to 26 December event is sent with an end of the 27th. A date mixed with a date-time is refused.
+|`createEvent` |Create an event (summary, start/end times, optional location, attendees, `timeZone`, `description`, `addMeetLink` and `recurrence`). With `addMeetLink` set to true the event gets a Google Meet video link, and the reply shows it. `recurrence` takes RFC 5545 lines, such as `RRULE:FREQ=WEEKLY;BYDAY=MO,WE` for every Monday and Wednesday; the reply shows the rule, and a malformed rule is refused before Google is called. For an all-day event give plain dates such as `2026-12-24`; the end date is inclusive, so a 24 to 26 December event is sent with an end of the 27th. A date mixed with a date-time is refused.
 |`updateEvent` |Change an existing event. Only the fields you give change; `attendeeEmails` replaces the whole guest list, and moving an event needs both start and end (`timeZone` applies to them). Guests are notified.
 |`deleteEvent` |Cancel an event and notify its guests.
 |`checkAvailability` |Check availability for a given date. Returns busy time ranges.

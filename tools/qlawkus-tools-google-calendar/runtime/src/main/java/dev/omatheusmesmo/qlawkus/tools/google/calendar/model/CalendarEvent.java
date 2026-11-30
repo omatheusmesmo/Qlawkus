@@ -19,7 +19,8 @@ public record CalendarEvent(
         @JsonProperty("attendees") List<CalendarEventAttendee> attendees,
         @JsonProperty("htmlLink") String htmlLink,
         @JsonProperty("hangoutLink") String hangoutLink,
-        @JsonProperty("conferenceData") ConferenceData conferenceData) {
+        @JsonProperty("conferenceData") ConferenceData conferenceData,
+        @JsonProperty("recurrence") List<String> recurrence) {
 
     public CalendarEvent {
         attendees = attendees != null ? attendees : List.of();
