@@ -48,6 +48,8 @@ Messaging adds one line per accepted or rejected inbound message, per reply deli
 The `dev.langchain4j.agentic.agent.AgentInvocationHandler` category is held at ERROR in `client`'s `META-INF/microprofile-config.properties`, pinned by `AgentInvocationHandlerLogLevelTest`.
 The operator-facing field reference is the "How to read an agent turn" section of `site/content/operations.adoc`.
 
+**Startup report.** Extensions report their state through the `DiagnosticsContributor` SPI in `ops/`, and `StartupReport` collects every contributor for the boot block and `GET /api/admin/diagnostics`; a line carries states and key names only, never a configured value, and a throwing contributor becomes an `unknown` line rather than a failed boot.
+
 **Metrics stay off the public port.** `app/` enables the management interface and keeps health on the main one (`quarkus.smallrye-health.management.enabled=false`), so `/q/metrics` is served only on 9000, unauthenticated, and the public port answers 404.
 The same port serves plain HTML at `/q/dashboard` (tool catalog and a small metrics slice via `ops.OpsDashboard`).
 Not basic auth on the scrape: every authenticated identity is the admin, so a scrape credential would be the admin password in plaintext.
