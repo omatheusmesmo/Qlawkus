@@ -242,6 +242,30 @@ The agent has three tools, usable only from an authenticated owner conversation:
 
 Only one crew runs at a time. A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
 
+=== Which one to use
+
+The agent has several ways to do work outside the current reply. This table is the rule the tool descriptions follow.
+
+[cols="1,2", options="header"]
+|===
+|Need |Use
+
+|A question it can answer in this turn, or one short tool call
+|Answer directly. Delegating adds a model turn for nothing.
+
+|A read-only second opinion on text already in the conversation, from one or two saved specialists
+|`runSpecialists`. It blocks the reply, takes a snapshot of up to 4 KiB and stops after 45 seconds.
+
+|Work in the background, parallel parts, or minutes of work with tools (within the owner's ceiling)
+|`startCrew`. It returns at once and the chat is notified when every worker has finished.
+
+|Something to run later, or on a recurring schedule
+|`scheduleTask`. Each run is a full agent turn whose reply goes to a chat.
+
+|The owner's periodic checklist, checked unattended
+|Heartbeat. The owner configures it, and the model does not call it.
+|===
+
 === What a worker may do
 
 A worker is a full agent turn, in a conversation of its own (`qlawkus-crew-<crewId>-<name>`) that is deleted before and after the turn. It runs on the `crew` workload. It follows the owner's xref:approvals.adoc[permission matrix], as the owner's own turn does, and the agent that starts the crew can only narrow it per worker, never widen it.
