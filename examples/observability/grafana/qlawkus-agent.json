@@ -1232,7 +1232,7 @@
       "type": "timeseries",
       "title": "NVIDIA turn gate latency",
       "description": "Mean decision request duration by question, in seconds.",
-      "id": 36,
+      "id": 50,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1434,7 +1434,7 @@
     {
       "type": "timeseries",
       "title": "Approval requests",
-      "description": "Gated tool calls per second: pending requests the owner must decide, and refusals before any request existed.",
+      "description": "Gated tool calls per second: pending requests the owner must decide, refusals before any request existed, and heartbeat asks that joined a request still pending (reused).",
       "id": 37,
       "datasource": {
         "type": "prometheus",
@@ -1600,6 +1600,90 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Unattended holds by source and reason",
+      "description": "Calls that nobody watched and that were held for the owner instead of run: the heartbeat's delete and send floor, read-only mode, and tools the build did not classify. Crew workers are counted under source crew.",
+      "id": 48,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 139
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (source, reason) (increase(qlawkus_approval_unattended_total[$__rate_interval]))",
+          "legendFormat": "{{source}} {{reason}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Reused and new approval requests",
+      "description": "Requests the owner was newly asked about (created) against heartbeat asks that joined a request still pending (reused). Many reused with few created is a checklist repeating one action.",
+      "id": 49,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 139
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (outcome) (increase(qlawkus_approval_requests_total{outcome=~\"created|reused\"}[$__rate_interval]))",
+          "legendFormat": "{{outcome}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Crews",
       "id": 42,
@@ -1608,7 +1692,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 139
+        "y": 147
       },
       "panels": []
     },
@@ -1625,7 +1709,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 140
+        "y": 148
       },
       "fieldConfig": {
         "defaults": {
@@ -1667,7 +1751,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 140
+        "y": 148
       },
       "fieldConfig": {
         "defaults": {
@@ -1709,7 +1793,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 148
+        "y": 156
       },
       "fieldConfig": {
         "defaults": {
@@ -1760,7 +1844,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 148
+        "y": 156
       },
       "fieldConfig": {
         "defaults": {
@@ -1802,7 +1886,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 156
+        "y": 164
       },
       "fieldConfig": {
         "defaults": {

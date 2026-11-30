@@ -33,22 +33,27 @@ public class ApprovalPolicy implements ApprovalReasons {
         this.permissions = permissions;
     }
 
-    /** Whether a call to the named tool must be approved by the owner before it runs. */
+    /**
+     * Whether a call to the named tool must be approved by the owner before it runs. Every requirement is asked
+     * even when the matrix already asks or the list already names the tool: an unattended hold is counted by the
+     * requirement that decides it, and a hold the matrix would also impose is still a hold.
+     */
     public boolean requires(String toolName) {
-        return permissions.levelOf(toolName) == PermissionLevel.ASK || reasonFor(toolName).isPresent();
+        UnattendedHolds.clear();
+        boolean matrixAsks = permissions.levelOf(toolName) == PermissionLevel.ASK;
+        return reasonFor(toolName).isPresent() || matrixAsks;
     }
 
     /** Why the tool waits for a reason other than the matrix: the approval list or an extension. */
     @Override
     public Optional<String> reasonFor(String toolName) {
+        boolean extensionAsks = false;
+        for (ApprovalRequirement requirement : requirements) {
+            extensionAsks |= requirement.requires(toolName);
+        }
         if (config.tools().orElse(List.of()).contains(toolName)) {
             return Optional.of("listed in qlawkus.approval.tools");
         }
-        for (ApprovalRequirement requirement : requirements) {
-            if (requirement.requires(toolName)) {
-                return Optional.of("required by an extension");
-            }
-        }
-        return Optional.empty();
+        return extensionAsks ? Optional.of("required by an extension") : Optional.empty();
     }
 }
