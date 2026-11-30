@@ -121,7 +121,7 @@ The xref:console.adoc[Console] onboarding wizard can run this same authorization
 
 == Available tools
 
-=== Gmail (8 tools)
+=== Gmail (9 tools)
 
 [cols="1,3",options="header"]
 |===
@@ -130,6 +130,7 @@ The xref:console.adoc[Console] onboarding wizard can run this same authorization
 |`listEmails` |List recent Gmail messages. Optionally filter by query.
 |`getEmail` |Get the full content of a single message by ID.
 |`sendEmail` |Send a message (recipient, subject, body). Has a 30-second duplicate-send guard.
+|`createEmailDraft` |Save a message as a draft without sending it (recipient, subject, body, optional reply to a message ID so the draft joins that thread). The owner reviews and sends it from Gmail.
 |`replyToEmail` |Reply to a message (threaded, supports reply-all).
 |`searchEmails` |Search messages by query.
 |`trashEmail` |Move a message to trash.
