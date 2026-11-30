@@ -25,6 +25,9 @@ include::includes/qlawkus-client_qlawkus.agent.adoc[]
 === Shared reply language
 include::includes/qlawkus-client_qlawkus.reply-language.adoc[]
 
+=== Brand kit
+include::includes/qlawkus-client_qlawkus.brand.adoc[]
+
 === Cognition backend
 include::includes/qlawkus-client_qlawkus.cognition.adoc[]
 

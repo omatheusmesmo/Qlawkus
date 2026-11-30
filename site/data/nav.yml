@@ -42,6 +42,9 @@ groups:
       - path: operations
         file: operations.adoc
         title: Operations
+      - path: brand
+        file: brand.adoc
+        title: Brand
   - title: Integrations
     pages:
       - path: web-search

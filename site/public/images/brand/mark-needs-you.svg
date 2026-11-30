@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+  <title id="t">Needs-you mark</title>
+  <desc id="d">The needs-you status mark, a diamond in the failure red. It means the owner must decide or act.</desc>
+  <style>
+    svg { --accent: #b85609; --up: #2f7d40; --danger: #c0392b; --muted: #5f5a64; }
+    @media (prefers-color-scheme: dark) {
+      svg { --accent: #f2a45c; --up: #63c27a; --danger: #ef6f60; --muted: #a9a3b1; }
+    }
+    .c-accent { fill: var(--accent); stroke: var(--accent); }
+    .c-up { fill: var(--up); stroke: var(--up); }
+    .c-danger { fill: var(--danger); stroke: var(--danger); }
+    .c-muted { fill: var(--muted); stroke: var(--muted); }
+    .ring { fill: none; stroke-width: 6; }
+    .cross { fill: none; stroke-width: 7; stroke-linecap: round; }
+  </style>
+  <path class="c-danger" d="M32 8 L56 32 L32 56 L8 32 Z"/>
+</svg>

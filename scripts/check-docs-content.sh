@@ -31,6 +31,14 @@ for svg in composition-flow memory-layers model-chain redeploy-sequence shutdown
   grep -q 'prefers-color-scheme: dark' "$f" || fail "$svg.svg has no dark palette"
 done
 
+for svg in mark-working mark-done mark-needs-you mark-failed mark-waiting; do
+  f="$root/site/public/images/brand/$svg.svg"
+  [ -s "$f" ] || { fail "missing brand mark $f"; continue; }
+  grep -q '<title' "$f" || fail "$svg.svg has no <title>"
+  grep -q '<desc' "$f" || fail "$svg.svg has no <desc>"
+  grep -q 'prefers-color-scheme: dark' "$f" || fail "$svg.svg has no dark palette"
+done
+
 while IFS= read -r ref; do
   [ -s "$root/site/public/images/$ref" ] || fail "image reference does not exist: $ref"
   [ -s "$root/docs/modules/ROOT/images/$ref" ] || fail "image missing from the Antora mirror: $ref"

@@ -1,0 +1,137 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-brand-name]] [.property-path]##link:#qlawkus-client_qlawkus-brand-name[`+++qlawkus.brand.name+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.name+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Display name the agent shows on platforms that let a bot set its own name.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_NAME+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_NAME+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++Qlawkus+++`
+
+a| [[qlawkus-client_qlawkus-brand-accent]] [.property-path]##link:#qlawkus-client_qlawkus-brand-accent[`+++qlawkus.brand.accent+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.accent+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Accent colour as `++#++RRGGBB`: the console accent, the container accent of chat cards and the Slack attachment colour. The console stylesheet must carry the same value.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_ACCENT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_ACCENT+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++#F5821F+++`
+
+a| [[qlawkus-client_qlawkus-brand-positive]] [.property-path]##link:#qlawkus-client_qlawkus-brand-positive[`+++qlawkus.brand.positive+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.positive+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Colour as `++#++RRGGBB` for done states.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_POSITIVE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_POSITIVE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++#43A35F+++`
+
+a| [[qlawkus-client_qlawkus-brand-attention]] [.property-path]##link:#qlawkus-client_qlawkus-brand-attention[`+++qlawkus.brand.attention+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.attention+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Colour as `++#++RRGGBB` for needs-you and failure states.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_ATTENTION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_ATTENTION+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++#C0392B+++`
+
+a| [[qlawkus-client_qlawkus-brand-avatar]] [.property-path]##link:#qlawkus-client_qlawkus-brand-avatar[`+++qlawkus.brand.avatar+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.avatar+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Avatar as a file path or a URL. Unset means the bundled `qlawkus-avatar.png` (512 px).
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_AVATAR+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_AVATAR+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-client_qlawkus-brand-tagline]] [.property-path]##link:#qlawkus-client_qlawkus-brand-tagline[`+++qlawkus.brand.tagline+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.brand.tagline+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+One short line describing the agent, for platform descriptions such as the Telegram short description.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_BRAND_TAGLINE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_BRAND_TAGLINE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|`+++Your own agent, on your own machine.+++`
+
+|===
+

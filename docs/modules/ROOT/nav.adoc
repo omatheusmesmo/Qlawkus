@@ -23,6 +23,7 @@
 * xref:approvals.adoc[Owner Approvals]
 * xref:secrets.adoc[Secrets]
 * xref:operations.adoc[Operations]
+* xref:brand.adoc[Brand]
 
 [.list-top-item]
 .Integrations
