@@ -37,7 +37,7 @@ public class CredentialVaultService {
     private volatile boolean renewalScheduled;
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
-    private boolean useVault() {
+    boolean useVault() {
         return database.isActive() && vaultConfig.enabled() && vaultConfig.encryptionPassphrase().isPresent()
             && !vaultConfig.encryptionPassphrase().get().isBlank();
     }
@@ -225,6 +225,14 @@ public class CredentialVaultService {
         renewMemoryAccessToken();
         MemoryCredential refreshed = memoryStore;
         return refreshed != null ? refreshed.accessToken() : null;
+    }
+
+    public boolean hasCredential() {
+        if (useVault()) {
+            return database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
+        }
+        MemoryCredential current = memoryStore;
+        return current != null && current.refreshToken() != null;
     }
 
     public String getDecryptedRefreshToken() {

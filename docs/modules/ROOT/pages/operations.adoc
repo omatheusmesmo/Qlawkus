@@ -571,6 +571,25 @@ If you build your own distribution, either keep the same split or put `/q/metric
 
 == Troubleshooting
 
+=== Start with the startup report
+
+When the application is ready it writes one INFO block that says what the agent runs with, one line per subsystem, and then one WARN for each subsystem that is degraded:
+
+----
+Qlawkus ready
+  core             version=0.10.1 profile=prod
+  storage          backend=markdown
+  google           datasource=off vault=memory authorized=no missing=datasource,passphrase
+  brag             enabled=false
+WARN google: datasource=off vault=memory authorized=no missing=datasource,passphrase. Google tokens are lost on restart. Set QUARKUS_DATASOURCE_GOOGLE_AUTH_JDBC_URL (with its username and password), QLAWKUS_VAULT_ENABLED=true and QLAWKUS_VAULT_PASSPHRASE, then re-authorize.
+----
+
+Each line is a subsystem and its state as `key=value` pairs. The values are states, names, the version and the profile, and nothing else: a JDBC URL, a username, a password, a passphrase or a token never appears, and a datasource is reported only as `on` or `off`. The `missing=` list names what is absent (`datasource`, `vault` for `QLAWKUS_VAULT_ENABLED`, `passphrase` for `QLAWKUS_VAULT_PASSPHRASE`), so the WARN's action is the list of things to set. With the vault in the database but no credential stored (`authorized=no`), Google is degraded too and the WARN asks the owner to authorize it. A subsystem that is off on purpose is not degraded: Brag reports `enabled=false` and no warning.
+
+The same lines are served as JSON at `GET /api/admin/diagnostics`, behind Basic auth like the other admin endpoints. Each entry has `subsystem`, `summary`, `severity` (`OK` or `DEGRADED`) and `action` (null when there is nothing to do). A subsystem whose check throws shows up as `unknown (<exception class>)` and does not stop the boot.
+
+The report covers the core, storage, Google and Brag subsystems today. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet.
+
 === How to read an agent turn
 
 A failed turn can be explained from its own log lines, without the source. Collect them by the conversation id that the turn line names: in the JSON console filter on `mdc.conversation`, in Loki filter on `|= "conversation=qlawkus-shared"`. Roughly in the order they are written, the lines are the fallback warning if one fired, the `Tool call` lines of the turn, the `Agent turn` line, and the `Reply delivery` line for the reply.
