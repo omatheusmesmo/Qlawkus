@@ -6,6 +6,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.client.ClientRequestContext;
 import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.Response;
 
 import java.io.IOException;
 
@@ -16,15 +17,20 @@ public class GoogleAuthHeadersFilter implements ClientRequestFilter {
 
     @Override
     public void filter(ClientRequestContext context) throws IOException {
-        if (vaultInstance.isUnsatisfied()) {
-            Log.warn("CredentialVaultService not available, skipping Authorization header");
-            return;
-        }
-        String token = vaultInstance.get().getAccessToken();
+        CredentialVaultService vault = vaultInstance.isUnsatisfied() ? null : vaultInstance.get();
+        String token = vault == null ? null : vault.getAccessToken();
         if (token != null) {
             context.getHeaders().putSingle(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-        } else {
-            Log.warn("No Google access token available, request will proceed without Authorization header");
+            return;
         }
+        if (vault != null && vault.hasCredential()) {
+            Log.warn("Google request refused before it left the process: a credential is stored but no access "
+                + "token could be obtained. The log line above says why; re-authorize Google if this persists.");
+            context.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
+            return;
+        }
+        Log.warn("Google request refused before it left the process: Google is not connected. Connect it from "
+            + "the console or ask the agent to start the Google authorization.");
+        context.abortWith(Response.status(Response.Status.UNAUTHORIZED).build());
     }
 }

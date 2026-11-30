@@ -209,7 +209,15 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 |`access_denied` |Add your account as a test user in OAuth consent screen.
 |`invalid_grant` |Token expired or revoked. Clear the vault and re-authorize.
 |Tools not showing up |Verify the tool is enabled (see step 5) and the required API is enabled in Google Cloud Console.
+|`Google is not connected` |No credential is stored or in memory. The tools do not call Google at all: authorize Google (see section 7), then retry.
+|`Google tools are off in this build` |The application was built with `qlawkus.google.vault.enabled=false`, so it has nowhere to keep a token and authorizing would not help. Rebuild with `QLAWKUS_VAULT_ENABLED=true`.
+|`insufficient scope` (HTTP 403) |Google received a token and refused the request because the token lacks a scope. Re-authorize so the consent includes the scopes the tool needs.
+|`access token is missing or expired` (HTTP 401) |A credential is stored, but no access token can be obtained, for example because the refresh token was revoked. Re-authorize.
 |===
+
+"Not connected" and "insufficient scope" call for different fixes. The agent never sends a Google request without an access token, so the first means no credential exists at all, while the second means a credential exists but its scopes do not cover the request. A plain 403 whose response does not name a scope problem is reported as a forbidden resource, not as a scope problem.
+
+Tokens kept in memory (the vault is disabled or has no passphrase) are lost when the process restarts. After a restart the agent is not connected until the owner authorizes Google again, and the tools answer with the not-connected message. The log line `Refresh token captured in MEMORY ONLY` marks this mode when the token is captured.
 
 == Scopes Reference
 

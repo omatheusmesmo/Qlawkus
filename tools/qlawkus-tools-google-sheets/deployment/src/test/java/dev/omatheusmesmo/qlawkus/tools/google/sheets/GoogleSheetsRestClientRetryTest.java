@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tools.google.sheets;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 /**
  * Transient failures (429, 5xx, network) are retried with backoff; permanent failures (401, 404, ...)
@@ -26,8 +29,13 @@ class GoogleSheetsRestClientRetryTest {
     @RestClient
     GoogleSheetsRestClient client;
 
+    @InjectMock
+    CredentialVaultService vault;
+
     @BeforeEach
     void resetWiremock() {
+        when(vault.hasCredential()).thenReturn(true);
+        when(vault.getAccessToken()).thenReturn("test-access-token");
         wiremock.resetToDefaultMappings();
         wiremock.resetScenarios();
     }

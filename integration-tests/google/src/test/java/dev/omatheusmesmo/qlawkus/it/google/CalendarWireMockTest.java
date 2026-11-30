@@ -10,6 +10,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.lang.reflect.Method;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
@@ -35,6 +36,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CalendarWireMockTest {
 
     WireMock wiremock;
+
+    @Inject
+    GoogleCredentialFixture credentials;
+
+    @BeforeEach
+    void authorizeGoogle() {
+        credentials.authorized();
+    }
 
     @Inject
     @QlawTool

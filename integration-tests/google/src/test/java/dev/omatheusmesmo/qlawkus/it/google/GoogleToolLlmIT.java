@@ -29,6 +29,14 @@ class GoogleToolLlmIT {
     WireMock wiremock;
 
     @Inject
+    GoogleCredentialFixture credentials;
+
+    @BeforeEach
+    void authorizeGoogle() {
+        credentials.authorized();
+    }
+
+    @Inject
     AgentService agentService;
 
     @BeforeEach
