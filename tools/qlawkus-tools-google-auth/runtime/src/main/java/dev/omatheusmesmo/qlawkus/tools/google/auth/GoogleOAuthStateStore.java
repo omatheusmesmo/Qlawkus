@@ -56,11 +56,11 @@ public class GoogleOAuthStateStore {
                 ? database.inTransaction(() -> takeFromDatabase(token))
                 : inMemory.remove(token);
         if (entity == null) {
-            Log.warn("GoogleOAuthStateStore: unknown state token");
+            Log.warn("GoogleOAuthStateStore: unknown state token. Start the authorization again.");
             return null;
         }
         if (entity.expiresAt.isBefore(Instant.now())) {
-            Log.warn("GoogleOAuthStateStore: expired state token");
+            Log.warn("GoogleOAuthStateStore: expired state token. Start the authorization again.");
             return null;
         }
         return entity;

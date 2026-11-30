@@ -108,7 +108,7 @@ public class PrimaryChatGuard {
                 .done()
                 .withFallback()
                 .skipOn(rejectionAborts(workload))
-                .handler(cause -> onFallback())
+                .handler(cause -> onFallback(cause))
                 .done();
         workloads.applyBulkhead(builder, workload);
         return builder.build();
@@ -148,9 +148,10 @@ public class PrimaryChatGuard {
      * call. Counting here rather than inspecting the breaker means a switch is recorded even when the
      * circuit never opens, which is the common case for a single transient failure.
      */
-    private ChatResponse onFallback() {
+    private ChatResponse onFallback(Throwable cause) {
         Tier tier = currentFallback.get();
         meters.fallback(AgentMeters.SURFACE_CHAT, tier.name());
+        Log.warnf("Primary chat model failed: %s Answering with the %s tier.", ModelProblems.explain(cause), tier.name());
         return tier.serve().get();
     }
 
@@ -183,7 +184,13 @@ public class PrimaryChatGuard {
      * permanent failure is no less permanent for having nowhere to fall back to.
      */
     public ChatResponse callPrimaryOnly(Supplier<ChatResponse> primary) {
-        return failures.observe(WorkloadGuards.CHAT, resolve(WorkloadContext.current()), primary);
+        try {
+            return failures.observe(WorkloadGuards.CHAT, resolve(WorkloadContext.current()), primary);
+        } catch (RuntimeException failure) {
+            Log.warnf("Primary chat model failed: %s No fallback is configured. %s",
+                    ModelProblems.explain(failure), ModelProblems.NO_FALLBACK_ACTION);
+            throw failure;
+        }
     }
 
     /**

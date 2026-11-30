@@ -56,7 +56,7 @@ class TelegramDeliveryLogTest {
     }
 
     @Test
-    void rejectedReplyWarnsWithExceptionClassAndNoText() {
+    void rejectedReplyWarnsWithTheCauseTheTokenActionAndNoText() {
         wiremock.register(post(urlEqualTo(SEND)).willReturn(aResponse().withStatus(401)));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
@@ -68,7 +68,7 @@ class TelegramDeliveryLogTest {
             assertEquals(Level.WARNING, failed.get(0).level());
             String line = failed.get(0).message();
             assertTrue(line.contains("provider=telegram chatId=chat-tg-2 kind=text sentParts=0 of 1"), line);
-            assertTrue(line.contains("exception=ClientWebApplicationException"), line);
+            assertTrue(line.endsWith(": ClientWebApplicationException, HTTP 401. Check the Telegram bot token."), line);
             assertEquals("telegram", failed.get(0).mdc().get("channel"));
             assertTrue(logs.lines().stream().noneMatch(l -> l.message().contains("private reply text")),
                     () -> "reply text reached a log line: " + logs.lines());

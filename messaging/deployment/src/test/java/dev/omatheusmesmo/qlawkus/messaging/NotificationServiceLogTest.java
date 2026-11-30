@@ -3,13 +3,13 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.net.ConnectException;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,9 +36,6 @@ class NotificationServiceLogTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = chunkingService;
-        SecretRedactor redactor = Mockito.mock(SecretRedactor.class);
-        when(redactor.redact(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
-        service.redactor = redactor;
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
@@ -88,7 +85,7 @@ class NotificationServiceLogTest {
             String line = failed.get(0).message();
             assertTrue(line.contains("chatId=chat-log-2"), line);
             assertTrue(line.contains("sentParts=0 of 1"), line);
-            assertTrue(line.contains("exception=IllegalStateException"), line);
+            assertTrue(line.endsWith(": IllegalStateException."), line);
             assertEquals("telegram", failed.get(0).mdc().get("channel"));
             assertNoContent(logs, "secret");
             assertTrue(logs.containing("Reply delivered").isEmpty());
@@ -107,31 +104,52 @@ class NotificationServiceLogTest {
             List<MessagingLogCapture.Line> failed = logs.containing("Reply delivery failed");
             assertEquals(1, failed.size(), () -> "expected one failure warning, got " + logs.lines());
             String line = failed.get(0).message();
-            assertTrue(line.contains("exception=WebApplicationException"), line);
-            assertTrue(line.endsWith(" httpStatus=400"), line);
+            assertTrue(line.endsWith(": WebApplicationException, HTTP 400."), line);
             assertNoContent(logs, "secret");
         }
     }
 
     @Test
-    void aProviderThatExposesItsOwnErrorDetailHasItRedactedAndBoundedOnTheLine() {
+    void aRejectedBotTokenLogsTheCauseAndTheActionForTheAdapter() {
+        when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
+        when(provider.send(any(), any())).thenReturn(
+                Uni.createFrom().failure(new WebApplicationException("rejected", 401)));
+
+        try (MessagingLogCapture logs = new MessagingLogCapture()) {
+            service.send("telegram", "chat-log-7", "secret reply body", "conv-log-7").await().indefinitely();
+
+            String line = logs.containing("Reply delivery failed").get(0).message();
+            assertTrue(line.endsWith(": WebApplicationException, HTTP 401. Check the Telegram bot token."), line);
+            assertNoContent(logs, "secret");
+        }
+    }
+
+    @Test
+    void aRefusedConnectionLogsTheNetworkActionForTheAdapter() {
+        when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
+        when(provider.send(any(), any())).thenReturn(
+                Uni.createFrom().failure(new ConnectException("Connection refused")));
+
+        try (MessagingLogCapture logs = new MessagingLogCapture()) {
+            service.send("telegram", "chat-log-8", "secret reply body", "conv-log-8").await().indefinitely();
+
+            String line = logs.containing("Reply delivery failed").get(0).message();
+            assertTrue(line.endsWith(": ConnectException. Check network access to Telegram."), line);
+        }
+    }
+
+    @Test
+    void aProviderStatusAndCodeAreNamedOnTheLine() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
         when(provider.send(any(), any())).thenReturn(Uni.createFrom().failure(new IllegalStateException("opaque")));
-        when(provider.deliveryFailure(any())).thenReturn(Optional.of(
-                new DeliveryFailure(403, "50013", "Missing token " + "sk-live-123456789 " + "x".repeat(300))));
-        SecretRedactor redactor = Mockito.mock(SecretRedactor.class);
-        when(redactor.redact(anyString())).thenAnswer(invocation ->
-                invocation.getArgument(0, String.class).replace("sk-live-123456789", "[redacted]"));
-        service.redactor = redactor;
+        when(provider.deliveryFailure(any())).thenReturn(Optional.of(new DeliveryFailure(403, "50013")));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
             service.send("telegram", "chat-log-6", "secret reply body", "conv-log-6").await().indefinitely();
 
             String line = logs.containing("Reply delivery failed").get(0).message();
-            assertTrue(line.contains(" httpStatus=403 providerCode=50013 providerMessage=Missing token [redacted] x"),
-                    line);
-            assertFalse(line.contains("sk-live"), line);
-            assertTrue(line.matches("(?s).*providerMessage=[^\\n]{0,200}$"), line);
+            assertTrue(line.endsWith(": IllegalStateException, HTTP 403, 50013. Check the Telegram bot token."), line);
+            assertNoContent(logs, "secret");
         }
     }
 
@@ -164,7 +182,7 @@ class NotificationServiceLogTest {
             List<MessagingLogCapture.Line> failed = logs.containing("Reply delivery failed");
             assertEquals(1, failed.size(), () -> "expected one failure warning, got " + logs.lines());
             assertTrue(failed.get(0).message().contains("kind=voice"), failed.get(0).message());
-            assertTrue(failed.get(0).message().contains("exception=IllegalStateException"), failed.get(0).message());
+            assertTrue(failed.get(0).message().endsWith(": IllegalStateException."), failed.get(0).message());
             assertNoContent(logs, "secret");
         }
     }

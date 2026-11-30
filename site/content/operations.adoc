@@ -400,12 +400,20 @@ Failed to renew Google access token: ClientWebApplicationException, HTTP 400, in
 
 The cause is the exception type, the HTTP status and the OAuth error code from the token endpoint, never its description or any token. The stack trace is still attached to the line.
 
-Each messaging channel adds lines for what it received and what it sent. An accepted message logs once with its kind and a length (characters for text, bytes for voice); a sender outside the allowlist logs one warning with the provider and user id. A reply logs once, after the platform accepted every part, with the number of parts and the send time; a failed delivery logs one warning with the exception class and, when the platform answered, the HTTP status and its error code and message. Voice logs the transcription and the synthesis:
+The same shape covers the other places that name a failure: the model fallback, an MCP server that will not connect, and the Google OAuth callback. Each line states the cause and, when one is known, the action to take:
+
+----
+Primary chat model failed: HttpException, HTTP 401. Check LLM_API_KEY. Answering with the fallback tier.
+MCP connection docs discovery unavailable: ConnectException. Check that MCP server docs is running and reachable.
+GoogleOAuth callback: Google returned error=access_denied. The owner declined the consent screen; start authorization again.
+----
+
+Each messaging channel adds lines for what it received and what it sent. An accepted message logs once with its kind and a length (characters for text, bytes for voice); a sender outside the allowlist logs one warning with the provider and user id. A reply logs once, after the platform accepted every part, with the number of parts and the send time; a failed delivery logs one warning with its cause: the exception type and, when the platform answered, the HTTP status and its error code. A rejected bot token or an unreachable platform also names the action. Voice logs the transcription and the synthesis:
 
 ----
 Message accepted provider=telegram chatId=123456 userId=789 kind=text length=42
 Reply delivered provider=telegram chatId=123456 parts=2 kind=text elapsedMs=318
-Reply delivery failed provider=telegram chatId=123456 kind=text sentParts=0 of 1 exception=ClientWebApplicationException elapsedMs=212 httpStatus=400
+Reply delivery failed provider=telegram chatId=123456 kind=text sentParts=0 of 1 elapsedMs=212: ClientWebApplicationException, HTTP 401. Check the Telegram bot token.
 Voice transcribed engine=whisper audioBytes=48213 elapsedMs=1270 outcome=ok
 Speech synthesized provider=openai language=pt chars=180 elapsedMs=940 outcome=ok
 ----
@@ -618,14 +626,14 @@ The `Agent turn` line carries these fields:
 
 The `Tool call` line carries `tool` in the MDC and in its text, with `outcome` and `duration`. A failed call is a warning with `error` and `cause` appended. A tool that reports a failure in its returned text instead of throwing gets no `cause`, because there is no exception to read; its text is content, and content is logged only at DEBUG.
 
-The `Reply delivery failed` line carries `provider`, `chatId`, `kind`, `sentParts` of the total, the exception class and `elapsedMs`. When the platform answered, it also carries `httpStatus`, `providerCode` and `providerMessage`. The status is present for Telegram and Slack when their client raised an HTTP error, and for Discord; the Discord code and message are Discord's own (`10003` is an unknown channel, `50001` a missing access, `50013` missing permissions). Any 4xx other than 429 is permanent and is not retried; a 429 or a 5xx is retried first, so the line appears only after the retries are spent.
+The `Reply delivery failed` line carries `provider`, `chatId`, `kind`, `sentParts` of the total, `elapsedMs`, and after the colon the cause: the exception type, then `HTTP <status>` when the platform answered, then Discord's error code when it sent one (`10003` is an unknown channel, `50001` a missing access, `50013` missing permissions). The platform's own message text is never logged. The status is present for Telegram and Slack when their client raised an HTTP error, and for Discord. Any 4xx other than 429 is permanent and is not retried; a 429 or a 5xx is retried first, so the line appears only after the retries are spent.
 
 To find the cause of each outcome:
 
 * `outcome=error` with `error` and `cause`: the `error` class is the innermost exception, not the wrapper that reached the caller, so search the code for that class and read `cause` against it. A failure that reaches the `chatSync` or `chat` entry points is also logged as `ERROR Agent turn failed`, with the full stack trace.
-* `MessagingOrchestrator: agent failed, falling back to AgentService` with `error` and `cause`: the primary path failed and the reply came from the fallback. The same conversation then has a second `Agent turn` line with `outcome=ok`. The cause on the warning is the first failure to read.
+* `MessagingOrchestrator: agent failed: <cause>. Answering through AgentService instead.`: the primary path failed and the reply came from the fallback. The same conversation then has a second `Agent turn` line with `outcome=ok`. The cause on the warning is the first failure to read, and `Primary chat model failed` names the same cause from the model guard. When the provider rejected the key (HTTP 401 or 403) the line adds `Check LLM_API_KEY.`; with no secondary model configured, `Configure a secondary model to keep answering.` says what would have kept the reply going.
 * `Tool call <name> outcome=error` with `error` and `cause`: the named tool threw. Its root cause is the `error` class, and the tool's own code is the place to look.
-* `Reply delivery failed` with `httpStatus`: the reply never reached the platform. A `401` or `403` points at the bot token or the bot's permissions. A `404` on Discord means the channel does not exist or is not visible to the bot. A `400` is a rejected request, and on Telegram a wrong chat id is reported that way. Discord's `providerCode` narrows the cause further.
+* `Reply delivery failed` with `HTTP 401` or `HTTP 403`: the reply never reached the platform, and the line says `Check the <platform> bot token.`. The bot token or the bot's permissions are the place to look. A `404` on Discord means the channel does not exist or is not visible to the bot. A `400` is a rejected request, and on Telegram a wrong chat id is reported that way. Discord's `providerCode` narrows the cause further.
 * `outcome=cancelled`: the caller went away before the turn finished; there is no error to find.
 
 

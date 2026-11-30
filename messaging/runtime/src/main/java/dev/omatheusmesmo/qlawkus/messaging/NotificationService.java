@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.messaging;
 
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -29,9 +28,6 @@ public class NotificationService {
 
     @Inject
     FormatterRegistry formatterRegistry;
-
-    @Inject
-    SecretRedactor redactor;
 
     @Inject
     ChunkingService chunkingService;
@@ -127,20 +123,13 @@ public class NotificationService {
     private void logFailed(String providerId, String chatId, String conversation, String kind, long sent,
                            long total, Throwable failure, long startNanos, Optional<DeliveryFailure> detail) {
         MessagingLog.warn(providerId, conversation,
-                "Reply delivery failed provider=%s chatId=%s kind=%s sentParts=%d of %d exception=%s elapsedMs=%d%s",
-                providerId, chatId, kind, sent, total, MessagingLog.exceptionName(failure), elapsedMs(startNanos),
-                describeDelivery(detail));
+                "Reply delivery failed provider=%s chatId=%s kind=%s sentParts=%d of %d elapsedMs=%d: %s",
+                providerId, chatId, kind, sent, total, elapsedMs(startNanos),
+                DeliveryProblems.explain(providerId, failure, detail));
     }
 
     private static Optional<DeliveryFailure> failureDetail(MessagingProvider provider, Throwable failure) {
         return provider.deliveryFailure(failure).or(() -> DeliveryFailure.fromHttpStatus(failure));
-    }
-
-    private String describeDelivery(Optional<DeliveryFailure> detail) {
-        return detail.map(value -> value.describe(redactor::redact))
-                .filter(text -> !text.isEmpty())
-                .map(text -> " " + text)
-                .orElse("");
     }
 
     private static long elapsedMs(long startNanos) {

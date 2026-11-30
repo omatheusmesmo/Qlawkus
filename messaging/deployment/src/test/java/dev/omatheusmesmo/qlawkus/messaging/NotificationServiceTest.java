@@ -7,7 +7,6 @@ import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,7 +119,6 @@ class NotificationServiceTest {
         when(chunkingService.chunk("hello", "telegram")).thenReturn(List.of("one", "two"));
         when(chunkingService.chunk(notice, "telegram")).thenReturn(List.of(notice));
         when(provider.send("chat-1", "two")).thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
-        service.redactor = mock(SecretRedactor.class);
         var audit = mock(TaskAudit.class);
         var listener = new WorkflowResultDeliveryListener();
         listener.notificationService = service;

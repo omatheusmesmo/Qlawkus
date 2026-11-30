@@ -37,7 +37,8 @@ public class GoogleOAuthStartResource {
     @Produces(MediaType.TEXT_HTML)
     public Response start() {
         if (!authorizationUrls.clientConfigured()) {
-            Log.warn("GoogleOAuthStart: authorization requested but no OAuth client is configured");
+            Log.warn("GoogleOAuthStart: authorization requested but no OAuth client is configured. "
+                    + "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, then restart.");
             return Response.status(Response.Status.CONFLICT)
                     .entity(page("Google is not configured",
                             "This agent has no Google OAuth client. Set <code>GOOGLE_CLIENT_ID</code> and "

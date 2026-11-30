@@ -59,7 +59,9 @@ The cause is the exception type plus one safe detail: the HTTP status or an OAut
 Never a token, a secret, a response body, a URL with credentials or user content, and the exception stays attached for the stack trace.
 `logging.Problems` builds that text: `describe` reads only the `error`, `error.status` and `error.code` fields of a `WebApplicationException` body and keeps a code only when it matches `[A-Za-z0-9_.-]{1,64}`, `explain` adds the `action` for a known code.
 `describe` reads the entity through `bufferEntity()`, so the body stays readable for the diagnostic the tool returns after its log line (`GoogleApiDiagnostics`); a reader that consumes the entity unbuffered would blank that diagnostic.
-The Google tools and token renewal follow the rule. The messaging, MCP client and model fallback lines still need the sweep (#713).
+The Google tools, token renewal and OAuth callback, the messaging delivery and connect lines, the MCP connection lines and the model fallback lines follow the rule.
+Each area chooses its action in one place: `messaging.DeliveryProblems` (one table for every adapter, so an adapter supplies only its platform's status and code), `tools.mcp.McpProblems` and `model.ModelProblems`. `Problems.httpStatus` reads a `WebApplicationException` or a model provider's `HttpException`, and `Problems.unreachable` recognises a refused connection or an unknown host.
+A new platform or provider reuses those helpers rather than writing its own wording.
 
 **Metrics stay off the public port.** `app/` enables the management interface and keeps health on the main one (`quarkus.smallrye-health.management.enabled=false`), so `/q/metrics` is served only on 9000, unauthenticated, and the public port answers 404.
 The same port serves plain HTML at `/q/dashboard` (tool catalog and a small metrics slice via `ops.OpsDashboard`).

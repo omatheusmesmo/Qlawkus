@@ -39,7 +39,8 @@ public class WorkflowResultDeliveryListener {
             String errorType = MessagingLog.exceptionName(failure);
             stage = Stage.DELIVERY_FAILED;
             recordFailure(event.taskId(), event.runId(), event.providerId(), stage, errorType);
-            Log.warnf("Workflow result delivery failed provider=%s error=%s", event.providerId(), errorType);
+            Log.warnf("Workflow result delivery failed provider=%s: %s", event.providerId(),
+                    DeliveryProblems.explain(event.providerId(), failure));
         }
         if (event.runId() != null && stage != Stage.DELIVERY_SENT && stage != Stage.DELIVERY_NO_PROVIDER) {
             sendFailureNotice(event.taskId(), event.runId(), new TaskDestination(event.providerId(), event.chatId()),
@@ -62,8 +63,8 @@ public class WorkflowResultDeliveryListener {
         } catch (RuntimeException failure) {
             String errorType = MessagingLog.exceptionName(failure);
             recordFailure(taskId, runId, destination.providerId(), Stage.FAILURE_NOTICE_FAILED, errorType);
-            Log.warnf("Scheduled task failure notice could not be sent provider=%s error=%s",
-                    destination.providerId(), errorType);
+            Log.warnf("Scheduled task failure notice could not be sent provider=%s: %s",
+                    destination.providerId(), DeliveryProblems.explain(destination.providerId(), failure));
         }
     }
 
