@@ -6,6 +6,7 @@ import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import io.vertx.core.Vertx;
@@ -23,10 +24,18 @@ final class McpFixture implements AutoCloseable {
     final McpConfig config;
 
     McpFixture(Path root, String... overrides) throws Exception {
-        this(root, null, overrides);
+        this(root, (McpEndpointPolicy) null, overrides);
     }
 
     McpFixture(Path root, McpEndpointPolicy policy, String... overrides) throws Exception {
+        this(root, policy, RunAsLauncher.disabled(), overrides);
+    }
+
+    McpFixture(Path root, RunAsLauncher runAs, String... overrides) throws Exception {
+        this(root, (McpEndpointPolicy) null, runAs, overrides);
+    }
+
+    private McpFixture(Path root, McpEndpointPolicy policy, RunAsLauncher runAs, String... overrides) throws Exception {
         this.vertx = Vertx.vertx();
         var builder = new SmallRyeConfigBuilder().withMapping(McpConfig.class).withMapping(AgentConfig.class)
                 .withMapping(SecretsConfig.class).withConverter(Duration.class, 100, new DurationConverter())
@@ -42,7 +51,7 @@ final class McpFixture implements AutoCloseable {
         config = smallRye.getConfigMapping(McpConfig.class);
         var agent = smallRye.getConfigMapping(AgentConfig.class);
         registry = new McpRegistry(config, agent, secrets, JsonMapper.builder().build(), vertx, null, executor,
-                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy);
+                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy, runAs);
         var initialize = McpRegistry.class.getDeclaredMethod("initialize");
         initialize.setAccessible(true);
         initialize.invoke(registry);

@@ -22,6 +22,7 @@ import io.vertx.core.Vertx;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import jakarta.inject.Inject;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -61,14 +62,21 @@ public class McpRegistry implements AutoCloseable {
 
   @Inject
   public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
-      ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, @VirtualThreads ExecutorService executor) {
+      ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, @VirtualThreads ExecutorService executor,
+      RunAsLauncher runAs) {
     this(config, agentConfig, secrets, mapper, vertx, oauth, executor,
-        new McpEndpointPolicy(config.allowPrivateEndpoints()));
+        new McpEndpointPolicy(config.allowPrivateEndpoints()), runAs);
   }
 
   public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
       ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, ExecutorService executor,
       McpEndpointPolicy endpoints) {
+    this(config, agentConfig, secrets, mapper, vertx, oauth, executor, endpoints, RunAsLauncher.disabled());
+  }
+
+  public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
+      ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, ExecutorService executor,
+      McpEndpointPolicy endpoints, RunAsLauncher runAs) {
     this.config = config;
     this.mapper = mapper;
     String root = agentConfig.state().root();
@@ -77,7 +85,7 @@ public class McpRegistry implements AutoCloseable {
     this.oauth = oauth;
     this.operations = executor;
     this.endpoints = endpoints;
-    this.factory = new McpClientFactory(config, secrets, vertx, executor, oauth, endpoints);
+    this.factory = new McpClientFactory(config, secrets, vertx, executor, oauth, endpoints, runAs);
   }
 
   /**

@@ -29,4 +29,30 @@ if ! grep -Eq '/home/default' "$native"; then
   failed=1
 fi
 
+for dockerfile in "$jvm" "$native"; do
+  if ! grep -Eq '^ENV QLAWKUS_SHELL_RUN_AS=agentdev$' "$dockerfile"; then
+    echo "FAIL: $(basename "$dockerfile") does not set QLAWKUS_SHELL_RUN_AS=agentdev, so commands would run as the agent" >&2
+    failed=1
+  fi
+  if ! grep -Eq 'setup-run-as\.sh' "$dockerfile" || ! grep -Eq 'sudoers-qlawkus' "$dockerfile"; then
+    echo "FAIL: $(basename "$dockerfile") does not install the run-as user and its sudoers rule" >&2
+    failed=1
+  fi
+done
+
+if ! grep -Eq '^#185 ALL=\(agentdev\) NOPASSWD: /usr/bin/env$' "$dir/sudoers-qlawkus"; then
+  echo "FAIL: sudoers-qlawkus must hold exactly the rule that lets uid 185 become agentdev" >&2
+  failed=1
+fi
+
+if [ "$(grep -Ev '^(Defaults |#185 |$)' "$dir/sudoers-qlawkus" | wc -l)" -ne 0 ]; then
+  echo "FAIL: sudoers-qlawkus holds a line other than a Defaults or the one rule" >&2
+  failed=1
+fi
+
+if grep -Eq '^Defaults[[:space:]]+setenv|SETENV|ALL=\(ALL' "$dir/sudoers-qlawkus"; then
+  echo "FAIL: sudoers-qlawkus must not allow SETENV or another target user" >&2
+  failed=1
+fi
+
 exit "$failed"

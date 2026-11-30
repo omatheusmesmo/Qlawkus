@@ -1,0 +1,252 @@
+package dev.omatheusmesmo.qlawkus.tool.shell;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins what the run-as launcher puts on a command line and in a child environment. The agent's own
+ * variables and files are planted as canaries: none of them may ever appear in either.
+ */
+class RunAsLauncherTest {
+
+    static final String CANARY_VALUE = "canary-secret-value-0123456789";
+
+    static final Function<String, Optional<String>> HOMES = user -> Optional.of("/home/" + user);
+
+    @TempDir
+    Path stateDir;
+
+    private static Map<String, String> agentEnvironment() {
+        Map<String, String> env = new LinkedHashMap<>();
+        env.put("PATH", "/usr/local/bin:/usr/bin:/bin");
+        env.put("HOME", "/home/default");
+        env.put("USER", "qlawkus");
+        env.put("LANG", "en_US.UTF-8");
+        env.put("LC_ALL", "C.UTF-8");
+        env.put("LC_CANARY", CANARY_VALUE);
+        env.put("TZ", "America/Sao_Paulo");
+        env.put("TERM", "xterm");
+        env.put("TMPDIR", "/home/default/private-tmp");
+        env.put("CANARY_SECRET", CANARY_VALUE);
+        env.put("LLM_API_KEY", CANARY_VALUE);
+        env.put("QUARKUS_DATASOURCE_PASSWORD", CANARY_VALUE);
+        env.put("GH_TOKEN", CANARY_VALUE);
+        return env;
+    }
+
+    private static RunAsLauncher launcher() {
+        return new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO, agentEnvironment(), HOMES);
+    }
+
+    @Test
+    void commandIsSudoAsTheUserThenEnvWithAClearedEnvironmentThenTheCommand() {
+        List<String> argv = launcher().command(List.of("sh", "-c", "echo hi"));
+
+        assertEquals(List.of("/usr/bin/sudo", "-n", "-u", "agentdev", "/usr/bin/env", "-i",
+                "HOME=/home/agentdev", "LANG=en_US.UTF-8", "LC_ALL=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin",
+                "SHELL=/bin/sh", "TERM=xterm", "TMPDIR=/tmp", "TZ=America/Sao_Paulo", "USER=agentdev",
+                "sh", "-c", "echo hi"), argv);
+    }
+
+    @Test
+    void theAgentsOwnVariablesNeverReachTheCommandLineOrTheEnvironment() {
+        RunAsLauncher launcher = launcher();
+        String line = String.join("\u0000", launcher.command(List.of("sh", "-c", "env")));
+        Map<String, String> environment = launcher.environment();
+
+        for (String planted : List.of("CANARY_SECRET", "LC_CANARY", "LLM_API_KEY", "QUARKUS_DATASOURCE_PASSWORD",
+                "GH_TOKEN", CANARY_VALUE, "/home/default", "private-tmp", "qlawkus")) {
+            assertFalse(line.contains(planted), planted + " reached the command line: " + line);
+            assertFalse(environment.containsKey(planted) || environment.containsValue(planted),
+                    planted + " reached the environment: " + environment);
+        }
+    }
+
+    @Test
+    void theEnvironmentHoldsOnlyTheBaseNames() {
+        Map<String, String> environment = launcher().environment();
+
+        assertEquals(Set.of("HOME", "LANG", "LC_ALL", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER"),
+                environment.keySet());
+        assertEquals("/home/agentdev", environment.get("HOME"));
+        assertEquals("agentdev", environment.get("USER"));
+        assertEquals("/tmp", environment.get("TMPDIR"));
+    }
+
+    @Test
+    void pathFallsBackToADefaultWhenTheAgentHasNone() {
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+                Map.of(), HOMES);
+
+        assertEquals("/usr/local/bin:/usr/bin:/bin", launcher.environment().get("PATH"));
+        assertEquals(Set.of("HOME", "PATH", "SHELL", "TMPDIR", "USER"), launcher.environment().keySet());
+    }
+
+    @Test
+    void localeAndTimezoneValuesThatCouldCarryDataAreDropped() {
+        Map<String, String> agent = new LinkedHashMap<>(agentEnvironment());
+        agent.put("LANG", "en_US.UTF-8 " + CANARY_VALUE);
+        agent.put("TZ", "UTC;" + CANARY_VALUE);
+        agent.put("PATH", "relative/bin:" + CANARY_VALUE + " x");
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO, agent, HOMES);
+
+        Map<String, String> environment = launcher.environment();
+
+        assertFalse(environment.containsKey("LANG"));
+        assertFalse(environment.containsKey("TZ"));
+        assertEquals("/usr/local/bin:/usr/bin:/bin", environment.get("PATH"));
+    }
+
+    @Test
+    void aTerminalTypeIsTheOnlyPlainOverrideOfTheBase() {
+        List<String> argv = launcher().command(List.of("/usr/bin/server"), Map.of("TERM", "xterm-256color"));
+
+        assertTrue(argv.contains("TERM=xterm-256color"));
+        assertFalse(argv.contains("TERM=xterm"));
+        assertEquals("/usr/bin/server", argv.get(argv.size() - 1));
+    }
+
+    @Test
+    void anyOtherVariableCannotRideOnTheCommandLineSoASecretNeverDoes() {
+        RunAsLauncher launcher = launcher();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> launcher.command(List.of("/usr/bin/server"), Map.of("API_TOKEN", "from-the-connection")));
+        assertThrows(IllegalArgumentException.class,
+                () -> launcher.environment(Map.of("API_TOKEN", "from-the-connection")));
+    }
+
+    @Test
+    void secretVariablesNeverAppearAnywhereInTheCommandLineOrTheLauncherEnvironment() {
+        RunAsLauncher launcher = launcher();
+        Map<String, String> secrets = Map.of("API_TOKEN", "from-the-connection-0001", "OTHER_KEY", "second-value-0002");
+
+        RunAsLauncher.Launch launch = launcher.launch(List.of("/usr/bin/server", "--flag"), secrets);
+
+        String line = String.join("\u0000", launch.command());
+        for (String value : secrets.values()) {
+            assertFalse(line.contains(value), "a secret value reached the command line: " + line);
+        }
+        for (String name : secrets.keySet()) {
+            assertFalse(line.contains(name), "a secret name reached the command line: " + line);
+        }
+        assertEquals(List.of("/usr/bin/sudo", "-n", "-u", "agentdev", "/usr/bin/env", "-i"),
+                launch.command().subList(0, 6));
+        assertEquals(List.of("/usr/bin/server", "--flag"),
+                launch.command().subList(launch.command().size() - 2, launch.command().size()));
+        assertFalse(launcher.environment().containsValue("from-the-connection-0001"));
+    }
+
+    @Test
+    void secretsTravelOnStandardInputInAFixedFramingEndedByABlankLine() {
+        RunAsLauncher.Launch launch = launcher().launch(List.of("/usr/bin/server"), Map.of("API_TOKEN", "ab\n"));
+
+        assertEquals("API_TOKEN=\\0141\\0142\\0012\n\n", new String(launch.stdin(), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void withNoSecretsTheLaunchIsThePlainCommandAndWritesNothingToStandardInput() {
+        RunAsLauncher launcher = launcher();
+
+        RunAsLauncher.Launch launch = launcher.launch(List.of("/usr/bin/server"), Map.of());
+
+        assertEquals(launcher.command(List.of("/usr/bin/server")), launch.command());
+        assertEquals(0, launch.stdin().length);
+    }
+
+    @Test
+    void secretNamesAndValuesAreValidated() {
+        RunAsLauncher launcher = launcher();
+
+        assertThrows(IllegalArgumentException.class, () -> launcher.launch(List.of("ls"), Map.of("A=B", "x")));
+        assertThrows(IllegalArgumentException.class, () -> launcher.launch(List.of("ls"), Map.of("1A", "x")));
+        assertThrows(IllegalArgumentException.class, () -> launcher.launch(List.of("ls"), Map.of("A", "x\u0000y")));
+        assertThrows(IllegalStateException.class,
+                () -> RunAsLauncher.disabled().launch(List.of("ls"), Map.of("A", "x")));
+    }
+
+    @Test
+    void aDisabledLauncherLeavesTheCommandAlone() {
+        RunAsLauncher disabled = RunAsLauncher.disabled();
+
+        assertFalse(disabled.enabled());
+        assertEquals(List.of("sh", "-c", "echo hi"), disabled.command(List.of("sh", "-c", "echo hi")));
+    }
+
+    @Test
+    void aDisabledLauncherRefusesToBuildAnEnvironmentSoNothingIsScrubbedByAccident() {
+        assertThrows(IllegalStateException.class, () -> RunAsLauncher.disabled().environment());
+    }
+
+    @Test
+    void theUserMustBeAnOrdinaryAccountThatIsNotTheAgent() {
+        for (String bad : List.of("root", "qlawkus", "-flag", "a b", "agent;dev", "")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new RunAsLauncher(Optional.of(bad), "qlawkus", RunAsLauncher.SUDO, Map.of(), HOMES),
+                    "'" + bad + "' must be refused");
+        }
+    }
+
+    @Test
+    void anUnknownUserHasNoHomeAndTheCommandIsRefusedNeverRunAsTheAgent() {
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+                agentEnvironment(), user -> Optional.empty());
+
+        assertThrows(RunAsLauncher.LauncherException.class, () -> launcher.command(List.of("sh", "-c", "id")));
+    }
+
+    @Test
+    void aCommandThatWouldBeReadAsAnAssignmentOrAnOptionIsRefused() {
+        RunAsLauncher launcher = launcher();
+
+        assertThrows(IllegalArgumentException.class, () -> launcher.command(List.of("LD_PRELOAD=/x.so", "ls")));
+        assertThrows(IllegalArgumentException.class, () -> launcher.command(List.of("-S", "ls")));
+        assertThrows(IllegalArgumentException.class, () -> launcher.command(List.of()));
+    }
+
+    @Test
+    void theStateDirectoryAndItsCanaryNeverAppearInTheLauncherOutput() throws Exception {
+        Path canary = Files.writeString(stateDir.resolve("secrets.p12"), CANARY_VALUE);
+        RunAsLauncher launcher = launcher();
+
+        String everything = launcher.command(List.of("cat", "x")) + " " + launcher.environment();
+
+        assertFalse(everything.contains(stateDir.toString()));
+        assertFalse(everything.contains(canary.getFileName().toString()));
+        assertFalse(everything.contains(CANARY_VALUE));
+    }
+
+    @Test
+    void shellLineQuotesEveryArgumentForAPosixShell() {
+        String line = launcher().shellLine(List.of("/usr/bin/sudo", "it's", "$(id)", "a b"));
+
+        assertEquals("'/usr/bin/sudo' 'it'\\''s' '$(id)' 'a b'", line);
+    }
+
+    @Test
+    void aFailureOfSudoItselfIsRecognisedFromItsMessage() {
+        RunAsLauncher launcher = launcher();
+
+        assertTrue(launcher.launcherFailure(1, "sudo: a password is required\n").isPresent());
+        assertTrue(launcher.launcherFailure(1, "sudo: sorry, user qlawkus is not allowed to execute 'x'").isPresent());
+        assertTrue(launcher.launcherFailure(1, "sudo: unknown user agentdev\n").isPresent());
+        assertFalse(launcher.launcherFailure(0, "").isPresent());
+        assertFalse(launcher.launcherFailure(1, "grep: no match\n").isPresent());
+        assertFalse(RunAsLauncher.disabled().launcherFailure(1, "sudo: a password is required").isPresent());
+    }
+}

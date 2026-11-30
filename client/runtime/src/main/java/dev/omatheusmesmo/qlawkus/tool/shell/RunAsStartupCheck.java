@@ -1,0 +1,235 @@
+package dev.omatheusmesmo.qlawkus.tool.shell;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import java.io.IOException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * Startup checks for {@code qlawkus.shell.run-as}. It refuses to start a configuration the boundary
+ * cannot hold under (the file tools unconfined, the agent's state readable by other users or inside the
+ * workspace), tells the owner once which configured keys the run-as user will never receive, and probes
+ * the launcher so a missing {@code sudo} rule shows at boot rather than on the first command.
+ *
+ * <p>Nothing here is a value: the warning names keys only.
+ */
+@ApplicationScoped
+public class RunAsStartupCheck {
+
+    static final Set<String> PASS_THROUGH = Set.of("PATH", "HOME", "USER", "LANG", "LC_*", "TZ", "TERM", "SHELL",
+            "TMPDIR");
+
+    private static final boolean POSIX = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+
+    private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rwx------");
+
+    private final RunAsLauncher runAs;
+
+    private final ShellConfig shellConfig;
+
+    private final WorkspaceConfinement confinement;
+
+    private final ChildEnvironment childEnvironment;
+
+    private final AgentConfig agentConfig;
+
+    private final SecretsConfig secretsConfig;
+
+    private final Path home;
+
+    @Inject
+    public RunAsStartupCheck(RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement,
+            ChildEnvironment childEnvironment, AgentConfig agentConfig, SecretsConfig secretsConfig) {
+        this(runAs, shellConfig, confinement, childEnvironment, agentConfig, secretsConfig,
+                Path.of(System.getProperty("user.home")));
+    }
+
+    RunAsStartupCheck(RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement,
+            ChildEnvironment childEnvironment, AgentConfig agentConfig, SecretsConfig secretsConfig, Path home) {
+        this.home = home;
+        this.runAs = runAs;
+        this.shellConfig = shellConfig;
+        this.confinement = confinement;
+        this.childEnvironment = childEnvironment;
+        this.agentConfig = agentConfig;
+        this.secretsConfig = secretsConfig;
+    }
+
+    void onStart(@Observes StartupEvent event) {
+        check();
+    }
+
+    /**
+     * Runs the checks and returns the warning it logged, if any. Throws {@link IllegalStateException}
+     * for a configuration that must not start.
+     */
+    public Optional<String> check() {
+        if (!runAs.enabled()) {
+            return Optional.empty();
+        }
+        if (!confinement.isRestrictToWorkspace()) {
+            throw new IllegalStateException("qlawkus.workspace.restrict-to-workspace=false is refused while "
+                    + "qlawkus.shell.run-as is set. Keep restrict-to-workspace true or unset run-as.");
+        }
+        Path workspace = confinement.getWorkspacePath();
+        protectDirectories(protectedDirectories(), workspace);
+        protectHome(home, workspace);
+        runAs.probe().ifPresentOrElse(
+                problem -> Log.errorf("Run-as launcher is not working, every command will fail until it is fixed "
+                        + "(it never falls back to the agent's user): %s", problem),
+                () -> Log.infof("Commands run as '%s' through sudo", runAs.user()));
+        Optional<String> warning = warning(ignoredKeys());
+        warning.ifPresent(message -> Log.warn(message));
+        return warning;
+    }
+
+    /**
+     * The configured keys that never reach a command while run-as is set, grouped by where they come from.
+     */
+    List<String> ignoredKeys() {
+        List<String> groups = new ArrayList<>();
+        Set<String> secrets = new TreeSet<>(childEnvironment.configuredSecrets().keySet());
+        if (!secrets.isEmpty()) {
+            groups.add("secret-env: " + String.join(", ", secrets));
+        }
+        Set<String> extras = new TreeSet<>();
+        for (String entry : shellConfig.envAllowlist()) {
+            if (!PASS_THROUGH.contains(entry)) {
+                extras.add(entry);
+            }
+        }
+        if (!extras.isEmpty()) {
+            groups.add("env-allowlist: " + String.join(", ", extras));
+        }
+        Set<String> fileKeys = new TreeSet<>(confinement.getWorkspaceEnv().keySet());
+        if (!fileKeys.isEmpty()) {
+            groups.add("workspace env file: " + String.join(", ", fileKeys));
+        }
+        return groups;
+    }
+
+    static Optional<String> warning(List<String> ignored) {
+        if (ignored.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of("qlawkus.shell.run-as is set, so the run-as user never receives these configured keys "
+                + "(names only): " + String.join("; ", ignored)
+                + ". The GitHub credential helper wiring is not applied either.");
+    }
+
+    List<Path> protectedDirectories() {
+        List<Path> directories = new ArrayList<>();
+        directories.add(Path.of(agentConfig.state().root()));
+        directories.add(Path.of(agentConfig.workingMemory().root()));
+        directories.add(Path.of(agentConfig.facts().root()));
+        directories.add(Path.of(agentConfig.episodic().root()));
+        Path keystore = Path.of(secretsConfig.keystorePath()).toAbsolutePath().getParent();
+        if (keystore != null) {
+            directories.add(keystore);
+        }
+        return directories;
+    }
+
+    /**
+     * Creates each directory owner-only when it is missing, makes it owner-only when it is not, and
+     * refuses to start when that cannot be done or when it would contain the workspace (the run-as user
+     * must be able to work there).
+     */
+    static void protectDirectories(List<Path> directories, Path workspace) {
+        if (!POSIX) {
+            return;
+        }
+        for (Path directory : directories) {
+            Path absolute = directory.toAbsolutePath().normalize();
+            try {
+                if (!Files.exists(absolute)) {
+                    Files.createDirectories(absolute, PosixFilePermissions.asFileAttribute(OWNER_ONLY));
+                }
+            } catch (IOException e) {
+                throw new IllegalStateException("The agent's private directory " + absolute
+                        + " does not exist and could not be created owner-only: " + e.getMessage(), e);
+            }
+            if (!Files.isDirectory(absolute)) {
+                continue;
+            }
+            Path real = realOf(absolute);
+            if (workspace.startsWith(real)) {
+                throw new IllegalStateException("The agent's private directory " + real + " contains the workspace "
+                        + workspace + ", so a command running as the run-as user could not work there. "
+                        + "Move the workspace outside it (qlawkus.workspace.root).");
+            }
+            makeOwnerOnly(real);
+        }
+    }
+
+    /**
+     * The home directory may only be searched, not listed or written, by other users: the run-as user
+     * reaches a workspace inside it, and must not see the other files there (a {@code gh} login, a git
+     * credential file). Group and other read and write are removed; search is granted to other users
+     * when the workspace lives in the home, so it stays reachable, and removed otherwise.
+     */
+    static void protectHome(Path home, Path workspace) {
+        if (!POSIX || !Files.isDirectory(home)) {
+            return;
+        }
+        try {
+            Set<PosixFilePermission> current = Files.getPosixFilePermissions(home);
+            Set<PosixFilePermission> tightened = new HashSet<>(current);
+            tightened.removeAll(Set.of(PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_WRITE,
+                    PosixFilePermission.OTHERS_READ, PosixFilePermission.OTHERS_WRITE));
+            if (workspace.toRealPath().startsWith(home.toRealPath())) {
+                tightened.add(PosixFilePermission.OTHERS_EXECUTE);
+            } else {
+                tightened.removeAll(Set.of(PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_EXECUTE));
+            }
+            if (!tightened.equals(current)) {
+                Files.setPosixFilePermissions(home, tightened);
+                Log.infof("Run-as: removed group and other read/write from the home directory %s", home);
+            }
+        } catch (IOException | UnsupportedOperationException e) {
+            throw new IllegalStateException("The home directory " + home + " is readable or writable by other "
+                    + "users and could not be tightened: " + e.getMessage()
+                    + ". Run 'chmod go-rw' on it, or unset qlawkus.shell.run-as.", e);
+        }
+    }
+
+    private static Path realOf(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot resolve the agent's private directory " + path, e);
+        }
+    }
+
+    private static void makeOwnerOnly(Path directory) {
+        try {
+            Set<PosixFilePermission> current = Files.getPosixFilePermissions(directory);
+            if (OWNER_ONLY.containsAll(current)) {
+                return;
+            }
+            Files.setPosixFilePermissions(directory, OWNER_ONLY);
+            Log.infof("Run-as: made %s owner-only (it was readable by other users)", directory);
+        } catch (IOException | UnsupportedOperationException e) {
+            throw new IllegalStateException("The agent's private directory " + directory
+                    + " is readable by other users and could not be made owner-only: " + e.getMessage()
+                    + ". Run 'chmod 700' on it, or unset qlawkus.shell.run-as.", e);
+        }
+    }
+}

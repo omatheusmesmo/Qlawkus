@@ -1,0 +1,481 @@
+package dev.omatheusmesmo.qlawkus.tool.shell;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import io.quarkus.logging.Log;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * The one place that decides how a process the agent starts for the model is launched. When
+ * {@code qlawkus.shell.run-as} is set, every such process (shell commands and their probe,
+ * interactive sessions, skill scripts through the shell tool, stdio MCP servers) is started as
+ * {@code sudo -n -u <user> /usr/bin/env -i NAME=VALUE ... <command>}: {@code sudo} changes the user,
+ * {@code env -i} clears whatever environment reached it, and the only variables the command gets are
+ * the ones this class names. Nothing of the agent's own environment is ever read into the command line,
+ * and the environment of the {@code sudo} process itself is built from the same scrubbed map.
+ *
+ * <p>The launcher never falls back: it either returns a command line that goes through {@code sudo}, or
+ * it throws {@link LauncherException}, or {@code sudo} itself fails when the command runs. The caller
+ * never runs the command as the agent instead.
+ *
+ * <p>Ending a process tree is part of the same contract. The processes belong to another user, so the
+ * agent cannot signal them and cannot even signal {@code sudo}, which runs as root. The members of the
+ * tree are therefore killed by running {@code kill} as the run-as user through {@code sudo}, and the
+ * {@code sudo} process ends because its command did.
+ */
+@Singleton
+public class RunAsLauncher {
+
+    public static final String SUDO = "/usr/bin/sudo";
+
+    public static final String SHELL = "/bin/sh";
+
+    static final String ENV = "/usr/bin/env";
+
+    static final String DEFAULT_PATH = "/usr/local/bin:/usr/bin:/bin";
+
+    static final String TEMP_DIRECTORY = "/tmp";
+
+    private static final Pattern USER = Pattern.compile("[a-z_][a-z0-9_-]{0,31}");
+
+    private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+
+    private static final Pattern SAFE_VALUE = Pattern.compile("[A-Za-z0-9_.@:+/-]{1,64}");
+
+    private static final Pattern SAFE_PATH = Pattern.compile("/[A-Za-z0-9_./+-]*(:/[A-Za-z0-9_./+-]*)*");
+
+    private static final Pattern ABSOLUTE_DIRECTORY = Pattern.compile("/[A-Za-z0-9_./+-]*");
+
+    private static final Set<String> LOCALE_NAMES = Set.of("LANG", "LANGUAGE", "LC_ALL", "LC_CTYPE", "LC_NUMERIC",
+            "LC_TIME", "LC_COLLATE", "LC_MONETARY", "LC_MESSAGES", "LC_PAPER", "LC_NAME", "LC_ADDRESS",
+            "LC_TELEPHONE", "LC_MEASUREMENT", "LC_IDENTIFICATION");
+
+    private static final Set<String> PLAIN_OVERRIDES = Set.of("TERM");
+
+    private static final String PRELUDE = "while :; do IFS= read -r line || exit 1; [ -n \"$line\" ] || break; "
+            + "value=$(printf '%bx' \"${line#*=}\"); export \"${line%%=*}=${value%x}\"; done; "
+            + "exec /usr/bin/env -u PWD -u OLDPWD -u SHLVL -u _ \"$@\"";
+
+    private static final int KILL_ROUNDS = 4;
+
+    private static final long LAUNCH_WAIT_SECONDS = 10;
+
+    private final Optional<String> user;
+
+    private final String sudo;
+
+    private final Map<String, String> agentEnvironment;
+
+    private final Function<String, Optional<String>> homeOf;
+
+    @Inject
+    public RunAsLauncher(ShellConfig config) {
+        this(config.runAs().map(String::strip), System.getProperty("user.name", ""), SUDO, System.getenv(),
+                RunAsLauncher::homeFromPasswd);
+    }
+
+    /**
+     * Builds a launcher over an explicit {@code sudo} path, agent environment and home lookup, for a
+     * caller that composes one itself (a test with a stand-in {@code sudo}). The injected launcher is the
+     * one built from configuration.
+     */
+    public RunAsLauncher(Optional<String> user, String agentUser, String sudo, Map<String, String> agentEnvironment,
+            Function<String, Optional<String>> homeOf) {
+        this.user = user;
+        this.sudo = sudo;
+        this.agentEnvironment = Map.copyOf(agentEnvironment);
+        this.homeOf = homeOf;
+        user.ifPresent(name -> validate(name, agentUser));
+    }
+
+    /**
+     * A launcher that is off: commands are started as they always were.
+     */
+    public static RunAsLauncher disabled() {
+        return new RunAsLauncher(Optional.empty(), "", SUDO, Map.of(), name -> Optional.empty());
+    }
+
+    public boolean enabled() {
+        return user.isPresent();
+    }
+
+    public String user() {
+        return user.orElseThrow(() -> new IllegalStateException("run-as is not enabled"));
+    }
+
+    /**
+     * The {@code PATH} the run-as user's commands get: the agent's own when it is made of plain absolute
+     * directories, otherwise a fixed default.
+     */
+    public String path() {
+        String candidate = agentEnvironment.get("PATH");
+        return candidate != null && SAFE_PATH.matcher(candidate).matches() ? candidate : DEFAULT_PATH;
+    }
+
+    /**
+     * The environment a command gets: {@code PATH}, {@code HOME} and {@code USER} of the run-as user,
+     * {@code SHELL}, {@code TMPDIR}, and the locale, {@code TZ} and {@code TERM} values of the agent when
+     * they are plain names. Nothing else of the agent's environment is read.
+     */
+    public Map<String, String> environment() {
+        return environment(Map.of());
+    }
+
+    /**
+     * The base environment with plain overrides on top. Only {@code TERM} may be overridden: the result
+     * becomes the environment of the launcher process and part of its command line, both readable by
+     * other users, so a value that is a secret is never accepted here (see {@link #launch}).
+     */
+    public Map<String, String> environment(Map<String, String> overrides) {
+        requirePlain(overrides);
+        String name = user();
+        Map<String, String> environment = new TreeMap<>();
+        environment.put("HOME", home(name));
+        environment.put("USER", name);
+        environment.put("SHELL", SHELL);
+        environment.put("TMPDIR", TEMP_DIRECTORY);
+        environment.put("PATH", path());
+        for (String variable : LOCALE_NAMES) {
+            safeValue(variable).ifPresent(value -> environment.put(variable, value));
+        }
+        safeValue("TZ").ifPresent(value -> environment.put("TZ", value));
+        safeValue("TERM").ifPresent(value -> environment.put("TERM", value));
+        overrides.forEach((variable, value) -> {
+            requireVariable(variable, value);
+            environment.put(variable, value);
+        });
+        return environment;
+    }
+
+    /**
+     * The command line that runs {@code argv} as the run-as user, or {@code argv} itself when the
+     * launcher is off.
+     */
+    public List<String> command(List<String> argv) {
+        return command(argv, Map.of());
+    }
+
+    /**
+     * Like {@link #command(List)}, with plain overrides of the base environment (only {@code TERM}).
+     * The whole result is the command line of the {@code sudo} process, which every user can read, so
+     * nothing secret may travel here: use {@link #launch} for a variable that must stay private.
+     */
+    public List<String> command(List<String> argv, Map<String, String> overrides) {
+        if (!enabled()) {
+            return List.copyOf(argv);
+        }
+        requireCommand(argv);
+        List<String> line = baseCommand();
+        environment(overrides).forEach((variable, value) -> line.add(variable + "=" + value));
+        line.addAll(argv);
+        return List.copyOf(line);
+    }
+
+    /**
+     * Runs {@code argv} as the run-as user with {@code secrets} in its environment without a secret
+     * ever being an argument of a process. {@code sudo} and {@code env} take the command line as
+     * arguments, which {@code /proc/<pid>/cmdline} shows to every user, and the sudoers rule allows no
+     * {@code --preserve-env}. The secrets therefore go over the standard input of the new process:
+     * the command line holds only a fixed {@code sh} prelude that reads one {@code NAME=VALUE} line per
+     * secret (the value octal-escaped, so it has no newline, no quote and no NUL), exports it, and
+     * {@code exec}s the command through {@code env -u}, which drops the {@code PWD}, {@code SHLVL} and
+     * {@code _} the shell adds so the command gets exactly the environment it always had. The command
+     * then reads the rest of standard input as if nothing had come first. The caller writes
+     * {@link Launch#stdin()} first through {@link Launch#feed(Process)}. The prelude reads byte by
+     * byte and stops at a blank line, so it consumes no protocol data, and it refuses to run the
+     * command when standard input ends before that line.
+     */
+    public Launch launch(List<String> argv, Map<String, String> secrets) {
+        if (secrets.isEmpty()) {
+            return new Launch(command(argv), new byte[0]);
+        }
+        if (!enabled()) {
+            throw new IllegalStateException("run-as is not enabled");
+        }
+        requireCommand(argv);
+        StringBuilder framing = new StringBuilder();
+        new TreeMap<>(secrets).forEach((variable, value) -> {
+            requireVariable(variable, value);
+            framing.append(variable).append('=').append(escape(value)).append('\n');
+        });
+        framing.append('\n');
+        List<String> line = baseCommand();
+        environment(Map.of()).forEach((variable, value) -> line.add(variable + "=" + value));
+        line.add(SHELL);
+        line.add("-c");
+        line.add(PRELUDE);
+        line.add("sh");
+        line.addAll(argv);
+        return new Launch(List.copyOf(line), framing.toString().getBytes(StandardCharsets.US_ASCII));
+    }
+
+    /**
+     * A command line and the bytes its process must receive on standard input before anything else.
+     */
+    public record Launch(List<String> command, byte[] stdin) {
+
+        /**
+         * Writes the bytes the process reads first and flushes them, leaving standard input open for
+         * the caller. Does nothing when there are none.
+         */
+        public void feed(Process process) throws IOException {
+            if (stdin.length == 0) {
+                return;
+            }
+            OutputStream out = process.getOutputStream();
+            out.write(stdin);
+            out.flush();
+        }
+    }
+
+    /**
+     * The arguments quoted for a POSIX shell, for a place that takes a command as one string.
+     */
+    public String shellLine(List<String> argv) {
+        return argv.stream().map(RunAsLauncher::quote).collect(Collectors.joining(" "));
+    }
+
+    /**
+     * Recognises a failure of {@code sudo} itself (no rule, no such user, a password needed) in what a
+     * command printed, so it is reported as the launcher's failure and not as the command's.
+     */
+    public Optional<String> launcherFailure(int exitCode, String stderr) {
+        if (!enabled() || exitCode == 0 || stderr == null) {
+            return Optional.empty();
+        }
+        return stderr.lines().filter(line -> line.startsWith("sudo:")).findFirst()
+                .map(line -> failureMessage(line));
+    }
+
+    /**
+     * The message for a launcher that could not run the command at all.
+     */
+    public String failureMessage(String detail) {
+        return "run-as launcher failed, so the command was not run (it is never run as the agent instead): "
+                + detail;
+    }
+
+    /**
+     * Runs a trivial command through the launcher and returns what went wrong, or empty when it works.
+     */
+    public Optional<String> probe() {
+        if (!enabled()) {
+            return Optional.empty();
+        }
+        try {
+            Process process = start(List.of("/usr/bin/true"));
+            if (!process.waitFor(LAUNCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return Optional.of("the launcher did not answer within " + LAUNCH_WAIT_SECONDS + " seconds");
+            }
+            if (process.exitValue() == 0) {
+                return Optional.empty();
+            }
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            return Optional.of("exit " + process.exitValue() + (output.isEmpty() ? "" : ": " + output));
+        } catch (IOException | LauncherException failure) {
+            return Optional.of(failure.getMessage());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.of("interrupted while probing the launcher");
+        }
+    }
+
+    /**
+     * Ends the process and everything below it. The members of the tree belong to the run-as user, so
+     * they are killed by {@code kill} running as that user through the launcher, again until none is
+     * left (a member may fork while it is being killed); then the launcher process, which exits when its
+     * command is gone, is asked to stop. Without run-as the tree is killed directly.
+     */
+    public void destroyTree(Process process) {
+        if (!enabled()) {
+            ProcessTree.destroyTree(process);
+            return;
+        }
+        Optional<ProcessHandle> root = handleOf(process);
+        Set<Long> signalled = new HashSet<>();
+        for (int round = 0; round < KILL_ROUNDS && root.isPresent(); round++) {
+            List<Long> members = root.get().descendants().filter(ProcessHandle::isAlive).map(ProcessHandle::pid)
+                    .filter(pid -> !signalled.contains(pid)).toList();
+            if (members.isEmpty() || !killThroughLauncher(members)) {
+                break;
+            }
+            signalled.addAll(members);
+        }
+        root.ifPresent(handle -> handle.descendants().forEach(ProcessHandle::destroyForcibly));
+        process.destroy();
+        try {
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            process.destroyForcibly();
+        }
+    }
+
+    private static Optional<ProcessHandle> handleOf(Process process) {
+        try {
+            return Optional.of(process.toHandle());
+        } catch (UnsupportedOperationException unsupported) {
+            try {
+                return ProcessHandle.of(process.pid());
+            } catch (UnsupportedOperationException noPid) {
+                return Optional.empty();
+            }
+        }
+    }
+
+    private boolean killThroughLauncher(List<Long> members) {
+        List<String> command = new ArrayList<>(List.of(SHELL, "-c", "kill -KILL -- \"$@\"", "sh"));
+        members.stream().filter(pid -> pid > 0).map(String::valueOf).forEach(command::add);
+        try {
+            Process kill = start(command);
+            kill.getOutputStream().close();
+            if (!kill.waitFor(LAUNCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                kill.destroyForcibly();
+                Log.warnf("RunAsLauncher: the kill through the launcher did not finish");
+                return false;
+            }
+            return true;
+        } catch (IOException | LauncherException failure) {
+            Log.warnf("RunAsLauncher: could not kill through the launcher: %s", failure.getMessage());
+            return false;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    private Process start(List<String> argv) throws IOException {
+        ProcessBuilder builder = new ProcessBuilder(command(argv)).redirectErrorStream(true);
+        builder.environment().clear();
+        builder.environment().putAll(environment());
+        return builder.start();
+    }
+
+    private List<String> baseCommand() {
+        List<String> line = new ArrayList<>();
+        line.add(sudo);
+        line.add("-n");
+        line.add("-u");
+        line.add(user());
+        line.add(ENV);
+        line.add("-i");
+        return line;
+    }
+
+    private String home(String name) {
+        String home = homeOf.apply(name).orElseThrow(() -> new LauncherException(
+                "the home directory of the run-as user '" + name + "' is unknown"));
+        if (!ABSOLUTE_DIRECTORY.matcher(home).matches()) {
+            throw new LauncherException("the home directory of the run-as user '" + name + "' is not a plain absolute path");
+        }
+        return home;
+    }
+
+    private Optional<String> safeValue(String variable) {
+        String value = agentEnvironment.get(variable);
+        return value != null && SAFE_VALUE.matcher(value).matches() ? Optional.of(value) : Optional.empty();
+    }
+
+    private static void validate(String name, String agentUser) {
+        if (!USER.matcher(name).matches()) {
+            throw new IllegalArgumentException("qlawkus.shell.run-as '" + name + "' is not a valid user name");
+        }
+        if (name.equals("root")) {
+            throw new IllegalArgumentException("qlawkus.shell.run-as must not be root");
+        }
+        if (name.equals(agentUser)) {
+            throw new IllegalArgumentException("qlawkus.shell.run-as must not be the agent's own user '" + agentUser
+                    + "': the boundary would protect nothing");
+        }
+    }
+
+    private static void requireCommand(List<String> argv) {
+        if (argv.isEmpty()) {
+            throw new IllegalArgumentException("A command is required");
+        }
+        String first = argv.get(0);
+        if (first.isEmpty() || first.indexOf('=') >= 0 || first.startsWith("-")) {
+            throw new IllegalArgumentException("The executable '" + first
+                    + "' would be read by env as an assignment or an option");
+        }
+        for (String argument : argv) {
+            if (argument.indexOf('\0') >= 0) {
+                throw new IllegalArgumentException("A command argument contains a NUL character");
+            }
+        }
+    }
+
+    private static void requireVariable(String name, String value) {
+        if (!VARIABLE_NAME.matcher(name).matches()) {
+            throw new IllegalArgumentException("'" + name + "' is not a valid environment variable name");
+        }
+        if (value.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("The value of " + name + " contains a NUL character");
+        }
+    }
+
+    private static void requirePlain(Map<String, String> overrides) {
+        for (String name : overrides.keySet()) {
+            if (!PLAIN_OVERRIDES.contains(name)) {
+                throw new IllegalArgumentException("'" + name + "' cannot be set on a command line: "
+                        + "a variable that may be a secret goes through launch, over standard input");
+            }
+        }
+    }
+
+    private static String escape(String value) {
+        StringBuilder escaped = new StringBuilder();
+        for (byte octet : value.getBytes(StandardCharsets.UTF_8)) {
+            escaped.append("\\0").append(String.format("%03o", octet & 0xFF));
+        }
+        return escaped.toString();
+    }
+
+    static String quote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    static Optional<String> homeFromPasswd(String user) {
+        try {
+            for (String line : Files.readAllLines(Path.of("/etc/passwd"), StandardCharsets.UTF_8)) {
+                String[] fields = line.split(":", -1);
+                if (fields.length >= 6 && fields[0].equals(user) && !fields[5].isBlank()) {
+                    return Optional.of(fields[5]);
+                }
+            }
+        } catch (IOException unreadable) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The launcher cannot build a command that is safe to run. The command is not run.
+     */
+    public static class LauncherException extends RuntimeException {
+
+        public LauncherException(String message) {
+            super(message);
+        }
+    }
+}

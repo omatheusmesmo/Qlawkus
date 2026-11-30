@@ -32,6 +32,10 @@ import java.util.regex.PatternSyntaxException;
 @ApplicationScoped
 public class PtySessionManager {
 
+    private static final String TERM_NAME = "TERM";
+
+    private static final String TERM_VALUE = "xterm-256color";
+
     @Inject
     AgentMeters meters;
 
@@ -47,6 +51,9 @@ public class PtySessionManager {
 
     @Inject
     SecretRedactor secretRedactor;
+
+    @Inject
+    RunAsLauncher runAs = RunAsLauncher.disabled();
 
     /**
      * Maximum number of concurrent PTY sessions. Default: 10.
@@ -139,14 +146,13 @@ public class PtySessionManager {
         String effectiveCommand = resolveCommand(command);
         File dir = resolveDir(workdir);
 
-        Map<String, String> env = new HashMap<>(childEnvironment.build());
-        env.put("TERM", "xterm-256color");
+        Map<String, String> env = new HashMap<>(runAs.enabled()
+                ? runAs.environment() : childEnvironment.build());
+        env.put(TERM_NAME, TERM_VALUE);
 
         RollingBuffer buffer = new RollingBuffer(bufferLines);
         List<Pattern> compiledPrompts = compilePromptPatterns(prompts);
-        PtyConnection terminal = ImageMode.current() == ImageMode.NATIVE_RUN
-                ? LinuxScriptPty.start(effectiveCommand, dir, env, defaultCols, defaultRows)
-                : startPty4j(effectiveCommand, dir, env);
+        PtyConnection terminal = startTerminal(effectiveCommand, dir, env);
         PtySession session = new PtySession(sessionId, effectiveCommand, terminal, buffer, null, compiledPrompts);
 
         Thread readerThread = new Thread(() -> {
@@ -171,10 +177,22 @@ public class PtySessionManager {
         return sessionId;
     }
 
+    private PtyConnection startTerminal(String command, File directory, Map<String, String> environment)
+            throws IOException {
+        try {
+            return ImageMode.current() == ImageMode.NATIVE_RUN
+                    ? LinuxScriptPty.start(command, directory, environment, defaultCols, defaultRows, runAs)
+                    : startPty4j(command, directory, environment);
+        } catch (RunAsLauncher.LauncherException failure) {
+            throw new IOException(runAs.failureMessage(failure.getMessage()), failure);
+        }
+    }
+
     private PtyConnection startPty4j(String command, File directory, Map<String, String> environment) throws IOException {
-        String[] arguments = ShellTool.IS_WINDOWS
-                ? new String[]{"cmd", "/c", command}
-                : new String[]{"sh", "-c", command};
+        List<String> shell = ShellTool.IS_WINDOWS
+                ? List.of("cmd", "/c", command)
+                : List.of("sh", "-c", command);
+        String[] arguments = runAs.command(shell, Map.of(TERM_NAME, TERM_VALUE)).toArray(String[]::new);
         PtyProcess process = new PtyProcessBuilder()
                 .setCommand(arguments)
                 .setEnvironment(environment)
@@ -183,7 +201,16 @@ public class PtySessionManager {
                 .setInitialRows(defaultRows)
                 .start();
         return new PtyConnection(process, process.inputReader(StandardCharsets.UTF_8),
-                (columns, rows) -> process.setWinSize(new WinSize(columns, rows)), process::destroyForcibly);
+                (columns, rows) -> process.setWinSize(new WinSize(columns, rows)),
+                () -> stopPty4j(process));
+    }
+
+    private void stopPty4j(PtyProcess process) {
+        if (runAs.enabled()) {
+            runAs.destroyTree(process);
+        } else {
+            process.destroyForcibly();
+        }
     }
 
     public SessionOutput readSession(String sessionId, int offset) {

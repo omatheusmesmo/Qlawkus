@@ -6,9 +6,11 @@ import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import io.vertx.core.Vertx;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,20 +28,24 @@ final class McpClientFactory {
   private final ExecutorService ioExecutor;
   private final McpOAuthService oauth;
   private final McpEndpointPolicy endpoints;
+  private final RunAsLauncher runAs;
 
   McpClientFactory(McpConfig config, KeystoreSecretWriter secrets, Vertx vertx, ExecutorService ioExecutor,
-      McpOAuthService oauth, McpEndpointPolicy endpoints) {
+      McpOAuthService oauth, McpEndpointPolicy endpoints, RunAsLauncher runAs) {
     this.config = config;
     this.secrets = secrets;
     this.vertx = vertx;
     this.ioExecutor = ioExecutor;
     this.oauth = oauth;
     this.endpoints = endpoints;
+    this.runAs = runAs;
   }
 
   Handle connect(McpConnection connection) {
     McpTransport transport = null;
     McpClient client = null;
+    Runnable stopServer = () -> { };
+    Runnable afterStart = () -> { };
     try {
       endpoints.require(connection);
       if (isHttp(connection)) {
@@ -53,11 +59,24 @@ final class McpClientFactory {
             .logRequests(false).logResponses(false)
             .subsidiaryChannel(false).build();
       } else {
-        transport = StdioMcpTransport.builder().command(connection.command())
-            .environment(McpEnvironment.masked(System.getenv(), resolve(connection.environmentSecretRefs(), false)))
-            .executorService(ioExecutor).logEvents(false).build();
+        Map<String, String> referenced = resolve(connection.environmentSecretRefs(), false);
+        StdioMcpTransport stdio;
+        if (runAs.enabled()) {
+          RunAsLauncher.Launch launch = runAs.launch(connection.command(), referenced);
+          stdio = StdioMcpTransport.builder().command(launch.command())
+              .environment(McpEnvironment.masked(System.getenv(), Map.of()))
+              .executorService(ioExecutor).logEvents(false).build();
+          StdioMcpTransport started = stdio;
+          stopServer = () -> stopRunAsServer(started);
+          afterStart = () -> feed(started, launch);
+        } else {
+          stdio = StdioMcpTransport.builder().command(connection.command())
+              .environment(McpEnvironment.masked(System.getenv(), referenced))
+              .executorService(ioExecutor).logEvents(false).build();
+        }
+        transport = stdio;
       }
-      transport = new BoundedMcpTransport(transport, config.discoveryTimeout(), config.callTimeout());
+      transport = new BoundedMcpTransport(transport, config.discoveryTimeout(), config.callTimeout(), stopServer, afterStart);
       DefaultMcpClient.Builder builder = DefaultMcpClient.builder().key(connection.id()).transport(transport)
           .initializationTimeout(config.discoveryTimeout()).protocolDetectionTimeout(config.discoveryTimeout())
           .toolExecutionTimeout(config.callTimeout()).resourcesTimeout(config.discoveryTimeout())
@@ -87,6 +106,19 @@ final class McpClientFactory {
       else if (transport != null) close(transport);
       throw new McpRegistryException("MCP connection failed validation or discovery");
     }
+  }
+
+  private static void feed(StdioMcpTransport stdio, RunAsLauncher.Launch launch) {
+    try {
+      launch.feed(stdio.getProcess());
+    } catch (IOException failure) {
+      throw new McpRegistryException("MCP server could not receive its environment");
+    }
+  }
+
+  private void stopRunAsServer(StdioMcpTransport stdio) {
+    Process process = stdio.getProcess();
+    if (process != null) runAs.destroyTree(process);
   }
 
   private static boolean isHttp(McpConnection connection) {

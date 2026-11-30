@@ -92,6 +92,19 @@ class FileToolTest {
     }
 
     @Test
+    void listFiles_blankOrNullPathListsTheWorkspace() {
+        fileTool.writeFile("filetool-blank-test/a.txt", "aaa");
+
+        for (String path : new String[] {null, "", "  "}) {
+            List<FileEntry> entries = fileTool.listFiles(path);
+            assertTrue(entries.stream().anyMatch(e -> e.name().equals("filetool-blank-test")),
+                    "'" + path + "' must list the workspace root: " + entries);
+        }
+
+        cleanup("filetool-blank-test");
+    }
+
+    @Test
     void listFiles_notFound_returnsError() {
         List<FileEntry> entries = fileTool.listFiles("nonexistent-dir-xyz");
         assertFalse(entries.isEmpty(), "Should return error entry");

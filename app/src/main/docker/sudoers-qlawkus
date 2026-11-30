@@ -1,0 +1,5 @@
+Defaults env_reset
+Defaults !setenv
+Defaults umask=0007
+Defaults umask_override
+#185 ALL=(agentdev) NOPASSWD: /usr/bin/env
