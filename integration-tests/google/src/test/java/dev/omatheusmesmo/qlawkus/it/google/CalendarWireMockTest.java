@@ -13,7 +13,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,9 +79,55 @@ class CalendarWireMockTest {
                 "2026-05-12T14:00:00-03:00",
                 "2026-05-12T15:00:00-03:00",
                 "Room 3",
-                null);
+                null, null);
 
         assertTrue(result.contains("Sprint Review"), "Should contain created event. Got: " + result);
+    }
+
+    @Test
+    void createEvent_keepsTheCallersOffsetAndSendsTheConfiguredZone() {
+        stubCreate("Offset Check");
+
+        String result = calendarTool.createEvent("Offset Check",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null);
+
+        assertTrue(result.contains("Offset Check"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("""
+                        {
+                          "summary": "Offset Check",
+                          "start": { "dateTime": "2026-12-01T09:00:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "end": { "dateTime": "2026-12-01T10:00:00-03:00", "timeZone": "America/Sao_Paulo" }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void createEvent_sendsTheTimeZoneTheCallerNamed() {
+        stubCreate("Lisbon Call");
+
+        String result = calendarTool.createEvent("Lisbon Call",
+                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, "Europe/Lisbon");
+
+        assertTrue(result.contains("Lisbon Call"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("""
+                        {
+                          "summary": "Lisbon Call",
+                          "start": { "dateTime": "2026-07-01T09:00:00+01:00", "timeZone": "Europe/Lisbon" },
+                          "end": { "dateTime": "2026-07-01T09:30:00+01:00", "timeZone": "Europe/Lisbon" }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void createEvent_refusesAnUnknownTimeZoneWithoutCallingGoogle() {
+        String result = calendarTool.createEvent("Martian Call",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, "Mars/Olympus");
+
+        assertTrue(result.contains("Unknown time zone: Mars/Olympus"), "Got: " + result);
+        wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Martian Call\"}", true, true)));
     }
 
     @Test
@@ -145,6 +193,13 @@ class CalendarWireMockTest {
                         .withBody(STANDUP.formatted(id, title, id))));
     }
 
+    private void stubCreate(String title) {
+        wiremock.register(WireMock.post(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(STANDUP.formatted("created-" + title.replace(" ", "-"), title,
+                                "created-" + title.replace(" ", "-")))));
+    }
+
     @Test
     void listEvents_showsTheIdSoTheAgentCanChangeTheEvent() {
         wiremock.register(WireMock.get(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -163,7 +218,7 @@ class CalendarWireMockTest {
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody(STANDUP.formatted("evt-update", "Daily sync", "evt-update"))));
 
-        String result = calendarTool.updateEvent("evt-update", "Standup", "Daily sync", null, null, null, null, null);
+        String result = calendarTool.updateEvent("evt-update", "Standup", "Daily sync", null, null, null, null, null, null);
 
         assertTrue(result.contains("Daily sync") && result.contains("title"), "Got: " + result);
         wiremock.verifyThat(1, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-update"))
@@ -172,26 +227,59 @@ class CalendarWireMockTest {
     }
 
     @Test
-    void updateEvent_movesTheEventInUtc() {
+    void updateEvent_movesTheEventKeepingTheOffsetAndSendingTheZone() {
         stubEvent("evt-move", "Standup");
         wiremock.register(WireMock.patch(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-move"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
                         .withBody(STANDUP.formatted("evt-move", "Standup", "evt-move"))));
 
         String result = calendarTool.updateEvent("evt-move", "Standup", null,
-                "2026-05-11T10:00:00-03:00", "2026-05-11T10:30:00-03:00", null, null, null);
+                "2026-05-11T10:00:00-03:00", "2026-05-11T10:30:00-03:00", null, null, null, null);
 
         assertTrue(result.contains("time"), "Got: " + result);
         wiremock.verifyThat(1, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-move"))
-                .withRequestBody(equalToJson(
-                        "{\"start\":{\"dateTime\":\"2026-05-11T13:00:00Z\"},\"end\":{\"dateTime\":\"2026-05-11T13:30:00Z\"}}")));
+                .withRequestBody(equalToJson("""
+                        {
+                          "start": { "dateTime": "2026-05-11T10:00:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "end": { "dateTime": "2026-05-11T10:30:00-03:00", "timeZone": "America/Sao_Paulo" }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void updateEvent_sendsTheTimeZoneTheCallerNamedWhenMoving() {
+        stubEvent("evt-lisbon", "Standup");
+        wiremock.register(WireMock.patch(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-lisbon"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody(STANDUP.formatted("evt-lisbon", "Standup", "evt-lisbon"))));
+
+        calendarTool.updateEvent("evt-lisbon", "Standup", null,
+                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, null, "Europe/Lisbon");
+
+        wiremock.verifyThat(1, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-lisbon"))
+                .withRequestBody(equalToJson("""
+                        {
+                          "start": { "dateTime": "2026-07-01T09:00:00+01:00", "timeZone": "Europe/Lisbon" },
+                          "end": { "dateTime": "2026-07-01T09:30:00+01:00", "timeZone": "Europe/Lisbon" }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void updateEvent_refusesAnUnknownTimeZoneWithoutCallingGoogle() {
+        String result = calendarTool.updateEvent("evt-badzone", "Standup", null,
+                "2026-05-11T10:00:00-03:00", "2026-05-11T10:30:00-03:00", null, null, null, "Mars/Olympus");
+
+        assertTrue(result.contains("Unknown time zone: Mars/Olympus"), "Got: " + result);
+        wiremock.verifyThat(0, getRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-badzone")));
+        wiremock.verifyThat(0, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-badzone")));
     }
 
     @Test
     void updateEvent_refusesAnEventWhoseTitleIsNotTheOneTheOwnerApproved() {
         stubEvent("evt-wrong", "Board meeting");
 
-        String result = calendarTool.updateEvent("evt-wrong", "Standup", "Renamed", null, null, null, null, null);
+        String result = calendarTool.updateEvent("evt-wrong", "Standup", "Renamed", null, null, null, null, null, null);
 
         assertTrue(result.contains("Board meeting") && result.contains("Refused"), "Got: " + result);
         wiremock.verifyThat(0, patchRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-wrong")));
@@ -199,7 +287,7 @@ class CalendarWireMockTest {
 
     @Test
     void updateEvent_saysWhenThereIsNothingToChange() {
-        String result = calendarTool.updateEvent("evt-none", "Standup", null, null, null, null, null, List.of());
+        String result = calendarTool.updateEvent("evt-none", "Standup", null, null, null, null, null, List.of(), null);
 
         assertTrue(result.contains("Nothing to change"), "Got: " + result);
     }
@@ -207,7 +295,7 @@ class CalendarWireMockTest {
     @Test
     void updateEvent_asksForBothEndsOfTheTime() {
         String result = calendarTool.updateEvent("evt-half", "Standup", null,
-                "2026-05-11T10:00:00-03:00", null, null, null, null);
+                "2026-05-11T10:00:00-03:00", null, null, null, null, null);
 
         assertTrue(result.contains("both startTime and endTime"), "Got: " + result);
     }
@@ -217,7 +305,7 @@ class CalendarWireMockTest {
         wiremock.register(WireMock.get(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-ghost"))
                 .willReturn(aResponse().withStatus(404).withBody("{}")));
 
-        String result = calendarTool.updateEvent("evt-ghost", "Standup", "x", null, null, null, null, null);
+        String result = calendarTool.updateEvent("evt-ghost", "Standup", "x", null, null, null, null, null, null);
 
         assertTrue(result.contains("No event with id evt-ghost"), "Got: " + result);
         assertFalse(result.contains("Exception"), "No stack trace in a tool result. Got: " + result);

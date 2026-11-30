@@ -5,7 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 @ApplicationScoped
@@ -17,12 +16,6 @@ public class TimezoneNormalizer {
 
     TimezoneNormalizer(GoogleCalendarConfig config) {
         this.userZone = ZoneId.of(config.timezone());
-    }
-
-    public OffsetDateTime toUtc(OffsetDateTime localTime) {
-        return localTime.atZoneSameInstant(userZone)
-                .withZoneSameInstant(ZoneOffset.UTC)
-                .toOffsetDateTime();
     }
 
     public String displayLocal(OffsetDateTime utcTime) {
