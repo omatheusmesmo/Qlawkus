@@ -51,6 +51,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     Instance<ToolAvailability> availability;
 
     @Inject
+    Instance<ToolCallVeto> vetoes;
+
+    @Inject
     AgentMeters meters;
 
     @Inject
@@ -85,7 +88,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     /**
      * The chain for each {@code @QlawTool} tool is
-     * {@code Traced(Metered(ContextBridging(ApprovalGate(Quarantine(Default)))))}. The gate sits under the bridge
+     * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}. The veto refuses every
+     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits under the bridge
      * because it reads the delivery values the bridge restores on the streaming path, and under the
      * meters so a gated call is still counted and traced as the call the model made, even though it does
      * not run. Tools an external contributor supplies are not gated: the resume path can only rebuild a
@@ -177,7 +181,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         if (!names.add(spec.name())) {
             throw new IllegalStateException("Duplicate tool name: " + spec.name());
         }
-        ToolExecutor bridged = new ContextBridgingToolExecutor(executor, streamedTools);
+        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(executor, vetoes, delivery),
+                streamedTools);
         builder.add(spec, traced(spec.name(), new MeteredToolExecutor(spec.name(), bridged, meters, redactor), capturePayload));
     }
 

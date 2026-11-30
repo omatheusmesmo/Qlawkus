@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
+import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ShutdownEvent;
@@ -42,7 +43,7 @@ import java.util.regex.Pattern;
  * to the board before it can be observed; notices are sent outside it.
  */
 @ApplicationScoped
-public class CrewService implements CrewOutcomeSink {
+public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,31}");
     private static final int MAX_TITLE = 120;
@@ -51,6 +52,8 @@ public class CrewService implements CrewOutcomeSink {
     private static final int MAX_APPROVAL_SUMMARY = 500;
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
+    static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
+            + "and end your reply now.";
     private static final String PROMPT = """
             You are a background worker in a crew, working alone on one task. Nobody is watching this turn and
             you cannot ask questions. A tool call that has to wait for the owner's approval has NOT run: do not
@@ -147,6 +150,22 @@ public class CrewService implements CrewOutcomeSink {
         active = crew;
         dispatch();
         return active;
+    }
+
+    /**
+     * Refuses the tool calls of a worker whose outcome is already decided. Cancelling or timing out interrupts
+     * the worker's thread, but the model loop goes on calling tools, so every call is checked here.
+     */
+    @Override
+    public synchronized Optional<String> refusal(String memoryId) {
+        if (!ConversationId.isCrew(memoryId)) {
+            return Optional.empty();
+        }
+        String crewId = ConversationId.crewId(memoryId);
+        String name = ConversationId.crewWorker(memoryId);
+        boolean working = alive.stream()
+                .anyMatch(job -> !job.settled && job.crewId.equals(crewId) && job.name.equals(name));
+        return working ? Optional.empty() : Optional.of(STOPPED);
     }
 
     /** The grant of a worker of the crew that is running, or empty when the conversation is not one of them. */

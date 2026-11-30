@@ -9,8 +9,8 @@ import jakarta.inject.Inject;
 
 /**
  * Inside a crew worker the owner's permission matrix decides, as in the owner's own turn, with one floor
- * added because nobody watches: a delete or a send always waits. {@code cancelCrew} is left out, since it refuses on
- * the spot and asking the owner to approve it would only produce a request that cannot be honored.
+ * added because nobody watches: a delete or a send always waits. {@code cancelCrew} is left out, since inside a worker it
+ * refuses on the spot and asking the owner to approve it would only produce a request that cannot be honored.
  */
 @ApplicationScoped
 public class CrewApprovalRequirement implements ApprovalRequirement {
