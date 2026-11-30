@@ -5,7 +5,10 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
+import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.AppendValuesResponse;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesResponse;
@@ -23,6 +26,8 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 @Logged
 public class SheetsTool {
+
+    private static final String INSERT_ROWS = "INSERT_ROWS";
 
     @Inject
     GoogleSheetsConfig config;
@@ -80,6 +85,27 @@ public class SheetsTool {
         } catch (Exception e) {
             Log.errorf(e, "Failed to write sheet %s range %s", spreadsheetId, range);
             return GoogleApiDiagnostics.diagnose("write Google Sheet", e);
+        }
+    }
+
+    @ToolAccess(AccessClass.CREATE)
+    @Tool("Append rows to the end of a Google Sheets table, after its last row with data. Provide spreadsheet ID, a table range such as 'Expenses!A:D', and the rows as comma-separated values, one row per line.")
+    public String appendRows(
+            @P("Spreadsheet ID from the Google Sheets URL") String spreadsheetId,
+            @P("Table range in A1 notation, e.g. 'Expenses!A:D'") String range,
+            @P("Data rows as comma-separated values, one row per line. E.g. 'Alice,30\\nBob,25'") String rows) {
+
+        try {
+            UpdateValuesRequest request = new UpdateValuesRequest(parseValues(rows));
+
+            AppendValuesResponse response = apiExecutor.executeWithAuthRetry(() ->
+                    sheetsClient.appendValues(spreadsheetId, range, config.valueInputOption(), INSERT_ROWS, request));
+
+            return String.format("Appended %d row(s) to %s.",
+                    response.updates().updatedRows(), response.updates().updatedRange());
+        } catch (Exception e) {
+            Log.errorf(e, "Failed to append rows to sheet %s range %s", spreadsheetId, range);
+            return GoogleApiDiagnostics.diagnose("append rows to Google Sheet", e);
         }
     }
 
