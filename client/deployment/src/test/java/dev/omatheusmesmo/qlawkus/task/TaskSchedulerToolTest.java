@@ -154,6 +154,16 @@ class TaskSchedulerToolTest {
     }
 
     @Test
+    void aCrewWorkerCannotScheduleATaskBecauseItWouldOutliveTheCrew() {
+        delivery.set(ConversationId.crew("0123456789abcdef", "research"), "telegram", "42");
+
+        String reply = tool.scheduleTask("stretch", RECURRING, null, null);
+
+        assertTrue(reply.startsWith("Not run"), reply);
+        assertTrue(tasks.list().isEmpty());
+    }
+
+    @Test
     void aZeroInMinutesWithACronIsTheSameAsOmittingIt() {
         delivery.set("telegram:42", "telegram", "42");
 

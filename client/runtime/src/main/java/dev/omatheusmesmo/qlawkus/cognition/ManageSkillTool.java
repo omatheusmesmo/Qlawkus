@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
@@ -19,9 +20,16 @@ public class ManageSkillTool {
 
   private final SkillStore skillStore;
 
+  private final AgentDeliveryContext delivery;
+
   @Inject
-  public ManageSkillTool(SkillStore skillStore) {
+  public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery) {
     this.skillStore = skillStore;
+    this.delivery = delivery;
+  }
+
+  public ManageSkillTool(SkillStore skillStore) {
+    this(skillStore, null);
   }
 
   @Tool("""
@@ -34,6 +42,9 @@ public class ManageSkillTool {
       @P("Short kebab-case skill name, e.g. \"post-weekly-update\"") String name,
       @P("One-line description shown in the skills index") String description,
       @P("The full instructions as Markdown (ordered steps)") String instructions) {
+    if (CrewWorkerRefusal.applies(delivery)) {
+      return CrewWorkerRefusal.MESSAGE;
+    }
     if (name == null || name.isBlank()) {
       return "A skill needs a non-empty name.";
     }
@@ -50,6 +61,9 @@ public class ManageSkillTool {
 
   @Tool("Delete a skill from your procedural memory by its exact name.")
   public String deleteSkill(@P("The exact name of the skill to delete") String name) {
+    if (CrewWorkerRefusal.applies(delivery)) {
+      return CrewWorkerRefusal.MESSAGE;
+    }
     if (name == null || name.isBlank()) {
       return "Provide the exact skill name to delete.";
     }

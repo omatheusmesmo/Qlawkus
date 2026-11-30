@@ -11,6 +11,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,11 @@ class SpecialistCatalogTest {
                     @Override
                     public int maxOutputTokens() {
                         return 256;
+                    }
+
+                    @Override
+                    public CrewSettings crew() {
+                        return CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20);
                     }
                 }, new SecretRedactor() {
                     @Override

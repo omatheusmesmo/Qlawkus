@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.store.markdown;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
@@ -16,6 +17,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -113,7 +115,10 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
   public List<ChatMessage> findByDateRange(LocalDate date) {
     Instant start = date.atStartOfDay(ZoneOffset.UTC).toInstant();
     Instant end = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-    return files.readAll().stream()
+    return files.listMemoryIds().stream()
+        .filter(memoryId -> !ConversationId.isCrew(memoryId))
+        .flatMap(memoryId -> files.read(memoryId).stream())
+        .sorted(Comparator.comparing(StoredMessage::createdAt))
         .filter(m -> !m.createdAt().isBefore(start) && m.createdAt().isBefore(end))
         .map(StoredMessage::messageJson)
         .map(ChatMessageDeserializer::messageFromJson)

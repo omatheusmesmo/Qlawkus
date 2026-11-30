@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
@@ -9,6 +10,7 @@ import io.quarkus.logging.Log;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 
@@ -32,11 +34,18 @@ public class ApprovalResumeListener {
     @Inject
     Event<WorkflowResultReadyEvent> resultEvent;
 
+    @Inject
+    Instance<CrewOutcomeSink> crewOutcomes;
+
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {
         Infrastructure.getDefaultWorkerPool().execute(() -> withRequestContext(() -> resume(event.request())));
     }
 
     void resume(ApprovalRequest request) {
+        if (ConversationId.isCrew(request.memoryId())) {
+            reportCrewOutcome(request);
+            return;
+        }
         if (request.providerId() == null || request.chatId() == null) {
             Log.infof("Approval request %s decided with no origin chat; the agent is not resumed", request.id());
             return;
@@ -55,6 +64,30 @@ public class ApprovalResumeListener {
         } finally {
             deliveryContext.restore(previous);
         }
+    }
+
+    private void reportCrewOutcome(ApprovalRequest request) {
+        if (crewOutcomes != null) {
+            for (CrewOutcomeSink sink : crewOutcomes) {
+                try {
+                    sink.decided(request);
+                } catch (RuntimeException failure) {
+                    Log.warnf("Crew board did not take approval request %s (%s)", request.id(),
+                            failure.getClass().getSimpleName());
+                }
+            }
+        }
+        if (request.providerId() != null && request.chatId() != null) {
+            resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(),
+                    crewOutcome(request)));
+        }
+    }
+
+    /** A crew worker's conversation is gone once it ends, so the decision is reported without a turn. */
+    private static String crewOutcome(ApprovalRequest request) {
+        String outcome = "Approval request " + request.id() + " from a crew worker, tool " + request.toolName()
+                + ": " + request.status().name() + ".";
+        return request.resultSummary() == null ? outcome : outcome + " " + request.resultSummary();
     }
 
     private static void withRequestContext(Runnable work) {

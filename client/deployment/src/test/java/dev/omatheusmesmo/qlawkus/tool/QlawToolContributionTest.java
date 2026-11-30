@@ -9,8 +9,11 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -77,6 +80,38 @@ class QlawToolContributionTest {
             assertNull(span.getAttributes().get(AttributeKey.stringKey("gen_ai.tool.call.arguments")));
             assertNull(span.getAttributes().get(AttributeKey.stringKey("gen_ai.tool.call.result")));
         }
+    }
+
+    @Test
+    void insideACrewWorkerARemoteToolFollowsTheMatrix() {
+        var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
+        provider.delivery = new AgentDeliveryContext();
+        provider.approvalPolicy = mock(ApprovalPolicy.class);
+        provider.permissions = name -> PermissionLevel.ALLOW;
+        provider.delivery.set("qlawkus-crew-0123456789abcdef-research", "discord", "chat");
+        try {
+            assertEquals("ran", callOnly(provider));
+
+            when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
+            assertTrue(callOnly(provider).startsWith("Not run"));
+
+            provider.permissions = name -> PermissionLevel.DENY;
+            assertTrue(provider.provideTools(null).tools().isEmpty());
+        } finally {
+            provider.delivery.clear();
+        }
+    }
+
+    private static String callOnly(QlawToolProvider provider) {
+        var executor = provider.provideTools(null).tools().values().iterator().next();
+        return executor.execute(ToolExecutionRequest.builder().id("c").name("mcp_write").arguments("{}").build(), "m");
+    }
+
+    @Test
+    void aToolAnExtensionWithholdsIsNotOffered() {
+        var provider = provider(request -> result("mcp_hidden", (call, memory) -> "ok"));
+        provider.availability = instances(name -> !"mcp_hidden".equals(name));
+        assertTrue(provider.provideTools(null).tools().isEmpty());
     }
 
     private static ToolProviderResult result(String name, ToolExecutor executor) {

@@ -1,0 +1,191 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.agent.Principals;
+import io.quarkus.logging.Log;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The crew board: one JSON file per crew, replaced atomically. Fields are written and read by name through
+ * the tree model, so no reflection is involved and a native image keeps the same layout. Reading never
+ * creates the directory.
+ */
+class CrewStore {
+
+    private static final Pattern ID = Pattern.compile("[0-9a-f]{16}");
+    private static final String SUFFIX = ".json";
+
+    private final Path directory;
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    CrewStore(Path directory) {
+        this.directory = directory;
+    }
+
+    static boolean isId(String candidate) {
+        return candidate != null && ID.matcher(candidate).matches();
+    }
+
+    Optional<Crew> find(String id) {
+        if (!isId(id)) {
+            return Optional.empty();
+        }
+        Path file = directory.resolve(id + SUFFIX);
+        return Files.isRegularFile(file) ? read(file) : Optional.empty();
+    }
+
+    /** Every readable crew, newest first. */
+    List<Crew> list() {
+        if (!Files.isDirectory(directory)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            List<Crew> crews = new ArrayList<>();
+            files.filter(file -> file.getFileName().toString().endsWith(SUFFIX))
+                    .forEach(file -> read(file).ifPresent(crews::add));
+            crews.sort(Comparator.comparing(Crew::createdAt).reversed());
+            return crews;
+        } catch (IOException failure) {
+            Log.warnf("Crew board could not be listed (%s)", failure.getClass().getSimpleName());
+            throw unavailable();
+        }
+    }
+
+    void save(Crew crew) {
+        try {
+            Files.createDirectories(directory);
+            Path temporary = Files.createTempFile(directory, "crew-", ".tmp");
+            try {
+                Files.write(temporary, json.writeValueAsBytes(toJson(crew)));
+                Files.move(temporary, directory.resolve(crew.id() + SUFFIX), StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        } catch (IOException | RuntimeException failure) {
+            Log.warnf("Crew %s could not be written (%s)", crew.id(), failure.getClass().getSimpleName());
+            throw unavailable();
+        }
+    }
+
+    void delete(String id) {
+        try {
+            Files.deleteIfExists(directory.resolve(id + SUFFIX));
+        } catch (IOException failure) {
+            Log.warnf("Crew %s could not be removed (%s)", id, failure.getClass().getSimpleName());
+        }
+    }
+
+    private Optional<Crew> read(Path file) {
+        try {
+            JsonNode node = json.readTree(Files.readAllBytes(file));
+            String id = text(node, "id");
+            if (!isId(id) || !file.getFileName().toString().equals(id + SUFFIX)) {
+                throw new IOException("Crew file does not match its id");
+            }
+            List<CrewWorker> workers = new ArrayList<>();
+            for (JsonNode worker : node.path("workers")) {
+                workers.add(new CrewWorker(text(worker, "name"), text(worker, "brief"), grant(worker.path("grant")),
+                        WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
+                        instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
+                        text(worker, "error"), approvals(worker.path("approvals"))));
+            }
+            JsonNode origin = node.path("origin");
+            String principal = text(node, "principal");
+            return Optional.of(new Crew(id, text(node, "title"), principal == null ? Principals.OWNER : principal,
+                    instant(node, "createdAt"),
+                    new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId")),
+                    node.path("notified").asBoolean(false), workers));
+        } catch (IOException | RuntimeException failure) {
+            Log.warnf("Skipping unreadable crew file (%s)", failure.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    private ObjectNode toJson(Crew crew) {
+        ObjectNode node = json.createObjectNode();
+        node.put("id", crew.id());
+        node.put("title", crew.title());
+        node.put("principal", crew.principal());
+        put(node, "createdAt", crew.createdAt());
+        node.putObject("origin")
+                .put("memoryId", crew.origin().memoryId())
+                .put("providerId", crew.origin().providerId())
+                .put("chatId", crew.origin().chatId());
+        node.put("notified", crew.notified());
+        var workers = node.putArray("workers");
+        for (CrewWorker worker : crew.workers()) {
+            ObjectNode entry = workers.addObject();
+            entry.put("name", worker.name());
+            entry.put("brief", worker.brief());
+            ObjectNode grant = entry.putObject("grant");
+            grant.put("access", worker.grant().access().name());
+            var tools = grant.putArray("tools");
+            worker.grant().tools().forEach(tools::add);
+            entry.put("state", worker.state().name());
+            put(entry, "queuedAt", worker.queuedAt());
+            put(entry, "startedAt", worker.startedAt());
+            put(entry, "finishedAt", worker.finishedAt());
+            entry.put("result", worker.result());
+            entry.put("error", worker.error());
+            var approvals = entry.putArray("approvals");
+            for (CrewApproval approval : worker.approvals()) {
+                ObjectNode decided = approvals.addObject();
+                decided.put("id", approval.id());
+                decided.put("tool", approval.tool());
+                decided.put("status", approval.status());
+                decided.put("summary", approval.summary());
+                put(decided, "decidedAt", approval.decidedAt());
+            }
+        }
+        return node;
+    }
+
+    private static CrewGrant grant(JsonNode node) {
+        if (!node.isObject()) {
+            return CrewGrant.READ_ONLY;
+        }
+        List<String> tools = new ArrayList<>();
+        node.path("tools").forEach(tool -> tools.add(tool.asString()));
+        return new CrewGrant(CrewAccess.parse(text(node, "access")), tools);
+    }
+
+    private static List<CrewApproval> approvals(JsonNode node) {
+        List<CrewApproval> approvals = new ArrayList<>();
+        for (JsonNode decided : node) {
+            approvals.add(new CrewApproval(text(decided, "id"), text(decided, "tool"), text(decided, "status"),
+                    text(decided, "summary"), instant(decided, "decidedAt")));
+        }
+        return approvals;
+    }
+
+    private static void put(ObjectNode node, String field, Instant value) {
+        node.put(field, value == null ? null : value.toString());
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isString() ? value.asString() : null;
+    }
+
+    private static Instant instant(JsonNode node, String field) {
+        String value = text(node, field);
+        return value == null ? null : Instant.parse(value);
+    }
+
+    private static SpecialistProblem unavailable() {
+        return new SpecialistProblem(503, "The crew board is unavailable.");
+    }
+}

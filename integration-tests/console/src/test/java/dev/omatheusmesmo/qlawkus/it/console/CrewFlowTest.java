@@ -1,0 +1,194 @@
+package dev.omatheusmesmo.qlawkus.it.console;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.restassured.specification.RequestSpecification;
+import jakarta.inject.Inject;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+@ConnectWireMock
+@TestProfile(CrewFlowTest.Profile.class)
+class CrewFlowTest {
+
+    private static final String API = "/api/admin/crews";
+    private static final String PRIMARY = "/v1/chat/completions";
+    private static final String WORKER = "You are a background worker in a crew";
+    private static final Path ROOT = Path.of("target/console/crew");
+
+    WireMock wiremock;
+
+    @Inject
+    ApprovalStore approvals;
+
+    @Inject
+    ApprovalService approval;
+
+    @Test
+    void aChatTurnStartsACrewNarrowedToItsGrantWhoseApprovalOutcomeLandsOnTheBoard() throws Exception {
+        wiremock.resetToDefaultMappings();
+        wiremock.resetRequests();
+        String vector = "[" + "0.01,".repeat(1023) + "0.01]";
+        wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(
+                "{\"data\":[{\"embedding\":" + vector + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).willReturn(toolCall("owner-start", "startCrew",
+                "{\\\"title\\\":\\\"release check\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"notes\\\",\\\"brief\\\":\\\"Read the release notes.\\\",\\\"access\\\":\\\"execute\\\"}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing("Started crew "))
+                .willReturn(answer("Crew is on it.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))
+                .willReturn(toolCalls(
+                        call("worker-run", "runCommand", "{\\\"command\\\":\\\"echo crew-$((40+2))\\\"}"),
+                        call("worker-schedule", "scheduleTask", "{\\\"task\\\":\\\"remind\\\",\\\"inMinutes\\\":5}"))));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("worker-schedule")).withRequestBody(containing("crew-42"))
+                .willReturn(answer("worker-only-marker: the schedule is waiting for approval.")));
+
+        owner().body("{\"message\":\"Check the release in the background.\"}").post("/api/chat/sync")
+                .then().statusCode(200).body(containsString("Crew is on it."));
+
+        wiremock.verifyThat(postRequestedFor(urlEqualTo(PRIMARY)).withRequestBody(containing("\"startCrew\"")));
+        String id = awaitDone();
+        owner().get(API + "/" + id).then().statusCode(200)
+                .body("title", equalTo("release check"))
+                .body("principal", equalTo("owner"))
+                .body("workers[0].state", equalTo("DONE"))
+                .body("workers[0].grant.access", equalTo("EXECUTE"))
+                .body("workers[0].result", containsString("worker-only-marker"));
+
+        List<ApprovalRequest> waiting = approvals.list().stream()
+                .filter(request -> request.memoryId().equals("qlawkus-crew-" + id + "-notes")).toList();
+        assertEquals(1, waiting.size());
+        assertEquals("scheduleTask", waiting.get(0).toolName());
+        assertEquals(ApprovalStatus.PENDING, waiting.get(0).status());
+
+        approval.approve(waiting.get(0).id(), "owner");
+        awaitApprovalOnBoard(id);
+        owner().get(API + "/" + id).then().statusCode(200)
+                .body("workers[0].approvals[0].tool", equalTo("scheduleTask"))
+                .body("workers[0].approvals[0].status", not(equalTo("PENDING")));
+
+        Thread.sleep(Duration.ofSeconds(2));
+        for (String store : List.of("facts", "journals", "working-memory", "skills")) {
+            assertFalse(contains(ROOT.resolve(store), "worker-only-marker"), store);
+        }
+        assertTrue(contains(ROOT.resolve("state").resolve("crews"), "worker-only-marker"));
+
+        owner().post(API + "/" + id + "/cancel").then().statusCode(200).body("workers[0].state", equalTo("DONE"));
+        owner().get(API + "/0123456789abcdef").then().statusCode(404);
+        given().get(API).then().statusCode(401);
+        given().auth().preemptive().basic("other", "other-test").get(API).then().statusCode(403);
+    }
+
+    private static void awaitApprovalOnBoard(String id) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+        while (System.nanoTime() < deadline) {
+            if (!owner().get(API + "/" + id).then().statusCode(200).extract().jsonPath()
+                    .getList("workers[0].approvals").isEmpty()) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("the approval outcome did not reach the board in time");
+    }
+
+    private static String awaitDone() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            var crews = owner().get(API).then().statusCode(200).extract().jsonPath();
+            if ("DONE".equals(crews.getString("[0].workers[0].state"))) {
+                return crews.getString("[0].id");
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("the crew did not finish in time");
+    }
+
+    private static boolean contains(Path directory, String marker) throws IOException {
+        if (!Files.isDirectory(directory)) {
+            return false;
+        }
+        try (Stream<Path> files = Files.walk(directory)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                if (new String(Files.readAllBytes(file), StandardCharsets.UTF_8).contains(marker)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static ResponseDefinitionBuilder toolCall(String callId, String name, String arguments) {
+        return toolCalls(call(callId, name, arguments));
+    }
+
+    private static String call(String callId, String name, String arguments) {
+        return """
+                {"id":"%s","type":"function","function":{"name":"%s","arguments":"%s"}}""".formatted(callId, name, arguments);
+    }
+
+    private static ResponseDefinitionBuilder toolCalls(String... calls) {
+        return okJson("""
+                {"id":"x","object":"chat.completion","created":1,"model":"fixture",
+                 "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant",
+                 "tool_calls":[%s]}}]}
+                """.formatted(String.join(",", calls)));
+    }
+
+    private static ResponseDefinitionBuilder answer(String content) {
+        return okJson("""
+                {"id":"x","object":"chat.completion","created":1,"model":"fixture",
+                 "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"%s"}}]}
+                """.formatted(content));
+    }
+
+    private static RequestSpecification owner() {
+        return given().auth().preemptive().basic("qlawkus", "qlawkus-test").contentType("application/json");
+    }
+
+    public static class Profile implements QuarkusTestProfile {
+
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            String run = "target/console/crew/";
+            return Map.of("qlawkus.agent.state.root", run + "state",
+                    "qlawkus.agent.facts.root", run + "facts",
+                    "qlawkus.agent.episodic.root", run + "journals",
+                    "qlawkus.agent.working-memory.root", run + "working-memory",
+                    "qlawkus.skills.roots", run + "skills",
+                    "qlawkus.agent.tool-search.enabled", "false",
+                    "qlawkus.approval.tools", "scheduleTask",
+                    "qlawkus.model.workload.batch.max-concurrent", "1",
+                    "quarkus.security.users.embedded.users.other", "other-test",
+                    "quarkus.security.users.embedded.roles.other", "admin");
+        }
+    }
+}

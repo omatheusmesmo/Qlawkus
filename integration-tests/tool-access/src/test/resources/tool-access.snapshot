@@ -2,6 +2,7 @@ addAchievement	CREATE	INFERRED
 analyzeCodeQuality	READ	INFERRED
 applyPatch	DELETE	DECLARED
 authorizeMcpConnection	CREATE	DECLARED
+cancelCrew	DELETE	DECLARED
 cancelScheduledTask	DELETE	INFERRED
 checkAvailability	READ	INFERRED
 checkGoogleAuthorization	READ	INFERRED
@@ -11,6 +12,7 @@ configureHeartbeat	UPDATE	DECLARED
 configureMcpConnection	EXECUTE	FALLBACK
 createEvent	CREATE	INFERRED
 createSpecialist	CREATE	INFERRED
+crewStatus	READ	DECLARED
 deleteAchievement	DELETE	INFERRED
 deleteEvent	DELETE	INFERRED
 deleteFile	DELETE	INFERRED
@@ -70,6 +72,7 @@ sendArtifact	SEND	INFERRED
 sendEmail	SEND	INFERRED
 sendInput	EXECUTE	DECLARED
 shareFile	SEND	INFERRED
+startCrew	EXECUTE	DECLARED
 startGoogleAuthorization	CREATE	DECLARED
 startSession	EXECUTE	FALLBACK
 submitReview	SEND	DECLARED

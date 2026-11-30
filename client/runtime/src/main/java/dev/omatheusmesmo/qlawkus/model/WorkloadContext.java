@@ -23,6 +23,12 @@ public final class WorkloadContext {
     /** Scheduled jobs and the observers that mine a finished turn. Nobody is waiting on these. */
     public static final String BATCH = "batch";
 
+    /**
+     * Crew workers. Their own guard and bulkhead, because the batch bulkhead rejects instead of queueing
+     * and a worker would lose its turn to any extraction job that holds the batch slot.
+     */
+    public static final String CREW = "crew";
+
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
 
     private WorkloadContext() {

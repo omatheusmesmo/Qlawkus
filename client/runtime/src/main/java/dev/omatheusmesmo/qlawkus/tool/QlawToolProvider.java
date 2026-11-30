@@ -9,6 +9,7 @@ import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
@@ -45,6 +46,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     @Inject
     public Instance<QlawToolContributor> contributors;
+
+    @Inject
+    Instance<ToolAvailability> availability;
 
     @Inject
     AgentMeters meters;
@@ -90,7 +94,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor
      * supplies; {@code ask} is enforced by the gate for {@code @QlawTool} tools only, as for every other
-     * approval.
+     * approval. Inside a crew worker a contributed tool the matrix or the approval list says must wait is
+     * refused when called, since nothing could resume it.
      */
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
@@ -105,7 +110,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (quarantine != null && quarantine.isQuarantined(spec.name())) {
                         continue;
                     }
-                    if (isDenied(spec.name())) {
+                    if (isDenied(spec.name()) || isWithheld(spec.name())) {
                         continue;
                     }
                     Method toolMethod = findToolMethod(beanClass, spec);
@@ -131,19 +136,36 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     continue;
                 }
                 contribution.tools().forEach((spec, executor) -> {
-                    if (isDenied(spec.name())) {
+                    if (isDenied(spec.name()) || isWithheld(spec.name())) {
                         return;
                     }
                     if (quarantine == null) {
-                        add(builder, names, spec, executor, false);
+                        add(builder, names, spec, unattended(spec.name(), executor), false);
                     } else if (!quarantine.isQuarantined(spec.name())) {
-                        add(builder, names, spec, new QuarantineToolExecutor(spec.name(), executor, quarantine),
-                                false);
+                        add(builder, names, spec, unattended(spec.name(),
+                                new QuarantineToolExecutor(spec.name(), executor, quarantine)), false);
                     }
                 });
             }
         }
         return builder.build();
+    }
+
+    private boolean isWithheld(String toolName) {
+        if (availability == null || availability.isUnsatisfied()) {
+            return false;
+        }
+        for (ToolAvailability rule : availability) {
+            if (!rule.isOffered(toolName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private ToolExecutor unattended(String toolName, ToolExecutor executor) {
+        boolean insideCrewWorker = delivery != null && ConversationId.isCrew(delivery.memoryId());
+        return insideCrewWorker ? new WaitingContributedExecutor(toolName, executor, approvalPolicy) : executor;
     }
 
     private boolean isDenied(String toolName) {

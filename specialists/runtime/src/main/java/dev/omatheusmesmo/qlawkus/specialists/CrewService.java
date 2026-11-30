@@ -1,0 +1,489 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.Principals;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.ShutdownEvent;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+
+/**
+ * Runs crews. One crew at a time has unfinished workers, and at most {@code concurrency} worker threads are
+ * alive. A worker that timed out or was cancelled keeps its slot until its thread really returns, and what
+ * it returns afterwards is discarded. Every state change happens under this object's monitor and is written
+ * to the board before it can be observed; notices are sent outside it.
+ */
+@ApplicationScoped
+public class CrewService implements CrewOutcomeSink {
+
+    private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,31}");
+    private static final int MAX_TITLE = 120;
+    private static final int MAX_BRIEF = 2_000;
+    private static final int MAX_TOOLS = 30;
+    private static final int MAX_APPROVAL_SUMMARY = 500;
+    private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
+    private static final String TRUNCATED = "[truncated]";
+    private static final String PROMPT = """
+            You are a background worker in a crew, working alone on one task. Nobody is watching this turn and
+            you cannot ask questions. A tool call that has to wait for the owner's approval has NOT run: do not
+            retry it, and say in your reply what is waiting for approval. Reply with your findings only.
+
+            Task:
+            """;
+
+    private final SpecialistsConfig.CrewSettings settings;
+    private final CrewStore store;
+    private final CrewWorkerTurn turn;
+    private final Executor executor;
+    private final Consumer<WorkflowResultReadyEvent> notices;
+    private final UnaryOperator<String> redactor;
+    private final Clock clock;
+    private final int concurrency;
+    private final int bulkhead;
+    private final ScheduledExecutorService timers;
+    private final SecureRandom random = new SecureRandom();
+    private final Set<Job> alive = new HashSet<>();
+    private Crew active;
+    private boolean stopping;
+
+    @Inject
+    CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, SecretRedactor redactor,
+            Event<WorkflowResultReadyEvent> results, WorkloadGuards workloads) {
+        this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn,
+                Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
+                results::fireAsync, redactor::redact, Clock.systemUTC(),
+                workloads.policy(WorkloadContext.CREW).maxConcurrent());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
+        this(settings, store, turn, executor, notices, redactor, clock, 0);
+    }
+
+    /**
+     * {@code bulkhead} is the crew workload's limit on concurrent model calls, {@code 0} for none. A crew
+     * never runs more workers than that, so the extra ones queue instead of failing against the bulkhead.
+     */
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            int bulkhead) {
+        this(settings, store, turn, executor, notices, redactor, clock, bulkhead, newTimers());
+    }
+
+    /** {@code timers} runs the worker deadlines. The service owns it and shuts it down in {@link #stop()}. */
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            int bulkhead, ScheduledExecutorService timers) {
+        this.timers = timers;
+        this.settings = settings;
+        this.store = store;
+        this.turn = turn;
+        this.executor = executor;
+        this.notices = notices;
+        this.redactor = redactor;
+        this.clock = clock;
+        this.concurrency = bulkhead > 0 ? Math.min(settings.concurrency(), bulkhead) : settings.concurrency();
+        this.bulkhead = bulkhead;
+    }
+
+    private static ScheduledExecutorService newTimers() {
+        ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(1, task -> {
+            Thread thread = new Thread(task, "crew-deadlines");
+            thread.setDaemon(true);
+            return thread;
+        });
+        timers.setRemoveOnCancelPolicy(true);
+        return timers;
+    }
+
+    /** How many workers run at once: the configured concurrency, held to the crew bulkhead when it is lower. */
+    int effectiveConcurrency() {
+        return concurrency;
+    }
+
+    /** Puts a crew on the board and returns without waiting for its workers. */
+    synchronized Crew start(String title, List<CrewTask> tasks, CrewOrigin origin) {
+        if (!settings.enabled()) {
+            throw new SpecialistProblem(409, "Crews are turned off.");
+        }
+        validate(title, tasks);
+        if (active != null) {
+            throw new SpecialistProblem(409, "Crew " + active.id()
+                    + " is still running. Wait for it to finish or cancel it first.");
+        }
+        var now = clock.instant();
+        Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
+                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task), now))
+                        .toList());
+        store.save(crew);
+        active = crew;
+        dispatch();
+        return active;
+    }
+
+    /** The grant of a worker of the crew that is running, or empty when the conversation is not one of them. */
+    synchronized Optional<CrewGrant> grantOf(String conversation) {
+        String crewId = ConversationId.crewId(conversation);
+        if (active == null || crewId == null || !active.id().equals(crewId)) {
+            return Optional.empty();
+        }
+        String name = ConversationId.crewWorker(conversation);
+        return active.workers().stream().filter(worker -> worker.name().equals(name)).findFirst()
+                .map(CrewWorker::grant);
+    }
+
+    /** Puts the owner's decision on the entry of the worker that asked. Anything it cannot place is ignored. */
+    @Override
+    public synchronized void decided(ApprovalRequest request) {
+        String crewId = ConversationId.crewId(request.memoryId());
+        String name = ConversationId.crewWorker(request.memoryId());
+        if (crewId == null || name == null) {
+            return;
+        }
+        boolean running = active != null && active.id().equals(crewId);
+        Crew crew = running ? active : store.find(crewId).orElse(null);
+        if (crew == null || crew.workers().stream().noneMatch(worker -> worker.name().equals(name))) {
+            return;
+        }
+        CrewApproval kept = new CrewApproval(request.id(), request.toolName(), request.status().name(),
+                bounded(request.resultSummary(), Math.min(MAX_APPROVAL_SUMMARY, settings.maxResultChars())),
+                request.decidedAt());
+        Crew updated = crew.update(name, worker -> worker.withApproval(kept));
+        if (running) {
+            active = updated;
+        }
+        saveQuietly(updated);
+    }
+
+    synchronized Crew status(String id) {
+        if (active != null && active.id().equals(id)) {
+            return active;
+        }
+        return store.find(id).orElseThrow(() -> new SpecialistProblem(404, "That crew does not exist."));
+    }
+
+    synchronized List<Crew> list() {
+        return store.list();
+    }
+
+    /** Cancels what has not finished. A crew that is already over is returned as it is. */
+    Crew cancel(String id) {
+        Crew cancelled;
+        synchronized (this) {
+            if (active == null || !active.id().equals(id)) {
+                return status(id);
+            }
+            var now = clock.instant();
+            active = active.update(worker -> worker.state().isFinished() ? worker
+                    : worker.finished(WorkerState.CANCELLED, now, null, null));
+            alive.stream().filter(job -> job.crewId.equals(id)).forEach(Job::abandon);
+            cancelled = conclude();
+        }
+        announce(cancelled);
+        return cancelled;
+    }
+
+    void onStart(@Observes StartupEvent event) {
+        if (concurrency < settings.concurrency()) {
+            Log.infof("Crew concurrency %d is held to %d by the crew bulkhead; the other workers wait their turn",
+                    settings.concurrency(), bulkhead);
+        }
+        try {
+            recover();
+        } catch (RuntimeException failure) {
+            Log.warnf("Crews left unfinished could not be recovered (%s)", failure.getClass().getSimpleName());
+        }
+    }
+
+    void onStop(@Observes ShutdownEvent event) {
+        stop();
+    }
+
+    /** Cancels, without resuming, whatever a previous process left unfinished. */
+    void recover() {
+        List<Crew> recovered = new ArrayList<>();
+        synchronized (this) {
+            for (Crew crew : store.list()) {
+                if (crew.settled() && crew.notified() || active != null && active.id().equals(crew.id())) {
+                    continue;
+                }
+                var now = clock.instant();
+                crew.workers().stream().filter(worker -> !worker.state().isFinished())
+                        .forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
+                Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
+                        : worker.finished(WorkerState.CANCELLED, now, null, null)).markNotified();
+                store.save(closed);
+                recovered.add(closed);
+            }
+            prune();
+        }
+        recovered.forEach(this::announce);
+    }
+
+    /** Interrupts the workers and leaves the board as it is, so the next start cancels what was unfinished. */
+    synchronized void stop() {
+        stopping = true;
+        alive.forEach(Job::interrupt);
+        alive.forEach(Job::cancelDeadline);
+        timers.shutdownNow();
+    }
+
+    private void dispatch() {
+        while (!stopping && active != null && alive.size() < concurrency) {
+            CrewWorker next = active.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
+                    .findFirst().orElse(null);
+            if (next == null) {
+                return;
+            }
+            Job job = new Job(active.id(), next.name(), next.brief(), active.origin());
+            var now = clock.instant();
+            active = active.update(next.name(), worker -> worker.started(now));
+            saveQuietly(active);
+            alive.add(job);
+            executor.execute(() -> work(job));
+            job.deadline = timers.schedule(() -> expire(job), settings.workerTimeout().toMillis(),
+                    TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void work(Job job) {
+        String output = null;
+        String error = null;
+        try {
+            if (job.attach()) {
+                output = turn.run(ConversationId.crew(job.crewId, job.name), PROMPT + job.brief, job.origin);
+            }
+        } catch (RuntimeException | Error failure) {
+            error = failure.getClass().getSimpleName();
+            Log.warnf("Crew %s worker %s failed (%s)", job.crewId, job.name, error);
+        } finally {
+            Crew finished;
+            synchronized (this) {
+                job.thread = null;
+                clearCancellationInterrupt();
+                job.cancelDeadline();
+                finished = error == null
+                        ? settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null)
+                        : settle(job, WorkerState.FAILED, null, error);
+                alive.remove(job);
+                dispatch();
+            }
+            announce(finished);
+        }
+    }
+
+    /**
+     * Clears the interrupt a timeout or a cancellation may have left on this thread, so a thread that is
+     * reused is never handed on interrupted. The outcome has already been decided, so nothing is lost.
+     */
+    private static void clearCancellationInterrupt() {
+        Thread.interrupted();
+    }
+
+    private void expire(Job job) {
+        Crew finished;
+        synchronized (this) {
+            if (job.settled || stopping) {
+                return;
+            }
+            finished = settle(job, WorkerState.TIMEOUT, null, null);
+            job.interrupt();
+        }
+        announce(finished);
+    }
+
+    /** Records a worker's outcome once. Returns the crew when this was its last unfinished worker. */
+    private Crew settle(Job job, WorkerState state, String output, String error) {
+        if (stopping || job.settled) {
+            return null;
+        }
+        job.settled = true;
+        if (active == null || !active.id().equals(job.crewId)) {
+            return null;
+        }
+        var now = clock.instant();
+        active = active.update(job.name, worker -> worker.finished(state, now, output, error));
+        if (active.settled()) {
+            return conclude();
+        }
+        saveQuietly(active);
+        return null;
+    }
+
+    private Crew conclude() {
+        Crew finished = active.markNotified();
+        saveQuietly(finished);
+        active = null;
+        prune();
+        return finished;
+    }
+
+    private void announce(Crew crew) {
+        if (crew == null || !crew.origin().hasChat()) {
+            return;
+        }
+        StringBuilder notice = new StringBuilder("Crew \"").append(crew.title()).append("\" finished.");
+        crew.workers().forEach(worker -> notice.append("\n- ").append(worker.name()).append(": ")
+                .append(worker.state()));
+        notice.append("\nCrew id: ").append(crew.id()).append(". Ask for its status to read the results.");
+        try {
+            notices.accept(new WorkflowResultReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
+                    notice.toString()));
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew %s completion notice was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
+        }
+    }
+
+    private void prune() {
+        store.list().stream().filter(Crew::settled).skip(settings.retention())
+                .forEach(crew -> store.delete(crew.id()));
+    }
+
+    private void saveQuietly(Crew crew) {
+        try {
+            store.save(crew);
+        } catch (SpecialistProblem failure) {
+            Log.warnf("Crew %s state is only held in memory: %s", crew.id(), failure.getMessage());
+        }
+    }
+
+    private String bounded(String output, int limit) {
+        if (output == null) {
+            return "";
+        }
+        String clean = redactor.apply(output);
+        if (clean.length() <= limit) {
+            return clean;
+        }
+        int end = limit - TRUNCATED.length();
+        if (end <= 0) {
+            return clean.substring(0, limit);
+        }
+        if (Character.isHighSurrogate(clean.charAt(end - 1))) {
+            end--;
+        }
+        return clean.substring(0, end) + TRUNCATED;
+    }
+
+    private void validate(String title, List<CrewTask> tasks) {
+        if (title == null || title.isBlank() || title.strip().length() > MAX_TITLE) {
+            throw SpecialistProblem.invalid("The title must be 1 to " + MAX_TITLE + " characters.");
+        }
+        if (tasks == null || tasks.isEmpty() || tasks.size() > settings.maxWorkers()) {
+            throw SpecialistProblem.invalid("A crew takes 1 to " + settings.maxWorkers() + " tasks.");
+        }
+        Set<String> names = new HashSet<>();
+        for (CrewTask task : tasks) {
+            if (task == null || task.name() == null || !NAME.matcher(task.name()).matches()) {
+                throw SpecialistProblem.invalid("Each task name must match " + NAME.pattern() + ".");
+            }
+            if (!names.add(task.name())) {
+                throw SpecialistProblem.invalid("Task names must be unique.");
+            }
+            if (task.brief() == null || task.brief().isBlank() || task.brief().length() > MAX_BRIEF) {
+                throw SpecialistProblem.invalid("Each brief must be 1 to " + MAX_BRIEF + " characters.");
+            }
+            CrewAccess.parse(task.access());
+            CrewGrant grant = grantOf(task);
+            if (grant.tools().size() > MAX_TOOLS
+                    || grant.tools().stream().anyMatch(name -> !TOOL_NAME.matcher(name).matches())) {
+                throw SpecialistProblem.invalid("The tools of a task are at most " + MAX_TOOLS
+                        + " tool names, each matching " + TOOL_NAME.pattern() + ".");
+            }
+        }
+        if (looksSecret(title) || tasks.stream().anyMatch(task -> looksSecret(task.brief()))) {
+            throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
+        }
+    }
+
+    private CrewGrant grantOf(CrewTask task) {
+        List<String> tools = task.tools() == null ? List.of()
+                : task.tools().stream().map(name -> name == null ? "" : name.strip()).distinct().toList();
+        return new CrewGrant(CrewAccess.parse(task.access()), tools);
+    }
+
+    private boolean looksSecret(String text) {
+        return !text.equals(redactor.apply(text)) || text.contains("PRIVATE KEY-----");
+    }
+
+    private String newId() {
+        byte[] bytes = new byte[8];
+        random.nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
+    }
+
+    /** One worker thread. {@code settled} and {@code thread} are guarded by the service's monitor. */
+    private final class Job {
+
+        private final String crewId;
+        private final String name;
+        private final String brief;
+        private final CrewOrigin origin;
+        private boolean settled;
+        private Thread thread;
+        private ScheduledFuture<?> deadline;
+
+        private Job(String crewId, String name, String brief, CrewOrigin origin) {
+            this.crewId = crewId;
+            this.name = name;
+            this.brief = brief;
+            this.origin = origin;
+        }
+
+        private boolean attach() {
+            synchronized (CrewService.this) {
+                if (settled || stopping) {
+                    return false;
+                }
+                thread = Thread.currentThread();
+                return true;
+            }
+        }
+
+        private void interrupt() {
+            if (thread != null) {
+                thread.interrupt();
+            }
+        }
+
+        private void cancelDeadline() {
+            if (deadline != null) {
+                deadline.cancel(false);
+            }
+        }
+
+        private void abandon() {
+            settled = true;
+            cancelDeadline();
+            interrupt();
+        }
+    }
+}

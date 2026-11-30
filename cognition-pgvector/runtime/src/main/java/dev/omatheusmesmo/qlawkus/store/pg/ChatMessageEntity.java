@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageType;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
@@ -67,7 +68,8 @@ public class ChatMessageEntity extends PanacheEntityBase {
     public static List<ChatMessageEntity> findByDateRange(LocalDate date) {
     Instant start = date.atStartOfDay(ZoneOffset.UTC).toInstant();
     Instant end = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-    return list("createdAt >= ?1 and createdAt < ?2 order by createdAt", start, end);
+    return list("createdAt >= ?1 and createdAt < ?2 and memoryId not like ?3 order by createdAt", start, end,
+        ConversationId.CREW_PREFIX + "%");
   }
 
   @PrePersist

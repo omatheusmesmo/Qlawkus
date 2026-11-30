@@ -53,4 +53,9 @@ class ChatCompletionEmitterTest {
     assertFalse(ChatCompletionEmitter.tracks(ConversationId.HEARTBEAT));
     assertTrue(ChatCompletionEmitter.tracks(ConversationId.SHARED));
   }
+
+  @Test
+  void aCrewWorkerConversationIsNotMinedForFactsOrSkills() {
+    assertFalse(ChatCompletionEmitter.tracks("qlawkus-crew-0123456789abcdef-research"));
+  }
 }

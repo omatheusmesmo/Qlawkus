@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.logging.Log;
@@ -16,6 +17,9 @@ public class RememberFactTool {
 
     @Inject
     FactStore factStore;
+
+    @Inject
+    AgentDeliveryContext delivery;
 
     @Tool("""
             Save a fact about the user to long-term memory so it persists across conversations. \
@@ -33,6 +37,9 @@ public class RememberFactTool {
             within a week. Write declarative facts ("User prefers dark mode"), not instructions to \
             yourself ("Always use dark mode").""")
     public String rememberFact(@P("The fact to remember, as a complete third-person statement") String fact) {
+        if (CrewWorkerRefusal.applies(delivery)) {
+            return CrewWorkerRefusal.MESSAGE;
+        }
         if (fact == null || fact.isBlank()) {
             return "Cannot store an empty fact.";
         }
