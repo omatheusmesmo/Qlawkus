@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucket;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucketList;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageObject;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -60,7 +61,7 @@ public class StorageTool {
                     .map(this::formatBucketSummary)
                     .collect(Collectors.joining("\n---\n"));
         } catch (Exception e) {
-            Log.errorf(e, "Failed to list GCS buckets for project %s", project);
+            Log.errorf(e, "Failed to list GCS buckets for project %s: %s", project, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("list GCS buckets", e);
         }
     }
@@ -82,7 +83,7 @@ public class StorageTool {
             return "Object uploaded: " + uploaded.name() + " to bucket " + uploaded.bucket()
                     + " (" + uploaded.size() + " bytes)";
         } catch (Exception e) {
-            Log.errorf(e, "Failed to upload object %s to bucket %s", objectName, bucketName);
+            Log.errorf(e, "Failed to upload object %s to bucket %s: %s", objectName, bucketName, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("upload GCS object", e);
         }
     }
@@ -105,7 +106,7 @@ public class StorageTool {
             return "Object: " + metadata.name() + " | Bucket: " + metadata.bucket()
                     + " | Size: " + metadata.size() + " bytes\n---\n" + content;
         } catch (Exception e) {
-            Log.errorf(e, "Failed to download object %s from bucket %s", objectName, bucketName);
+            Log.errorf(e, "Failed to download object %s from bucket %s: %s", objectName, bucketName, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("download GCS object", e);
         }
     }

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -35,12 +36,21 @@ public class GoogleApiExecutor {
                     return call.execute();
                 } catch (WebApplicationException retryEx) {
                     if (retryEx.getResponse().getStatus() == 403) {
-                        Log.warn("Google API still 403 after token refresh — likely insufficient scope");
+                        logStillForbidden(retryEx);
                     }
                     throw retryEx;
                 }
             }
             throw e;
+        }
+    }
+
+    private static void logStillForbidden(WebApplicationException retryEx) {
+        if (Problems.insufficientScope(retryEx)) {
+            Log.warnf("Google API still 403 after token refresh, insufficient scope: %s. "
+                + "Re-authorize Google with the required scopes.", Problems.describe(retryEx));
+        } else {
+            Log.warnf("Google refused the request after a token refresh: %s.", Problems.describe(retryEx));
         }
     }
 

@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessage;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageList;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailModifyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailSendRequest;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -74,7 +75,7 @@ public class GmailTool {
                 })
                 .collect(Collectors.joining("\n---\n"));
         } catch (Exception e) {
-            Log.errorf(e, "Failed to list Gmail messages");
+            Log.errorf(e, "Failed to list Gmail messages: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("list Gmail messages", e);
         }
     }
@@ -88,7 +89,7 @@ public class GmailTool {
                 gmailClient.getMessage(config.userId(), messageId, "full"));
             return formatMessageFull(msg);
         } catch (Exception e) {
-            Log.errorf(e, "Failed to get Gmail message %s", messageId);
+            Log.errorf(e, "Failed to get Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("get Gmail message", e);
         }
     }
@@ -114,7 +115,7 @@ public class GmailTool {
             markSent(dedupKey);
             return "Email sent to " + to + ": " + subject;
         } catch (Exception e) {
-            Log.errorf(e, "Failed to send Gmail message");
+            Log.errorf(e, "Failed to send Gmail message: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("send Gmail message", e);
         }
     }
@@ -162,7 +163,7 @@ public class GmailTool {
             markSent(dedupKey);
             return "Reply sent to " + recipients + ": " + subject;
         } catch (Exception e) {
-            Log.errorf(e, "Failed to reply to Gmail message %s", messageId);
+            Log.errorf(e, "Failed to reply to Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("reply to Gmail message", e);
         }
     }
@@ -208,7 +209,7 @@ public class GmailTool {
             });
             return "Message " + messageId + " moved to trash.";
         } catch (Exception e) {
-            Log.errorf(e, "Failed to trash Gmail message %s", messageId);
+            Log.errorf(e, "Failed to trash Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("trash Gmail message", e);
         }
     }
@@ -224,7 +225,7 @@ public class GmailTool {
             });
             return "Message " + messageId + " restored from trash.";
         } catch (Exception e) {
-            Log.errorf(e, "Failed to untrash Gmail message %s", messageId);
+            Log.errorf(e, "Failed to untrash Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("untrash Gmail message", e);
         }
     }
@@ -256,7 +257,7 @@ public class GmailTool {
             }
             return result.toString();
         } catch (Exception e) {
-            Log.errorf(e, "Failed to modify labels for Gmail message %s", messageId);
+            Log.errorf(e, "Failed to modify labels for Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("modify Gmail message labels", e);
         }
     }

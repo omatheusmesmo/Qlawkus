@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduler;
@@ -126,7 +127,8 @@ public class CredentialVaultService {
                 "refresh_token");
 
             if (response.error() != null) {
-                Log.errorf("Token renewal error: %s - %s", response.error(), response.errorDescription());
+                Log.errorf("Failed to renew Google access token: OAuth error %s. %s",
+                    Problems.safeCode(response.error()), Problems.action(Problems.safeCode(response.error())));
                 return;
             }
 
@@ -141,7 +143,7 @@ public class CredentialVaultService {
 
             Log.infof("Google access token renewed (encrypted), expires in %ds", response.expiresIn());
         } catch (Exception e) {
-            Log.errorf(e, "Failed to renew Google access token");
+            Log.errorf(e, "Failed to renew Google access token: %s", Problems.explain(e));
         }
     }
 
@@ -174,7 +176,8 @@ public class CredentialVaultService {
                 "refresh_token");
 
             if (response.error() != null) {
-                Log.errorf("In-memory token renewal error: %s - %s", response.error(), response.errorDescription());
+                Log.errorf("Failed to renew in-memory Google access token: OAuth error %s. %s",
+                    Problems.safeCode(response.error()), Problems.action(Problems.safeCode(response.error())));
                 return;
             }
 
@@ -186,7 +189,7 @@ public class CredentialVaultService {
 
             Log.infof("In-memory Google access token renewed, expires in %ds", response.expiresIn());
         } catch (Exception e) {
-            Log.errorf(e, "Failed to renew in-memory Google access token");
+            Log.errorf(e, "Failed to renew in-memory Google access token: %s", Problems.explain(e));
         }
     }
 

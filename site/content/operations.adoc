@@ -392,6 +392,14 @@ Unattended call held source=heartbeat reason=floor tool=sendEmail request=3f9c2a
 
 `source` is `heartbeat`, `crew` or `other`. `reason` is `floor` for a delete or a send, `read_only` for a call that `read-only` mode does not allow, and `unclassified` for a tool the build did not classify. The tool name is logged and the arguments never are. A call refused outright, rather than made into a request (a contributed tool, which cannot wait for an approval, or too many requests already waiting), is counted but has no line, since it has no request.
 
+Warnings and errors name what failed, why, and what to do, so the line is useful without the stack trace. When Google rejects a token renewal because the refresh token was revoked, the ERROR reads:
+
+----
+Failed to renew Google access token: ClientWebApplicationException, HTTP 400, invalid_grant. The refresh token was revoked or expired: re-authorize Google.
+----
+
+The cause is the exception type, the HTTP status and the OAuth error code from the token endpoint, never its description or any token. The stack trace is still attached to the line.
+
 Each messaging channel adds lines for what it received and what it sent. An accepted message logs once with its kind and a length (characters for text, bytes for voice); a sender outside the allowlist logs one warning with the provider and user id. A reply logs once, after the platform accepted every part, with the number of parts and the send time; a failed delivery logs one warning with the exception class and, when the platform answered, the HTTP status and its error code and message. Voice logs the transcription and the synthesis:
 
 ----

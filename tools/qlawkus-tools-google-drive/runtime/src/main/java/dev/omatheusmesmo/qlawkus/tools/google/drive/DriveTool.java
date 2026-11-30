@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFileList;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermission;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermissionRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveTrashRequest;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -64,7 +65,7 @@ public class DriveTool {
                     .map(this::formatFileSummary)
                     .collect(Collectors.joining("\n---\n"));
         } catch (Exception e) {
-            Log.errorf(e, "Failed to list Drive files");
+            Log.errorf(e, "Failed to list Drive files: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("list Drive files", e);
         }
     }
@@ -87,7 +88,7 @@ public class DriveTool {
 
             return "File uploaded: " + uploaded.name() + " (ID: " + uploaded.id() + ")\nLink: " + uploaded.webViewLink();
         } catch (Exception e) {
-            Log.errorf(e, "Failed to upload file to Drive");
+            Log.errorf(e, "Failed to upload file to Drive: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("upload file to Drive", e);
         }
     }
@@ -108,7 +109,7 @@ public class DriveTool {
 
             return "File: " + metadata.name() + "\n---\n" + content;
         } catch (Exception e) {
-            Log.errorf(e, "Failed to download Drive file %s", fileId);
+            Log.errorf(e, "Failed to download Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("download Drive file", e);
         }
     }
@@ -126,7 +127,7 @@ public class DriveTool {
                     driveClient.createPermission(fileId, new DrivePermissionRequest("user", permissionRole, email), "id,emailAddress,role"));
             return "File shared with " + permission.emailAddress() + " as " + permission.role();
         } catch (Exception e) {
-            Log.errorf(e, "Failed to share Drive file %s", fileId);
+            Log.errorf(e, "Failed to share Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("share Drive file", e);
         }
     }
@@ -140,7 +141,7 @@ public class DriveTool {
                     driveClient.updateFile(fileId, new DriveTrashRequest(true), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") moved to trash.";
         } catch (Exception e) {
-            Log.errorf(e, "Failed to trash Drive file %s", fileId);
+            Log.errorf(e, "Failed to trash Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("trash Drive file", e);
         }
     }
@@ -154,7 +155,7 @@ public class DriveTool {
                     driveClient.updateFile(fileId, new DriveTrashRequest(false), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") restored from trash.";
         } catch (Exception e) {
-            Log.errorf(e, "Failed to untrash Drive file %s", fileId);
+            Log.errorf(e, "Failed to untrash Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("untrash Drive file", e);
         }
     }
