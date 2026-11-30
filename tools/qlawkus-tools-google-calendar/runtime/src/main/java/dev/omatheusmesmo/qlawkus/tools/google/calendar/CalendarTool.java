@@ -170,7 +170,7 @@ public class CalendarTool {
         Integer conferenceDataVersion = wantsMeet ? CONFERENCE_DATA_VERSION : null;
 
         CalendarEvent event = new CalendarEvent(
-                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData, recurrenceRules);
+                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData, recurrenceRules, null);
 
         try {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
@@ -184,11 +184,12 @@ public class CalendarTool {
     }
 
     @Tool("Change an existing Google Calendar event. Call listEvents first for the event id and its current title. "
+            + "An occurrence ID (shown by listEvents) changes only that occurrence; the series ID changes every occurrence. "
             + "Give only the fields to change; attendeeEmails replaces the whole guest list, and moving an event "
             + "needs both startTime and endTime. Guests are notified. The owner approves the change and sees "
             + "currentTitle, and the call is refused when it is not the title of that event.")
     public String updateEvent(
-            @P("The event id shown by listEvents") String eventId,
+            @P("An occurrence ID (shown by listEvents) changes only that occurrence; the series ID changes every occurrence.") String eventId,
             @P("The event's current title exactly as listEvents shows it") String currentTitle,
             @P(value = "New event title", required = false) String newTitle,
             @P(value = "New start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00", required = false) String startTime,
@@ -259,10 +260,11 @@ public class CalendarTool {
     }
 
     @Tool("Cancel (delete) a Google Calendar event and notify its guests. Call listEvents first for the event id "
-            + "and its current title. The owner approves the cancellation and sees currentTitle, and the call is "
+            + "and its current title. An occurrence ID (shown by listEvents) changes only that occurrence; the series ID "
+            + "changes every occurrence. The owner approves the cancellation and sees currentTitle, and the call is "
             + "refused when it is not the title of that event.")
     public String deleteEvent(
-            @P("The event id shown by listEvents") String eventId,
+            @P("An occurrence ID (shown by listEvents) changes only that occurrence; the series ID changes every occurrence.") String eventId,
             @P("The event's current title exactly as listEvents shows it") String currentTitle) {
 
         try {
@@ -506,6 +508,9 @@ public class CalendarTool {
         }
         if (event.id() != null) {
             sb.append(" | ID: ").append(event.id());
+        }
+        if (event.recurringEventId() != null) {
+            sb.append(" | Repeats (series ID: ").append(event.recurringEventId()).append(")");
         }
         if (event.htmlLink() != null) {
             sb.append(" | Link: ").append(event.htmlLink());

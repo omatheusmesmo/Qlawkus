@@ -156,6 +156,8 @@ Event times keep the offset the agent gives (`2026-12-01T09:00:00-03:00` is sent
 
 `updateEvent` and `deleteEvent` take the event's `currentTitle` next to its id. The owner sees the title when approving, and the call is refused, with nothing changed, when it is not the title of the event behind that id. That keeps a wrong or invented id from touching another event.
 
+A recurring event appears in `listEvents` once per occurrence, and each occurrence shows its series ID as `Repeats (series ID: ...)`. An occurrence ID changes only that one occurrence in `updateEvent` and `deleteEvent`. The series ID changes every occurrence of the series, so pass it to move or cancel the whole series. Changing only one occurrence needs that occurrence's own ID. "This and following" occurrences are not supported.
+
 Because both notify the guests, they wait for the owner's approval by default (see xref:approvals.adoc[Owner Approvals]). Set `qlawkus.google.calendar.require-approval=false` to let the agent run them directly. Cancelling is not recoverable from the agent's side, and an event that is already gone is reported as such.
 
 === Drive (6 tools)
