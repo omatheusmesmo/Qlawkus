@@ -164,8 +164,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     }
 
     private ToolExecutor unattended(String toolName, ToolExecutor executor) {
-        boolean insideCrewWorker = delivery != null && ConversationId.isCrew(delivery.memoryId());
-        return insideCrewWorker ? new WaitingContributedExecutor(toolName, executor, approvalPolicy) : executor;
+        boolean unattended = delivery != null && ConversationId.isUnattended(delivery.memoryId());
+        return unattended ? new WaitingContributedExecutor(toolName, executor, approvalPolicy) : executor;
     }
 
     private boolean isDenied(String toolName) {

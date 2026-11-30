@@ -53,7 +53,7 @@ The build reads the class from the verb at the start of the method name, so a to
 
 Only the whole first word counts (`listEvents` is a read, `fileList` and `listing` are not). A method whose first word is none of these is `EXECUTE`: the most restrictive class, so a tool the build cannot place is never treated as harmless.
 
-The heartbeat is the one place a class decides on its own. Its turn runs with nobody watching, so while it runs every tool that is not a `READ` waits for your approval, whatever `qlawkus.approval.tools` says, and so does a tool whose class is unknown. See xref:scheduler.adoc#_heartbeat[Heartbeat].
+The heartbeat follows the matrix by default, with the same floor as a crew worker (a `delete` or a `send` always waits) and nothing else added. With `qlawkus.heartbeat.unattended=read-only` it is the one place a class decides on its own: its turn runs with nobody watching, so every tool that is not a `READ` waits for your approval, whatever the matrix and `qlawkus.approval.tools` say, and so does a tool whose class is unknown. See xref:scheduler.adoc#_heartbeat[Heartbeat].
 
 Where the verb is missing from the table or says something other than what the tool does (`heartbeatStatus` only reads, `sendInput` types into a shell, `uploadFile` creates, `applyPatch` can delete), put `@ToolAccess` on the method, or on the bean when every tool of it agrees. A method annotation wins over the bean annotation, and either wins over the verb:
 
@@ -166,6 +166,10 @@ Every applied change is recorded in `permissions/audit.json`: who asked (the adm
 === Crew workers
 
 A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) is an unattended conversation, so the matrix is applied with a floor: a tool of access class `delete` or `send` always waits for the owner there, whatever the matrix says. `startCrew` can also narrow each worker with an `access` ceiling and a list of tool names, which hides the tools above them from that worker, the same way a denied tool is hidden. The ceiling and the list only narrow the matrix, they never widen it. When the owner decides a request raised by a worker, the outcome and a short, redacted summary are written on that worker's board entry as well as posted to the chat.
+
+=== The heartbeat
+
+The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, because the next beat reuses a request that is still pending for the same tool and arguments. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
 
 === What it does not cover
 

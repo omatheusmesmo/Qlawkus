@@ -36,6 +36,29 @@ class HeartbeatServiceTest {
     Path directory;
 
     @Test
+    void inMatrixModeThePromptSaysOnlyWhatTheOwnerHasNotAllowedAndDeletesAndSendsWait() {
+        var matrix = new Fixture();
+        var matrixHeartbeat = matrix.service();
+        matrixHeartbeat.configure(new HeartbeatSettings(true, 1, "Watch the build.", null));
+        matrix.minute(matrixHeartbeat);
+        String matrixPrompt = matrix.prompts.get(0);
+        assertFalse(matrixPrompt.contains("A tool that changes something waits"));
+        assertTrue(matrixPrompt.contains("deletes or sends"));
+    }
+
+    @Test
+    void inReadOnlyModeThePromptKeepsTheOriginalSentence() {
+        var readOnly = new Fixture();
+        readOnly.unattended = HeartbeatUnattended.READ_ONLY;
+        var readOnlyHeartbeat = readOnly.service();
+        readOnlyHeartbeat.configure(new HeartbeatSettings(true, 1, "Watch the build.", null));
+        readOnly.minute(readOnlyHeartbeat);
+        String readOnlyPrompt = readOnly.prompts.get(0);
+        assertTrue(readOnlyPrompt.contains("A tool that changes something waits for the owner's approval, so prefer reading."));
+        assertFalse(readOnlyPrompt.contains("deletes or sends"));
+    }
+
+    @Test
     void runsTheOwnerPromptAsATurnEveryThirtyMinutesAndDropsAnAcknowledgement() {
         var fixture = new Fixture();
         var heartbeat = fixture.service();
@@ -243,11 +266,12 @@ class HeartbeatServiceTest {
         final AtomicReference<Supplier<String>> reply = new AtomicReference<>(() -> "HEARTBEAT_OK");
         final AtomicReference<HeartbeatObservations> observed = new AtomicReference<>(new HeartbeatObservations(3, 2, true));
         int dailyRuns = 24;
+        HeartbeatUnattended unattended = HeartbeatUnattended.MATRIX;
         Executor executor = Runnable::run;
         Runnable beforeTurn = () -> {};
 
         HeartbeatService service() {
-            return new HeartbeatService(new TestConfig(dailyRuns), state, chats, () -> delivery, observed::get,
+            return new HeartbeatService(new TestConfig(dailyRuns, unattended), state, chats, () -> delivery, observed::get,
                     (prompt, destination) -> {
                         turnCalls.incrementAndGet();
                         prompts.add(prompt);
@@ -263,7 +287,7 @@ class HeartbeatServiceTest {
         }
     }
 
-    private record TestConfig(int maximumDailyRuns) implements HeartbeatConfig {
+    private record TestConfig(int maximumDailyRuns, HeartbeatUnattended unattended) implements HeartbeatConfig {
         public int minimumIntervalMinutes() { return 1; }
         public int deadlineSeconds() { return 15; }
         public int ackMaxChars() { return 300; }

@@ -40,22 +40,23 @@ class AgentHeartbeatTurnTest {
     WorkingMemoryStore memory;
 
     @Test
-    void runsThePromptInItsOwnConversationWithTheOwnerChatAndWaitsForWritesOnlyThere() {
+    void runsThePromptInItsOwnConversationWithTheOwnerChatAndWaitsForDeletesOnlyThere() {
         var seen = new AtomicReference<String>();
         Mockito.when(agent.chat(Mockito.eq(ConversationId.HEARTBEAT), Mockito.anyString())).thenAnswer(call -> {
             seen.set(String.join("|", WorkloadContext.current(), delivery.memoryId(), delivery.providerId(),
                     delivery.chatId(), String.valueOf(Arc.container().requestContext().isActive()),
-                    String.valueOf(approvals.requires("sendEmail")), String.valueOf(approvals.requires("heartbeatStatus"))));
+                    String.valueOf(approvals.requires("cancelScheduledTask")), String.valueOf(approvals.requires("scheduleTask")),
+                    String.valueOf(approvals.requires("heartbeatStatus"))));
             return "HEARTBEAT_OK";
         });
 
         String reply = turn.run("Check the logs.", new TaskDestination("discord", "owner-chat"));
 
         assertEquals("HEARTBEAT_OK", reply);
-        assertEquals("batch|" + ConversationId.HEARTBEAT + "|discord|owner-chat|true|true|false", seen.get());
+        assertEquals("batch|" + ConversationId.HEARTBEAT + "|discord|owner-chat|true|true|false|false", seen.get());
         Mockito.verify(memory, Mockito.times(2)).deleteMessages(ConversationId.HEARTBEAT);
         assertFalse(delivery.hasDeliveryInfo());
-        assertFalse(approvals.requires("sendEmail"));
+        assertFalse(approvals.requires("cancelScheduledTask"));
     }
 
     @Test
@@ -70,6 +71,6 @@ class AgentHeartbeatTurnTest {
         }
 
         Mockito.verify(memory, Mockito.times(2)).deleteMessages(ConversationId.HEARTBEAT);
-        assertFalse(approvals.requires("sendEmail"));
+        assertFalse(approvals.requires("cancelScheduledTask"));
     }
 }

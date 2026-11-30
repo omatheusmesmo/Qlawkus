@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.arc.Arc;
@@ -124,18 +125,33 @@ public class ApprovalService implements ApprovalGate {
             return refused("the arguments look like they contain a credential, and credentials are never stored "
                     + "in an approval request; reference the secret from the vault instead");
         }
+        Instant now = clock.instant();
+        String binding = ApprovalBinding.hash(toolName, canonical);
+        Optional<ApprovalRequest> repeated = pendingHeartbeatRequest(binding, memoryId, now);
+        if (repeated.isPresent()) {
+            return modelNotice(repeated.get());
+        }
         if (pendingCount() >= config.maxPending()) {
             return refused("too many requests are already waiting for the owner");
         }
-        Instant now = clock.instant();
         ApprovalRequest request = new ApprovalRequest(newId(), toolName, canonical,
-                ApprovalBinding.hash(toolName, canonical), preview(toolName, canonical), memoryId,
+                binding, preview(toolName, canonical), memoryId,
                 origin.providerId(), origin.chatId(), PENDING, now, now.plus(config.expiry()), null, null, null);
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         notifier.notifyOrigin(request, ownerNotice(request));
         return modelNotice(request);
+    }
+
+    private Optional<ApprovalRequest> pendingHeartbeatRequest(String binding, String memoryId, Instant now) {
+        if (!ConversationId.HEARTBEAT.equals(memoryId)) {
+            return Optional.empty();
+        }
+        return store.list().stream()
+                .filter(request -> request.status() == PENDING && ConversationId.HEARTBEAT.equals(request.memoryId())
+                        && binding.equals(request.bindingHash()) && request.expiresAt().isAfter(now))
+                .findFirst();
     }
 
     @Override

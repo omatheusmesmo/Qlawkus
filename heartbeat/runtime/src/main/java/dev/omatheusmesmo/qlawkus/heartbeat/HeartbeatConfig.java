@@ -46,6 +46,19 @@ public interface HeartbeatConfig {
     @Max(2000)
     int ackMaxChars();
 
+    /**
+     * What a heartbeat turn may do with nobody watching. {@code matrix} (the default) follows the owner's
+     * permission matrix as the owner's own chat does: {@code deny} hides a tool, {@code ask} waits for the
+     * owner and {@code allow} runs it, except that a tool that deletes or sends always waits, and
+     * {@code qlawkus.approval.tools} and the extensions' own requirements still apply. {@code read-only}
+     * makes every tool that is not a read wait, whatever the matrix says, and uses only the class the
+     * build gave the tool, so a remote server's own hints never widen what runs unattended. A contributed
+     * (MCP) tool that has to wait is refused in the turn rather than queued, because an approval can only
+     * resume a built-in tool.
+     */
+    @WithDefault("matrix")
+    HeartbeatUnattended unattended();
+
     /** Enables heartbeat on a new installation. Persisted settings take precedence after bootstrap. */
     @WithDefault("true")
     boolean enabled();
