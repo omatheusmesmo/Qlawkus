@@ -8,6 +8,7 @@ import io.micrometer.core.instrument.FunctionTimer;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.Timer;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -116,6 +117,39 @@ public class AgentMeters {
 
     /** The {@code outcome} tag of {@link #APPROVAL_EXECUTIONS} when the approved call failed. */
     public static final String EXECUTION_FAILED = "failed";
+
+    public static final String CREW_RUNS = "qlawkus.crew.runs";
+    public static final String CREW_DURATION = "qlawkus.crew.duration";
+    public static final String CREW_WORKERS = "qlawkus.crew.workers";
+    public static final String CREW_WORKER_DURATION = "qlawkus.crew.worker.duration";
+    public static final String CREW_ACTIVE = "qlawkus.crew.active";
+
+    /** The {@code outcome} tag of {@link #CREW_RUNS} when every worker of the crew finished. */
+    public static final String CREW_DONE = "done";
+
+    /** The {@code outcome} tag of {@link #CREW_RUNS} when some workers finished and others did not. */
+    public static final String CREW_PARTIAL = "partial";
+
+    /** The {@code outcome} tag of {@link #CREW_RUNS} when no worker finished. */
+    public static final String CREW_FAILED = "failed";
+
+    /** The {@code outcome} tag of {@link #CREW_RUNS} when the owner or the agent cancelled the crew. */
+    public static final String CREW_CANCELLED = "cancelled";
+
+    /** The {@code outcome} tag of {@link #CREW_RUNS} when a restart found the crew unfinished and closed it. */
+    public static final String CREW_ABANDONED = "abandoned";
+
+    /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker that finished. */
+    public static final String WORKER_DONE = "done";
+
+    /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker whose turn failed. */
+    public static final String WORKER_FAILED = "failed";
+
+    /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker that ran past its deadline. */
+    public static final String WORKER_TIMEOUT = "timeout";
+
+    /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker cancelled before it finished. */
+    public static final String WORKER_CANCELLED = "cancelled";
 
     public static final String REDEPLOY_RUNS = "qlawkus.redeploy.runs";
     public static final String REDEPLOY_PHASE_DURATION = "qlawkus.redeploy.phase.duration";
@@ -418,6 +452,44 @@ public class AgentMeters {
     public void approvalNeedsReview() {
         if (registry != null) {
             registry.counter(APPROVAL_NEEDS_REVIEW).increment();
+        }
+    }
+
+    /**
+     * Counts one crew that concluded, by how it ended, and times it from its creation. The duration also
+     * publishes the p50 and p95 computed in this process: a crew is a few runs a day, so the percentiles
+     * need no histogram buckets to be useful.
+     */
+    public void crewFinished(String outcome, Duration took) {
+        if (registry != null) {
+            registry.counter(CREW_RUNS, TAG_OUTCOME, outcome).increment();
+            Timer.builder(CREW_DURATION).tags(TAG_OUTCOME, outcome).publishPercentiles(0.5, 0.95)
+                    .register(registry).record(took);
+        }
+    }
+
+    /** Counts one worker that never started, so it has no duration to report: queued, then cancelled. */
+    public void crewWorkerFinished(String outcome) {
+        if (registry != null) {
+            registry.counter(CREW_WORKERS, TAG_OUTCOME, outcome).increment();
+        }
+    }
+
+    /** Counts one worker that reached a final state, and times it from when it started. */
+    public void crewWorkerFinished(String outcome, Duration took) {
+        if (registry != null) {
+            registry.counter(CREW_WORKERS, TAG_OUTCOME, outcome).increment();
+            registry.timer(CREW_WORKER_DURATION, TAG_OUTCOME, outcome).record(took);
+        }
+    }
+
+    /**
+     * Publishes the number of crews not yet settled, read from the supplier on every scrape. The source is
+     * the service that runs the crews: Micrometer holds it weakly, so the gauge lives as long as the service.
+     */
+    public <T> void crewActive(T source, ToDoubleFunction<T> active) {
+        if (registry != null) {
+            Gauge.builder(CREW_ACTIVE, source, active).register(registry);
         }
     }
 

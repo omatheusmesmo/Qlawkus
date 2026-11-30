@@ -128,6 +128,9 @@ class DashboardMetricsTest {
         meters.approvalDecision(AgentMeters.DECISION_APPROVED);
         meters.approvalExecution(AgentMeters.EXECUTION_EXECUTED);
         meters.approvalNeedsReview();
+        meters.crewFinished(AgentMeters.CREW_DONE, took);
+        meters.crewWorkerFinished(AgentMeters.WORKER_DONE, took);
+        meters.crewActive(this, ignored -> 0);
 
         String scrape = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
         return scrape.lines()

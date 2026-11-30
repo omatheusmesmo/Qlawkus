@@ -375,6 +375,15 @@ Job memory-review finished duration=812ms removed=3 threshold=0.92
 
 A job that fails logs one warning with the exception class, not its message.
 
+A crew logs once when it starts and once when it concludes, however it ends: every worker finished, cancelled, or closed by a restart that found it unfinished. Both lines carry the crew id and counts only, never the title, the briefs or the results:
+
+----
+Crew started crew=3f9c2a1b7d4e5f60 workers=3 concurrency=2
+Crew finished crew=3f9c2a1b7d4e5f60 outcome=partial duration=184000ms done=2 failed=0 timeout=1 cancelled=0
+----
+
+`outcome` is `done`, `partial`, `failed`, `cancelled` or `abandoned`, as described in the next section. Every line a worker writes during its turn carries `crew` as an MDC field, so the JSON console filters one crew with `mdc.crew`.
+
 Each messaging channel adds lines for what it received and what it sent. An accepted message logs once with its kind and a length (characters for text, bytes for voice); a sender outside the allowlist logs one warning with the provider and user id. A reply logs once, after the platform accepted every part, with the number of parts and the send time; a failed delivery logs one warning with the exception class and, when the platform answered, the HTTP status and its error code and message. Voice logs the transcription and the synthesis:
 
 ----
@@ -469,6 +478,14 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 `qlawkus.approval.needs.review`
 |How many gated tool calls are waiting for the owner, how the owner's decisions land (a rising `refused` is a replayed or mismatched callback), whether approved calls complete, and how many a restart sent to review. Opt-in: nothing is counted until a tool is named in `qlawkus.approval.tools`. See xref:approvals.adoc[Owner Approvals].
 |`outcome` (`needs.review` is untagged)
+
+|`qlawkus.crew.runs` +
+`qlawkus.crew.duration` +
+`qlawkus.crew.workers` +
+`qlawkus.crew.worker.duration` +
+`qlawkus.crew.active`
+|How background crews end. `runs` counts each crew once: `done` when every worker finished, `partial` when some did, `failed` when none did, `cancelled` when the owner or the agent cancelled it, and `abandoned` when a restart found it unfinished and closed it. `duration` is its wall time, published with the p50 and p95. `workers` counts each worker once when it reaches its final state (`done`, `failed`, `timeout` or `cancelled`), and `worker.duration` times the ones that started; a worker cancelled before it ran is counted with no duration. `active` is `1` while this process runs a crew and `0` otherwise. A crew a shutdown left unfinished is counted by the restart that closes it, never by the shutdown itself.
+|`outcome` (`runs`, `duration`: `done`, `partial`, `failed`, `cancelled`, `abandoned`; `workers`, `worker.duration`: `done`, `failed`, `timeout`, `cancelled`)
 |===
 
 A Grafana dashboard for all of these, plus the upstream turn and model meters, ships under `examples/observability/grafana/qlawkus-agent.json`. It is versioned with the code and checked against it: the build fails when a panel queries a series the agent does not publish, or when a meter is charted nowhere.
