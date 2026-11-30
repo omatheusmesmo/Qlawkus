@@ -158,6 +158,26 @@ done
 
 If you later return to an older release that cannot read the upgraded schema or state, restore `workspace.tgz` and the database dumps before starting that release (see xref:storage.adoc#_back_up_and_restore_state[Back up and restore state]), and keep `QLAWKUS_SECRETS_KEYSTORE_PASSWORD` safe so `secrets.p12` remains readable.
 
+[#_a_container_started_by_hand]
+=== A container started by hand
+
+A published image started with `docker run` on the `qlawkus_workspace` volume, without compose labels, keeps the agent's state in files, and it holds port 8742. The image modes therefore refuse to start while such a container uses that volume, and the message names it. Nothing changes until you choose one of the two ways forward:
+
+* `--replace` takes the container over: it prints the command that backs up the volume, then stops the container (it is never removed), renames it with a timestamp suffix and sets `--restart=no`. To keep a copy from before the switch, stop the container and run the printed command first:
++
+[source,bash]
+----
+docker stop qlawkus
+mkdir -p backup && docker run --rm -v qlawkus_workspace:/data:ro -v "$PWD/backup":/out alpine tar czf /out/workspace.tgz -C /data .
+./run.sh image up --replace --storage files
+----
+
+* `--storage files` keeps the files under compose. Only the app service starts, on the same volume, with the `markdown` backend and no PostgreSQL. The agent reads the same persona, owner profile, facts, journals, skills and conversations it wrote before.
+
+The default, `--storage postgres`, runs the whole stack as `./run.sh prod` does: the `hybrid` backend, PostgreSQL and the other services. Under `hybrid` the persona, the owner profile and the working memory are kept in PostgreSQL, and the facts, journals and skills mirror the files. Choose `files` when you want the agent to keep reading its files as it did under `docker run`.
+
+With `--storage files`, the services the app reaches by name (PostgreSQL, the Ollama fallback, web search and Grafana) are not started, so the features that need them stay off until you run the full stack.
+
 == PostgreSQL debug history
 
 The reference app keeps an execution history in the existing Postgres database. Distributions that include `cognition.pgvector` can enable it with `qlawkus.debug-history.enabled=true`. Read it using the same credentials as the other admin endpoints. On a `markdown` boot there is no Postgres side, so the endpoint answers `409` instead of rows.

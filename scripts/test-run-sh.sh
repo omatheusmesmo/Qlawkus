@@ -35,8 +35,10 @@ case "$1" in
       logs) echo "fake log line" ;;
     esac ;;
   ps)
-    port="${3#publish=}"
-    cat "$s/publish_$port" 2>/dev/null || true ;;
+    case "$*" in
+      *volume=*) cat "$s/volume_users" 2>/dev/null || true ;;
+      *) port="${3#publish=}"; cat "$s/publish_$port" 2>/dev/null || true ;;
+    esac ;;
   volume) grep -qx "$3" "$s/volumes" 2>/dev/null ;;
   run) cat "$s/old_state" 2>/dev/null || echo data ;;
   stop) echo "$2" >> "$s/stopped" ;;
@@ -218,6 +220,54 @@ expect "recreate in an image mode does not build" 0 "up -d --no-build --force-re
 reset
 run image-native down
 expect "image-native down includes the image compose file and native profile" 0 "docker-compose.yml -f docker-compose.image.yml --profile native down" ""
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run image-native up
+expect "a hand-run container on the workspace volume refuses image-native up and names both ways forward" 1 "container qlawkus was started by hand.*file storage.*--replace.*--storage files" "compose.* up "
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run image up --storage files
+expect "--storage files does not bypass the hand-run refusal" 1 "started by hand" "compose.* up "
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run image up --recreate
+expect "--recreate in an image mode does not bypass the hand-run refusal" 1 "started by hand" "compose.* up "
+
+reset; echo "def456|qlawkus-qlawkus-1|qlawkus" > "$state/volume_users"
+run image up
+expect "a container of this compose project on the volume is not a hand run" 0 "Stack up" "rename|--restart=no"
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run prod up
+expect "build modes ignore a hand-run container on the workspace volume" 0 "Stack up" "rename|--restart=no"
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run image up --replace
+expect "--replace backs up, stops, renames with a timestamp and disables restart of the hand run" 0 "qlawkus_workspace:/data:ro.*update --restart=no qlawkus .*stop qlawkus .*rename qlawkus qlawkus-[0-9]{8}-[0-9]{6}.*up -d --no-build" "docker (container )?rm "
+
+reset; echo "abc123|qlawkus|" > "$state/volume_users"
+run image up --storage files --replace
+expect "--replace with files storage renames the hand run, then starts only the app on the same volume" 0 "rename qlawkus qlawkus-[0-9]{8}-[0-9]{6}.*docker-compose.files.yml.*up -d --no-build --no-deps qlawkus " "publish=5432|volume inspect qlawkus_pgdata"
+
+reset
+run image up --storage files
+expect "--storage files starts only the app service without the postgres checks" 0 "docker-compose.files.yml.*up -d --no-build --no-deps qlawkus " "publish=5432|publish=3000|volume inspect qlawkus_pgdata|postgres"
+
+reset
+run image-native up --storage=files
+expect "--storage=files on image-native starts only qlawkus-native with the profile" 0 "docker-compose.files.yml --profile native up -d --no-build --no-deps qlawkus-native " "publish=5432|volume inspect qlawkus_pgdata"
+
+reset
+run image up --storage bogus
+expect "an unknown --storage value is rejected before docker runs" 1 "invalid --storage 'bogus'" "compose"
+
+reset
+run image up --storage
+expect "--storage without a value is rejected" 1 "--storage needs a value" "compose"
+
+reset
+run prod up --storage files
+expect "--storage outside the image modes is rejected" 1 "--storage only applies to the image modes" "compose"
 
 reset
 run bogus
