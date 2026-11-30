@@ -549,12 +549,13 @@ class CalendarWireMockTest {
                 List.of("RRULE:FREQ=WEEKLY;BYDAY=MO,WE"));
 
         assertTrue(result.contains("Repeats: RRULE:FREQ=WEEKLY;BYDAY=MO,WE"), "Got: " + result);
+        assertTrue(result.contains("Starts Wed 2026-12-02, the first matching day."), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
                 .withRequestBody(equalToJson("""
                         {
                           "summary": "Weekly Sync Series",
-                          "start": { "dateTime": "2026-12-01T09:00:00-03:00", "timeZone": "America/Sao_Paulo" },
-                          "end": { "dateTime": "2026-12-01T09:30:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "start": { "dateTime": "2026-12-02T09:00:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "end": { "dateTime": "2026-12-02T09:30:00-03:00", "timeZone": "America/Sao_Paulo" },
                           "recurrence": ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"]
                         }
                         """, true, true)));
@@ -565,7 +566,7 @@ class CalendarWireMockTest {
         stubCreate("Lowercase Series");
 
         String result = calendarTool.createEvent("Lowercase Series",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                "2026-12-07T09:00:00-03:00", "2026-12-07T09:30:00-03:00", null, null, null, null, null,
                 List.of("rrule:freq=weekly;byday=mo"));
 
         assertTrue(result.contains("Repeats: rrule:freq=weekly;byday=mo"), "Got: " + result);
