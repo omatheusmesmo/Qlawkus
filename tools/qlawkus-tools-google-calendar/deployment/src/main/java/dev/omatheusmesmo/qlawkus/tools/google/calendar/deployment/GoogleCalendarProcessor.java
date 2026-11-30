@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventAttendee;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventList;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventPatch;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.ConferenceData;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
@@ -57,6 +58,9 @@ class GoogleCalendarProcessor {
                 CalendarEventPatch.class.getName(),
                 EventDateTime.class.getName(),
                 CalendarEventAttendee.class.getName(),
+                ConferenceData.class.getName(),
+                ConferenceData.CreateRequest.class.getName(),
+                ConferenceData.SolutionKey.class.getName(),
                 FreeBusyRequest.class.getName(),
                 FreeBusyRequest.FreeBusyItem.class.getName(),
                 FreeBusyResponse.class.getName(),

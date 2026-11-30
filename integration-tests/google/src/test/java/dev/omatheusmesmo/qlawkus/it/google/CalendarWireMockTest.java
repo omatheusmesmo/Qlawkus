@@ -15,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -81,7 +82,7 @@ class CalendarWireMockTest {
                 "2026-05-12T14:00:00-03:00",
                 "2026-05-12T15:00:00-03:00",
                 "Room 3",
-                null, null, null);
+                null, null, null, null);
 
         assertTrue(result.contains("Sprint Review"), "Should contain created event. Got: " + result);
     }
@@ -91,7 +92,7 @@ class CalendarWireMockTest {
         stubCreate("Offset Check");
 
         String result = calendarTool.createEvent("Offset Check",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null);
 
         assertTrue(result.contains("Offset Check"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -109,7 +110,7 @@ class CalendarWireMockTest {
         stubCreate("Lisbon Call");
 
         String result = calendarTool.createEvent("Lisbon Call",
-                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, "Europe/Lisbon", null);
+                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, "Europe/Lisbon", null, null);
 
         assertTrue(result.contains("Lisbon Call"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -125,7 +126,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesAnUnknownTimeZoneWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Martian Call",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, "Mars/Olympus", null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, "Mars/Olympus", null, null);
 
         assertTrue(result.contains("Unknown time zone: Mars/Olympus"), "Got: " + result);
         wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -137,7 +138,7 @@ class CalendarWireMockTest {
         stubCreate("Christmas Break");
 
         String result = calendarTool.createEvent("Christmas Break",
-                "2026-12-24", "2026-12-26", null, null, null, null);
+                "2026-12-24", "2026-12-26", null, null, null, null, null);
 
         assertTrue(result.contains("Christmas Break"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -157,7 +158,7 @@ class CalendarWireMockTest {
         stubCreate("Quarterly Planning");
 
         String result = calendarTool.createEvent("Quarterly Planning",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, "Agenda: Q1 plan");
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, "Agenda: Q1 plan", null);
 
         assertTrue(result.contains("Quarterly Planning"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -172,7 +173,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesADateMixedWithADateTimeWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Mixed Dates",
-                "2026-12-24", "2026-12-26T10:00:00-03:00", null, null, null, null);
+                "2026-12-24", "2026-12-26T10:00:00-03:00", null, null, null, null, null);
 
         assertTrue(result.contains("Use plain dates for both start and end (all-day) or date-times for both."),
                 "Got: " + result);
@@ -183,7 +184,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesAnAllDayEndBeforeItsStartWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Backwards Break",
-                "2026-12-26", "2026-12-24", null, null, null, null);
+                "2026-12-26", "2026-12-24", null, null, null, null, null);
 
         assertTrue(result.contains("The end must not be before the start."), "Got: " + result);
         wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -402,5 +403,64 @@ class CalendarWireMockTest {
 
         assertTrue(result.contains("No event with id evt-gone"), "Got: " + result);
         wiremock.verifyThat(0, deleteRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events/evt-gone")));
+    }
+
+    @Test
+    void createEvent_asksForAMeetLinkAndShowsTheOneGoogleReturns() {
+        wiremock.register(WireMock.post(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {
+                                  "id": "evt-meet",
+                                  "summary": "Call with Ana",
+                                  "start": { "dateTime": "2026-12-01T15:00:00-03:00" },
+                                  "end": { "dateTime": "2026-12-01T15:30:00-03:00" },
+                                  "hangoutLink": "https://meet.google.com/abc-defg-hij",
+                                  "attendees": []
+                                }
+                                """)));
+
+        String result = calendarTool.createEvent("Call with Ana",
+                "2026-12-01T15:00:00-03:00", "2026-12-01T15:30:00-03:00", null, null, null, null, true);
+
+        assertTrue(result.contains("Meet: https://meet.google.com/abc-defg-hij"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withQueryParam("conferenceDataVersion", equalTo("1"))
+                .withRequestBody(matchingJsonPath("$.conferenceData.createRequest.requestId", matching(".+")))
+                .withRequestBody(equalToJson("""
+                        {
+                          "conferenceData": {
+                            "createRequest": { "conferenceSolutionKey": { "type": "hangoutsMeet" } }
+                          }
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void createEvent_sendsNoConferenceRequestWhenTheMeetFlagIsAbsent() {
+        stubCreate("Plain Call");
+
+        String result = calendarTool.createEvent("Plain Call",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null);
+
+        assertTrue(result.contains("Plain Call") && !result.contains("Meet:"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Plain Call\"}", true, true))
+                .withQueryParam("conferenceDataVersion", absent())
+                .withRequestBody(matchingJsonPath("$.conferenceData", absent())));
+    }
+
+    @Test
+    void createEvent_sendsNoConferenceRequestWhenTheMeetFlagIsFalse() {
+        stubCreate("Quiet Call");
+
+        String result = calendarTool.createEvent("Quiet Call",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, false);
+
+        assertTrue(result.contains("Quiet Call") && !result.contains("Meet:"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Quiet Call\"}", true, true))
+                .withQueryParam("conferenceDataVersion", absent())
+                .withRequestBody(matchingJsonPath("$.conferenceData", absent())));
     }
 }

@@ -54,6 +54,7 @@ public interface GoogleCalendarRestClient {
     @Path("/calendars/{calendarId}/events")
     CalendarEvent createEvent(
             @PathParam("calendarId") String calendarId,
+            @QueryParam("conferenceDataVersion") Integer conferenceDataVersion,
             CalendarEvent event);
 
     @GET
