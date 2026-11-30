@@ -17,7 +17,9 @@ public record CalendarEvent(
         @JsonProperty("end") EventDateTime end,
         @JsonProperty("status") String status,
         @JsonProperty("attendees") List<CalendarEventAttendee> attendees,
-        @JsonProperty("htmlLink") String htmlLink) {
+        @JsonProperty("htmlLink") String htmlLink,
+        @JsonProperty("hangoutLink") String hangoutLink,
+        @JsonProperty("conferenceData") ConferenceData conferenceData) {
 
     public CalendarEvent {
         attendees = attendees != null ? attendees : List.of();

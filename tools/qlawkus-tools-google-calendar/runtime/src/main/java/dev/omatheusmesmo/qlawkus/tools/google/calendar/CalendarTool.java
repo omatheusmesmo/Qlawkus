@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventAttendee;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventList;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventPatch;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.ConferenceData;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
@@ -29,6 +30,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -40,6 +42,10 @@ public class CalendarTool {
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
     private static final String NOTIFY_GUESTS = "all";
+
+    private static final int CONFERENCE_DATA_VERSION = 1;
+
+    private static final String MEET_SOLUTION = "hangoutsMeet";
 
     private static final Pattern PLAIN_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
@@ -92,7 +98,8 @@ public class CalendarTool {
         }
     }
 
-    @Tool("Create a Google Calendar event. Provide summary, start time and end time. Optionally provide location and attendee email addresses.")
+    @Tool("Create a Google Calendar event. Provide summary, start time and end time. Optionally provide location, attendee email addresses, "
+            + "and set addMeetLink to true to add a Google Meet video link.")
     public String createEvent(
             @P("Event title or summary") String summary,
             @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00, or a plain date such as 2026-05-10 for an all-day event") String startTime,
@@ -100,7 +107,8 @@ public class CalendarTool {
             @P(value = "Location of the event", required = false) String location,
             @P(value = "List of attendee email addresses", required = false) List<String> attendeeEmails,
             @P(value = "IANA time zone for the event, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone,
-            @P(value = "Description of the event", required = false) String description) {
+            @P(value = "Description of the event", required = false) String description,
+            @P(value = "Add a Google Meet video link", required = false) Boolean addMeetLink) {
 
         String zone = zoneOrDefault(timeZone);
         if (!isKnownZone(zone)) {
@@ -138,12 +146,19 @@ public class CalendarTool {
                     .toList();
         }
 
+        boolean wantsMeet = Boolean.TRUE.equals(addMeetLink);
+        ConferenceData conferenceData = wantsMeet
+                ? new ConferenceData(new ConferenceData.CreateRequest(
+                        UUID.randomUUID().toString(), new ConferenceData.SolutionKey(MEET_SOLUTION)))
+                : null;
+        Integer conferenceDataVersion = wantsMeet ? CONFERENCE_DATA_VERSION : null;
+
         CalendarEvent event = new CalendarEvent(
-                null, summary, description, location, startDto, endDto, null, attendees, null);
+                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData);
 
         try {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
-                    calendarClient.createEvent(config.calendarId(), event));
+                    calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
             return "Event created: " + formatEvent(created);
         } catch (Exception e) {
             Log.errorf(e, "Failed to create Google Calendar event");
@@ -427,6 +442,9 @@ public class CalendarTool {
             sb.append(event.attendees().stream()
                     .map(a -> a.displayName() != null ? a.displayName() : a.email())
                     .collect(Collectors.joining(", ")));
+        }
+        if (event.hangoutLink() != null) {
+            sb.append(" | Meet: ").append(event.hangoutLink());
         }
         if (event.id() != null) {
             sb.append(" | ID: ").append(event.id());
