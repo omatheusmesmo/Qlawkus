@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureChain;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
@@ -87,7 +87,7 @@ public class TelegramPoller {
         try {
             botClient.deleteWebhook(token);
         } catch (Exception e) {
-            Log.warnf("Telegram: deleteWebhook before polling failed (%s)", FailureChain.root(e).getClass().getSimpleName());
+            Log.warnf("Telegram: deleteWebhook before polling failed: %s", DeliveryProblems.explain("telegram", e));
         }
         long offset = 0;
         while (running) {
@@ -95,7 +95,7 @@ public class TelegramPoller {
                 offset = pollOnce(token, offset);
             } catch (Exception e) {
                 if (!running) break;
-                Log.warnf("Telegram: getUpdates failed, retrying (%s)", FailureChain.root(e).getClass().getSimpleName());
+                Log.warnf("Telegram: getUpdates failed, retrying: %s", DeliveryProblems.explain("telegram", e));
                 sleep();
             }
         }

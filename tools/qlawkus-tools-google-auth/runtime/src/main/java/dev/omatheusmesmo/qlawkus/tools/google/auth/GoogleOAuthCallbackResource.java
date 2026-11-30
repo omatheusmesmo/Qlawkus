@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import dev.omatheusmesmo.qlawkus.agent.OAuthCallbackCompletedEvent;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.event.Event;
@@ -16,6 +17,8 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 @Path("/api/google/oauth/callback")
 @PermitAll
 public class GoogleOAuthCallbackResource {
+
+    private static final String UNKNOWN_CODE = "unknown";
 
     @Inject
     GoogleAuthConfig config;
@@ -42,7 +45,7 @@ public class GoogleOAuthCallbackResource {
             @QueryParam("error_description") String errorDescription) {
 
         if (error != null) {
-            Log.warnf("GoogleOAuth callback: provider returned error=%s desc=%s", error, errorDescription);
+            Log.warn(codeLine("GoogleOAuth callback: Google returned", error));
             return Response.status(400)
                     .entity(htmlPage("Authorization failed",
                             "Google reported: <strong>" + escape(error) + "</strong><br>"
@@ -58,7 +61,7 @@ public class GoogleOAuthCallbackResource {
 
         GoogleOAuthState oauthState = stateStore.consume(state);
         if (oauthState == null) {
-            Log.warn("GoogleOAuth callback: state token invalid or expired");
+            Log.warn("GoogleOAuth callback: state token invalid or expired. Start the authorization again.");
             return Response.status(400)
                     .entity(htmlPage("Invalid state",
                             "The authorization request expired or was already used. "
@@ -75,7 +78,7 @@ public class GoogleOAuthCallbackResource {
                     "authorization_code");
 
             if (response.error() != null) {
-                Log.errorf("GoogleOAuth callback: token exchange error=%s desc=%s", response.error(), response.errorDescription());
+                Log.error(codeLine("GoogleOAuth callback: token exchange rejected", response.error()));
                 return Response.status(400)
                         .entity(htmlPage("Token exchange failed",
                                 "Google rejected the code: " + escape(response.error())))
@@ -83,7 +86,8 @@ public class GoogleOAuthCallbackResource {
             }
 
             if (response.refreshToken() == null) {
-                Log.warn("GoogleOAuth callback: no refresh token in response (user may have already consented)");
+                Log.warn("GoogleOAuth callback: no refresh token in response (user may have already consented). "
+                        + "Revoke this app in your Google account settings, then authorize again.");
                 return Response.status(400)
                         .entity(htmlPage("No refresh token",
                                 "Google did not return a refresh token. Try revoking access in your Google "
@@ -109,12 +113,33 @@ public class GoogleOAuthCallbackResource {
                     + "I'll retry your request automatically."))
                     .build();
         } catch (Exception e) {
-            Log.errorf(e, "GoogleOAuth callback: token exchange failed");
+            Log.errorf(e, "GoogleOAuth callback: token exchange failed: %s", explainExchange(e));
             return Response.status(500)
                     .entity(htmlPage("Unexpected error",
                             "Something went wrong exchanging the code: " + escape(e.getMessage())))
                     .build();
         }
+    }
+
+    private static final String CODE_REJECTED_ACTION =
+            "The authorization code expired or was already used: start authorization again.";
+
+    private static String codeLine(String prefix, String rawCode) {
+        String code = Problems.safeCode(rawCode);
+        String action = callbackAction(code);
+        String cause = prefix + " error=" + (code.isEmpty() ? UNKNOWN_CODE : code) + ".";
+        return action.isEmpty() ? cause : cause + " " + action;
+    }
+
+    private static String explainExchange(Exception failure) {
+        String cause = Problems.describe(failure) + ".";
+        String action = callbackAction(Problems.code(failure));
+        return action.isEmpty() ? cause : cause + " " + action;
+    }
+
+    /** On the callback {@code invalid_grant} is about the authorization code, not a refresh token. */
+    private static String callbackAction(String code) {
+        return "invalid_grant".equals(code) ? CODE_REJECTED_ACTION : Problems.action(code);
     }
 
     private String htmlPage(String title, String body) {

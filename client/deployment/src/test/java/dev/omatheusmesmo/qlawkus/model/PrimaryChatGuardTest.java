@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.NonRetriableException;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -83,6 +86,56 @@ class PrimaryChatGuardTest {
 
         assertEquals("fallback", text(response));
         assertEquals(3, primaryAttempts.get(), "1 initial attempt + 2 retries, per the test-profile config");
+    }
+
+    @Test
+    void aPrimaryFailureThatFallsBackNamesItsCauseAndTheTierThatAnswers() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            ChatResponse response = guard.call(
+                    () -> {
+                        throw new RuntimeException("primary is down");
+                    },
+                    () -> response("fallback"));
+
+            assertEquals("fallback", text(response));
+            assertEquals("Primary chat model failed: RuntimeException. Answering with the fallback tier.",
+                    warningContaining(logs, "Primary chat model failed"));
+        }
+    }
+
+    @Test
+    void aRejectedKeyOnTheFallbackPathNamesTheStatusAndTheKeyToCheck() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            guard.call(
+                    () -> {
+                        throw new HttpException(401, "Unauthorized");
+                    },
+                    () -> response("fallback"));
+
+            assertEquals("Primary chat model failed: HttpException, HTTP 401. Check LLM_API_KEY. "
+                    + "Answering with the fallback tier.", warningContaining(logs, "Primary chat model failed"));
+        }
+    }
+
+    @Test
+    void aPrimaryFailureWithNoFallbackNamesTheActionToKeepAnswering() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            assertThrows(HttpException.class, () -> guard.callPrimaryOnly(() -> {
+                throw new HttpException(401, "Unauthorized");
+            }));
+
+            assertEquals("Primary chat model failed: HttpException, HTTP 401. Check LLM_API_KEY. "
+                    + "No fallback is configured. Configure a secondary model to keep answering.",
+                    warningContaining(logs, "Primary chat model failed"));
+        }
+    }
+
+    private static String warningContaining(CapturedLogs logs, String fragment) {
+        return logs.warnings().stream()
+                .map(LogRecord::getMessage)
+                .filter(message -> message != null && message.contains(fragment))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no warning containing " + fragment + ": " + logs.warnings()));
     }
 
     @Test

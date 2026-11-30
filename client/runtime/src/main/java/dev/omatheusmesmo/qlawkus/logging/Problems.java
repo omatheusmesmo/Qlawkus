@@ -2,11 +2,15 @@ package dev.omatheusmesmo.qlawkus.logging;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.exception.HttpException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -22,11 +26,14 @@ public final class Problems {
     private static final Pattern SAFE_CODE = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String INSUFFICIENT_SCOPE = "insufficient_scope";
+    private static final String ACCESS_DENIED = "access_denied";
 
     private static final String INVALID_GRANT_ACTION =
             "The refresh token was revoked or expired: re-authorize Google.";
     private static final String BAD_CLIENT_ACTION =
             "The Google client id or secret is wrong: check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.";
+    private static final String CONSENT_DECLINED_ACTION =
+            "The owner declined the consent screen; start authorization again.";
 
     private Problems() {
     }
@@ -36,16 +43,44 @@ public final class Problems {
      * {@link WebApplicationException}, for example {@code ClientWebApplicationException, HTTP 400, invalid_grant}.
      */
     public static String describe(Throwable failure) {
+        return describe(failure, null, null);
+    }
+
+    /**
+     * As {@link #describe(Throwable)}, with a status and code the caller read from a platform exception that
+     * is not a {@link WebApplicationException}. A status found in the chain wins over the supplied one, and a
+     * supplied code is kept only when it matches the allowlist.
+     */
+    public static String describe(Throwable failure, Integer suppliedStatus, String suppliedCode) {
         StringBuilder line = new StringBuilder(failure.getClass().getSimpleName());
         WebApplicationException web = webFailure(failure);
-        if (web != null) {
-            line.append(", HTTP ").append(web.getResponse().getStatus());
-            String code = providerCode(web);
-            if (!code.isEmpty()) {
-                line.append(", ").append(code);
-            }
+        Integer status = Optional.ofNullable(httpStatus(failure)).orElse(suppliedStatus);
+        String code = web != null ? providerCode(web) : safeCode(suppliedCode);
+        if (status != null) {
+            line.append(", HTTP ").append(status);
+        }
+        if (!code.isEmpty()) {
+            line.append(", ").append(code);
         }
         return line.toString();
+    }
+
+    /**
+     * The HTTP status of the failure: a {@link WebApplicationException} response, or the status of a model
+     * provider's {@link HttpException}, found anywhere in the cause chain. Null when neither is present.
+     */
+    public static Integer httpStatus(Throwable failure) {
+        WebApplicationException web = webFailure(failure);
+        if (web != null) {
+            return web.getResponse().getStatus();
+        }
+        return FailureChain.first(failure, HttpException.class).map(HttpException::statusCode).orElse(null);
+    }
+
+    /** True when the cause chain shows the host refused the connection or the name does not resolve. */
+    public static boolean unreachable(Throwable failure) {
+        return FailureChain.first(failure, ConnectException.class).isPresent()
+                || FailureChain.first(failure, UnknownHostException.class).isPresent();
     }
 
     /** The safe provider error code of the failure's response body, or an empty string when there is none. */
@@ -62,6 +97,7 @@ public final class Problems {
         return switch (code) {
             case "invalid_grant" -> INVALID_GRANT_ACTION;
             case "invalid_client", "unauthorized_client" -> BAD_CLIENT_ACTION;
+            case ACCESS_DENIED -> CONSENT_DECLINED_ACTION;
             default -> "";
         };
     }

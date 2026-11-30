@@ -376,7 +376,7 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void aRejectedDiscordCallNamesTheHttpStatusAndDiscordsErrorCodeAndMessage() {
+    void aRejectedDiscordCallNamesTheHttpStatusAndDiscordsErrorCode() {
         ClientRequest request = Mockito.mock(ClientRequest.class);
         when(request.getMethod()).thenReturn(HttpMethod.POST);
         when(request.getUrl()).thenReturn("https://discord.com/api/channels/1/messages");
@@ -389,8 +389,7 @@ class DiscordProviderAdapterTest {
 
         Optional<DeliveryFailure> detail = adapter.deliveryFailure(failure);
 
-        assertEquals("httpStatus=403 providerCode=50013 providerMessage=Missing Permissions",
-                detail.orElseThrow().describe(text -> text));
+        assertEquals(new DeliveryFailure(403, "50013"), detail.orElseThrow());
     }
 
     @Test

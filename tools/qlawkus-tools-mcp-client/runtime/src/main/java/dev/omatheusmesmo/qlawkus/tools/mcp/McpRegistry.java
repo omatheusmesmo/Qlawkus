@@ -438,7 +438,8 @@ public class McpRegistry implements AutoCloseable {
           return handle;
         } catch (RuntimeException failure) {
           retryAfter = System.nanoTime() + config.retryBackoff().toNanos();
-          Log.warnf("MCP connection %s discovery unavailable", connection.id());
+          Log.warnf("MCP connection %s discovery unavailable: %s", connection.id(),
+              McpProblems.explain(connection.id(), failure));
           throw new McpRegistryException("MCP connection unavailable");
         }
       }, operations);

@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -80,8 +81,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     private static final Retry LOGIN_RETRY = Retry.backoff(Long.MAX_VALUE, Duration.ofSeconds(1))
             .maxBackoff(Duration.ofMinutes(1))
-            .doBeforeRetry(signal -> Log.warnf(signal.failure(),
-                    "Discord: Gateway login attempt %d failed, retrying", signal.totalRetries() + 1));
+            .doBeforeRetry(signal -> Log.warnf("Discord: Gateway login attempt %d failed, retrying: %s",
+                    signal.totalRetries() + 1, DeliveryProblems.explain("discord", signal.failure(), failureOf(signal.failure()))));
 
     private final DiscordConfig config;
     private final MediaDownloader mediaDownloader;
@@ -175,7 +176,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
                         .flatMap(channel -> channel.createMessage(config.startupGreeting()))
                         .subscribe(
                                 m -> Log.infof("Discord: startup greeting posted to channel=%s", channelId),
-                                err -> Log.errorf(err, "Discord: failed to post startup greeting channel=%s", channelId)));
+                                err -> Log.errorf(err, "Discord: failed to post startup greeting channel=%s: %s", channelId, DeliveryProblems.explain("discord", err, failureOf(err)))));
     }
 
     private void setupListeners(GatewayDiscordClient gateway) {
@@ -448,12 +449,16 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     @Override
     public Optional<DeliveryFailure> deliveryFailure(Throwable failure) {
+        return failureOf(failure);
+    }
+
+    static Optional<DeliveryFailure> failureOf(Throwable failure) {
         return FailureChain.first(failure, ClientException.class).map(DiscordProviderAdapter::discordFailure);
     }
 
     private static DeliveryFailure discordFailure(ClientException rejected) {
         Map<String, Object> body = rejected.getErrorResponse().map(ErrorResponse::getFields).orElse(Map.of());
-        return new DeliveryFailure(rejected.getStatus().code(), text(body.get("code")), text(body.get("message")));
+        return new DeliveryFailure(rejected.getStatus().code(), text(body.get("code")));
     }
 
     private static String text(Object value) {

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
@@ -47,7 +48,7 @@ public class TelegramWebhookRegistration {
             } else {
                 Log.warn("Telegram: webhook registration rejected");
             }
-        }, failure -> Log.warnf("Telegram: webhook registration failed (%s)", failure.getClass().getSimpleName()));
+        }, failure -> Log.warnf("Telegram: webhook registration failed: %s", DeliveryProblems.explain("telegram", failure)));
     }
 
     private static boolean isHttpsUrl(String value) {

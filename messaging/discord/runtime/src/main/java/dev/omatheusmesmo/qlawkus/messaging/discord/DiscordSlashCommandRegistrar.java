@@ -4,6 +4,7 @@ import discord4j.core.GatewayDiscordClient;
 import discord4j.discordjson.json.ApplicationCommandOptionData;
 import discord4j.discordjson.json.ApplicationCommandRequest;
 import discord4j.core.object.command.ApplicationCommandOption;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -70,13 +71,15 @@ public class DiscordSlashCommandRegistrar {
                     .subscribe(
                             cmd -> Log.infof("Discord: slash command /qlawkus registered to guild=%s (id=%s, instant)",
                                     guildId.get(), cmd.id()),
-                            err -> Log.errorf(err, "Discord: failed to register guild slash command"));
+                            err -> Log.errorf(err, "Discord: failed to register guild slash command: %s",
+                                    DeliveryProblems.explain("discord", err, DiscordProviderAdapter.failureOf(err))));
         } else {
             gateway.getRestClient().getApplicationService()
                     .createGlobalApplicationCommand(appId, qlawkusCommand)
                     .subscribe(
                             cmd -> Log.infof("Discord: slash command /qlawkus registered globally (id=%s, may take up to 1h to propagate)", cmd.id()),
-                            err -> Log.errorf(err, "Discord: failed to register global slash command"));
+                            err -> Log.errorf(err, "Discord: failed to register global slash command: %s",
+                                    DeliveryProblems.explain("discord", err, DiscordProviderAdapter.failureOf(err))));
         }
     }
 }
