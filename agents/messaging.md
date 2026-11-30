@@ -34,3 +34,7 @@ Operators select a tier for LangChain4j `ImageContent` via `qlawkus.attachments.
 The PDF tier defaults to local text extraction.
 The local parser uses the Quarkiverse PDFBox extension for resources and native AWT support, with per-file limits on the extraction itself.
 See `site/content/messaging.adoc`.
+The brand kit (`qlawkus.brand.*`, `config/BrandConfig`) resolves once into `brand.BrandTokens`, produced by `BrandProducer` as a `@Singleton`; `BrandBootLog`'s `StartupEvent` observer injects it, so an invalid colour stops the boot rather than the first message.
+`brand.BrandMarks` is the only class that writes the status mark characters: `BrandMarkLiteralTest` fails on a raw character or a `\uXXXX` escape of one in any `messaging/` or `console/` main source.
+The bundled avatar is `META-INF/qlawkus/qlawkus-avatar.png`, registered for native images in `ClientProcessor` the same way as the default soul. `scripts/brand-avatars.sh` renders it, and its 256 and 128 px siblings, from the favicon and refreshes that classpath copy; the 512 px file is the only one the agent bundles.
+Behaviour and the card format are in `site/content/brand.adoc`.

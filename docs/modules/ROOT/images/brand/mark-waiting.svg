@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="t d">
+  <title id="t">Waiting mark</title>
+  <desc id="d">The waiting status mark, an empty ring in the neutral grey. It means the work is queued or paused.</desc>
+  <style>
+    svg { --accent: #b85609; --up: #2f7d40; --danger: #c0392b; --muted: #5f5a64; }
+    @media (prefers-color-scheme: dark) {
+      svg { --accent: #f2a45c; --up: #63c27a; --danger: #ef6f60; --muted: #a9a3b1; }
+    }
+    .c-accent { fill: var(--accent); stroke: var(--accent); }
+    .c-up { fill: var(--up); stroke: var(--up); }
+    .c-danger { fill: var(--danger); stroke: var(--danger); }
+    .c-muted { fill: var(--muted); stroke: var(--muted); }
+    .ring { fill: none; stroke-width: 6; }
+    .cross { fill: none; stroke-width: 7; stroke-linecap: round; }
+  </style>
+  <circle class="ring c-muted" cx="32" cy="32" r="20"/>
+</svg>

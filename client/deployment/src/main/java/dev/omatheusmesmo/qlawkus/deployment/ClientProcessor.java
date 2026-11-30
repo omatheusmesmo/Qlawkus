@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.deployment;
 import dev.langchain4j.skills.FileSystemSkill;
 import dev.langchain4j.skills.FileSystemSkillLoader;
 import dev.omatheusmesmo.qlawkus.agent.QlawkusAgent;
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.composition.BuildTime;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
@@ -130,6 +131,14 @@ class ClientProcessor {
     @BuildStep
     NativeImageResourceBuildItem bundledCompositionManifest() {
         return new NativeImageResourceBuildItem(CompositionPaths.DEFAULT_MANIFEST);
+    }
+
+    /**
+     * Bundles the default brand avatar so the chat adapters can read it from the classpath in a native image.
+     */
+    @BuildStep
+    NativeImageResourceBuildItem bundledBrandAvatar() {
+        return new NativeImageResourceBuildItem(BrandTokens.BUNDLED_AVATAR);
     }
 
     @BuildStep
