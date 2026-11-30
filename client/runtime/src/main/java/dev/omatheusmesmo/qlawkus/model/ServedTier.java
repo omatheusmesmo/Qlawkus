@@ -43,6 +43,7 @@ public final class ServedTier {
         }
         if (response != null) {
             BY_RESPONSE.put(response, tier);
+            ModelScope.reportTokens(response);
         }
         return response;
     }

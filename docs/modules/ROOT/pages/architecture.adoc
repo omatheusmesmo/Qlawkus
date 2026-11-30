@@ -240,7 +240,15 @@ The agent has three tools, usable only from an authenticated owner conversation:
 * `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT` or `CANCELLED`, with what it was granted, the approvals decided for it and the result once there is one. Access class `READ`.
 * `cancelCrew(id)` cancels the queued and running workers. Access class `UPDATE`: it stops work and deletes nothing of the owner's, so a matrix that asks before deletes does not hold it up while the workers keep going.
 
-Only one crew runs at a time. A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A cancelled or timed-out worker runs no further tool call: the model may still be mid-turn, so each call it makes after that is refused instead of run. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+Only one crew runs at a time. A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). Each task may name a model tier, and the crew has a token budget and a limit on tool calls per worker, described under "Model tier, token budget and tool calls". A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A cancelled or timed-out worker runs no further tool call: the model may still be mid-turn, so each call it makes after that is refused instead of run. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+
+=== Model tier, token budget and tool calls
+
+A task may name a `model` tier, from the same set `qlawkus.specialists.allowed-models` permits for specialists (`default`, `fallback`, and `primary` or `secondary` once the owner permits them). Without one, the worker runs on the default chain. A tier the owner does not permit, or a name that is not a tier, refuses the whole crew at start, the error names the permitted tiers, and nothing is started. `crewStatus` shows the tier of each worker.
+
+A crew has a token budget, `qlawkus.specialists.crew.max-tokens` (default 200000, `0` for none). The tokens that each model answer of its workers reports are added up for the crew, tool-loop answers included. When the sum passes the budget, the queued workers are cancelled and the crew stops with the reason `BUDGET`. A running worker finishes the model call it is in, then makes no further model call and no tool call. It ends as `CANCELLED`, or as `DONE` when its answer had already come back. `crewStatus` then shows the tokens used and `Stopped: BUDGET.`, and the completion notice ends its first line with `(stopped: token budget of N reached)`. The owner's own turns are not counted.
+
+Each worker may make at most `qlawkus.specialists.crew.max-tool-calls` tool calls (default 30). The call after the last allowed one is refused, the worker ends as `FAILED` with the error `stopped after 30 tool calls (qlawkus.specialists.crew.max-tool-calls)` on the board, and its later model calls are refused too.
 
 === Which one to use
 
@@ -295,7 +303,7 @@ WARNING: because workers follow the matrix, a tool you have allowed runs without
 
 === Board, notice and restart
 
-Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the principal that started it (always `owner` for now). The newest `retention` finished crews are kept (default 20). When the last worker settles, the chat that started the crew receives one short notice with the title, each worker's state and the crew id. No model turn is triggered by it, and the results are not in it. A crew started from REST or the console has no chat, so it gets no notice.
+Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the principal that started it (always `owner` for now), the tier of each worker, the tokens used and the stop reason (`BUDGET`) when the budget stopped it. The newest `retention` finished crews are kept (default 20). When the last worker settles, the chat that started the crew receives one short notice with the title, each worker's state and the crew id. No model turn is triggered by it, and the results are not in it. A crew started from REST or the console has no chat, so it gets no notice.
 
 Crews are not resumed after a restart: whatever was queued or running is marked `CANCELLED` at startup and the notice is sent then. A messaging provider that is not connected yet at that moment can miss it.
 

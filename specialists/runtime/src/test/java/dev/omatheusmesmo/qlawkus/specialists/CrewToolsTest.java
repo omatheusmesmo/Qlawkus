@@ -106,6 +106,8 @@ class CrewToolsTest {
         assertEquals("10m", defaultOf("workerTimeout"));
         assertEquals("4000", defaultOf("maxResultChars"));
         assertEquals("20", defaultOf("retention"));
+        assertEquals("200000", defaultOf("maxTokens"));
+        assertEquals("30", defaultOf("maxToolCalls"));
     }
 
     @Test
@@ -173,6 +175,20 @@ class CrewToolsTest {
         String status = tools.crewStatus(id);
         assertTrue(status.contains("approval runCommand: EXECUTED"), status);
         assertTrue(status.contains("ok"), status);
+    }
+
+    @Test
+    void theStatusShowsTheTierOfEachWorkerAndTheBudgetStop() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+        String started = tools.startCrew("research", List.of(new CrewTask("a", "Look.", null, null, "fallback")));
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> tools.crewStatus(id).contains("DONE"));
+
+        String status = tools.crewStatus(id);
+
+        assertTrue(status.contains("model fallback"), status);
+        assertFalse(status.contains("stopped"), status);
     }
 
     private static ApprovalRequest approval(String crewId, String worker, String status, String summary) {

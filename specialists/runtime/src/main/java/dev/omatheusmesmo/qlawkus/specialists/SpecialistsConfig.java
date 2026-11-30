@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.specialists")
@@ -66,9 +68,48 @@ public interface SpecialistsConfig {
         @WithDefault("20")
         @Min(1)
         int retention();
+
+        /**
+         * Tokens a crew may use in all, summed over the model responses of its workers. Once the sum passes this,
+         * queued workers are cancelled and running ones stop after the model call they are in. {@code 0} means no
+         * budget.
+         */
+        @WithDefault("200000")
+        @Min(0)
+        long maxTokens();
+
+        /**
+         * Tool calls one worker may make. The call after the last one allowed is refused and the worker ends as
+         * failed.
+         */
+        @WithDefault("30")
+        @Min(1)
+        int maxToolCalls();
     }
 
     enum Tier {
-        DEFAULT, FALLBACK, PRIMARY, SECONDARY
+        DEFAULT, FALLBACK, PRIMARY, SECONDARY;
+
+        static Tier parse(String value) {
+            if (value != null) {
+                for (Tier tier : values()) {
+                    if (tier.name().equalsIgnoreCase(value.strip())) {
+                        return tier;
+                    }
+                }
+            }
+            throw SpecialistProblem.invalid("Choose a supported tier.");
+        }
+
+        static void requirePermitted(List<Tier> permitted, Tier tier) {
+            if (!permitted.contains(tier)) {
+                throw SpecialistProblem.invalid("Model tier " + tier.word() + " is not permitted. Permitted tiers: "
+                        + permitted.stream().map(Tier::word).distinct().collect(Collectors.joining(", ")) + ".");
+            }
+        }
+
+        String word() {
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
 }

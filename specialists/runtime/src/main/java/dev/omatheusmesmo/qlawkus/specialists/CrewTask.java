@@ -4,7 +4,10 @@ import dev.langchain4j.model.output.structured.Description;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 
-/** One task of a crew as the model asks for it. The brief is everything its worker is given. */
+/**
+ * One task of a crew as the model asks for it. The brief is everything its worker is given. The model is a tier
+ * the owner permits, and {@code null} means the default chain.
+ */
 @RegisterForReflection
 public record CrewTask(
         @Description("Unique short name: a lowercase letter, then up to 31 lowercase letters, digits or hyphens.")
@@ -18,9 +21,16 @@ public record CrewTask(
         String access,
         @Description("Optional names of the only tools the worker may use. Leave out to allow every tool "
                 + "the access level covers.")
-        List<String> tools) {
+        List<String> tools,
+        @Description("Optional model tier the worker runs on: default, fallback, primary or secondary, as the owner "
+                + "permits. Leave out for the default. Cheap fetch-and-summarize work can use fallback or secondary.")
+        String model) {
 
     public CrewTask(String name, String brief) {
-        this(name, brief, null, null);
+        this(name, brief, null, null, null);
+    }
+
+    public CrewTask(String name, String brief, String access, List<String> tools) {
+        this(name, brief, access, tools, null);
     }
 }

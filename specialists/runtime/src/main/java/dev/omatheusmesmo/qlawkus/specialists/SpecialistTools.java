@@ -50,7 +50,7 @@ public class SpecialistTools {
         }
         return authorized(() -> {
             var tier = model == null || model.isBlank() ? SpecialistsConfig.Tier.DEFAULT
-                    : parse(SpecialistsConfig.Tier.class, model);
+                    : SpecialistsConfig.Tier.parse(model);
             var registered = catalog.create(new SpecialistDefinition(id, instructions, tier, true));
             return "Created specialist " + registered.id() + " using " + registered.model() + ".";
         });

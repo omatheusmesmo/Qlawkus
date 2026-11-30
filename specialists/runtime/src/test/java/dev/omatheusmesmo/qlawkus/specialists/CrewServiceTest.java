@@ -4,12 +4,19 @@ import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ModelScope;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -392,6 +399,149 @@ class CrewServiceTest {
         CrewWorker worker = service.status(started.id()).workers().get(0);
         assertEquals(WorkerState.DONE, worker.state());
         assertEquals("xxxxx", worker.result());
+    }
+
+    @Test
+    void aTaskOnAPermittedTierRunsOnThatTierAndTheBoardRecordsIt() {
+        Map<String, String> tiers = new ConcurrentHashMap<>();
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK), 0, 30,
+                (conversation, prompt, origin) -> {
+                    tiers.put(conversation, ModelScope.pinnedTier().orElse("default"));
+                    return "ok";
+                });
+
+        Crew started = service.start("research", List.of(new CrewTask("a", "fetch", null, null, "fallback"),
+                new CrewTask("b", "summarize")), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        assertEquals("fallback", tiers.get("qlawkus-crew-" + started.id() + "-a"));
+        assertEquals("default", tiers.get("qlawkus-crew-" + started.id() + "-b"));
+        assertEquals(List.of(SpecialistsConfig.Tier.FALLBACK, SpecialistsConfig.Tier.DEFAULT),
+                store().find(started.id()).orElseThrow().workers().stream().map(CrewWorker::model).toList());
+    }
+
+    @Test
+    void aTierOutsideThePermittedSetIsRefusedAtStartAndNothingRuns() {
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK), 0, 30,
+                (conversation, prompt, origin) -> {
+                    throw new AssertionError("a refused crew must not run");
+                });
+
+        SpecialistProblem refused = assertThrows(SpecialistProblem.class, () -> service.start("research",
+                List.of(new CrewTask("a", "fetch"), new CrewTask("b", "summarize", null, null, "primary")), ORIGIN));
+
+        assertEquals(400, refused.status());
+        assertTrue(refused.getMessage().contains("default, fallback"), refused.getMessage());
+        assertTrue(service.list().isEmpty());
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void aTierNameThatIsNotATierIsRefusedAtStart() {
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 0, 30, this::quickTurn);
+
+        refused(service, "t", List.of(new CrewTask("a", "x", null, null, "turbo")), "tier");
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void aBudgetStopCancelsTheQueuedWorkersAndTheRunningOneStopsAfterItsCurrentCall() {
+        List<String> ran = new CopyOnWriteArrayList<>();
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 100, 30,
+                (conversation, prompt, origin) -> {
+                    ran.add(conversation);
+                    ServedTier.answered(ServedTier.FALLBACK, answer(150));
+                    ModelScope.admit();
+                    return "never";
+                });
+
+        Crew started = service.start("research", tasks("a", "b", "c"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        assertEquals(List.of("qlawkus-crew-" + started.id() + "-a"), ran);
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED, WorkerState.CANCELLED), states(service, started.id()));
+        Crew board = store().find(started.id()).orElseThrow();
+        assertEquals(Crew.StopReason.BUDGET, board.stopReason());
+        assertEquals(150, board.tokens());
+        await(() -> !notices.isEmpty());
+        assertEquals(1, notices.size());
+        assertTrue(notices.get(0).response().contains("stopped: token budget of 100 reached"),
+                notices.get(0).response());
+    }
+
+    @Test
+    void aCrewWithinItsBudgetRunsToCompletionWithItsTokensOnTheBoard() {
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 1_000, 30,
+                (conversation, prompt, origin) -> {
+                    ServedTier.answered(ServedTier.FALLBACK, answer(150));
+                    return "ok";
+                });
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        Crew board = store().find(started.id()).orElseThrow();
+        assertEquals(300, board.tokens());
+        assertEquals(null, board.stopReason());
+        assertEquals(List.of(WorkerState.DONE, WorkerState.DONE), states(service, started.id()));
+    }
+
+    @Test
+    void aWorkerThatReachesTheToolCallCeilingEndsAsFailedWithTheCeilingOnTheBoard() {
+        AtomicReference<CrewService> self = new AtomicReference<>();
+        List<Optional<String>> calls = new CopyOnWriteArrayList<>();
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 0, 2, (conversation, prompt, origin) -> {
+            for (int call = 0; call < 3; call++) {
+                calls.add(self.get().refusal(conversation));
+            }
+            return "late";
+        });
+        self.set(service);
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> calls.size() == 3);
+        await(() -> !notices.isEmpty());
+
+        assertTrue(calls.get(0).isEmpty());
+        assertTrue(calls.get(1).isEmpty());
+        assertTrue(calls.get(2).orElseThrow().contains("2 tool calls"), calls.get(2).orElseThrow());
+        CrewWorker worker = store().find(started.id()).orElseThrow().workers().get(0);
+        assertEquals(WorkerState.FAILED, worker.state());
+        assertEquals("stopped after 2 tool calls (qlawkus.specialists.crew.max-tool-calls)", worker.error());
+        assertEquals(1, notices.size());
+    }
+
+    @Test
+    void aBoardWrittenBeforeTiersAndBudgetsLoadsOnTheDefaultChainWithNothingSpent() throws IOException {
+        Files.createDirectories(state.resolve("crews"));
+        Files.writeString(state.resolve("crews/0123456789abcdef.json"), """
+                {"id":"0123456789abcdef","title":"old","principal":"owner","createdAt":"2026-11-20T10:00:00Z",
+                 "origin":{"memoryId":"m","providerId":"p","chatId":"c"},"notified":true,
+                 "workers":[{"name":"a","brief":"b","grant":{"access":"READ","tools":[]},"state":"DONE",
+                  "queuedAt":"2026-11-20T10:00:00Z","startedAt":null,"finishedAt":null,"result":"r","error":null,
+                  "approvals":[]}]}
+                """);
+
+        Crew old = store().find("0123456789abcdef").orElseThrow();
+
+        assertEquals(SpecialistsConfig.Tier.DEFAULT, old.workers().get(0).model());
+        assertEquals(0, old.tokens());
+        assertEquals(null, old.stopReason());
+    }
+
+    private CrewService tiered(List<SpecialistsConfig.Tier> permitted, long maxTokens, int maxToolCalls,
+            CrewWorkerTurn turn) {
+        return new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20, maxTokens, maxToolCalls),
+                store(), turn, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers(),
+                AgentMeters.disabled(), permitted);
+    }
+
+    private String quickTurn(String conversation, String prompt, CrewOrigin origin) {
+        return quick(conversation);
+    }
+
+    private static ChatResponse answer(int tokens) {
+        return ChatResponse.builder().aiMessage(AiMessage.from("ok")).tokenUsage(new TokenUsage(tokens, 0)).build();
     }
 
     private static ScheduledThreadPoolExecutor timers() {

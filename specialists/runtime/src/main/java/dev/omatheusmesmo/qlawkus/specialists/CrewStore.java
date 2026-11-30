@@ -98,7 +98,7 @@ class CrewStore {
             List<CrewWorker> workers = new ArrayList<>();
             for (JsonNode worker : node.path("workers")) {
                 workers.add(new CrewWorker(text(worker, "name"), text(worker, "brief"), grant(worker.path("grant")),
-                        WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
+                        tier(worker), WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
                         instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
                         text(worker, "error"), approvals(worker.path("approvals"))));
             }
@@ -107,7 +107,8 @@ class CrewStore {
             return Optional.of(new Crew(id, text(node, "title"), principal == null ? Principals.OWNER : principal,
                     instant(node, "createdAt"),
                     new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId")),
-                    node.path("notified").asBoolean(false), workers));
+                    node.path("notified").asBoolean(false), workers, node.path("tokens").asLong(0),
+                    stopReason(node)));
         } catch (IOException | RuntimeException failure) {
             Log.warnf("Skipping unreadable crew file (%s)", failure.getClass().getSimpleName());
             return Optional.empty();
@@ -125,6 +126,8 @@ class CrewStore {
                 .put("providerId", crew.origin().providerId())
                 .put("chatId", crew.origin().chatId());
         node.put("notified", crew.notified());
+        node.put("tokens", crew.tokens());
+        node.put("stopReason", crew.stopReason() == null ? null : crew.stopReason().name());
         var workers = node.putArray("workers");
         for (CrewWorker worker : crew.workers()) {
             ObjectNode entry = workers.addObject();
@@ -134,6 +137,7 @@ class CrewStore {
             grant.put("access", worker.grant().access().name());
             var tools = grant.putArray("tools");
             worker.grant().tools().forEach(tools::add);
+            entry.put("model", worker.model().name());
             entry.put("state", worker.state().name());
             put(entry, "queuedAt", worker.queuedAt());
             put(entry, "startedAt", worker.startedAt());
@@ -151,6 +155,30 @@ class CrewStore {
             }
         }
         return node;
+    }
+
+    private static SpecialistsConfig.Tier tier(JsonNode node) {
+        String value = text(node, "model");
+        if (value != null) {
+            try {
+                return SpecialistsConfig.Tier.valueOf(value);
+            } catch (IllegalArgumentException unknown) {
+                return SpecialistsConfig.Tier.DEFAULT;
+            }
+        }
+        return SpecialistsConfig.Tier.DEFAULT;
+    }
+
+    private static Crew.StopReason stopReason(JsonNode node) {
+        String value = text(node, "stopReason");
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Crew.StopReason.valueOf(value);
+        } catch (IllegalArgumentException unknown) {
+            return null;
+        }
     }
 
     private static CrewGrant grant(JsonNode node) {

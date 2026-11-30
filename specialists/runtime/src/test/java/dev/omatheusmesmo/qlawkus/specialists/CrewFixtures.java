@@ -12,6 +12,11 @@ final class CrewFixtures {
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30);
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, long maxTokens, int maxToolCalls) {
         return new SpecialistsConfig.CrewSettings() {
             @Override
             public boolean enabled() {
@@ -41,6 +46,16 @@ final class CrewFixtures {
             @Override
             public int retention() {
                 return retention;
+            }
+
+            @Override
+            public long maxTokens() {
+                return maxTokens;
+            }
+
+            @Override
+            public int maxToolCalls() {
+                return maxToolCalls;
             }
         };
     }
