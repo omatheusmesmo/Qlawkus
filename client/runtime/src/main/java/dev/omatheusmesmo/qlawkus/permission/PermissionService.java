@@ -312,7 +312,12 @@ public class PermissionService {
             reasons.add("It is also " + legacy.get() + ".");
         }
         if (policy.matrix().registry().find(tool).isEmpty()) {
-            reasons.add("No build-time class is known for it (a remote tool, for example), so it is treated as execute.");
+            if (resolution.dynamicSource().isPresent()) {
+                reasons.add("Classified dynamically from " + resolution.dynamicSource().get()
+                        + " as " + name(resolution.accessClass()) + ".");
+            } else {
+                reasons.add("No build-time class is known for it (a remote tool, for example), so it is treated as execute.");
+            }
         }
         return new Explanation(tool, resolution.group(), resolution.accessClass(), level, List.copyOf(reasons));
     }

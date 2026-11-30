@@ -11,9 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class PermissionMatrixTest {
@@ -159,5 +163,70 @@ class PermissionMatrixTest {
 
         assertTrue(matrix.groups().containsAll(List.of("calendar", "drive", "gmail", "notes", "external")),
                 matrix.groups().toString());
+    }
+
+    @Test
+    void aDynamicProviderClassifiesAnUnknownToolInTheExternalGroup() {
+        DynamicToolAccessProvider provider = tool -> switch (tool) {
+            case "mcp_docs_search" -> Optional.of(new DynamicToolAccess(READ, "MCP hint readOnlyHint=true"));
+            case "mcp_docs_drop" -> Optional.of(new DynamicToolAccess(DELETE, "MCP hint destructiveHint=true"));
+            default -> Optional.empty();
+        };
+        PermissionMatrix matrix = new PermissionMatrix(
+                PermissionState.empty().withPreset("readonly", PermissionPresets.find("readonly").orElseThrow()),
+                PermissionState.empty(), List.of(), REGISTRY, List.of(provider));
+
+        PermissionMatrix.ToolResolution read = matrix.resolve("mcp_docs_search");
+        PermissionMatrix.ToolResolution drop = matrix.resolve("mcp_docs_drop");
+        PermissionMatrix.ToolResolution plain = matrix.resolve("mcp_docs_run");
+
+        assertEquals("external", read.group());
+        assertEquals(READ, read.accessClass());
+        assertEquals(ALLOW, read.level());
+        assertEquals(Optional.of("MCP hint readOnlyHint=true"), read.dynamicSource());
+
+        assertEquals("external", drop.group());
+        assertEquals(DELETE, drop.accessClass());
+        assertEquals(DENY, drop.level());
+        assertEquals(Optional.of("MCP hint destructiveHint=true"), drop.dynamicSource());
+
+        assertEquals("external", plain.group());
+        assertEquals(AccessClass.EXECUTE, plain.accessClass());
+        assertEquals(DENY, plain.level());
+        assertEquals(Optional.empty(), plain.dynamicSource());
+    }
+
+    @Test
+    void buildTimeClassificationWinsOverADynamicProvider() {
+        DynamicToolAccessProvider provider = tool -> Optional.of(new DynamicToolAccess(READ, "override attempt"));
+        PermissionMatrix matrix = new PermissionMatrix(PermissionState.empty(), PermissionState.empty(),
+                List.of(), REGISTRY, List.of(provider));
+
+        PermissionMatrix.ToolResolution resolution = matrix.resolve("deleteEvent");
+
+        assertEquals("calendar", resolution.group());
+        assertEquals(DELETE, resolution.accessClass());
+        assertEquals(Optional.empty(), resolution.dynamicSource());
+    }
+
+    @Test
+    void dynamicLookupReflectsLiveProviderChangesWithoutRebuildingTheMatrix() {
+        AtomicReference<Optional<DynamicToolAccess>> live = new AtomicReference<>(
+                Optional.of(new DynamicToolAccess(READ, "MCP hint readOnlyHint=true")));
+        PermissionMatrix matrix = new PermissionMatrix(
+                PermissionState.empty().withPreset("readonly", PermissionPresets.find("readonly").orElseThrow()),
+                PermissionState.empty(), List.of(), REGISTRY, List.of(tool ->
+                        "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()));
+
+        assertEquals(READ, matrix.resolve("mcp_docs_search").accessClass());
+        assertEquals(ALLOW, matrix.resolve("mcp_docs_search").level());
+
+        live.set(Optional.of(new DynamicToolAccess(DELETE, "MCP hint destructiveHint=true")));
+        assertEquals(DELETE, matrix.resolve("mcp_docs_search").accessClass());
+        assertEquals(DENY, matrix.resolve("mcp_docs_search").level());
+
+        live.set(Optional.empty());
+        assertEquals(AccessClass.EXECUTE, matrix.resolve("mcp_docs_search").accessClass());
+        assertEquals(Optional.empty(), matrix.resolve("mcp_docs_search").dynamicSource());
     }
 }

@@ -1,8 +1,11 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -20,9 +23,9 @@ import java.util.TreeSet;
  *   <li>{@code allow}</li>
  * </ol>
  *
- * <p>A tool the build did not classify is {@link AccessClass#EXECUTE} in the {@link ToolGroups#EXTERNAL}
- * group, so it is covered by the strictest operation default. The matrix is a pure function of its
- * inputs and reads nothing at runtime beyond the extension suggestions.
+ * <p>A tool the build did not classify stays in the {@link ToolGroups#EXTERNAL} group and consults
+ * any {@link DynamicToolAccessProvider} on each {@link #resolve(String)} call, defaulting to
+ * {@link AccessClass#EXECUTE} when no provider classifies it.
  */
 public final class PermissionMatrix {
 
@@ -47,7 +50,12 @@ public final class PermissionMatrix {
     }
 
     /** The decision for one tool together with how the tool was classified. */
-    public record ToolResolution(String tool, String group, AccessClass accessClass, Decision decision) {
+    public record ToolResolution(String tool, String group, AccessClass accessClass, Decision decision,
+            Optional<String> dynamicSource) {
+
+        public ToolResolution(String tool, String group, AccessClass accessClass, Decision decision) {
+            this(tool, group, accessClass, decision, Optional.empty());
+        }
 
         public PermissionLevel level() {
             return decision.level();
@@ -58,20 +66,51 @@ public final class PermissionMatrix {
     private final PermissionState runtime;
     private final Iterable<PermissionDefaults> extensions;
     private final ToolAccessRegistry registry;
+    private final Iterable<DynamicToolAccessProvider> dynamicProviders;
 
     public PermissionMatrix(PermissionState configured, PermissionState runtime,
             Iterable<PermissionDefaults> extensions, ToolAccessRegistry registry) {
+        this(configured, runtime, extensions, registry, List.of());
+    }
+
+    public PermissionMatrix(PermissionState configured, PermissionState runtime,
+            Iterable<PermissionDefaults> extensions, ToolAccessRegistry registry,
+            Iterable<DynamicToolAccessProvider> dynamicProviders) {
         this.configured = configured;
         this.runtime = runtime;
         this.extensions = extensions;
         this.registry = registry;
+        this.dynamicProviders = dynamicProviders == null ? List.of() : dynamicProviders;
     }
 
     public ToolResolution resolve(String tool) {
         String group = groupOf(tool);
-        AccessClass accessClass = registry.classOf(tool);
+        Optional<AccessClass> buildTime = registry.find(tool);
+        AccessClass accessClass;
+        String dynamicSource = null;
+        if (buildTime.isPresent()) {
+            accessClass = buildTime.get();
+        } else {
+            Optional<DynamicToolAccess> dynamic = findDynamic(tool);
+            if (dynamic.isPresent()) {
+                accessClass = dynamic.get().accessClass();
+                dynamicSource = dynamic.get().source();
+            } else {
+                accessClass = AccessClass.EXECUTE;
+            }
+        }
         Decision decision = toolException(tool).orElseGet(() -> cell(group, accessClass));
-        return new ToolResolution(tool, group, accessClass, decision);
+        return new ToolResolution(tool, group, accessClass, decision, Optional.ofNullable(dynamicSource));
+    }
+
+    private Optional<DynamicToolAccess> findDynamic(String tool) {
+        for (DynamicToolAccessProvider provider : dynamicProviders) {
+            Optional<DynamicToolAccess> classified = provider.classify(tool);
+            if (classified.isPresent()) {
+                return classified;
+            }
+        }
+        return Optional.empty();
     }
 
     /** The level of an operation within a group, ignoring per-tool exceptions. */

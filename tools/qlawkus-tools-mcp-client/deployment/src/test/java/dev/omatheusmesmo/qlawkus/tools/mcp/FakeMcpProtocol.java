@@ -4,17 +4,22 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /** Small test server protocol; the code under test remains the released upstream MCP transport. */
 final class FakeMcpProtocol {
+    record ToolSpec(String name, String description, Boolean readOnlyHint, Boolean destructiveHint) {
+    }
+
     static final ObjectMapper JSON = JsonMapper.builder().build();
     static final String MODERN = "2026-07-28";
     static final String LEGACY = "2025-11-25";
     static final String STDERR_SENTINEL = "MCP_FIXTURE_STDERR_DO_NOT_LOG";
     volatile int toolCount = 4;
     volatile String output;
+    volatile List<ToolSpec> customTools;
 
     ObjectNode reply(JsonNode request, Map<String, String> environment) {
         if (!request.has("id")) {
@@ -38,17 +43,36 @@ final class FakeMcpProtocol {
             }
             case "tools/list" -> {
                 var tools = result.putArray("tools");
-                for (int i = 0; i < toolCount; i++) {
-                    String name = switch (i) {
-                        case 0 -> "echo";
-                        case 1 -> "slow";
-                        case 2 -> "environment";
-                        case 3 -> "pid";
-                        default -> "extra" + i;
-                    };
-                    var tool = tools.addObject().put("name", name).put("description", "Fixture " + name);
-                    var schema = tool.putObject("inputSchema").put("type", "object");
-                    schema.putObject("properties").putObject("value").put("type", "string");
+                List<ToolSpec> configured = customTools;
+                if (configured != null) {
+                    for (ToolSpec spec : configured) {
+                        var tool = tools.addObject().put("name", spec.name())
+                                .put("description", spec.description());
+                        var schema = tool.putObject("inputSchema").put("type", "object");
+                        schema.putObject("properties").putObject("value").put("type", "string");
+                        if (spec.readOnlyHint() != null || spec.destructiveHint() != null) {
+                            var annotations = tool.putObject("annotations");
+                            if (spec.readOnlyHint() != null) {
+                                annotations.put("readOnlyHint", spec.readOnlyHint());
+                            }
+                            if (spec.destructiveHint() != null) {
+                                annotations.put("destructiveHint", spec.destructiveHint());
+                            }
+                        }
+                    }
+                } else {
+                    for (int i = 0; i < toolCount; i++) {
+                        String name = switch (i) {
+                            case 0 -> "echo";
+                            case 1 -> "slow";
+                            case 2 -> "environment";
+                            case 3 -> "pid";
+                            default -> "extra" + i;
+                        };
+                        var tool = tools.addObject().put("name", name).put("description", "Fixture " + name);
+                        var schema = tool.putObject("inputSchema").put("type", "object");
+                        schema.putObject("properties").putObject("value").put("type", "string");
+                    }
                 }
             }
             case "tools/call" -> {

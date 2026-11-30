@@ -5,11 +5,14 @@ import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.invocation.InvocationContext;
+import dev.langchain4j.mcp.client.McpToolMetadataKeys;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
@@ -28,8 +31,10 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -195,6 +200,67 @@ public class McpRegistry implements AutoCloseable {
     return status(entry);
   }
 
+  /**
+   * Returns the live access classification derived from MCP tool annotations for a currently
+   * discovered namespaced tool, without locking or opening connections.
+   */
+  public Optional<DynamicToolAccess> toolAccess(String toolName) {
+    if (closed || toolName == null || !toolName.startsWith("mcp_")) {
+      return Optional.empty();
+    }
+    for (Entry entry : entries.values()) {
+      if (!entry.active.get()) {
+        continue;
+      }
+      DynamicToolAccess access = entry.toolHints.get(toolName);
+      if (access != null) {
+        return Optional.of(access);
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static Map<String, DynamicToolAccess> classifyTools(String connectionId, List<ToolSpecification> tools) {
+    Map<String, DynamicToolAccess> hints = new HashMap<>();
+    for (ToolSpecification spec : tools) {
+      hints.put(McpClientFactory.namespace(connectionId, spec.name()), classifyTool(spec));
+    }
+    return Map.copyOf(hints);
+  }
+
+  static DynamicToolAccess classifyTool(ToolSpecification spec) {
+    Boolean readOnly = booleanHint(spec, McpToolMetadataKeys.READ_ONLY_HINT);
+    Boolean destructive = booleanHint(spec, McpToolMetadataKeys.DESTRUCTIVE_HINT);
+    if (Boolean.TRUE.equals(destructive)) {
+      String source = Boolean.TRUE.equals(readOnly)
+          ? "MCP hint destructiveHint=true (overrides readOnlyHint=true)"
+          : "MCP hint destructiveHint=true";
+      return new DynamicToolAccess(AccessClass.DELETE, source);
+    }
+    if (Boolean.TRUE.equals(readOnly)) {
+      return new DynamicToolAccess(AccessClass.READ, "MCP hint readOnlyHint=true");
+    }
+    if (readOnly == null && destructive == null) {
+      return new DynamicToolAccess(AccessClass.EXECUTE, "MCP hint absent");
+    }
+    if (Boolean.FALSE.equals(readOnly) && Boolean.FALSE.equals(destructive)) {
+      return new DynamicToolAccess(AccessClass.EXECUTE, "MCP hint readOnlyHint=false, destructiveHint=false");
+    }
+    String source = Boolean.FALSE.equals(readOnly)
+        ? "MCP hint readOnlyHint=false"
+        : "MCP hint destructiveHint=false";
+    return new DynamicToolAccess(AccessClass.EXECUTE, source);
+  }
+
+  private static Boolean booleanHint(ToolSpecification spec, String key) {
+    Map<String, Object> metadata = spec.metadata();
+    if (metadata == null) {
+      return null;
+    }
+    Object value = metadata.get(key);
+    return value instanceof Boolean flag ? flag : null;
+  }
+
   ToolProviderResult tools() {
     List<Entry> current;
     synchronized (this) {
@@ -339,6 +405,7 @@ public class McpRegistry implements AutoCloseable {
     private final AtomicBoolean active = new AtomicBoolean(true);
     private final Semaphore call = new Semaphore(1);
     private volatile McpClientFactory.Handle ready;
+    private volatile Map<String, DynamicToolAccess> toolHints = Map.of();
     private volatile long retryAfter;
     private CompletableFuture<McpClientFactory.Handle> pending;
 
@@ -351,12 +418,14 @@ public class McpRegistry implements AutoCloseable {
       pending = CompletableFuture.supplyAsync(() -> {
         try {
           McpClientFactory.Handle handle = factory.connect(connection);
+          Map<String, DynamicToolAccess> discovered = classifyTools(connection.id(), handle.tools());
           synchronized (this) {
             if (!active.get()) {
               handle.close();
               throw new McpRegistryException("MCP connection was replaced");
             }
             ready = handle;
+            toolHints = discovered;
           }
           return handle;
         } catch (RuntimeException failure) {
@@ -373,6 +442,7 @@ public class McpRegistry implements AutoCloseable {
     private synchronized void recycle(McpClientFactory.Handle failed) {
       if (ready != failed) return;
       ready = null;
+      toolHints = Map.of();
       pending = null;
       retryAfter = System.nanoTime() + config.retryBackoff().toNanos();
       failed.close();
@@ -380,6 +450,7 @@ public class McpRegistry implements AutoCloseable {
 
     private synchronized void close() {
       active.set(false);
+      toolHints = Map.of();
       if (ready != null) {
         ready.close();
         ready = null;
