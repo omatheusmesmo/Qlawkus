@@ -29,13 +29,17 @@ public class CrewTools {
     }
 
     @ToolAccess(AccessClass.EXECUTE)
-    @Tool("Start a crew: background workers that each carry out one task while this conversation goes on. "
-            + "Use it for work that takes long or splits into independent parts. It returns at once with the "
-            + "crew id; the owner is notified when every worker has finished, so do not wait or poll. A worker "
-            + "sees only its own brief. Each worker gets read access unless its task asks for more with access "
-            + "(read, write or execute), and a tools list narrows it further; a worker can never be given more "
-            + "than the owner allows, and sending or deleting always waits for the owner. Only one crew runs at "
-            + "a time.")
+    @Tool("Start a crew: background workers, one task each, that run while this conversation goes on. "
+            + "Use it when the owner asks for work in the background, in parallel or while you talk, or when the "
+            + "work takes minutes and splits into parts that do not need each other's results. "
+            + "Do not use it for a question you can answer in this turn, for a single short tool call, or when one "
+            + "step needs another step's result: do those steps yourself, in order. Each worker costs a full model "
+            + "turn. For a quick read-only second opinion on text you already have, use runSpecialists. "
+            + "To run work later or on a schedule, use scheduleTask. "
+            + "It returns at once with the crew id and notifies the owner when every worker has finished, so do not "
+            + "wait or poll. A worker sees only its own brief and gets read access unless its task asks for more "
+            + "(write or execute), narrowed by an optional tools list; no worker gets more than the owner allows, "
+            + "and sending or deleting always waits for the owner. Only one crew runs at a time.")
     public String startCrew(@P("Short title shown to the owner.") String title,
             @P("The tasks, one worker each.") List<CrewTask> tasks) {
         if (insideWorker()) {
