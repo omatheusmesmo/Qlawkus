@@ -1,5 +1,6 @@
 addAchievement	CREATE	INFERRED
 analyzeCodeQuality	READ	INFERRED
+appendRows	CREATE	DECLARED
 applyPatch	DELETE	DECLARED
 authorizeMcpConnection	CREATE	DECLARED
 cancelCrew	UPDATE	DECLARED

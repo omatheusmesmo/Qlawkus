@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.tools.google.sheets;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
+import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.AppendValuesResponse;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesResponse;
@@ -13,6 +14,7 @@ import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -49,6 +51,15 @@ public interface GoogleSheetsRestClient {
             @PathParam("spreadsheetId") String spreadsheetId,
             @PathParam("range") String range,
             @QueryParam("valueInputOption") String valueInputOption,
+            UpdateValuesRequest request);
+
+    @POST
+    @Path("/{spreadsheetId}/values/{range}:append")
+    AppendValuesResponse appendValues(
+            @PathParam("spreadsheetId") String spreadsheetId,
+            @PathParam("range") String range,
+            @QueryParam("valueInputOption") String valueInputOption,
+            @QueryParam("insertDataOption") String insertDataOption,
             UpdateValuesRequest request);
 
     @ClientExceptionMapper

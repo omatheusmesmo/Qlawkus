@@ -9,6 +9,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,5 +79,28 @@ class SheetsWireMockTest {
         String result = sheetsTool.updateCell("sheet-1", "Sheet1!B2", "42");
 
         assertTrue(result.contains("updated"), "Should confirm update. Got: " + result);
+    }
+
+    @Test
+    void appendRows_postsTheRowsToTheEndOfTheTableAndReportsTheUpdatedRange() {
+        wiremock.register(WireMock.post(urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Expenses!A:D:append"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"updates\":{\"updatedRange\":\"Expenses!A12:D13\",\"updatedRows\":2}}")));
+
+        String result = sheetsTool.appendRows("sheet-1", "Expenses!A:D",
+                "2026-11-30,Lunch,45.90,food\n2026-11-30,Taxi,22,transport");
+
+        assertTrue(result.contains("Expenses!A12:D13"), "Should report the updated range. Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Expenses!A:D:append"))
+                .withQueryParam("valueInputOption", equalTo("USER_ENTERED"))
+                .withQueryParam("insertDataOption", equalTo("INSERT_ROWS"))
+                .withRequestBody(equalToJson("""
+                        {"values":[
+                          ["2026-11-30","Lunch","45.90","food"],
+                          ["2026-11-30","Taxi","22","transport"]
+                        ]}
+                        """)));
     }
 }

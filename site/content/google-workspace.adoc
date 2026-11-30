@@ -174,7 +174,7 @@ Because both notify the guests, they wait for the owner's approval by default (s
 
 There is no permanent delete, on purpose: it has no undo. `trashFile` only sets the trash flag, so the file stays recoverable from `untrashFile` or the Drive trash until Drive empties it. Because the agent should not decide alone to move a file, `trashFile` is gated by the xref:approvals.adoc[owner approvals] unless you set `qlawkus.google.drive.trash-needs-approval=false`; `untrashFile` never waits.
 
-=== Sheets (3 tools)
+=== Sheets (4 tools)
 
 [cols="1,3",options="header"]
 |===
@@ -182,6 +182,7 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 
 |`readSheet` |Read data from a range (spreadsheet ID + A1 notation).
 |`writeSheet` |Write data to a range (rows as comma-separated, newline-delimited).
+|`appendRows` |Append rows to the end of a table (table range such as `Expenses!A:D`; rows as comma-separated, newline-delimited).
 |`updateCell` |Update a single cell.
 |===
 
