@@ -112,6 +112,7 @@ public class ApprovalService implements ApprovalGate {
     @Override
     public String requestApproval(String toolName, String rawArguments, String memoryId,
             AgentDeliveryContext.Snapshot origin) {
+        Optional<UnattendedHolds.Hold> hold = UnattendedHolds.take();
         if (toolName != null && toolName.startsWith(OwnerAction.PREFIX)) {
             return refused("that name is reserved for the owner's own actions");
         }
@@ -129,6 +130,8 @@ public class ApprovalService implements ApprovalGate {
         String binding = ApprovalBinding.hash(toolName, canonical);
         Optional<ApprovalRequest> repeated = pendingHeartbeatRequest(binding, memoryId, now);
         if (repeated.isPresent()) {
+            meters.approvalRequest(AgentMeters.APPROVAL_REUSED);
+            logHeld(hold, toolName, repeated.get().id(), true);
             return modelNotice(repeated.get());
         }
         if (pendingCount() >= config.maxPending()) {
@@ -140,8 +143,15 @@ public class ApprovalService implements ApprovalGate {
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
+        logHeld(hold, toolName, request.id(), false);
         notifier.notifyOrigin(request, ownerNotice(request));
         return modelNotice(request);
+    }
+
+    private static void logHeld(Optional<UnattendedHolds.Hold> hold, String toolName, String requestId,
+            boolean reused) {
+        hold.ifPresent(held -> Log.infof("Unattended call held source=%s reason=%s tool=%s request=%s reused=%s",
+                held.source(), held.reason(), toolName, requestId, reused));
     }
 
     private Optional<ApprovalRequest> pendingHeartbeatRequest(String binding, String memoryId, Instant now) {

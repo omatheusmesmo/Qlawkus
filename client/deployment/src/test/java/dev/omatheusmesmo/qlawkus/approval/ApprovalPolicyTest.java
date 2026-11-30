@@ -1,18 +1,32 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 class ApprovalPolicyTest {
 
     private static final ToolPermissions ALLOW_ALL = tool -> PermissionLevel.ALLOW;
+
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final AgentMeters meters = new AgentMeters(registry);
+
+    @AfterEach
+    void clearHolds() {
+        UnattendedHolds.clear();
+    }
 
     @Test
     void withNothingConfiguredNoToolWaitsForTheOwner() {
@@ -79,6 +93,61 @@ class ApprovalPolicyTest {
         assertTrue(policy.reasonFor("sendEmail").orElseThrow().contains("qlawkus.approval.tools"));
         assertTrue(policy.reasonFor("installSkill").orElseThrow().contains("extension"));
         assertTrue(policy.reasonFor("readFile").isEmpty());
+    }
+
+    @Test
+    void aFloorHoldIsCountedEvenWhenTheMatrixAlreadyAsksForTheSameCall() {
+        ToolPermissions matrix = tool -> PermissionLevel.ASK;
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.empty()), List.of(floorFor("deleteFile")), matrix);
+
+        assertTrue(policy.requires("deleteFile"));
+        assertEquals(1.0, holds("heartbeat", "floor"));
+        assertEquals(Optional.of(new UnattendedHolds.Hold("heartbeat", "floor")), UnattendedHolds.take());
+    }
+
+    @Test
+    void aCallNoRequirementHoldsIsNotCountedEvenWhenTheMatrixAsks() {
+        ToolPermissions matrix = tool -> PermissionLevel.ASK;
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.empty()), List.of(floorFor("deleteFile")), matrix);
+
+        assertTrue(policy.requires("listEvents"));
+        assertEquals(0.0, holds("heartbeat", "floor"));
+        assertEquals(Optional.empty(), UnattendedHolds.take());
+    }
+
+    @Test
+    void aHeldCallDoesNotLeaveItsHoldBehindForTheNextDecision() {
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.empty()), List.of(floorFor("deleteFile")),
+                ALLOW_ALL);
+
+        assertTrue(policy.requires("deleteFile"));
+        assertFalse(policy.requires("listEvents"));
+        assertEquals(Optional.empty(), UnattendedHolds.take());
+    }
+
+    @Test
+    void aToolNamedInTheConfigurationIsStillCheckedByTheRequirementsSoItsHoldIsCounted() {
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.of(List.of("deleteFile"))),
+                List.of(floorFor("deleteFile")), ALLOW_ALL);
+
+        assertEquals(Optional.of("listed in qlawkus.approval.tools"), policy.reasonFor("deleteFile"));
+        assertEquals(1.0, holds("heartbeat", "floor"));
+    }
+
+    private ApprovalRequirement floorFor(String tool) {
+        return name -> {
+            if (!tool.equals(name)) {
+                return false;
+            }
+            UnattendedHolds.record(meters, ConversationId.HEARTBEAT, AgentMeters.UNATTENDED_REASON_FLOOR);
+            return true;
+        };
+    }
+
+    private double holds(String source, String reason) {
+        Counter counter = registry.find(AgentMeters.APPROVAL_UNATTENDED)
+                .tags("source", source, "reason", reason).counter();
+        return counter == null ? 0.0 : counter.count();
     }
 
     private static ApprovalConfig config(Optional<List<String>> tools) {

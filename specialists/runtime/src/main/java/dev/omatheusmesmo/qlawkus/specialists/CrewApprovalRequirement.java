@@ -4,6 +4,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
+import dev.omatheusmesmo.qlawkus.approval.UnattendedHolds;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -19,16 +21,22 @@ public class CrewApprovalRequirement implements ApprovalRequirement {
 
     private final UnattendedFloor floor;
     private final AgentDeliveryContext delivery;
+    private final AgentMeters meters;
 
     @Inject
-    public CrewApprovalRequirement(UnattendedFloor floor, AgentDeliveryContext delivery) {
+    public CrewApprovalRequirement(UnattendedFloor floor, AgentDeliveryContext delivery, AgentMeters meters) {
         this.floor = floor;
         this.delivery = delivery;
+        this.meters = meters;
     }
 
     @Override
     public boolean requires(String toolName) {
-        return ConversationId.isCrew(delivery.memoryId()) && !REFUSED_BY_THE_TOOL.equals(toolName)
-                && floor.mustWait(toolName);
+        String memoryId = delivery.memoryId();
+        if (!ConversationId.isCrew(memoryId) || REFUSED_BY_THE_TOOL.equals(toolName) || !floor.mustWait(toolName)) {
+            return false;
+        }
+        UnattendedHolds.record(meters, memoryId, AgentMeters.UNATTENDED_REASON_FLOOR);
+        return true;
     }
 }

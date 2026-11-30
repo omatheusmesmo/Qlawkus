@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -117,7 +118,7 @@ class CrewToolsTest {
                         entry("deleteFile", AccessClass.DELETE),
                         entry("startCrew", AccessClass.EXECUTE),
                         entry("cancelCrew", AccessClass.UPDATE)))),
-                delivery);
+                delivery, AgentMeters.disabled());
 
         assertFalse(requirement.requires("deleteFile"));
         delivery.set("telegram:42", "telegram", "42");

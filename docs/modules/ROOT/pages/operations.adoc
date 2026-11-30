@@ -384,6 +384,14 @@ Crew finished crew=3f9c2a1b7d4e5f60 outcome=partial duration=184000ms done=2 fai
 
 `outcome` is `done`, `partial`, `failed`, `cancelled` or `abandoned`, as described in the next section. Every line a worker writes during its turn carries `crew` as an MDC field, so the JSON console filters one crew with `mdc.crew`.
 
+An unattended call is one the heartbeat or a crew worker makes, when nobody is watching. When the unattended floor, or the heartbeat's `read-only` mode, holds such a call for the owner, the agent writes one line with the request it joined and whether that request was reused from an earlier beat:
+
+----
+Unattended call held source=heartbeat reason=floor tool=sendEmail request=3f9c2a1b7d4e5f60a1b2c3d4e5f60718 reused=true
+----
+
+`source` is `heartbeat`, `crew` or `other`. `reason` is `floor` for a delete or a send, `read_only` for a call that `read-only` mode does not allow, and `unclassified` for a tool the build did not classify. The tool name is logged and the arguments never are. A call refused outright, rather than made into a request (a contributed tool, which cannot wait for an approval, or too many requests already waiting), is counted but has no line, since it has no request.
+
 Each messaging channel adds lines for what it received and what it sent. An accepted message logs once with its kind and a length (characters for text, bytes for voice); a sender outside the allowlist logs one warning with the provider and user id. A reply logs once, after the platform accepted every part, with the number of parts and the send time; a failed delivery logs one warning with the exception class and, when the platform answered, the HTTP status and its error code and message. Voice logs the transcription and the synthesis:
 
 ----
@@ -472,12 +480,19 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |Provider acknowledgement for a scheduled message or a failure notice, with values `sent`, `partial`, `failed`, `no_provider`, `notice_sent` and `notice_failed`.
 |`outcome`
 
+|`qlawkus.heartbeat.runs`
+|How each heartbeat run ended, by its outcome in lower case: `observed`, `notified`, `no_signal`, `no_op`, `duplicate`, `overlap_skipped`, `budget_exhausted`, `timeout`, `turn_failed` and the other failure outcomes. The failure outcomes lengthen the delay before the next beat. `qlawkus.job.duration` with `job="heartbeat"` times the runs that took time. See xref:scheduler.adoc#_heartbeat[Heartbeat].
+|`outcome`
+
 |`qlawkus.approval.requests` +
 `qlawkus.approval.decisions` +
 `qlawkus.approval.executions` +
 `qlawkus.approval.needs.review`
-|How many gated tool calls are waiting for the owner, how the owner's decisions land (a rising `refused` is a replayed or mismatched callback), whether approved calls complete, and how many a restart sent to review. Opt-in: nothing is counted until a tool is named in `qlawkus.approval.tools`. See xref:approvals.adoc[Owner Approvals].
-|`outcome` (`needs.review` is untagged)
+|How many gated tool calls are waiting for the owner, how the owner's decisions land (a rising `refused` is a replayed or mismatched callback), whether approved calls complete, and how many a restart sent to review. `reused` counts a heartbeat that asked again for a call that is still pending: the request it joined is handed back and the owner is not asked again. Opt-in: nothing is counted until a tool is named in `qlawkus.approval.tools`. See xref:approvals.adoc[Owner Approvals].
+|`outcome` (`created`, `refused`, `reused`; `needs.review` is untagged)
+|`qlawkus.approval.unattended`
+|Unattended calls held for the owner, and why: the heartbeat's floor, its `read-only` mode, or a tool the build did not classify. A crew worker held by the floor is counted under `source` `crew`. It is counted where the requirement decides, once per call and before a repeated heartbeat ask is reused, so a heartbeat that asks for the same send every beat counts on every beat. Read it with `reused` to tell a checklist that repeats one action from one that keeps asking for something new. See xref:approvals.adoc#_the_heartbeat[The heartbeat].
+|`source` (`heartbeat`, `crew`, `other`), `reason` (`floor`, `read_only`, `unclassified`)
 
 |`qlawkus.crew.runs` +
 `qlawkus.crew.duration` +

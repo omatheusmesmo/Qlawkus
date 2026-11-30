@@ -10,6 +10,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,6 +42,8 @@ class ApprovalServiceTest {
     private RecordingTools tools;
     private RecordingNotifier notifier;
     private ApprovalService service;
+    private SimpleMeterRegistry registry;
+    private AgentMeters meters;
     private final List<OwnerAction> ownerActions = new ArrayList<>();
     private final Map<String, PermissionLevel> permissionLevel = new HashMap<>();
 
@@ -49,13 +53,15 @@ class ApprovalServiceTest {
         store = new FileApprovalStore(root, 100);
         tools = new RecordingTools();
         notifier = new RecordingNotifier();
+        registry = new SimpleMeterRegistry();
+        meters = new AgentMeters(registry);
         service = newService(store, new TestConfig(Duration.ofHours(24), 5, 200));
     }
 
     private ApprovalService newService(FileApprovalStore backing, ApprovalConfig config) {
         ApprovalService created = new ApprovalService(backing, config, tools, notifier,
                 text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),
-                AgentMeters.disabled(), clock, ownerActions, tool -> permissionLevel.getOrDefault(tool,
+                meters, clock, ownerActions, tool -> permissionLevel.getOrDefault(tool,
                         PermissionLevel.ALLOW));
         created.recover();
         return created;
@@ -104,12 +110,38 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void aRepeatedHeartbeatCallIsCountedAsReusedAndNeverAsASecondRequest() {
+        AgentDeliveryContext.Snapshot beat = new AgentDeliveryContext.Snapshot(ConversationId.HEARTBEAT, "telegram", "42");
+
+        service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+        service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+        service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+
+        assertEquals(1.0, requests(AgentMeters.APPROVAL_CREATED));
+        assertEquals(2.0, requests(AgentMeters.APPROVAL_REUSED));
+    }
+
+    @Test
+    void anIdenticalCallFromTheOwnersChatIsCreatedAgainAndNeverReused() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertEquals(2.0, requests(AgentMeters.APPROVAL_CREATED));
+        assertEquals(0.0, requests(AgentMeters.APPROVAL_REUSED));
+    }
+
+    @Test
     void outsideTheHeartbeatTheSameCallStillCreatesARequestEachTime() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
 
         assertEquals(2, store.list().size());
         assertEquals(2, notifier.origin.size());
+    }
+
+    private double requests(String outcome) {
+        Counter counter = registry.find(AgentMeters.APPROVAL_REQUESTS).tag("outcome", outcome).counter();
+        return counter == null ? 0.0 : counter.count();
     }
 
     @Test

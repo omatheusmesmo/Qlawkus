@@ -169,7 +169,7 @@ A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) i
 
 === The heartbeat
 
-The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, because the next beat reuses a request that is still pending for the same tool and arguments. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
+The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, because the next beat reuses a request that is still pending for the same tool and arguments. Each reuse is counted as the `reused` outcome of `qlawkus.approval.requests`, and each held call as `qlawkus.approval.unattended`; see xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself]. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
 
 === What it does not cover
 

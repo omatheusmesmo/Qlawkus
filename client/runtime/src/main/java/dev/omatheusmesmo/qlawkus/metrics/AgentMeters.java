@@ -93,12 +93,16 @@ public class AgentMeters {
     public static final String APPROVAL_DECISIONS = "qlawkus.approval.decisions";
     public static final String APPROVAL_EXECUTIONS = "qlawkus.approval.executions";
     public static final String APPROVAL_NEEDS_REVIEW = "qlawkus.approval.needs.review";
+    public static final String APPROVAL_UNATTENDED = "qlawkus.approval.unattended";
 
     /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a gated call became a pending request. */
     public static final String APPROVAL_CREATED = "created";
 
     /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a gated call was refused before any request existed. */
     public static final String APPROVAL_REFUSED = "refused";
+
+    /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a heartbeat asked again for a call that is still pending. */
+    public static final String APPROVAL_REUSED = "reused";
 
     /** The {@code outcome} tag of {@link #APPROVAL_DECISIONS} for an owner approval. */
     public static final String DECISION_APPROVED = "approved";
@@ -117,6 +121,24 @@ public class AgentMeters {
 
     /** The {@code outcome} tag of {@link #APPROVAL_EXECUTIONS} when the approved call failed. */
     public static final String EXECUTION_FAILED = "failed";
+
+    /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for a call the heartbeat made. */
+    public static final String UNATTENDED_SOURCE_HEARTBEAT = "heartbeat";
+
+    /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for a call a crew worker made. */
+    public static final String UNATTENDED_SOURCE_CREW = "crew";
+
+    /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for an unattended conversation of any other kind. */
+    public static final String UNATTENDED_SOURCE_OTHER = "other";
+
+    /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a delete or a send held by the unattended floor. */
+    public static final String UNATTENDED_REASON_FLOOR = "floor";
+
+    /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a non-read held because the heartbeat is in read-only mode. */
+    public static final String UNATTENDED_REASON_READ_ONLY = "read_only";
+
+    /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a tool the build did not classify, held in read-only mode. */
+    public static final String UNATTENDED_REASON_UNCLASSIFIED = "unclassified";
 
     public static final String CREW_RUNS = "qlawkus.crew.runs";
     public static final String CREW_DURATION = "qlawkus.crew.duration";
@@ -179,6 +201,8 @@ public class AgentMeters {
     public static final String TASK_OUTCOME_HELD = "held";
 
     private static final String TAG_OUTCOME = "outcome";
+    private static final String TAG_SOURCE = "source";
+    private static final String TAG_REASON = "reason";
     private static final String TAG_QUESTION = "question";
     private static final String TAG_JOB = "job";
     private static final String TAG_SURFACE = "surface";
@@ -445,6 +469,17 @@ public class AgentMeters {
     public void approvalExecution(String outcome) {
         if (registry != null) {
             registry.counter(APPROVAL_EXECUTIONS, Tags.of(TAG_OUTCOME, outcome)).increment();
+        }
+    }
+
+    /**
+     * Counts one unattended call that a requirement held for the owner, by who made it and why. Recorded once per
+     * call where the requirement decides, so a repeated heartbeat ask is counted again: the dedupe only reuses the
+     * request, it does not undo the hold.
+     */
+    public void unattendedHold(String source, String reason) {
+        if (registry != null) {
+            registry.counter(APPROVAL_UNATTENDED, Tags.of(TAG_SOURCE, source, TAG_REASON, reason)).increment();
         }
     }
 

@@ -128,6 +128,7 @@ class DashboardMetricsTest {
         meters.approvalDecision(AgentMeters.DECISION_APPROVED);
         meters.approvalExecution(AgentMeters.EXECUTION_EXECUTED);
         meters.approvalNeedsReview();
+        meters.unattendedHold(AgentMeters.UNATTENDED_SOURCE_HEARTBEAT, AgentMeters.UNATTENDED_REASON_FLOOR);
         meters.crewFinished(AgentMeters.CREW_DONE, took);
         meters.crewWorkerFinished(AgentMeters.WORKER_DONE, took);
         meters.crewActive(this, ignored -> 0);
