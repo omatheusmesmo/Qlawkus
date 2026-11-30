@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
@@ -240,5 +242,71 @@ class MessagingOrchestratorTest {
         verify(ownerChats).remember("discord", "channel-1");
         verify(notificationService).send("discord", "channel-1", "Tool progress for this chat: verbose",
                 ConversationId.SHARED);
+    }
+
+    @Test
+    void aVoiceIntentWithoutAToolLanguageSpeaksAPortugueseReplyInPortuguese() {
+        enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("Claro, aqui está a resposta.");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "me manda um audio"))
+                .await().indefinitely();
+
+        verify(orchestrator.ttsRouter).synthesize(anyString(), eq("pt"));
+        verify(orchestrator.ttsRouter, never()).synthesize(anyString(), eq("en"));
+    }
+
+    @Test
+    void aLanguageSetThroughTheVoiceToolWinsOverTheDetectedReplyLanguage() {
+        VoiceResponsePreference voice = enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenAnswer(invocation -> {
+            voice.request("es");
+            return "Claro, aqui está a resposta.";
+        });
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "me responde por voz"))
+                .await().indefinitely();
+
+        verify(orchestrator.ttsRouter).synthesize(anyString(), eq("es"));
+    }
+
+    @Test
+    void anUndetectableReplyFallsBackToTheConversationLanguage() {
+        enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
+        ReplyLanguageResolver languages = new ReplyLanguageResolver(
+                (message, hint, stable, choices, fallback) -> "hola".equals(message) ? "es" : null);
+        languages.resolve(ConversationId.SHARED, "hola", AgentReplyStyle.DEFAULT);
+        orchestrator.replyLanguages = languages;
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "send audio"))
+                .await().indefinitely();
+
+        verify(orchestrator.ttsRouter).synthesize(anyString(), eq("es"));
+    }
+
+    @Test
+    void anUndetectableReplyWithNoConversationLanguageUsesTheDefaultTtsLanguage() {
+        enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "send audio"))
+                .await().indefinitely();
+
+        verify(orchestrator.ttsRouter).synthesize(anyString(), eq("en"));
+    }
+
+    private VoiceResponsePreference enableVoiceReplies() {
+        VoiceResponsePreference voice = new VoiceResponsePreference();
+        orchestrator.voicePreference = voice;
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(orchestrator.ttsRouter.enabled()).thenReturn(true);
+        when(orchestrator.ttsRouter.synthesize(any(), any())).thenReturn(new byte[]{1, 2, 3});
+        when(notificationService.sendVoice(any(), any(), any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().voidItem());
+        return voice;
     }
 }

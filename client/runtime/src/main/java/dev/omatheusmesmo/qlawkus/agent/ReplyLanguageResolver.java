@@ -52,6 +52,22 @@ public class ReplyLanguageResolver {
         synchronized (stable) { stable.remove(conversation); }
     }
 
+    /** The language of a finished reply, classified without changing the conversation's settled language. */
+    public String detectReplyLanguage(String conversation, String replyText) {
+        if (replyText == null || replyText.isBlank()) return null;
+        String previous = settledLanguage(conversation);
+        try {
+            return normalize(decision.decide(replyText, null, previous, List.of(), null));
+        } catch (RuntimeException failure) {
+            Log.debug("Reply language detection unavailable for the reply");
+            return null;
+        }
+    }
+
+    public String settledLanguage(String conversation) {
+        synchronized (stable) { return stable.get(conversation); }
+    }
+
     private void remember(String conversation, String language) {
         if (conversation == null) return;
         synchronized (stable) {
