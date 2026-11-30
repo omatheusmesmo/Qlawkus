@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.AppendValuesResponse;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesResponse;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -62,7 +63,7 @@ public class SheetsTool {
 
             return output.toString().trim();
         } catch (Exception e) {
-            Log.errorf(e, "Failed to read sheet %s range %s", spreadsheetId, range);
+            Log.errorf(e, "Failed to read sheet %s range %s: %s", spreadsheetId, range, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("read Google Sheet", e);
         }
     }
@@ -83,7 +84,7 @@ public class SheetsTool {
             return String.format("Updated %d cells across %d rows, %d columns.",
                     response.updatedCells(), response.updatedRows(), response.updatedColumns());
         } catch (Exception e) {
-            Log.errorf(e, "Failed to write sheet %s range %s", spreadsheetId, range);
+            Log.errorf(e, "Failed to write sheet %s range %s: %s", spreadsheetId, range, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("write Google Sheet", e);
         }
     }
@@ -124,7 +125,7 @@ public class SheetsTool {
 
             return String.format("Cell %s updated. %d cell changed.", cell, response.updatedCells());
         } catch (Exception e) {
-            Log.errorf(e, "Failed to update cell %s in sheet %s", cell, spreadsheetId);
+            Log.errorf(e, "Failed to update cell %s in sheet %s: %s", cell, spreadsheetId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("update Google Sheet cell", e);
         }
     }

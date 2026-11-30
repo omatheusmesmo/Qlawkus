@@ -54,6 +54,13 @@ The operator-facing field reference is the "How to read an agent turn" section o
 
 **Startup report.** Extensions report their state through the `DiagnosticsContributor` SPI in `ops/`, and `StartupReport` collects every contributor for the boot block and `GET /api/admin/diagnostics`; a line carries states and key names only, never a configured value, and a throwing contributor becomes an `unknown` line rather than a failed boot.
 
+**Log lines.** Every WARN and ERROR says, by itself, what failed, the cause and the action: `<what failed>: <cause> (<ExceptionType>[, HTTP <status>][, <safe provider code>]). <action>.`
+The cause is the exception type plus one safe detail: the HTTP status or an OAuth or provider error code. Config key names belong in the action, never in the cause.
+Never a token, a secret, a response body, a URL with credentials or user content, and the exception stays attached for the stack trace.
+`logging.Problems` builds that text: `describe` reads only the `error`, `error.status` and `error.code` fields of a `WebApplicationException` body and keeps a code only when it matches `[A-Za-z0-9_.-]{1,64}`, `explain` adds the `action` for a known code.
+`describe` reads the entity through `bufferEntity()`, so the body stays readable for the diagnostic the tool returns after its log line (`GoogleApiDiagnostics`); a reader that consumes the entity unbuffered would blank that diagnostic.
+The Google tools and token renewal follow the rule. The messaging, MCP client and model fallback lines still need the sweep (#713).
+
 **Metrics stay off the public port.** `app/` enables the management interface and keeps health on the main one (`quarkus.smallrye-health.management.enabled=false`), so `/q/metrics` is served only on 9000, unauthenticated, and the public port answers 404.
 The same port serves plain HTML at `/q/dashboard` (tool catalog and a small metrics slice via `ops.OpsDashboard`).
 Not basic auth on the scrape: every authenticated identity is the admin, so a scrape credential would be the admin password in plaintext.

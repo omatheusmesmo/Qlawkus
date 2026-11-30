@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.ConferenceData;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -102,7 +103,7 @@ public class CalendarTool {
                     .map(this::formatEvent)
                     .collect(Collectors.joining("\n---\n"));
         } catch (Exception e) {
-            Log.errorf(e, "Failed to list Google Calendar events");
+            Log.errorf(e, "Failed to list Google Calendar events: %s", Problems.describe(e));
             return diagnoseFailure("list calendar events", e);
         }
     }
@@ -178,7 +179,7 @@ public class CalendarTool {
             String reply = "Event created: " + formatEvent(created);
             return recurrenceRules == null ? reply : reply + " | Repeats: " + String.join("; ", recurrenceRules);
         } catch (Exception e) {
-            Log.errorf(e, "Failed to create Google Calendar event");
+            Log.errorf(e, "Failed to create Google Calendar event: %s", Problems.describe(e));
             return diagnoseFailure("create calendar event", e);
         }
     }
@@ -254,7 +255,7 @@ public class CalendarTool {
                     calendarClient.patchEvent(config.calendarId(), eventId, NOTIFY_GUESTS, patch));
             return "Event updated (changed: " + String.join(", ", changed) + "): " + formatEvent(updated);
         } catch (Exception e) {
-            Log.errorf(e, "Failed to update Google Calendar event %s", eventId);
+            Log.errorf(e, "Failed to update Google Calendar event %s: %s", eventId, Problems.describe(e));
             return failureOrMissing(eventId, "update calendar event", e);
         }
     }
@@ -280,7 +281,7 @@ public class CalendarTool {
             });
             return "Event deleted and guests notified: " + formatEvent(existing);
         } catch (Exception e) {
-            Log.errorf(e, "Failed to delete Google Calendar event %s", eventId);
+            Log.errorf(e, "Failed to delete Google Calendar event %s: %s", eventId, Problems.describe(e));
             return failureOrMissing(eventId, "delete calendar event", e);
         }
     }
@@ -314,7 +315,7 @@ public class CalendarTool {
             }
             return sb.toString().trim();
         } catch (Exception e) {
-            Log.errorf(e, "Failed to check calendar availability");
+            Log.errorf(e, "Failed to check calendar availability: %s", Problems.describe(e));
             return diagnoseFailure("check calendar availability", e);
         }
     }
@@ -373,7 +374,7 @@ public class CalendarTool {
 
         return "Focus time slots on " + parsedDate + ":\n" + String.join("\n", focusSlots);
         } catch (Exception e) {
-            Log.errorf(e, "Failed to suggest focus time");
+            Log.errorf(e, "Failed to suggest focus time: %s", Problems.describe(e));
             return diagnoseFailure("suggest focus time", e);
         }
     }
