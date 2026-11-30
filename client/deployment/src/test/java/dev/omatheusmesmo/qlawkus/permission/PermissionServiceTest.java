@@ -19,6 +19,8 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import java.nio.file.Files;
@@ -29,6 +31,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -412,6 +415,43 @@ class PermissionServiceTest {
         gate.refuse = true;
         assertEquals(REJECTED, service.proposeCell("calendar", "delete", "ask", model, ORIGIN).status());
         assertEquals(ALLOW, levelOf("deleteEvent"));
+    }
+
+    @Test
+    void explainReportsDynamicClassificationSourceAndUpdatesWhenDisconnected() {
+        AtomicReference<Optional<DynamicToolAccess>> live = new AtomicReference<>(
+                Optional.of(new DynamicToolAccess(AccessClass.READ, "MCP hint readOnlyHint=true")));
+        PermissionStateFile file = new PermissionStateFile(root.resolve("dynamic-permissions"));
+        PermissionPolicy dynamicPolicy = new PermissionPolicy(
+                PermissionState.empty().withDefault(AccessClass.DELETE, DENY),
+                List.of(), REGISTRY, List.<DynamicToolAccessProvider>of(tool ->
+                        "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()),
+                file);
+        PermissionService dynamicService = new PermissionService(dynamicPolicy, file,
+                new PermissionAuditLog(root.resolve("dynamic-permissions"), 5), gate,
+                tool -> Optional.empty(), Clock.systemUTC());
+
+        PermissionService.Explanation readExplain = dynamicService.explain("mcp_docs_search");
+        assertEquals(AccessClass.READ, readExplain.accessClass());
+        assertEquals("external", readExplain.group());
+        assertEquals(ALLOW, readExplain.level());
+        assertTrue(readExplain.reasons().stream().anyMatch(r -> r.contains("MCP hint readOnlyHint=true")),
+                readExplain.reasons().toString());
+        assertTrue(readExplain.reasons().stream().noneMatch(r -> r.contains("No build-time class is known")),
+                readExplain.reasons().toString());
+
+        live.set(Optional.of(new DynamicToolAccess(AccessClass.DELETE, "MCP hint destructiveHint=true")));
+        PermissionService.Explanation deleteExplain = dynamicService.explain("mcp_docs_search");
+        assertEquals(AccessClass.DELETE, deleteExplain.accessClass());
+        assertEquals(DENY, deleteExplain.level());
+        assertTrue(deleteExplain.reasons().stream().anyMatch(r -> r.contains("MCP hint destructiveHint=true")),
+                deleteExplain.reasons().toString());
+
+        live.set(Optional.empty());
+        PermissionService.Explanation disconnected = dynamicService.explain("mcp_docs_search");
+        assertEquals(AccessClass.EXECUTE, disconnected.accessClass());
+        assertTrue(disconnected.reasons().stream().anyMatch(r -> r.contains("No build-time class is known")),
+                disconnected.reasons().toString());
     }
 
     private static final class RecordingGate implements ApprovalGate {

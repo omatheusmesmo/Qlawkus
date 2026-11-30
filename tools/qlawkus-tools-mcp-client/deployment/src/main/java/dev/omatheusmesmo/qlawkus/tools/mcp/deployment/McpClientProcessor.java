@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnectionStatus;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpManagementTool;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpToolContributor;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthResource;
@@ -21,7 +22,8 @@ class McpClientProcessor {
 
   @BuildStep AdditionalBeanBuildItem beans() {
     return AdditionalBeanBuildItem.builder().setUnremovable()
-        .addBeanClasses(McpRegistry.class, McpToolContributor.class, McpManagementTool.class, McpAdminResource.class,
+        .addBeanClasses(McpRegistry.class, McpToolContributor.class, McpToolAccessProvider.class,
+            McpManagementTool.class, McpAdminResource.class,
             McpOAuthService.class, McpOAuthResource.class, McpOAuthTool.class).build();
   }
 

@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * The policy in force: the configuration layer, what the owner changed at runtime, and what extensions
@@ -23,21 +25,29 @@ public class PermissionPolicy implements ToolPermissions {
     private final PermissionState configured;
     private final Iterable<PermissionDefaults> extensions;
     private final ToolAccessRegistry registry;
+    private final Iterable<DynamicToolAccessProvider> dynamicProviders;
     private volatile PermissionState runtime;
     private volatile PermissionMatrix matrix;
 
     @Inject
     public PermissionPolicy(PermissionsConfig config, AgentConfig agent, Instance<PermissionDefaults> extensions,
-            ToolAccessRegistry registry) {
-        this(PermissionConfigReader.read(config), extensions, registry,
+            ToolAccessRegistry registry, Instance<DynamicToolAccessProvider> dynamicProviders) {
+        this(PermissionConfigReader.read(config), extensions, registry, dynamicProviders,
                 new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY)));
     }
 
     public PermissionPolicy(PermissionState configured, Iterable<PermissionDefaults> extensions,
             ToolAccessRegistry registry, PermissionStateFile file) {
+        this(configured, extensions, registry, List.of(), file);
+    }
+
+    public PermissionPolicy(PermissionState configured, Iterable<PermissionDefaults> extensions,
+            ToolAccessRegistry registry, Iterable<DynamicToolAccessProvider> dynamicProviders,
+            PermissionStateFile file) {
         this.configured = configured;
         this.extensions = extensions;
         this.registry = registry;
+        this.dynamicProviders = dynamicProviders == null ? List.of() : dynamicProviders;
         install(file.load());
     }
 
@@ -68,10 +78,10 @@ public class PermissionPolicy implements ToolPermissions {
 
     void install(PermissionState next) {
         this.runtime = next;
-        this.matrix = new PermissionMatrix(configured, next, extensions, registry);
+        this.matrix = new PermissionMatrix(configured, next, extensions, registry, dynamicProviders);
     }
 
     PermissionMatrix matrixFor(PermissionState candidate) {
-        return new PermissionMatrix(configured, candidate, extensions, registry);
+        return new PermissionMatrix(configured, candidate, extensions, registry, dynamicProviders);
     }
 }

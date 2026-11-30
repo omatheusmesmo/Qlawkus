@@ -64,6 +64,10 @@ Admin API, using the app's existing authentication:
 |DELETE |`/api/admin/mcp/connections/<id>` |Remove the connection and close its client
 |===
 
+== Permissions of remote tools
+
+Remote tools follow the xref:approvals.adoc#_tool_permissions[permission matrix] under the `external` group. The server's `readOnlyHint` and `destructiveHint` annotations decide their access class: read only tools are `read`, destructive tools are `delete`, and anything else is `execute`. The hints are the server's own claim, see xref:approvals.adoc#_remote_mcp_tools[Remote MCP tools] before relying on them.
+
 == HTTP and stdio
 
 HTTP connections use an `http` or `https` MCP endpoint. Userinfo, query strings and fragments

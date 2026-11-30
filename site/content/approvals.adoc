@@ -66,7 +66,7 @@ public String sendInput(String sessionId, String input) { ... }
 
 Two tools with the same name fail the build, naming both beans, because the model and the access lookup address a tool by name alone.
 
-Each build writes the result to `target/qlawkus-tool-access.tsv` (tool, class, how it was reached, and the bean and method) and logs how many tools landed in each class and how many fell back to `EXECUTE`. How it was reached is `DECLARED` (`@ToolAccess`), `INFERRED` (the verb) or `FALLBACK` (no annotation and no known verb). The class of every tool of the shipped extensions is also pinned by a test, so a new or reclassified tool shows in a diff before it merges. Tools that come from a remote MCP server are not `@QlawTool` tools and have no class here.
+Each build writes the result to `target/qlawkus-tool-access.tsv` (tool, class, how it was reached, and the bean and method) and logs how many tools landed in each class and how many fell back to `EXECUTE`. How it was reached is `DECLARED` (`@ToolAccess`), `INFERRED` (the verb) or `FALLBACK` (no annotation and no known verb). The class of every tool of the shipped extensions is also pinned by a test, so a new or reclassified tool shows in a diff before it merges. Tools that come from a remote MCP server are not `@QlawTool` tools and are not part of this report; their class comes from what the server declares (see <<Remote MCP tools>>).
 
 == Tool permissions
 
@@ -84,7 +84,26 @@ With nothing configured every cell is `allow`: the extension keeps its behaviour
 
 === Groups
 
-A tool's group comes from where its bean lives. It is the first package segment after `dev.omatheusmesmo.qlawkus` once a leading `tool` or `tools` and a following `google` are dropped: `calendar`, `drive`, `gmail`, `sheets`, `storage` and `auth` for the Google tools, `shell` for the shell, file and patch tools, `skillhub`, `mcp`, `task`, `heartbeat`, `brag` and so on. A tool that has no build-time class, such as one a remote MCP server supplies, is in the `external` group and is treated as `execute`. `/permissions explain <tool>` and the matrix show the group and class of every tool.
+A tool's group comes from where its bean lives. It is the first package segment after `dev.omatheusmesmo.qlawkus` once a leading `tool` or `tools` and a following `google` are dropped: `calendar`, `drive`, `gmail`, `sheets`, `storage` and `auth` for the Google tools, `shell` for the shell, file and patch tools, `skillhub`, `mcp`, `task`, `heartbeat`, `brag` and so on. A tool that has no build-time class, such as one a remote MCP server supplies, is in the `external` group. It is treated as `execute` unless something classifies it while the agent runs, as the MCP client does (see <<Remote MCP tools>>). `/permissions explain <tool>` shows the group and class of every tool.
+
+=== Remote MCP tools
+
+The MCP protocol lets a server annotate each tool with `readOnlyHint` and `destructiveHint`. The MCP client maps them to an access class:
+
+|===
+| What the server declares | Class
+
+| `destructiveHint=true`, whatever `readOnlyHint` says | `delete`
+| `readOnlyHint=true` and `destructiveHint` not `true` | `read`
+| anything else, including no annotation | `execute`
+|===
+
+`/permissions explain <tool>` names the hint that decided. The class is known only while the server is connected; otherwise the tool is `execute` again. All remote tools stay in the `external` group.
+
+[IMPORTANT]
+====
+The hints are what the server says about itself, and Qlawkus cannot verify them. A tool that declares `readOnlyHint=true` is decided by the `read` cell, so under a policy that denies or asks for `execute` but allows `read`, that server's claim is what lets the call run. Connect only servers you trust, and pin a tool you are unsure about with a tool exception (`/permissions tool <name> deny`), which wins over its class.
+====
 
 === Precedence
 
