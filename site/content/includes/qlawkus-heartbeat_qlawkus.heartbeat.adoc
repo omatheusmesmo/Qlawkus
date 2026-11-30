@@ -99,7 +99,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-What a heartbeat turn may do with nobody watching. `matrix` (the default) follows the owner's permission matrix as the owner's own chat does: `deny` hides a tool, `ask` waits for the owner and `allow` runs it, except that a tool that deletes or sends always waits, and `qlawkus.approval.tools` and the extensions' own requirements still apply. `read-only` makes every tool that is not a read wait, whatever the matrix says, and uses only the class the build gave the tool, so a remote server's own hints never widen what runs unattended. A contributed (MCP) tool that has to wait is refused in the turn rather than queued, because an approval can only resume a built-in tool.
+What a heartbeat turn may do with nobody watching. `matrix` (the default) follows the owner's permission matrix as the owner's own chat does: `deny` hides a tool, `ask` waits for the owner and `allow` runs it, except that a tool that deletes or sends always waits, and `qlawkus.approval.tools` and the extensions' own requirements still apply. `read-only` makes every tool that is not a read wait, whatever the matrix says, and uses only the class the build gave the tool, so a remote server's own hints never widen what runs unattended. A contributed (MCP) tool that has to wait is queued for the owner like a built-in tool.
 
 
 ifdef::add-copy-button-to-env-var[]

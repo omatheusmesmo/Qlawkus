@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.invocation.InvocationContext;
+import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -330,8 +332,10 @@ public class ApprovalService implements ApprovalGate {
                     .name(running.toolName())
                     .arguments(running.arguments())
                     .build();
-            String result = ApprovedExecution.run(() -> executorOfTool.get().execute(call, running.memoryId()));
-            return new Settlement(EXECUTED, bounded(redactor.apply(result)));
+            InvocationContext context = InvocationContext.builder().chatMemoryId(running.memoryId()).build();
+            ToolExecutionResult result = ApprovedExecution
+                    .run(() -> executorOfTool.get().executeWithContext(call, context));
+            return new Settlement(result.isError() ? FAILED : EXECUTED, bounded(redactor.apply(result.resultText())));
         } catch (RuntimeException e) {
             return new Settlement(FAILED,
                     bounded(redactor.apply(e.getClass().getSimpleName() + ": " + e.getMessage())));

@@ -92,14 +92,12 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits under the bridge
      * because it reads the delivery values the bridge restores on the streaming path, and under the
      * meters so a gated call is still counted and traced as the call the model made, even though it does
-     * not run. Tools an external contributor supplies are not gated: the resume path can only rebuild a
-     * {@code @QlawTool} executor by name. The quarantine sits under the gate so that a call the owner
+     * not run. Tools an external contributor supplies go through the same gate and quarantine, and an approved
+     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so that a call the owner
      * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor
-     * supplies; {@code ask} is enforced by the gate for {@code @QlawTool} tools only, as for every other
-     * approval. Inside a crew worker a contributed tool the matrix or the approval list says must wait is
-     * refused when called, since nothing could resume it.
+     * supplies; {@code ask} is enforced by the gate for both kinds.
      */
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
@@ -121,11 +119,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
                     ToolExecutor invoker = new DefaultToolExecutor(tool, toolMethod);
-                    ToolExecutor watched = quarantine == null ? invoker
-                            : new QuarantineToolExecutor(spec.name(), invoker, quarantine);
-                    ToolExecutor gated = new ApprovalToolExecutor(spec.name(), watched,
-                            approvalPolicy::requires, approvals, delivery);
-                    add(builder, names, spec, gated, capture);
+                    add(builder, names, spec, gated(spec.name(), invoker), capture);
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
             }
@@ -143,12 +137,10 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (isDenied(spec.name()) || isWithheld(spec.name())) {
                         return;
                     }
-                    if (quarantine == null) {
-                        add(builder, names, spec, unattended(spec.name(), executor), false);
-                    } else if (!quarantine.isQuarantined(spec.name())) {
-                        add(builder, names, spec, unattended(spec.name(),
-                                new QuarantineToolExecutor(spec.name(), executor, quarantine)), false);
+                    if (quarantine != null && quarantine.isQuarantined(spec.name())) {
+                        return;
                     }
+                    add(builder, names, spec, gated(spec.name(), executor), false);
                 });
             }
         }
@@ -167,9 +159,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         return false;
     }
 
-    private ToolExecutor unattended(String toolName, ToolExecutor executor) {
-        boolean unattended = delivery != null && ConversationId.isUnattended(delivery.memoryId());
-        return unattended ? new WaitingContributedExecutor(toolName, executor, approvalPolicy) : executor;
+    private ToolExecutor gated(String name, ToolExecutor invoker) {
+        ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
+        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, approvals, delivery);
     }
 
     private boolean isDenied(String toolName) {
@@ -188,6 +180,10 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     @Override
     public Optional<ToolExecutor> unguardedExecutor(String toolName) {
+        return extensionExecutor(toolName).or(() -> contributedExecutor(toolName));
+    }
+
+    private Optional<ToolExecutor> extensionExecutor(String toolName) {
         if (extensionTools.isUnsatisfied()) {
             return Optional.empty();
         }
@@ -198,6 +194,24 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                 if (spec.name().equals(toolName)) {
                     return Optional.of(new DefaultToolExecutor(tool, findToolMethod(beanClass, spec)));
                 }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<ToolExecutor> contributedExecutor(String toolName) {
+        if (contributors.isUnsatisfied()) {
+            return Optional.empty();
+        }
+        for (QlawToolContributor contributor : contributors) {
+            try {
+                for (var tool : contributor.provideTools(null).tools().entrySet()) {
+                    if (tool.getKey().name().equals(toolName)) {
+                        return Optional.of(tool.getValue());
+                    }
+                }
+            } catch (RuntimeException e) {
+                Log.warnf("Tool contribution unavailable (%s)", e.getClass().getSimpleName());
             }
         }
         return Optional.empty();
