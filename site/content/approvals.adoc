@@ -163,6 +163,10 @@ Every pending permission proposal re-checks that the cell still holds the level 
 
 Every applied change is recorded in `permissions/audit.json`: who asked (the admin API user or the chat account), when, the channel, what changed, the level before and after, and, for a chat request, which owner decision released it and its approval request id. It keeps the latest `qlawkus.permissions.audit-retention` entries (500 by default) and is returned by `GET /api/admin/permissions/audit`, newest first.
 
+=== Crew workers
+
+A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) is an unattended conversation, so the matrix is applied with a floor: a tool of access class `delete` or `send` always waits for the owner there, whatever the matrix says. `startCrew` can also narrow each worker with an `access` ceiling and a list of tool names, which hides the tools above them from that worker, the same way a denied tool is hidden. The ceiling and the list only narrow the matrix, they never widen it. When the owner decides a request raised by a worker, the outcome and a short, redacted summary are written on that worker's board entry as well as posted to the chat.
+
 === What it does not cover
 
 `deny` and the matrix `ask` apply to `@QlawTool` tools. The tools an external contributor supplies (remote MCP tools) can be hidden with `deny` but cannot be gated with `ask`, for the reason given under <<Limits>>. A tool approved earlier and still pending when its cell becomes `deny` does not run: the approval fails with a message saying the policy denied it.

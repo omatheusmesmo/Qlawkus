@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -17,6 +18,9 @@ public class UpdateUserProfileTool {
   @Inject
   UserProfileStore userProfileStore;
 
+  @Inject
+  AgentDeliveryContext delivery;
+
   @Tool("""
       Record or update what you know about your owner (the single person you serve). Use this for \
       durable, profile-level facts: their name, role, location, stack, preferences, ongoing \
@@ -24,6 +28,9 @@ public class UpdateUserProfileTool {
       It replaces the existing profile, so include everything that should still be remembered.""")
   public String updateUserProfile(
       @P("The owner's profile as a compact set of durable facts in markdown") String profile) {
+    if (CrewWorkerRefusal.applies(delivery)) {
+      return CrewWorkerRefusal.MESSAGE;
+    }
     UserProfile userProfile = userProfileStore.load();
     if (userProfile == null) {
       return "User profile not found.";
@@ -38,6 +45,9 @@ public class UpdateUserProfileTool {
 
   @Tool("Set or update your owner's name (the person you serve).")
   public String updateOwnerName(@P("The owner's name") String name) {
+    if (CrewWorkerRefusal.applies(delivery)) {
+      return CrewWorkerRefusal.MESSAGE;
+    }
     UserProfile userProfile = userProfileStore.load();
     if (userProfile == null) {
       return "User profile not found.";

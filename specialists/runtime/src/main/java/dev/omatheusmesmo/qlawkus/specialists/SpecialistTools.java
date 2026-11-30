@@ -7,6 +7,7 @@ import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,6 +19,8 @@ import java.util.stream.Collectors;
 @QlawTool(capturePayload = false)
 @ApplicationScoped
 public class SpecialistTools {
+
+    private static final String NOT_IN_A_CREW = "Not run: a crew worker cannot create or run specialists.";
 
     private final SpecialistCatalog catalog;
     private final SpecialistRunner runner;
@@ -42,6 +45,9 @@ public class SpecialistTools {
             @P("Specific instructions for analyzing the material supplied to this specialist.") String instructions,
             @P(value = "Choose a permitted tier from listSpecialists. Omit for the default, which follows the agent's normal model chain.", required = false)
             String model) {
+        if (ConversationId.isCrew(delivery.memoryId())) {
+            return NOT_IN_A_CREW;
+        }
         return authorized(() -> {
             var tier = model == null || model.isBlank() ? SpecialistsConfig.Tier.DEFAULT
                     : parse(SpecialistsConfig.Tier.class, model);
@@ -71,6 +77,9 @@ public class SpecialistTools {
             @P("One or two distinct ids from listSpecialists, separated by a comma.") String specialists,
             @P("sequence or parallel.") String pattern,
             @P("Text material to analyze, up to 4 KiB, excluding credentials.") String snapshot) {
+        if (ConversationId.isCrew(delivery.memoryId())) {
+            return NOT_IN_A_CREW;
+        }
         return authorized(() -> {
             var mode = parse(SpecialistRunner.Pattern.class, pattern);
             var ids = specialists == null ? null : Arrays.stream(specialists.split(",", -1)).map(String::strip).toList();
@@ -83,8 +92,7 @@ public class SpecialistTools {
     }
 
     private String authorized(Supplier<String> action) {
-        var origin = delivery.snapshot();
-        if (origin.memoryId() == null || (!delivery.hasDeliveryInfo() && !admin.username().equals(origin.authenticatedOwner()))) {
+        if (!OwnerConversation.isAuthenticated(delivery, admin)) {
             return "An authenticated owner conversation is required to manage or run specialists.";
         }
         try {

@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -105,6 +106,11 @@ class SpecialistRunnerTest {
             @Override
             public int maxOutputTokens() {
                 return 256;
+            }
+
+            @Override
+            public CrewSettings crew() {
+                return CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20);
             }
         };
     }

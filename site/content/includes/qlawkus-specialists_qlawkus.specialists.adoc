@@ -70,5 +70,150 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++256+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-enabled]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-enabled[`+++qlawkus.specialists.crew.enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether the crew tools are offered to the model.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-workers]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-workers[`+++qlawkus.specialists.crew.max-workers+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-workers+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most tasks one crew accepts.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_WORKERS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_WORKERS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++4+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-concurrency]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-concurrency[`+++qlawkus.specialists.crew.concurrency+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.concurrency+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most workers running at the same time.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_CONCURRENCY+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_CONCURRENCY+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++2+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-worker-timeout]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-worker-timeout[`+++qlawkus.specialists.crew.worker-timeout+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.worker-timeout+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Deadline of one worker, counted from the moment it starts running.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_WORKER_TIMEOUT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_WORKER_TIMEOUT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-specialists_qlawkus-specialists[icon:question-circle[title=More information about the Duration format]]
+|`+++10M+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-result-chars]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-result-chars[`+++qlawkus.specialists.crew.max-result-chars+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-result-chars+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most characters kept from a worker's result. A longer result is cut and marked.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_RESULT_CHARS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_RESULT_CHARS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++4000+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-retention]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-retention[`+++qlawkus.specialists.crew.retention+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.retention+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Finished crews kept on disk. The oldest are removed first.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_RETENTION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_RETENTION+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++20+++`
+
 |===
 
+ifndef::no-duration-note[]
+[NOTE]
+[id=duration-note-anchor-qlawkus-specialists_qlawkus-specialists]
+.About the Duration format
+====
+To write duration values, use the standard `java.time.Duration` format.
+See the link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html#parse(java.lang.CharSequence)[Duration#parse() Java API documentation] for more information.
+
+You can also use a simplified format, starting with a number:
+
+* If the value is only a number, it represents time in seconds.
+* If the value is a number followed by `ms`, it represents time in milliseconds.
+
+In other cases, the simplified format is translated to the `java.time.Duration` format for parsing:
+
+* If the value is a number followed by `h`, `m`, or `s`, it is prefixed with `PT`.
+* If the value is a number followed by `d`, it is prefixed with `P`.
+====
+endif::no-duration-note[]

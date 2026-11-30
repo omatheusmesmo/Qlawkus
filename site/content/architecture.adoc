@@ -230,6 +230,62 @@ See the link:https://docs.langchain4j.dev/tutorials/agents/[LangChain4j programm
 
 Prefer an optional Quarkus extension when the specialist catalog, management or execution policies have a lifecycle that operators can configure independently. That extension owns plan validation and tool registration, and the reference app selects it through composition. If production delegation only composes the existing executor and shares its lifecycle, a package in `client` is sufficient. Keep shared interfaces as small as the actual callers require.
 
+== Background crews
+
+A crew is a set of workers that carry out the owner's tasks in the background while the conversation that started them goes on. It ships with the `specialists` capability and is on by default. Set `qlawkus.specialists.crew.enabled=false` to turn it off: no crew tool is then offered to the model and nothing is written.
+
+The agent has three tools, usable only from an authenticated owner conversation:
+
+* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling and a `tools` list, described under "What a worker may do". The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
+* `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT` or `CANCELLED`, with what it was granted, the approvals decided for it and the result once there is one. Access class `READ`.
+* `cancelCrew(id)` cancels the queued and running workers. Access class `DELETE`.
+
+Only one crew runs at a time. A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+
+=== What a worker may do
+
+A worker is a full agent turn, in a conversation of its own (`qlawkus-crew-<crewId>-<name>`) that is deleted before and after the turn. It runs on the `crew` workload. It follows the owner's xref:approvals.adoc[permission matrix], as the owner's own turn does, and the agent that starts the crew can only narrow it per worker, never widen it.
+
+Each task takes an `access` ceiling, `read` (the default when it is left out), `write` or `execute`:
+
+[cols="1,3",options="header"]
+|===
+|Ceiling |Tools the worker is offered
+
+|`read` |access class `read`
+|`write` |`read`, `create` and `update`
+|`execute` |`write` plus `execute`
+|===
+
+A task can also carry a `tools` list of tool names, and then the worker is offered only those. The worker's tools are the matrix, intersected with the ceiling and the list. A tool above the ceiling or off the list is not offered to that worker at all, the same way a denied tool is hidden. `send` and `delete` are in no ceiling, so they are never granted outright. What a worker was granted is kept on the board and shown by `crewStatus` and the REST output.
+
+* A tool the matrix denies is not offered to the worker. A tool it sets to `ask` waits for the owner's approval, asked in the chat that started the crew. A tool it allows runs.
+* A tool of access class `delete` or `send` that reaches a worker always waits for the owner's approval, whatever the matrix says, because nobody watches a worker. `qlawkus.approval.tools` and the other approval requirements apply as usual.
+* The worker does not wait for a decision: it reports in its result what is pending. When the owner decides, the approved call runs once, the outcome and a short, redacted summary of its result are written on that worker's entry on the board (they show in `crewStatus`), and the outcome is posted to the chat without another model turn.
+* A tool from a remote MCP server follows the matrix too, with one difference: it has no approval gate, so where it would have to wait the call is refused and the worker reports it.
+* A worker cannot start or cancel a crew, cannot create or run specialists and cannot schedule tasks, whatever the matrix says: a scheduled task would outlive the crew.
+* The tools that change memory, the owner profile, the persona or skills refuse inside a worker, since they are not part of the matrix and what a worker reads is not vetted.
+* Nothing said in a worker conversation is learned: it stays out of working memory once the turn ends, and out of the journal, the extracted facts, the transcript archive and skill extraction.
+
+WARNING: because workers follow the matrix, a tool you have allowed runs without anyone watching. If the matrix allows the shell tool, a worker runs shell commands unattended, including ones built from text it read in a web page or a file. Tighten the matrix (for example the `ask-writes` or `readonly` preset) before enabling crews if that is not what you want.
+
+=== Board, notice and restart
+
+Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the principal that started it (always `owner` for now). The newest `retention` finished crews are kept (default 20). When the last worker settles, the chat that started the crew receives one short notice with the title, each worker's state and the crew id. No model turn is triggered by it, and the results are not in it. A crew started from REST or the console has no chat, so it gets no notice.
+
+Crews are not resumed after a restart: whatever was queued or running is marked `CANCELLED` at startup and the notice is sent then. A messaging provider that is not connected yet at that moment can miss it.
+
+The owner can also read and cancel crews over REST, with the same authentication as the other admin endpoints:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/crews
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/crews/<id>
+curl -u qlawkus:$PASSWORD -X POST http://localhost:8080/api/admin/crews/<id>/cancel
+----
+
+Workers run on their own `crew` workload, with a circuit breaker and a bulkhead apart from the `batch` workload, so the extraction jobs that follow an owner turn can never take a worker's model call away. `qlawkus.model.workload.crew.max-concurrent` is `0` (no limit) by default. When you set it lower than the crew's `concurrency`, the crew runs no more workers than that and the rest wait their turn instead of failing. This is logged once at startup.
+
 == Memory
 
 The defining idea is two deliberate choices that set Qlawkus apart from agents that paste their whole memory into the system prompt:

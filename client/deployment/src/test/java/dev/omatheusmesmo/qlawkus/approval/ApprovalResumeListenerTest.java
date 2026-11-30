@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -54,6 +55,7 @@ class ApprovalResumeListenerTest {
     private ApprovalResumeListener listener;
     private List<String> toolCalls;
     private List<String> deliveredDuringTurn;
+    private List<ApprovalRequest> decided;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -64,10 +66,15 @@ class ApprovalResumeListenerTest {
         delivery = new AgentDeliveryContext();
         toolCalls = new ArrayList<>();
         deliveredDuringTurn = new ArrayList<>();
+        decided = new ArrayList<>();
         listener = new ApprovalResumeListener();
         listener.agentRunner = agent;
         listener.deliveryContext = delivery;
         listener.resultEvent = results;
+        Instance<CrewOutcomeSink> sinks = mock(Instance.class);
+        CrewOutcomeSink board = decided::add;
+        when(sinks.iterator()).thenAnswer(call -> List.of(board).iterator());
+        listener.crewOutcomes = sinks;
         when(agent.chat(any(), any())).thenAnswer(call -> {
             deliveredDuringTurn.add(delivery.providerId() + ":" + delivery.chatId());
             return "Sent it, and Ana has it.";
@@ -150,6 +157,49 @@ class ApprovalResumeListenerTest {
 
         verify(agent, never()).chat(any(), any());
         assertEquals(1, toolCalls.size(), "the approved call still runs");
+    }
+
+    @Test
+    void aCrewWorkersDecisionIsReportedToTheChatWithoutAModelTurn() {
+        ApprovalService service = service();
+        String worker = "qlawkus-crew-0123456789abcdef-research";
+        service.requestApproval("sendEmail", ARGS, worker,
+                new AgentDeliveryContext.Snapshot(worker, "telegram", "42"));
+        String id = store.list().get(0).id();
+
+        service.approve(id, "owner");
+
+        verify(agent, never()).chat(any(), any());
+        ArgumentCaptor<WorkflowResultReadyEvent> notice = ArgumentCaptor.forClass(WorkflowResultReadyEvent.class);
+        verify(results, times(1)).fireAsync(notice.capture());
+        assertEquals("42", notice.getValue().chatId());
+        assertTrue(notice.getValue().response().contains(id), notice.getValue().response());
+        assertTrue(notice.getValue().response().contains("EXECUTED"), notice.getValue().response());
+    }
+
+    @Test
+    void aCrewWorkersDecisionIsHandedToTheBoardEvenWhenTheCrewHasNoChat() {
+        ApprovalService service = service();
+        String worker = "qlawkus-crew-0123456789abcdef-research";
+        service.requestApproval("sendEmail", ARGS, worker, new AgentDeliveryContext.Snapshot(worker, null, null));
+        String id = store.list().get(0).id();
+
+        service.approve(id, "owner");
+
+        assertEquals(1, decided.size());
+        assertEquals(id, decided.get(0).id());
+        assertEquals(ApprovalStatus.EXECUTED, decided.get(0).status());
+        verify(results, never()).fireAsync(any());
+    }
+
+    @Test
+    void anOwnerChatDecisionIsNeverHandedToTheBoard() {
+        ApprovalService service = service();
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        service.approve(store.list().get(0).id(), "owner");
+
+        assertTrue(decided.isEmpty());
     }
 
     private ApprovalService service() {

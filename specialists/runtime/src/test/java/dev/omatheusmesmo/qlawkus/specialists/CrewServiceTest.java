@@ -1,0 +1,603 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class CrewServiceTest {
+
+    private static final CrewOrigin ORIGIN = new CrewOrigin("telegram:42", "telegram", "42");
+
+    @TempDir
+    Path state;
+
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final List<WorkflowResultReadyEvent> notices = new CopyOnWriteArrayList<>();
+    private final CountDownLatch gate = new CountDownLatch(1);
+    private final AtomicInteger running = new AtomicInteger();
+    private final AtomicInteger peak = new AtomicInteger();
+    private final Map<String, String> prompts = new ConcurrentHashMap<>();
+
+    @AfterEach
+    void release() {
+        gate.countDown();
+        executor.shutdownNow();
+    }
+
+    @Test
+    void startReturnsBeforeTheWorkersFinishAndEachMovesToAFinalState() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+
+        assertFalse(service.status(started.id()).settled());
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+        assertEquals(List.of(WorkerState.DONE, WorkerState.DONE), states(service, started.id()));
+        assertEquals("done a", service.status(started.id()).workers().get(0).result());
+        assertEquals("done a", store().find(started.id()).orElseThrow().workers().get(0).result());
+    }
+
+    @Test
+    void eachWorkerRunsInItsOwnConversationWithItsBrief() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::quick);
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        String conversation = "qlawkus-crew-" + started.id() + "-a";
+        assertTrue(prompts.get(conversation).contains("brief for a"));
+        assertFalse(prompts.get(conversation).contains("brief for b"));
+        assertEquals(2, prompts.size());
+    }
+
+    @Test
+    void noMoreThanTheConfiguredNumberOfWorkersRunAtOnce() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
+
+        Crew started = service.start("research", tasks("a", "b", "c", "d"), ORIGIN);
+        await(() -> running.get() == 2);
+
+        assertEquals(2, states(service, started.id()).stream().filter(WorkerState.RUNNING::equals).count());
+        assertEquals(2, states(service, started.id()).stream().filter(WorkerState.QUEUED::equals).count());
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+        assertEquals(2, peak.get());
+    }
+
+    @Test
+    void onlyOneCrewRunsAtATime() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+
+        SpecialistProblem refused = assertThrows(SpecialistProblem.class,
+                () -> service.start("second", tasks("b"), ORIGIN));
+
+        assertEquals(409, refused.status());
+        gate.countDown();
+        await(() -> service.status(first.id()).settled());
+        Crew second = service.start("second", tasks("b"), ORIGIN);
+        await(() -> service.status(second.id()).settled());
+    }
+
+    @Test
+    void aFailingWorkerRecordsOnlyTheErrorTypeAndDoesNotStopTheOthers() {
+        CrewService service = service(4, 1, Duration.ofMinutes(1), conversation -> {
+            if (conversation.endsWith("-a")) {
+                throw new IllegalStateException("provider said something private");
+            }
+            return "fine";
+        });
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        List<CrewWorker> workers = service.status(started.id()).workers();
+        assertEquals(WorkerState.FAILED, workers.get(0).state());
+        assertEquals("IllegalStateException", workers.get(0).error());
+        assertEquals(WorkerState.DONE, workers.get(1).state());
+        assertFalse(read(started.id()).contains("private"));
+    }
+
+    @Test
+    void aWorkerPastItsDeadlineTimesOutAndKeepsItsSlotUntilItsThreadReallyEnds() {
+        CountDownLatch stubborn = new CountDownLatch(1);
+        CrewService service = service(4, 1, Duration.ofMillis(100), conversation -> {
+            if (conversation.endsWith("-a")) {
+                enter();
+                awaitUninterruptibly(stubborn);
+                running.decrementAndGet();
+                return "late";
+            }
+            return quick(conversation);
+        });
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> states(service, started.id()).get(0) == WorkerState.TIMEOUT);
+
+        assertEquals(WorkerState.QUEUED, states(service, started.id()).get(1));
+        stubborn.countDown();
+        await(() -> service.status(started.id()).settled());
+        assertEquals(List.of(WorkerState.TIMEOUT, WorkerState.DONE), states(service, started.id()));
+        assertEquals(null, service.status(started.id()).workers().get(0).result());
+        assertEquals(1, peak.get());
+    }
+
+    @Test
+    void cancelStopsRunningAndQueuedWorkers() {
+        CountDownLatch interrupted = new CountDownLatch(1);
+        CrewService service = service(4, 1, Duration.ofMinutes(1), conversation -> {
+            enter();
+            try {
+                gate.await();
+                return "never";
+            } catch (InterruptedException stop) {
+                interrupted.countDown();
+                throw new IllegalStateException(stop);
+            }
+        });
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        Crew cancelled = service.cancel(started.id());
+
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED),
+                cancelled.workers().stream().map(CrewWorker::state).toList());
+        awaitUninterruptibly(interrupted);
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED), states(service, started.id()));
+        assertEquals(1, running.get());
+        assertEquals(1, notices.size());
+        service.cancel(started.id());
+        assertEquals(1, notices.size());
+    }
+
+    @Test
+    void aRestartCancelsUnfinishedWorkersWithoutResumingThemAndNotifiesOnce() {
+        CrewService before = service(4, 1, Duration.ofMinutes(1), this::held);
+        Crew started = before.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        List<String> forgotten = new CopyOnWriteArrayList<>();
+
+        CrewService after = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20), store(),
+                new CrewWorkerTurn() {
+                    @Override
+                    public String run(String conversation, String prompt, CrewOrigin origin) {
+                        throw new AssertionError("a restart must not resume a worker");
+                    }
+
+                    @Override
+                    public void forget(String conversation) {
+                        forgotten.add(conversation);
+                    }
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        after.recover();
+        after.recover();
+
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED), states(after, started.id()));
+        assertEquals(1, notices.size());
+        assertTrue(forgotten.contains("qlawkus-crew-" + started.id() + "-a"));
+        assertTrue(forgotten.contains("qlawkus-crew-" + started.id() + "-b"));
+    }
+
+    @Test
+    void aShutdownLeavesTheBoardForTheRestartToCancel() {
+        CrewService service = service(4, 1, Duration.ofMinutes(1), this::held);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        service.stop();
+        executor.shutdownNow();
+        await(() -> running.get() == 0);
+
+        assertEquals(WorkerState.RUNNING, store().find(started.id()).orElseThrow().workers().get(0).state());
+        assertTrue(notices.isEmpty());
+    }
+
+    @Test
+    void exactlyOneNoticeNamesTheTitleEveryStateAndTheCrewId() {
+        CrewService service = service(4, 4, Duration.ofMinutes(1), this::quick);
+
+        Crew started = service.start("release check", tasks("a", "b", "c", "d"), ORIGIN);
+        await(() -> !notices.isEmpty() && service.status(started.id()).settled());
+
+        assertEquals(1, notices.size());
+        WorkflowResultReadyEvent notice = notices.get(0);
+        assertEquals("telegram", notice.providerId());
+        assertEquals("42", notice.chatId());
+        assertTrue(notice.response().contains("release check"));
+        assertTrue(notice.response().contains(started.id()));
+        assertTrue(notice.response().contains("a: DONE"));
+        assertTrue(notice.response().contains("d: DONE"));
+        assertFalse(notice.response().contains("done a"));
+    }
+
+    @Test
+    void aCrewStartedWithoutAChatSendsNoNotice() {
+        CrewService service = service(4, 1, Duration.ofMinutes(1), this::quick);
+
+        Crew started = service.start("research", tasks("a"), new CrewOrigin("qlawkus-rest", null, null));
+        await(() -> service.status(started.id()).settled());
+
+        assertTrue(notices.isEmpty());
+    }
+
+    @Test
+    void resultsAreRedactedAndThenTruncatedWithAMarkBeforeTheyAreStored() {
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 40, 20), store(),
+                (conversation, prompt, origin) -> "SECRET " + "x".repeat(100), executor, notices::add,
+                text -> text.replace("SECRET", "***"), Clock.systemUTC());
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        String result = service.status(started.id()).workers().get(0).result();
+        assertEquals(40, result.length());
+        assertTrue(result.startsWith("*** xxx"));
+        assertTrue(result.endsWith("[truncated]"));
+        assertFalse(read(started.id()).contains("SECRET"));
+    }
+
+    @Test
+    void invalidInputIsRefusedAndNothingIsWritten() {
+        CrewService service = new CrewService(settings(true, 2, 1, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> "ok", executor, notices::add,
+                text -> text.replace("hunter2", "***"), Clock.systemUTC());
+
+        refused(service, "t", null, "1 to 2");
+        refused(service, "t", List.of(), "1 to 2");
+        refused(service, "t", tasks("a", "b", "c"), "1 to 2");
+        refused(service, "t", tasks("a", "a"), "unique");
+        refused(service, "t", tasks("Bad Name"), "name");
+        refused(service, "t", tasks("a".repeat(33)), "name");
+        refused(service, "t", List.of(new CrewTask("a", " ")), "brief");
+        refused(service, "t", List.of(new CrewTask("a", "x".repeat(2001))), "2000");
+        refused(service, "t", List.of(new CrewTask("a", "log in with hunter2")), "credentials");
+        refused(service, "t", List.of(new CrewTask("a", "-----BEGIN PRIVATE KEY-----")), "credentials");
+        refused(service, "use hunter2", tasks("a"), "credentials");
+        refused(service, " ", tasks("a"), "title");
+        refused(service, "t".repeat(121), tasks("a"), "title");
+
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void aFinishedWorkerCancelsItsTimeoutInsteadOfLeavingItQueued() {
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = withTimers(timers, this::quick);
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        assertEquals(0, timers.getQueue().size());
+    }
+
+    @Test
+    void cancellingACrewCancelsTheTimeoutOfItsWorkers() {
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = withTimers(timers, this::held);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+        assertEquals(1, timers.getQueue().size());
+
+        service.cancel(started.id());
+
+        assertEquals(0, timers.getQueue().size());
+        gate.countDown();
+        await(() -> peak.get() >= 1 && running.get() == 0);
+    }
+
+    @Test
+    void shuttingDownStopsTheTimerAndDropsPendingTimeouts() {
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = withTimers(timers, this::held);
+        service.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        service.stop();
+
+        assertTrue(timers.isShutdown());
+        assertEquals(0, timers.getQueue().size());
+    }
+
+    @Test
+    void aResultLimitShorterThanTheMarkIsCutWithoutFailingTheWorker() {
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 5, 20), store(),
+                (conversation, prompt, origin) -> "x".repeat(100), executor, notices::add, text -> text,
+                Clock.systemUTC());
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        CrewWorker worker = service.status(started.id()).workers().get(0);
+        assertEquals(WorkerState.DONE, worker.state());
+        assertEquals("xxxxx", worker.result());
+    }
+
+    private static ScheduledThreadPoolExecutor timers() {
+        ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(1);
+        timers.setRemoveOnCancelPolicy(true);
+        return timers;
+    }
+
+    private CrewService withTimers(ScheduledThreadPoolExecutor timers, Function<String, String> worker) {
+        return new CrewService(settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20), store(),
+                (conversation, prompt, origin) -> worker.apply(conversation), executor, notices::add,
+                text -> text, Clock.systemUTC(), 0, timers);
+    }
+
+    @Test
+    void aDisabledCrewStartsAndWritesNothing() {
+        CrewService service = new CrewService(settings(false, 4, 2, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> "ok", executor, notices::add, text -> text, Clock.systemUTC());
+        service.recover();
+
+        assertThrows(SpecialistProblem.class, () -> service.start("t", tasks("a"), ORIGIN));
+
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void anUnknownOrMalformedIdIsNotFound() {
+        CrewService service = service(4, 1, Duration.ofMinutes(1), this::quick);
+
+        for (String id : new String[] {null, "", "0123456789abcdef", "../specialists", "ABC"}) {
+            assertEquals(404, assertThrows(SpecialistProblem.class, () -> service.status(id)).status());
+            assertEquals(404, assertThrows(SpecialistProblem.class, () -> service.cancel(id)).status());
+        }
+    }
+
+    @Test
+    void onlyTheConfiguredNumberOfFinishedCrewsIsKept() {
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 2), store(),
+                (conversation, prompt, origin) -> "ok", executor, notices::add, text -> text, Clock.systemUTC());
+
+        List<String> ids = IntStream.range(0, 4).mapToObj(index -> {
+            Crew started = service.start("crew " + index, tasks("a"), ORIGIN);
+            await(() -> notices.size() == index + 1);
+            return started.id();
+        }).toList();
+
+        await(() -> service.list().size() == 2);
+        assertEquals(List.of(ids.get(3), ids.get(2)), service.list().stream().map(Crew::id).toList());
+    }
+
+    @Test
+    void aWorkerWithoutAnAccessCeilingGetsReadAndTheGrantIsOnTheBoard() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
+
+        Crew started = service.start("research", List.of(new CrewTask("a", "look"),
+                new CrewTask("b", "build", "execute", List.of("runCommand"))), ORIGIN);
+
+        assertEquals(new CrewGrant(CrewAccess.READ, List.of()), started.workers().get(0).grant());
+        assertEquals(new CrewGrant(CrewAccess.EXECUTE, List.of("runCommand")), started.workers().get(1).grant());
+        assertEquals(started.workers().get(1).grant(),
+                store().find(started.id()).orElseThrow().workers().get(1).grant());
+        assertEquals(CrewAccess.READ, service.grantOf("qlawkus-crew-" + started.id() + "-a").orElseThrow().access());
+        assertEquals(List.of("runCommand"),
+                service.grantOf("qlawkus-crew-" + started.id() + "-b").orElseThrow().tools());
+        assertTrue(service.grantOf("telegram:42").isEmpty());
+        assertTrue(service.grantOf("qlawkus-crew-" + started.id() + "-nobody").isEmpty());
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+    }
+
+    @Test
+    void anAccessCeilingOrToolNameThatIsNotValidIsRefusedAndNothingIsWritten() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::quick);
+
+        refused(service, "t", List.of(new CrewTask("a", "x", "root", null)), "access");
+        refused(service, "t", List.of(new CrewTask("a", "x", "read", List.of("not a name"))), "tool");
+        refused(service, "t", List.of(new CrewTask("a", "x", "read", List.of("a;b"))), "tool");
+        refused(service, "t", List.of(new CrewTask("a", "x", "read",
+                IntStream.range(0, 31).mapToObj(i -> "tool" + i).toList())), "tool");
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void theCrewRecordsThePrincipalThatStartedIt() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::quick);
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+
+        assertEquals("owner", started.principal());
+        assertEquals("owner", store().find(started.id()).orElseThrow().principal());
+    }
+
+    @Test
+    void aBoardWrittenBeforeGrantsAndPrincipalsStillLoadsWithReadAndTheOwner() throws IOException {
+        Files.createDirectories(state.resolve("crews"));
+        Files.writeString(state.resolve("crews/0123456789abcdef.json"), """
+                {"id":"0123456789abcdef","title":"old","createdAt":"2026-11-20T10:00:00Z",
+                 "origin":{"memoryId":"m","providerId":"p","chatId":"c"},"notified":true,
+                 "workers":[{"name":"a","brief":"b","state":"DONE","queuedAt":"2026-11-20T10:00:00Z",
+                  "startedAt":null,"finishedAt":null,"result":"r","error":null}]}
+                """);
+
+        Crew old = store().find("0123456789abcdef").orElseThrow();
+
+        assertEquals("owner", old.principal());
+        assertEquals(new CrewGrant(CrewAccess.READ, List.of()), old.workers().get(0).grant());
+        assertTrue(old.workers().get(0).approvals().isEmpty());
+    }
+
+    @Test
+    void aDecidedApprovalLandsOnTheWorkersEntryRedactedAndBounded() {
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 120, 20), store(),
+                (conversation, prompt, origin) -> "x", executor, notices::add,
+                text -> text.replace("SECRET", "[redacted]"), Clock.systemUTC());
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        service.decided(approval(started.id(), "a", "EXECUTED", "token SECRET " + "y".repeat(500)));
+
+        CrewApproval kept = store().find(started.id()).orElseThrow().workers().get(0).approvals().get(0);
+        assertEquals("runCommand", kept.tool());
+        assertEquals("EXECUTED", kept.status());
+        assertFalse(kept.summary().contains("SECRET"));
+        assertTrue(kept.summary().length() <= 120, kept.summary());
+        assertTrue(kept.summary().endsWith("[truncated]"));
+    }
+
+    @Test
+    void aDecisionForAnUnknownCrewOrWorkerIsIgnored() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::quick);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        service.decided(approval(started.id(), "nobody", "DENIED", null));
+        service.decided(approval("ffffffffffffffff", "a", "DENIED", null));
+
+        assertTrue(store().find(started.id()).orElseThrow().workers().get(0).approvals().isEmpty());
+        assertTrue(store().find("ffffffffffffffff").isEmpty());
+    }
+
+    @Test
+    void aDecisionOnARunningCrewIsKeptAndNotLostWhenTheWorkerFinishes() {
+        CrewService service = service(4, 1, Duration.ofMinutes(1), this::held);
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        service.decided(approval(started.id(), "a", "DENIED", "no"));
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+
+        CrewWorker worker = store().find(started.id()).orElseThrow().workers().get(0);
+        assertEquals(WorkerState.DONE, worker.state());
+        assertEquals(1, worker.approvals().size());
+    }
+
+    @Test
+    void theConcurrencyIsClampedToTheBatchBulkheadAndTheRestQueues() {
+        CrewService service = new CrewService(settings(true, 4, 3, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> held(conversation), executor, notices::add, text -> text,
+                Clock.systemUTC(), 1);
+
+        assertEquals(1, service.effectiveConcurrency());
+        Crew started = service.start("research", tasks("a", "b", "c"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        assertEquals(1, states(service, started.id()).stream().filter(WorkerState.RUNNING::equals).count());
+        assertEquals(2, states(service, started.id()).stream().filter(WorkerState.QUEUED::equals).count());
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+        assertEquals(1, peak.get());
+    }
+
+    @Test
+    void aBulkheadThatIsOffOrWiderLeavesTheConfiguredConcurrency() {
+        assertEquals(3, clamped(3, 0));
+        assertEquals(3, clamped(3, 5));
+        assertEquals(2, clamped(3, 2));
+    }
+
+    private int clamped(int concurrency, int bulkhead) {
+        return new CrewService(settings(true, 4, concurrency, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> "x", executor, notices::add, text -> text, Clock.systemUTC(),
+                bulkhead).effectiveConcurrency();
+    }
+
+    private static ApprovalRequest approval(String crewId, String worker, String status, String summary) {
+        return new ApprovalRequest("0123456789abcdef0123456789abcdef", "runCommand", "{}", "hash", "preview",
+                "qlawkus-crew-" + crewId + "-" + worker, null, null, ApprovalStatus.valueOf(status),
+                Instant.parse("2026-11-30T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"),
+                Instant.parse("2026-11-30T10:05:00Z"), "owner", summary);
+    }
+
+    private void refused(CrewService service, String title, List<CrewTask> tasks, String mentions) {
+        SpecialistProblem problem = assertThrows(SpecialistProblem.class, () -> service.start(title, tasks, ORIGIN));
+        assertEquals(400, problem.status());
+        assertTrue(problem.getMessage().toLowerCase().contains(mentions), problem.getMessage());
+    }
+
+    private CrewService service(int maxWorkers, int concurrency, Duration timeout, Function<String, String> worker) {
+        return new CrewService(settings(true, maxWorkers, concurrency, timeout, 4000, 20), store(),
+                (conversation, prompt, origin) -> {
+                    prompts.put(conversation, prompt);
+                    return worker.apply(conversation);
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+    }
+
+    private CrewStore store() {
+        return new CrewStore(state.resolve("crews"));
+    }
+
+    private String quick(String conversation) {
+        return "done " + conversation.substring(conversation.lastIndexOf('-') + 1);
+    }
+
+    private String held(String conversation) {
+        enter();
+        try {
+            gate.await();
+            return quick(conversation);
+        } catch (InterruptedException stop) {
+            throw new IllegalStateException(stop);
+        } finally {
+            running.decrementAndGet();
+        }
+    }
+
+    private void enter() {
+        peak.accumulateAndGet(running.incrementAndGet(), Math::max);
+    }
+
+    private static void awaitUninterruptibly(CountDownLatch latch) {
+        boolean interrupted = false;
+        while (true) {
+            try {
+                assertTrue(latch.await(10, TimeUnit.SECONDS));
+                break;
+            } catch (InterruptedException ignored) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private String read(String id) {
+        try {
+            return Files.readString(state.resolve("crews").resolve(id + ".json"));
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static List<CrewTask> tasks(String... names) {
+        return List.of(names).stream().map(name -> new CrewTask(name, "brief for " + name)).toList();
+    }
+
+    private static List<WorkerState> states(CrewService service, String id) {
+        return service.status(id).workers().stream().map(CrewWorker::state).toList();
+    }
+}

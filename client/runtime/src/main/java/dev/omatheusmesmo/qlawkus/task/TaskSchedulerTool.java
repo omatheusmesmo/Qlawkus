@@ -4,6 +4,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,6 +20,8 @@ public class TaskSchedulerTool {
             + "that was due while the agent was down is reported as missed and is not run; it stays listed until "
             + "it is cancelled. Delivery is best effort.";
 
+    private static final String CREW_REFUSAL = "Not run: a crew worker cannot schedule tasks, because a task "
+            + "would outlive the crew. Say in your result what should be scheduled.";
     private static final String MISSED_NOTE = "missed while the agent was down, not run: cancel it to remove it";
     private static final String INVALID_NOTE = "invalid schedule, it never runs: cancel it to remove it";
     private final DynamicTaskScheduler scheduler;
@@ -65,6 +68,9 @@ public class TaskSchedulerTool {
                     + "on any provider when this conversation is not a chat. Set it only when the owner names a provider; "
                     + "never guess one.", required = false)
             String providerId) {
+        if (ConversationId.isCrew(delivery.memoryId())) {
+            return CREW_REFUSAL;
+        }
         var origin = delivery.snapshot();
         if (isBlank(origin.memoryId())) {
             return error("there is no conversation to schedule this for");

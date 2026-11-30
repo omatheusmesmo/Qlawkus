@@ -1,0 +1,201 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import io.smallrye.config.WithDefault;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class CrewToolsTest {
+
+    private static final String WORKER = "qlawkus-crew-0123456789abcdef-research";
+    private static final List<CrewTask> TASKS = List.of(new CrewTask("a", "Look at the logs."));
+
+    @TempDir
+    Path state;
+
+    private final AgentDeliveryContext delivery = new AgentDeliveryContext();
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    @AfterEach
+    void clear() {
+        delivery.clear();
+        executor.shutdownNow();
+    }
+
+    @Test
+    void anOwnerChatCanStartReadAndCancel() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+
+        String started = tools.startCrew("research", TASKS);
+
+        assertTrue(started.startsWith("Started crew "), started);
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> tools.crewStatus(id).contains("DONE"));
+        assertTrue(tools.crewStatus(id).contains("result text"));
+        assertTrue(tools.cancelCrew(id).contains(id));
+    }
+
+    @Test
+    void aCallerThatIsNotAnAuthenticatedOwnerConversationIsRefused() {
+        CrewTools tools = tools(true);
+
+        assertTrue(tools.startCrew("research", TASKS).contains("authenticated owner conversation"));
+        delivery.set("qlawkus-rest", null, null);
+        assertTrue(tools.startCrew("research", TASKS).contains("authenticated owner conversation"));
+        assertTrue(tools.crewStatus("0123456789abcdef").contains("authenticated owner conversation"));
+        assertTrue(tools.cancelCrew("0123456789abcdef").contains("authenticated owner conversation"));
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void aWorkerCanNeitherStartNorCancelACrew() {
+        CrewTools tools = tools(true);
+        delivery.set(WORKER, "telegram", "42");
+
+        assertTrue(tools.startCrew("nested", TASKS).startsWith("Not run"));
+        assertTrue(tools.cancelCrew("0123456789abcdef").startsWith("Not run"));
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void aDisabledCrewRefusesAndItsToolsAreNotOffered() {
+        CrewTools tools = tools(false);
+        delivery.set("telegram:42", "telegram", "42");
+
+        assertTrue(tools.startCrew("research", TASKS).startsWith("Error"));
+        CrewToolAvailability availability = new CrewToolAvailability(
+                settings(false, 4, 2, Duration.ofMinutes(1), 4000, 20), null, delivery, tool -> AccessClass.READ);
+        for (String tool : List.of("startCrew", "crewStatus", "cancelCrew")) {
+            assertFalse(availability.isOffered(tool), tool);
+        }
+        assertTrue(availability.isOffered("runSpecialists"));
+        assertTrue(new CrewToolAvailability(settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20), null, delivery,
+                tool -> AccessClass.READ).isOffered("startCrew"));
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void theCrewIsOnUnlessTheOwnerTurnsItOff() throws NoSuchMethodException {
+        assertEquals("true", defaultOf("enabled"));
+        assertEquals("4", defaultOf("maxWorkers"));
+        assertEquals("2", defaultOf("concurrency"));
+        assertEquals("10m", defaultOf("workerTimeout"));
+        assertEquals("4000", defaultOf("maxResultChars"));
+        assertEquals("20", defaultOf("retention"));
+    }
+
+    @Test
+    void insideAWorkerDeletesAndSendsAlwaysWaitAndTheMatrixDecidesTheRest() {
+        CrewApprovalRequirement requirement = new CrewApprovalRequirement(new UnattendedFloor(
+                new ToolAccessRegistry(List.of(
+                        entry("listEvents", AccessClass.READ),
+                        entry("sendEmail", AccessClass.SEND),
+                        entry("runCommand", AccessClass.EXECUTE),
+                        entry("deleteFile", AccessClass.DELETE),
+                        entry("startCrew", AccessClass.EXECUTE),
+                        entry("cancelCrew", AccessClass.DELETE)))),
+                delivery);
+
+        assertFalse(requirement.requires("deleteFile"));
+        delivery.set("telegram:42", "telegram", "42");
+        assertFalse(requirement.requires("deleteFile"));
+        delivery.set(WORKER, "telegram", "42");
+        assertFalse(requirement.requires("listEvents"));
+        assertFalse(requirement.requires("runCommand"));
+        assertFalse(requirement.requires("someToolTheBuildNeverSaw"));
+        assertTrue(requirement.requires("deleteFile"));
+        assertTrue(requirement.requires("sendEmail"));
+        assertFalse(requirement.requires("cancelCrew"), "refused by the tool itself, never queued for approval");
+    }
+
+    @Test
+    void startCrewTakesAnAccessCeilingAndAToolListPerWorkerAndStatusShowsThem() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+
+        String started = tools.startCrew("research", List.of(
+                new CrewTask("a", "Look at the logs."),
+                new CrewTask("b", "Run the build.", "execute", List.of("runCommand", "readFile"))));
+
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> !tools.crewStatus(id).contains("RUNNING") && !tools.crewStatus(id).contains("QUEUED"));
+        String status = tools.crewStatus(id);
+        assertTrue(status.contains("- a: DONE"), status);
+        assertTrue(status.contains("access read"), status);
+        assertTrue(status.contains("access execute, only runCommand, readFile"), status);
+    }
+
+    @Test
+    void anUnknownAccessCeilingIsRefusedAndNothingIsStarted() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+
+        String reply = tools.startCrew("research", List.of(new CrewTask("a", "Look.", "admin", null)));
+
+        assertTrue(reply.startsWith("Error"), reply);
+        assertTrue(Files.notExists(state.resolve("crews")));
+    }
+
+    @Test
+    void theStatusListsTheApprovalsOfAWorkerWithTheirOutcome() {
+        CrewTools tools = tools(true);
+        delivery.set("telegram:42", "telegram", "42");
+        String started = tools.startCrew("research", TASKS);
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> tools.crewStatus(id).contains("DONE"));
+
+        crews.decided(approval(id, "a", "EXECUTED", "ok"));
+
+        String status = tools.crewStatus(id);
+        assertTrue(status.contains("approval runCommand: EXECUTED"), status);
+        assertTrue(status.contains("ok"), status);
+    }
+
+    private static ApprovalRequest approval(String crewId, String worker, String status, String summary) {
+        return new ApprovalRequest("0123456789abcdef0123456789abcdef", "runCommand", "{}", "hash", "preview",
+                "qlawkus-crew-" + crewId + "-" + worker, null, null, ApprovalStatus.valueOf(status),
+                Instant.parse("2026-11-30T10:00:00Z"), Instant.parse("2026-12-01T10:00:00Z"),
+                Instant.parse("2026-11-30T10:05:00Z"), "owner", summary);
+    }
+
+    private static String defaultOf(String accessor) throws NoSuchMethodException {
+        return SpecialistsConfig.CrewSettings.class.getMethod(accessor).getAnnotation(WithDefault.class).value();
+    }
+
+    private CrewService crews;
+
+    private CrewTools tools(boolean enabled) {
+        CrewService service = crews = new CrewService(settings(enabled, 4, 2, Duration.ofMinutes(1), 4000, 20),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> "result text", executor,
+                notice -> {
+                }, text -> text, Clock.systemUTC());
+        return new CrewTools(service, delivery, CrewFixtures.admin());
+    }
+
+    private static ToolAccessEntry entry(String name, AccessClass access) {
+        return new ToolAccessEntry(name, access, AccessSource.DECLARED, "Bean#" + name);
+    }
+}

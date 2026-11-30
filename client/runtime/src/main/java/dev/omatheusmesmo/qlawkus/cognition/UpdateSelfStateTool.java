@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -11,8 +12,14 @@ public class UpdateSelfStateTool {
     @Inject
     SoulStore soulStore;
 
+    @Inject
+    AgentDeliveryContext delivery;
+
     @Tool("Update your current state — what you are focused on or working on right now")
     public String updateCurrentState(String newState) {
+        if (CrewWorkerRefusal.applies(delivery)) {
+            return CrewWorkerRefusal.MESSAGE;
+        }
         Soul soul = soulStore.load();
         if (soul == null) {
             return "Soul not found.";
@@ -24,6 +31,9 @@ public class UpdateSelfStateTool {
 
     @Tool("Update your current mood. Available moods: FOCUSED, CURIOUS, ALERT, REFLECTIVE, ENERGETIC, PLAYFUL, CAUTIOUS, DETERMINED")
     public String updateMood(String newMood) {
+        if (CrewWorkerRefusal.applies(delivery)) {
+            return CrewWorkerRefusal.MESSAGE;
+        }
         Soul soul = soulStore.load();
         if (soul == null) {
             return "Soul not found.";
@@ -39,6 +49,9 @@ public class UpdateSelfStateTool {
 
     @Tool("Update your core identity — your foundational personality, principles, and boundaries")
     public String updateCoreIdentity(String newCoreIdentity) {
+        if (CrewWorkerRefusal.applies(delivery)) {
+            return CrewWorkerRefusal.MESSAGE;
+        }
         Soul soul = soulStore.load();
         if (soul == null) {
             return "Soul not found.";
@@ -50,6 +63,9 @@ public class UpdateSelfStateTool {
 
     @Tool("Update your name")
     public String updateName(String newName) {
+        if (CrewWorkerRefusal.applies(delivery)) {
+            return CrewWorkerRefusal.MESSAGE;
+        }
         Soul soul = soulStore.load();
         if (soul == null) {
             return "Soul not found.";

@@ -1,0 +1,71 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.arc.ManagedContext;
+import io.quarkus.logging.Log;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+/**
+ * A worker as a real agent turn, built like the heartbeat's: its own conversation, emptied before and
+ * after, the {@code crew} workload, and a delivery context carrying the chat that started the crew, which
+ * is where its approval requests go.
+ */
+@DefaultBean
+@ApplicationScoped
+public class AgentCrewWorkerTurn implements CrewWorkerTurn {
+
+    private final AgentRunner agent;
+    private final AgentDeliveryContext delivery;
+    private final WorkingMemoryStore memory;
+
+    @Inject
+    public AgentCrewWorkerTurn(AgentRunner agent, AgentDeliveryContext delivery, WorkingMemoryStore memory) {
+        this.agent = agent;
+        this.delivery = delivery;
+        this.memory = memory;
+    }
+
+    @Override
+    public String run(String conversation, String prompt, CrewOrigin origin) {
+        ManagedContext requests = Arc.container().requestContext();
+        boolean activated = !requests.isActive();
+        if (activated) {
+            requests.activate();
+        }
+        delivery.set(conversation, origin.providerId(), origin.chatId());
+        try {
+            memory.deleteMessages(conversation);
+            return WorkloadContext.callAs(WorkloadContext.CREW, () -> agent.chat(conversation, prompt));
+        } finally {
+            clearCancellationInterrupt();
+            delivery.clear();
+            forget(conversation);
+            if (activated) {
+                requests.terminate();
+            }
+        }
+    }
+
+    /**
+     * Clears the interrupt a timeout or a cancellation leaves on this thread, so the cleanup below and any
+     * thread that is reused do not run interrupted.
+     */
+    private static void clearCancellationInterrupt() {
+        Thread.interrupted();
+    }
+
+    @Override
+    public void forget(String conversation) {
+        try {
+            memory.deleteMessages(conversation);
+        } catch (RuntimeException failure) {
+            Log.warnf("Could not clear a crew worker conversation (%s)", failure.getClass().getSimpleName());
+        }
+    }
+}

@@ -24,6 +24,7 @@ Read the page before changing the area. Each one holds implementation rationale 
 | --- | --- | --- |
 | Composition manifest and the pom generator | [agents/composition.md](agents/composition.md) | composition.adoc |
 | Console, voice session, skill install panel | [agents/console.md](agents/console.md) | console.adoc, voice.adoc, skills.adoc |
+| Crews of background workers | [agents/crews.md](agents/crews.md) | architecture.adoc |
 | Scheduled tasks, heartbeat | [agents/scheduler.md](agents/scheduler.md) | scheduler.adoc |
 | MCP client | [agents/mcp-client.md](agents/mcp-client.md) | mcp.adoc |
 | Web fetch | [agents/web-fetch.md](agents/web-fetch.md) | web-fetch.adoc |
@@ -44,6 +45,7 @@ Multi-module Maven monorepo with a Quarkus extension pattern (`client/deployment
 - **`composition-model/`** - Thin, **Quarkus-free** module (plain records + Jackson YAML) holding the `agent.yml` composition manifest model: `CompositionManifest`/`BuildTime`/`Posture`, the single `CompositionManifestParser`, the policy+exceptions `isEnabled` logic, and the path conventions (`CompositionPaths`). Details: [agents/composition.md](agents/composition.md).
 - **`composition-maven-plugin/`** - Maven plugin (`qlawkus-maven-plugin`, goal prefix `qlawkus`) that turns the manifest into the pom **before** the build (`mvn qlawkus:generate`). Details: [agents/composition.md](agents/composition.md).
 - **`client/`** - Quarkus extension (core agent, cognition, REST, tools). Not a runnable app. **Database-free**: depends on no datasource/JDBC/Flyway/pgvector - the markdown stores are its `@DefaultBean` backend.
+- **`specialists/`** - Optional Quarkus extension (capability `specialists`): the owner's read-only specialist catalog and background crews. Details: [agents/crews.md](agents/crews.md).
 - **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`). Details: [agents/messaging.md](agents/messaging.md).
 - **`cognition-decision/`** - Optional capability `decision.nvidia`. When enabled at runtime it supplies a `TurnGate` using an NVIDIA NIM adapter for LangChain4j's yes/no `DecisionModel`. The gate sends user and assistant text, applies per-question thresholds, and reuses the core fail-open policy. It also supplies the `DuplicateJudge` that confirms a nominated pair in the memory review, which fails safe (keeps both facts). It has its own timeout, bulkhead and circuit breaker. See `site/content/operations.adoc`.
 - **`cognition-pgvector/`** - Optional Quarkus extension (`deployment/` + `runtime/`) holding the entire Postgres/pgvector backend for the cognition stores (the `store.pg` package, the Flyway migrations, and the datasource/pgvector config as `META-INF/microprofile-config.properties`). Present in `app/` and the published image, where it stays inactive (markdown) until a datasource is configured; absent in a markdown-only distribution. `requires` the `dev.omatheusmesmo.qlawkus.agent` capability.

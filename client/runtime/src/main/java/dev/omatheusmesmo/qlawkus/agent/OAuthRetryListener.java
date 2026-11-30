@@ -48,9 +48,14 @@ public class OAuthRetryListener {
         });
     }
 
-    private void resume(OAuthCallbackCompletedEvent event) {
+    void resume(OAuthCallbackCompletedEvent event) {
         String memoryId = event.memoryId();
         Log.infof("OAuthRetryListener: resuming agent for memoryId=%s", memoryId);
+
+        if (ConversationId.isCrew(memoryId)) {
+            Log.info("OAuthRetryListener: a crew worker is not revived, start the work again from the chat");
+            return;
+        }
 
         if (event.providerId() == null || event.chatId() == null) {
             Log.infof("OAuthRetryListener: no delivery info, agent will resume on next user message");

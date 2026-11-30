@@ -125,4 +125,16 @@ class MarkdownWorkingMemoryStoreTest {
     store.purgeAll();
     assertEquals(0, store.count());
   }
+
+  @Test
+  void crewWorkerMessagesNeverReachTheDaysJournalSlice() {
+    MarkdownWorkingMemoryStore store = store();
+    store.updateMessages("qlawkus-crew-0123456789abcdef-research", List.of(UserMessage.from("worker brief")));
+    store.updateMessages("qlawkus-shared", List.of(UserMessage.from("owner")));
+
+    List<ChatMessage> hits = store.findByDateRange(LocalDate.now(ZoneOffset.UTC));
+
+    assertEquals(1, hits.size());
+    assertEquals("owner", ((UserMessage) hits.get(0)).singleText());
+  }
 }

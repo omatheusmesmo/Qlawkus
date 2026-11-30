@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageType;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
@@ -30,7 +31,7 @@ public class TranscriptArchiveObserver {
   AgentConfig agentConfig;
 
   void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-    if (!agentConfig.transcriptArchive().enabled()) {
+    if (!agentConfig.transcriptArchive().enabled() || ConversationId.isCrew(event.memoryId())) {
       return;
     }
     for (ChatMessage message : event.messages()) {
