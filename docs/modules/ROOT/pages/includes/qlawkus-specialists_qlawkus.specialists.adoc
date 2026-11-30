@@ -196,6 +196,48 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++20+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-tokens]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-tokens[`+++qlawkus.specialists.crew.max-tokens+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-tokens+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Tokens a crew may use in all, summed over the model responses of its workers. Once the sum passes this, queued workers are cancelled and running ones stop after the model call they are in. `0` means no budget.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_TOKENS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_TOKENS+++`
+endif::add-copy-button-to-env-var[]
+--
+|long
+|`+++200000+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls[`+++qlawkus.specialists.crew.max-tool-calls+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-tool-calls+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Tool calls one worker may make. The call after the last one allowed is refused and the worker ends as failed.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_TOOL_CALLS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_TOOL_CALLS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++30+++`
+
 |===
 
 ifndef::no-duration-note[]

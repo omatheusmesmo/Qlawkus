@@ -105,9 +105,7 @@ class SpecialistCatalog {
     }
 
     private void requireAllowed(SpecialistsConfig.Tier tier) {
-        if (!config.allowedModels().contains(tier)) {
-            throw SpecialistProblem.invalid("Choose a model tier permitted by the owner.");
-        }
+        SpecialistsConfig.Tier.requirePermitted(config.allowedModels(), tier);
     }
 
     private void validate(SpecialistDefinition definition) {

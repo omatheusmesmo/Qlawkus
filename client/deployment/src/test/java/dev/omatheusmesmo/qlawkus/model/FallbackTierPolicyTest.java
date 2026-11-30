@@ -5,6 +5,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import jakarta.inject.Inject;
@@ -88,6 +89,93 @@ class FallbackTierPolicyTest {
 
         assertEquals("from-ollama", model.chat(request()).aiMessage().text());
         assertEquals(1, ollama.get());
+    }
+
+    @Test
+    void aTurnPinnedToTheFallbackTierIsAnsweredByTheLocalModelAlone() {
+        AtomicInteger primary = new AtomicInteger();
+        AtomicInteger secondary = new AtomicInteger();
+        AtomicInteger ollama = new AtomicInteger();
+        FallbackChatModel model = new FallbackChatModel(
+                counting(primary, "from-primary"), counting(secondary, "from-secondary"),
+                counting(ollama, "from-ollama"), chatGuard, secondaryGuard, enabled(true));
+
+        String answer = ModelScope.callAs(ServedTier.FALLBACK, null, () -> model.chat(request()).aiMessage().text());
+
+        assertEquals("from-ollama", answer);
+        assertEquals(0, primary.get(), "a pinned turn must not reach the default chain");
+        assertEquals(0, secondary.get());
+    }
+
+    @Test
+    void aFailingPrimaryPinnedByATurnIsTheTurnsFailureNotASwitchToTheSecondary() {
+        AtomicInteger secondary = new AtomicInteger();
+        AtomicInteger ollama = new AtomicInteger();
+        ChatModel primary = scripted(() -> {
+            throw new RuntimeException("primary is down");
+        });
+        FallbackChatModel model = new FallbackChatModel(
+                primary, counting(secondary, "from-secondary"), counting(ollama, "from-ollama"),
+                chatGuard, secondaryGuard, enabled(true));
+
+        assertThrows(RuntimeException.class,
+                () -> ModelScope.callAs(ServedTier.PRIMARY, null, () -> model.chat(request())));
+
+        assertEquals(0, secondary.get());
+        assertEquals(0, ollama.get());
+    }
+
+    @Test
+    void aTurnWhoseBudgetIsSpentIsRefusedBeforeAnyModelIsReached() {
+        AtomicInteger primary = new AtomicInteger();
+        FallbackChatModel model = new FallbackChatModel(
+                counting(primary, "from-primary"), counting(new AtomicInteger(), "from-secondary"),
+                counting(new AtomicInteger(), "from-ollama"), chatGuard, secondaryGuard, enabled(true));
+        ModelScope.Budget spent = new ModelScope.Budget() {
+            @Override
+            public boolean exhausted() {
+                return true;
+            }
+
+            @Override
+            public void spent(int tokens) {
+            }
+        };
+
+        assertThrows(ModelScope.BudgetExhausted.class,
+                () -> ModelScope.callAs(null, spent, () -> model.chat(request())));
+
+        assertEquals(0, primary.get());
+    }
+
+    @Test
+    void theTokensOfEachAnswerAreReportedToTheTurnsBudget() {
+        AtomicInteger reported = new AtomicInteger();
+        ChatModel primary = new ChatModel() {
+            @Override
+            public ChatResponse doChat(ChatRequest request) {
+                return ChatResponse.builder().aiMessage(AiMessage.from("ok"))
+                        .tokenUsage(new TokenUsage(30, 12)).build();
+            }
+        };
+        ModelScope.Budget tally = new ModelScope.Budget() {
+            @Override
+            public boolean exhausted() {
+                return false;
+            }
+
+            @Override
+            public void spent(int tokens) {
+                reported.addAndGet(tokens);
+            }
+        };
+        FallbackChatModel model = new FallbackChatModel(
+                primary, counting(new AtomicInteger(), "from-secondary"),
+                counting(new AtomicInteger(), "from-ollama"), chatGuard, secondaryGuard, enabled(true));
+
+        ModelScope.callAs(null, tally, () -> model.chat(request()));
+
+        assertEquals(42, reported.get());
     }
 
     private static ModelFallbackConfig enabled(boolean secondaryEnabled) {

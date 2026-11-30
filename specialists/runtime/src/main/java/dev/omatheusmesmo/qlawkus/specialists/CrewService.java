@@ -7,6 +7,8 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ModelScope;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
@@ -57,6 +59,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
     private static final String CREW_MDC = "crew";
+    private static final List<SpecialistsConfig.Tier> DEFAULT_PERMITTED =
+            List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK);
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
@@ -78,6 +82,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final int bulkhead;
     private final ScheduledExecutorService timers;
     private final AgentMeters meters;
+    private final List<SpecialistsConfig.Tier> permitted;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private Crew active;
@@ -89,7 +94,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 results::fireAsync, redactor::redact, Clock.systemUTC(),
-                workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters);
+                workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -117,8 +122,17 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
             Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead, ScheduledExecutorService timers, AgentMeters meters) {
+        this(settings, store, turn, executor, notices, redactor, clock, bulkhead, timers, meters, DEFAULT_PERMITTED);
+    }
+
+    /** {@code permitted} is the owner's model tiers, the same set specialists are held to. */
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            int bulkhead, ScheduledExecutorService timers, AgentMeters meters,
+            List<SpecialistsConfig.Tier> permitted) {
         this.timers = timers;
         this.meters = meters;
+        this.permitted = List.copyOf(permitted);
         this.settings = settings;
         this.store = store;
         this.turn = turn;
@@ -158,8 +172,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         var now = clock.instant();
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
-                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task), now))
-                        .toList());
+                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task),
+                        modelOf(task), now)).toList(), 0, null);
         store.save(crew);
         active = crew;
         Log.infof("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(), concurrency);
@@ -172,15 +186,41 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      * the worker's thread, but the model loop goes on calling tools, so every call is checked here.
      */
     @Override
-    public synchronized Optional<String> refusal(String memoryId) {
+    public Optional<String> refusal(String memoryId) {
         if (!ConversationId.isCrew(memoryId)) {
             return Optional.empty();
         }
-        String crewId = ConversationId.crewId(memoryId);
-        String name = ConversationId.crewWorker(memoryId);
-        boolean working = alive.stream()
-                .anyMatch(job -> !job.settled && job.crewId.equals(crewId) && job.name.equals(name));
-        return working ? Optional.empty() : Optional.of(STOPPED);
+        Crew ended;
+        synchronized (this) {
+            Job job = jobOf(ConversationId.crewId(memoryId), ConversationId.crewWorker(memoryId));
+            if (job == null || job.settled || job.halted) {
+                return Optional.of(STOPPED);
+            }
+            job.toolCalls++;
+            if (job.toolCalls <= settings.maxToolCalls()) {
+                return Optional.empty();
+            }
+            ended = settle(job, WorkerState.FAILED, null, toolCeilingError());
+            job.halted = true;
+        }
+        announce(ended);
+        return Optional.of(toolCeilingRefusal());
+    }
+
+    private Job jobOf(String crewId, String name) {
+        if (crewId == null || name == null) {
+            return null;
+        }
+        return alive.stream().filter(job -> job.crewId.equals(crewId) && job.name.equals(name)).findFirst()
+                .orElse(null);
+    }
+
+    private String toolCeilingError() {
+        return "stopped after " + settings.maxToolCalls() + " tool calls (qlawkus.specialists.crew.max-tool-calls)";
+    }
+
+    private String toolCeilingRefusal() {
+        return "Not run: this crew worker " + toolCeilingError() + ". Stop calling tools and end your reply now.";
     }
 
     /** The grant of a worker of the crew that is running, or empty when the conversation is not one of them. */
@@ -308,7 +348,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 return;
             }
             var now = clock.instant();
-            Job job = new Job(active.id(), next.name(), next.brief(), active.origin(), now);
+            Job job = new Job(active.id(), next.name(), next.brief(), active.origin(), now, next.model());
             active = active.update(next.name(), worker -> worker.started(now));
             saveQuietly(active);
             alive.add(job);
@@ -334,9 +374,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 job.thread = null;
                 clearCancellationInterrupt();
                 job.cancelDeadline();
-                finished = error == null
-                        ? settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null)
-                        : settle(job, WorkerState.FAILED, null, error);
+                if (error == null) {
+                    finished = settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null);
+                } else if (job.halted) {
+                    finished = settle(job, WorkerState.CANCELLED, null, null);
+                } else {
+                    finished = settle(job, WorkerState.FAILED, null, error);
+                }
                 alive.remove(job);
                 dispatch();
             }
@@ -347,10 +391,56 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private String runTurn(Job job) {
         MDC.put(CREW_MDC, job.crewId);
         try {
-            return turn.run(ConversationId.crew(job.crewId, job.name), PROMPT + job.brief, job.origin);
+            return ModelScope.callAs(servedName(job.model), job,
+                    () -> turn.run(ConversationId.crew(job.crewId, job.name), PROMPT + job.brief, job.origin));
         } finally {
             MDC.remove(CREW_MDC);
         }
+    }
+
+    private static String servedName(SpecialistsConfig.Tier tier) {
+        return switch (tier) {
+            case DEFAULT -> null;
+            case FALLBACK -> ServedTier.FALLBACK;
+            case PRIMARY -> ServedTier.PRIMARY;
+            case SECONDARY -> ServedTier.SECONDARY;
+        };
+    }
+
+    /**
+     * Adds the tokens one model answer reported to the crew. Passing the budget stops the crew: its queued workers
+     * are cancelled here, and its running ones stop at their next model call.
+     */
+    private void spend(Job job, int tokens) {
+        Crew ended = null;
+        synchronized (this) {
+            if (active == null || !active.id().equals(job.crewId)) {
+                return;
+            }
+            active = active.withTokens(active.tokens() + tokens);
+            long budget = settings.maxTokens();
+            if (budget > 0 && active.tokens() > budget && active.stopReason() == null) {
+                ended = stopForBudget();
+            } else {
+                saveQuietly(active);
+            }
+        }
+        announce(ended);
+    }
+
+    private Crew stopForBudget() {
+        var now = clock.instant();
+        List<CrewWorker> queued = active.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
+                .toList();
+        active = active.stoppedFor(Crew.StopReason.BUDGET).update(worker -> worker.state() == WorkerState.QUEUED
+                ? worker.finished(WorkerState.CANCELLED, now, null, null) : worker);
+        queued.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
+        alive.stream().filter(job -> job.crewId.equals(active.id())).forEach(job -> job.halted = true);
+        if (active.settled()) {
+            return conclude(AgentMeters.CREW_CANCELLED);
+        }
+        saveQuietly(active);
+        return null;
     }
 
     /**
@@ -405,8 +495,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private void finish(Crew crew, String outcome, Instant at) {
         Duration took = Duration.between(crew.createdAt(), at);
         meters.crewFinished(outcome, took);
-        Log.infof("Crew finished crew=%s outcome=%s duration=%dms done=%d failed=%d timeout=%d cancelled=%d",
-                crew.id(), outcome, took.toMillis(), count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED),
+        Log.infof("Crew finished crew=%s outcome=%s stop=%s duration=%dms done=%d failed=%d timeout=%d cancelled=%d",
+                crew.id(), outcome, crew.stopReason() == null ? "none" : crew.stopReason(), took.toMillis(),
+                count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED),
                 count(crew, WorkerState.TIMEOUT), count(crew, WorkerState.CANCELLED));
     }
 
@@ -430,6 +521,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     private static String outcomeOf(Crew crew) {
+        if (crew.stopReason() != null) {
+            return AgentMeters.CREW_CANCELLED;
+        }
         long done = count(crew, WorkerState.DONE);
         if (done == crew.workers().size()) {
             return AgentMeters.CREW_DONE;
@@ -449,7 +543,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (crew == null || !crew.origin().hasChat()) {
             return;
         }
-        StringBuilder notice = new StringBuilder("Crew \"").append(crew.title()).append("\" finished.");
+        StringBuilder notice = new StringBuilder("Crew \"").append(crew.title()).append("\" finished");
+        if (crew.stopReason() == Crew.StopReason.BUDGET) {
+            notice.append(" (stopped: token budget of ").append(settings.maxTokens()).append(" reached)");
+        }
+        notice.append('.');
         crew.workers().forEach(worker -> notice.append("\n- ").append(worker.name()).append(": ")
                 .append(worker.state()));
         notice.append("\nCrew id: ").append(crew.id()).append(". Ask for its status to read the results.");
@@ -511,6 +609,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 throw SpecialistProblem.invalid("Each brief must be 1 to " + MAX_BRIEF + " characters.");
             }
             CrewAccess.parse(task.access());
+            SpecialistsConfig.Tier.requirePermitted(permitted, modelOf(task));
             CrewGrant grant = grantOf(task);
             if (grant.tools().size() > MAX_TOOLS
                     || grant.tools().stream().anyMatch(name -> !TOOL_NAME.matcher(name).matches())) {
@@ -521,6 +620,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (looksSecret(title) || tasks.stream().anyMatch(task -> looksSecret(task.brief()))) {
             throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
         }
+    }
+
+    private SpecialistsConfig.Tier modelOf(CrewTask task) {
+        return task.model() == null || task.model().isBlank() ? SpecialistsConfig.Tier.DEFAULT
+                : SpecialistsConfig.Tier.parse(task.model());
     }
 
     private CrewGrant grantOf(CrewTask task) {
@@ -539,24 +643,44 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return HexFormat.of().formatHex(bytes);
     }
 
-    /** One worker thread. {@code settled} and {@code thread} are guarded by the service's monitor. */
-    private final class Job {
+    /**
+     * One worker thread. {@code settled}, {@code halted}, {@code toolCalls} and {@code thread} are guarded by the
+     * service's monitor. It is the model budget of its turn: a halted worker is refused its next model call.
+     */
+    private final class Job implements ModelScope.Budget {
 
         private final String crewId;
         private final String name;
         private final String brief;
         private final CrewOrigin origin;
         private final Instant startedAt;
+        private final SpecialistsConfig.Tier model;
         private boolean settled;
+        private boolean halted;
+        private int toolCalls;
         private Thread thread;
         private ScheduledFuture<?> deadline;
 
-        private Job(String crewId, String name, String brief, CrewOrigin origin, Instant startedAt) {
+        private Job(String crewId, String name, String brief, CrewOrigin origin, Instant startedAt,
+                SpecialistsConfig.Tier model) {
             this.crewId = crewId;
             this.name = name;
             this.brief = brief;
             this.origin = origin;
             this.startedAt = startedAt;
+            this.model = model;
+        }
+
+        @Override
+        public boolean exhausted() {
+            synchronized (CrewService.this) {
+                return halted;
+            }
+        }
+
+        @Override
+        public void spent(int tokens) {
+            CrewService.this.spend(this, tokens);
         }
 
         private boolean attach() {

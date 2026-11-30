@@ -14,6 +14,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -62,12 +63,40 @@ public class FallbackChatModel implements ChatModel {
 
     @Override
     public ChatResponse doChat(ChatRequest request) {
+        ModelScope.admit();
+        Optional<String> pinned = ModelScope.pinnedTier();
+        if (pinned.isPresent()) {
+            return pinnedCall(request, pinned.get());
+        }
         if (!config.fallbackEnabled()) {
             return guard.callPrimaryOnly(() -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)));
         }
         String next = config.secondaryEnabled() ? AgentMeters.TIER_SECONDARY : AgentMeters.TIER_FALLBACK;
         return guard.call(() -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)), next,
                 () -> afterPrimary(request));
+    }
+
+    /**
+     * A turn pinned to one tier gets that tier and no other: a failure is the turn's failure, not a switch to
+     * the next tier, because the owner chose the model.
+     */
+    private ChatResponse pinnedCall(ChatRequest request, String tier) {
+        return switch (tier) {
+            case ServedTier.PRIMARY -> guard.callPrimaryOnly(
+                    () -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)));
+            case ServedTier.SECONDARY -> {
+                if (!config.secondaryEnabled()) {
+                    throw new IllegalStateException("The secondary model tier is not configured.");
+                }
+                yield secondaryGuard.call(
+                        () -> ServedTier.answered(ServedTier.SECONDARY, secondary.chat(FallbackRequests.forFallback(request))),
+                        () -> {
+                            throw new IllegalStateException("The pinned secondary model tier failed.");
+                        });
+            }
+            case ServedTier.FALLBACK -> ollama(request);
+            default -> throw new IllegalArgumentException("Unknown model tier: " + tier);
+        };
     }
 
     private ChatResponse afterPrimary(ChatRequest request) {
