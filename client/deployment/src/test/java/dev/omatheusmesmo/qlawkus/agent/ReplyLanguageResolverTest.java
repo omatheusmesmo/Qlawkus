@@ -83,4 +83,30 @@ class ReplyLanguageResolverTest {
         resolver.resolve("conversation-0", "olá", AgentReplyStyle.DEFAULT);
         assertNull(observedStable.get(), "the oldest code is evicted at the bound");
     }
+
+    @Test
+    void detectingAReplyLanguageNeitherPinsNorReadsTheUtteranceDecision() {
+        AtomicReference<String> observedStable = new AtomicReference<>();
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            observedStable.set(stable);
+            return message.startsWith("Claro") ? "pt" : "en";
+        });
+        assertNull(resolver.settledLanguage("owner"));
+        assertEquals("pt", resolver.detectReplyLanguage("owner", "Claro, aqui está a resposta."));
+        assertNull(resolver.settledLanguage("owner"));
+        resolver.resolve("owner", "hello", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.settledLanguage("owner"));
+        assertEquals("pt", resolver.detectReplyLanguage("owner", "Claro, aqui está a resposta."));
+        assertEquals("en", resolver.settledLanguage("owner"));
+        assertEquals("en", observedStable.get());
+    }
+
+    @Test
+    void aBlankOrFailingReplyDetectionIsUnknown() {
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            throw new IllegalStateException("provider unavailable");
+        });
+        assertNull(resolver.detectReplyLanguage("owner", "   "));
+        assertNull(resolver.detectReplyLanguage("owner", "Claro"));
+    }
 }

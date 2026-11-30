@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
@@ -85,6 +86,9 @@ public class MessagingOrchestrator {
 
     @Inject
     VoiceResponsePreference voicePreference;
+
+    @Inject
+    ReplyLanguageResolver replyLanguages;
 
     @Inject
     ConversationControl conversationControl;
@@ -196,7 +200,7 @@ public class MessagingOrchestrator {
             } else {
                 return Uni.createFrom()
                     .item(() -> MessagingLog.within(channel, conversation,
-                            () -> ttsRouter.synthesize(stripForSpeech(result.text()), result.language())))
+                            () -> synthesizeReply(result, conversation)))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(audio -> notificationService.sendVoice(
                         channel, message.chatId(), audio,
@@ -206,6 +210,23 @@ public class MessagingOrchestrator {
             }
         }
         return notificationService.send(channel, message.chatId(), result.text(), conversation);
+    }
+
+    private byte[] synthesizeReply(AgentResult result, String conversation) {
+        String speech = stripForSpeech(result.text());
+        return ttsRouter.synthesize(speech, speechLanguage(result, speech, conversation));
+    }
+
+    private String speechLanguage(AgentResult result, String speech, String conversation) {
+        if (result.language() != null) {
+            return result.language();
+        }
+        String detected = replyLanguages.detectReplyLanguage(conversation, speech);
+        if (detected != null) {
+            return detected;
+        }
+        String settled = replyLanguages.settledLanguage(conversation);
+        return settled != null ? settled : ttsConfig.defaultLanguage();
     }
 
     private String voiceFilename(String text) {
@@ -305,9 +326,8 @@ public class MessagingOrchestrator {
             activated = true;
         }
         if (detectVoiceIntent(text) && ttsRouter.enabled()) {
-            String defaultTtsLanguage = ttsConfig.defaultLanguage();
-            voicePreference.request(defaultTtsLanguage);
-            Log.infof("MessagingOrchestrator: auto-detected voice intent from user message, default language=%s (LLM may override)", defaultTtsLanguage);
+            voicePreference.request(null);
+            Log.info("MessagingOrchestrator: auto-detected voice intent from user message, language follows the reply (LLM may override)");
         }
         AgentResult result;
         boolean clearRequested;

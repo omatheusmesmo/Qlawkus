@@ -105,8 +105,17 @@ The `openai` kind uses the REST Client `tts-openai-api` and the `elevenlabs` kin
 
 A voice reply is requested in one of two ways, whichever happens first:
 
-* *The orchestrator detects voice intent in the incoming text.* Before the agent runs, a message matching the voice-intent pattern ("manda audio", "reply by voice", "me responde por voz", English or Portuguese) pre-arms a voice reply in `TTS_DEFAULT_LANGUAGE`. This is a plain regex on the message, not a model decision, so it works even when the model ignores the tool.
-* *The agent calls `respondWithVoice`.* Its system prompt tells it to do so when you ask for audio. The tool call carries the ISO 639-1 language code of the reply (e.g. `pt` or `en`), which overrides the language the detector picked.
+* *The orchestrator detects voice intent in the incoming text.* Before the agent runs, a message matching the voice-intent pattern ("manda audio", "reply by voice", "me responde por voz", English or Portuguese) pre-arms a voice reply. This is a plain regex on the message, not a model decision, so it works even when the model ignores the tool. The language is not fixed here; it is chosen when the reply is spoken, as described below.
+* *The agent calls `respondWithVoice`.* Its system prompt tells it to do so when you ask for audio. The tool call carries the ISO 639-1 language code of the reply (e.g. `pt` or `en`), which overrides every other choice.
+
+The language of a messaging voice reply is the first of these that is known:
+
+1. The code the agent passed to `respondWithVoice`.
+2. The language of the reply text, classified by the same reply-language policy the text chat uses (`qlawkus.reply-language.enabled=true` in the reference app). A reply the classifier cannot place falls through.
+3. The language the conversation has settled on from earlier messages.
+4. `TTS_DEFAULT_LANGUAGE`.
+
+Steps 2 and 3 need that classification enabled; without it the reply is spoken in `TTS_DEFAULT_LANGUAGE` unless the agent passed a code.
 
 From there:
 
@@ -319,7 +328,7 @@ The test profile sets small frame and utterance budgets, so the command raises t
 | Transcription does nothing | Set `WHISPER_API_KEY` (a blank key disables STT)
 | Voice request answered as text | Set `TTS_ENABLED=true` and configure the provider for that language
 | TTS provider not configured | Set `TTS_<LANG>_*` for the requested language, or point it at `TTS_DEFAULT_LANGUAGE`
-| Wrong language voice | The agent must pass the right language code to `respondWithVoice`. In the live session, leave the Language selector on Auto or choose the language explicitly
+| Wrong language voice | The agent must pass the right language code to `respondWithVoice`. In the live session, leave the Language selector on Auto or choose the language explicitly. In messaging, set `qlawkus.reply-language.enabled=true` so the reply language is detected from the text
 | Audio format errors | Set the provider's `response-format` to `mp3`
 |===
 
