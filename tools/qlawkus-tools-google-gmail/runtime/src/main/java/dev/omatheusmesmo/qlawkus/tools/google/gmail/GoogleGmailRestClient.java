@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tools.google.gmail;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailDraft;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailDraftRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessage;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageList;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailModifyRequest;
@@ -57,6 +59,12 @@ public interface GoogleGmailRestClient {
     GmailMessage sendMessage(
         @PathParam("userId") String userId,
         GmailSendRequest request);
+
+    @POST
+    @Path("/{userId}/drafts")
+    GmailDraft createDraft(
+        @PathParam("userId") String userId,
+        GmailDraftRequest request);
 
     @POST
     @Path("/{userId}/messages/{messageId}/trash")

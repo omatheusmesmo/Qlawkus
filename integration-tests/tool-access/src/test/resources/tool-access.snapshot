@@ -10,6 +10,7 @@ checkSecurity	READ	INFERRED
 closeSession	EXECUTE	FALLBACK
 configureHeartbeat	UPDATE	DECLARED
 configureMcpConnection	EXECUTE	FALLBACK
+createEmailDraft	CREATE	INFERRED
 createEvent	CREATE	INFERRED
 createSpecialist	CREATE	INFERRED
 crewStatus	READ	DECLARED

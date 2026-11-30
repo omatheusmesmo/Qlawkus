@@ -8,6 +8,8 @@ import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailDraft;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailDraftRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessage;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageList;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailModifyRequest;
@@ -102,8 +104,7 @@ public class GmailTool {
             return "Email to " + to + " with subject '" + subject + "' was already sent recently. Skipping duplicate.";
         }
 
-        String rawEmail = buildRawEmail(to, subject, body);
-        String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(rawEmail.getBytes(StandardCharsets.UTF_8));
+        String encoded = encodeMessage(to, subject, body, null);
 
         try {
             apiExecutor.executeWithAuthRetry(() -> {
@@ -152,11 +153,10 @@ public class GmailTool {
             boolean allRecipients = replyAll != null ? replyAll : false;
             String recipients = resolveReplyRecipients(from, to, cc, replyTo, allRecipients);
 
-            String rawEmail = buildReplyEmail(recipients, subject, body, messageIdHeader, messageIdHeader);
-        String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(rawEmail.getBytes(StandardCharsets.UTF_8));
+            String encoded = encodeMessage(recipients, subject, body, messageIdHeader);
 
-        apiExecutor.executeWithAuthRetry(() -> {
-            gmailClient.sendMessage(config.userId(), new GmailSendRequest(encoded, threadId));
+            apiExecutor.executeWithAuthRetry(() -> {
+                gmailClient.sendMessage(config.userId(), new GmailSendRequest(encoded, threadId));
                 return null;
             });
             markSent(dedupKey);
@@ -164,6 +164,36 @@ public class GmailTool {
         } catch (Exception e) {
             Log.errorf(e, "Failed to reply to Gmail message %s", messageId);
             return GoogleApiDiagnostics.diagnose("reply to Gmail message", e);
+        }
+    }
+
+    @Tool("Create a Gmail draft without sending it, so the owner can review it and send it from Gmail. " +
+        "Provide recipient email, subject and body text. Pass replyToMessageId to create the draft as a reply " +
+        "inside that message's thread.")
+    public String createEmailDraft(
+        @P("Recipient email address") String to,
+        @P("Email subject") String subject,
+        @P("Email body text") String body,
+        @P(value = "ID of the Gmail message to reply to. Omit for a new email.", required = false) String replyToMessageId) {
+
+        try {
+            String threadId = null;
+            String messageIdHeader = null;
+            if (replyToMessageId != null && !replyToMessageId.isBlank()) {
+                GmailMessage original = apiExecutor.executeWithAuthRetry(() ->
+                    gmailClient.getMessage(config.userId(), replyToMessageId, "metadata"));
+                threadId = original.threadId();
+                messageIdHeader = original.messageIdHeader();
+            }
+
+            String encoded = encodeMessage(to, subject, body, messageIdHeader);
+            GmailDraftRequest request = new GmailDraftRequest(new GmailSendRequest(encoded, threadId));
+            GmailDraft draft = apiExecutor.executeWithAuthRetry(() ->
+                gmailClient.createDraft(config.userId(), request));
+            return "Draft " + draft.id() + " created and NOT sent. The owner can review and send it from Gmail.";
+        } catch (Exception e) {
+            Log.errorf(e, "Failed to create Gmail draft");
+            return GoogleApiDiagnostics.diagnose("create Gmail draft", e);
         }
     }
 
@@ -268,24 +298,17 @@ public class GmailTool {
         return sb.toString();
     }
 
-    private String buildRawEmail(String to, String subject, String body) {
-        return "To: " + to + "\r\n" +
+    private String encodeMessage(String to, String subject, String body, String inReplyTo) {
+        String replyHeaders = inReplyTo != null
+            ? "In-Reply-To: " + inReplyTo + "\r\nReferences: " + inReplyTo + "\r\n"
+            : "";
+        String mime = "To: " + to + "\r\n" +
             "Subject: =?UTF-8?B?" + Base64.getEncoder().encodeToString(subject.getBytes(StandardCharsets.UTF_8)) + "?=\r\n" +
+            replyHeaders +
             "Content-Type: text/plain; charset=UTF-8\r\n" +
             "Content-Transfer-Encoding: base64\r\n\r\n" +
             Base64.getEncoder().encodeToString(body.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private String buildReplyEmail(String to, String subject, String body, String inReplyTo, String references) {
-        String replyHeader = inReplyTo != null ? "In-Reply-To: " + inReplyTo + "\r\n" : "";
-        String referencesHeader = references != null ? "References: " + references + "\r\n" : "";
-        return "To: " + to + "\r\n" +
-            "Subject: =?UTF-8?B?" + Base64.getEncoder().encodeToString(subject.getBytes(StandardCharsets.UTF_8)) + "?=\r\n" +
-            replyHeader +
-            referencesHeader +
-            "Content-Type: text/plain; charset=UTF-8\r\n" +
-            "Content-Transfer-Encoding: base64\r\n\r\n" +
-            Base64.getEncoder().encodeToString(body.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(mime.getBytes(StandardCharsets.UTF_8));
     }
 
     private String resolveReplyRecipients(String from, String to, String cc, String replyTo, boolean replyAll) {
