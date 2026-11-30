@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @QlawTool
@@ -39,6 +40,8 @@ public class CalendarTool {
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
     private static final String NOTIFY_GUESTS = "all";
+
+    private static final Pattern PLAIN_DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     @Inject
     GoogleCalendarConfig config;
@@ -92,19 +95,41 @@ public class CalendarTool {
     @Tool("Create a Google Calendar event. Provide summary, start time and end time. Optionally provide location and attendee email addresses.")
     public String createEvent(
             @P("Event title or summary") String summary,
-            @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00") String startTime,
-            @P("End time in ISO-8601 format, e.g. 2026-05-10T15:00:00-03:00") String endTime,
+            @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00, or a plain date such as 2026-05-10 for an all-day event") String startTime,
+            @P("End time in ISO-8601 format, e.g. 2026-05-10T15:00:00-03:00. For an all-day event give plain dates; the end date is inclusive.") String endTime,
             @P(value = "Location of the event", required = false) String location,
             @P(value = "List of attendee email addresses", required = false) List<String> attendeeEmails,
-            @P(value = "IANA time zone for the event, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone) {
+            @P(value = "IANA time zone for the event, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone,
+            @P(value = "Description of the event", required = false) String description) {
 
         String zone = zoneOrDefault(timeZone);
         if (!isKnownZone(zone)) {
             return unknownZoneRefusal(zone);
         }
+        boolean allDay = isPlainDate(startTime);
+        if (allDay != isPlainDate(endTime)) {
+            return "Use plain dates for both start and end (all-day) or date-times for both.";
+        }
 
-        EventDateTime startDto = eventTime(startTime, zone);
-        EventDateTime endDto = eventTime(endTime, zone);
+        EventDateTime startDto;
+        EventDateTime endDto;
+        try {
+            if (allDay) {
+                LocalDate firstDay = LocalDate.parse(startTime);
+                LocalDate lastDay = LocalDate.parse(endTime);
+                if (lastDay.isBefore(firstDay)) {
+                    return "The end must not be before the start.";
+                }
+                startDto = new EventDateTime(null, firstDay.toString(), null);
+                endDto = new EventDateTime(null, lastDay.plusDays(1).toString(), null);
+            } else {
+                startDto = eventTime(startTime, zone);
+                endDto = eventTime(endTime, zone);
+            }
+        } catch (DateTimeParseException e) {
+            return "Could not read the time: use ISO-8601 with an offset, e.g. 2026-05-10T14:00:00-03:00, "
+                    + "or plain dates, e.g. 2026-05-10, for an all-day event.";
+        }
 
         List<CalendarEventAttendee> attendees = List.of();
         if (attendeeEmails != null && !attendeeEmails.isEmpty()) {
@@ -114,7 +139,7 @@ public class CalendarTool {
         }
 
         CalendarEvent event = new CalendarEvent(
-                null, summary, null, location, startDto, endDto, null, attendees, null);
+                null, summary, description, location, startDto, endDto, null, attendees, null);
 
         try {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
@@ -363,6 +388,10 @@ public class CalendarTool {
 
     private static String unknownZoneRefusal(String zone) {
         return "Unknown time zone: " + zone + ". Use an IANA name such as America/Sao_Paulo.";
+    }
+
+    private static boolean isPlainDate(String value) {
+        return value != null && PLAIN_DATE.matcher(value).matches();
     }
 
     private static EventDateTime eventTime(String isoTime, String zone) {
