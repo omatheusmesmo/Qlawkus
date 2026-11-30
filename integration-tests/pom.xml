@@ -27,6 +27,7 @@
     <module>smoke</module>
     <module>brag</module>
     <module>code-review</module>
+    <module>web-search</module>
     <module>messaging</module>
     <module>tool-access</module>
     <module>live-provider</module>
