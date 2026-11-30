@@ -38,6 +38,12 @@ Facts are written from several sources, each tagged so producers and purges neve
 * `episodic-consolidator` - a nightly job summarizes each day into a journal.
 * `transcript` - every message is archived for full-text recall; transcripts are excluded from active memory so curated facts stay clean, and are searched on demand with the `searchTranscripts` tool.
 
+What the `semantic-extractor` stores is deliberately narrow:
+
+* It reads only the latest exchange: the newest user message and the final answer that followed it. Earlier turns are not mined again, and tool results and system messages are never part of its input, so a listing returned by a tool or injected text cannot become a fact about the owner.
+* It stores only the lines the model returns as bullets (a `- ` prefix) that read as a sentence: at least 3 and at most 300 characters, containing a letter, and not starting with a bracket, brace, quote or backtick. A preamble, a code fence or a JSON reply therefore stores nothing, or only the bullets it contains.
+* It stores at most 10 facts per turn. Any further bullets are dropped, and the log counts them.
+
 == Background curation
 
 The agent maintains its own memory so it does not rot:

@@ -24,6 +24,10 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.time.Duration;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,6 +37,24 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 @ConnectWireMock
 @Execution(ExecutionMode.SAME_THREAD)
 class CognitionTest {
+
+    private static final String EXTRACTION_REPLY = """
+            {
+              "id": "chatcmpl-extraction",
+              "object": "chat.completion",
+              "created": 1677652288,
+              "model": "z-ai/glm-5.1",
+              "choices": [{
+                "index": 0,
+                "message": {
+                  "role": "assistant",
+                  "content": "- User states a durable preference"
+                },
+                "finish_reason": "stop"
+              }],
+              "usage": {"prompt_tokens": 9, "completion_tokens": 3, "total_tokens": 12}
+            }
+            """;
 
     WireMock wiremock;
 
@@ -51,6 +73,13 @@ class CognitionTest {
     @BeforeEach
     void setupStubs() {
         QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+        wiremock.register(post(urlEqualTo("/v1/chat/completions"))
+                .withRequestBody(containing("Extract factual information"))
+                .atPriority(5)
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody(EXTRACTION_REPLY)));
     }
 
     @AfterEach
