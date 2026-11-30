@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -94,13 +95,16 @@ public class CalendarTool {
             @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00") String startTime,
             @P("End time in ISO-8601 format, e.g. 2026-05-10T15:00:00-03:00") String endTime,
             @P(value = "Location of the event", required = false) String location,
-            @P(value = "List of attendee email addresses", required = false) List<String> attendeeEmails) {
+            @P(value = "List of attendee email addresses", required = false) List<String> attendeeEmails,
+            @P(value = "IANA time zone for the event, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone) {
 
-        OffsetDateTime start = OffsetDateTime.parse(startTime).withOffsetSameInstant(ZoneOffset.UTC);
-        OffsetDateTime end = OffsetDateTime.parse(endTime).withOffsetSameInstant(ZoneOffset.UTC);
+        String zone = zoneOrDefault(timeZone);
+        if (!isKnownZone(zone)) {
+            return unknownZoneRefusal(zone);
+        }
 
-        EventDateTime startDto = new EventDateTime(start.format(RFC3339), null, null);
-        EventDateTime endDto = new EventDateTime(end.format(RFC3339), null, null);
+        EventDateTime startDto = eventTime(startTime, zone);
+        EventDateTime endDto = eventTime(endTime, zone);
 
         List<CalendarEventAttendee> attendees = List.of();
         if (attendeeEmails != null && !attendeeEmails.isEmpty()) {
@@ -134,7 +138,8 @@ public class CalendarTool {
             @P(value = "New end time in ISO-8601 format, e.g. 2026-05-10T15:00:00-03:00", required = false) String endTime,
             @P(value = "New location", required = false) String location,
             @P(value = "New description", required = false) String description,
-            @P(value = "The complete new list of guest email addresses", required = false) List<String> attendeeEmails) {
+            @P(value = "The complete new list of guest email addresses", required = false) List<String> attendeeEmails,
+            @P(value = "IANA time zone for startTime and endTime, such as America/Sao_Paulo; defaults to the agent's time zone", required = false) String timeZone) {
 
         boolean hasGuests = attendeeEmails != null && !attendeeEmails.isEmpty();
         boolean moves = startTime != null || endTime != null;
@@ -149,9 +154,13 @@ public class CalendarTool {
         EventDateTime startDto = null;
         EventDateTime endDto = null;
         if (moves) {
+            String zone = zoneOrDefault(timeZone);
+            if (!isKnownZone(zone)) {
+                return unknownZoneRefusal(zone);
+            }
             try {
-                startDto = utc(startTime);
-                endDto = utc(endTime);
+                startDto = eventTime(startTime, zone);
+                endDto = eventTime(endTime, zone);
             } catch (DateTimeParseException e) {
                 return "Could not read the time: use ISO-8601 with an offset, e.g. 2026-05-10T14:00:00-03:00.";
             }
@@ -344,9 +353,21 @@ public class CalendarTool {
                 + ", or it was already deleted. Call listEvents for the current ids.";
     }
 
-    private static EventDateTime utc(String isoTime) {
+    private String zoneOrDefault(String timeZone) {
+        return timeZone == null || timeZone.isBlank() ? timezoneNormalizer.userZone().getId() : timeZone.strip();
+    }
+
+    private static boolean isKnownZone(String zone) {
+        return ZoneId.getAvailableZoneIds().contains(zone);
+    }
+
+    private static String unknownZoneRefusal(String zone) {
+        return "Unknown time zone: " + zone + ". Use an IANA name such as America/Sao_Paulo.";
+    }
+
+    private static EventDateTime eventTime(String isoTime, String zone) {
         return new EventDateTime(
-                OffsetDateTime.parse(isoTime).withOffsetSameInstant(ZoneOffset.UTC).format(RFC3339), null, null);
+                OffsetDateTime.parse(isoTime).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), null, zone);
     }
 
     private String diagnoseFailure(String operation, Exception e) {
