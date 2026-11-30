@@ -12,6 +12,7 @@ import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
@@ -26,6 +27,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class QlawToolContributionTest {
+
+    private static final String HELD = "Waiting for the owner's approval.";
+
     @Test
     void dynamicToolsAreResolvedAgainOnEachTurn() {
         var current = new AtomicReference<>(result("mcp_first", (request, memory) -> "first"));
@@ -85,7 +89,7 @@ class QlawToolContributionTest {
     }
 
     @Test
-    void insideACrewWorkerARemoteToolFollowsTheMatrix() {
+    void insideACrewWorkerARemoteToolTheMatrixHoldsWaitsForTheOwner() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
         provider.delivery = new AgentDeliveryContext();
         provider.approvalPolicy = mock(ApprovalPolicy.class);
@@ -95,7 +99,8 @@ class QlawToolContributionTest {
             assertEquals("ran", callOnly(provider));
 
             when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
-            assertTrue(callOnly(provider).startsWith("Not run"));
+            when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            assertEquals(HELD, callOnly(provider));
 
             provider.permissions = name -> PermissionLevel.DENY;
             assertTrue(provider.provideTools(null).tools().isEmpty());
@@ -105,7 +110,7 @@ class QlawToolContributionTest {
     }
 
     @Test
-    void insideAHeartbeatARemoteToolFollowsTheMatrixAndWaitsOnlyWhenTheGateSaysSo() {
+    void insideAHeartbeatARemoteToolTheMatrixHoldsWaitsForTheOwner() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
         provider.delivery = new AgentDeliveryContext();
         provider.approvalPolicy = mock(ApprovalPolicy.class);
@@ -115,7 +120,8 @@ class QlawToolContributionTest {
             assertEquals("ran", callOnly(provider));
 
             when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
-            assertTrue(callOnly(provider).startsWith("Not run"));
+            when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            assertEquals(HELD, callOnly(provider));
 
             provider.permissions = name -> PermissionLevel.DENY;
             assertTrue(provider.provideTools(null).tools().isEmpty());
@@ -125,14 +131,15 @@ class QlawToolContributionTest {
     }
 
     @Test
-    void outsideAnUnattendedConversationARemoteToolIsNeverRefusedByTheGate() {
+    void inAnOwnerConversationARemoteToolTheMatrixHoldsWaitsForTheOwnerToo() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
         provider.delivery = new AgentDeliveryContext();
         provider.approvalPolicy = mock(ApprovalPolicy.class);
         when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
+        when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
         provider.delivery.set(ConversationId.SHARED, "discord", "chat");
         try {
-            assertEquals("ran", callOnly(provider));
+            assertEquals(HELD, callOnly(provider));
         } finally {
             provider.delivery.clear();
         }
@@ -159,6 +166,9 @@ class QlawToolContributionTest {
         provider.extensionTools = instances();
         provider.contributors = instances(contributors);
         provider.tracer = instances();
+        provider.approvalPolicy = mock(ApprovalPolicy.class);
+        provider.approvals = mock(ApprovalGate.class);
+        provider.delivery = new AgentDeliveryContext();
         provider.meters = mock(AgentMeters.class);
         provider.streamedTools = mock(StreamedToolContext.class);
         when(provider.streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);

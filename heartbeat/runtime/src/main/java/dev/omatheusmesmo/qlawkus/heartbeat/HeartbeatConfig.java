@@ -53,8 +53,7 @@ public interface HeartbeatConfig {
      * {@code qlawkus.approval.tools} and the extensions' own requirements still apply. {@code read-only}
      * makes every tool that is not a read wait, whatever the matrix says, and uses only the class the
      * build gave the tool, so a remote server's own hints never widen what runs unattended. A contributed
-     * (MCP) tool that has to wait is refused in the turn rather than queued, because an approval can only
-     * resume a built-in tool.
+     * (MCP) tool that has to wait is queued for the owner like a built-in tool.
      */
     @WithDefault("matrix")
     HeartbeatUnattended unattended();

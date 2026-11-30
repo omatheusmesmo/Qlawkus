@@ -169,11 +169,11 @@ A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) i
 
 === The heartbeat
 
-The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, as described under Repeated calls below. Each reuse is counted as the `reused` outcome of `qlawkus.approval.requests`, and each held call as `qlawkus.approval.unattended`; see xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself]. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
+The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, as described under Repeated calls below. Each reuse is counted as the `reused` outcome of `qlawkus.approval.requests`, and each held call as `qlawkus.approval.unattended`; see xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself]. A contributed (MCP) tool waits for an approval like a built-in tool, in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
 
 === What it does not cover
 
-`deny` and the matrix `ask` apply to `@QlawTool` tools. The tools an external contributor supplies (remote MCP tools) can be hidden with `deny` but cannot be gated with `ask`, for the reason given under <<Limits>>. A tool approved earlier and still pending when its cell becomes `deny` does not run: the approval fails with a message saying the policy denied it.
+`deny` and `ask` apply to `@QlawTool` tools and to the tools an external contributor supplies (remote MCP tools). A tool approved earlier and still pending when its cell becomes `deny` does not run: the approval fails with a message saying the policy denied it.
 
 == How a gated call is handled
 
@@ -339,8 +339,9 @@ The full reference is in xref:config-reference.adoc#_approval[Configuration Refe
 
 == Limits
 
-* Tools declared on the AI service are not gated. Only `@QlawTool` tools are.
-* Tools contributed by an external source (the remote tools of MCP servers, through `QlawToolContributor`) are not gated. The resume path can only rebuild a `@QlawTool` executor by name, so an approved remote call could not be released, and a gate that records a request it cannot execute would be worse than none. Control which servers are connected instead: `configureMcpConnection` is gated in `hitl`, and the console and admin API are owner-only.
+* Tools declared on the AI service are not gated. `@QlawTool` tools and contributed (remote MCP) tools are.
+* An approval binds the tool name and the arguments, not the server behind the name. If an MCP connection is replaced while a request is pending, the approved call goes to the new server. If the connection is removed or disconnected, the request fails and nothing runs.
+* A heartbeat turn asks for every contributed tool, including one its server declares read only: only the class known at build time lets a call run unattended.
 * Slack has no approval buttons (see <<Buttons>>).
 * A tool has one access class, the most consequential thing it can do, so a tool that performs several actions is gated as one (see <<Access classes>>).
 * The model cannot approve, and no tool can apply a permission change directly or reach the approval decision path (`proposePermissionChange` can only create a pending owner approval request).
