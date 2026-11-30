@@ -17,6 +17,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.notContaining;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -82,7 +83,7 @@ class CalendarWireMockTest {
                 "2026-05-12T14:00:00-03:00",
                 "2026-05-12T15:00:00-03:00",
                 "Room 3",
-                null, null, null, null);
+                null, null, null, null, null);
 
         assertTrue(result.contains("Sprint Review"), "Should contain created event. Got: " + result);
     }
@@ -92,7 +93,7 @@ class CalendarWireMockTest {
         stubCreate("Offset Check");
 
         String result = calendarTool.createEvent("Offset Check",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null, null);
 
         assertTrue(result.contains("Offset Check"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -110,7 +111,7 @@ class CalendarWireMockTest {
         stubCreate("Lisbon Call");
 
         String result = calendarTool.createEvent("Lisbon Call",
-                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, "Europe/Lisbon", null, null);
+                "2026-07-01T09:00:00+01:00", "2026-07-01T09:30:00+01:00", null, null, "Europe/Lisbon", null, null, null);
 
         assertTrue(result.contains("Lisbon Call"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -126,7 +127,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesAnUnknownTimeZoneWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Martian Call",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, "Mars/Olympus", null, null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, "Mars/Olympus", null, null, null);
 
         assertTrue(result.contains("Unknown time zone: Mars/Olympus"), "Got: " + result);
         wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -138,7 +139,7 @@ class CalendarWireMockTest {
         stubCreate("Christmas Break");
 
         String result = calendarTool.createEvent("Christmas Break",
-                "2026-12-24", "2026-12-26", null, null, null, null, null);
+                "2026-12-24", "2026-12-26", null, null, null, null, null, null);
 
         assertTrue(result.contains("Christmas Break"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -158,7 +159,7 @@ class CalendarWireMockTest {
         stubCreate("Quarterly Planning");
 
         String result = calendarTool.createEvent("Quarterly Planning",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, "Agenda: Q1 plan", null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, "Agenda: Q1 plan", null, null);
 
         assertTrue(result.contains("Quarterly Planning"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -173,7 +174,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesADateMixedWithADateTimeWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Mixed Dates",
-                "2026-12-24", "2026-12-26T10:00:00-03:00", null, null, null, null, null);
+                "2026-12-24", "2026-12-26T10:00:00-03:00", null, null, null, null, null, null);
 
         assertTrue(result.contains("Use plain dates for both start and end (all-day) or date-times for both."),
                 "Got: " + result);
@@ -184,7 +185,7 @@ class CalendarWireMockTest {
     @Test
     void createEvent_refusesAnAllDayEndBeforeItsStartWithoutCallingGoogle() {
         String result = calendarTool.createEvent("Backwards Break",
-                "2026-12-26", "2026-12-24", null, null, null, null, null);
+                "2026-12-26", "2026-12-24", null, null, null, null, null, null);
 
         assertTrue(result.contains("The end must not be before the start."), "Got: " + result);
         wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -421,7 +422,7 @@ class CalendarWireMockTest {
                                 """)));
 
         String result = calendarTool.createEvent("Call with Ana",
-                "2026-12-01T15:00:00-03:00", "2026-12-01T15:30:00-03:00", null, null, null, null, true);
+                "2026-12-01T15:00:00-03:00", "2026-12-01T15:30:00-03:00", null, null, null, null, true, null);
 
         assertTrue(result.contains("Meet: https://meet.google.com/abc-defg-hij"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -441,7 +442,7 @@ class CalendarWireMockTest {
         stubCreate("Plain Call");
 
         String result = calendarTool.createEvent("Plain Call",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null, null);
 
         assertTrue(result.contains("Plain Call") && !result.contains("Meet:"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
@@ -455,12 +456,122 @@ class CalendarWireMockTest {
         stubCreate("Quiet Call");
 
         String result = calendarTool.createEvent("Quiet Call",
-                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, false);
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, false, null);
 
         assertTrue(result.contains("Quiet Call") && !result.contains("Meet:"), "Got: " + result);
         wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
                 .withRequestBody(equalToJson("{\"summary\":\"Quiet Call\"}", true, true))
                 .withQueryParam("conferenceDataVersion", absent())
                 .withRequestBody(matchingJsonPath("$.conferenceData", absent())));
+    }
+
+    @Test
+    void createEvent_sendsTheRecurrenceRuleWithTheTimeZoneAndEchoesIt() {
+        stubCreate("Weekly Sync Series");
+
+        String result = calendarTool.createEvent("Weekly Sync Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of("RRULE:FREQ=WEEKLY;BYDAY=MO,WE"));
+
+        assertTrue(result.contains("Repeats: RRULE:FREQ=WEEKLY;BYDAY=MO,WE"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("""
+                        {
+                          "summary": "Weekly Sync Series",
+                          "start": { "dateTime": "2026-12-01T09:00:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "end": { "dateTime": "2026-12-01T09:30:00-03:00", "timeZone": "America/Sao_Paulo" },
+                          "recurrence": ["RRULE:FREQ=WEEKLY;BYDAY=MO,WE"]
+                        }
+                        """, true, true)));
+    }
+
+    @Test
+    void createEvent_acceptsALowercaseRecurrenceRuleAsRfc5545AllowsAndSendsItAsGiven() {
+        stubCreate("Lowercase Series");
+
+        String result = calendarTool.createEvent("Lowercase Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of("rrule:freq=weekly;byday=mo"));
+
+        assertTrue(result.contains("Repeats: rrule:freq=weekly;byday=mo"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("""
+                        { "summary": "Lowercase Series", "recurrence": ["rrule:freq=weekly;byday=mo"] }
+                        """, true, true)));
+    }
+
+    @Test
+    void createEvent_refusesARecurrenceRuleWithoutFreqWithoutCallingGoogle() {
+        String result = calendarTool.createEvent("No Freq Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of("RRULE:BYDAY=MO"));
+
+        assertTrue(result.contains("Recurrence line 'RRULE:BYDAY=MO' needs FREQ, for example RRULE:FREQ=WEEKLY;BYDAY=MO."),
+                "Got: " + result);
+        wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"No Freq Series\"}", true, true)));
+    }
+
+    @Test
+    void createEvent_refusesARecurrenceLineWithAnUnknownPrefixWithoutCallingGoogle() {
+        String result = calendarTool.createEvent("Bad Prefix Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of("FREQ=WEEKLY;BYDAY=MO"));
+
+        assertTrue(result.contains("Recurrence line 'FREQ=WEEKLY;BYDAY=MO' must start with RRULE:, EXRULE:, RDATE: or EXDATE:."),
+                "Got: " + result);
+        wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Bad Prefix Series\"}", true, true)));
+    }
+
+    @Test
+    void createEvent_echoesAMalformedRecurrenceLineTruncatedToEightyCharacters() {
+        String longLine = "FREQ=" + "A".repeat(100);
+
+        String result = calendarTool.createEvent("Long Line Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of(longLine));
+
+        assertTrue(result.contains("Recurrence line '" + longLine.substring(0, 80) + "' must start with"),
+                "Got: " + result);
+        assertFalse(result.contains(longLine), "The whole line must not be echoed. Got: " + result);
+    }
+
+    @Test
+    void createEvent_refusesMoreThanFiveRecurrenceLinesWithoutCallingGoogle() {
+        String result = calendarTool.createEvent("Too Many Rules Series",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
+                List.of("RRULE:FREQ=DAILY;COUNT=1", "RRULE:FREQ=DAILY;COUNT=2", "RRULE:FREQ=DAILY;COUNT=3",
+                        "RRULE:FREQ=DAILY;COUNT=4", "RRULE:FREQ=DAILY;COUNT=5", "RDATE:20261225T090000Z"));
+
+        assertTrue(result.contains("Give at most 5 recurrence lines."), "Got: " + result);
+        wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Too Many Rules Series\"}", true, true)));
+    }
+
+    @Test
+    void createEvent_sendsNoRecurrenceFieldWhenNoRuleIsGiven() {
+        stubCreate("Single Meeting");
+
+        String result = calendarTool.createEvent("Single Meeting",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null, null);
+
+        assertTrue(result.contains("Single Meeting") && !result.contains("Repeats:"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Single Meeting\"}", true, true))
+                .withRequestBody(matchingJsonPath("$.recurrence", absent())));
+    }
+
+    @Test
+    void createEvent_treatsAnEmptyRecurrenceListAsNoRecurrence() {
+        stubCreate("Empty Rule Meeting");
+
+        String result = calendarTool.createEvent("Empty Rule Meeting",
+                "2026-12-01T09:00:00-03:00", "2026-12-01T10:00:00-03:00", null, null, null, null, null, List.of());
+
+        assertTrue(result.contains("Empty Rule Meeting") && !result.contains("Repeats:"), "Got: " + result);
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .withRequestBody(equalToJson("{\"summary\":\"Empty Rule Meeting\"}", true, true))
+                .withRequestBody(notContaining("\"recurrence\"")));
     }
 }
