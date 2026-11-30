@@ -50,13 +50,17 @@ class ShellToolTest {
 
     private final List<Future<CommandResult>> backgroundRuns = new ArrayList<>();
 
+    private final List<ProcessHandle> spawnedHandles = new ArrayList<>();
+
     @AfterEach
     void stopBackgroundRuns() {
         for (ProcessInfo process : shellTool.listActiveProcesses()) {
             if (process.command().contains(ACCOUNTING_PREFIX)) {
+                ProcessHandle.of(process.pid()).ifPresent(top -> top.descendants().forEach(ProcessHandle::destroyForcibly));
                 shellTool.killProcess(process.pid());
             }
         }
+        spawnedHandles.forEach(ProcessHandle::destroyForcibly);
         for (Future<CommandResult> run : backgroundRuns) {
             try {
                 run.get(10, TimeUnit.SECONDS);
@@ -103,6 +107,24 @@ class ShellToolTest {
     private void assertNotTracked(String marker) {
         Optional<ProcessInfo> leftover = findTracked(marker);
         assertTrue(leftover.isEmpty(), "Finished process must not stay listed: " + leftover);
+    }
+
+    private static String spawningCommand(String marker) {
+        return "sleep 300 & wait # " + marker;
+    }
+
+    private List<ProcessHandle> awaitGrandchildren(long pid) {
+        ProcessHandle top = ProcessHandle.of(pid).orElseThrow();
+        await().atMost(Duration.ofSeconds(10)).until(() -> top.descendants().findAny().isPresent());
+        List<ProcessHandle> grandchildren = top.descendants().toList();
+        spawnedHandles.addAll(grandchildren);
+        return grandchildren;
+    }
+
+    private void assertGrandchildrenGone(List<ProcessHandle> grandchildren) {
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertEquals(List.of(),
+                grandchildren.stream().filter(ProcessHandle::isAlive).map(ProcessHandle::pid).toList(),
+                "Grandchildren of the command must not survive the kill"));
     }
 
     @Test
@@ -321,6 +343,47 @@ class ShellToolTest {
 
         await().atMost(Duration.ofSeconds(10)).until(() -> shellTool.getRunningCount() == baseline);
         assertNotTracked(marker);
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void runCommand_timeout_killsGrandchildren() throws Exception {
+        String marker = marker("timeout-tree");
+        Future<CommandResult> run = runInBackground(spawningCommand(marker), 5);
+        List<ProcessHandle> grandchildren = awaitGrandchildren(awaitTracked(marker));
+
+        CommandResult result = run.get(15, TimeUnit.SECONDS);
+
+        assertEquals(-1, result.exitCode(), "Command should time out: " + result);
+        assertGrandchildrenGone(grandchildren);
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void runCommand_interrupted_killsGrandchildren() {
+        String marker = marker("interrupted-tree");
+        int baseline = shellTool.getRunningCount();
+        Future<CommandResult> run = runInBackground(spawningCommand(marker), null);
+        List<ProcessHandle> grandchildren = awaitGrandchildren(awaitTracked(marker));
+
+        run.cancel(true);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> shellTool.getRunningCount() == baseline);
+        assertGrandchildrenGone(grandchildren);
+    }
+
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void killProcess_killsGrandchildren() throws Exception {
+        String marker = marker("killed-tree");
+        Future<CommandResult> run = runInBackground(spawningCommand(marker), null);
+        long pid = awaitTracked(marker);
+        List<ProcessHandle> grandchildren = awaitGrandchildren(pid);
+
+        shellTool.killProcess(pid);
+
+        run.get(15, TimeUnit.SECONDS);
+        assertGrandchildrenGone(grandchildren);
     }
 
     @Test
@@ -906,12 +969,15 @@ class ShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void runCommand_largeStderr_doesNotCorruptStdout() {
-        String command = "sh -c 'echo CLEAN_STDOUT; yes ERROR_LINE 2>&1 1>/dev/null | head -200 >&2'";
+        String command = "echo CLEAN_STDOUT; yes ERROR_LINE | head -200 >&2";
         CommandResult result = shellTool.runCommand(command, null, 10);
 
+        assertEquals(0, result.exitCode(), "Pipeline should finish with head's exit code: " + result);
         assertTrue(result.stdout().contains("CLEAN_STDOUT"),
                 "stdout must still contain CLEAN_STDOUT even under heavy stderr: " + result.stdout());
         assertFalse(result.stdout().contains("ERROR_LINE"),
                 "stdout must not contain stderr content even when stderr is large");
+        long errorLines = result.stderr().lines().filter("ERROR_LINE"::equals).count();
+        assertEquals(200, errorLines, "stderr must carry the 200 lines written to it");
     }
 }

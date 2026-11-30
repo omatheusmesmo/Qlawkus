@@ -206,7 +206,7 @@ public class ShellTool {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            process.destroyForcibly();
+            ProcessTree.destroyTree(process);
             tracked.settle("interrupted");
             return new CommandResult(
                     redacted(stdoutCapture),
@@ -218,7 +218,7 @@ public class ShellTool {
         }
 
         if (!finished) {
-            process.destroyForcibly();
+            ProcessTree.destroyTree(process);
             tracked.settle("timed_out");
             Log.warnf("ShellTool: command '%s' timed out after %ds", loggable, timeoutSeconds);
             return new CommandResult(
@@ -335,7 +335,7 @@ public class ShellTool {
 
         try {
             if (tracked.process.isAlive()) {
-                tracked.process.destroyForcibly();
+                ProcessTree.destroyTree(tracked.process);
                 tracked.settle("killed");
                 Log.infof("ShellTool: killed process pid=%d command='%s'", pid, tracked.command);
                 return new CommandResult("Process " + pid + " killed", "", 0, 0, false);
