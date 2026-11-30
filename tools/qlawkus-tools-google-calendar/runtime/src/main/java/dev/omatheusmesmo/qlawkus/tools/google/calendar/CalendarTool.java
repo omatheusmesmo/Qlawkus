@@ -21,16 +21,21 @@ import jakarta.ws.rs.WebApplicationException;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import java.time.Duration;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -57,6 +62,21 @@ public class CalendarTool {
     private static final String RRULE_PREFIX = "RRULE:";
 
     private static final List<String> RECURRENCE_PREFIXES = List.of(RRULE_PREFIX, "EXRULE:", "RDATE:", "EXDATE:");
+
+    private static final String BYDAY_PREFIX = "BYDAY=";
+
+    private static final String BYMONTHDAY_PREFIX = "BYMONTHDAY=";
+
+    private static final String BYSETPOS_PREFIX = "BYSETPOS=";
+
+    private static final int MAX_LISTED_INSTANCES = 250;
+
+    private static final DateTimeFormatter WEEKDAY_DATE = DateTimeFormatter.ofPattern("EEE yyyy-MM-dd", Locale.ENGLISH);
+
+    private static final DateTimeFormatter WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE yyyy-MM-dd HH:mm", Locale.ENGLISH);
+
+    private static final Map<String, DayOfWeek> DAYS_BY_CODE = Arrays.stream(DayOfWeek.values())
+            .collect(Collectors.toMap(day -> day.name().substring(0, 2), day -> day));
 
     @Inject
     GoogleCalendarConfig config;
@@ -85,22 +105,37 @@ public class CalendarTool {
                 .format(RFC3339);
 
         try {
-            CalendarEventList result = apiExecutor.executeWithAuthRetry(() ->
-                    calendarClient.listEvents(
-                            config.calendarId(),
-                            timeMin,
-                            timeMax,
-                            config.maxResults(),
-                            "startTime",
-                            true));
+            List<CalendarEvent> events = new ArrayList<>();
+            String pageToken = null;
+            do {
+                String token = pageToken;
+                CalendarEventList page = apiExecutor.executeWithAuthRetry(() ->
+                        calendarClient.listEvents(
+                                config.calendarId(),
+                                timeMin,
+                                timeMax,
+                                config.maxResults(),
+                                "startTime",
+                                true,
+                                token));
+                events.addAll(page.items());
+                pageToken = page.nextPageToken();
+            } while (pageToken != null && events.size() < MAX_LISTED_INSTANCES);
 
-            if (result.items().isEmpty()) {
+            if (events.isEmpty()) {
                 return "No upcoming events found in the next " + days + " days.";
             }
 
-            return result.items().stream()
+            boolean cut = events.size() > MAX_LISTED_INSTANCES || pageToken != null;
+            List<CalendarEvent> shown = events.subList(0, Math.min(events.size(), MAX_LISTED_INSTANCES));
+            String listing = shown.stream()
                     .map(this::formatEvent)
                     .collect(Collectors.joining("\n---\n"));
+            if (!cut) {
+                return listing;
+            }
+            return listing + "\nMore events after " + weekdayDate(localDay(shown.get(shown.size() - 1).start()))
+                    + ": narrow the range.";
         } catch (Exception e) {
             Log.errorf(e, "Failed to list Google Calendar events");
             return diagnoseFailure("list calendar events", e);
@@ -129,8 +164,15 @@ public class CalendarTool {
             return "Use plain dates for both start and end (all-day) or date-times for both.";
         }
 
+        List<String> recurrenceRules = recurrenceLines(recurrence);
+        String recurrenceRefusal = recurrenceRefusal(recurrenceRules);
+        if (recurrenceRefusal != null) {
+            return recurrenceRefusal;
+        }
+
         EventDateTime startDto;
         EventDateTime endDto;
+        int shiftDays;
         try {
             if (allDay) {
                 LocalDate firstDay = LocalDate.parse(startTime);
@@ -138,21 +180,19 @@ public class CalendarTool {
                 if (lastDay.isBefore(firstDay)) {
                     return "The end must not be before the start.";
                 }
-                startDto = new EventDateTime(null, firstDay.toString(), null);
-                endDto = new EventDateTime(null, lastDay.plusDays(1).toString(), null);
+                shiftDays = daysToFirstMatch(recurrenceRules, firstDay);
+                startDto = new EventDateTime(null, firstDay.plusDays(shiftDays).toString(), null);
+                endDto = new EventDateTime(null, lastDay.plusDays(shiftDays + 1L).toString(), null);
             } else {
-                startDto = eventTime(startTime, zone);
-                endDto = eventTime(endTime, zone);
+                OffsetDateTime start = OffsetDateTime.parse(startTime);
+                OffsetDateTime end = OffsetDateTime.parse(endTime);
+                shiftDays = daysToFirstMatch(recurrenceRules, start.toLocalDate());
+                startDto = eventTime(start.plusDays(shiftDays), zone);
+                endDto = eventTime(end.plusDays(shiftDays), zone);
             }
         } catch (DateTimeParseException e) {
             return "Could not read the time: use ISO-8601 with an offset, e.g. 2026-05-10T14:00:00-03:00, "
                     + "or plain dates, e.g. 2026-05-10, for an all-day event.";
-        }
-
-        List<String> recurrenceRules = recurrenceLines(recurrence);
-        String recurrenceRefusal = recurrenceRefusal(recurrenceRules);
-        if (recurrenceRefusal != null) {
-            return recurrenceRefusal;
         }
 
         List<CalendarEventAttendee> attendees = List.of();
@@ -176,7 +216,13 @@ public class CalendarTool {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
                     calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
             String reply = "Event created: " + formatEvent(created);
-            return recurrenceRules == null ? reply : reply + " | Repeats: " + String.join("; ", recurrenceRules);
+            if (recurrenceRules != null) {
+                reply += " | Repeats: " + String.join("; ", recurrenceRules);
+            }
+            if (shiftDays > 0) {
+                reply += " | Starts " + weekdayDate(localDay(startDto)) + ", the first matching day.";
+            }
+            return reply;
         } catch (Exception e) {
             Log.errorf(e, "Failed to create Google Calendar event");
             return diagnoseFailure("create calendar event", e);
@@ -465,13 +511,78 @@ public class CalendarTool {
         return text.regionMatches(true, 0, prefix, 0, prefix.length());
     }
 
+    /**
+     * Days from {@code start} to the first day the rule's plain BYDAY values allow, or 0 when the start
+     * already matches or the rule cannot be judged here. Rules with BYMONTHDAY or BYSETPOS choose days
+     * by position, and ordinal BYDAY values such as 1MO or -1FR are not plain weekdays, so those keep the
+     * start as given.
+     */
+    private static int daysToFirstMatch(List<String> lines, LocalDate start) {
+        String rule = lines == null ? null : lines.stream()
+                .filter(line -> startsWithIgnoringCase(line, RRULE_PREFIX))
+                .findFirst()
+                .orElse(null);
+        if (rule == null) {
+            return 0;
+        }
+        List<String> parts = Arrays.asList(rule.substring(RRULE_PREFIX.length()).split(";"));
+        if (hasPart(parts, BYMONTHDAY_PREFIX) || hasPart(parts, BYSETPOS_PREFIX)) {
+            return 0;
+        }
+        Set<DayOfWeek> plainDays = plainByDayValues(parts);
+        if (plainDays.isEmpty() || plainDays.contains(start.getDayOfWeek())) {
+            return 0;
+        }
+        for (int shift = 1; shift < 7; shift++) {
+            if (plainDays.contains(start.plusDays(shift).getDayOfWeek())) {
+                return shift;
+            }
+        }
+        return 0;
+    }
+
+    private static boolean hasPart(List<String> parts, String prefix) {
+        return parts.stream().anyMatch(part -> startsWithIgnoringCase(part, prefix));
+    }
+
+    private static Set<DayOfWeek> plainByDayValues(List<String> parts) {
+        return parts.stream()
+                .filter(part -> startsWithIgnoringCase(part, BYDAY_PREFIX))
+                .flatMap(part -> Arrays.stream(part.substring(BYDAY_PREFIX.length()).split(",")))
+                .map(token -> DAYS_BY_CODE.get(token.strip().toUpperCase(Locale.ROOT)))
+                .filter(day -> day != null)
+                .collect(Collectors.toSet());
+    }
+
     private static String echoed(String line) {
         return line.length() > MAX_ECHOED_LINE ? line.substring(0, MAX_ECHOED_LINE) : line;
     }
 
     private static EventDateTime eventTime(String isoTime, String zone) {
-        return new EventDateTime(
-                OffsetDateTime.parse(isoTime).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), null, zone);
+        return eventTime(OffsetDateTime.parse(isoTime), zone);
+    }
+
+    private static EventDateTime eventTime(OffsetDateTime time, String zone) {
+        return new EventDateTime(time.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME), null, zone);
+    }
+
+    private static String weekdayDate(LocalDate day) {
+        return day.format(WEEKDAY_DATE);
+    }
+
+    private LocalDate localDay(EventDateTime time) {
+        return time.dateTime() == null ? LocalDate.parse(time.date()) : localTime(time).toLocalDate();
+    }
+
+    /** The instant in the configured zone; the date and the weekday printed for it both come from this value. */
+    private ZonedDateTime localTime(EventDateTime time) {
+        return OffsetDateTime.parse(time.dateTime()).atZoneSameInstant(timezoneNormalizer.userZone());
+    }
+
+    private String formatWhen(EventDateTime time) {
+        return time.dateTime() == null
+                ? weekdayDate(LocalDate.parse(time.date())) + " (all day)"
+                : localTime(time).format(WEEKDAY_TIME);
     }
 
     private String diagnoseFailure(String operation, Exception e) {
@@ -483,16 +594,10 @@ public class CalendarTool {
         sb.append(event.summary() != null ? event.summary() : "(no title)");
 
         if (event.start() != null) {
-            String start = event.start().dateTime() != null
-                    ? timezoneNormalizer.displayLocal(event.start().dateTime())
-                    : event.start().date();
-            sb.append(" | Start: ").append(start);
+            sb.append(" | Start: ").append(formatWhen(event.start()));
         }
         if (event.end() != null) {
-            String end = event.end().dateTime() != null
-                    ? timezoneNormalizer.displayLocal(event.end().dateTime())
-                    : event.end().date();
-            sb.append(" | End: ").append(end);
+            sb.append(" | End: ").append(formatWhen(event.end()));
         }
         if (event.location() != null) {
             sb.append(" | Location: ").append(event.location());

@@ -48,7 +48,8 @@ public interface GoogleCalendarRestClient {
             @QueryParam("timeMax") String timeMax,
             @QueryParam("maxResults") Integer maxResults,
             @QueryParam("orderBy") String orderBy,
-            @QueryParam("singleEvents") Boolean singleEvents);
+            @QueryParam("singleEvents") Boolean singleEvents,
+            @QueryParam("pageToken") String pageToken);
 
     @POST
     @Path("/calendars/{calendarId}/events")
