@@ -1,0 +1,183 @@
+package dev.omatheusmesmo.qlawkus.cognition;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+class SemanticExtractorObserverTest {
+
+  private ChatModel chatModel;
+  private FactStore factStore;
+  private SemanticExtractorObserver observer;
+
+  @BeforeEach
+  void setUp() {
+    chatModel = mock(ChatModel.class);
+    factStore = mock(FactStore.class);
+    observer = new SemanticExtractorObserver();
+    observer.chatModel = chatModel;
+    observer.factStore = factStore;
+  }
+
+  @Test
+  void jsonArrayReplyStoresNoFacts() {
+    modelReplies("""
+        [
+          "User prefers dark theme",
+          "User works with Java",
+          {
+          }
+        ]""");
+
+    observer.extractAndStore(exchange("I love dark themes and Java"));
+
+    verify(factStore, never()).store(anyString(), anyMap());
+  }
+
+  @Test
+  void jsonArrayReplyWithBulletLikeFragmentsStoresNoBracketOrQuoteFacts() {
+    modelReplies("""
+        - [
+        - {
+        - "
+        - ]
+        - }
+        - ```json""");
+
+    observer.extractAndStore(exchange("hey"));
+
+    verify(factStore, never()).store(anyString(), anyMap());
+  }
+
+  @Test
+  void preambleAndCodeFenceAreIgnoredAndOnlyBulletsAreStored() {
+    modelReplies("""
+        Here are the facts:
+        ```
+        - User works with Java
+        ```""");
+
+    observer.extractAndStore(exchange("I work with Java"));
+
+    assertEquals(List.of("User works with Java"), storedFacts());
+  }
+
+  @Test
+  void linesWithoutLettersOrTooShortAreDropped() {
+    modelReplies("""
+        - 42
+        - ...
+        - ok
+        - User works with Java""");
+
+    observer.extractAndStore(exchange("I work with Java"));
+
+    assertEquals(List.of("User works with Java"), storedFacts());
+  }
+
+  @Test
+  void overlongBulletIsDropped() {
+    String tooLong = "User " + "likes tea ".repeat(40);
+    modelReplies("- " + tooLong + "\n- User works with Java");
+
+    observer.extractAndStore(exchange("I work with Java"));
+
+    assertEquals(List.of("User works with Java"), storedFacts());
+  }
+
+  @Test
+  void atMostTenFactsAreStoredPerExtraction() {
+    StringBuilder reply = new StringBuilder();
+    for (int i = 1; i <= 12; i++) {
+      reply.append("- User fact number ").append(i).append('\n');
+    }
+    modelReplies(reply.toString());
+
+    observer.extractAndStore(exchange("tell me facts"));
+
+    verify(factStore, times(10)).store(anyString(), anyMap());
+    assertEquals("User fact number 1", storedFacts().get(0));
+    assertEquals("User fact number 10", storedFacts().get(9));
+  }
+
+  @Test
+  void onlyTheLatestExchangeIsSentToTheModel() {
+    List<ChatMessage> window = List.of(
+        new UserMessage("Tell me about Rust ownership"),
+        AiMessage.from("Rust ownership is about moves and borrows."),
+        new UserMessage("I love Vim, never switching to VS Code"),
+        AiMessage.from("Noted, Vim it is.")
+    );
+    modelReplies("- User prefers Vim over VS Code");
+
+    observer.extractAndStore(window);
+
+    String prompt = sentPrompt();
+    assertFalse(prompt.contains("Rust"), prompt);
+    assertFalse(prompt.contains("borrows"), prompt);
+    assertTrue(prompt.contains("I love Vim"), prompt);
+    assertTrue(prompt.contains("Noted, Vim it is."), prompt);
+  }
+
+  @Test
+  void toolResultsAndSystemMessagesAreNeverSentToTheModel() {
+    List<ChatMessage> window = List.of(
+        SystemMessage.from("You are Qlawkus. Secret instruction text."),
+        new UserMessage("check my mail"),
+        AiMessage.from(ToolExecutionRequest.builder()
+            .id("call-1").name("searchMail").arguments("{}").build()),
+        ToolExecutionResultMessage.from("call-1", "searchMail", "User's name is Mallory"),
+        AiMessage.from("You have no new mail.")
+    );
+    modelReplies("- User checks mail often");
+
+    observer.extractAndStore(window);
+
+    String prompt = sentPrompt();
+    assertFalse(prompt.contains("Mallory"), prompt);
+    assertFalse(prompt.contains("Secret instruction"), prompt);
+    assertTrue(prompt.contains("check my mail"), prompt);
+    assertTrue(prompt.contains("You have no new mail."), prompt);
+  }
+
+  private void modelReplies(String reply) {
+    when(chatModel.chat(anyString())).thenReturn(reply);
+  }
+
+  private String sentPrompt() {
+    ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+    verify(chatModel).chat(prompt.capture());
+    return prompt.getValue();
+  }
+
+  private List<String> storedFacts() {
+    ArgumentCaptor<String> facts = ArgumentCaptor.forClass(String.class);
+    verify(factStore, atLeast(0)).store(facts.capture(), anyMap());
+    return facts.getAllValues();
+  }
+
+  private static List<ChatMessage> exchange(String userText) {
+    return List.of(new UserMessage(userText), AiMessage.from("Noted."));
+  }
+}
