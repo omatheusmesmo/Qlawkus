@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import java.nio.file.Path;
@@ -71,6 +72,44 @@ class ApprovalServiceTest {
         assertTrue(text.contains(requests.get(0).id()));
         assertTrue(text.contains("NOT been executed"));
         assertFalse(text.contains("/approve"), "the model must never be handed a way to approve");
+    }
+
+    @Test
+    void theSameCallOverTwoHeartbeatBeatsLeavesOnePendingRequestAndOneNotice() {
+        AgentDeliveryContext.Snapshot beat = new AgentDeliveryContext.Snapshot(ConversationId.HEARTBEAT, "telegram", "42");
+
+        String first = service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+        String second = service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+
+        assertEquals(1, store.list().size());
+        String id = store.list().get(0).id();
+        assertTrue(first.contains(id));
+        assertTrue(second.contains(id));
+        assertTrue(second.contains("NOT been executed"));
+        assertEquals(1, notifier.origin.size(), "the owner is asked once, not on every beat");
+    }
+
+    @Test
+    void aHeartbeatCallWithOtherArgumentsOrAfterTheFirstWasDecidedCreatesANewRequest() {
+        AgentDeliveryContext.Snapshot beat = new AgentDeliveryContext.Snapshot(ConversationId.HEARTBEAT, "telegram", "42");
+        service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+        service.requestApproval("sendEmail", "{\"to\":\"bo@example.com\",\"subject\":\"hi\"}", ConversationId.HEARTBEAT, beat);
+        assertEquals(2, store.list().size());
+
+        service.deny(store.list().get(0).id(), "owner");
+        service.deny(store.list().get(1).id(), "owner");
+        service.requestApproval("sendEmail", ARGS, ConversationId.HEARTBEAT, beat);
+
+        assertEquals(3, store.list().size());
+    }
+
+    @Test
+    void outsideTheHeartbeatTheSameCallStillCreatesARequestEachTime() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertEquals(2, store.list().size());
+        assertEquals(2, notifier.origin.size());
     }
 
     @Test

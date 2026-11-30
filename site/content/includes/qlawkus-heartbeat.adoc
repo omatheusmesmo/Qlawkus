@@ -91,6 +91,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++300+++`
 
+a| [[qlawkus-heartbeat_qlawkus-heartbeat-unattended]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-unattended[`+++qlawkus.heartbeat.unattended+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.heartbeat.unattended+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What a heartbeat turn may do with nobody watching. `matrix` (the default) follows the owner's permission matrix as the owner's own chat does: `deny` hides a tool, `ask` waits for the owner and `allow` runs it, except that a tool that deletes or sends always waits, and `qlawkus.approval.tools` and the extensions' own requirements still apply. `read-only` makes every tool that is not a read wait, whatever the matrix says, and uses only the class the build gave the tool, so a remote server's own hints never widen what runs unattended. A contributed (MCP) tool that has to wait is refused in the turn rather than queued, because an approval can only resume a built-in tool.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_HEARTBEAT_UNATTENDED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_HEARTBEAT_UNATTENDED+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`matrix`, `read-only`
+|`+++matrix+++`
+
 a| [[qlawkus-heartbeat_qlawkus-heartbeat-enabled]] [.property-path]##link:#qlawkus-heartbeat_qlawkus-heartbeat-enabled[`+++qlawkus.heartbeat.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.heartbeat.enabled+++[]

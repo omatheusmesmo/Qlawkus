@@ -40,6 +40,11 @@ public final class ConversationId {
         return memoryId != null && memoryId.startsWith(CREW_PREFIX);
     }
 
+    /** Whether nobody watches {@code memoryId}: a crew worker's conversation or the heartbeat. */
+    public static boolean isUnattended(String memoryId) {
+        return HEARTBEAT.equals(memoryId) || isCrew(memoryId);
+    }
+
     /** The crew a worker conversation belongs to, or {@code null} when {@code memoryId} is not one. */
     public static String crewId(String memoryId) {
         if (!isCrew(memoryId) || memoryId.length() < CREW_PREFIX.length() + CREW_ID_LENGTH + 2

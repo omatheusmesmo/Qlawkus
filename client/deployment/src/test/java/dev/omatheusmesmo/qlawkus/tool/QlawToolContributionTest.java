@@ -10,6 +10,7 @@ import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -97,6 +98,40 @@ class QlawToolContributionTest {
 
             provider.permissions = name -> PermissionLevel.DENY;
             assertTrue(provider.provideTools(null).tools().isEmpty());
+        } finally {
+            provider.delivery.clear();
+        }
+    }
+
+    @Test
+    void insideAHeartbeatARemoteToolFollowsTheMatrixAndWaitsOnlyWhenTheGateSaysSo() {
+        var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
+        provider.delivery = new AgentDeliveryContext();
+        provider.approvalPolicy = mock(ApprovalPolicy.class);
+        provider.permissions = name -> PermissionLevel.ALLOW;
+        provider.delivery.set(ConversationId.HEARTBEAT, "discord", "chat");
+        try {
+            assertEquals("ran", callOnly(provider));
+
+            when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
+            assertTrue(callOnly(provider).startsWith("Not run"));
+
+            provider.permissions = name -> PermissionLevel.DENY;
+            assertTrue(provider.provideTools(null).tools().isEmpty());
+        } finally {
+            provider.delivery.clear();
+        }
+    }
+
+    @Test
+    void outsideAnUnattendedConversationARemoteToolIsNeverRefusedByTheGate() {
+        var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
+        provider.delivery = new AgentDeliveryContext();
+        provider.approvalPolicy = mock(ApprovalPolicy.class);
+        when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
+        provider.delivery.set(ConversationId.SHARED, "discord", "chat");
+        try {
+            assertEquals("ran", callOnly(provider));
         } finally {
             provider.delivery.clear();
         }
