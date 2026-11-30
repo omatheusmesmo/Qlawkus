@@ -9,9 +9,10 @@ import jakarta.ws.rs.WebApplicationException;
 
 /**
  * Wraps a Google API call with automatic access-token refresh on 401, and a single refresh+retry
- * on 403 (insufficient scope is surfaced if it persists). When refresh cannot recover, the original
- * error propagates so the tool can return the diagnostic and the agent can ask the user to
- * (re)authorize.
+ * on 403 (insufficient scope is surfaced if it persists). Without a stored or in-memory credential the
+ * call is refused before it reaches Google, with {@link GoogleNotConnectedException}. When refresh cannot
+ * recover, the original error propagates so the tool can return the diagnostic and the agent can ask the
+ * user to (re)authorize.
  */
 @ApplicationScoped
 public class GoogleApiExecutor {
@@ -20,16 +21,24 @@ public class GoogleApiExecutor {
     Instance<CredentialVaultService> vaultInstance;
 
     public <T> T executeWithAuthRetry(GoogleApiCall<T> call) throws Exception {
+        if (vaultInstance.isUnsatisfied()) {
+            Log.info("Google call skipped: this build has no credential vault. Rebuild with qlawkus.google.vault.enabled=true.");
+            throw GoogleNotConnectedException.vaultMissing();
+        }
+        if (!vaultInstance.get().hasCredential()) {
+            Log.info("Google call skipped: not connected (no credential). Authorize Google to enable the Google tools.");
+            throw new GoogleNotConnectedException();
+        }
         try {
             return call.execute();
         } catch (WebApplicationException e) {
             int status = e.getResponse().getStatus();
-            if (status == 401 && !vaultInstance.isUnsatisfied()) {
+            if (status == 401) {
                 Log.info("Google API returned 401, forcing token refresh and retrying");
                 vaultInstance.get().forceRenewAccessToken();
                 return call.execute();
             }
-            if (status == 403 && !vaultInstance.isUnsatisfied()) {
+            if (status == 403) {
                 Log.info("Google API returned 403, attempting token refresh before giving up");
                 vaultInstance.get().forceRenewAccessToken();
                 try {

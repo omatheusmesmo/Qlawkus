@@ -6,6 +6,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.storage.StorageTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -18,6 +19,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StorageWireMockTest {
 
     WireMock wiremock;
+
+    @Inject
+    GoogleCredentialFixture credentials;
+
+    @BeforeEach
+    void authorizeGoogle() {
+        credentials.authorized();
+    }
 
     @Inject
     @QlawTool

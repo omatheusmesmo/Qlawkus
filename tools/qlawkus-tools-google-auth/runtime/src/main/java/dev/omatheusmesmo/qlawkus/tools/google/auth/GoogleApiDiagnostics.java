@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import jakarta.ws.rs.WebApplicationException;
 
 /**
@@ -12,17 +13,18 @@ public final class GoogleApiDiagnostics {
     private GoogleApiDiagnostics() {}
 
     public static String diagnose(String operation, Exception e) {
+        if (e instanceof GoogleNotConnectedException notConnected) {
+            return notConnected.getOwnerMessage();
+        }
         if (e instanceof WebApplicationException webEx) {
             int status = webEx.getResponse().getStatus();
+            boolean insufficientScope = Problems.insufficientScope(webEx);
             String body;
             try {
                 body = webEx.getResponse().readEntity(String.class);
             } catch (Exception readEx) {
                 body = "";
             }
-
-            boolean insufficientScope = body.contains("insufficient") || body.contains("Insufficient")
-                || body.contains("forbidden") && status == 403;
 
             return switch (status) {
                 case 401 -> "Authorization error while trying to " + operation

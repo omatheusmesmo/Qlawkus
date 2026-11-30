@@ -34,6 +34,14 @@ class GmailWireMockTest {
     WireMock wiremock;
 
     @Inject
+    GoogleCredentialFixture credentials;
+
+    @BeforeEach
+    void authorizeGoogle() {
+        credentials.authorized();
+    }
+
+    @Inject
     @QlawTool
     GmailTool gmailTool;
 

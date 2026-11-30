@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +21,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.when;
 
 /**
  * A weekly series expands into many instances, so one page rarely covers a month. The listing follows
@@ -43,8 +46,13 @@ class CalendarListingTest {
     @QlawTool
     CalendarTool calendarTool;
 
+    @InjectMock
+    CredentialVaultService vault;
+
     @BeforeEach
     void resetWiremock() {
+        when(vault.hasCredential()).thenReturn(true);
+        when(vault.getAccessToken()).thenReturn("test-access-token");
         wiremock.resetToDefaultMappings();
         wiremock.resetScenarios();
     }
