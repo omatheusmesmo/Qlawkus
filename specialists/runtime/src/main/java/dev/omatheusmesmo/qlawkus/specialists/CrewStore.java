@@ -108,7 +108,7 @@ class CrewStore {
                     instant(node, "createdAt"),
                     new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId")),
                     node.path("notified").asBoolean(false), workers, node.path("tokens").asLong(0),
-                    stopReason(node)));
+                    stopReason(node), text(node, "request"), text(node, "summary")));
         } catch (IOException | RuntimeException failure) {
             Log.warnf("Skipping unreadable crew file (%s)", failure.getClass().getSimpleName());
             return Optional.empty();
@@ -128,6 +128,8 @@ class CrewStore {
         node.put("notified", crew.notified());
         node.put("tokens", crew.tokens());
         node.put("stopReason", crew.stopReason() == null ? null : crew.stopReason().name());
+        node.put("request", crew.request());
+        node.put("summary", crew.summary());
         var workers = node.putArray("workers");
         for (CrewWorker worker : crew.workers()) {
             ObjectNode entry = workers.addObject();

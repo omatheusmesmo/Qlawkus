@@ -43,7 +43,8 @@ class AgentLogInterceptor {
         String message = (String) context.getParameters()[1];
         boolean streamed = !"chatSync".equals(context.getMethod().getName());
         AgentReplyStyle style = languages.resolve(conversation, message, AgentReplyStyle.DEFAULT);
-        AgentTurn turn = AgentTurn.open(conversation, AgentTurn.channelOf(conversation, delivery), streamed, style);
+        AgentTurn turn = AgentTurn.open(conversation, AgentTurn.channelOf(conversation, delivery), streamed, style)
+                .request(message);
         Object result;
         try (AgentTurn.Binding ignored = turn.bind()) {
             result = context.proceed();

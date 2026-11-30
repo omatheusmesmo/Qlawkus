@@ -90,7 +90,8 @@ public class AgentStream {
     }
 
     private Multi<AgentEvent> open(String conversationId, String message, AgentReplyStyle replyStyle) {
-        AgentTurn logged = AgentTurn.open(conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle);
+        AgentTurn logged = AgentTurn.open(conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
+                .request(message);
         Turn turn = new Turn(conversationId, logged);
         streamedTools.capture(conversationId);
         Multi<ChatEvent> events;

@@ -1,13 +1,27 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 final class CrewFixtures {
 
     private CrewFixtures() {
+    }
+
+    static String text(MessageCardReadyEvent event) {
+        MessageCard card = event.card();
+        List<String> parts = new ArrayList<>();
+        parts.add(card.title());
+        card.lines().forEach(line -> parts.add(line.value()));
+        card.fields().forEach(field -> parts.add(field.value().value()));
+        card.footer().ifPresent(parts::add);
+        return String.join("\n", parts);
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
@@ -17,6 +31,25 @@ final class CrewFixtures {
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention, long maxTokens, int maxToolCalls) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, maxToolCalls,
+                SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1));
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, SpecialistsConfig.OnFinish onFinish) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30, onFinish,
+                Duration.ofMinutes(1));
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, SpecialistsConfig.OnFinish onFinish, Duration replyTimeout) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30, onFinish,
+                replyTimeout);
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            Duration replyTimeout) {
         return new SpecialistsConfig.CrewSettings() {
             @Override
             public boolean enabled() {
@@ -56,6 +89,16 @@ final class CrewFixtures {
             @Override
             public int maxToolCalls() {
                 return maxToolCalls;
+            }
+
+            @Override
+            public SpecialistsConfig.OnFinish onFinish() {
+                return onFinish;
+            }
+
+            @Override
+            public Duration replyTimeout() {
+                return replyTimeout;
             }
         };
     }

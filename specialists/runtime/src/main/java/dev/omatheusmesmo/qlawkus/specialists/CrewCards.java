@@ -28,7 +28,8 @@ final class CrewCards {
         if (!crew.workers().isEmpty()) {
             card.progress((int) done, crew.workers().size());
         }
-        return card.footer("Crew id: " + crew.id() + ". Ask for its status to read the results.").build();
+        return card.footer("Crew id: " + crew.id() + ". Ask me for the details of any worker and I will read its full "
+                + "result from the crew.").build();
     }
 
     private static String bounded(String title) {

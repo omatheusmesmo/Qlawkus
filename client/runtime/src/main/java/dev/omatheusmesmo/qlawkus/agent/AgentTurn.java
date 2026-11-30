@@ -52,6 +52,7 @@ public final class AgentTurn {
     private volatile Integer inputTokens;
     private volatile Integer outputTokens;
     private volatile String tier;
+    private volatile String request;
 
     private AgentTurn(String conversation, String channel, String workload, boolean streamed, AgentReplyStyle replyStyle) {
         this.conversation = conversation;
@@ -123,6 +124,20 @@ public final class AgentTurn {
 
     public AgentReplyStyle replyStyle() {
         return replyStyle;
+    }
+
+    /**
+     * Keeps the text the turn answers, for work that starts during it and needs to quote it later, such as
+     * a crew. It is never logged, and it goes when the turn closes.
+     */
+    public AgentTurn request(String text) {
+        request = text;
+        return this;
+    }
+
+    /** The text this turn answers, when the entry point recorded it. */
+    public Optional<String> request() {
+        return Optional.ofNullable(request);
     }
 
     /** Reuses the outcome of an identical tool operation within this turn. */

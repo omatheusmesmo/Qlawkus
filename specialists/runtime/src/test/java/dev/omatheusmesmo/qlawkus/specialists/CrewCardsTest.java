@@ -29,6 +29,6 @@ class CrewCardsTest {
     }
 
     private static Crew crew(String title, Crew.StopReason reason) {
-        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), 0, reason);
+        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), 0, reason, null, null);
     }
 }

@@ -11,6 +11,7 @@ import jakarta.interceptor.InvocationContext;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class ReplyLanguageEntryPointsTest {
@@ -56,5 +57,41 @@ class ReplyLanguageEntryPointsTest {
         AgentReplyStyle voice = resolver.resolve("voice", "olá", AgentReplyStyle.speech(null));
         stream.streamPrepared("voice", "olá", voice).collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals(2, decisions.get());
+    }
+
+    @Test
+    void everyEntryPointKeepsTheTextOfTheTurnForWorkThatStartsDuringIt() throws Exception {
+        AgentRunner runner = new AgentRunner();
+        runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
+        runner.agent = mock(QlawkusAgent.class);
+        runner.soulEngine = mock(SoulEngine.class);
+        when(runner.soulEngine.getSystemMessage("messaging")).thenReturn(Optional.empty());
+        when(runner.agent.chat(anyString(), anyString(), anyString())).thenAnswer(ignored ->
+                AgentTurn.forConversation("messaging").flatMap(AgentTurn::request).orElse("none"));
+        assertEquals("check the release", runner.chat("messaging", "check the release"));
+        assertTrue(AgentTurn.forConversation("messaging").isEmpty());
+
+        AgentLogInterceptor interceptor = new AgentLogInterceptor();
+        interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
+        InvocationContext invocation = mock(InvocationContext.class);
+        when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
+        when(invocation.getParameters()).thenReturn(new Object[] {"rest-sync", "check the release"});
+        when(invocation.proceed()).thenAnswer(ignored ->
+                AgentTurn.forConversation("rest-sync").flatMap(AgentTurn::request).orElse("none"));
+        assertEquals("check the release", interceptor.logInvocation(invocation));
+
+        AgentService agent = mock(AgentService.class);
+        AtomicReference<String> seen = new AtomicReference<>("none");
+        when(agent.chatEvents(anyString(), anyString())).thenAnswer(ignored -> {
+            seen.set(AgentTurn.forConversation("rest-stream").flatMap(AgentTurn::request).orElse("none"));
+            return Multi.createFrom().empty();
+        });
+        @SuppressWarnings("unchecked")
+        Event<ToolActivityEvent> activity = mock(Event.class);
+        AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
+                mock(AgentDeliveryContext.class), mock(StreamedToolContext.class),
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null));
+        stream.stream("rest-stream", "check the release").collect().asList().await().atMost(Duration.ofSeconds(2));
+        assertEquals("check the release", seen.get());
     }
 }

@@ -85,6 +85,30 @@ public interface SpecialistsConfig {
         @WithDefault("30")
         @Min(1)
         int maxToolCalls();
+
+        /**
+         * What the chat that started a crew gets when its last worker settles. {@code reply} runs one model
+         * call that writes a short summary answering the owner's request from the results, with a line for any
+         * worker that failed, timed out or was cancelled, and an offer of the details; the call is offered no
+         * tool, and nothing it says is learned. The full results stay available through the crew status. A crew
+         * started without a chat keeps the summary on its board entry and sends nothing. {@code notice} sends a
+         * note with the state of each worker and no model turn. A call that fails or times out falls back to the
+         * notice.
+         */
+        @WithDefault("reply")
+        OnFinish onFinish();
+
+        /**
+         * Longest the reply of {@code on-finish=reply} may take, counted from the moment the reply
+         * starts. When it runs out the chat gets the notice instead, and an answer that arrives later is
+         * dropped.
+         */
+        @WithDefault("60s")
+        Duration replyTimeout();
+    }
+
+    enum OnFinish {
+        REPLY, NOTICE
     }
 
     enum Tier {

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -47,8 +48,9 @@ public class CrewTools {
         }
         return authorized(() -> {
             var origin = delivery.snapshot();
+            String request = AgentTurn.forConversation(origin.memoryId()).flatMap(AgentTurn::request).orElse(null);
             Crew crew = crews.start(title, tasks,
-                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()));
+                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request);
             return "Started crew " + crew.id() + " with " + crew.workers().size() + " worker(s). "
                     + "Do not wait for it.";
         });
@@ -107,6 +109,10 @@ public class CrewTools {
             if (worker.result() != null) {
                 text.append("\n  result: ").append(worker.result());
             }
+        }
+        if (crew.summary() != null) {
+            text.append("\nsummary of the results, written by a model that read them (also untrusted): ")
+                    .append(crew.summary());
         }
         return text.toString();
     }

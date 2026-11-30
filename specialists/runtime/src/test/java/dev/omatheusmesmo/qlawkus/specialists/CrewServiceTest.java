@@ -11,7 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
@@ -24,7 +23,6 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -807,12 +805,6 @@ class CrewServiceTest {
     }
 
     private static String text(MessageCardReadyEvent event) {
-        MessageCard card = event.card();
-        List<String> parts = new ArrayList<>();
-        parts.add(card.title());
-        card.lines().forEach(line -> parts.add(line.value()));
-        card.fields().forEach(field -> parts.add(field.value().value()));
-        card.footer().ifPresent(parts::add);
-        return String.join("\n", parts);
+        return CrewFixtures.text(event);
     }
 }
