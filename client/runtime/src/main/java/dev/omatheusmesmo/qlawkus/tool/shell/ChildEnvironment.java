@@ -15,6 +15,11 @@ import java.util.regex.Pattern;
  * Builds the environment every shell command and PTY session starts with, so the two cannot drift:
  * only allowlisted process variables, then the workspace env file, then the secrets configured under
  * {@code qlawkus.shell.secret-env}. The process environment itself is never inherited.
+ *
+ * <p>With {@code qlawkus.shell.run-as} set none of that applies: the environment is the launcher's own
+ * scrubbed one, with no pass-through variable, no workspace env file and no secret, so what the agent
+ * holds cannot reach a command. {@link #configuredSecrets()} still reports what was configured, so the
+ * startup check can name the keys that are being ignored.
  */
 @ApplicationScoped
 public class ChildEnvironment {
@@ -29,10 +34,16 @@ public class ChildEnvironment {
     @Inject
     WorkspaceConfinement workspaceConfinement;
 
+    @Inject
+    RunAsLauncher runAs = RunAsLauncher.disabled();
+
     /**
      * The environment for one new child process, built from the live process environment.
      */
     public Map<String, String> build() {
+        if (runAs.enabled()) {
+            return runAs.environment();
+        }
         return compose(System.getenv(), shellConfig.envAllowlist(), workspaceConfinement.getWorkspaceEnv(),
                 configuredSecrets());
     }

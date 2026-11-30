@@ -105,7 +105,7 @@ final class FakeMcpProtocol {
     }
 
     private static String environmentCheck(Map<String, String> environment) {
-        Set<String> fixedAllowed = Set.of("PATH", "HOME", "USER", "LANG", "TZ", "TMPDIR", "MCP_FIXTURE_KEY");
+        Set<String> fixedAllowed = Set.of("PATH", "HOME", "USER", "SHELL", "LANG", "TZ", "TMPDIR", "MCP_FIXTURE_KEY");
         boolean filtered = environment.entrySet().stream().allMatch(entry -> fixedAllowed.contains(entry.getKey())
                 || entry.getKey().startsWith("LC_") || entry.getValue().isEmpty());
         return "filtered=" + filtered + ";explicit=" + "fixture-process-key".equals(environment.get("MCP_FIXTURE_KEY"));

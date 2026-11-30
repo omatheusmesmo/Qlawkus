@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -24,6 +25,16 @@ final class LinuxScriptPty {
 
     static PtyConnection start(String command, File directory, Map<String, String> environment,
             int columns, int rows) throws IOException {
+        return start(command, directory, environment, columns, rows, RunAsLauncher.disabled());
+    }
+
+    /**
+     * With run-as enabled only the final command changes user: {@code script} and its bootstrap shell stay
+     * the agent's, and the last step is {@code exec} of the launcher's command line, so the terminal's
+     * program is {@code sudo -n -u <user> /usr/bin/env -i ... sh -c <command>}.
+     */
+    static PtyConnection start(String command, File directory, Map<String, String> environment,
+            int columns, int rows, RunAsLauncher runAs) throws IOException {
         if (!"Linux".equals(System.getProperty("os.name")) || !Files.isExecutable(Path.of(SCRIPT))) {
             throw new IOException("Native PTY sessions require Linux with util-linux (script).");
         }
@@ -32,9 +43,12 @@ final class LinuxScriptPty {
         String shell = environment.get("SHELL");
         String restoreShell = shell == null ? "unset SHELL" : "export SHELL=" + quote(shell);
         // Frame the device name ourselves so the reader gets one line with either GNU or uutils tty.
+        String launched = runAs.enabled()
+                ? runAs.shellLine(runAs.command(List.of("/bin/sh", "-c", command), Map.of("TERM", environment.getOrDefault("TERM", "xterm-256color"))))
+                : "/bin/sh -c " + quote(command);
         String bootstrap = STTY + " rows " + rows + " cols " + columns
                 + " && terminal=$(/usr/bin/tty) && printf '%s\\n' \"$terminal\" && "
-                + restoreShell + " && exec /bin/sh -c " + quote(command);
+                + restoreShell + " && exec " + launched;
         var builder = new ProcessBuilder(SCRIPT, "--quiet", "--return", "--flush", "--command", bootstrap, "/dev/null")
                 .directory(directory).redirectErrorStream(true);
         builder.environment().clear();
@@ -53,7 +67,7 @@ final class LinuxScriptPty {
             }
             started = true;
             return new PtyConnection(process, output, (width, height) -> resize(process, device, width, height),
-                    () -> stop(process));
+                    () -> stop(process, runAs));
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while starting the terminal.", failure);
@@ -61,7 +75,7 @@ final class LinuxScriptPty {
             throw new IOException("Could not read the native terminal during startup.", failure);
         } finally {
             if (!started) {
-                stop(process);
+                stop(process, runAs);
                 handshake.cancel(true);
             }
         }
@@ -89,7 +103,11 @@ final class LinuxScriptPty {
         }
     }
 
-    private static void stop(Process process) {
+    private static void stop(Process process, RunAsLauncher runAs) {
+        if (runAs.enabled()) {
+            runAs.destroyTree(process);
+            return;
+        }
         process.descendants().forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
     }

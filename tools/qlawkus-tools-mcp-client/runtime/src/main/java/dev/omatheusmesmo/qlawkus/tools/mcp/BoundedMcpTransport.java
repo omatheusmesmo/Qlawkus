@@ -17,14 +17,35 @@ final class BoundedMcpTransport implements McpTransport {
   private final long discoveryDeadline;
   private final Duration callTimeout;
   private final AtomicInteger pages = new AtomicInteger();
+  private final Runnable beforeClose;
+  private final Runnable afterStart;
 
   BoundedMcpTransport(McpTransport delegate, Duration discoveryTimeout, Duration callTimeout) {
+    this(delegate, discoveryTimeout, callTimeout, () -> { });
+  }
+
+  /** {@code beforeClose} ends a server the agent cannot signal itself, such as one started as another user. */
+  BoundedMcpTransport(McpTransport delegate, Duration discoveryTimeout, Duration callTimeout, Runnable beforeClose) {
+    this(delegate, discoveryTimeout, callTimeout, beforeClose, () -> { });
+  }
+
+  /**
+   * {@code afterStart} runs right after the upstream transport has started its process and before any
+   * request is sent, so it can hand the process data that must reach it ahead of the protocol.
+   */
+  BoundedMcpTransport(McpTransport delegate, Duration discoveryTimeout, Duration callTimeout, Runnable beforeClose,
+      Runnable afterStart) {
+    this.beforeClose = beforeClose;
+    this.afterStart = afterStart;
     this.delegate = delegate;
     this.discoveryDeadline = System.nanoTime() + discoveryTimeout.toNanos();
     this.callTimeout = callTimeout;
   }
 
-  @Override public void start(McpOperationHandler handler) { delegate.start(handler); }
+  @Override public void start(McpOperationHandler handler) {
+    delegate.start(handler);
+    afterStart.run();
+  }
   @Override public CompletableFuture<String> sendInitializeRequest(McpInitializeRequest request) {
     return bounded(delegate.sendInitializeRequest(request), remaining());
   }
@@ -52,5 +73,11 @@ final class BoundedMcpTransport implements McpTransport {
   @Override public void setModernProtocol(boolean modern) { delegate.setModernProtocol(modern); }
   @Override public void setProtocolVersion(String version) { delegate.setProtocolVersion(version); }
   @Override public boolean requiresCancellationNotification() { return delegate.requiresCancellationNotification(); }
-  @Override public void close() throws IOException { delegate.close(); }
+  @Override public void close() throws IOException {
+    try {
+      beforeClose.run();
+    } finally {
+      delegate.close();
+    }
+  }
 }

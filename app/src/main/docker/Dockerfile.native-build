@@ -57,9 +57,15 @@ RUN microdnf install -y --nodocs --setopt=install_weak_deps=0 freetype fontconfi
 WORKDIR /work/
 ENV HOME=/home/default
 ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
+# Commands the agent runs go through sudo to the agentdev user, which cannot read the agent's secrets,
+# state or environment (see setup-run-as.sh and the Run commands as a separate user section of the docs).
+ENV QLAWKUS_SHELL_RUN_AS=agentdev
 RUN mkdir -p /home/default \
     && chown 185:0 /home/default /work \
     && chmod g+rwX /home/default /work
+COPY --from=build /code/app/src/main/docker/setup-run-as.sh /tmp/setup-run-as.sh
+COPY --from=build /code/app/src/main/docker/sudoers-qlawkus /tmp/sudoers-qlawkus
+RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus
 COPY --from=build --chown=185:0 /native-app/ /work/
 
 EXPOSE 8080
@@ -69,4 +75,4 @@ USER 185
 # (or for any uid the container is started with), so it resolved to "?" and ~/.qlawkus (keystore, state,
 # facts) landed in /work/?, outside the volume at /home/default. The JVM falls back to HOME, so only this
 # image needs user.home set from it at start, which keeps it right for whatever uid and HOME it runs with.
-ENTRYPOINT ["sh", "-c", "exec ./application -Dquarkus.http.host=0.0.0.0 -Duser.home=\"${HOME}\" \"$@\"", "sh"]
+ENTRYPOINT ["sh", "-c", "umask 0007 && exec ./application -Dquarkus.http.host=0.0.0.0 -Duser.home=\"${HOME}\" \"$@\"", "sh"]

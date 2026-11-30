@@ -282,16 +282,7 @@ public class FileTool {
     }
 
     private Path resolve(String path) {
-        Path workspace = workspaceConfinement.getWorkspacePath();
-        if (path == null || path.isBlank()) {
-            return workspace;
-        }
-        Path resolved = workspace.resolve(path).normalize();
-        if (resolved.startsWith(workspace)) {
-            return resolved;
-        }
-        Path canonical = workspaceConfinement.resolveCanonical(path);
-        return canonical != null ? canonical : resolved;
+        return workspaceConfinement.resolveCanonical(path);
     }
 
     public static boolean isBinary(Path file) {

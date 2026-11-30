@@ -77,6 +77,13 @@ ENV LANGUAGE='en_US:en'
 # Where the agent's file and shell tools work: under the home volume, because the default (the working
 # directory, /deployments) is not writable by uid 185 and every agent turn would fail on the shell tool.
 ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
+# Commands the agent runs go through sudo to the agentdev user, which cannot read the agent's secrets,
+# state or environment (see setup-run-as.sh and the Run commands as a separate user section of the docs).
+ENV QLAWKUS_SHELL_RUN_AS=agentdev
+USER root
+COPY --from=build /code/app/src/main/docker/setup-run-as.sh /tmp/setup-run-as.sh
+COPY --from=build /code/app/src/main/docker/sudoers-qlawkus /tmp/sudoers-qlawkus
+RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus
 
 COPY --from=build --chown=185 /code/app/target/quarkus-app/lib/ /deployments/lib/
 COPY --from=build --chown=185 /code/app/target/quarkus-app/*.jar /deployments/
@@ -88,4 +95,6 @@ USER 185
 ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
 
-ENTRYPOINT [ "/opt/jboss/container/java/run/run-java.sh" ]
+# umask 0007 keeps what the agent creates in the shared workspace writable by the agentdev group and
+# closed to everyone else.
+ENTRYPOINT [ "sh", "-c", "umask 0007 && exec /opt/jboss/container/java/run/run-java.sh \"$@\"", "sh" ]

@@ -107,7 +107,23 @@ public class SkillScriptTool {
             return refused("Pass at most " + MAX_ARGUMENTS + " arguments of " + MAX_ARGUMENT_LENGTH
                     + " characters each.");
         }
-        return shell.runCommand(command(target, arguments), null, timeout(timeoutSeconds));
+        return explainRunAsDenial(shell.runCommand(command(target, arguments), null, timeout(timeoutSeconds)));
+    }
+
+    /**
+     * Skill scripts live in the agent's private state directory. With {@code qlawkus.shell.run-as} set the
+     * command runs as another user that cannot read there, so a refusal to execute the file is explained
+     * instead of left as a bare permission error.
+     */
+    private CommandResult explainRunAsDenial(CommandResult result) {
+        boolean notExecutable = result.exitCode() == 126 || result.exitCode() == 127;
+        if (!shell.runAsEnabled() || !notExecutable) {
+            return result;
+        }
+        String hint = "\n[qlawkus.shell.run-as is set: the script runs as another user that cannot read the "
+                + "agent's state directory. Keep scripts meant to be run in the workspace, or unset run-as.]";
+        return new CommandResult(result.stdout(), result.stderr() + hint, result.exitCode(), result.durationMs(),
+                result.truncated());
     }
 
     /**

@@ -39,6 +39,8 @@ public class ShellTool {
 
     public static final int MISSING_EXECUTABLE_EXIT_CODE = -4;
 
+    public static final int RUN_AS_FAILURE_EXIT_CODE = -5;
+
     static final Set<String> DEVTOOLS_IMAGE_EXECUTABLES = Set.of("git", "gh");
 
     @Inject
@@ -85,6 +87,9 @@ public class ShellTool {
 
     @Inject
     SecretRedactor secretRedactor;
+
+    @Inject
+    RunAsLauncher runAs = RunAsLauncher.disabled();
 
     private final Map<Long, TrackedProcess> activeProcesses = new ConcurrentHashMap<>();
     private final AtomicInteger runningCount = new AtomicInteger(0);
@@ -164,17 +169,21 @@ public class ShellTool {
         Log.debugf("ShellTool: executing '%s' in %s (timeout=%s)", loggable, dir,
                 timeoutSeconds != null ? timeoutSeconds + "s" : "none");
 
-        ProcessBuilder pb = new ProcessBuilder()
-                .command(shellCommand(command))
-                .directory(dir.toFile())
-                .redirectErrorStream(false);
-        pb.environment().clear();
-        pb.environment().putAll(childEnvironment.build());
-
         Process process;
         try {
+            ProcessBuilder pb = new ProcessBuilder()
+                    .command(runAs.command(shellCommand(command)))
+                    .directory(dir.toFile())
+                    .redirectErrorStream(false);
+            pb.environment().clear();
+            pb.environment().putAll(childEnvironment.build());
             process = pb.start();
+        } catch (RunAsLauncher.LauncherException e) {
+            return launcherFailed(e.getMessage(), loggable, start);
         } catch (IOException e) {
+            if (runAs.enabled()) {
+                return launcherFailed(e.getMessage(), loggable, start);
+            }
             Log.errorf(e, "ShellTool: failed to start command '%s'", loggable);
             return new CommandResult("", "Failed to start command: " + e.getMessage(), -1,
                     System.currentTimeMillis() - start, false);
@@ -206,7 +215,7 @@ public class ShellTool {
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            ProcessTree.destroyTree(process);
+            runAs.destroyTree(process);
             tracked.settle("interrupted");
             return new CommandResult(
                     redacted(stdoutCapture),
@@ -218,7 +227,7 @@ public class ShellTool {
         }
 
         if (!finished) {
-            ProcessTree.destroyTree(process);
+            runAs.destroyTree(process);
             tracked.settle("timed_out");
             Log.warnf("ShellTool: command '%s' timed out after %ds", loggable, timeoutSeconds);
             return new CommandResult(
@@ -241,6 +250,12 @@ public class ShellTool {
         long duration = System.currentTimeMillis() - start;
         boolean truncated = stdoutCapture.isTruncated() || stderrCapture.isTruncated();
 
+        Optional<String> launcherFailure = runAs.launcherFailure(exitCode, stderrCapture.getOutput());
+        if (launcherFailure.isPresent()) {
+            tracked.settle("launcher_failed");
+            return launcherFailed(launcherFailure.get(), loggable, start);
+        }
+
         tracked.settle("completed");
         Log.debugf("ShellTool: command '%s' finished with exitCode=%d in %dms", loggable, exitCode, duration);
 
@@ -253,6 +268,13 @@ public class ShellTool {
         );
     }
 
+    private CommandResult launcherFailed(String detail, String loggable, long start) {
+        String message = detail != null && detail.startsWith("run-as launcher failed")
+                ? detail : runAs.failureMessage(detail);
+        Log.errorf("ShellTool: %s (command '%s')", message, loggable);
+        return new CommandResult("", message, RUN_AS_FAILURE_EXIT_CODE, System.currentTimeMillis() - start, false);
+    }
+
     @Tool("Discover the execution environment: OS, default shell, workspace path, and available CLI tools. " +
             "Set refresh=true to rescan PATH for newly installed commands.")
     public EnvironmentResult listEnvironment(boolean refresh) {
@@ -262,7 +284,8 @@ public class ShellTool {
         }
 
         String os = System.getProperty("os.name", "unknown");
-        String shell = IS_WINDOWS ? "cmd" : System.getenv().getOrDefault("SHELL", "sh");
+        String shell = IS_WINDOWS ? "cmd"
+                : runAs.enabled() ? RunAsLauncher.SHELL : System.getenv().getOrDefault("SHELL", "sh");
         String workspace = workspaceConfinement.getWorkspacePath().toString();
 
         return new EnvironmentResult(os, shell, workspace, cachedPathCommands);
@@ -276,7 +299,7 @@ public class ShellTool {
     public List<String> scanPath() {
         Set<String> commands = new TreeSet<>();
 
-        String pathEnv = System.getenv("PATH");
+        String pathEnv = runAs.enabled() ? runAs.path() : System.getenv("PATH");
         if (pathEnv == null || pathEnv.isBlank()) {
             return List.of();
         }
@@ -335,7 +358,7 @@ public class ShellTool {
 
         try {
             if (tracked.process.isAlive()) {
-                ProcessTree.destroyTree(tracked.process);
+                runAs.destroyTree(tracked.process);
                 tracked.settle("killed");
                 Log.infof("ShellTool: killed process pid=%d command='%s'", pid, tracked.command);
                 return new CommandResult("Process " + pid + " killed", "", 0, 0, false);
@@ -369,14 +392,30 @@ public class ShellTool {
      */
     public boolean isCommandAvailable(String command) {
         String probeCmd = IS_WINDOWS ? "where " + command + " >nul 2>&1" : "command -v " + command;
+        Process p = null;
         try {
-            Process p = new ProcessBuilder()
-                    .command(shellCommand(probeCmd))
-                    .redirectErrorStream(true)
-                    .start();
+            ProcessBuilder builder = new ProcessBuilder()
+                    .command(runAs.command(shellCommand(probeCmd)))
+                    .redirectErrorStream(true);
+            if (runAs.enabled()) {
+                builder.environment().clear();
+                builder.environment().putAll(runAs.environment());
+            }
+            p = builder.start();
             boolean finished = p.waitFor(5, TimeUnit.SECONDS);
+            if (!finished) {
+                runAs.destroyTree(p);
+            }
             return finished && p.exitValue() == 0;
-        } catch (IOException | InterruptedException e) {
+        } catch (RunAsLauncher.LauncherException e) {
+            Log.warnf("ShellTool: availability probe not run: %s", e.getMessage());
+            return false;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            if (p != null) {
+                runAs.destroyTree(p);
+            }
             Thread.currentThread().interrupt();
             return false;
         }
@@ -389,7 +428,8 @@ public class ShellTool {
      * {@code ./mvnw} resolves against the workdir, not the PATH, and is never rejected here.
      */
     public Optional<CommandResult> missingExecutable(String executable) {
-        String path = workspaceConfinement.getWorkspaceEnv().getOrDefault("PATH", System.getenv("PATH"));
+        String path = runAs.enabled() ? runAs.path()
+                : workspaceConfinement.getWorkspaceEnv().getOrDefault("PATH", System.getenv("PATH"));
         if (executable.contains("/") || isOnPath(executable, path)) {
             return Optional.empty();
         }
@@ -428,6 +468,13 @@ public class ShellTool {
         String workdirStr = workdir != null ? workdir : workspaceRoot;
         Log.infof("SHELL_CMD | cmd=%s | workdir=%s | exit=%d | duration=%dms",
                 secretRedactor.redact(command), workdirStr, exitCode, durationMs);
+    }
+
+    /**
+     * Whether commands are started as another user ({@code qlawkus.shell.run-as}).
+     */
+    public boolean runAsEnabled() {
+        return runAs.enabled();
     }
 
     public int getRunningCount() {

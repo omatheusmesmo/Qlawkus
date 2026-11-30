@@ -1,0 +1,207 @@
+package dev.omatheusmesmo.qlawkus.tool.shell;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * The startup refusals and the one warning that come with {@code qlawkus.shell.run-as}: the file tools
+ * must stay confined, the agent's private directories become owner-only (or startup fails), the
+ * workspace cannot live inside them, and the configured keys the run-as user will not receive are named
+ * once without their values.
+ */
+@DisabledOnOs(OS.WINDOWS)
+class RunAsStartupCheckTest {
+
+    @TempDir
+    Path directory;
+
+    private Path workspace;
+    private Path state;
+    private Path keystoreDirectory;
+    private Path home;
+    private RunAsShellFixture fixture;
+    private AgentConfig agentConfig;
+    private SecretsConfig secretsConfig;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        workspace = Files.createDirectories(directory.resolve("workspace")).toRealPath();
+        home = Files.createDirectories(directory.resolve("fake-home"));
+        state = Files.createDirectories(directory.resolve("agent/state"));
+        keystoreDirectory = Files.createDirectories(directory.resolve("agent/keys"));
+        Files.setPosixFilePermissions(state, PosixFilePermissions.fromString("rwxrwxr-x"));
+        fixture = new RunAsShellFixture(workspace);
+        when(fixture.confinement.isRestrictToWorkspace()).thenReturn(true);
+        agentConfig = mock(AgentConfig.class);
+        AgentConfig.State stateConfig = mock(AgentConfig.State.class);
+        when(stateConfig.root()).thenReturn(state.toString());
+        AgentConfig.WorkingMemory memory = mock(AgentConfig.WorkingMemory.class);
+        when(memory.root()).thenReturn(directory.resolve("agent/working-memory").toString());
+        AgentConfig.Facts facts = mock(AgentConfig.Facts.class);
+        when(facts.root()).thenReturn(directory.resolve("agent/facts").toString());
+        AgentConfig.Episodic episodic = mock(AgentConfig.Episodic.class);
+        when(episodic.root()).thenReturn(directory.resolve("agent/episodic").toString());
+        when(agentConfig.state()).thenReturn(stateConfig);
+        when(agentConfig.workingMemory()).thenReturn(memory);
+        when(agentConfig.facts()).thenReturn(facts);
+        when(agentConfig.episodic()).thenReturn(episodic);
+        secretsConfig = mock(SecretsConfig.class);
+        when(secretsConfig.keystorePath()).thenReturn(keystoreDirectory.resolve("secrets.p12").toString());
+    }
+
+    private RunAsStartupCheck check(RunAsLauncher launcher) {
+        return new RunAsStartupCheck(launcher, fixture.shellConfig, fixture.confinement,
+                fixture.childEnvironment(launcher), agentConfig, secretsConfig, home);
+    }
+
+    private RunAsLauncher working() throws Exception {
+        return RunAsShellFixture.launcher(FakeSudo.working(directory, directory.resolve("sudo.log")), "/usr/bin:/bin");
+    }
+
+    @Test
+    void theWarningNamesTheIgnoredKeysOnceAndNeverTheirValues() throws Exception {
+        Optional<String> warning = check(working()).check();
+
+        assertTrue(warning.isPresent());
+        String text = warning.get();
+        assertTrue(text.contains("GH_TOKEN"), text);
+        assertTrue(text.contains("QLAWKUS_TEST_SECRET"), text);
+        assertTrue(text.contains("JAVA_HOME"), "an extra env-allowlist name: " + text);
+        assertTrue(text.contains("WORKSPACE_FILE_VARIABLE"), "a workspace env file key: " + text);
+        assertFalse(text.contains(RunAsShellFixture.CANARY_VALUE), text);
+        assertFalse(text.contains("PATH,"), "the base names are not ignored keys: " + text);
+        assertEquals(1, text.split("run-as is set", -1).length - 1, "one warning, not one per key");
+    }
+
+    @Test
+    void thereIsNoWarningWhenNothingIsIgnored() throws Exception {
+        when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
+        when(fixture.shellConfig.envAllowlist()).thenReturn(List.of("PATH", "HOME", "LC_*"));
+        when(fixture.confinement.getWorkspaceEnv()).thenReturn(Map.of());
+
+        assertTrue(check(working()).check().isEmpty());
+    }
+
+    @Test
+    void nothingRunsWhenRunAsIsOff() {
+        assertTrue(check(RunAsLauncher.disabled()).check().isEmpty());
+    }
+
+    @Test
+    void restrictToWorkspaceFalseRefusesToStart() throws Exception {
+        when(fixture.confinement.isRestrictToWorkspace()).thenReturn(false);
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> check(working()).check());
+
+        assertTrue(refused.getMessage().contains("restrict-to-workspace"), refused.getMessage());
+    }
+
+    @Test
+    void theConfinementItselfRefusesToBeSwitchedOffWithRunAs() throws Exception {
+        WorkspaceConfig workspaceConfig = mock(WorkspaceConfig.class);
+        when(workspaceConfig.root()).thenReturn(workspace.toString());
+        when(workspaceConfig.restrictToWorkspace()).thenReturn(false);
+        when(workspaceConfig.envFile()).thenReturn(".qlawkus.env");
+        WorkspaceConfinement confinement = new WorkspaceConfinement();
+        confinement.workspaceConfig = workspaceConfig;
+        confinement.runAs = working();
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, confinement::init);
+        assertTrue(refused.getMessage().contains("run-as"), refused.getMessage());
+
+        when(workspaceConfig.restrictToWorkspace()).thenReturn(true);
+        confinement.init();
+        assertThrows(IllegalStateException.class, () -> confinement.setRestrictToWorkspace(false));
+        assertTrue(confinement.isRestrictToWorkspace());
+    }
+
+    @Test
+    void withoutRunAsTheConfinementCanStillBeSwitchedOff() throws Exception {
+        WorkspaceConfig workspaceConfig = mock(WorkspaceConfig.class);
+        when(workspaceConfig.root()).thenReturn(workspace.toString());
+        when(workspaceConfig.restrictToWorkspace()).thenReturn(false);
+        when(workspaceConfig.envFile()).thenReturn(".qlawkus.env");
+        WorkspaceConfinement confinement = new WorkspaceConfinement();
+        confinement.workspaceConfig = workspaceConfig;
+
+        confinement.init();
+
+        assertFalse(confinement.isRestrictToWorkspace());
+    }
+
+    @Test
+    void thePrivateDirectoriesBecomeOwnerOnly() throws Exception {
+        check(working()).check();
+
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(state)));
+    }
+
+    @Test
+    void missingPrivateDirectoriesAreCreatedOwnerOnly() throws Exception {
+        check(working()).check();
+
+        Path created = directory.resolve("agent/working-memory");
+        assertTrue(Files.isDirectory(created));
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(created)));
+    }
+
+    @Test
+    void theHomeLosesGroupAndOtherReadAndWriteButStaysSearchableForAWorkspaceInside() throws Exception {
+        Path home = Files.createDirectories(directory.resolve("home"));
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwxrwxrwx"));
+
+        RunAsStartupCheck.protectHome(home, Files.createDirectories(home.resolve("workspace")));
+
+        assertEquals("rwx--x--x", PosixFilePermissions.toString(Files.getPosixFilePermissions(home)));
+    }
+
+    @Test
+    void aHomeThatOtherUsersCannotSearchBecomesSearchableWhenTheWorkspaceIsInsideIt() throws Exception {
+        Path home = Files.createDirectories(directory.resolve("home"));
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwxrwx---"));
+
+        RunAsStartupCheck.protectHome(home, Files.createDirectories(home.resolve("workspace")));
+
+        assertEquals("rwx--x--x", PosixFilePermissions.toString(Files.getPosixFilePermissions(home)));
+    }
+
+    @Test
+    void aHomeWithoutTheWorkspaceInsideBecomesOwnerOnly() throws Exception {
+        Path home = Files.createDirectories(directory.resolve("home"));
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwxr-xr-x"));
+
+        RunAsStartupCheck.protectHome(home, workspace);
+
+        assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(home)));
+    }
+
+    @Test
+    void aWorkspaceInsideAPrivateDirectoryRefusesToStart() throws Exception {
+        when(fixture.confinement.getWorkspacePath()).thenReturn(state.resolve("workspace"));
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> check(working()).check());
+
+        assertTrue(refused.getMessage().contains("contains the workspace"), refused.getMessage());
+    }
+}

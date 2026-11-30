@@ -217,8 +217,15 @@ jobs:
             echo "the image reports a missing reflection registration or a bean it cannot create" >&2
             exit 1
           fi
+          docker exec --user 185 qlawkus-smoke sh -c 'test "$(sudo -n -u agentdev /usr/bin/id -un)" = agentdev' \
+            || { echo "uid 185 cannot run a command as agentdev through sudo" >&2; exit 1; }
+          if docker exec --user 185 qlawkus-smoke sudo -n -u agentdev /usr/bin/cat /home/default/.qlawkus/secrets.p12 > /dev/null 2>&1; then
+            echo "the run-as user can read the agent's keystore" >&2
+            exit 1
+          fi
           docker rm -f qlawkus-smoke
-          docker run -d --name qlawkus-uid --user 4321:0 "${IMAGE}"
+          # An arbitrary uid has no sudo rule, so the run-as user is switched off for it explicitly.
+          docker run -d --name qlawkus-uid --user 4321:0 -e QLAWKUS_SHELL_RUN_AS= "${IMAGE}"
           for _ in $(seq 1 90); do
             if logged qlawkus-uid "instance lock on"; then break; fi
             sleep 2

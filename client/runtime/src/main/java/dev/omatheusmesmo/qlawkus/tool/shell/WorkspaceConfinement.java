@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,8 +19,13 @@ import java.util.Map;
 @ApplicationScoped
 public class WorkspaceConfinement {
 
+    private static final int MAX_LINKS = 40;
+
     @Inject
     WorkspaceConfig workspaceConfig;
+
+    @Inject
+    RunAsLauncher runAs = RunAsLauncher.disabled();
 
     /**
      * Workspace root directory. All path operations are confined to this directory and its subdirectories.
@@ -41,6 +47,7 @@ public class WorkspaceConfinement {
     @PostConstruct
     void init() {
         this.workspaceRoot = workspaceConfig.root();
+        requireRestrictionWithRunAs(workspaceConfig.restrictToWorkspace());
         this.restrictToWorkspace = workspaceConfig.restrictToWorkspace();
         Path workspace = Path.of(workspaceRoot).toAbsolutePath().normalize();
         validateWorkspace(workspace);
@@ -55,9 +62,9 @@ public class WorkspaceConfinement {
         }
 
         Path resolved = resolveCanonical(workdir);
-        Path workspace = resolveCanonical(workspaceRoot);
+        Path workspace = getWorkspacePath();
 
-        if (resolved == null || workspace == null) {
+        if (resolved == null) {
             Log.warnf("WorkspaceConfinement: cannot resolve paths — workdir='%s', workspace='%s'", workdir, workspaceRoot);
             return new SecurityResult(true, "Cannot resolve working directory", "path_resolution", workdir != null ? workdir : workspaceRoot);
         }
@@ -72,8 +79,15 @@ public class WorkspaceConfinement {
     }
 
     public Path getWorkspacePath() {
-        Path resolved = resolveCanonical(workspaceRoot);
-        return resolved != null ? resolved : Path.of(workspaceRoot).toAbsolutePath();
+        try {
+            return workspaceReal();
+        } catch (IOException | RuntimeException e) {
+            return Path.of(workspaceRoot).toAbsolutePath();
+        }
+    }
+
+    private Path workspaceReal() throws IOException {
+        return realPathOfNearest(Path.of(workspaceRoot).toAbsolutePath());
     }
 
     public boolean isRestrictToWorkspace() {
@@ -81,22 +95,76 @@ public class WorkspaceConfinement {
     }
 
     public void setRestrictToWorkspace(boolean value) {
+        requireRestrictionWithRunAs(value);
         this.restrictToWorkspace = value;
     }
 
+    /**
+     * The file tools run in the agent's process with the agent's rights, and a command running as the
+     * run-as user can plant links in the workspace. With run-as set, the workspace confinement is the
+     * only thing between the file tools and the agent's own state, so it cannot be switched off.
+     */
+    private void requireRestrictionWithRunAs(boolean restrict) {
+        if (runAs.enabled() && !restrict) {
+            throw new IllegalStateException("qlawkus.workspace.restrict-to-workspace=false is refused while "
+                    + "qlawkus.shell.run-as is set: the file tools would read and write the agent's own files. "
+                    + "Keep restrict-to-workspace true or unset run-as.");
+        }
+    }
+
+    /**
+     * The real path a name refers to, resolved the way the filesystem does it. A relative name is
+     * resolved against the workspace, not the process directory. A name that does not exist yet is
+     * resolved through its nearest existing parent, so a symbolic link in that parent is followed and a
+     * new file under a linked directory is seen at its real location. Returns {@code null} when it cannot
+     * be resolved, which callers treat as a refusal.
+     */
     public Path resolveCanonical(String pathStr) {
-        if (pathStr == null || pathStr.isBlank()) {
-            return resolveCanonical(workspaceRoot);
-        }
         try {
-            return Path.of(pathStr).toAbsolutePath().toRealPath();
-        } catch (IOException e) {
-            try {
-                return Path.of(pathStr).toAbsolutePath().normalize();
-            } catch (Exception ex) {
-                return null;
+            if (pathStr == null || pathStr.isBlank()) {
+                return workspaceReal();
             }
+            Path requested = Path.of(pathStr);
+            if (!requested.isAbsolute()) {
+                requested = workspaceReal().resolve(requested);
+            }
+            return realPathOfNearest(requested.toAbsolutePath());
+        } catch (IOException | RuntimeException e) {
+            return null;
         }
+    }
+
+    static Path realPathOfNearest(Path absolute) throws IOException {
+        return resolveLinks(absolute, new int[1]);
+    }
+
+    private static Path resolveLinks(Path absolute, int[] followed) throws IOException {
+        Path current = absolute.getRoot();
+        boolean exists = true;
+        for (Path element : absolute) {
+            String name = element.toString();
+            if (name.isEmpty() || name.equals(".")) {
+                continue;
+            }
+            if (name.equals("..")) {
+                Path parent = current.getParent();
+                current = parent == null ? current : parent;
+                continue;
+            }
+            Path next = current.resolve(name);
+            if (exists && Files.isSymbolicLink(next)) {
+                if (++followed[0] > MAX_LINKS) {
+                    throw new IOException("Too many symbolic links: " + absolute);
+                }
+                Path target = Files.readSymbolicLink(next);
+                next = resolveLinks(target.isAbsolute() ? target : current.resolve(target), followed);
+            }
+            if (exists && !Files.exists(next, LinkOption.NOFOLLOW_LINKS)) {
+                exists = false;
+            }
+            current = next;
+        }
+        return current;
     }
 
     /**

@@ -89,6 +89,18 @@ public interface ShellConfig {
     Map<String, Optional<String>> secretEnv();
 
     /**
+     * Name of the operating system user every process the agent starts for the model runs as, through
+     * {@code sudo -n -u <user>}: shell commands, interactive sessions, skill scripts and stdio MCP
+     * servers. Unset by default, so a local install runs commands as the agent's own user. When set,
+     * the command gets an environment built from scratch (never the agent's), cannot read the agent's
+     * files or environment, and {@code secret-env}, the extra {@code env-allowlist} names and the
+     * workspace env file are ignored with one warning that names them. A launcher that fails makes the
+     * command fail; it is never run as the agent instead. {@code qlawkus.workspace.restrict-to-workspace}
+     * must stay {@code true}, and the user must be neither {@code root} nor the agent's own user.
+     */
+    Optional<String> runAs();
+
+    /**
      * Regex patterns for shell prompt detection.
      */
     Optional<List<String>> prompts();
