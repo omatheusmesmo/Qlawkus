@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import jakarta.enterprise.event.Event;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,13 +38,15 @@ class CdiApprovalNotifierTest {
     }
 
     @Test
-    void aRequestWaitingForTheOwnerIsOfferedAsAPromptNotAsPlainText() {
-        notifier.notifyOrigin(request(ApprovalStatus.PENDING, "telegram", "42"), "Approval needed");
+    void aRequestWaitingForTheOwnerIsOfferedAsAnApprovalCardNotAsPlainText() {
+        ApprovalRequest pending = request(ApprovalStatus.PENDING, "telegram", "42");
+        MessageCard card = ApprovalCards.prompt(pending);
+
+        notifier.prompt(pending, card);
 
         ArgumentCaptor<ApprovalPromptEvent> prompt = ArgumentCaptor.forClass(ApprovalPromptEvent.class);
         verify(prompts).fireAsync(prompt.capture());
-        assertEquals(
-                new ApprovalPromptEvent("telegram", "42", ID, "Approval needed"), prompt.getValue());
+        assertEquals(new ApprovalPromptEvent("telegram", "42", ID, card), prompt.getValue());
         verify(results, never()).fireAsync(any());
     }
 
@@ -57,7 +60,8 @@ class CdiApprovalNotifierTest {
 
     @Test
     void aRequestWithNoChatToAnswerNotifiesNobody() {
-        notifier.notifyOrigin(request(ApprovalStatus.PENDING, null, null), "Approval needed");
+        ApprovalRequest pending = request(ApprovalStatus.PENDING, null, null);
+        notifier.prompt(pending, ApprovalCards.prompt(pending));
 
         verify(results, never()).fireAsync(any());
         verify(prompts, never()).fireAsync(any());

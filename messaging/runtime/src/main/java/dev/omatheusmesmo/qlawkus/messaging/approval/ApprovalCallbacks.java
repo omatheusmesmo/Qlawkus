@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.util.Optional;
@@ -13,21 +14,21 @@ import java.util.Optional;
  */
 public final class ApprovalCallbacks {
 
-    private static final String PREFIX = "qa";
-    private static final String APPROVE = "approve";
-    private static final String DENY = "deny";
+    private static final String PREFIX = ApprovalCards.PAYLOAD_PREFIX;
+    private static final String APPROVE = ApprovalCards.APPROVE;
+    private static final String DENY = ApprovalCards.DENY;
 
     private ApprovalCallbacks() {
     }
 
     /** The payload of the Approve button, short enough for every platform's limit (Telegram allows 64 bytes). */
     public static String approve(String requestId) {
-        return PREFIX + ":" + APPROVE + ":" + requestId;
+        return ApprovalCards.approvePayload(requestId);
     }
 
     /** The payload of the Deny button. */
     public static String deny(String requestId) {
-        return PREFIX + ":" + DENY + ":" + requestId;
+        return ApprovalCards.denyPayload(requestId);
     }
 
     /**

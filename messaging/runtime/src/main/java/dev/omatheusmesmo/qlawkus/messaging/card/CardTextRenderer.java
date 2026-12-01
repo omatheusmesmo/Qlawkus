@@ -1,0 +1,149 @@
+package dev.omatheusmesmo.qlawkus.messaging.card;
+
+import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Renders a {@link MessageCard} as the text a platform shows when it cannot draw the card natively. The mark
+ * comes from {@link BrandMarks}, every line is escaped for the platform's markup, and the actions with a
+ * typed command are named in a closing line, so the owner can always answer in text.
+ */
+public final class CardTextRenderer {
+
+    private static final String ZERO_WIDTH_SPACE = "​";
+    private static final String TELEGRAM_SPECIAL = "\\_*[]()~`>#+-=|{}.!";
+    private static final String DISCORD_SPECIAL = "\\*_~|`>#[]()";
+    private static final String NEUTRALISED_MARKERS = "*_~`";
+
+    private CardTextRenderer() {
+    }
+
+    public static String render(MessageCard card, MessagingFormat format) {
+        Dialect dialect = Dialect.of(format);
+        List<String> lines = new ArrayList<>();
+        lines.add(mark(card.state()) + " " + dialect.bold(dialect.escape(card.title())));
+        card.lines().forEach(line -> lines.add(dialect.escape(line.value())));
+        card.fields().forEach(field -> lines.add(dialect.escape(field.label() + ": " + field.value().value())));
+        card.progress().ifPresent(progress ->
+                lines.add(dialect.escape(BrandMarks.progress(progress.done(), progress.total()))));
+        card.footer().ifPresent(footer -> lines.add(dialect.escape(footer)));
+        List<String> commands = card.actions().stream().map(CardAction::command).filter(command -> !command.isEmpty())
+                .toList();
+        if (!commands.isEmpty()) {
+            lines.add(dialect.escape("Reply " + String.join(" or ", commands) + "."));
+        }
+        return String.join("\n", lines);
+    }
+
+    private static String mark(CardState state) {
+        return switch (state) {
+            case WORKING -> BrandMarks.WORKING;
+            case DONE -> BrandMarks.DONE;
+            case NEEDS_YOU -> BrandMarks.NEEDS_YOU;
+            case FAILED -> BrandMarks.FAILED;
+            case WAITING -> BrandMarks.WAITING;
+        };
+    }
+
+    private enum Dialect {
+        PLAIN {
+            @Override
+            String escape(String text) {
+                return text;
+            }
+
+            @Override
+            String bold(String text) {
+                return text;
+            }
+        },
+        TELEGRAM {
+            @Override
+            String escape(String text) {
+                return backslashEscape(text, TELEGRAM_SPECIAL);
+            }
+
+            @Override
+            String bold(String text) {
+                return "*" + text + "*";
+            }
+        },
+        DISCORD {
+            @Override
+            String escape(String text) {
+                return backslashEscape(text, DISCORD_SPECIAL);
+            }
+
+            @Override
+            String bold(String text) {
+                return "**" + text + "**";
+            }
+        },
+        SLACK {
+            @Override
+            String escape(String text) {
+                return neutraliseMarkers(text
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;"));
+            }
+
+            @Override
+            String bold(String text) {
+                return "*" + text + "*";
+            }
+        },
+        WHATSAPP {
+            @Override
+            String escape(String text) {
+                return neutraliseMarkers(text);
+            }
+
+            @Override
+            String bold(String text) {
+                return "*" + text + "*";
+            }
+        };
+
+        abstract String escape(String text);
+
+        abstract String bold(String text);
+
+        static Dialect of(MessagingFormat format) {
+            return switch (format) {
+                case TELEGRAM_MARKDOWN_V2 -> TELEGRAM;
+                case DISCORD_MARKDOWN -> DISCORD;
+                case SLACK_MARKDOWN -> SLACK;
+                case WHATSAPP_HTML -> WHATSAPP;
+                case PLAIN_TEXT -> PLAIN;
+            };
+        }
+
+        private static String backslashEscape(String text, String special) {
+            StringBuilder escaped = new StringBuilder(text.length() * 2);
+            for (char character : text.toCharArray()) {
+                if (special.indexOf(character) >= 0) {
+                    escaped.append('\\');
+                }
+                escaped.append(character);
+            }
+            return escaped.toString();
+        }
+
+        private static String neutraliseMarkers(String text) {
+            StringBuilder neutral = new StringBuilder(text.length() * 2);
+            for (char character : text.toCharArray()) {
+                neutral.append(character);
+                if (NEUTRALISED_MARKERS.indexOf(character) >= 0) {
+                    neutral.append(ZERO_WIDTH_SPACE);
+                }
+            }
+            return neutral.toString();
+        }
+    }
+}

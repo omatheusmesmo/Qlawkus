@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import io.smallrye.mutiny.Uni;
 
@@ -29,14 +31,21 @@ public interface MessagingProvider {
     }
 
     /**
-     * Shows the owner an approval request with Approve and Deny buttons, when the platform has them.
-     * Completes with {@code true} once the prompt (text and buttons) was delivered, and with
-     * {@code false} when this platform cannot offer buttons, so the caller sends the plain text that tells
-     * the owner to reply with a command. A pressed button must reach the orchestrator as the typed
-     * command (see {@code ApprovalCallbacks}), never decide on its own.
+     * Sends a system card. A platform that can draw it natively overrides this; the default sends the text
+     * rendering in {@link #supportedFormat()}. Completes with the platform's id for the message showing the card,
+     * or empty when the platform does not report one.
      */
-    default Uni<Boolean> sendApprovalPrompt(String chatId, String requestId, String text) {
-        return Uni.createFrom().item(false);
+    default Uni<Optional<String>> sendCard(String chatId, MessageCard card) {
+        return send(chatId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+    }
+
+    /**
+     * Shows a new state of a card that was sent earlier, editing {@code messageRef} where the platform can. The
+     * default cannot edit, so it sends the card again as a new message and completes with that message's id, or
+     * empty when the platform does not report one.
+     */
+    default Uni<Optional<String>> updateCard(String chatId, String messageRef, MessageCard card) {
+        return sendCard(chatId, card);
     }
 
     /**

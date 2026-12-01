@@ -1,6 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -251,7 +258,7 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void sendApprovalPrompt_retriesAConnectionResetWithTheSameNonce() {
+    void sendCard_retriesAConnectionResetWithTheSameNonce() {
         var gateway = mockGateway();
         MessageChannel channel = Mockito.mock(MessageChannel.class);
         when(gateway.getChannelById(Snowflake.of("123"))).thenReturn(Mono.just(channel));
@@ -260,7 +267,7 @@ class DiscordProviderAdapterTest {
                         Mono.just(Mockito.mock(Message.class)));
         adapter.connect(Mono.just(gateway));
 
-        assertTrue(adapter.sendApprovalPrompt("123", "req-1", "Approve?").await().atMost(Duration.ofSeconds(5)));
+        assertTrue(adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(5)).isEmpty());
 
         var spec = ArgumentCaptor.forClass(MessageCreateSpec.class);
         verify(channel, Mockito.times(2)).createMessage(spec.capture());
@@ -407,5 +414,15 @@ class DiscordProviderAdapterTest {
         MessageCreateEvent event = Mockito.mock(MessageCreateEvent.class);
         when(event.getGuildId()).thenReturn(Optional.ofNullable(guildId));
         return event;
+    }
+
+    private static MessageCard approval(String requestId) {
+        return MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
+                .line(new OwnedText("Approve?"))
+                .action(new CardAction("Approve", ApprovalCards.approvePayload(requestId), "/approve " + requestId,
+                        CardTone.POSITIVE))
+                .action(new CardAction("Deny", ApprovalCards.denyPayload(requestId), "/deny " + requestId,
+                        CardTone.NEGATIVE))
+                .build();
     }
 }

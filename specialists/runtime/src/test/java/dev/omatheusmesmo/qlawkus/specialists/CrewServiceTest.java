@@ -11,7 +11,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -23,6 +24,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,7 +51,7 @@ class CrewServiceTest {
     Path state;
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-    private final List<WorkflowResultReadyEvent> notices = new CopyOnWriteArrayList<>();
+    private final List<MessageCardReadyEvent> notices = new CopyOnWriteArrayList<>();
     private final CountDownLatch gate = new CountDownLatch(1);
     private final AtomicInteger running = new AtomicInteger();
     private final AtomicInteger peak = new AtomicInteger();
@@ -289,14 +291,14 @@ class CrewServiceTest {
         await(() -> !notices.isEmpty() && service.status(started.id()).settled());
 
         assertEquals(1, notices.size());
-        WorkflowResultReadyEvent notice = notices.get(0);
+        MessageCardReadyEvent notice = notices.get(0);
         assertEquals("telegram", notice.providerId());
         assertEquals("42", notice.chatId());
-        assertTrue(notice.response().contains("release check"));
-        assertTrue(notice.response().contains(started.id()));
-        assertTrue(notice.response().contains("a: DONE"));
-        assertTrue(notice.response().contains("d: DONE"));
-        assertFalse(notice.response().contains("done a"));
+        assertTrue(text(notice).contains("release check"));
+        assertTrue(text(notice).contains(started.id()));
+        assertTrue(text(notice).contains("a (DONE)"));
+        assertTrue(text(notice).contains("d (DONE)"));
+        assertFalse(text(notice).contains("done a"));
     }
 
     @Test
@@ -465,8 +467,8 @@ class CrewServiceTest {
         assertEquals(150, board.tokens());
         await(() -> !notices.isEmpty());
         assertEquals(1, notices.size());
-        assertTrue(notices.get(0).response().contains("stopped: token budget of 100 reached"),
-                notices.get(0).response());
+        assertTrue(text(notices.get(0)).contains("Stopped: token budget of 100 reached"),
+                text(notices.get(0)));
     }
 
     @Test
@@ -802,5 +804,15 @@ class CrewServiceTest {
 
     private static List<WorkerState> states(CrewService service, String id) {
         return service.status(id).workers().stream().map(CrewWorker::state).toList();
+    }
+
+    private static String text(MessageCardReadyEvent event) {
+        MessageCard card = event.card();
+        List<String> parts = new ArrayList<>();
+        parts.add(card.title());
+        card.lines().forEach(line -> parts.add(line.value()));
+        card.fields().forEach(field -> parts.add(field.value().value()));
+        card.footer().ifPresent(parts::add);
+        return String.join("\n", parts);
     }
 }

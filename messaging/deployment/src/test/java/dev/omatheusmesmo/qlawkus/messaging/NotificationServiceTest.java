@@ -115,9 +115,9 @@ class NotificationServiceTest {
     @Test
     void deliveryListenerRecordsProviderRejectionUnderTheOriginalRun() {
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
-        String notice = "Scheduled task task ran but its full reply could not be delivered.";
+        String notice = "\u2715 *Scheduled task failed*\nTask task ran but its full reply could not be delivered\\.";
+        when(provider.sendCard(anyString(), any())).thenCallRealMethod();
         when(chunkingService.chunk("hello", "telegram")).thenReturn(List.of("one", "two"));
-        when(chunkingService.chunk(notice, "telegram")).thenReturn(List.of(notice));
         when(provider.send("chat-1", "two")).thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
         var audit = mock(TaskAudit.class);
         var listener = new WorkflowResultDeliveryListener();
@@ -136,9 +136,9 @@ class NotificationServiceTest {
 
     @Test
     void failedNoticeDoesNotRetryOrExposeTheExecutionError() {
-        String notice = "Scheduled task task failed while running.";
+        String notice = "\u2715 *Scheduled task failed*\nTask task failed while running\\.";
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
-        when(chunkingService.chunk(notice, "telegram")).thenReturn(List.of(notice));
+        when(provider.sendCard(anyString(), any())).thenCallRealMethod();
         when(provider.send("chat-1", notice)).thenReturn(Uni.createFrom().failure(new IllegalStateException("test")));
         var listener = new WorkflowResultDeliveryListener();
         listener.notificationService = service;

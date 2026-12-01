@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.core.object.component.ActionRow;
 import discord4j.core.object.component.Button;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,10 +31,16 @@ final class DiscordApprovalButtons {
     private DiscordApprovalButtons() {
     }
 
-    static ActionRow row(String requestId) {
-        return ActionRow.of(
-                Button.success(ApprovalCallbacks.approve(requestId), "Approve"),
-                Button.danger(ApprovalCallbacks.deny(requestId), "Deny"));
+    static ActionRow row(List<CardAction> actions) {
+        return ActionRow.of(actions.stream().map(DiscordApprovalButtons::button).toArray(Button[]::new));
+    }
+
+    private static Button button(CardAction action) {
+        return switch (action.tone()) {
+            case POSITIVE -> Button.success(action.payload(), action.label());
+            case NEGATIVE -> Button.danger(action.payload(), action.label());
+            case NEUTRAL -> Button.secondary(action.payload(), action.label());
+        };
     }
 
     static Press classify(String customId, String channelId, String userId, MessagingAuthService auth) {

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionAuditEntry;
@@ -168,9 +169,11 @@ class PermissionApprovalFlowTest {
 
         @Override
         public void notifyOrigin(ApprovalRequest request, String text) {
-            if (request.status() == ApprovalStatus.PENDING) {
-                prompts.add(request);
-            }
+        }
+
+        @Override
+        public void prompt(ApprovalRequest request, MessageCard card) {
+            prompts.add(request);
         }
 
         @Override

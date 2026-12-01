@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
@@ -10,8 +11,10 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import discord4j.common.ReactorResources;
 import discord4j.common.util.Snowflake;
@@ -430,16 +433,28 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     @Override
-    public Uni<Boolean> sendApprovalPrompt(String channelId, String requestId, String text) {
+    public Uni<Optional<String>> sendCard(String channelId, MessageCard card) {
         GatewayDiscordClient gateway = gatewayClient;
-        if (gateway == null) {
-            return Uni.createFrom().item(false);
+        if (gateway == null || card.actions().isEmpty()) {
+            return sendCardText(channelId, card);
         }
+        String text = CardTextRenderer.render(card, supportedFormat());
         return Uni.createFrom().completionStage(() -> createMessage(gateway, channelId,
                 () -> MessageCreateSpec.builder().content(text)
-                        .addComponent(DiscordApprovalButtons.row(requestId)).build())
-                .switchIfEmpty(Mono.error(new IllegalStateException("Discord did not acknowledge the prompt")))
-                .toFuture()).replaceWith(true);
+                        .addComponent(DiscordApprovalButtons.row(card.actions())).build())
+                .switchIfEmpty(Mono.error(new IllegalStateException("Discord did not acknowledge the card")))
+                .toFuture())
+                .replaceWith(Optional.<String>empty())
+                .onFailure().recoverWithUni(failure -> {
+                    MessagingLog.warn(providerId(), channelId,
+                            "Discord card buttons could not be delivered, sending text error=%s",
+                            MessagingLog.exceptionName(failure));
+                    return sendCardText(channelId, card);
+                });
+    }
+
+    private Uni<Optional<String>> sendCardText(String channelId, MessageCard card) {
+        return send(channelId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
     }
 
     @Override

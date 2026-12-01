@@ -1,6 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
@@ -48,14 +53,26 @@ public class WorkflowResultDeliveryListener {
         }
     }
 
+    void onCardReady(@ObservesAsync MessageCardReadyEvent event) {
+        try {
+            notificationService.sendCardTracked(event.providerId(), event.chatId(), event.card(), null)
+                    .await().indefinitely();
+        } catch (RuntimeException failure) {
+            Log.warnf("System card could not be delivered provider=%s error=%s", event.providerId(),
+                    MessagingLog.exceptionName(failure));
+        }
+    }
+
     void onScheduledTaskFailed(@ObservesAsync ScheduledTaskFailedEvent event) {
         sendFailureNotice(event.taskId(), event.runId(), event.destination(), "failed while running");
     }
 
     private void sendFailureNotice(String taskId, UUID runId, TaskDestination destination, String reason) {
-        String notice = "Scheduled task " + taskId + " " + reason + ".";
+        MessageCard notice = MessageCard.builder(CardKind.TASK_FAILURE, CardState.FAILED, "Scheduled task failed")
+                .line(new UntrustedText("Task " + taskId + " " + reason + "."))
+                .build();
         try {
-            var report = notificationService.sendTracked(destination.providerId(), destination.chatId(), notice, null)
+            var report = notificationService.sendCardTracked(destination.providerId(), destination.chatId(), notice, null)
                     .await().indefinitely();
             Stage stage = report.status() == NotificationService.DeliveryStatus.SENT
                     ? Stage.FAILURE_NOTICE_SENT : Stage.FAILURE_NOTICE_FAILED;

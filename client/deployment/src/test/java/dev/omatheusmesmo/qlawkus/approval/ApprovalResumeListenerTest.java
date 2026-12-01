@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -242,6 +243,10 @@ class ApprovalResumeListenerTest {
         ApprovalNotifier notifier = new ApprovalNotifier() {
             @Override
             public void notifyOrigin(ApprovalRequest request, String text) {
+            }
+
+            @Override
+            public void prompt(ApprovalRequest request, MessageCard card) {
             }
 
             @Override

@@ -21,6 +21,12 @@ Discord's edge resets idle connections, so the adapter hands Discord4J a `Reacto
 `SEND_RETRY` (3 retries, backoff, `IOException` only) covers `send`, `sendApprovalPrompt`, `sendFile` and `sendVoice`; each send builds one enforced nonce and the file spec is rebuilt per attempt because its body stream is consumed by a failed one. Telegram already retries through `@Retry(maxRetries = 3)` on `TelegramBotClient`.
 The messaging allowlist (`qlawkus.messaging.auth.allowed-users.<provider>`) is fail-closed like the admin auth: a missing or empty list rejects every sender, and `*` is the explicit allow-all; `MessagingAllowlistStartupWarnings` logs a WARN per active channel that has no list or accepts `*`.
 
+## System messages are cards
+
+System messages are cards, never hand-built strings. An approval request, a crew completion, a heartbeat alert and a scheduled task failure each build a `MessageCard` in the `client` `card` package. Code-owned text is `OwnedText`; text from the model or a tool (a preview, a worker's question, a crew title) is `UntrustedText`, which every renderer escapes. Delivery goes through `NotificationService.sendCardTracked`, `OwnerNoticeDelivery.send` or a `MessageCardReadyEvent`, and the platform draws the card natively or as `CardTextRenderer` text. Do not join a notice into a `String` for `send`: the escaping, the marks and the command line live in the renderer.
+
+`sendCard` returns the platform's message id, which `updateCard` needs later. Approval buttons take their payloads from `ApprovalCards` and `ApprovalCallbacks` parses them back, so change both together.
+
 ## attachments/
 
 **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`).

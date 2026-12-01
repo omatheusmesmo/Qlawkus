@@ -2,7 +2,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
@@ -75,7 +75,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final CrewStore store;
     private final CrewWorkerTurn turn;
     private final Executor executor;
-    private final Consumer<WorkflowResultReadyEvent> notices;
+    private final Consumer<MessageCardReadyEvent> notices;
     private final UnaryOperator<String> redactor;
     private final Clock clock;
     private final int concurrency;
@@ -90,7 +90,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     @Inject
     CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, SecretRedactor redactor,
-            Event<WorkflowResultReadyEvent> results, WorkloadGuards workloads, AgentMeters meters) {
+            Event<MessageCardReadyEvent> results, WorkloadGuards workloads, AgentMeters meters) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 results::fireAsync, redactor::redact, Clock.systemUTC(),
@@ -98,7 +98,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
         this(settings, store, turn, executor, notices, redactor, clock, 0);
     }
 
@@ -107,27 +107,27 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      * never runs more workers than that, so the extra ones queue instead of failing against the bulkhead.
      */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead) {
         this(settings, store, turn, executor, notices, redactor, clock, bulkhead, newTimers());
     }
 
     /** {@code timers} runs the worker deadlines. The service owns it and shuts it down in {@link #stop()}. */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead, ScheduledExecutorService timers) {
         this(settings, store, turn, executor, notices, redactor, clock, bulkhead, timers, AgentMeters.disabled());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead, ScheduledExecutorService timers, AgentMeters meters) {
         this(settings, store, turn, executor, notices, redactor, clock, bulkhead, timers, meters, DEFAULT_PERMITTED);
     }
 
     /** {@code permitted} is the owner's model tiers, the same set specialists are held to. */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<WorkflowResultReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
             int bulkhead, ScheduledExecutorService timers, AgentMeters meters,
             List<SpecialistsConfig.Tier> permitted) {
         this.timers = timers;
@@ -543,17 +543,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (crew == null || !crew.origin().hasChat()) {
             return;
         }
-        StringBuilder notice = new StringBuilder("Crew \"").append(crew.title()).append("\" finished");
-        if (crew.stopReason() == Crew.StopReason.BUDGET) {
-            notice.append(" (stopped: token budget of ").append(settings.maxTokens()).append(" reached)");
-        }
-        notice.append('.');
-        crew.workers().forEach(worker -> notice.append("\n- ").append(worker.name()).append(": ")
-                .append(worker.state()));
-        notice.append("\nCrew id: ").append(crew.id()).append(". Ask for its status to read the results.");
         try {
-            notices.accept(new WorkflowResultReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
-                    notice.toString()));
+            notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
+                    CrewCards.finished(crew, settings.maxTokens())));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s completion notice was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
