@@ -16,9 +16,9 @@ class CrewResultFrameTest {
     void aCrewStoppedByItsBudgetSaysSoInTheFrame() {
         Crew stopped = crew(Crew.StopReason.BUDGET);
 
-        String prompt = CrewResultFrame.prompt(stopped, false);
+        String prompt = CrewResultFrame.prompt(stopped, false, 100);
 
-        assertTrue(prompt.contains("Its token budget was reached"), prompt);
+        assertTrue(prompt.contains("Its token budget of 100 was reached"), prompt);
         assertTrue(prompt.contains("has finished."), prompt);
     }
 

@@ -973,7 +973,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private String synthesize(Crew crew, boolean cancelled) {
         MDC.put(CREW_MDC, crew.id());
         try {
-            return synthesis.run(CrewResultFrame.prompt(crew, cancelled));
+            return synthesis.run(CrewResultFrame.prompt(crew, cancelled, settings.maxTokens()));
         } finally {
             MDC.remove(CREW_MDC);
         }
