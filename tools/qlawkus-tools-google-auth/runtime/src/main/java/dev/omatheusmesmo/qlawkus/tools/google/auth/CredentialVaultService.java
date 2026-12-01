@@ -36,6 +36,7 @@ public class CredentialVaultService {
     private volatile AesEncryptor encryptor;
     private volatile MemoryCredential memoryStore;
     private volatile boolean renewalScheduled;
+    private volatile boolean vaultRenewalFailing;
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
     boolean useVault() {
@@ -127,6 +128,7 @@ public class CredentialVaultService {
                 "refresh_token");
 
             if (response.error() != null) {
+                vaultRenewalFailing = true;
                 Log.errorf("Failed to renew Google access token: OAuth error %s. %s",
                     Problems.safeCode(response.error()), Problems.action(Problems.safeCode(response.error())));
                 return;
@@ -135,6 +137,7 @@ public class CredentialVaultService {
             credential.encryptedAccessToken = enc.encrypt(response.accessToken());
             credential.tokenType = response.tokenType();
             credential.expiresAt = Instant.now().plusSeconds(response.expiresIn());
+            vaultRenewalFailing = false;
 
             if (response.refreshToken() != null && !response.refreshToken().equals(refreshToken)) {
                 credential.encryptedRefreshToken = enc.encrypt(response.refreshToken());
@@ -143,8 +146,13 @@ public class CredentialVaultService {
 
             Log.infof("Google access token renewed (encrypted), expires in %ds", response.expiresIn());
         } catch (Exception e) {
+            vaultRenewalFailing = true;
             Log.errorf(e, "Failed to renew Google access token: %s", Problems.explain(e));
         }
+    }
+
+    public boolean renewalFailing() {
+        return vaultRenewalFailing;
     }
 
     @Transactional

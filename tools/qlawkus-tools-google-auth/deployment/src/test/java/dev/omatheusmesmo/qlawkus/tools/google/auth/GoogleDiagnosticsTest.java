@@ -38,6 +38,15 @@ class GoogleDiagnosticsTest {
     }
 
     @Test
+    void aStoredCredentialThatCannotBeRenewedIsDegradedWithTheAuthorizeAction() {
+        DiagnosticLine line = line(true, true, Optional.of(PASSPHRASE), true, true);
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("datasource=on vault=db authorized=yes renew=failed", line.summary());
+        assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
+    }
+
+    @Test
     void aMissingDatasourceKeepsTheTokensInMemoryAndSaysWhy() {
         DiagnosticLine line = line(false, true, Optional.of(PASSPHRASE), false);
 
@@ -84,6 +93,11 @@ class GoogleDiagnosticsTest {
 
     private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized) {
+        return line(datasource, vaultEnabled, passphrase, authorized, false);
+    }
+
+    private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
+            boolean authorized, boolean renewalFailing) {
         GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
         when(database.isActive()).thenReturn(datasource);
         GoogleVaultConfig vaultConfig = mock(GoogleVaultConfig.class);
@@ -95,6 +109,7 @@ class GoogleDiagnosticsTest {
         vault.vaultConfig = vaultConfig;
         CredentialVaultService vaults = spy(vault);
         doReturn(authorized).when(vaults).hasCredential();
+        doReturn(renewalFailing).when(vaults).renewalFailing();
 
         return new GoogleDiagnostics(database, vaultConfig, vaults).lines().get(0);
     }

@@ -10,6 +10,8 @@ import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -36,32 +38,32 @@ class NamedDatasourceConfigSourceTest {
     void withoutAUrlInProdTheWholeDatabaseStaysOff() {
         SmallRyeConfig config = config("prod", Map.of());
 
-        assertEquals("false", config.getConfigValue("quarkus.datasource.\"brag\".active").getValue());
-        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.\"brag\".active").getValue());
-        assertEquals("false", config.getConfigValue("quarkus.flyway.\"brag\".active").getValue());
-        assertNull(config.getConfigValue("quarkus.datasource.\"brag\".jdbc.url").getValue());
+        assertEquals("false", config.getConfigValue("quarkus.datasource.brag.active").getValue());
+        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
+        assertEquals("false", config.getConfigValue("quarkus.flyway.brag.active").getValue());
+        assertNull(config.getConfigValue("quarkus.datasource.brag.jdbc.url").getValue());
     }
 
     @Test
     void outsideProdDevServicesMayProvideTheDatabaseSoNothingIsSwitchedOff() {
         SmallRyeConfig config = config("test", Map.of());
 
-        assertNull(config.getConfigValue("quarkus.datasource.\"brag\".active").getValue());
-        assertNull(config.getConfigValue("quarkus.hibernate-orm.\"brag\".active").getValue());
+        assertNull(config.getConfigValue("quarkus.datasource.brag.active").getValue());
+        assertNull(config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
     }
 
     @Test
     void outsideProdWithDevServicesDisabledTheWholeDatabaseStaysOff() {
-        SmallRyeConfig config = config("test", Map.of("quarkus.datasource.\"brag\".devservices.enabled", "false"));
+        SmallRyeConfig config = config("test", Map.of("quarkus.datasource.brag.devservices.enabled", "false"));
 
-        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.\"brag\".active").getValue());
+        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
     }
 
     @Test
     void aBlankUrlCountsAsNone() {
         SmallRyeConfig config = config("prod", Map.of(ENV, "  "));
 
-        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.\"brag\".active").getValue());
+        assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
     }
 
     @Test
@@ -69,10 +71,10 @@ class NamedDatasourceConfigSourceTest {
         SmallRyeConfig config = config("prod", Map.of(ENV, "jdbc:postgresql://db:5432/qlawkus_brag"));
 
         assertEquals("jdbc:postgresql://db:5432/qlawkus_brag",
-                config.getConfigValue("quarkus.datasource.\"brag\".jdbc.url").getValue());
-        assertEquals("true", config.getConfigValue("quarkus.datasource.\"brag\".active").getValue());
-        assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.\"brag\".active").getValue());
-        assertEquals("true", config.getConfigValue("quarkus.flyway.\"brag\".active").getValue());
+                config.getConfigValue("quarkus.datasource.brag.jdbc.url").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.datasource.brag.active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.flyway.brag.active").getValue());
     }
 
     @Test
@@ -89,7 +91,21 @@ class NamedDatasourceConfigSourceTest {
                         "qlawkus.secrets.keystore-password", PASSWORD), "application", 250))
                 .build();
 
-        assertEquals("true", config.getConfigValue("quarkus.datasource.\"brag\".active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.datasource.brag.active").getValue());
+    }
+
+    @Test
+    void theSourceNamesTheDatabaseOnlyInTheFormTheOperatorSets() {
+        SmallRyeConfig config = config("prod", Map.of(ENV, "jdbc:postgresql://db:5432/qlawkus_brag"));
+
+        List<String> quoted = new ArrayList<>();
+        for (String name : config.getPropertyNames()) {
+            if (name.contains("\"")) {
+                quoted.add(name);
+            }
+        }
+
+        assertEquals(List.of(), quoted, "a quoted map key next to the unquoted URL makes SRCFG01009 ambiguous");
     }
 
     private SmallRyeConfig config(String profile, Map<String, String> application) {

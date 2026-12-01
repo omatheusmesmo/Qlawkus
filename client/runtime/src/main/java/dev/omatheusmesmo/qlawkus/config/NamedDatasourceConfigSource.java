@@ -41,14 +41,24 @@ public final class NamedDatasourceConfigSource {
             return List.of();
         }
         String active = String.valueOf(configured);
+        String key = mapKey(datasource);
         Map<String, String> values = new HashMap<>();
         if (configured) {
-            values.put("quarkus.datasource.\"" + datasource + "\".jdbc.url", url.getValue().trim());
+            values.put("quarkus.datasource." + key + ".jdbc.url", url.getValue().trim());
         }
-        values.put("quarkus.datasource.\"" + datasource + "\".active", active);
-        values.put("quarkus.hibernate-orm.\"" + datasource + "\".active", active);
-        values.put("quarkus.flyway.\"" + datasource + "\".active", active);
+        values.put("quarkus.datasource." + key + ".active", active);
+        values.put("quarkus.hibernate-orm." + key + ".active", active);
+        values.put("quarkus.flyway." + key + ".active", active);
         return List.of(new PropertiesConfigSource(values, "qlawkus-datasource-" + datasource, ORDINAL));
+    }
+
+    /**
+     * A plain name is written unquoted, the form the environment ({@code QUARKUS_DATASOURCE_BRAG_JDBC_URL}) and the
+     * keystore give the URL in. A quoted key beside that unquoted one makes SmallRye warn SRCFG01009 at every boot.
+     * Any other name keeps the quoted form Quarkus requires for it.
+     */
+    private static String mapKey(String datasource) {
+        return datasource.matches("[a-z0-9]+") ? datasource : "\"" + datasource + "\"";
     }
 
     /**

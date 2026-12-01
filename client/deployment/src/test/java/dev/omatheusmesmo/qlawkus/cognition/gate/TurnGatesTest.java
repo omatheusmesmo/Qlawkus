@@ -6,7 +6,14 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -71,6 +78,83 @@ class TurnGatesTest {
     void aQuestionNeedsAnIdAndAText() {
         assertThrows(IllegalArgumentException.class, () -> new TurnQuestion(" ", "Is it?"));
         assertThrows(IllegalArgumentException.class, () -> new TurnQuestion("durable-fact", ""));
+    }
+
+    @Test
+    void aGateFailureNamesItsClassAndTheAction() {
+        TurnGates gates = new TurnGates((question, messages) -> {
+            throw new IllegalStateException("decision model unavailable");
+        }, AgentMeters.disabled());
+
+        List<String> warnings = warningsWhile(() -> gates.worthIt(QUESTION, MESSAGES));
+
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("IllegalStateException"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("running the generation anyway"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("qlawkus.decision.nvidia"), warnings.get(0));
+    }
+
+    @Test
+    void anOpenCircuitBreakerIsReportedOnceAcrossTurns() {
+        TurnGates gates = new TurnGates((question, messages) -> {
+            throw new CircuitBreakerOpenException("decision breaker open");
+        }, AgentMeters.disabled());
+
+        List<String> warnings = warningsWhile(() -> {
+            for (int turn = 0; turn < 3; turn++) {
+                assertTrue(gates.worthIt(QUESTION, MESSAGES));
+            }
+        });
+
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.get(0).contains("circuit breaker is open"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("qlawkus.decision.nvidia"), warnings.get(0));
+    }
+
+    @Test
+    void theBreakerWarningReturnsOnceTheGateHasRecovered() {
+        AtomicInteger calls = new AtomicInteger();
+        TurnGates gates = new TurnGates((question, messages) -> switch (calls.incrementAndGet()) {
+            case 2 -> true;
+            default -> throw new CircuitBreakerOpenException("decision breaker open");
+        }, AgentMeters.disabled());
+
+        List<String> warnings = warningsWhile(() -> {
+            for (int turn = 0; turn < 4; turn++) {
+                gates.worthIt(QUESTION, MESSAGES);
+            }
+        });
+
+        assertEquals(2, warnings.size(), warnings.toString());
+    }
+
+    private static List<String> warningsWhile(Runnable action) {
+        List<String> warnings = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getLevel().intValue() >= Level.WARNING.intValue()
+                        && TurnGates.class.getName().equals(record.getLoggerName())) {
+                    warnings.add(record.getMessage());
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger root = Logger.getLogger("");
+        root.addHandler(handler);
+        try {
+            action.run();
+        } finally {
+            root.removeHandler(handler);
+        }
+        return List.copyOf(warnings);
     }
 
     private static double outcomeCount(SimpleMeterRegistry registry, String question, String outcome) {
