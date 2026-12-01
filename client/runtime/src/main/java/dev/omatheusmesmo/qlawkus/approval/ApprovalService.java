@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.approval;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.arc.Arc;
@@ -128,7 +127,7 @@ public class ApprovalService implements ApprovalGate {
         }
         Instant now = clock.instant();
         String binding = ApprovalBinding.hash(toolName, canonical);
-        Optional<ApprovalRequest> repeated = pendingHeartbeatRequest(binding, memoryId, now);
+        Optional<ApprovalRequest> repeated = pendingRequestInConversation(binding, memoryId, now);
         if (repeated.isPresent()) {
             meters.approvalRequest(AgentMeters.APPROVAL_REUSED);
             logHeld(hold, toolName, repeated.get().id(), true);
@@ -154,12 +153,12 @@ public class ApprovalService implements ApprovalGate {
                 held.source(), held.reason(), toolName, requestId, reused));
     }
 
-    private Optional<ApprovalRequest> pendingHeartbeatRequest(String binding, String memoryId, Instant now) {
-        if (!ConversationId.HEARTBEAT.equals(memoryId)) {
+    private Optional<ApprovalRequest> pendingRequestInConversation(String binding, String memoryId, Instant now) {
+        if (memoryId == null) {
             return Optional.empty();
         }
         return store.list().stream()
-                .filter(request -> request.status() == PENDING && ConversationId.HEARTBEAT.equals(request.memoryId())
+                .filter(request -> request.status() == PENDING && memoryId.equals(request.memoryId())
                         && binding.equals(request.bindingHash()) && request.expiresAt().isAfter(now))
                 .findFirst();
     }
