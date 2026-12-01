@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
@@ -141,8 +142,7 @@ public class CognitionReconciler {
           addFactToPg(fact.content(), fact.metadata());
           toPg++;
         } catch (RuntimeException e) {
-          Log.warnf(e, "Skipping fact %s that failed to mirror into pgvector; continuing reconcile",
-              fact.id());
+          Log.warn(skippedFactMessage(fact.id(), e), e);
         }
       }
     }
@@ -304,6 +304,12 @@ public class CognitionReconciler {
       }
     }
     return logged("profile", toPg, toFiles);
+  }
+
+  static String skippedFactMessage(String factId, RuntimeException failure) {
+    return "Skipping fact " + factId + ": it failed to mirror into pgvector (" + Problems.describe(failure)
+        + "). The reconcile carries on; retry it with POST /api/admin/cognition/reconcile once the embedding model"
+        + " and the database are reachable.";
   }
 
   private List<Path> skillRoots() {

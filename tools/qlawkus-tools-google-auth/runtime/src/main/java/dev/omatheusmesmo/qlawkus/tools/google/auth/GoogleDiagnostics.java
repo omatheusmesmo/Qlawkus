@@ -16,6 +16,9 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
     private static final String AUTHORIZE_ACTION =
             "Google is not authorized: authorize it from the console or with startGoogleAuthorization.";
 
+    private static final String RENEW_ACTION = "Google refused to renew the stored credential (the last renewal error "
+            + "is in the log). Authorize Google again from the console or with startGoogleAuthorization.";
+
     private final GoogleAuthDatabase database;
     private final GoogleVaultConfig vaultConfig;
     private final CredentialVaultService vault;
@@ -31,15 +34,24 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
     public List<DiagnosticLine> lines() {
         boolean authorized = vault.hasCredential();
         if (vault.useVault()) {
-            return List.of(new DiagnosticLine("google",
-                    "datasource=on vault=db authorized=%s".formatted(yesNo(authorized)),
-                    authorized ? DiagnosticLine.Severity.OK : DiagnosticLine.Severity.DEGRADED,
-                    authorized ? null : AUTHORIZE_ACTION));
+            return List.of(vaultLine(authorized));
         }
         return List.of(new DiagnosticLine("google",
                 "datasource=%s vault=memory authorized=%s missing=%s".formatted(
                         onOff(database.isActive()), yesNo(authorized), missing()),
                 DiagnosticLine.Severity.DEGRADED, ACTION));
+    }
+
+    private DiagnosticLine vaultLine(boolean authorized) {
+        if (!authorized) {
+            return new DiagnosticLine("google", "datasource=on vault=db authorized=no",
+                    DiagnosticLine.Severity.DEGRADED, AUTHORIZE_ACTION);
+        }
+        if (vault.renewalFailing()) {
+            return new DiagnosticLine("google", "datasource=on vault=db authorized=yes renew=failed",
+                    DiagnosticLine.Severity.DEGRADED, RENEW_ACTION);
+        }
+        return new DiagnosticLine("google", "datasource=on vault=db authorized=yes", DiagnosticLine.Severity.OK, null);
     }
 
     private String missing() {

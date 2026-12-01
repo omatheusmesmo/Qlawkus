@@ -4,6 +4,7 @@ import jakarta.enterprise.inject.Instance;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.logging.Log;
@@ -60,9 +61,14 @@ public class EmbeddingBackfill {
       try {
         WorkloadContext.runAs(WorkloadContext.BATCH, () -> meters.timeJob(JOB, this::reembedMissing));
       } catch (RuntimeException e) {
-        Log.warnf(e, "Re-embedding stored vectors stopped; the rest resumes at the next boot");
+        Log.warn(stoppedMessage(e), e);
       }
     });
+  }
+
+  static String stoppedMessage(RuntimeException failure) {
+    return "Re-embedding stored vectors stopped: " + Problems.describe(failure)
+        + ". The rest is rebuilt at the next boot; check the embedding model and the database.";
   }
 
   /** Re-embeds every row without a vector, in batches; returns how many it rebuilt. */
