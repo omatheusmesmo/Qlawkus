@@ -143,7 +143,7 @@ public class ApprovalService implements ApprovalGate {
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         logHeld(hold, toolName, request.id(), false);
-        notifier.notifyOrigin(request, ownerNotice(request));
+        notifier.prompt(request, ApprovalCards.prompt(request));
         return modelNotice(request);
     }
 
@@ -182,7 +182,7 @@ public class ApprovalService implements ApprovalGate {
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for owner action %s", request.id(), action);
-        notifier.notifyOrigin(request, ownerNotice(request));
+        notifier.prompt(request, ApprovalCards.prompt(request));
         return Optional.of(request.id());
     }
 
@@ -390,18 +390,6 @@ public class ApprovalService implements ApprovalGate {
                 + request.id() + " is pending until " + request.expiresAt() + ". The action has NOT been executed. "
                 + "Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
                 + "conversation, and the outcome is passed back to you when this task resumes.";
-    }
-
-    private static String ownerNotice(ApprovalRequest request) {
-        if (request.isOwnerAction()) {
-            return "Approval needed: " + request.preview() + " (request " + request.id() + ").\n"
-                    + "Reply /approve " + request.id() + " to apply it, or /deny " + request.id() + " to refuse. "
-                    + "It expires at " + request.expiresAt() + ".";
-        }
-        return "Approval needed for " + request.toolName() + " (request " + request.id() + ").\n"
-                + "Preview: " + request.preview() + "\n"
-                + "Reply /approve " + request.id() + " to run it, or /deny " + request.id() + " to refuse. "
-                + "It expires at " + request.expiresAt() + ".";
     }
 
     private static String expiredNotice(ApprovalRequest request) {

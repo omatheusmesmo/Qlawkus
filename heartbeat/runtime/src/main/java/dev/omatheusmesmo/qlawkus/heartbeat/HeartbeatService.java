@@ -1,6 +1,10 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -301,11 +305,17 @@ public class HeartbeatService {
             return Outcome.TIMEOUT;
         }
         try {
-            delivery.send(destination, message, budget);
+            delivery.send(destination, alertCard(message), budget);
             return Outcome.NOTIFIED;
         } catch (RuntimeException failure) {
             return Outcome.DELIVERY_FAILED;
         }
+    }
+
+    private static MessageCard alertCard(String alert) {
+        return MessageCard.builder(CardKind.HEARTBEAT, CardState.NEEDS_YOU, "Heartbeat alert")
+                .line(new UntrustedText(alert))
+                .build();
     }
 
     private synchronized void complete(HeartbeatState claim, RunResult result) {

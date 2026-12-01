@@ -6,6 +6,8 @@ import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -108,7 +110,8 @@ class HeartbeatServiceTest {
         var destination = new TaskDestination("discord", "fixture-owner-chat");
         assertEquals(destination, fixture.delivery.target);
         assertEquals(destination, fixture.destinations.get(0));
-        assertEquals("Error spike in the scheduler.", fixture.delivery.lastNotice);
+        assertEquals(CardKind.HEARTBEAT, fixture.delivery.lastNotice.kind());
+        assertEquals("Error spike in the scheduler.", fixture.delivery.lastNotice.lines().get(0).value());
 
         var restored = fixture.service();
         restored.tick();
@@ -140,7 +143,7 @@ class HeartbeatServiceTest {
         fixture.reply.set(() -> "x".repeat(5000));
         fixture.minute(heartbeat);
         assertEquals(Outcome.NOTIFIED, heartbeat.status().lastRun().outcome());
-        assertTrue(fixture.delivery.lastNotice.length() <= 1800);
+        assertTrue(fixture.delivery.lastNotice.lines().get(0).value().length() <= 1800);
     }
 
     @Test
@@ -309,10 +312,10 @@ class HeartbeatServiceTest {
     private static final class TestDelivery implements OwnerNoticeDelivery {
         final AtomicInteger sends = new AtomicInteger();
         TaskDestination target;
-        String lastNotice;
+        MessageCard lastNotice;
         boolean fail;
         public boolean isAvailable(String provider) { return provider.equals("discord"); }
-        public void send(TaskDestination destination, String notice, Duration remaining) {
+        public void send(TaskDestination destination, MessageCard notice, Duration remaining) {
             target = destination;
             sends.incrementAndGet();
             lastNotice = notice;

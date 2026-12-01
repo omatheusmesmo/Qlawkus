@@ -5,7 +5,7 @@ import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -36,7 +36,7 @@ class CrewMetricsTest {
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(1);
-    private final List<WorkflowResultReadyEvent> notices = new CopyOnWriteArrayList<>();
+    private final List<MessageCardReadyEvent> notices = new CopyOnWriteArrayList<>();
     private final List<Object> crewSeenByWorkers = new CopyOnWriteArrayList<>();
     private final CountDownLatch gate = new CountDownLatch(1);
 

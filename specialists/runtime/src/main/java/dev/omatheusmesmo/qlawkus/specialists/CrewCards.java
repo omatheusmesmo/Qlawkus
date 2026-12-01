@@ -1,0 +1,37 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+
+final class CrewCards {
+
+    private static final int MAX_TITLE_CHARS = 120;
+
+    private CrewCards() {
+    }
+
+    static MessageCard finished(Crew crew, long maxTokens) {
+        long done = crew.workers().stream().filter(worker -> worker.state() == WorkerState.DONE).count();
+        CardState state = done == crew.workers().size() ? CardState.DONE : CardState.FAILED;
+        MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, "Crew finished")
+                .line(new UntrustedText(bounded(crew.title())));
+        if (crew.stopReason() == Crew.StopReason.BUDGET) {
+            card.line(new OwnedText("Stopped: token budget of " + maxTokens + " reached."));
+        }
+        for (int index = 0; index < crew.workers().size(); index++) {
+            CrewWorker worker = crew.workers().get(index);
+            card.field("Worker " + (index + 1), new UntrustedText(worker.name() + " (" + worker.state() + ")"));
+        }
+        if (!crew.workers().isEmpty()) {
+            card.progress((int) done, crew.workers().size());
+        }
+        return card.footer("Crew id: " + crew.id() + ". Ask for its status to read the results.").build();
+    }
+
+    private static String bounded(String title) {
+        return title.length() > MAX_TITLE_CHARS ? title.substring(0, MAX_TITLE_CHARS - 1) + "…" : title;
+    }
+}

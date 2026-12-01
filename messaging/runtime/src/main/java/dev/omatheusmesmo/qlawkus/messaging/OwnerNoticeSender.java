@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -12,12 +12,10 @@ import java.time.Duration;
 class OwnerNoticeSender implements OwnerNoticeDelivery {
 
     private final ProviderRegistry providers;
-    private final FormatterRegistry formatters;
 
     @Inject
-    OwnerNoticeSender(ProviderRegistry providers, FormatterRegistry formatters) {
+    OwnerNoticeSender(ProviderRegistry providers) {
         this.providers = providers;
-        this.formatters = formatters;
     }
 
     @Override
@@ -26,9 +24,8 @@ class OwnerNoticeSender implements OwnerNoticeDelivery {
     }
 
     @Override
-    public void send(TaskDestination destination, String notice, Duration remaining) {
+    public void send(TaskDestination destination, MessageCard notice, Duration remaining) {
         MessagingProvider provider = providers.getProvider(destination.providerId()).orElseThrow();
-        String formatted = formatters.forFormat(provider.supportedFormat()).format(notice);
-        provider.send(destination.chatId(), formatted).await().atMost(remaining);
+        provider.sendCard(destination.chatId(), notice).await().atMost(remaining);
     }
 }

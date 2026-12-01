@@ -8,6 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -31,7 +34,9 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void thePromptRowHoldsAnApproveAndADenyButtonWithTheCallbackPayloads() {
-        ActionRow row = DiscordApprovalButtons.row(ID);
+        ActionRow row = DiscordApprovalButtons.row(List.of(
+                new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE),
+                new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE)));
 
         List<Button> buttons = row.getChildren().stream().map(Button.class::cast).toList();
         assertEquals(2, buttons.size());

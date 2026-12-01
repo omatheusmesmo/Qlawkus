@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -543,6 +544,15 @@ class ApprovalServiceTest {
         @Override
         public void notifyOrigin(ApprovalRequest request, String text) {
             origin.add(text);
+        }
+
+        @Override
+        public void prompt(ApprovalRequest request, MessageCard card) {
+            List<String> parts = new ArrayList<>();
+            parts.add(card.title());
+            card.fields().forEach(field -> parts.add(field.label() + ": " + field.value().value()));
+            card.actions().forEach(action -> parts.add(action.command()));
+            origin.add(String.join("\n", parts));
         }
 
         @Override

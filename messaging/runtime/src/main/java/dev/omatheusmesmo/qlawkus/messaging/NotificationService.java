@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -23,6 +24,7 @@ public class NotificationService {
 
     private static final String TEXT = "text";
     private static final String VOICE = "voice";
+    private static final String CARD = "card";
 
     @Inject
     ProviderRegistry providerRegistry;
@@ -60,6 +62,33 @@ public class NotificationService {
                 .orElseGet(() -> {
                     MessagingLog.warn(providerId, conversation,
                             "NotificationService: no active provider=%s, dropping message to chatId=%s",
+                            providerId, chatId);
+                    return Uni.createFrom().item(new DeliveryReport(DeliveryStatus.NO_PROVIDER, 0, 0, null, null));
+                });
+    }
+
+    /**
+     * Sends a system card as its provider draws it. The card is already rendered for the provider, so no
+     * formatter or chunking runs on it. A failure is logged and reported, never thrown.
+     */
+    public Uni<DeliveryReport> sendCardTracked(String providerId, String chatId, MessageCard card, String conversation) {
+        return providerRegistry.getProvider(providerId)
+                .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
+                        Uni.createFrom().deferred(() -> provider.sendCard(chatId, card))
+                                .map(ignored -> {
+                                    logDelivered(providerId, chatId, conversation, CARD, 1, startNanos);
+                                    return new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null);
+                                })
+                                .onFailure().recoverWithItem(failure -> {
+                                    var detail = failureDetail(provider, failure);
+                                    logFailed(providerId, chatId, conversation, CARD, 0, 1, failure, startNanos, detail);
+                                    return new DeliveryReport(DeliveryStatus.FAILED, 0, 1,
+                                            MessagingLog.exceptionName(failure),
+                                            detail.map(DeliveryFailure::httpStatus).orElse(null));
+                                })))
+                .orElseGet(() -> {
+                    MessagingLog.warn(providerId, conversation,
+                            "NotificationService: no active provider=%s, dropping card to chatId=%s",
                             providerId, chatId);
                     return Uni.createFrom().item(new DeliveryReport(DeliveryStatus.NO_PROVIDER, 0, 0, null, null));
                 });

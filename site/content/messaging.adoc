@@ -273,6 +273,18 @@ Send `/verbose` in a chat (or `/qlawkus verbose` on Discord) to cycle that chat'
 
 Tool progress is shown on Discord and Telegram only. Slack and WhatsApp receive the reply without a status message.
 
+== System Messages as Cards
+
+Messages the agent sends on its own are cards, not free text: an approval request, the completion of a background crew, a heartbeat alert and a scheduled task failure. A card has a kind (approval, crew, heartbeat, task failure, notice or question), a state that picks its mark from the xref:brand.adoc[Brand Kit] (working, done, needs you, failed or waiting), a short title, up to three lines of body, optional fields, a progress bar, a footer and up to four actions.
+
+Each platform draws the card with what it has:
+
+* **Text fallback.** A platform without native cards receives the card as text: the mark, the title, the body, the fields, the progress bar, the footer, and a line that names the commands for the actions, such as `Reply /approve 7f3a or /deny 7f3a.` Every line is escaped for the platform's markup, so a tool preview that contains Markdown, HTML, a link or an image is shown as written and does not format the message.
+* **Telegram and Discord.** An approval card carries Approve and Deny buttons. Their payloads and the rules that decide a request are unchanged: a press is turned into the typed command from the user who pressed it, see xref:approvals.adoc#_buttons[Owner Approvals]. If the buttons cannot be sent, the text fallback is sent instead, so a request is never left without a way to decide.
+* **Slack and WhatsApp.** The text fallback, with the commands written out. Slack has no buttons yet.
+
+The card's own title and labels come from the code. Text the model or a tool produced, such as a worker's question or a tool preview, is untrusted and is always escaped.
+
 == Troubleshooting
 
 [cols="1,3",options="header"]

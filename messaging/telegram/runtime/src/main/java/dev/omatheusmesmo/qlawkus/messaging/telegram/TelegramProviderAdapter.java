@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -11,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -137,21 +139,30 @@ public class TelegramProviderAdapter implements MessagingProvider {
     }
 
     @Override
-    public Uni<Boolean> sendApprovalPrompt(String chatId, String requestId, String text) {
+    public Uni<Optional<String>> sendCard(String chatId, MessageCard card) {
         Optional<String> token = botToken();
-        if (token.isEmpty()) {
-            return Uni.createFrom().item(false);
+        if (token.isEmpty() || card.actions().isEmpty()) {
+            return sendCardText(chatId, card);
         }
-        var buttons = new TelegramBotClient.InlineKeyboardMarkup(List.of(List.of(
-                new TelegramBotClient.InlineKeyboardButton("Approve", ApprovalCallbacks.approve(requestId)),
-                new TelegramBotClient.InlineKeyboardButton("Deny", ApprovalCallbacks.deny(requestId)))));
+        var buttons = new TelegramBotClient.InlineKeyboardMarkup(List.of(card.actions().stream()
+                .map(action -> new TelegramBotClient.InlineKeyboardButton(action.label(), action.payload()))
+                .toList()));
+        String text = CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT);
         return Uni.createFrom()
                 .item(() -> {
-                    botClient.sendMessage(token.get(),
-                            new TelegramBotClient.SendMessageRequest(chatId, text, null, buttons));
-                    return true;
+                    botClient.sendMessage(token.get(), new TelegramBotClient.SendMessageRequest(chatId, text, null, buttons));
+                    return Optional.<String>empty();
                 })
-                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .onFailure().recoverWithUni(failure -> {
+                    Log.warnf("Telegram: card buttons could not be delivered, sending text error=%s",
+                            failure.getClass().getSimpleName());
+                    return sendCardText(chatId, card);
+                });
+    }
+
+    private Uni<Optional<String>> sendCardText(String chatId, MessageCard card) {
+        return send(chatId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
     }
 
     /**
