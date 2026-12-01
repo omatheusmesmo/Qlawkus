@@ -109,6 +109,12 @@
                     {#if step.done}
                     <p class="muted">Authorize here and you will be sent to Google's consent screen, then redirected back to a confirmation page. You can also ask the agent to authorize Google in chat - same flow, same result.</p>
                     <a class="btn btn-primary" href="/api/google/oauth/start">Authorize Google</a>
+                    <p class="muted">If the page Google sends you to does not load, you are not on the machine that runs the agent. Copy the whole address from your browser's address bar and paste it here, or send it to the agent in chat. It is used once and never shown to the model.</p>
+                    <form class="form" hx-post="/api/google/oauth/paste" hx-target="#google-paste-result" hx-swap="innerHTML" data-ok="Google is authorized.">
+                        <label class="field"><span class="field-label">Address your browser ended on</span><input class="input" name="url" type="text" autocomplete="off" spellcheck="false" placeholder="paste the address that starts with http"></label>
+                        <button type="submit" class="btn btn-secondary">Finish authorization</button>
+                    </form>
+                    <div id="google-paste-result" class="result"></div>
                     {#else}
                     <p class="muted">Google is built in, and waiting on an OAuth client. It identifies this deployment rather than you, so it is set where the deployment is configured - <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> as environment variables, or the keystore aliases <code>qlawkus.google.auth.client-id</code> and <code>qlawkus.google.auth.client-secret</code>. Restart, and this step turns into an authorize button.</p>
                     {/if}

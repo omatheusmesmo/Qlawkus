@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
@@ -72,6 +73,9 @@ public class MessagingOrchestrator {
     MessagingAuthService authService;
 
     @Inject
+    PreModelHandlers preModelHandlers;
+
+    @Inject
     ApprovalCommands approvalCommands;
 
     @Inject
@@ -125,6 +129,13 @@ public class MessagingOrchestrator {
         String conversation = memoryId(message);
         MessagingLog.info(channel, conversation, "Message accepted provider=%s chatId=%s userId=%s kind=%s length=%d",
                 channel, message.chatId(), message.userId(), kindOf(message), lengthOf(message));
+
+        if (preModelHandlers.claims(message.text())) {
+            return Uni.createFrom()
+                    .item(() -> preModelHandlers.handle(message.text()))
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .flatMap(reply -> notificationService.send(channel, message.chatId(), reply, conversation));
+        }
 
         if (!message.attachments().isEmpty()) {
             return analyzeAttachments(message, conversation);

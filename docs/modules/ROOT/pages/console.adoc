@@ -37,7 +37,7 @@ It is split into two phases by the closed-world boundary, because some steps onl
 |Phase |Steps
 
 |*A - before a rebuild* |The LLM provider and API key (with an optional base URL and chat model), where memory lives (files, or Postgres with its connection), both saved to the keystore, and the capability selection (staged as an `agent.yml` manifest). These are all you need to get the agent talking and to choose what to build next.
-|*B - after a rebuild* |The interactive steps a capability unlocks once it is baked in: a bot token for each messaging adapter that is present, and Google authorization for the Google Workspace tools. Each Phase B step is shown only for a capability the running app already carries.
+|*B - after a rebuild* |The interactive steps a capability unlocks once it is baked in: a bot token for each messaging adapter that is present, and Google authorization for the Google Workspace tools. Each Phase B step is shown only for a capability the running app already carries. The Google step also has a field to paste the address the browser ended on, for an owner whose browser cannot open the redirect (a phone, or any machine other than the host); see xref:google-workspace.adoc#_authorizing_from_a_phone_or_another_machine[Authorizing from a phone or another machine].
 |===
 
 So a typical bring-up is: run the wizard's Phase A, rebuild and redeploy with the staged manifest (see xref:composition.adoc#_the_restart_contract[the restart contract]), then return to the wizard for Phase B on the capabilities you turned on.

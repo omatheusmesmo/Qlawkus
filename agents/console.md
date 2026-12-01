@@ -53,6 +53,8 @@ Every install, listing, update and uninstall is driven from `skill-install.js` (
 `ConsoleSkillHubProcessor` registers the page and feature bean with `AdditionalBeanBuildItem`.
 Docs: the install panel section of `site/content/skills.adoc`.
 
+The Google step of the setup wizard also carries a paste form (`hx-post="/api/google/oauth/paste"`, field `url`, result div `#google-paste-result`). The console does not depend on `qlawkus-tools-google-auth`: the form only knows the URL, and the endpoint answers in the console convention (204, or 400 with `{error, field}`). See `agents/secrets.md`.
+
 ## console-crews/
 
 **`console-crews/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `console.crews`) adding the Crews page at `/console/crews`. It depends on `console` and `specialists`, never the reverse, and its sidebar entry is the `crews` `ConsoleFeature` bean.

@@ -6,23 +6,38 @@ import jakarta.inject.Inject;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Builds the Google consent URL, and is the single place that knows how. Two entry points need it -
  * the {@code startGoogleAuthorization} tool (chat) and {@code /api/google/oauth/start} (browser) -
  * and both must issue a state token bound to the same redirect URI and scopes, or the callback
  * rejects the round trip. Keeping the construction here is what stops the two from drifting.
+ *
+ * <p>Every URL carries a PKCE S256 challenge (the matching verifier stays in {@link GoogleOAuthStateStore})
+ * and asks for offline access explicitly. {@code prompt=consent} is added only when Google would
+ * otherwise skip the refresh token: none is stored, the stored grant was made for other scopes (or does
+ * not record them), or the previous attempt came back without one.
  */
 @ApplicationScoped
 public class GoogleAuthorizationUrls {
 
     private static final String AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 
+    private final AtomicBoolean consentRequired = new AtomicBoolean();
+
     @Inject
     GoogleAuthConfig config;
 
     @Inject
     GoogleOAuthStateStore stateStore;
+
+    @Inject
+    CredentialVaultService vault;
 
     /**
      * Whether an OAuth client is configured at all. Callers surface this as a diagnostic rather than
@@ -33,22 +48,49 @@ public class GoogleAuthorizationUrls {
     }
 
     /**
+     * Makes the next URL ask for consent again. Called when an authorization came back without a refresh
+     * token, which Google does for a client the account already approved when consent is not forced.
+     */
+    public void requireConsentNextTime() {
+        consentRequired.set(true);
+    }
+
+    /**
      * Issues a fresh state token and returns the consent URL to send the user to. The delivery
      * identifiers are carried through the state so the callback can notify the originating chat;
      * pass {@code null} for all three when the flow starts from a browser, where there is no chat to
      * answer and the confirmation is the callback page itself.
      */
     public String issue(String memoryId, String providerId, String chatId) {
-        String state = stateStore.issue(memoryId, providerId, chatId);
-        Log.infof("GoogleAuthorizationUrls: authorization URL generated, redirect_uri=%s memoryId=%s",
-                config.redirectUri(), memoryId);
+        GoogleOAuthStateStore.IssuedState state = stateStore.issue(memoryId, providerId, chatId);
+        boolean consent = needsConsent();
+        Log.infof("GoogleAuthorizationUrls: authorization URL generated, redirect_uri=%s memoryId=%s consent=%s",
+                config.redirectUri(), memoryId, consent);
         return AUTH_ENDPOINT
                 + "?client_id=" + encode(config.requireClientId())
                 + "&redirect_uri=" + encode(config.redirectUri())
                 + "&response_type=code"
                 + "&scope=" + encode(config.scopes())
-                + "&prompt=consent"
-                + "&state=" + encode(state);
+                + "&access_type=offline"
+                + "&code_challenge=" + encode(state.codeChallenge())
+                + "&code_challenge_method=S256"
+                + (consent ? "&prompt=consent" : "")
+                + "&state=" + encode(state.token());
+    }
+
+    private boolean needsConsent() {
+        if (consentRequired.getAndSet(false)) {
+            return true;
+        }
+        if (!vault.hasUsableRefreshToken()) {
+            return true;
+        }
+        Optional<String> granted = vault.grantedScopes();
+        return granted.isEmpty() || !scopeSet(granted.get()).equals(scopeSet(config.scopes()));
+    }
+
+    private static Set<String> scopeSet(String scopes) {
+        return new HashSet<>(Arrays.asList(scopes.trim().split("\\s+")));
     }
 
     private String encode(String value) {

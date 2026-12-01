@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
@@ -52,6 +53,7 @@ class MessagingOrchestratorTest {
         TtsRouter ttsRouter = Mockito.mock(TtsRouter.class);
 
         orchestrator.agentService = agentService;
+        orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
         orchestrator.authService = authService;
         orchestrator.notificationService = notificationService;
         orchestrator.voicePreference = voicePreference;

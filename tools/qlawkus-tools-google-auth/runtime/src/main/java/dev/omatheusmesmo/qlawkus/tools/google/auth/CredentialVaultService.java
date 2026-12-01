@@ -12,6 +12,7 @@ import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @ApplicationScoped
@@ -65,9 +66,9 @@ public class CredentialVaultService {
 
     void onRefreshTokenCaptured(@ObservesAsync RefreshTokenCapturedEvent event) {
         if (useVault()) {
-            persistRefreshToken(event.refreshToken());
+            persistRefreshToken(event.refreshToken(), event.grantedScopes());
         } else {
-            memoryStore = new MemoryCredential(event.refreshToken(), null, null);
+            memoryStore = new MemoryCredential(event.refreshToken(), null, null, event.grantedScopes());
             Log.warn("Refresh token captured in MEMORY ONLY (vault disabled or no encryption-passphrase). "
                 + "Token will be LOST on container restart. To persist, set qlawkus.google.vault.enabled=true "
                 + "and qlawkus.google.vault.encryption-passphrase.");
@@ -76,7 +77,7 @@ public class CredentialVaultService {
     }
 
     @Transactional
-    public void persistRefreshToken(String refreshToken) {
+    public void persistRefreshToken(String refreshToken, String grantedScopes) {
         AesEncryptor enc = getEncryptor();
         String encrypted = enc.encrypt(refreshToken);
 
@@ -88,6 +89,7 @@ public class CredentialVaultService {
         credential.encryptedRefreshToken = encrypted;
         credential.encryptedAccessToken = null;
         credential.expiresAt = null;
+        credential.grantedScopes = grantedScopes;
         credential.persist();
 
         Log.info("Google refresh token persisted (encrypted)");
@@ -185,7 +187,8 @@ public class CredentialVaultService {
             memoryStore = new MemoryCredential(
                 newRefresh,
                 response.accessToken(),
-                Instant.now().plusSeconds(response.expiresIn()));
+                Instant.now().plusSeconds(response.expiresIn()),
+                current.grantedScopes());
 
             Log.infof("In-memory Google access token renewed, expires in %ds", response.expiresIn());
         } catch (Exception e) {
@@ -238,6 +241,37 @@ public class CredentialVaultService {
         return current != null && current.refreshToken() != null;
     }
 
+    /**
+     * Whether a stored refresh token can be read back. False when nothing is stored and when the stored
+     * credential cannot be decrypted, so a caller asking "is Google authorized" is not fooled by a
+     * credential that no longer works.
+     */
+    public boolean hasUsableRefreshToken() {
+        if (useVault()) {
+            return database.inTransaction(() -> {
+                GoogleCredential credential = GoogleCredential.findByProvider("google");
+                return credential != null && decryptStored(credential.encryptedRefreshToken) != null;
+            });
+        }
+        MemoryCredential current = memoryStore;
+        return current != null && current.refreshToken() != null;
+    }
+
+    /**
+     * The scopes the stored grant was authorized for, or empty when nothing is stored or the credential
+     * predates the record of them.
+     */
+    public Optional<String> grantedScopes() {
+        if (useVault()) {
+            return database.inTransaction(() -> {
+                GoogleCredential credential = GoogleCredential.findByProvider("google");
+                return credential == null ? Optional.<String>empty() : Optional.ofNullable(credential.grantedScopes);
+            });
+        }
+        MemoryCredential current = memoryStore;
+        return current == null ? Optional.empty() : Optional.ofNullable(current.grantedScopes());
+    }
+
     public String getDecryptedRefreshToken() {
         if (useVault()) {
             GoogleCredential credential = GoogleCredential.findByProvider("google");
@@ -288,5 +322,6 @@ public class CredentialVaultService {
             interval, useVault() ? "vault" : "memory");
     }
 
-    private record MemoryCredential(String refreshToken, String accessToken, Instant expiresAt) {}
+    private record MemoryCredential(String refreshToken, String accessToken, Instant expiresAt,
+                                    String grantedScopes) {}
 }

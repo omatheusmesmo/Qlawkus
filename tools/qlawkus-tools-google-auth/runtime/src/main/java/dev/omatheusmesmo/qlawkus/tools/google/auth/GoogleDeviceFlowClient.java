@@ -45,7 +45,8 @@ public interface GoogleDeviceFlowClient {
             @FormParam("client_secret") String clientSecret,
             @FormParam("code") String code,
             @FormParam("redirect_uri") String redirectUri,
-            @FormParam("grant_type") String grantType);
+            @FormParam("grant_type") String grantType,
+            @FormParam("code_verifier") String codeVerifier);
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {

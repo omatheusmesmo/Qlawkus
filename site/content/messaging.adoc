@@ -285,6 +285,10 @@ Each platform draws the card with what it has:
 
 The card's own title and labels come from the code. Text the model or a tool produced, such as a worker's question or a tool preview, is untrusted and is always escaped.
 
+== Addresses handled before the model
+
+A message that carries a Google authorization address (the one a browser ends on after Google's consent screen, on the configured redirect path with a `code` or `state` parameter) is handled before the model is called, like `/approve`. It completes the authorization and the agent replies with the outcome. The address, and the one-time code in it, is never sent to the model provider and is not written to the chat history, the facts, the journals or the logs; the log keeps only `code=present state=valid` or `state=invalid`. The same applies to the console chat and to a caption sent with an attachment. See xref:google-workspace.adoc#_authorizing_from_a_phone_or_another_machine[Authorizing from a phone or another machine].
+
 == Troubleshooting
 
 [cols="1,3",options="header"]
