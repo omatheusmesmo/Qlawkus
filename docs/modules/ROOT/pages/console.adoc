@@ -14,6 +14,19 @@ The console is the composition capability `console`. It ships in the reference `
 
 Every console page is `@Authenticated` and carries no login of its own: it reuses whatever mechanism the app already enforces on `/api/admin/*`. In the bundled distribution that is HTTP Basic over an Argon2id credential (`qlawkus` / `dev` in dev mode; see xref:secrets.adoc[Secrets]). Add `quarkus-oidc` to the app and the console is behind SSO with no console-side change.
 
+== Cross-site requests are refused
+
+A browser that has cached the owner's Basic credentials sends them on every request to the instance, including one that another site started, such as a form `POST` on a page the owner happens to visit. So a state-changing request (`POST`, `PUT`, `PATCH` or `DELETE`) to `/console`, `/api/admin` or `/api/chat` must prove it did not come from elsewhere, or it is refused with `403` and an `error` message before anything is decided, run or changed.
+
+The proof is the browser's own metadata, which a page cannot forge:
+
+* `Sec-Fetch-Site`, when present, must be `same-origin`. `cross-site`, `same-site` and `none` are refused.
+* `Origin`, when present, must be the origin the request was addressed to (same scheme, host and port). `null` and any other origin are refused.
+
+A request that carries neither header is accepted: that is `curl`, a script or any other client that is not a browser acting for another site, so the admin API stays scriptable with no token. The console's own HTMX and `fetch` calls are same-origin and need nothing added. Reads (`GET`) are never refused, and the messaging webhooks under `/api/webhook` are not covered, since they are called by the platforms and carry their own signature check. The live voice socket has its own `Origin` check, described in xref:voice.adoc[Voice].
+
+Behind a reverse proxy that rewrites the host, enable `quarkus.http.proxy.proxy-address-forwarding` and `quarkus.http.proxy.allow-x-forwarded-host` (or `allow-forwarded`) so the request's own origin is the public one; otherwise a same-origin browser call is refused.
+
 == Navigation
 
 The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Voice), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
