@@ -5,6 +5,8 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
@@ -131,6 +133,7 @@ public class ApprovalService implements ApprovalGate {
         Optional<ApprovalRequest> repeated = pendingHeartbeatRequest(binding, memoryId, now);
         if (repeated.isPresent()) {
             meters.approvalRequest(AgentMeters.APPROVAL_REUSED);
+            ToolCallOutcome.report(ToolOutcome.HELD);
             logHeld(hold, toolName, repeated.get().id(), true);
             return modelNotice(repeated.get());
         }
@@ -142,6 +145,7 @@ public class ApprovalService implements ApprovalGate {
                 origin.providerId(), origin.chatId(), PENDING, now, now.plus(config.expiry()), null, null, null);
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
+        ToolCallOutcome.report(ToolOutcome.HELD);
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         logHeld(hold, toolName, request.id(), false);
         notifier.notifyOrigin(request, ownerNotice(request));
@@ -383,6 +387,7 @@ public class ApprovalService implements ApprovalGate {
 
     private String refused(String reason) {
         meters.approvalRequest(AgentMeters.APPROVAL_REFUSED);
+        ToolCallOutcome.report(ToolOutcome.REFUSED);
         return "Not run: " + reason + ". No approval request was created.";
     }
 

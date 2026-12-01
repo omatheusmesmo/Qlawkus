@@ -13,8 +13,8 @@ import java.util.function.Supplier;
 import org.jboss.logmanager.MDC;
 
 /**
- * Times one tool, records whether it succeeded, tagged by tool name, and writes one line per call with
- * its name, duration and outcome. Arguments and results never reach the line. A call that throws is the
+ * Times one tool, records how the call ended as a {@link ToolOutcome}, tagged by tool name, and writes one
+ * line per call with its name, duration and outcome. Arguments and results never reach the line. A call that throws is the
  * one exception to the INFO level: its line is a WARN that also names the root cause class and a bounded,
  * redacted message, so the line an operator reads is this one and not the framework's separate error.
  *
@@ -66,6 +66,7 @@ public class MeteredToolExecutor implements ToolExecutor {
         Throwable failure = null;
         T result = null;
         MDC.put(TOOL_KEY, toolName);
+        ToolCallOutcome scope = ToolCallOutcome.open();
         try {
             result = call.get();
             return result;
@@ -74,16 +75,28 @@ public class MeteredToolExecutor implements ToolExecutor {
             throw e;
         } finally {
             Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
-            meters.tool(toolName, elapsed, failure == null);
+            ToolOutcome outcome = outcomeOf(failure, result, isError, scope);
+            scope.close();
+            meters.tool(toolName, elapsed, outcome);
             if (failure == null) {
-                boolean errored = result != null && isError.test(result);
-                Log.infof("Tool call %s outcome=%s duration=%dms", toolName,
-                        errored ? "error" : "ok", elapsed.toMillis());
+                Log.infof("Tool call %s outcome=%s duration=%dms", toolName, outcome.tag(), elapsed.toMillis());
             } else {
                 logFailure(failure, elapsed);
             }
             MDC.remove(TOOL_KEY);
         }
+    }
+
+    private static <T> ToolOutcome outcomeOf(Throwable failure, T result, Predicate<T> isError,
+            ToolCallOutcome scope) {
+        if (failure != null) {
+            return ToolOutcome.ERROR;
+        }
+        if (scope.reported().isPresent()) {
+            return scope.reported().get();
+        }
+        boolean errored = result != null && isError.test(result);
+        return errored ? ToolOutcome.ERROR : ToolOutcome.OK;
     }
 
     private void logFailure(Throwable failure, Duration elapsed) {

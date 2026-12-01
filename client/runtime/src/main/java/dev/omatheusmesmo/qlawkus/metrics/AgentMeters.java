@@ -420,12 +420,12 @@ public class AgentMeters {
         }
     }
 
-    /** Records one tool invocation. Tagged per tool because the aggregate hides which one broke. */
-    public void tool(String tool, Duration took, boolean succeeded) {
+    /** Records one tool invocation, tagged per tool and by outcome because the aggregate hides which one broke. */
+    public void tool(String tool, Duration took, ToolOutcome outcome) {
         if (registry == null) {
             return;
         }
-        Tags tags = Tags.of(TAG_TOOL, tool, TAG_OUTCOME, succeeded ? SUCCESS : FAILURE);
+        Tags tags = Tags.of(TAG_TOOL, tool, TAG_OUTCOME, outcome.tag());
         registry.counter(TOOL_INVOCATIONS, tags).increment();
         registry.timer(TOOL_DURATION, Tags.of(TAG_TOOL, tool)).record(took);
     }
