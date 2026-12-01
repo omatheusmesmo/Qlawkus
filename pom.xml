@@ -19,6 +19,7 @@
         <module>artifacts</module>
         <module>specialists</module>
     <module>console-skill-hub</module>
+        <module>console-crews</module>
         <module>heartbeat</module>
         <module>observability</module>
         <module>observability-langfuse</module>

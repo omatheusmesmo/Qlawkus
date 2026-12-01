@@ -52,3 +52,12 @@ The page renders the installed skills (name, recorded source, install time, upda
 Every install, listing, update and uninstall is driven from `skill-install.js` (vanilla, `fetch` against `/api/admin/skills/install*`, `hx-delete` for uninstall and `hx-post` for update) against the hub's authenticated endpoints; the script renders every reply with `textContent`, never markup.
 `ConsoleSkillHubProcessor` registers the page and feature bean with `AdditionalBeanBuildItem`.
 Docs: the install panel section of `site/content/skills.adoc`.
+
+## console-crews/
+
+**`console-crews/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `console.crews`) adding the Crews page at `/console/crews`. It depends on `console` and `specialists`, never the reverse, and its sidebar entry is the `crews` `ConsoleFeature` bean.
+`CrewViews` is the pure mapping from the board (`Crew`) to the list rows and the detail views: no state, no I/O, and every string is data the template escapes. The resource reads `CrewService.list()` and `status()`, and its only write is the cancel the page posts to `/api/admin/crews/{id}/cancel`, which answers 200 with the crew as JSON, so `crews.js` announces the success itself (the shared handler announces 204 and errors only).
+The detail polls `/console/crews/{id}/live` every three seconds only while the crew is active. The trigger filter also waits while the confirm dialog is open, because a poll swaps out the button the dialog is holding a request for.
+Results and briefs are rendered as text in `<pre>` (`crew-result`), never as markup; `CrewViewsTest` keeps them raw so the template is the one place that escapes, and `CrewsConsoleTest` pins the escaping in the rendered HTML.
+The list shows titles and counts only: a brief or a result never reaches `CrewRow`, which `CrewViewsTest` pins.
+Docs: the Crews section of `site/content/console.adoc`; the background-crews section of `site/content/architecture.adoc` links to it.

@@ -261,19 +261,19 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return active != null && !stopping ? 1 : 0;
     }
 
-    synchronized Crew status(String id) {
+    public synchronized Crew status(String id) {
         if (active != null && active.id().equals(id)) {
             return active;
         }
         return store.find(id).orElseThrow(() -> new SpecialistProblem(404, "That crew does not exist."));
     }
 
-    synchronized List<Crew> list() {
+    public synchronized List<Crew> list() {
         return store.list();
     }
 
     /** Cancels what has not finished. A crew that is already over is returned as it is. */
-    Crew cancel(String id) {
+    public Crew cancel(String id) {
         Crew cancelled;
         synchronized (this) {
             if (active == null || !active.id().equals(id)) {

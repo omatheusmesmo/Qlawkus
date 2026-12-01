@@ -10,7 +10,7 @@
         <thead><tr><th>Tool</th><th>Preview</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
         <tbody>
         {#for r in requests}
-            <tr>
+            <tr id="approval-{r.id}">
                 <td class="mono" data-label="Tool">{r.toolName}</td>
                 <td class="mono" data-label="Preview">{r.preview}</td>
                 <td data-label="Status">{r.status}</td>

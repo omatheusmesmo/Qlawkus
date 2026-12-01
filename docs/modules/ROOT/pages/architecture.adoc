@@ -307,7 +307,7 @@ Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the p
 
 Crews are not resumed after a restart: whatever was queued or running is marked `CANCELLED` at startup and the notice is sent then. A messaging provider that is not connected yet at that moment can miss it.
 
-The owner can also read and cancel crews over REST, with the same authentication as the other admin endpoints:
+The owner can also read and cancel crews on the console's Crews page (xref:console.adoc#_crews[Crews]) or over REST, with the same authentication as the other admin endpoints:
 
 [source,bash]
 ----

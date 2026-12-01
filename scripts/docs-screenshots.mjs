@@ -40,6 +40,7 @@ const PAGES = [
     ["overview", "/console"],
     ["chat", "/console/chat"],
     ["approvals", "/console/approvals"],
+    ["crews", "/console/crews"],
     ["voice", "/console/voice"],
     ["specialists", "/console/specialists"],
     ["artifacts", "/console/artifacts"],

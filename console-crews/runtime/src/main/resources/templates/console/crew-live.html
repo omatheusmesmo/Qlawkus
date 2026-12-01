@@ -1,0 +1,39 @@
+<section class="panel crew" id="crew-live" data-crew="{crew.id}" data-state="{crew.state}"{#if crew.active} hx-get="/console/crews/{crew.id}/live" hx-trigger="every 3s [document.visibilityState=='visible'&&!document.getElementById('qk-confirm').open]" hx-swap="outerHTML"{/if}>
+    <dl class="status-grid">
+        <div><dt class="status-key">State</dt><dd class="status-val">{crew.state}</dd></div>
+        <div><dt class="status-key">Started</dt><dd class="status-val">{#if crew.started}{#include console/time t=crew.started /}{/if}</dd></div>
+        <div><dt class="status-key">Duration</dt><dd class="status-val">{crew.duration}</dd></div>
+        <div><dt class="status-key">Workers</dt><dd class="status-val">{crew.summary}</dd></div>
+        <div><dt class="status-key">Origin</dt><dd class="status-val">{crew.origin}</dd></div>
+    </dl>
+    {#if crew.active}
+    <div class="row-actions">
+        <button type="button" class="btn btn-danger btn-sm" data-crew-cancel data-ok="Crew cancelled." hx-post="/api/admin/crews/{crew.id}/cancel" hx-swap="none" data-confirm-action="Cancel crew" data-confirm-target="{crew.title}" data-confirm="Queued and running workers stop. Results already on the board stay there.">Cancel crew</button>
+    </div>
+    {/if}
+    <h2 class="panel-title">Workers</h2>
+    {#for worker in crew.workers}
+    <article class="crew-worker" data-worker="{worker.name}" data-state="{worker.state}">
+        <h3 class="crew-worker-title"><span class="mono">{worker.name}</span> <span class="pill{#if worker.tone == 'ok'} pill-ok{#else if worker.tone == 'err'} pill-err{/if}">{worker.state}</span></h3>
+        <p class="muted">Grant: <span class="mono">{worker.grant}</span>{#if worker.duration}. Ran for {worker.duration}{/if}</p>
+        {#if worker.started}<p class="muted">Started {#include console/time t=worker.started /}{#if worker.finished}, finished {#include console/time t=worker.finished /}{/if}</p>{/if}
+        <p class="muted">Brief</p>
+        <pre class="crew-result">{worker.brief}</pre>
+        {#if worker.result}
+        <p class="muted">Result</p>
+        <pre class="crew-result">{worker.result}</pre>
+        {/if}
+        {#if worker.error}<p class="muted">Stopped by an error: <span class="mono">{worker.error}</span></p>{/if}
+        {#if !worker.approvals.isEmpty}
+        <p class="muted">Approvals</p>
+        <ul class="crew-approvals">
+            {#for approval in worker.approvals}
+            <li><span class="mono">{approval.tool}</span> <span class="pill">{approval.status}</span>{#if approval.decided} {#include console/time t=approval.decided /}{/if} <a class="crew-link" href="{approval.href}">Open on the Approvals page</a>{#if approval.summary} <span class="muted">{approval.summary}</span>{/if}</li>
+            {/for}
+        </ul>
+        {/if}
+    </article>
+    {#else}
+    <p class="muted">This crew has no workers.</p>
+    {/for}
+</section>
