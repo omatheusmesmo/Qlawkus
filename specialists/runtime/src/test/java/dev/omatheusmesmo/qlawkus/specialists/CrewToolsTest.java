@@ -111,7 +111,7 @@ class CrewToolsTest {
         assertEquals("10m", defaultOf("workerTimeout"));
         assertEquals("4000", defaultOf("maxResultChars"));
         assertEquals("20", defaultOf("retention"));
-        assertEquals("200000", defaultOf("maxTokens"));
+        assertEquals("500000", defaultOf("maxTokens"));
         assertEquals("30", defaultOf("maxToolCalls"));
         assertEquals("reply", defaultOf("onFinish"));
         assertEquals("60s", defaultOf("replyTimeout"));

@@ -93,7 +93,7 @@ public interface SpecialistsConfig {
          * queued workers are cancelled and running ones stop after the model call they are in. {@code 0} means no
          * budget.
          */
-        @WithDefault("200000")
+        @WithDefault("500000")
         @Min(0)
         long maxTokens();
 
