@@ -280,4 +280,14 @@ class InteractiveShellToolTest {
         ShellConfig.PtyConfig pty = shellConfig.pty();
         assertTrue(pty.idleTimeoutMinutes() > 0, "PtyConfig.idleTimeoutMinutes should default to 30, got: " + pty.idleTimeoutMinutes());
     }
+
+    @Test
+    void startSession_outsideWorkspace_refusalNamesConfiguredWorkspaceRoot() {
+        String expectedRoot = workspaceConfinement.getWorkspacePath().toString();
+        String result = interactiveShellTool.startSession(null, "/workspace", null);
+
+        assertTrue(result.startsWith("ERROR:"), "Expected error result, got: " + result);
+        assertTrue(result.contains(expectedRoot),
+                "Refusal should name workspace root '" + expectedRoot + "', got: " + result);
+    }
 }

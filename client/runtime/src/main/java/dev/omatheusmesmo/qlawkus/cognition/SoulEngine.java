@@ -6,11 +6,13 @@ import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
+import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import io.quarkiverse.langchain4j.runtime.aiservice.SystemMessageProvider;
 import io.quarkus.arc.Arc;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.ConfigProvider;
 
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -30,11 +32,11 @@ public class SoulEngine implements SystemMessageProvider {
     String languagePolicy = turn == null || turn.replyStyle().language() == null ? languagePolicyContext() : "";
     String replyStyle = turn == null ? "" : turn.replyStyle().systemContext();
     if (soul == null) {
-      return Optional.of(languagePolicy + replyStyle);
+      return Optional.of(workspaceContext() + languagePolicy + replyStyle);
     }
 
     return Optional.of(soul.toSystemMessage() + ownerContext() + skillsContext() + executionBias()
-        + currentDateTimeContext() + voiceCapabilityContext() + languagePolicy + replyStyle);
+        + workspaceContext() + currentDateTimeContext() + voiceCapabilityContext() + languagePolicy + replyStyle);
   }
 
   private String languagePolicyContext() {
@@ -86,6 +88,21 @@ public class SoulEngine implements SystemMessageProvider {
         + "call the respondWithVoice tool with the language code of your reply (e.g. \"pt\" or "
         + "\"en\"), then write your reply normally: it will be synthesized and delivered as audio. "
         + "Never claim you cannot produce audio.";
+  }
+
+  private String workspaceContext() {
+    var instance = Arc.container().instance(WorkspaceConfinement.class);
+    if (!instance.isAvailable()) {
+      return "";
+    }
+    WorkspaceConfinement confinement = instance.get();
+    Path workspace = confinement.getWorkspacePath();
+    String scope = confinement.isRestrictToWorkspace()
+        ? "File and shell tools are confined to this workspace directory; relative paths resolve from it."
+        : "Relative paths resolve from this workspace directory.";
+    return "\n\n## Workspace\n\n"
+        + "Your working directory (workspace root) is `" + workspace + "`.\n"
+        + scope + " Omit `workdir` in shell tools to run here rather than guessing a path.";
   }
 
   private String currentDateTimeContext() {

@@ -144,7 +144,8 @@ public class ApplyPatchTool {
         Path workspace = confinement.getWorkspacePath();
         Path resolved = confinement.resolveCanonical(relative);
         if (resolved == null || (confinement.isRestrictToWorkspace() && !resolved.startsWith(workspace))) {
-            throw new StructuredPatchParser.StructuredPatchException("Path escapes the workspace: " + relative);
+            throw new StructuredPatchParser.StructuredPatchException(
+                    "Path escapes workspace root (" + workspace + "): " + relative);
         }
         return resolved;
     }

@@ -66,13 +66,17 @@ public class WorkspaceConfinement {
 
         if (resolved == null) {
             Log.warnf("WorkspaceConfinement: cannot resolve paths — workdir='%s', workspace='%s'", workdir, workspaceRoot);
-            return new SecurityResult(true, "Cannot resolve working directory", "path_resolution", workdir != null ? workdir : workspaceRoot);
+            return new SecurityResult(true,
+                    "Cannot resolve working directory (workspace root: " + workspace + ").",
+                    "path_resolution", workdir != null ? workdir : workspaceRoot);
         }
 
         if (!resolved.startsWith(workspace)) {
             Log.warnf("WorkspaceConfinement: path escapes workspace — workdir='%s' (resolved='%s'), workspace='%s'",
                     workdir, resolved, workspace);
-            return new SecurityResult(true, "Working directory escapes workspace root", "path_traversal", workdir);
+            return new SecurityResult(true,
+                    "Working directory escapes workspace root (" + workspace + ").",
+                    "path_traversal", workdir);
         }
 
         return new SecurityResult(false, "", "", workdir);

@@ -159,7 +159,7 @@ the batch and leaves any earlier writes on disk. Each changed file contributes a
 unified diff in the response, reusing `qlawkus.file.edit.max-diff-chars`.
 Set `qlawkus.file.patch.enabled=false` to disable this tool.
 
-Paths resolve from the configured workspace. Canonical path checks reject symlink escapes.
+Paths resolve from the configured workspace, which is stated in the agent's system prompt. Canonical path checks reject symlink escapes, and refusals for paths or working directories outside the workspace name the configured workspace root.
 Calls editing the same canonical path are serialized within the process. The file identity,
 modification time and bytes are checked again before the atomic replacement, which also
 preserves POSIX permissions. A detected external modification aborts the edit. This recheck
@@ -236,7 +236,7 @@ A crew is a set of workers that carry out the owner's tasks in the background wh
 
 The agent has three tools, usable only from an authenticated owner conversation:
 
-* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. When other crews are already running it is queued instead, and the reply says its position and how many crews are ahead of it. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling, a `tools` list (described under "What a worker may do"), an `after` list of earlier task names to wait for, and `requiresSuccess` (also accepted as `requires-success`, described under "Task dependencies"). The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
+* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. When other crews are already running it is queued instead, and the reply says its position and how many crews are ahead of it. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only task context its worker gets (the worker prompt also includes the configured workspace root). It can also carry an `access` ceiling, a `tools` list (described under "What a worker may do"), an `after` list of earlier task names to wait for, and `requiresSuccess` (also accepted as `requires-success`, described under "Task dependencies"). The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
 * `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT`, `CANCELLED` or `INTERRUPTED`, with what it was granted, the approvals decided for it and the result once there is one, and the `summary` the closing reply wrote when there is one. A crew that is waiting for its turn also shows its position. Access class `READ`.
 * `cancelCrew(id)` cancels the queued and running workers, and a crew that is still waiting is cancelled without ever starting. Access class `UPDATE`: it stops work and deletes nothing of the owner's, so a matrix that asks before deletes does not hold it up while the workers keep going.
 

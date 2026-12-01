@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import io.quarkus.logging.Log;
@@ -86,12 +87,18 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             You are a background worker in a crew, working alone on one task. Nobody is watching this turn and
             you cannot ask questions. A tool call that has to wait for the owner's approval has NOT run: do not
             retry it, and say in your reply what is waiting for approval. Reply with your findings only.
-
-            Task:
             """;
+
+    private String workerPromptPrefix() {
+        String workspaceLine = workspace == null ? ""
+                : "\nWorkspace root: " + workspace
+                        + ". Omit workdir in shell tools to run here rather than guessing a path.\n";
+        return PROMPT + workspaceLine + "\nTask:\n";
+    }
 
     private final SpecialistsConfig.CrewSettings settings;
     private final CrewStore store;
+    private final Path workspace;
     private final CrewWorkerTurn turn;
     private final CrewSynthesisTurn synthesis;
     private final Executor executor;
@@ -114,10 +121,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private boolean stopping;
 
     @Inject
-    CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, CrewSynthesisTurn synthesis,
-            SecretRedactor redactor, Event<MessageCardReadyEvent> cards, Event<WorkflowResultReadyEvent> replies,
-            WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer) {
-        this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn, synthesis,
+    CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, SecretRedactor redactor, Event<MessageCardReadyEvent> cards,
+            Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads, AgentMeters meters,
+            Instance<Tracer> tracer) {
+        this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
+                turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
@@ -127,6 +136,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
             Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
         this(settings, store, turn, executor, notices, redactor, clock, 0);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            Executor executor, Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
+        this(settings, store, workspace, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, 0,
+                newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED, CrewTracing.disabled());
     }
 
     /** {@code notices} carries the finish card and {@code replies} the agent's own synthesized answer. */
@@ -189,6 +204,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
             ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
             CrewTracing tracing) {
+        this(settings, store, null, turn, synthesis, executor, notices, replies, redactor, clock, bulkhead, timers,
+                meters, permitted, tracing);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
+            CrewTracing tracing) {
+        this.workspace = workspace;
         this.synthesis = synthesis;
         this.timers = timers;
         this.meters = meters;
@@ -526,7 +551,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
             var now = clock.instant();
             CrewTracing.Run trace = traceOf(crew.id());
-            String prompt = CrewResultFrame.workerPrompt(PROMPT, crew, next);
+            String prompt = CrewResultFrame.workerPrompt(workerPromptPrefix(), crew, next);
             Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace);
             trace.started(next.name());
             Crew updated = crew.update(next.name(), worker -> worker.started(now));

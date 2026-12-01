@@ -173,6 +173,20 @@ class WorkspaceSearchTest {
     }
 
     @Test
+    void outsideWorkspaceRefusalNamesConfiguredWorkspaceRoot() throws Exception {
+        String expectedRoot = root.toRealPath().toString();
+        String globResult = glob().globFiles("**", "/workspace", null);
+        assertTrue(globResult.startsWith("Error:"), globResult);
+        assertTrue(globResult.contains(expectedRoot),
+                "globFiles refusal should name workspace root '" + expectedRoot + "', got: " + globResult);
+
+        String grepResult = grep().grepFiles("x", "/home/other", null, null, null, 0, null);
+        assertTrue(grepResult.startsWith("Error:"), grepResult);
+        assertTrue(grepResult.contains(expectedRoot),
+                "grepFiles refusal should name workspace root '" + expectedRoot + "', got: " + grepResult);
+    }
+
+    @Test
     void invalidPatternsAndDisabledToolsDoNotSearch() {
         assertTrue(glob().globFiles("[", null, null).startsWith("Error:"));
         assertTrue(glob().globFiles("**", null, 0).startsWith("Error:"));

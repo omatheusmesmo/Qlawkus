@@ -166,6 +166,8 @@ public class GrepTool {
             return "No matches returned. [TRUNCATED: search deadline reached]";
         } catch (PatternSyntaxException e) {
             return "Error: invalid or unsupported regex. Use RE2 syntax without lookaround or backreferences.";
+        } catch (WorkspaceSearch.OutsideWorkspaceException e) {
+            return "Error: " + e.getMessage();
         } catch (IllegalArgumentException e) {
             return "Error: invalid search path, file glob or configured text encoding.";
         } catch (IOException e) {

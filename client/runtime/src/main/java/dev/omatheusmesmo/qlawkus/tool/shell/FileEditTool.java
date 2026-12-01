@@ -171,7 +171,7 @@ public class FileEditTool {
     private void checkPath(Path path) {
         SecurityResult security = confinement.check(path.toString());
         if (security.blocked()) {
-            throw new ExactFileEdits.Rejected("blocked", "Path escapes the workspace root. No edits were written.");
+            throw new ExactFileEdits.Rejected("blocked", security.reason() + " No edits were written.");
         }
     }
 
