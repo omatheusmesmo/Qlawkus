@@ -23,6 +23,7 @@ import java.util.function.UnaryOperator;
 final class DiscordCardMessages {
 
     static final int COMPONENTS_V2_FLAG = 1 << 15;
+    static final int SUPPRESS_EMBEDS_FLAG = 1 << 2;
 
     private static final int CONTAINER = 17;
     private static final int TEXT_DISPLAY = 10;
@@ -58,6 +59,17 @@ final class DiscordCardMessages {
     static MessageCreateRequest textRequest(String text, String nonce) {
         return MessageCreateRequest.builder()
                 .content(text)
+                .flags(SUPPRESS_EMBEDS_FLAG)
+                .allowedMentions(NO_MENTIONS)
+                .nonce(nonce)
+                .enforceNonce(true)
+                .build();
+    }
+
+    static MessageCreateRequest proseRequest(String text, String nonce) {
+        return MessageCreateRequest.builder()
+                .content(text)
+                .flags(SUPPRESS_EMBEDS_FLAG)
                 .allowedMentions(NO_MENTIONS)
                 .nonce(nonce)
                 .enforceNonce(true)
@@ -94,9 +106,17 @@ final class DiscordCardMessages {
 
     private static ComponentData container(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
         List<ComponentData> parts = new ArrayList<>();
-        parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(text(card, marks)).build());
+        List<String> blocks = DiscordCardLayout.blocks(card, marks);
+        for (int index = 0; index < blocks.size(); index++) {
+            if (index > 0) {
+                parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
+            }
+            parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(blocks.get(index)).build());
+        }
         if (!card.actions().isEmpty()) {
-            parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
+            if (!parts.isEmpty()) {
+                parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
+            }
             parts.add(DiscordApprovalButtons.componentRow(card.actions()));
         }
         return ComponentData.builder()

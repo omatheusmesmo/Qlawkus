@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
@@ -20,11 +21,16 @@ import discord4j.core.GatewayDiscordClient;
 import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
 import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
+import discord4j.core.event.domain.interaction.InteractionCreateEvent;
+import discord4j.core.object.entity.User;
+import discord4j.core.object.command.Interaction;
 import discord4j.core.event.domain.message.MessageCreateEvent;
 import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.spec.MessageCreateFields;
+import discord4j.core.spec.InteractionCallbackSpecDeferEditMono;
+import discord4j.core.spec.InteractionReplyEditSpec;
 import discord4j.core.spec.MessageCreateSpec;
 import discord4j.discordjson.Id;
 import discord4j.discordjson.json.ApplicationEmojiDataList;
@@ -73,6 +79,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.timeout;
@@ -101,7 +108,7 @@ class DiscordProviderAdapterTest {
         appEmojis = new DiscordAppEmojis();
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
                 Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
-                appEmojis);
+                appEmojis, new DiscordCrewSessions());
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -114,6 +121,32 @@ class DiscordProviderAdapterTest {
     @Test
     void supportedFormat_isDiscordMarkdown() {
         assertEquals(MessagingFormat.DISCORD_MARKDOWN, adapter.supportedFormat());
+    }
+
+    @Test
+    void decideApprovalButtonDefersEditAndDoesNotStripComponentsV2() {
+        MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
+        when(auth.isAuthorized(any())).thenReturn(true);
+        String id = "0123456789abcdef0123456789abcdef";
+        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
+                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions());
+        ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
+        when(event.getCustomId()).thenReturn(ApprovalCallbacks.approve(id));
+        InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
+        when(defer.then(any(Mono.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(event.deferEdit()).thenReturn(defer);
+        User user = Mockito.mock(User.class);
+        Interaction interaction = Mockito.mock(Interaction.class);
+        when(event.getInteraction()).thenReturn(interaction);
+        when(interaction.getUser()).thenReturn(user);
+        when(user.getId()).thenReturn(Snowflake.of(7L));
+        when(interaction.getChannelId()).thenReturn(Snowflake.of(9L));
+
+        adapter.handleApprovalButton(event).block();
+
+        verify(event).deferEdit();
+        verify(event, never()).editReply(any(InteractionReplyEditSpec.class));
+        verify(orchestrator).process(any());
     }
 
     @Test
@@ -239,6 +272,21 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void mapMessageUsesTheParentChannelWhenTheMessageIsInACrewThread() {
+        DiscordCrewSessions sessions = new DiscordCrewSessions();
+        sessions.remember("7f3a", new DiscordCrewSessions.Session("42", "99", Optional.of("777")));
+        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
+                Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
+                appEmojis, sessions);
+        var message = Mockito.mock(Message.class);
+        when(message.getContent()).thenReturn("skip archived repos");
+        when(message.getChannelId()).thenReturn(Snowflake.of(777L));
+        when(message.getAttachments()).thenReturn(List.of());
+
+        assertEquals("42", adapter.mapMessage(message).chatId());
+    }
+
+    @Test
     void send_gatewayNotConnected_propagatesToTheCaller() {
         assertThrows(IllegalStateException.class, () -> adapter.send("chan-1", "hello").await().indefinitely());
     }
@@ -321,6 +369,7 @@ class DiscordProviderAdapterTest {
 
     @Test
     void sendCard_titleUsesTheUploadedApplicationEmojiForItsMark() {
+        when(config.applicationId()).thenReturn(Optional.of("4242"));
         GatewayDiscordClient gateway = mockGateway();
         RestClient rest = Mockito.mock(RestClient.class);
         RestChannel channel = Mockito.mock(RestChannel.class);
@@ -335,8 +384,8 @@ class DiscordProviderAdapterTest {
                         EmojiData.builder().id(558L).name("qlawkus_failed").build(),
                         EmojiData.builder().id(559L).name("qlawkus_waiting").build()))
                 .build()));
-        appEmojis.sync(gateway, "4242");
         adapter.connect(Mono.just(gateway));
+        verify(emojis, timeout(5000)).getApplicationEmojis(4242L);
         when(channel.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("991")));
 
         adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3));
@@ -375,7 +424,7 @@ class DiscordProviderAdapterTest {
         var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
         verify(channel, Mockito.times(3)).createMessage(request.capture());
         MessageCreateRequest text = request.getAllValues().getLast();
-        assertTrue(text.flags().isAbsent());
+        assertEquals(DiscordCardMessages.SUPPRESS_EMBEDS_FLAG, text.flags().get());
         assertTrue(text.embeds().isAbsent());
         assertTrue(text.content().get().contains("Approval needed"));
         assertTrue(text.allowedMentions().get().parse().get().isEmpty());
@@ -392,7 +441,7 @@ class DiscordProviderAdapterTest {
 
         var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
         verify(channel, Mockito.times(2)).createMessage(request.capture());
-        assertTrue(request.getAllValues().getLast().flags().isAbsent());
+        assertEquals(DiscordCardMessages.SUPPRESS_EMBEDS_FLAG, request.getAllValues().getLast().flags().get());
         assertTrue(request.getAllValues().getLast().content().isPresent());
     }
 

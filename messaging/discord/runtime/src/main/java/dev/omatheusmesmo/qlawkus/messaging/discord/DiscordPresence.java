@@ -12,17 +12,18 @@ import reactor.core.scheduler.Schedulers;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * The bot's status line, which says what the agent is doing in two fixed words: {@code Idle}, {@code Working}
- * or {@code Waiting on you} while an approval is pending. Only these labels are ever sent, never model text. The
- * gateway limits presence updates, so a change is published at most once per {@link #MIN_INTERVAL}, and a change
- * inside that window is sent once as the latest state when the window closes.
+ * The bot's status line, which says what the agent is doing in fixed words only: {@code Idle}, {@code Working},
+ * {@code Running crew <done>/<total>}, or {@code Waiting on you} while an approval is pending. The gateway limits
+ * presence updates, so a change is published at most once per {@link #MIN_INTERVAL}.
  */
 @ApplicationScoped
 public class DiscordPresence {
@@ -32,6 +33,7 @@ public class DiscordPresence {
     enum Status {
         IDLE("Idle"),
         WORKING("Working"),
+        RUNNING_CREW("Running crew"),
         WAITING_ON_YOU("Waiting on you");
 
         private final String label;
@@ -40,18 +42,23 @@ public class DiscordPresence {
             this.label = label;
         }
 
-        String label() {
-            return label;
+        String label(int done, int total) {
+            return this == RUNNING_CREW && total > 0 ? label + " " + done + "/" + total : label;
         }
     }
 
     private final Supplier<Instant> clock;
     private final BiConsumer<Runnable, Duration> later;
     private final Set<String> pendingApprovals = new HashSet<>();
+    private final Map<String, int[]> crewProgress = new HashMap<>();
     private int activeTurns;
     private GatewayDiscordClient gateway;
     private Status desired = Status.IDLE;
+    private int desiredCrewDone;
+    private int desiredCrewTotal;
     private Status published;
+    private int publishedCrewDone;
+    private int publishedCrewTotal;
     private Instant publishedAt;
     private boolean flushScheduled;
 
@@ -64,9 +71,12 @@ public class DiscordPresence {
         this.later = later;
     }
 
-    static Status statusOf(int pendingApprovals, int activeTurns) {
+    static Status statusOf(int pendingApprovals, int activeTurns, int crewDone, int crewTotal) {
         if (pendingApprovals > 0) {
             return Status.WAITING_ON_YOU;
+        }
+        if (crewTotal > 0) {
+            return Status.RUNNING_CREW;
         }
         return activeTurns > 0 ? Status.WORKING : Status.IDLE;
     }
@@ -102,6 +112,16 @@ public class DiscordPresence {
         requestUpdate();
     }
 
+    synchronized void crewProgress(String crewId, int done, int total) {
+        crewProgress.put(crewId, new int[] {done, total});
+        requestUpdate();
+    }
+
+    synchronized void crewSettled(String crewId) {
+        crewProgress.remove(crewId);
+        requestUpdate();
+    }
+
     void onPrompt(@ObservesAsync ApprovalPromptEvent event) {
         approvalPending(event.requestId());
     }
@@ -111,7 +131,10 @@ public class DiscordPresence {
     }
 
     private void requestUpdate() {
-        desired = statusOf(pendingApprovals.size(), activeTurns);
+        int[] crew = primaryCrew();
+        desiredCrewDone = crew[0];
+        desiredCrewTotal = crew[1];
+        desired = statusOf(pendingApprovals.size(), activeTurns, desiredCrewDone, desiredCrewTotal);
         if (flushScheduled) {
             return;
         }
@@ -124,18 +147,35 @@ public class DiscordPresence {
         }
     }
 
+    private int[] primaryCrew() {
+        if (crewProgress.isEmpty()) {
+            return new int[] {0, 0};
+        }
+        int done = 0;
+        int total = 0;
+        for (int[] progress : crewProgress.values()) {
+            done += progress[0];
+            total += progress[1];
+        }
+        return new int[] {done, total};
+    }
+
     private synchronized void flush() {
         flushScheduled = false;
         publishIfChanged();
     }
 
     private void publishIfChanged() {
-        if (gateway == null || desired == published) {
+        if (gateway == null || (desired == published && desiredCrewDone == publishedCrewDone
+                && desiredCrewTotal == publishedCrewTotal)) {
             return;
         }
         published = desired;
+        publishedCrewDone = desiredCrewDone;
+        publishedCrewTotal = desiredCrewTotal;
         publishedAt = clock.get();
-        gateway.updatePresence(ClientPresence.online(ClientActivity.custom(desired.label())))
+        String label = published.label(publishedCrewDone, publishedCrewTotal);
+        gateway.updatePresence(ClientPresence.online(ClientActivity.custom(label)))
                 .subscribe(ignored -> {},
                         error -> Log.warnf("Discord: presence update failed error=%s", error.getClass().getSimpleName()));
     }

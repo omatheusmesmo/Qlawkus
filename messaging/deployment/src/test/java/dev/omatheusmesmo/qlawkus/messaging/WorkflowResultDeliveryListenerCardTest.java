@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryReport;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryStatus;
+import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
@@ -38,6 +39,10 @@ class WorkflowResultDeliveryListenerCardTest {
         listener = new WorkflowResultDeliveryListener();
         listener.notificationService = notifications;
         listener.audit = mock(TaskAudit.class);
+        CompositeCardDeliveryTarget deliveryTarget = mock(CompositeCardDeliveryTarget.class);
+        when(deliveryTarget.targetChatId(anyString(), anyString(), any()))
+                .thenAnswer(invocation -> invocation.getArgument(1));
+        listener.deliveryTarget = deliveryTarget;
         when(notifications.sendCardTracked(anyString(), anyString(), any(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
     }

@@ -91,8 +91,30 @@ public class DiscordSlashCommandRegistrar {
                         .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
                         .build())
                 .build();
+        ApplicationCommandRequest note = ApplicationCommandRequest.builder()
+                .name("note")
+                .description("Send a note to a background crew or worker")
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("crew")
+                        .description("The crew id")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(true)
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("worker")
+                        .description("Optional worker name")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("text")
+                        .description("The note")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(true)
+                        .build())
+                .build();
         return List.of(qlawkus, decisionCommand("approve", "Approve a pending request"),
-                decisionCommand("deny", "Deny a pending request"), crewCommand());
+                decisionCommand("deny", "Deny a pending request"), crewCommand(), note);
     }
 
     private static ApplicationCommandRequest decisionCommand(String name, String description) {

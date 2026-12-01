@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
@@ -81,6 +83,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         throw new IllegalStateException("No synthesis turn is wired.");
     };
     private static final Consumer<WorkflowResultReadyEvent> NO_REPLIES = reply -> { };
+    private static final Consumer<CrewLiveCardEvent> NO_LIVE = event -> { };
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
@@ -103,6 +106,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final CrewSynthesisTurn synthesis;
     private final Executor executor;
     private final Consumer<MessageCardReadyEvent> notices;
+    private final Consumer<CrewLiveCardEvent> liveCards;
     private final Consumer<WorkflowResultReadyEvent> replies;
     private final UnaryOperator<String> redactor;
     private final Clock clock;
@@ -123,24 +127,56 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     @Inject
     CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, SecretRedactor redactor, Event<MessageCardReadyEvent> cards,
-            Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads, AgentMeters meters,
-            Instance<Tracer> tracer) {
+            Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads,
+            AgentMeters meters, Instance<Tracer> tracer) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
-                cards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
+                cards::fireAsync, liveCards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
                 CrewTracing.of(tracer));
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
             Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
-        this(settings, store, turn, executor, notices, redactor, clock, 0);
+        this(settings, store, turn, executor, notices, NO_LIVE, redactor, clock, 0);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock, int bulkhead) {
+        this(settings, store, turn, executor, notices, NO_LIVE, redactor, clock, bulkhead, newTimers());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers) {
+        this(settings, store, turn, executor, notices, NO_LIVE, redactor, clock, bulkhead, timers,
+                AgentMeters.disabled());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters) {
+        this(settings, store, turn, executor, notices, NO_LIVE, redactor, clock, bulkhead, timers, meters,
+                DEFAULT_PERMITTED);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
+        this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_LIVE, NO_REPLIES, redactor, clock, bulkhead,
+                timers, meters, permitted, CrewTracing.disabled());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, CrewTracing tracing) {
+        this(settings, store, turn, executor, notices, NO_LIVE, redactor, clock, bulkhead, timers, meters, tracing);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
             Executor executor, Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
-        this(settings, store, workspace, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, 0,
+        this(settings, store, workspace, turn, NO_SYNTHESIS, executor, notices, NO_LIVE, NO_REPLIES, redactor, clock, 0,
                 newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED, CrewTracing.disabled());
     }
 
@@ -148,7 +184,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
             Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock) {
-        this(settings, store, turn, synthesis, executor, notices, replies, redactor, clock, 0, newTimers(),
+        this(settings, store, turn, synthesis, executor, notices, NO_LIVE, replies, redactor, clock, 0, newTimers(),
                 AgentMeters.disabled(), DEFAULT_PERMITTED);
     }
 
@@ -157,62 +193,67 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      * never runs more workers than that, so the extra ones queue instead of failing against the bulkhead.
      */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
-            int bulkhead) {
-        this(settings, store, turn, executor, notices, redactor, clock, bulkhead, newTimers());
+            Consumer<MessageCardReadyEvent> notices, Consumer<CrewLiveCardEvent> liveCards,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead) {
+        this(settings, store, turn, executor, notices, liveCards, redactor, clock, bulkhead, newTimers());
     }
 
     /** {@code timers} runs the worker deadlines. The service owns it and shuts it down in {@link #stop()}. */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
-            int bulkhead, ScheduledExecutorService timers) {
-        this(settings, store, turn, executor, notices, redactor, clock, bulkhead, timers, AgentMeters.disabled());
+            Consumer<MessageCardReadyEvent> notices, Consumer<CrewLiveCardEvent> liveCards,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers) {
+        this(settings, store, turn, executor, notices, liveCards, redactor, clock, bulkhead, timers,
+                AgentMeters.disabled());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
-            int bulkhead, ScheduledExecutorService timers, AgentMeters meters) {
-        this(settings, store, turn, executor, notices, redactor, clock, bulkhead, timers, meters, DEFAULT_PERMITTED);
+            Consumer<MessageCardReadyEvent> notices, Consumer<CrewLiveCardEvent> liveCards,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters) {
+        this(settings, store, turn, executor, notices, liveCards, redactor, clock, bulkhead, timers, meters,
+                DEFAULT_PERMITTED);
     }
 
     /** {@code permitted} is the owner's model tiers, the same set specialists are held to. */
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
-            int bulkhead, ScheduledExecutorService timers, AgentMeters meters,
-            List<SpecialistsConfig.Tier> permitted) {
-        this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, bulkhead, timers,
-                meters, permitted, CrewTracing.disabled());
+            Consumer<MessageCardReadyEvent> notices, Consumer<CrewLiveCardEvent> liveCards,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
+        this(settings, store, turn, NO_SYNTHESIS, executor, notices, liveCards, NO_REPLIES, redactor, clock, bulkhead,
+                timers, meters, permitted, CrewTracing.disabled());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
-            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
-            int bulkhead, ScheduledExecutorService timers, AgentMeters meters, CrewTracing tracing) {
-        this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, bulkhead, timers,
-                meters, DEFAULT_PERMITTED, tracing);
+            Consumer<MessageCardReadyEvent> notices, Consumer<CrewLiveCardEvent> liveCards,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, CrewTracing tracing) {
+        this(settings, store, turn, NO_SYNTHESIS, executor, notices, liveCards, NO_REPLIES, redactor, clock, bulkhead,
+                timers, meters, DEFAULT_PERMITTED, tracing);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
-            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
-            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
-        this(settings, store, turn, synthesis, executor, notices, replies, redactor, clock, bulkhead, timers, meters,
-                permitted, CrewTracing.disabled());
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
+        this(settings, store, turn, synthesis, executor, notices, liveCards, replies, redactor, clock, bulkhead, timers,
+                meters, permitted, CrewTracing.disabled());
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
-            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
-            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
-            CrewTracing tracing) {
-        this(settings, store, null, turn, synthesis, executor, notices, replies, redactor, clock, bulkhead, timers,
-                meters, permitted, tracing);
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing) {
+        this(settings, store, null, turn, synthesis, executor, notices, liveCards, replies, redactor, clock, bulkhead,
+                timers, meters, permitted, tracing);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
-            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
-            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
-            CrewTracing tracing) {
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing) {
         this.workspace = workspace;
         this.synthesis = synthesis;
         this.timers = timers;
@@ -224,6 +265,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this.turn = turn;
         this.executor = executor;
         this.notices = notices;
+        this.liveCards = liveCards;
         this.replies = replies;
         this.redactor = redactor;
         this.clock = clock;
@@ -282,6 +324,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         waiting.put(crew.id(), crew);
         Log.debugf("Crew queued crew=%s workers=%d position=%d", crew.id(), crew.workers().size(), waiting.size());
+        publishLive(crew, CrewLiveCardEvent.Phase.STARTED, CardState.WAITING,
+                Optional.of("Crew queued. Updates appear here when it starts running."));
         return crew;
     }
 
@@ -737,6 +781,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             return conclude(updated, outcomeOf(updated));
         }
         saveQuietly(updated);
+        Crew progressCrew = updated;
+        progressCrew.workers().stream().filter(worker -> worker.name().equals(job.name)).findFirst()
+                .ifPresent(worker -> publishLive(progressCrew, CrewLiveCardEvent.Phase.PROGRESS, CardState.WORKING,
+                        Optional.of("**" + worker.name() + "** finished as " + worker.state() + ".")));
         return null;
     }
 
@@ -816,6 +864,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             finish(finished, outcome, now);
         }
         trace.crewEnded(outcome, AgentMeters.CREW_FAILED.equals(outcome));
+        publishLive(finished, CrewLiveCardEvent.Phase.SETTLED, settledCardState(finished),
+                Optional.of("Crew settled."));
         admit();
         return finished;
     }
@@ -842,6 +892,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             crewDeadlines.put(crew.id(), timers.schedule(() -> expireCrew(crew.id()),
                     timeout.toMillis(), TimeUnit.MILLISECONDS));
         }
+        publishLive(crew, CrewLiveCardEvent.Phase.STARTED, CardState.WORKING,
+                Optional.of("Crew started with " + crew.workers().size() + " workers. Notes and worker updates go here."));
     }
 
     private Duration crewTimeout(Crew crew) {
@@ -1018,6 +1070,23 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
+    }
+
+    private void publishLive(Crew crew, CrewLiveCardEvent.Phase phase, CardState state, Optional<String> threadLine) {
+        if (!crew.origin().hasChat()) {
+            return;
+        }
+        try {
+            liveCards.accept(new CrewLiveCardEvent(crew.origin().providerId(), crew.origin().chatId(), crew.id(),
+                    CrewCards.channel(crew, state), phase, threadLine));
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew %s live card was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
+        }
+    }
+
+    private static CardState settledCardState(Crew crew) {
+        long done = count(crew, WorkerState.DONE);
+        return done == crew.workers().size() ? CardState.DONE : CardState.FAILED;
     }
 
     private void send(Crew crew, String text) {

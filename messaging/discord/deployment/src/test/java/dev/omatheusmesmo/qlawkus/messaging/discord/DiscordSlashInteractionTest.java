@@ -52,7 +52,7 @@ class DiscordSlashInteractionTest {
         auth = mock(MessagingAuthService.class);
         adapter = new DiscordProviderAdapter(mock(DiscordConfig.class), mock(MediaDownloader.class), orchestrator,
                 mock(DiscordSlashCommandRegistrar.class), auth, BRAND, mock(DiscordPresence.class), commands,
-                mock(DiscordAppEmojis.class));
+                mock(DiscordAppEmojis.class), new DiscordCrewSessions());
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
 
