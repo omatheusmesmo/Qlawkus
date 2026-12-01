@@ -62,12 +62,12 @@ final class WorkspaceSearch {
         }
         requested = requested.normalize();
         if (restricted && !requested.startsWith(workspace)) {
-            throw new IllegalArgumentException("Search path escapes the workspace");
+            throw new OutsideWorkspaceException("Search path escapes workspace root (" + workspace + ").");
         }
         rejectSymlinkComponents(requested);
         Path root = requested.toRealPath();
         if (!allowed(root)) {
-            throw new IllegalArgumentException("Search path escapes the workspace");
+            throw new OutsideWorkspaceException("Search path escapes workspace root (" + workspace + ").");
         }
         boolean directory = Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS);
         if (!directory && (!allowFile || !Files.isRegularFile(root, LinkOption.NOFOLLOW_LINKS))) {
@@ -321,6 +321,12 @@ final class WorkspaceSearch {
     record Scan(Path root, List<Path> files) {}
     private record IgnoreFile(Path directory, IgnoreNode node) {}
     private static final class UnsafeIgnoreRules extends IOException {}
+    static final class OutsideWorkspaceException extends IllegalArgumentException {
+        OutsideWorkspaceException(String message) {
+            super(message);
+        }
+    }
+
     static final class Stopped extends RuntimeException {
         private Stopped() {
             super(null, null, false, false);

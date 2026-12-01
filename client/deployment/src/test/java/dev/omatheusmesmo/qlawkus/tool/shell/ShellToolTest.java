@@ -139,6 +139,16 @@ class ShellToolTest {
     }
 
     @Test
+    void runCommand_outsideWorkspace_refusalNamesConfiguredWorkspaceRoot() {
+        String expectedRoot = workspaceConfinement.getWorkspacePath().toString();
+        CommandResult result = shellTool.runCommand("pwd", "/workspace", null);
+
+        assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, result.exitCode());
+        assertTrue(result.stderr().contains(expectedRoot),
+                "Refusal stderr should name workspace root '" + expectedRoot + "', got: " + result.stderr());
+    }
+
+    @Test
     void runCommand_success_returnsStdoutAndZeroExitCode() {
         CommandResult result = shellTool.runCommand("echo hello", null, null);
 

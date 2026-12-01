@@ -53,4 +53,19 @@ class ApplyPatchToolTest {
         Files.delete(base.resolve("c.txt"));
         Files.delete(base);
     }
+
+    @Test
+    void applyPatch_outsideWorkspace_refusalNamesConfiguredWorkspaceRoot() {
+        String expectedRoot = workspace.getWorkspacePath().toString();
+        FileResult result = applyPatch.applyPatch("""
+                Begin Patch
+                Add File: /workspace/outside.txt
+                alpha
+                End Patch
+                """);
+
+        assertFalse(result.success());
+        assertTrue(result.error().contains(expectedRoot),
+                "Refusal should name workspace root '" + expectedRoot + "', got: " + result.error());
+    }
 }

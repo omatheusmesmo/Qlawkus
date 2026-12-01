@@ -50,6 +50,18 @@ class WorkspaceConfinementTest {
     }
 
     @Test
+    void check_outsideWorkspace_namesConfiguredWorkspaceRoot() {
+        String expectedRoot = workspaceConfinement.getWorkspacePath().toString();
+        for (String candidate : new String[] { "/workspace", "/home/other", "/usr/bin" }) {
+            SecurityResult result = workspaceConfinement.check(candidate);
+            assertTrue(result.blocked(), candidate + " should be blocked");
+            assertTrue(result.reason().contains(expectedRoot),
+                    "Refusal for " + candidate + " should name workspace root '" + expectedRoot
+                            + "', got: " + result.reason());
+        }
+    }
+
+    @Test
     void getWorkspaceEnv_returnsUnmodifiable() {
         Map<String, String> env = workspaceConfinement.getWorkspaceEnv();
         assertThrows(UnsupportedOperationException.class, () -> env.put("key", "value"),

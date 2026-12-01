@@ -91,6 +91,27 @@ class CrewServiceTest {
     }
 
     @Test
+    void eachWorkerPromptIncludesWorkspaceRootWithoutMutatingStoredBrief() {
+        Path workspace = state.resolve("workspace-dir");
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20), store(),
+                workspace, (conversation, prompt, origin) -> {
+                    prompts.put(conversation, prompt);
+                    return quick(conversation);
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        String conversation = "qlawkus-crew-" + started.id() + "-a";
+        String deliveredPrompt = prompts.get(conversation);
+        assertTrue(deliveredPrompt.contains(workspace.toString()),
+                "Worker prompt should include workspace root '" + workspace + "', got: " + deliveredPrompt);
+        assertTrue(deliveredPrompt.contains("brief for a"));
+        assertEquals("brief for a", service.status(started.id()).workers().get(0).brief());
+        assertEquals("brief for a", store().find(started.id()).orElseThrow().workers().get(0).brief());
+    }
+
+    @Test
     void noMoreThanTheConfiguredNumberOfWorkersRunAtOnce() {
         CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
 

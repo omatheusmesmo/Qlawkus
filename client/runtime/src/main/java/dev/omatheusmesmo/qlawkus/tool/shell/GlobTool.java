@@ -54,6 +54,8 @@ public class GlobTool {
             return output.finish(search);
         } catch (WorkspaceSearch.Stopped e) {
             return "No matches returned. [TRUNCATED: search deadline reached]";
+        } catch (WorkspaceSearch.OutsideWorkspaceException e) {
+            return "Error: " + e.getMessage();
         } catch (IllegalArgumentException e) {
             return "Error: invalid search path or glob. Use a relative glob within the workspace.";
         } catch (IOException e) {

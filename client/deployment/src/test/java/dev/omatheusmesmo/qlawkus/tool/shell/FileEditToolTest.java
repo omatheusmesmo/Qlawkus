@@ -116,6 +116,14 @@ class FileEditToolTest {
     }
 
     @Test
+    void outsideWorkspaceRefusalNamesConfiguredWorkspaceRoot() {
+        FileResult result = tool.editFile("/workspace/outside.txt", "old", "new");
+        assertFalse(result.success());
+        assertTrue(result.error().contains(workspace.toString()),
+                "Refusal should name workspace root '" + workspace + "', got: " + result.error());
+    }
+
+    @Test
     void enforcesReadAndEncodedWriteBudgetsWithoutChangingTheFile() throws Exception {
         Path file = file("bounded.txt", "old");
         FileEditTool smallRead = tool(true, 2, 20, 512, "UTF-8");

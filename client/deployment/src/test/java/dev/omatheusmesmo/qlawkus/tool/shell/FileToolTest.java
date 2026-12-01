@@ -79,6 +79,26 @@ class FileToolTest {
     }
 
     @Test
+    void outsideWorkspace_refusalNamesConfiguredWorkspaceRoot() {
+        String expectedRoot = workspaceConfinement.getWorkspacePath().toString();
+
+        FileResult read = fileTool.readFile("/workspace/missing.txt");
+        assertFalse(read.success());
+        assertTrue(read.error().contains(expectedRoot),
+                "readFile refusal should name workspace root '" + expectedRoot + "', got: " + read.error());
+
+        FileResult write = fileTool.writeFile("/home/other/file.txt", "data");
+        assertFalse(write.success());
+        assertTrue(write.error().contains(expectedRoot),
+                "writeFile refusal should name workspace root '" + expectedRoot + "', got: " + write.error());
+
+        List<FileEntry> list = fileTool.listFiles("/workspace");
+        assertFalse(list.isEmpty());
+        assertTrue(list.get(0).name().contains(expectedRoot),
+                "listFiles refusal should name workspace root '" + expectedRoot + "', got: " + list.get(0).name());
+    }
+
+    @Test
     void listFiles_returnsEntries() {
         fileTool.writeFile("filetool-list-test/a.txt", "aaa");
         fileTool.writeFile("filetool-list-test/b.txt", "bbb");
