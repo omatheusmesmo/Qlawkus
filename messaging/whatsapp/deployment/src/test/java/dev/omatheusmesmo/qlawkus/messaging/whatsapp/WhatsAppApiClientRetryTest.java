@@ -72,6 +72,6 @@ class WhatsAppApiClientRetryTest {
     private static WhatsAppApiClient.SendMessageRequest textMessage() {
         return new WhatsAppApiClient.SendMessageRequest(
                 "whatsapp", "individual", "5511999999999", "text",
-                new WhatsAppApiClient.TextBody("hello"));
+                new WhatsAppApiClient.TextBody("hello", false), null);
     }
 }

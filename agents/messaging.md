@@ -31,6 +31,8 @@ Discord builds every card payload in `DiscordCardMessages`: a Components V2 cont
 
 `DiscordPresence` publishes only the three `Status` labels, at most once per `MIN_INTERVAL`. It counts Discord turns and the pending approvals from `ApprovalPromptEvent` and `ApprovalOutcomeEvent`, so crew state is not reflected yet. Its publish is best effort and never blocks boot.
 
+Slack answers 200 with `ok: false` for a refused card, so `SlackProviderAdapter.acknowledged` turns it into a failure that falls back to the text card. The `@Retry` on `SlackApiClient` never sees it, because it only retries status codes. Slack's mrkdwn escape lives in `SlackCardBlocks` as a copy of the Slack dialect of `CardTextRenderer`, which is private to that class; `SlackCardBlocksTest` pins it, so change both together. A Slack card has no actions block until Slack has an interactivity endpoint with signing-secret verification: an actions block without that endpoint is a button that does nothing. WhatsApp reply ids are the approval payloads, and an `interactive` webhook message goes to `WhatsAppProviderAdapter.handleButtonReply`. A press is then as trusted as the webhook that delivered it, and `WhatsAppWebhookResource` does not verify `X-Hub-Signature-256` yet. `updateCard` on WhatsApp announces only the final states (done and failed), since the Cloud API cannot edit a message.
+
 ## attachments/
 
 **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`).

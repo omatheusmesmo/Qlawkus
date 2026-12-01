@@ -124,13 +124,13 @@ Telegram:: Plain text with a bold title, no colour, since Telegram cards have no
 
 Discord:: A Components V2 container. Its accent bar takes the state's colour: `qlawkus.brand.accent` for working and waiting, `qlawkus.brand.positive` for done, and `qlawkus.brand.attention` for needs-you and failed. The title carries the mark, and the actions are buttons. A platform that refuses the container gets an embed of the same colour, and then plain text. The card has no avatar thumbnail: a thumbnail needs a URL, and system cards carry none.
 
-Slack:: An attachment. The colour bar takes `qlawkus.brand.accent`, the avatar is the icon, the title carries the mark, and the actions are buttons.
+Slack:: A Block Kit card inside an attachment. The colour bar takes the state's colour: `qlawkus.brand.accent` for working and waiting, `qlawkus.brand.positive` for done, and `qlawkus.brand.attention` for needs-you and failed. The title carries the mark, and the commands are written as text. The card has no avatar, and no buttons until Slack has an interactivity endpoint.
 
-WhatsApp:: Plain text like Telegram, with the actions written as reply text, since WhatsApp has no colour and no bar.
+WhatsApp:: Reply buttons for up to three options, or a list for four, under a body whose first line is the mark and the bold title. WhatsApp has no colour and no bar, and a card is never edited: a final state adds one headline line, and progress is not sent.
 
 Console:: A panel with the accent taken from the console tokens, the same mark and the same title and actions.
 
-Discord draws the native card described above. The other platforms show the plain text card until their adapters draw theirs.
+Discord, Slack and WhatsApp draw the native cards described above. The other platforms show the plain text card until their adapters draw theirs.
 
 == Override the brand
 

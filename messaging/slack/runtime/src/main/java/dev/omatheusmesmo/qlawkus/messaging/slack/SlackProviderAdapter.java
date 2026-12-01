@@ -1,16 +1,20 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import java.util.List;
 import java.util.Optional;
 
 @ApplicationScoped
@@ -25,6 +29,9 @@ public class SlackProviderAdapter implements MessagingProvider {
 
     @Inject
     MessagingOrchestrator orchestrator;
+
+    @Inject
+    BrandTokens brand;
 
     @Override
     public String providerId() {
@@ -47,12 +54,60 @@ public class SlackProviderAdapter implements MessagingProvider {
         return Uni.createFrom()
                 .item(() -> {
                     apiClient.postMessage(
-                            "Bearer " + config.botToken(),
+                            bearer(),
                             new SlackApiClient.PostMessageRequest(channel, text, true));
                     return null;
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .replaceWithVoid();
+    }
+
+    @Override
+    public Uni<Optional<String>> sendCard(String channel, MessageCard card) {
+        return Uni.createFrom()
+                .item(() -> apiClient.postCard(bearer(), new SlackApiClient.CardMessageRequest(channel,
+                        SlackCardBlocks.fallbackText(card), SlackCardBlocks.attachments(card, brand), false, false)))
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .map(this::acknowledged)
+                .onFailure().recoverWithUni(failure -> {
+                    Log.warnf("Slack: card blocks were not accepted, sending the text card error=%s",
+                            failure.getMessage());
+                    return sendCardText(channel, card);
+                });
+    }
+
+    @Override
+    public Uni<Optional<String>> updateCard(String channel, String messageRef, MessageCard card) {
+        return Uni.createFrom()
+                .item(() -> apiClient.updateCard(bearer(), new SlackApiClient.ChatUpdateRequest(channel, messageRef,
+                        SlackCardBlocks.fallbackText(card), SlackCardBlocks.attachments(card, brand))))
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .map(this::acknowledged)
+                .onFailure().recoverWithUni(failure -> {
+                    Log.warnf("Slack: card update was not accepted, posting the card again error=%s",
+                            failure.getMessage());
+                    return sendCard(channel, card);
+                });
+    }
+
+    private Uni<Optional<String>> sendCardText(String channel, MessageCard card) {
+        return Uni.createFrom()
+                .item(() -> apiClient.postCard(bearer(), new SlackApiClient.CardMessageRequest(channel,
+                        SlackCardBlocks.fallbackText(card), List.of(), false, false)))
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .map(this::acknowledged);
+    }
+
+    private Optional<String> acknowledged(SlackApiClient.ApiResponse response) {
+        if (response == null || !response.ok()) {
+            throw new IllegalStateException("Slack did not accept the message: "
+                    + (response == null ? "no response" : response.error()));
+        }
+        return Optional.ofNullable(response.ts());
+    }
+
+    private String bearer() {
+        return "Bearer " + config.botToken();
     }
 
     public MessagingMessage mapEvent(SlackEvent.InnerEvent event) {
