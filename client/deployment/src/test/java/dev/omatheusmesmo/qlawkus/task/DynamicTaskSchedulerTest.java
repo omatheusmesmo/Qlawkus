@@ -116,6 +116,7 @@ class DynamicTaskSchedulerTest {
         assertFalse(Boolean.TRUE.equals(stillScheduledDuringRun.get()), "the job is already gone when the model is called");
         assertNull(scheduler.getScheduledJob(id));
         assertTrue(tasks.list().stream().noneMatch(view -> view.task().id().equals(id)));
+        awaitDelivery("paid");
     }
 
     @Test
@@ -178,6 +179,7 @@ class DynamicTaskSchedulerTest {
 
         assertNotNull(scheduler.getScheduledJob(id));
         assertTrue(tasks.list().stream().anyMatch(view -> view.task().id().equals(id)));
+        awaitDelivery("standing up");
     }
 
     @Test
@@ -250,6 +252,7 @@ class DynamicTaskSchedulerTest {
                     && m.contains("destination=telegram") && m.contains("outcome=queued")), lines.toString());
             assertTrue(lines.stream().noneMatch(m -> m.contains("bake the cake")), lines.toString());
         }
+        awaitDelivery("cake is ready");
     }
 
     @Test
@@ -374,6 +377,15 @@ class DynamicTaskSchedulerTest {
     }
 
     @ApplicationScoped
+    /**
+     * Waits for the asynchronous delivery of a fired task's reply. A test that fires a task with a
+     * non-blank reply must wait for it before ending, or the reply lands in the next test's probe.
+     */
+    private static void awaitDelivery(String response) {
+        Awaitility.await().atMost(Duration.ofSeconds(5))
+                .until(() -> ResultProbe.RESULTS.stream().anyMatch(delivered -> delivered.response().equals(response)));
+    }
+
     static class ResultProbe {
 
         static final List<Delivered> RESULTS = new CopyOnWriteArrayList<>();
