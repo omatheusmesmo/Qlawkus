@@ -278,7 +278,7 @@ Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_TOKENS+++`
 endif::add-copy-button-to-env-var[]
 --
 |long
-|`+++200000+++`
+|`+++500000+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls[`+++qlawkus.specialists.crew.max-tool-calls+++`]##
 ifdef::add-copy-button-to-config-props[]
