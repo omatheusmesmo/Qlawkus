@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
@@ -34,8 +35,11 @@ import discord4j.core.spec.MessageCreateSpec;
 import discord4j.core.spec.InteractionReplyEditSpec;
 import discord4j.core.spec.MessageEditSpec;
 import discord4j.discordjson.json.MessageCreateRequest;
+import discord4j.discordjson.json.MessageData;
+import discord4j.discordjson.json.MessageEditRequest;
 import discord4j.gateway.intent.Intent;
 import discord4j.gateway.intent.IntentSet;
+import discord4j.rest.entity.RestMessage;
 import discord4j.rest.http.client.ClientException;
 import discord4j.rest.json.response.ErrorResponse;
 import discord4j.rest.response.ResponseFunction;
@@ -78,6 +82,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
      * single retry is not enough; only I/O failures are retried, so a refusal from Discord is never
      * repeated. Every send carries one enforced nonce, which makes a retry after a lost reply safe.
      */
+    private static final int BAD_REQUEST = 400;
+
     private static final Retry SEND_RETRY = Retry.backoff(3, Duration.ofMillis(250))
             .filter(failure -> FailureChain.first(failure, IOException.class).isPresent())
             .onRetryExhaustedThrow((spec, signal) -> signal.failure());
@@ -92,17 +98,22 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final MessagingOrchestrator orchestrator;
     private final DiscordSlashCommandRegistrar slashCommandRegistrar;
     private final MessagingAuthService authService;
+    private final BrandTokens brand;
+    private final DiscordPresence presence;
     private volatile GatewayDiscordClient gatewayClient;
     private Disposable loginSubscription;
     private boolean stopping;
 
     DiscordProviderAdapter(DiscordConfig config, MediaDownloader mediaDownloader, MessagingOrchestrator orchestrator,
-            DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService) {
+            DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService, BrandTokens brand,
+            DiscordPresence presence) {
         this.config = config;
         this.mediaDownloader = mediaDownloader;
         this.orchestrator = orchestrator;
         this.slashCommandRegistrar = slashCommandRegistrar;
         this.authService = authService;
+        this.brand = brand;
+        this.presence = presence;
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -155,6 +166,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         setupListeners(gateway);
         slashCommandRegistrar.register(gateway, config.applicationId().orElse(""), config.guildId());
         postStartupGreeting(gateway);
+        presence.attach(gateway);
         Log.info("Discord: Gateway connected");
     }
 
@@ -163,6 +175,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         if (loginSubscription != null) {
             loginSubscription.dispose();
         }
+        presence.detach();
         GatewayDiscordClient gateway = gatewayClient;
         gatewayClient = null;
         return gateway;
@@ -258,10 +271,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return;
         }
 
+        presence.turnStarted();
         var processingStage = orchestrator.process(mapped)
                 .onFailure().invoke(err -> Log.errorf(err,
                         "Discord: orchestrator failed userId=%s", mapped.userId()))
                 .onFailure().recoverWithNull()
+                .onTermination().invoke(presence::turnFinished)
                 .subscribeAsCompletionStage();
 
         event.getMessage().getChannel()
@@ -309,7 +324,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
         event.deferReply().subscribe();
 
         MessagingMessage mapped = new MessagingMessage("discord", channelId, userId, question, Optional.empty());
+        presence.turnStarted();
         orchestrator.process(mapped)
+                .onTermination().invoke(presence::turnFinished)
                 .subscribe().with(
                         r -> {},
                         err -> Log.errorf(err, "Discord: ask command failed userId=%s", userId));
@@ -418,43 +435,88 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String channelId, String text) {
-        GatewayDiscordClient gateway = gatewayClient;
-        if (gateway == null) {
-            return Uni.createFrom().failure(new IllegalStateException("Discord Gateway not connected"));
-        }
-
-        var channel = gateway.getRestClient().getChannelById(Snowflake.of(channelId));
-        var request = MessageCreateRequest.builder().content(text)
-                .nonce(newNonce()).enforceNonce(true).build();
-        return Uni.createFrom().completionStage(() -> Mono.defer(() -> channel.createMessage(request))
-                .retryWhen(SEND_RETRY)
-                .switchIfEmpty(Mono.error(new IllegalStateException("Discord createMessage returned no message")))
-                .toFuture()).replaceWithVoid();
+        return postRequest(channelId, MessageCreateRequest.builder().content(text)
+                .nonce(newNonce()).enforceNonce(true).build()).replaceWithVoid();
     }
 
+    /**
+     * Sends a system card as a Components V2 container. Discord refuses a payload with 400 when it cannot take
+     * that shape, so the card is then sent as an embed of the same colour, and an embed it refuses too is sent as
+     * text. Any other failure goes straight to text, which is the card's last form and never blocked by a shape.
+     */
     @Override
     public Uni<Optional<String>> sendCard(String channelId, MessageCard card) {
-        GatewayDiscordClient gateway = gatewayClient;
-        if (gateway == null || card.actions().isEmpty()) {
-            return sendCardText(channelId, card);
-        }
-        String text = CardTextRenderer.render(card, supportedFormat());
-        return Uni.createFrom().completionStage(() -> createMessage(gateway, channelId,
-                () -> MessageCreateSpec.builder().content(text)
-                        .addComponent(DiscordApprovalButtons.row(card.actions())).build())
-                .switchIfEmpty(Mono.error(new IllegalStateException("Discord did not acknowledge the card")))
-                .toFuture())
-                .replaceWith(Optional.<String>empty())
+        return postRequest(channelId, DiscordCardMessages.componentsRequest(card, brand, newNonce()))
+                .onFailure(DiscordProviderAdapter::isRefusal)
+                .recoverWithUni(refused -> postRequest(channelId,
+                        DiscordCardMessages.embedRequest(card, brand, newNonce())))
+                .map(DiscordProviderAdapter::messageRef)
                 .onFailure().recoverWithUni(failure -> {
                     MessagingLog.warn(providerId(), channelId,
-                            "Discord card buttons could not be delivered, sending text error=%s",
+                            "Discord card could not be sent as a card, sending text error=%s",
                             MessagingLog.exceptionName(failure));
                     return sendCardText(channelId, card);
                 });
     }
 
+    /**
+     * Edits the message that showed the card earlier, in the same three forms as {@link #sendCard}. If the
+     * message can no longer be edited (it was deleted, or Discord refuses the edit), the card is sent again as a
+     * new message, so the owner never loses the state.
+     */
+    @Override
+    public Uni<Optional<String>> updateCard(String chatId, String messageRef, MessageCard card) {
+        return Uni.createFrom().deferred(() -> editMessage(chatId, messageRef, DiscordCardMessages.componentsEdit(card, brand)))
+                .onFailure(DiscordProviderAdapter::isRefusal)
+                .recoverWithUni(refused -> editMessage(chatId, messageRef, DiscordCardMessages.embedEdit(card, brand)))
+                .map(DiscordProviderAdapter::messageRef)
+                .onFailure().recoverWithUni(failure -> {
+                    MessagingLog.warn(providerId(), chatId,
+                            "Discord card could not be edited, sending it again error=%s",
+                            MessagingLog.exceptionName(failure));
+                    return sendCard(chatId, card);
+                });
+    }
+
     private Uni<Optional<String>> sendCardText(String channelId, MessageCard card) {
-        return send(channelId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+        return postRequest(channelId, DiscordCardMessages.textRequest(
+                CardTextRenderer.render(card, supportedFormat()), newNonce())).map(DiscordProviderAdapter::messageRef);
+    }
+
+    private Uni<MessageData> postRequest(String channelId, MessageCreateRequest request) {
+        GatewayDiscordClient gateway = gatewayClient;
+        if (gateway == null) {
+            return Uni.createFrom().failure(new IllegalStateException("Discord Gateway not connected"));
+        }
+        var channel = gateway.getRestClient().getChannelById(Snowflake.of(channelId));
+        return Uni.createFrom().completionStage(() -> Mono.defer(() -> channel.createMessage(request))
+                .retryWhen(SEND_RETRY)
+                .switchIfEmpty(Mono.error(new IllegalStateException("Discord createMessage returned no message")))
+                .toFuture());
+    }
+
+    private Uni<MessageData> editMessage(String channelId, String messageId, MessageEditRequest request) {
+        GatewayDiscordClient gateway = gatewayClient;
+        if (gateway == null) {
+            return Uni.createFrom().failure(new IllegalStateException("Discord Gateway not connected"));
+        }
+        RestMessage message = gateway.getRestClient().getChannelById(Snowflake.of(channelId))
+                .getRestMessage(Snowflake.of(messageId));
+        return Uni.createFrom().completionStage(() -> Mono.defer(() -> message.edit(request))
+                .retryWhen(SEND_RETRY)
+                .switchIfEmpty(Mono.error(new IllegalStateException("Discord edit returned no message")))
+                .toFuture());
+    }
+
+    private static Optional<String> messageRef(MessageData message) {
+        return Optional.of(message.id().asString());
+    }
+
+    /** Discord answers 400 when a payload's shape or API version is refused; other statuses say nothing about shape. */
+    static boolean isRefusal(Throwable failure) {
+        return FailureChain.first(failure, ClientException.class)
+                .map(rejected -> rejected.getStatus().code() == BAD_REQUEST)
+                .orElse(false);
     }
 
     @Override

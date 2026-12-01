@@ -27,6 +27,10 @@ System messages are cards, never hand-built strings. An approval request, a crew
 
 `sendCard` returns the platform's message id, which `updateCard` needs later. Approval buttons take their payloads from `ApprovalCards` and `ApprovalCallbacks` parses them back, so change both together.
 
+Discord builds every card payload in `DiscordCardMessages`: a Components V2 container (the message flag `1 << 15`, so the message carries no `content` or `embeds`). When Discord answers 400 to that shape, `DiscordProviderAdapter.isRefusal` sends the same text and colour as an embed, then as plain text. Any other failure goes straight to text. Every system payload sets `allowed_mentions` to an empty `parse` list. That is the only guard against `@everyone` in model or tool text, so a new Discord system payload must set it too; `DiscordCardMessagesTest` pins it. `DiscordApprovalButtons.componentRow` builds the buttons from the card's actions. `updateCard` edits the message in place (components, then embed) and sends the card again when that fails, for example when the message is gone; nothing calls it yet, so an approval outcome does not edit its card.
+
+`DiscordPresence` publishes only the three `Status` labels, at most once per `MIN_INTERVAL`. It counts Discord turns and the pending approvals from `ApprovalPromptEvent` and `ApprovalOutcomeEvent`, so crew state is not reflected yet. Its publish is best effort and never blocks boot.
+
 ## attachments/
 
 **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`).
