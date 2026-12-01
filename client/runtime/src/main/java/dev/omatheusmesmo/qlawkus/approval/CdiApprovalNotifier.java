@@ -25,6 +25,9 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
     @Inject
     Event<ApprovalOutcomeEvent> outcomeEvent;
 
+    @Inject
+    Event<ApprovalChangedEvent> changedEvent;
+
     @Override
     public void notifyOrigin(ApprovalRequest request, String text) {
         if (request.providerId() == null || request.chatId() == null) {
@@ -48,6 +51,14 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
             return;
         }
         outcomeEvent.fireAsync(new ApprovalOutcomeEvent(request));
+    }
+
+    @Override
+    public void changed(ApprovalRequest request) {
+        if (request.providerId() == null || request.chatId() == null) {
+            return;
+        }
+        changedEvent.fireAsync(new ApprovalChangedEvent(request));
     }
 
     private void announce(ApprovalRequest request) {

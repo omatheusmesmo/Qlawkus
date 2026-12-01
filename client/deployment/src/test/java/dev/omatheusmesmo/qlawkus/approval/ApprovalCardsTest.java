@@ -50,6 +50,45 @@ class ApprovalCardsTest {
         assertEquals("qa:deny:" + ID, ApprovalCards.denyPayload(ID));
     }
 
+    @Test
+    void aDecidedCardKeepsWhatWasAskedDropsTheButtonsAndTheExpiryAndSaysWhatHappened() {
+        ApprovalRequest pending = request("sendEmail", "send mail to a@b.c");
+        MessageCard prompt = ApprovalCards.prompt(pending);
+
+        MessageCard denied = ApprovalCards.settled(prompt,
+                pending.settle(ApprovalStatus.DENIED, "a summary from the tool"));
+
+        assertEquals(CardKind.APPROVAL, denied.kind());
+        assertEquals(CardState.DONE, denied.state());
+        assertEquals(prompt.title(), denied.title());
+        assertEquals(prompt.lines().get(0), denied.lines().get(0));
+        assertEquals("Denied, so nothing ran.", denied.lines().get(1).value());
+        assertEquals(2, denied.lines().size(), "the expiry line no longer applies");
+        assertEquals(prompt.footer(), denied.footer());
+        assertTrue(denied.actions().isEmpty(), "a decided request offers no buttons");
+    }
+
+    @Test
+    void eachStateHasItsOwnMarkAndLine() {
+        ApprovalRequest pending = request("sendEmail", "send mail to a@b.c");
+        MessageCard prompt = ApprovalCards.prompt(pending);
+
+        assertSettled(prompt, pending, ApprovalStatus.EXECUTING, CardState.WORKING, "Approved, running now.");
+        assertSettled(prompt, pending, ApprovalStatus.EXECUTED, CardState.DONE, "Approved and done.");
+        assertSettled(prompt, pending, ApprovalStatus.FAILED, CardState.FAILED, "Did not complete.");
+        assertSettled(prompt, pending, ApprovalStatus.EXPIRED, CardState.FAILED,
+                "Expired without a decision, so nothing ran.");
+        assertSettled(prompt, pending, ApprovalStatus.NEEDS_REVIEW, CardState.NEEDS_YOU,
+                "Interrupted by a restart; check whether it ran.");
+    }
+
+    private static void assertSettled(MessageCard prompt, ApprovalRequest pending, ApprovalStatus status,
+            CardState state, String line) {
+        MessageCard card = ApprovalCards.settled(prompt, pending.settle(status, "a summary from the tool"));
+        assertEquals(state, card.state(), status.name());
+        assertEquals(line, card.lines().get(card.lines().size() - 1).value(), status.name());
+    }
+
     private static ApprovalRequest request(String toolName, String preview) {
         return new ApprovalRequest(ID, toolName, "{}", "hash", preview, "telegram:42", "telegram", "42",
                 ApprovalStatus.PENDING, NOW, NOW.plusSeconds(60), NOW, null, null);

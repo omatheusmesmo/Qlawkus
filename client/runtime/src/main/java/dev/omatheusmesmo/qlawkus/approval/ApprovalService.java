@@ -218,6 +218,9 @@ public class ApprovalService implements ApprovalGate {
             return alreadyDecided(id);
         }
         ApprovalRequest settled = decided.get();
+        if (settled.status() == EXPIRED || settled.status() == FAILED) {
+            notifier.changed(settled);
+        }
         if (settled.status() == EXPIRED) {
             meters.approvalDecision(AgentMeters.DECISION_EXPIRED);
             notifier.notifyOrigin(settled, expiredNotice(settled));
@@ -237,6 +240,7 @@ public class ApprovalService implements ApprovalGate {
         meters.approvalDecision(AgentMeters.DECISION_APPROVED);
         Log.infof("Approval request %s approved; running tool %s", id, settled.toolName());
         ApprovalRequest started = running.get();
+        notifier.changed(started);
         executor.execute(() -> execute(started));
         return new Decision(true, started, "Approval accepted; the action is running and its outcome will follow.");
     }
@@ -254,6 +258,7 @@ public class ApprovalService implements ApprovalGate {
             return alreadyDecided(id);
         }
         ApprovalRequest settled = decided.get();
+        notifier.changed(settled);
         if (settled.status() == EXPIRED) {
             meters.approvalDecision(AgentMeters.DECISION_EXPIRED);
             notifier.notifyOrigin(settled, expiredNotice(settled));
@@ -289,6 +294,7 @@ public class ApprovalService implements ApprovalGate {
                 meters.approvalNeedsReview();
                 Log.warnf("Approval request %s was interrupted while %s; marked needs-review and not replayed",
                         review.id(), request.status());
+                notifier.changed(review);
                 notifier.notifyOrigin(review, reviewNotice(review));
             });
         }
@@ -301,6 +307,7 @@ public class ApprovalService implements ApprovalGate {
             if (request.status() == PENDING && isExpired(request, now)) {
                 store.transition(request.id(), PENDING, pending -> expire(pending, now)).ifPresent(expired -> {
                     meters.approvalDecision(AgentMeters.DECISION_EXPIRED);
+                    notifier.changed(expired);
                     notifier.notifyOrigin(expired, expiredNotice(expired));
                 });
             }
@@ -319,6 +326,7 @@ public class ApprovalService implements ApprovalGate {
                 ? AgentMeters.EXECUTION_EXECUTED
                 : AgentMeters.EXECUTION_FAILED);
         Log.infof("Approval request %s finished with status %s", running.id(), settlement.status());
+        notifier.changed(settled);
         notifier.decided(settled);
     }
 
