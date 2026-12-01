@@ -538,9 +538,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (job.attach()) {
                 output = runTurn(job);
             }
+        } catch (ModelScope.BudgetExhausted stopped) {
+            error = stopped.getClass().getSimpleName();
+            Log.debugf("Crew %s worker %s stopped (%s)", job.crewId, job.name, error);
         } catch (RuntimeException | Error failure) {
             error = failure.getClass().getSimpleName();
-            Log.warnf("Crew %s worker %s failed (%s)", job.crewId, job.name, error);
+            if (alreadyEnded(job)) {
+                Log.debugf("Crew %s worker %s stopped after settle (%s)", job.crewId, job.name, error);
+            } else {
+                Log.warnf("Crew %s worker %s failed (%s)", job.crewId, job.name, error);
+            }
         } finally {
             Crew finished;
             synchronized (this) {
@@ -925,9 +932,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return HexFormat.of().formatHex(bytes);
     }
 
+    private synchronized boolean alreadyEnded(Job job) {
+        return job.settled || stopping;
+    }
+
     /**
      * One worker thread. {@code settled}, {@code halted}, {@code toolCalls} and {@code thread} are guarded by the
-     * service's monitor. It is the model budget of its turn: a halted worker is refused its next model call.
+     * service's monitor. It is the model budget of its turn: a settled, halted, or stopping worker is refused its
+     * next model call.
      */
     private final class Job implements ModelScope.Budget {
 
@@ -958,7 +970,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         @Override
         public boolean exhausted() {
             synchronized (CrewService.this) {
-                return halted;
+                return settled || halted || stopping;
             }
         }
 

@@ -34,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -237,6 +238,97 @@ class CrewServiceTest {
         assertTrue(service.refusal(null).isEmpty());
         assertTrue(service.refusal("qlawkus-crew-0123456789abcdef-a").isPresent(),
                 "a worker conversation of no running crew has nothing left to do");
+    }
+
+    @Test
+    void aCancelledWorkerIsRefusedItsNextModelCallAndKeepsItsCancelledState() {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch stubborn = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        AtomicInteger modelCalls = new AtomicInteger();
+        AtomicBoolean budgetExhausted = new AtomicBoolean();
+        AtomicReference<CrewService> self = new AtomicReference<>();
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> {
+                    try {
+                        for (int round = 0; round < 3; round++) {
+                            ModelScope.admit();
+                            modelCalls.incrementAndGet();
+                            if (round == 0) {
+                                entered.countDown();
+                                awaitUninterruptibly(stubborn);
+                            }
+                            self.get().refusal(conversation);
+                        }
+                        return "late";
+                    } catch (ModelScope.BudgetExhausted stopped) {
+                        budgetExhausted.set(true);
+                        throw stopped;
+                    } finally {
+                        exited.countDown();
+                    }
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        self.set(service);
+
+        Crew started = service.start("research", tasks("a"), ORIGIN);
+        awaitUninterruptibly(entered);
+        service.cancel(started.id());
+        stubborn.countDown();
+        awaitUninterruptibly(exited);
+        await(() -> notices.size() == 1);
+
+        assertEquals(1, modelCalls.get());
+        assertTrue(budgetExhausted.get());
+        CrewWorker worker = store().find(started.id()).orElseThrow().workers().get(0);
+        assertEquals(WorkerState.CANCELLED, worker.state());
+        assertNull(worker.error());
+        assertEquals(1, notices.size());
+    }
+
+    @Test
+    void aTimedOutWorkerIsRefusedItsNextModelCallAndKeepsItsTimeoutState() {
+        CountDownLatch stubborn = new CountDownLatch(1);
+        CountDownLatch exited = new CountDownLatch(1);
+        AtomicInteger modelCallsA = new AtomicInteger();
+        AtomicBoolean budgetExhaustedA = new AtomicBoolean();
+        AtomicReference<CrewService> self = new AtomicReference<>();
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMillis(100), 4000, 20), store(),
+                (conversation, prompt, origin) -> {
+                    if (!conversation.endsWith("-a")) {
+                        return quick(conversation);
+                    }
+                    try {
+                        for (int round = 0; round < 3; round++) {
+                            ModelScope.admit();
+                            modelCallsA.incrementAndGet();
+                            if (round == 0) {
+                                awaitUninterruptibly(stubborn);
+                            }
+                            self.get().refusal(conversation);
+                        }
+                        return "late";
+                    } catch (ModelScope.BudgetExhausted stopped) {
+                        budgetExhaustedA.set(true);
+                        throw stopped;
+                    } finally {
+                        exited.countDown();
+                    }
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        self.set(service);
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> states(service, started.id()).get(0) == WorkerState.TIMEOUT);
+        stubborn.countDown();
+        awaitUninterruptibly(exited);
+        await(() -> service.status(started.id()).settled() && notices.size() == 1);
+
+        assertEquals(1, modelCallsA.get());
+        assertTrue(budgetExhaustedA.get());
+        Crew stored = store().find(started.id()).orElseThrow();
+        assertEquals(List.of(WorkerState.TIMEOUT, WorkerState.DONE),
+                stored.workers().stream().map(CrewWorker::state).toList());
+        assertNull(stored.workers().get(0).error());
+        assertEquals(1, notices.size());
     }
 
     @Test

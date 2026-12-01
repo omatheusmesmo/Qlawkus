@@ -8,12 +8,14 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
+import io.smallrye.faulttolerance.api.CircuitBreakerState;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -146,6 +148,70 @@ class FallbackTierPolicyTest {
                 () -> ModelScope.callAs(null, spent, () -> model.chat(request())));
 
         assertEquals(0, primary.get());
+    }
+
+    @Test
+    void aTurnPinnedToAnyTierWhoseBudgetIsSpentIsRefusedBeforeReachingThatTier() {
+        AtomicInteger primary = new AtomicInteger();
+        AtomicInteger secondary = new AtomicInteger();
+        AtomicInteger ollama = new AtomicInteger();
+        FallbackChatModel model = new FallbackChatModel(
+                counting(primary, "from-primary"), counting(secondary, "from-secondary"),
+                counting(ollama, "from-ollama"), chatGuard, secondaryGuard, enabled(true));
+        ModelScope.Budget spent = new ModelScope.Budget() {
+            @Override
+            public boolean exhausted() {
+                return true;
+            }
+
+            @Override
+            public void spent(int tokens) {
+            }
+        };
+
+        for (String tier : new String[] {ServedTier.PRIMARY, ServedTier.SECONDARY, ServedTier.FALLBACK}) {
+            assertThrows(ModelScope.BudgetExhausted.class,
+                    () -> ModelScope.callAs(tier, spent, () -> model.chat(request())));
+        }
+
+        assertEquals(0, primary.get());
+        assertEquals(0, secondary.get());
+        assertEquals(0, ollama.get());
+    }
+
+    @Test
+    void aTurnWhoseBudgetExpiresMidAttemptNeitherRetriesNorFallsBack() {
+        AtomicInteger primary = new AtomicInteger();
+        AtomicInteger secondary = new AtomicInteger();
+        AtomicInteger ollama = new AtomicInteger();
+        AtomicBoolean exhausted = new AtomicBoolean();
+        ChatModel primaryModel = scripted(() -> {
+            primary.incrementAndGet();
+            exhausted.set(true);
+            throw new RuntimeException("transient failure");
+        });
+        FallbackChatModel model = new FallbackChatModel(
+                primaryModel, counting(secondary, "from-secondary"), counting(ollama, "from-ollama"),
+                chatGuard, secondaryGuard, enabled(true));
+        ModelScope.Budget budget = new ModelScope.Budget() {
+            @Override
+            public boolean exhausted() {
+                return exhausted.get();
+            }
+
+            @Override
+            public void spent(int tokens) {
+            }
+        };
+
+        assertThrows(ModelScope.BudgetExhausted.class,
+                () -> ModelScope.callAs(null, budget, () -> model.chat(request())));
+
+        assertEquals(1, primary.get());
+        assertEquals(0, secondary.get());
+        assertEquals(0, ollama.get());
+        assertEquals(CircuitBreakerState.CLOSED,
+                CircuitBreakerMaintenance.get().currentState(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT));
     }
 
     @Test
