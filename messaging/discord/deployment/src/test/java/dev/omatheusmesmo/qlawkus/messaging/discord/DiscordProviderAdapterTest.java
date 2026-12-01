@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -24,12 +25,15 @@ import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
+import discord4j.discordjson.Id;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.discordjson.json.MessageData;
+import discord4j.discordjson.json.MessageEditRequest;
 import discord4j.gateway.GatewayClient;
 import discord4j.gateway.GatewayClientGroup;
 import discord4j.rest.RestClient;
 import discord4j.rest.entity.RestChannel;
+import discord4j.rest.entity.RestMessage;
 import discord4j.rest.http.client.ClientException;
 import discord4j.rest.http.client.ClientRequest;
 import discord4j.rest.json.response.ErrorResponse;
@@ -72,11 +76,15 @@ import static org.mockito.Mockito.when;
 
 class DiscordProviderAdapterTest {
 
+    private static final BrandTokens BRAND = new BrandTokens("Qlawkus", "#F5821F", "#43A35F", "#C0392B",
+            Optional.empty(), "Your own agent, on your own machine.");
+
     private DiscordProviderAdapter adapter;
     private DiscordConfig config;
     private MediaDownloader downloader;
     private MessagingOrchestrator orchestrator;
     private DiscordSlashCommandRegistrar registrar;
+    private DiscordPresence presence;
 
     @BeforeEach
     void setUp() {
@@ -84,7 +92,9 @@ class DiscordProviderAdapterTest {
         downloader = Mockito.mock(MediaDownloader.class);
         orchestrator = Mockito.mock(MessagingOrchestrator.class);
         registrar = Mockito.mock(DiscordSlashCommandRegistrar.class);
-        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, Mockito.mock(MessagingAuthService.class));
+        presence = Mockito.mock(DiscordPresence.class);
+        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
+                Mockito.mock(MessagingAuthService.class), BRAND, presence);
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -258,21 +268,121 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void sendCard_postsTheCardAsComponentsV2AndReturnsTheMessageId() {
+        RestChannel channel = mockRestChannel();
+        when(channel.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("991")));
+
+        assertEquals(Optional.of("991"), adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
+
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel).createMessage(request.capture());
+        assertEquals(DiscordCardMessages.COMPONENTS_V2_FLAG, request.getValue().flags().get());
+    }
+
+    @Test
     void sendCard_retriesAConnectionResetWithTheSameNonce() {
-        var gateway = mockGateway();
-        MessageChannel channel = Mockito.mock(MessageChannel.class);
-        when(gateway.getChannelById(Snowflake.of("123"))).thenReturn(Mono.just(channel));
-        when(channel.createMessage(any(MessageCreateSpec.class)))
-                .thenReturn(Mono.error(new IOException("Connection reset by peer")),
-                        Mono.just(Mockito.mock(Message.class)));
-        adapter.connect(Mono.just(gateway));
+        RestChannel channel = mockRestChannel();
+        when(channel.createMessage(any(MessageCreateRequest.class)))
+                .thenReturn(Mono.error(new IOException("Connection reset by peer")), Mono.just(messageData("991")));
 
-        assertTrue(adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(5)).isEmpty());
+        assertEquals(Optional.of("991"), adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(5)));
 
-        var spec = ArgumentCaptor.forClass(MessageCreateSpec.class);
-        verify(channel, Mockito.times(2)).createMessage(spec.capture());
-        assertEquals(spec.getAllValues().getFirst().nonce(), spec.getAllValues().getLast().nonce());
-        assertTrue(spec.getAllValues().getLast().enforceNonce().get());
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel, Mockito.times(2)).createMessage(request.capture());
+        assertEquals(request.getAllValues().getFirst().nonce(), request.getAllValues().getLast().nonce());
+        assertTrue(request.getAllValues().getLast().enforceNonce().get());
+    }
+
+    @Test
+    void sendCard_fallsBackToAnEmbedWhenDiscordRefusesComponentsV2() {
+        RestChannel channel = mockRestChannel();
+        ClientException refusal400 = clientRefusal(400);
+        when(channel.createMessage(any(MessageCreateRequest.class)))
+                .thenReturn(Mono.error(refusal400), Mono.just(messageData("992")));
+
+        assertEquals(Optional.of("992"), adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
+
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel, Mockito.times(2)).createMessage(request.capture());
+        MessageCreateRequest embed = request.getAllValues().getLast();
+        assertTrue(embed.flags().isAbsent());
+        assertTrue(embed.embeds().isPresent());
+    }
+
+    @Test
+    void sendCard_fallsBackToPlainTextWhenDiscordRefusesTheEmbedToo() {
+        RestChannel channel = mockRestChannel();
+        ClientException refusal400 = clientRefusal(400);
+        when(channel.createMessage(any(MessageCreateRequest.class)))
+                .thenReturn(Mono.error(refusal400), Mono.error(refusal400), Mono.just(messageData("993")));
+
+        assertEquals(Optional.of("993"), adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
+
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel, Mockito.times(3)).createMessage(request.capture());
+        MessageCreateRequest text = request.getAllValues().getLast();
+        assertTrue(text.flags().isAbsent());
+        assertTrue(text.embeds().isAbsent());
+        assertTrue(text.content().get().contains("Approval needed"));
+        assertTrue(text.allowedMentions().get().parse().get().isEmpty());
+    }
+
+    @Test
+    void sendCard_skipsTheEmbedAndSendsTextWhenDiscordFailsForAnotherReason() {
+        RestChannel channel = mockRestChannel();
+        ClientException refusal403 = clientRefusal(403);
+        when(channel.createMessage(any(MessageCreateRequest.class)))
+                .thenReturn(Mono.error(refusal403), Mono.just(messageData("994")));
+
+        assertEquals(Optional.of("994"), adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
+
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel, Mockito.times(2)).createMessage(request.capture());
+        assertTrue(request.getAllValues().getLast().flags().isAbsent());
+        assertTrue(request.getAllValues().getLast().content().isPresent());
+    }
+
+    @Test
+    void updateCard_editsTheOriginalMessageInPlace() {
+        RestChannel channel = mockRestChannel();
+        RestMessage message = Mockito.mock(RestMessage.class);
+        when(channel.getRestMessage(Snowflake.of("991"))).thenReturn(message);
+        when(message.edit(any(MessageEditRequest.class))).thenReturn(Mono.just(messageData("991")));
+
+        assertEquals(Optional.of("991"),
+                adapter.updateCard("123", "991", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
+
+        verify(message).edit(any(MessageEditRequest.class));
+        verify(channel, Mockito.never()).createMessage(any(MessageCreateRequest.class));
+    }
+
+    @Test
+    void updateCard_fallsBackToAnEmbedEditWhenDiscordRefusesComponentsV2() {
+        RestChannel channel = mockRestChannel();
+        RestMessage message = Mockito.mock(RestMessage.class);
+        when(channel.getRestMessage(Snowflake.of("991"))).thenReturn(message);
+        ClientException refusal400 = clientRefusal(400);
+        when(message.edit(any(MessageEditRequest.class)))
+                .thenReturn(Mono.error(refusal400), Mono.just(messageData("991")));
+
+        adapter.updateCard("123", "991", approval("req-1")).await().atMost(Duration.ofSeconds(3));
+
+        var edit = ArgumentCaptor.forClass(MessageEditRequest.class);
+        verify(message, Mockito.times(2)).edit(edit.capture());
+        assertTrue(edit.getAllValues().getLast().embeds().get().isPresent());
+    }
+
+    @Test
+    void updateCard_sendsANewCardWhenTheOriginalMessageIsGone() {
+        RestChannel channel = mockRestChannel();
+        RestMessage message = Mockito.mock(RestMessage.class);
+        when(channel.getRestMessage(Snowflake.of("991"))).thenReturn(message);
+        ClientException gone = clientRefusal(404);
+        when(message.edit(any(MessageEditRequest.class))).thenReturn(Mono.error(gone));
+        when(channel.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("993")));
+
+        assertEquals(Optional.of("993"),
+                adapter.updateCard("123", "991", approval("req-1")).await().atMost(Duration.ofSeconds(3)));
     }
 
     @Test
@@ -312,6 +422,23 @@ class DiscordProviderAdapterTest {
         when(rest.getChannelById(Snowflake.of("123"))).thenReturn(channel);
         adapter.connect(Mono.just(gateway));
         return channel;
+    }
+
+    /** Answers by method name rather than stubbing, so it can be built inside another stubbing's arguments. */
+    private static MessageData messageData(String id) {
+        return Mockito.mock(MessageData.class, invocation -> "id".equals(invocation.getMethod().getName())
+                ? Id.of(id) : null);
+    }
+
+    private static ClientException clientRefusal(int status) {
+        ClientRequest request = Mockito.mock(ClientRequest.class, invocation -> switch (invocation.getMethod().getName()) {
+            case "getMethod" -> HttpMethod.POST;
+            case "getUrl" -> "https://discord.com/api/channels/123/messages";
+            default -> null;
+        });
+        HttpClientResponse response = Mockito.mock(HttpClientResponse.class, invocation ->
+                "status".equals(invocation.getMethod().getName()) ? HttpResponseStatus.valueOf(status) : null);
+        return new ClientException(request, response, new ErrorResponse());
     }
 
     @Test

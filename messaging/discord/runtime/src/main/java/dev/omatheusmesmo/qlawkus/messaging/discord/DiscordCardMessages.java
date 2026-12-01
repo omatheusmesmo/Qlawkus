@@ -1,0 +1,116 @@
+package dev.omatheusmesmo.qlawkus.messaging.discord;
+
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import discord4j.discordjson.json.AllowedMentionsData;
+import discord4j.discordjson.json.ComponentData;
+import discord4j.discordjson.json.EmbedData;
+import discord4j.discordjson.json.MessageCreateRequest;
+import discord4j.discordjson.json.MessageEditRequest;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The Discord payloads of a system message. A card is a Components V2 container with the state's accent, and
+ * the embed and plain-text forms carry the same text and colour for the platforms that refuse V2. Every system
+ * message suppresses every mention, so nothing in a card, however it was worded, can ping anyone.
+ */
+final class DiscordCardMessages {
+
+    static final int COMPONENTS_V2_FLAG = 1 << 15;
+
+    private static final int CONTAINER = 17;
+    private static final int TEXT_DISPLAY = 10;
+    private static final int SEPARATOR = 14;
+    private static final int SEPARATOR_SPACING = 1;
+    private static final AllowedMentionsData NO_MENTIONS = AllowedMentionsData.builder().parse(List.of()).build();
+
+    private DiscordCardMessages() {
+    }
+
+    static MessageCreateRequest componentsRequest(MessageCard card, BrandTokens brand, String nonce) {
+        return MessageCreateRequest.builder()
+                .flags(COMPONENTS_V2_FLAG)
+                .components(List.of(container(card, brand)))
+                .allowedMentions(NO_MENTIONS)
+                .nonce(nonce)
+                .enforceNonce(true)
+                .build();
+    }
+
+    static MessageCreateRequest embedRequest(MessageCard card, BrandTokens brand, String nonce) {
+        return MessageCreateRequest.builder()
+                .embeds(List.of(embed(card, brand)))
+                .components(buttonRows(card))
+                .allowedMentions(NO_MENTIONS)
+                .nonce(nonce)
+                .enforceNonce(true)
+                .build();
+    }
+
+    static MessageCreateRequest textRequest(String text, String nonce) {
+        return MessageCreateRequest.builder()
+                .content(text)
+                .allowedMentions(NO_MENTIONS)
+                .nonce(nonce)
+                .enforceNonce(true)
+                .build();
+    }
+
+    static MessageEditRequest componentsEdit(MessageCard card, BrandTokens brand) {
+        return MessageEditRequest.builder()
+                .components(List.of(container(card, brand)))
+                .allowedMentions(NO_MENTIONS)
+                .build();
+    }
+
+    static MessageEditRequest embedEdit(MessageCard card, BrandTokens brand) {
+        return MessageEditRequest.builder()
+                .embeds(List.of(embed(card, brand)))
+                .components(buttonRows(card))
+                .allowedMentions(NO_MENTIONS)
+                .build();
+    }
+
+    static int accent(CardState state, BrandTokens brand) {
+        String hex = switch (state) {
+            case WORKING, WAITING -> brand.accent();
+            case DONE -> brand.positive();
+            case NEEDS_YOU, FAILED -> brand.attention();
+        };
+        return Integer.parseInt(hex.substring(1), 16);
+    }
+
+    static String text(MessageCard card) {
+        return CardTextRenderer.render(card, MessagingFormat.DISCORD_MARKDOWN);
+    }
+
+    private static ComponentData container(MessageCard card, BrandTokens brand) {
+        List<ComponentData> parts = new ArrayList<>();
+        parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(text(card)).build());
+        if (!card.actions().isEmpty()) {
+            parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
+            parts.add(DiscordApprovalButtons.componentRow(card.actions()));
+        }
+        return ComponentData.builder()
+                .type(CONTAINER)
+                .accentColor(accent(card.state(), brand))
+                .components(parts)
+                .build();
+    }
+
+    private static EmbedData embed(MessageCard card, BrandTokens brand) {
+        return EmbedData.builder()
+                .color(accent(card.state(), brand))
+                .description(text(card))
+                .build();
+    }
+
+    private static List<ComponentData> buttonRows(MessageCard card) {
+        return card.actions().isEmpty() ? List.of() : List.of(DiscordApprovalButtons.componentRow(card.actions()));
+    }
+}

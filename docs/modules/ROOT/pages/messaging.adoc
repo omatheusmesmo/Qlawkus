@@ -124,6 +124,12 @@ Discord closes HTTP connections that sit idle, so a reply that follows hours of 
 Qlawkus closes its own idle Discord connections after 20 seconds, and retries a reply, an approval prompt or a file up to three more times with a short backoff when the connection itself fails.
 Each message carries a single nonce across those attempts, so Discord never posts it twice, and a refusal from Discord (a missing permission, for example) is not retried.
 
+=== 6. Presence
+
+The bot's status line says what the agent is doing, in one of three fixed phrases: `Idle`, `Working` while the agent is answering a Discord message or command, and `Waiting on you` while an approval is pending.
+The phrase is never model text. Discord limits how often a bot may change its status, so Qlawkus publishes a change at most once every 15 seconds: a change inside that window is sent once, as the latest state, when the window closes.
+A status update is best effort. If Discord refuses one, the agent keeps running and logs a warning.
+
 == Telegram Bot
 
 === 1. Create a Telegram Bot
@@ -280,7 +286,8 @@ Messages the agent sends on its own are cards, not free text: an approval reques
 Each platform draws the card with what it has:
 
 * **Text fallback.** A platform without native cards receives the card as text: the mark, the title, the body, the fields, the progress bar, the footer, and a line that names the commands for the actions, such as `Reply /approve 7f3a or /deny 7f3a.` Every line is escaped for the platform's markup, so a tool preview that contains Markdown, HTML, a link or an image is shown as written and does not format the message.
-* **Telegram and Discord.** An approval card carries Approve and Deny buttons. Their payloads and the rules that decide a request are unchanged: a press is turned into the typed command from the user who pressed it, see xref:approvals.adoc#_buttons[Owner Approvals]. If the buttons cannot be sent, the text fallback is sent instead, so a request is never left without a way to decide.
+* **Discord.** A card is a Components V2 container. Its accent bar takes the colour of the card's state from the xref:brand.adoc[Brand Kit], the title carries the mark, and the actions are Approve and Deny buttons. Discord answers 400 to a payload whose shape it refuses, so the card is then sent as an embed of the same colour, and if Discord refuses that too, as the text fallback. A card that changes state can be edited in place. Every system message suppresses all mentions, so no text in a card can ping anyone. The buttons keep the payloads and the rules described in xref:approvals.adoc#_buttons[Owner Approvals].
+* **Telegram.** An approval card carries Approve and Deny buttons. Their payloads and the rules that decide a request are unchanged: a press is turned into the typed command from the user who pressed it, see xref:approvals.adoc#_buttons[Owner Approvals]. If the buttons cannot be sent, the text fallback is sent instead, so a request is never left without a way to decide.
 * **Slack and WhatsApp.** The text fallback, with the commands written out. Slack has no buttons yet.
 
 The card's own title and labels come from the code. Text the model or a tool produced, such as a worker's question or a tool preview, is untrusted and is always escaped.

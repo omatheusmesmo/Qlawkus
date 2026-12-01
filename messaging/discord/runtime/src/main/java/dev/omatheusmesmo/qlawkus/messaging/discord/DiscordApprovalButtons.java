@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import discord4j.core.object.component.ActionRow;
-import discord4j.core.object.component.Button;
+import discord4j.discordjson.json.ComponentData;
 import java.util.List;
 import java.util.Optional;
 
@@ -15,6 +15,12 @@ import java.util.Optional;
  * pressed it, and only a user on the messaging allowlist gets that far.
  */
 final class DiscordApprovalButtons {
+
+    static final int ACTION_ROW = 1;
+    static final int BUTTON = 2;
+    private static final int STYLE_SECONDARY = 2;
+    private static final int STYLE_SUCCESS = 3;
+    private static final int STYLE_DANGER = 4;
 
     enum Outcome {
         /** Not a button this feature created (or a forged payload): nothing to do. */
@@ -31,15 +37,27 @@ final class DiscordApprovalButtons {
     private DiscordApprovalButtons() {
     }
 
-    static ActionRow row(List<CardAction> actions) {
-        return ActionRow.of(actions.stream().map(DiscordApprovalButtons::button).toArray(Button[]::new));
+    static ComponentData componentRow(List<CardAction> actions) {
+        return ComponentData.builder()
+                .type(ACTION_ROW)
+                .components(actions.stream().map(DiscordApprovalButtons::button).toList())
+                .build();
     }
 
-    private static Button button(CardAction action) {
-        return switch (action.tone()) {
-            case POSITIVE -> Button.success(action.payload(), action.label());
-            case NEGATIVE -> Button.danger(action.payload(), action.label());
-            case NEUTRAL -> Button.secondary(action.payload(), action.label());
+    private static ComponentData button(CardAction action) {
+        return ComponentData.builder()
+                .type(BUTTON)
+                .style(style(action.tone()))
+                .label(action.label())
+                .customId(action.payload())
+                .build();
+    }
+
+    private static int style(CardTone tone) {
+        return switch (tone) {
+            case POSITIVE -> STYLE_SUCCESS;
+            case NEGATIVE -> STYLE_DANGER;
+            case NEUTRAL -> STYLE_SECONDARY;
         };
     }
 

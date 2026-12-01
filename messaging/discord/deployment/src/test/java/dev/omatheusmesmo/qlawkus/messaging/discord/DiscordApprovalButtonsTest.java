@@ -14,8 +14,7 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import discord4j.core.object.component.ActionRow;
-import discord4j.core.object.component.Button;
+import discord4j.discordjson.json.ComponentData;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,16 +33,16 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void thePromptRowHoldsAnApproveAndADenyButtonWithTheCallbackPayloads() {
-        ActionRow row = DiscordApprovalButtons.row(List.of(
+        ComponentData row = DiscordApprovalButtons.componentRow(List.of(
                 new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE),
                 new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE)));
 
-        List<Button> buttons = row.getChildren().stream().map(Button.class::cast).toList();
+        List<ComponentData> buttons = row.components().get();
         assertEquals(2, buttons.size());
-        assertEquals(ApprovalCallbacks.approve(ID), buttons.get(0).getCustomId());
-        assertEquals(ApprovalCallbacks.deny(ID), buttons.get(1).getCustomId());
-        assertEquals("Approve", buttons.get(0).getLabel().orElseThrow());
-        assertEquals("Deny", buttons.get(1).getLabel().orElseThrow());
+        assertEquals(ApprovalCallbacks.approve(ID), buttons.get(0).customId().get());
+        assertEquals(ApprovalCallbacks.deny(ID), buttons.get(1).customId().get());
+        assertEquals("Approve", buttons.get(0).label().get().orElseThrow());
+        assertEquals("Deny", buttons.get(1).label().get().orElseThrow());
     }
 
     @Test
