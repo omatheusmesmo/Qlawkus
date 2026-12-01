@@ -19,7 +19,7 @@ public class WebSearchEngineProducer {
     WebSearchEngine engine(WebSearchConfig config) {
         if (config.baseUrl().isEmpty()) {
             return request -> {
-                throw new IllegalStateException("Configure qlawkus.web-search.base-url with a trusted SearXNG instance.");
+                throw new WebSearchUnconfiguredException();
             };
         }
         return SearXNGWebSearchEngine.builder()
