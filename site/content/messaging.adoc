@@ -116,6 +116,7 @@ It also registers three commands for the approvals and the crews:
 
 * `/approve id:<request id>` and `/deny id:<request id>` - decide a pending approval request. The `id` option autocompletes with the pending requests of the conversation you are typing in, each shown as a short id, the tool name and a one-line preview (cut to Discord's 100 character limit), so you pick a request instead of copying its id. Only a user on the allowlist sees suggestions; anyone else gets an empty list. The command is turned into the plain `/approve <id>` or `/deny <id>` message from you, so the allowlist and the single-decision rule are exactly those of the typed commands and the buttons, see xref:approvals.adoc#_buttons[Owner Approvals]. The confirmation is private to you, and a user outside the allowlist is answered privately with "Not authorized." and decides nothing.
 * `/crew status` - asks the agent for the status of its crews, as an ordinary message from you. The agent answers in the channel.
+* `/note crew:<id> worker:<name> text:<note>` - sends a plain `/note <crew> [worker] <text>` message from you so the coordinator can forward it to a background crew when that tool is available (#700). The `worker` option is optional.
 
 If you set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID`, commands sync instantly to that guild. Without it, global sync can take up to 1 hour.
 
@@ -134,7 +135,7 @@ Each message carries a single nonce across those attempts, so Discord never post
 
 === 6. Presence
 
-The bot's status line says what the agent is doing, in one of three fixed phrases: `Idle`, `Working` while the agent is answering a Discord message or command, and `Waiting on you` while an approval is pending.
+The bot's status line says what the agent is doing, in fixed phrases only: `Idle`, `Working` while the agent is answering a Discord message or command, `Running crew 2/4` while a background crew is active (workers done versus total), and `Waiting on you` while an approval is pending.
 The phrase is never model text. Discord limits how often a bot may change its status, so Qlawkus publishes a change at most once every 15 seconds: a change inside that window is sent once, as the latest state, when the window closes.
 A status update is best effort. If Discord refuses one, the agent keeps running and logs a warning.
 
@@ -145,6 +146,20 @@ At connect, Qlawkus uploads the five status marks as the bot's own application e
 Qlawkus lists the application's emoji first and uploads only the names that are missing, so a restart uploads nothing. The upload needs `QLAWKUS_MESSAGING_DISCORD_APPLICATION_ID`. Without it, the marks stay Unicode glyphs and the log says why. A mark that cannot be uploaded keeps its glyph, and each failure is logged as a warning with its cause.
 
 The uploaded emoji replaces the glyph that starts a card's title. Tool progress lines keep their own emoji. The upload runs after the bot connects, so a card sent before it finishes keeps its glyph.
+
+=== Discord identity
+
+Qlawkus speaks in plain text; the platform shows cards. On Discord the kumquat edge is an accented Components V2 container: each block of the card (title, body, fields, progress and footer) is its own text display with thin separators, and approval actions sit on a row of buttons below. Cards take the accent colour from the xref:brand.adoc[Brand Kit] for their state. When Discord refuses Components V2, the same text and colour are sent as an embed, and then as plain text.
+
+Free-text replies from the agent suppress link embeds, and markdown tables from tools or the model are turned into bullet lists (or a short monospace block when the table is narrow) so pipe rows never show raw on mobile.
+
+When a background crew starts in a guild channel, the bot posts the live crew card there and opens a thread from that message. The channel card keeps only the progress bar and the accent stripe; worker updates, notes and the full completion card go in the thread, which is archived when the crew settles. In a direct message the same card is edited in place, like Telegram. Messages you send inside the crew thread are treated as belonging to the parent channel, so the agent keeps one conversation per channel.
+
+image::{image-root}diagrams/discord-crew-threads.svg[Discord crew: accented channel card and companion thread,600,align="center"]
+
+Approve and Deny on a Components V2 approval card acknowledge with a deferred edit only; the card message is updated in place when the decision is recorded, which removes the buttons. A second edit that clears components would make Discord reject the message.
+
+The bot's status shows `Running crew 2/4` while a crew is active (workers done versus total), alongside `Idle`, `Working` and `Waiting on you` for approvals. The phrase is never model text and is coalesced to at most one change every 15 seconds, as in <<_6_presence,Presence>>.
 
 == Telegram Bot
 

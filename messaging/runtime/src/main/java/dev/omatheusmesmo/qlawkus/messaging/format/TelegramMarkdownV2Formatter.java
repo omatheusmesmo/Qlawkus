@@ -15,7 +15,10 @@ public class TelegramMarkdownV2Formatter implements MessageFormatter {
 
     @Override
     public String format(String text) {
-        if (text == null) return "";
+        if (text == null) {
+            return "";
+        }
+        text = MarkdownTables.flatten(text);
         StringBuilder sb = new StringBuilder(text.length() * 2);
         for (char c : text.toCharArray()) {
             if (SPECIAL_CHARS.indexOf(c) >= 0) {

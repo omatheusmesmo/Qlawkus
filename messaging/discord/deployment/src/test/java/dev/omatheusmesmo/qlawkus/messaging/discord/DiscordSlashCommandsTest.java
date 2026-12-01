@@ -118,6 +118,27 @@ class DiscordSlashCommandsTest {
     }
 
     @Test
+    void noteBecomesAPlainNoteCommandWithOrWithoutAWorker() {
+        when(auth.isAuthorized(any())).thenReturn(true);
+
+        DiscordApprovalButtons.Press wholeCrew = commands.note("7f3a", "", "skip archived repos", "9", "7");
+        assertEquals(DiscordApprovalButtons.Outcome.DECIDE, wholeCrew.outcome());
+        assertEquals("/note 7f3a skip archived repos", wholeCrew.command().text());
+
+        DiscordApprovalButtons.Press oneWorker = commands.note("7f3a", "scan", "focus on pricing", "9", "7");
+        assertEquals("/note 7f3a scan focus on pricing", oneWorker.command().text());
+    }
+
+    @Test
+    void noteWithNoCrewOrTextIsIgnored() {
+        when(auth.isAuthorized(any())).thenReturn(true);
+
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.note("", "", "x", "9", "7").outcome());
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.note("7f3a", "", "", "9", "7").outcome());
+        verify(auth, never()).isAuthorized(any());
+    }
+
+    @Test
     void autocompleteForAUserOutsideTheAllowlistIsEmptyAndNeverReadsTheQueue() {
         when(auth.isAuthorized(any())).thenReturn(false);
         when(approvals.list()).thenReturn(List.of(pending(ID, "shell", "rm -rf", "discord", "9")));

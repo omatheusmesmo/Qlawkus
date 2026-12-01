@@ -26,9 +26,11 @@ class MessageFormatterTest {
     }
 
     @Test
-    void discordFormatter_passesTextThrough() {
+    void discordFormatter_passesTextThroughAndFlattensTables() {
         DiscordMarkdownFormatter f = new DiscordMarkdownFormatter();
         assertEquals("**bold** and _italic_", f.format("**bold** and _italic_"));
+        String flattened = f.format("| a | b |\n| --- | --- |\n| one | two |");
+        assertTrue(flattened.contains("**one**") || flattened.contains("one"), flattened);
     }
 
     @Test

@@ -13,7 +13,9 @@ public class DiscordMarkdownFormatter implements MessageFormatter {
 
     @Override
     public String format(String text) {
-        if (text == null) return "";
-        return text;
+        if (text == null) {
+            return "";
+        }
+        return MarkdownTables.flatten(text);
     }
 }

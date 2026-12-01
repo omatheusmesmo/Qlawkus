@@ -13,6 +13,23 @@ final class CrewCards {
     private CrewCards() {
     }
 
+    static MessageCard channel(Crew crew, CardState state) {
+        long done = crew.workers().stream().filter(worker -> worker.state() == WorkerState.DONE).count();
+        int total = crew.workers().size();
+        String title = switch (state) {
+            case WAITING -> "Crew queued";
+            case WORKING -> "Crew running";
+            case DONE, FAILED -> "Crew finished";
+            default -> "Crew";
+        };
+        MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, title)
+                .line(new UntrustedText(bounded(crew.title())));
+        if (total > 0) {
+            card.progress((int) done, total);
+        }
+        return card.footer("Crew " + crew.id()).build();
+    }
+
     static MessageCard finished(Crew crew, long maxTokens) {
         long done = crew.workers().stream().filter(worker -> worker.state() == WorkerState.DONE).count();
         CardState state = done == crew.workers().size() ? CardState.DONE : CardState.FAILED;

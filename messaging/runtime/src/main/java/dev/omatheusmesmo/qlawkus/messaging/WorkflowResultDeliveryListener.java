@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
@@ -24,6 +25,9 @@ public class WorkflowResultDeliveryListener {
     NotificationService notificationService;
 
     @Inject TaskAudit audit;
+
+    @Inject
+    CompositeCardDeliveryTarget deliveryTarget;
 
     void onWorkflowResultReady(@ObservesAsync WorkflowResultReadyEvent event) {
         Log.infof("WorkflowResultDeliveryListener: delivering workflow result provider=%s chatId=%s responseLen=%d",
@@ -56,7 +60,8 @@ public class WorkflowResultDeliveryListener {
 
     void onCardReady(@ObservesAsync MessageCardReadyEvent event) {
         try {
-            notificationService.sendCardTracked(event.providerId(), event.chatId(), event.card(), null)
+            String chatId = deliveryTarget.targetChatId(event.providerId(), event.chatId(), event.card());
+            notificationService.sendCardTracked(event.providerId(), chatId, event.card(), null)
                     .await().indefinitely();
         } catch (RuntimeException failure) {
             Log.warnf("System card could not be delivered provider=%s error=%s", event.providerId(),

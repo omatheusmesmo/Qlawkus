@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.time.Instant;
 import java.util.List;
@@ -11,6 +12,20 @@ import org.junit.jupiter.api.Test;
 class CrewCardsTest {
 
     private static final CrewOrigin ORIGIN = new CrewOrigin("memory", "telegram", "42");
+
+    @Test
+    void aLiveChannelCardShowsProgressAndTheCrewTitleOnly() {
+        Crew crew = new Crew("7f3a", "release check", "owner", Instant.EPOCH, ORIGIN, false, List.of(
+                CrewWorker.queued("a", "brief", CrewGrant.READ_ONLY, null, List.of(), false, Instant.EPOCH)),
+                0, null, null, null);
+
+        MessageCard card = CrewCards.channel(crew, CardState.WORKING);
+
+        assertEquals(CardState.WORKING, card.state());
+        assertEquals("Crew running", card.title());
+        assertTrue(card.progress().isPresent());
+        assertEquals(1, card.progress().orElseThrow().total());
+    }
 
     @Test
     void aLongTitleFromTheModelIsBoundedSoTheCardFitsOnAPlatform() {

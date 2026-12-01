@@ -58,6 +58,19 @@ class DiscordSlashCommands {
     }
 
     /**
+     * The plain {@code /note <crew> [worker] <text>} message, or ignored when {@code crew} or {@code text} is blank.
+     */
+    DiscordApprovalButtons.Press note(String crewId, String worker, String text, String channelId, String userId) {
+        if (crewId == null || crewId.isBlank() || text == null || text.isBlank()) {
+            return ignored();
+        }
+        String command = worker == null || worker.isBlank()
+                ? "/note " + crewId.strip() + " " + text.strip()
+                : "/note " + crewId.strip() + " " + worker.strip() + " " + text.strip();
+        return authorize(MessagingMessage.text(PROVIDER, channelId, userId, command));
+    }
+
+    /**
      * The pending request ids of this conversation that match what the user has typed so far, empty for a
      * user outside the allowlist. Each label is one line of plain text no longer than Discord allows.
      */

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" width="720" height="280" role="img" aria-labelledby="t d">
+  <title id="t">Discord crew: channel card and thread</title>
+  <desc id="d">In a guild channel, Qlawkus posts a kumquat-accented live crew card with a progress bar. A thread started from that message carries worker updates, notes, and the full completion card. The channel card stays minimal until the crew settles and the thread is archived.</desc>
+  <style>
+    svg { --bg: #faf8f6; --surface: #ffffff; --text: #232027; --muted: #5f5a64; --border: #b9b2aa;
+          --accent: #b85609; --accent-fill: #fdf0e3; --thread: #3b6fb0; --thread-fill: #e9f0f9; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #15131a; --surface: #1d1a23; --text: #ece9f0; --muted: #a9a3b1; --border: #5a5466;
+            --accent: #f2a45c; --accent-fill: #3a2a1a; --thread: #7fa8dc; --thread-fill: #1c2a3d; }
+    }
+    text { font-family: "Manrope", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: var(--text); font-size: 14px; }
+    .small { font-size: 12px; fill: var(--muted); }
+    .head { font-weight: 700; font-size: 15px; }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+    .accent { fill: var(--accent-fill); stroke: var(--accent); stroke-width: 3; }
+    .thread { fill: var(--thread-fill); stroke: var(--thread); stroke-width: 1.5; }
+    .bar { fill: var(--accent); }
+    .c { text-anchor: middle; }
+  </style>
+  <rect class="box" x="24" y="24" width="280" height="232" rx="12"/>
+  <text x="164" y="52" class="head c">Guild channel</text>
+  <rect class="accent" x="44" y="72" width="240" height="72" rx="8"/>
+  <rect class="bar" x="44" y="72" width="6" height="72" rx="2"/>
+  <text x="164" y="100" class="head c">Crew running</text>
+  <text x="164" y="122" class="small c">▰▰▱▱ 2/4</text>
+  <rect class="thread" x="64" y="168" width="200" height="72" rx="8"/>
+  <text x="164" y="196" class="head c">Thread</text>
+  <text x="164" y="218" class="small c">worker lines, finish card</text>
+  <text x="380" y="80" class="head">Live card</text>
+  <text x="380" y="104" class="small">Accent stripe and progress only</text>
+  <text x="380" y="140" class="head">Thread</text>
+  <text x="380" y="164" class="small">Updates and completion detail</text>
+  <text x="380" y="200" class="head">Direct message</text>
+  <text x="380" y="224" class="small">Same card edited in place, no thread</text>
+</svg>

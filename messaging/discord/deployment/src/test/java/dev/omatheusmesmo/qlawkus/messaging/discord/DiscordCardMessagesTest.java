@@ -64,10 +64,12 @@ class DiscordCardMessagesTest {
         assertEquals(CONTAINER, container.type());
         assertEquals(ATTENTION, container.accentColor().get().orElseThrow());
         List<ComponentData> parts = container.components().get();
-        assertEquals(TEXT_DISPLAY, parts.get(0).type());
-        assertEquals(SEPARATOR, parts.get(1).type());
-        assertEquals(ACTION_ROW, parts.get(2).type());
-        List<ComponentData> buttons = parts.get(2).components().get();
+        long textBlocks = parts.stream().filter(part -> part.type() == TEXT_DISPLAY).count();
+        assertTrue(textBlocks >= 2);
+        assertTrue(parts.stream().anyMatch(part -> part.type() == SEPARATOR));
+        ComponentData buttonRow = parts.stream().filter(part -> part.type() == ACTION_ROW).findFirst().orElseThrow();
+        assertEquals(ACTION_ROW, parts.get(parts.size() - 1).type());
+        List<ComponentData> buttons = buttonRow.components().get();
         assertEquals(ApprovalCards.approvePayload(REQUEST_ID), buttons.get(0).customId().get());
         assertEquals(ApprovalCards.denyPayload(REQUEST_ID), buttons.get(1).customId().get());
         assertEquals(BUTTON, buttons.get(0).type());
@@ -84,7 +86,7 @@ class DiscordCardMessagesTest {
         List<ComponentData> parts = DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE)
                 .components().get().getFirst().components().get();
 
-        assertEquals(List.of(TEXT_DISPLAY), parts.stream().map(ComponentData::type).toList());
+        assertEquals(2, parts.stream().filter(part -> part.type() == TEXT_DISPLAY).count());
     }
 
     @Test
@@ -93,11 +95,12 @@ class DiscordCardMessagesTest {
                 .line(new UntrustedText("@everyone **pwn** [go](https://evil.example)"))
                 .build();
 
-        String text = textOf(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE));
+        List<String> blocks = textBlocksOf(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE));
 
-        assertTrue(text.startsWith(BrandMarks.WORKING + " **Working**"), text);
-        assertTrue(text.contains("\\*\\*pwn\\*\\*"), text);
-        assertTrue(text.contains("\\[go\\]\\(https://evil.example\\)"), text);
+        assertTrue(blocks.getFirst().startsWith(BrandMarks.WORKING + " **Working**"), blocks.getFirst());
+        String body = blocks.get(1);
+        assertTrue(body.contains("\\*\\*pwn\\*\\*"), body);
+        assertTrue(body.contains("\\[go\\]\\(https://evil.example\\)"), body);
     }
 
     @Test
@@ -108,7 +111,7 @@ class DiscordCardMessagesTest {
 
         EmbedData embed = request.embeds().get().getFirst();
         assertEquals(POSITIVE, embed.color().get());
-        assertEquals(textOf(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE)), embed.description().get());
+        assertEquals(DiscordCardMessages.text(card, PLAIN), embed.description().get());
         assertTrue(request.flags().isAbsent());
         assertEquals(ACTION_ROW, request.components().get().getFirst().type());
     }
@@ -144,11 +147,12 @@ class DiscordCardMessagesTest {
         UnaryOperator<String> uploaded = text -> text.replace(BrandMarks.NEEDS_YOU, "<:qlawkus_needs_you:102>");
         MessageCard card = approval(CardState.NEEDS_YOU);
 
-        String text = textOf(DiscordCardMessages.componentsRequest(card, BRAND, uploaded, NONCE));
+        String title = titleOf(DiscordCardMessages.componentsRequest(card, BRAND, uploaded, NONCE));
 
-        assertTrue(text.startsWith("<:qlawkus_needs_you:102> **Approval needed**"), text);
-        assertEquals(text, DiscordCardMessages.embedRequest(card, BRAND, uploaded, NONCE).embeds().get().getFirst()
-                .description().get());
+        assertTrue(title.startsWith("<:qlawkus_needs_you:102> **Approval needed**"), title);
+        assertEquals(DiscordCardMessages.text(card, uploaded),
+                DiscordCardMessages.embedRequest(card, BRAND, uploaded, NONCE).embeds().get().getFirst()
+                        .description().get());
         assertTrue(DiscordCardMessages.componentsEdit(card, BRAND, uploaded).components().get().orElseThrow()
                 .getFirst().components().get().getFirst().content().get().startsWith("<:qlawkus_needs_you:102>"));
     }
@@ -159,8 +163,15 @@ class DiscordCardMessagesTest {
         assertFalse(mentions.users().isPresent());
     }
 
-    private static String textOf(MessageCreateRequest request) {
-        return request.components().get().getFirst().components().get().getFirst().content().get();
+    private static String titleOf(MessageCreateRequest request) {
+        return textBlocksOf(request).getFirst();
+    }
+
+    private static List<String> textBlocksOf(MessageCreateRequest request) {
+        return request.components().get().getFirst().components().get().stream()
+                .filter(part -> part.type() == TEXT_DISPLAY)
+                .map(part -> part.content().get())
+                .toList();
     }
 
     private static MessageCard approval(CardState state) {

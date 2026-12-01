@@ -31,6 +31,7 @@ import discord4j.core.object.command.ApplicationCommandInteractionOptionValue;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.User;
 import discord4j.core.object.entity.channel.MessageChannel;
+import discord4j.core.object.entity.channel.GuildChannel;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
 import discord4j.core.spec.InteractionApplicationCommandCallbackSpec;
@@ -66,6 +67,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 @ApplicationScoped
@@ -107,13 +109,16 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final DiscordPresence presence;
     private final DiscordSlashCommands slashCommands;
     private final DiscordAppEmojis appEmojis;
+    private final DiscordCrewSessions crewSessions;
     private volatile GatewayDiscordClient gatewayClient;
+    private final ConcurrentHashMap<String, Boolean> guildChannels = new ConcurrentHashMap<>();
     private Disposable loginSubscription;
     private boolean stopping;
 
     DiscordProviderAdapter(DiscordConfig config, MediaDownloader mediaDownloader, MessagingOrchestrator orchestrator,
             DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService, BrandTokens brand,
-            DiscordPresence presence, DiscordSlashCommands slashCommands, DiscordAppEmojis appEmojis) {
+            DiscordPresence presence, DiscordSlashCommands slashCommands, DiscordAppEmojis appEmojis,
+            DiscordCrewSessions crewSessions) {
         this.config = config;
         this.mediaDownloader = mediaDownloader;
         this.orchestrator = orchestrator;
@@ -123,6 +128,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         this.presence = presence;
         this.slashCommands = slashCommands;
         this.appEmojis = appEmojis;
+        this.crewSessions = crewSessions;
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -186,6 +192,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
             loginSubscription.dispose();
         }
         presence.detach();
+        guildChannels.clear();
         GatewayDiscordClient gateway = gatewayClient;
         gatewayClient = null;
         return gateway;
@@ -248,7 +255,6 @@ public class DiscordProviderAdapter implements MessagingProvider {
             case DECIDE -> event.deferEdit()
                     .then(Mono.defer(() -> Mono.fromCompletionStage(
                             orchestrator.process(press.command()).subscribeAsCompletionStage())))
-                    .then(Mono.defer(() -> event.editReply(InteractionReplyEditSpec.create().withComponents())))
                     .onErrorResume(failure -> {
                         Log.errorf(failure, "Discord: approval button press failed userId=%s", userId);
                         return Mono.empty();
@@ -313,6 +319,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
                     .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: %s command failed", event.getCommandName()));
             case "crew" -> handleCrewCommand(event)
                     .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: crew command failed"));
+            case "note" -> handleNoteCommand(event)
+                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: note command failed"));
             default -> { }
         }
     }
@@ -354,6 +362,57 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return replyPrivately(event, "Not authorized.");
         }
         return runPrivately(event, press.command(), "Asked the agent for the status of its crews.");
+    }
+
+    /**
+     * Handles {@code /note}: becomes the plain {@code /note <crew> [worker] <text>} message from the user who typed
+     * it, so the coordinator can forward the note when {@code noteToCrew} is available (#700).
+     */
+    Mono<Void> handleNoteCommand(ChatInputInteractionEvent event) {
+        String crew = event.getOption("crew")
+                .flatMap(ApplicationCommandInteractionOption::getValue)
+                .map(ApplicationCommandInteractionOptionValue::asString)
+                .orElse("")
+                .strip();
+        String worker = event.getOption("worker")
+                .flatMap(ApplicationCommandInteractionOption::getValue)
+                .map(ApplicationCommandInteractionOptionValue::asString)
+                .orElse("")
+                .strip();
+        String text = event.getOption("text")
+                .flatMap(ApplicationCommandInteractionOption::getValue)
+                .map(ApplicationCommandInteractionOptionValue::asString)
+                .orElse("")
+                .strip();
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.note(crew, worker, text, channelId, userId);
+        return switch (press.outcome()) {
+            case IGNORE -> replyPrivately(event, "Usage: /note crew:<id> worker:<name> text:<note>");
+            case REJECT -> {
+                Log.warnf("Discord: /note rejected userId=%s reason=allowlist", userId);
+                yield replyPrivately(event, "Not authorized.");
+            }
+            case DECIDE -> runPrivately(event, press.command(), "Sent your note to the coordinator.");
+        };
+    }
+
+    boolean isGuildChannel(String channelId) {
+        Boolean cached = guildChannels.get(channelId);
+        if (cached != null) {
+            return cached;
+        }
+        GatewayDiscordClient gateway = gatewayClient;
+        if (gateway == null) {
+            return false;
+        }
+        boolean guild = gateway.getChannelById(Snowflake.of(channelId))
+                .filter(GuildChannel.class::isInstance)
+                .hasElement()
+                .blockOptional(Duration.ofSeconds(2))
+                .orElse(false);
+        guildChannels.put(channelId, guild);
+        return guild;
     }
 
     /**
@@ -459,6 +518,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
     public MessagingMessage mapMessage(Message msg) {
         String userId = msg.getAuthor().map(User::getId).map(Snowflake::asString).orElse("unknown");
         String channelId = msg.getChannelId().asString();
+        String chatId = crewSessions.parentChannelForThread(channelId).orElse(channelId);
         String text = msg.getContent();
         Optional<byte[]> audio = extractAudioAttachment(msg);
         var attachments = msg.getAttachments().stream()
@@ -467,7 +527,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .map(attachment -> new ChatAttachment(attachment.getContentType().orElse(null),
                         (long) attachment.getSize(), () -> downloadChatAttachment(attachment.getUrl())))
                 .toList();
-        return new MessagingMessage("discord", channelId, userId, text, audio, attachments);
+        return new MessagingMessage("discord", chatId, userId, text, audio, attachments);
     }
 
     private byte[] downloadChatAttachment(String url) {
@@ -533,8 +593,15 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String channelId, String text) {
-        return postRequest(channelId, MessageCreateRequest.builder().content(text)
-                .nonce(newNonce()).enforceNonce(true).build()).replaceWithVoid();
+        return postRequest(channelId, DiscordCardMessages.proseRequest(text, newNonce())).replaceWithVoid();
+    }
+
+    boolean isConnected() {
+        return gatewayClient != null;
+    }
+
+    Optional<GatewayDiscordClient> connectedGateway() {
+        return Optional.ofNullable(gatewayClient);
     }
 
     /**

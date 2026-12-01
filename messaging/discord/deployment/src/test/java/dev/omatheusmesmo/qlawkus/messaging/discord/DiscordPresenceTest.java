@@ -46,14 +46,15 @@ class DiscordPresenceTest {
     }
 
     @Test
-    void theStatusIsOneOfThreeFixedWordsAndWaitingOnYouOutranksWorking() {
-        assertEquals(Status.IDLE, DiscordPresence.statusOf(0, 0));
-        assertEquals(Status.WORKING, DiscordPresence.statusOf(0, 1));
-        assertEquals(Status.WAITING_ON_YOU, DiscordPresence.statusOf(1, 0));
-        assertEquals(Status.WAITING_ON_YOU, DiscordPresence.statusOf(2, 3));
-        assertEquals("Idle", Status.IDLE.label());
-        assertEquals("Working", Status.WORKING.label());
-        assertEquals("Waiting on you", Status.WAITING_ON_YOU.label());
+    void theStatusUsesFixedWordsAndCrewProgressOutranksWorking() {
+        assertEquals(Status.IDLE, DiscordPresence.statusOf(0, 0, 0, 0));
+        assertEquals(Status.WORKING, DiscordPresence.statusOf(0, 1, 0, 0));
+        assertEquals(Status.RUNNING_CREW, DiscordPresence.statusOf(0, 0, 2, 4));
+        assertEquals(Status.WAITING_ON_YOU, DiscordPresence.statusOf(1, 0, 2, 4));
+        assertEquals("Idle", Status.IDLE.label(0, 0));
+        assertEquals("Working", Status.WORKING.label(0, 0));
+        assertEquals("Running crew 2/4", Status.RUNNING_CREW.label(2, 4));
+        assertEquals("Waiting on you", Status.WAITING_ON_YOU.label(0, 0));
     }
 
     @Test
@@ -126,6 +127,27 @@ class DiscordPresenceTest {
 
         assertTrue(scheduled.isEmpty());
         verify(gateway, never()).updatePresence(any());
+    }
+
+    @Test
+    void severalRunningCrewsAggregateIntoOneProgressLine() {
+        presence.attach(gateway);
+        now.set(T0.plusSeconds(20));
+        presence.crewProgress("crew-1", 1, 4);
+        now.set(T0.plusSeconds(36));
+        presence.crewProgress("crew-2", 2, 2);
+
+        assertEquals(List.of(statusFor("Idle"), statusFor("Running crew 1/4"), statusFor("Running crew 3/6")),
+                published());
+    }
+
+    @Test
+    void aRunningCrewPublishesProgressInTheStatusLine() {
+        presence.attach(gateway);
+        now.set(T0.plusSeconds(20));
+        presence.crewProgress("crew-1", 2, 4);
+
+        assertEquals(List.of(statusFor("Idle"), statusFor("Running crew 2/4")), published());
     }
 
     @Test
