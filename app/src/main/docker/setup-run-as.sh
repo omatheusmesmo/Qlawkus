@@ -24,6 +24,13 @@ printf '%s:x:%s:%s\n' "${WORK_GROUP}" "${WORK_GID}" "${agent_name}" >> /etc/grou
 printf '%s:x:%s:%s:Agent command user:/home/%s:/sbin/nologin\n' \
   "${RUN_AS_USER}" "${RUN_AS_UID}" "${WORK_GID}" "${RUN_AS_USER}" >> /etc/passwd
 
+# sudo's PAM account check (pam_unix) fails with "cannot retrieve authentication info" for a user that has
+# a passwd entry but none in shadow, which is how the lines above leave a user on ubi-minimal. Each user gets
+# a locked shadow entry: it allows the account check and never a password login.
+for user in "${agent_name}" "${RUN_AS_USER}"; do
+  grep -q "^${user}:" /etc/shadow || printf '%s:!!:::::::\n' "${user}" >> /etc/shadow
+done
+
 install -d -o "${RUN_AS_UID}" -g "${WORK_GID}" -m 0700 "/home/${RUN_AS_USER}"
 install -d -o "${AGENT_UID}" -g 0 -m 0771 "${HOME_DIR}"
 install -d -o "${AGENT_UID}" -g "${WORK_GID}" -m 2770 "${HOME_DIR}/workspace"
