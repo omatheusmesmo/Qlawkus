@@ -302,6 +302,23 @@ With tracing on, every tool call in a ReAct turn is its own span under the turn,
 
 Tool arguments and results stay out of the span by default, since either can carry what the owner said. The upstream switches cover both kinds of tool: `quarkus.langchain4j.tracing.include-tool-arguments` and `quarkus.langchain4j.tracing.include-tool-result`, both runtime properties.
 
+=== Reading a crew as a trace
+
+A crew is one trace, however many turns its workers run. The crew is a root span, `qlawkus.crew`, and each worker is a child, `qlawkus.crew.worker`, so the model calls and the tool calls a worker makes nest under it and the waterfall shows which worker was slow and what it was doing. The crew outlives the request that started it, so it is a new trace with a span link to the call that started it (the `startCrew` tool span in the chat turn, or the REST request), not a child of it: open the crew from the turn, or the turn from the crew, through the link.
+
+* `qlawkus.crew` carries `gen_ai.operation.name=invoke_agent`, `gen_ai.agent.name=crew`, `qlawkus.crew.id`, `qlawkus.crew.workers` (the count) and, when it ends, `qlawkus.crew.outcome` (`done`, `partial`, `failed`, `cancelled`, or `interrupted` when a shutdown ended the process first). It has a `worker.queued` event per worker and a `cancelled` event when the owner or the agent cancels it. Its status is ERROR only for `failed`.
+* `qlawkus.crew.worker` carries `gen_ai.operation.name=invoke_agent`, `gen_ai.agent.name` and `qlawkus.crew.worker`, both the worker's position in the crew starting at `0` (never the specialist name, which is yours to choose and unbounded), `qlawkus.crew.id` and `qlawkus.crew.worker.outcome` (`done`, `failed`, `timeout`, `cancelled` or `interrupted`). Its events, in order, are `queued`, `started` and the outcome, so the gap between the first two is the time spent waiting for a free slot. Its status is ERROR for `failed` and `timeout`.
+
+No title, brief, result or error message is on any span. Find slow or failing crews with TraceQL:
+
+[source,text]
+----
+{ name = "qlawkus.crew" && duration > 5m }
+{ name = "qlawkus.crew.worker" && status = error }
+----
+
+Like the tool spans, these exist only when the `observability` capability is selected, and are exported once the SDK is on.
+
 === Read an agent turn in Grafana
 
 This guide follows one slow or failed turn from the dashboard to the log lines that explain it. It assumes the bundled stack (`./run.sh prod`) and an owner signed in to Grafana with `admin` and the `GRAFANA_ADMIN_PASSWORD` from `.env`.
@@ -375,14 +392,14 @@ Job memory-review finished duration=812ms removed=3 threshold=0.92
 
 A job that fails logs one warning with the exception class, not its message.
 
-A crew logs once when it starts and once when it concludes, however it ends: every worker finished, cancelled, or closed by a restart that found it unfinished. Both lines carry the crew id and counts only, never the title, the briefs or the results:
+A crew writes a start line and a conclusion line at DEBUG, however it ends: every worker finished, cancelled, or closed by a restart that found it unfinished. The crew itself is read from its <<_reading_a_crew_as_a_trace,trace>> and its meters, so INFO stays for what went wrong: a worker that fails logs one warning with the crew id, the worker and the exception class. Both DEBUG lines carry the crew id and counts only, never the title, the briefs or the results:
 
 ----
 Crew started crew=3f9c2a1b7d4e5f60 workers=3 concurrency=2
 Crew finished crew=3f9c2a1b7d4e5f60 outcome=partial duration=184000ms done=2 failed=0 timeout=1 cancelled=0
 ----
 
-`outcome` is `done`, `partial`, `failed`, `cancelled` or `abandoned`, as described in the next section. Every line a worker writes during its turn carries `crew` as an MDC field, so the JSON console filters one crew with `mdc.crew`.
+`outcome` is `done`, `partial`, `failed`, `cancelled` or `abandoned`, as described in the next section. Every line a worker writes during its turn carries `crew` as an MDC field, so the JSON console filters one crew with `mdc.crew`, and the `traceId` of those lines is the crew's trace.
 
 An unattended call is one the heartbeat or a crew worker makes, when nobody is watching. When the unattended floor, or the heartbeat's `read-only` mode, holds such a call for the owner, the agent writes one line with the request it joined and whether that request was reused from an earlier beat:
 

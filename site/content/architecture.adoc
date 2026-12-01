@@ -329,6 +329,8 @@ curl -u qlawkus:$PASSWORD -X POST http://localhost:8080/api/admin/crews/<id>/can
 
 Workers run on their own `crew` workload, with a circuit breaker and a bulkhead apart from the `batch` workload, so the extraction jobs that follow an owner turn can never take a worker's model call away. `qlawkus.model.workload.crew.max-concurrent` is `0` (no limit) by default. When you set it lower than the crew's `concurrency`, the crew runs no more workers than that and the rest wait their turn instead of failing. This is logged once at startup.
 
+A crew is also one trace, with a span per worker, and it has its own meters; see xref:operations.adoc#_reading_a_crew_as_a_trace[Reading a crew as a trace] and xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself].
+
 == Memory
 
 The defining idea is two deliberate choices that set Qlawkus apart from agents that paste their whole memory into the system prompt:
