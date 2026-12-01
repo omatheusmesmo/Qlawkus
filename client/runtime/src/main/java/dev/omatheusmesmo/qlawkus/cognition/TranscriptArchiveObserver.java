@@ -31,7 +31,8 @@ public class TranscriptArchiveObserver {
   AgentConfig agentConfig;
 
   void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-    if (!agentConfig.transcriptArchive().enabled() || ConversationId.isCrew(event.memoryId())) {
+    if (!event.completesTurn() || !agentConfig.transcriptArchive().enabled()
+            || ConversationId.isCrew(event.memoryId())) {
       return;
     }
     for (ChatMessage message : event.messages()) {

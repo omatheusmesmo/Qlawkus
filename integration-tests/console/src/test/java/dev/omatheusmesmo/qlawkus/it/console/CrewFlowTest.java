@@ -136,10 +136,12 @@ class CrewFlowTest {
                 .body("workers[0].approvals[0].status", not(equalTo("PENDING")));
 
         Thread.sleep(Duration.ofSeconds(2));
-        for (String store : List.of("facts", "journals", "working-memory", "skills")) {
+        for (String store : List.of("facts", "journals", "skills")) {
             assertFalse(contains(ROOT.resolve(store), "worker-only-marker"), store);
             assertFalse(contains(ROOT.resolve(store), "synthesis-only-marker"), store);
         }
+        assertFalse(contains(ROOT.resolve("working-memory"), "worker-only-marker"), "working-memory");
+        assertTrue(contains(ROOT.resolve("working-memory"), "synthesis-only-marker"), "console crew reply");
         assertTrue(contains(ROOT.resolve("state").resolve("crews"), "worker-only-marker"));
 
         owner().post(API + "/" + id + "/cancel").then().statusCode(200).body("workers[0].state", equalTo("DONE"));

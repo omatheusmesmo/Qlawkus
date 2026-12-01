@@ -355,7 +355,7 @@ The call that writes the reply reads text that workers took from the outside wor
 
 `qlawkus.specialists.crew.reply-timeout` (default `60s`) bounds the call. When it runs out the chat gets the notice, and an answer that arrives later is dropped.
 
-A crew started from REST or the console has no chat. The reply is still written and kept as `summary` on the board, shown by `crewStatus` and the REST output, and nothing is sent. If the call fails, times out or answers with nothing, the chat gets the notice instead and the log names the failure class, never the message. The log has one INFO line when the call starts and one when its reply is delivered, stored or replaced by the notice, with the crew id only.
+A crew started from REST or the console has no messaging chat. The reply is still written and kept as `summary` on the board, shown by `crewStatus` and the REST output, and the same text is appended to the origin conversation (`qlawkus-shared` when sharing is on) as an assistant message so the console shows it on the next render. A fallback notice does the same when synthesis does not run. If the call fails, times out or answers with nothing, the chat gets the notice instead and the log names the failure class, never the message. The log has one INFO line when the call starts and one when its reply is delivered, stored or replaced by the notice, with the crew id only.
 
 Crews are not resumed after a restart: whatever was queued or running is marked `CANCELLED` at startup and the notice, never a reply, is sent then, because the turn that started the crew is gone and a reply hours later would be a surprise. A messaging provider that is not connected yet at that moment can miss it.
 

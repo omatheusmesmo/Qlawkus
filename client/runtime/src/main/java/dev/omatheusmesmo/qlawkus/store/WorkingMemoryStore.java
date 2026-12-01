@@ -11,6 +11,9 @@ public interface WorkingMemoryStore {
 
   void updateMessages(String memoryId, List<ChatMessage> messages);
 
+  /** Appends trailing messages only; {@code completesTurn=false} skips post-turn learning from the append. */
+  void appendMessages(String memoryId, List<ChatMessage> messages, boolean completesTurn);
+
   void deleteMessages(String memoryId);
 
   /** Timestamp of the most recent message in the conversation, or null if empty. */

@@ -1,0 +1,104 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class CrewOriginDeliveryTest {
+
+    @TempDir
+    Path state;
+
+    @Test
+    void aCrewWithoutAChatAppendsItsReplyToTheOriginConversation() {
+        RecordingWorkingMemoryStore memory = new RecordingWorkingMemoryStore();
+        CrewOriginDelivery delivery = new CrewOriginDelivery(memory);
+        List<WorkflowResultReadyEvent> replies = new ArrayList<>();
+        CrewWorkerTurn turn = (conversation, prompt, origin) -> "done";
+        CrewSynthesisTurn synthesis = prompt -> "Summary from the crew.";
+        CrewService service = new CrewService(
+                CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, SpecialistsConfig.OnFinish.REPLY),
+                new CrewStore(state.resolve("crews")), null, turn, synthesis, EXECUTOR, card -> { }, live -> { },
+                replies::add,
+                text -> text, Clock.systemUTC(), 0, Executors.newSingleThreadScheduledExecutor(), AgentMeters.disabled(),
+                List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK), CrewTracing.disabled(),
+                delivery);
+        CrewOrigin origin = new CrewOrigin(ConversationId.SHARED, null, null);
+        service.start("release check", List.of(new CrewTask("a", "brief for a")), origin, "Check release.");
+        CrewFixtures.await(() -> memory.getMessages(ConversationId.SHARED).size() == 1);
+
+        assertTrue(replies.isEmpty());
+        assertTrue(memory.getMessages(ConversationId.SHARED).get(0) instanceof AiMessage ai
+                && ai.text().contains("Summary from the crew."));
+    }
+
+    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+
+    private static final class RecordingWorkingMemoryStore implements WorkingMemoryStore {
+        private final Map<String, List<ChatMessage>> messages = new HashMap<>();
+
+        @Override
+        public List<ChatMessage> getMessages(String memoryId) {
+            return new ArrayList<>(messages.getOrDefault(memoryId, List.of()));
+        }
+
+        @Override
+        public void updateMessages(String memoryId, List<ChatMessage> updated) {
+            messages.put(memoryId, new ArrayList<>(updated));
+        }
+
+        @Override
+        public void appendMessages(String memoryId, List<ChatMessage> appended, boolean completesTurn) {
+            List<ChatMessage> combined = new ArrayList<>(getMessages(memoryId));
+            combined.addAll(appended);
+            messages.put(memoryId, combined);
+        }
+
+        @Override
+        public void deleteMessages(String memoryId) {
+            messages.remove(memoryId);
+        }
+
+        @Override
+        public Instant lastActivity(String memoryId) {
+            return null;
+        }
+
+        @Override
+        public List<ChatMessage> findByDateRange(LocalDate date) {
+            return List.of();
+        }
+
+        @Override
+        public long count() {
+            return 0;
+        }
+
+        @Override
+        public void purgeAll() {
+            messages.clear();
+        }
+
+        @Override
+        public void verifyWritable() {
+        }
+    }
+}

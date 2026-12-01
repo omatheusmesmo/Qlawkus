@@ -78,8 +78,22 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
           .toList();
     }
 
+    publishAppended(memoryId, appended, true);
+  }
+
+  @Override
+  public void appendMessages(String memoryId, List<ChatMessage> messages, boolean completesTurn) {
+    if (messages.isEmpty()) {
+      return;
+    }
+    List<String> tail = messages.stream().map(ChatMessageJson::serialize).toList();
+    files.append(memoryId, tail);
+    publishAppended(memoryId, messages, completesTurn);
+  }
+
+  private void publishAppended(String memoryId, List<ChatMessage> appended, boolean completesTurn) {
     if (!appended.isEmpty() && messagesAppended != null) {
-      messagesAppended.fireAsync(new MessagesAppendedEvent(memoryId, appended));
+      messagesAppended.fireAsync(new MessagesAppendedEvent(memoryId, appended, completesTurn));
     }
   }
 

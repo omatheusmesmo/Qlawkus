@@ -32,7 +32,7 @@ public class ChatCompletionEmitter {
   Event<ChatCompletedEvent> chatCompleted;
 
   void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-    if (!tracks(event.memoryId()) || !isTurnComplete(event.messages())) {
+    if (!event.completesTurn() || !tracks(event.memoryId()) || !isTurnComplete(event.messages())) {
       return;
     }
     List<ChatMessage> window = workingMemoryStore.getMessages(event.memoryId());
