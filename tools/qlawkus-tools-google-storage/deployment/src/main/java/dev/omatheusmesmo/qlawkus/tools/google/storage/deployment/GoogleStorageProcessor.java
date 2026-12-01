@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.google.storage.deployment;
 
+import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.GoogleStorageConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.GoogleStorageDownloadClient;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.GoogleStorageRestClient;
+import dev.omatheusmesmo.qlawkus.tools.google.storage.GoogleStorageScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.StorageTool;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucket;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucketList;
@@ -22,6 +24,11 @@ class GoogleStorageProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep(onlyIf = IsStorageEnabled.class)
+    GoogleScopeBuildItem registerStorageScopes() {
+        return new GoogleScopeBuildItem("storage", GoogleStorageScopes.ALL);
     }
 
     @BuildStep(onlyIf = IsStorageEnabled.class)

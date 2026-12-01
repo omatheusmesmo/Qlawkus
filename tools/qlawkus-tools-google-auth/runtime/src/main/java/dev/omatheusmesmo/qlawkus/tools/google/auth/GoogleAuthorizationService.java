@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
@@ -76,6 +77,9 @@ public class GoogleAuthorizationService {
 
     @Inject
     GoogleAuthorizationUrls urls;
+
+    @Inject
+    Instance<GoogleScopes> googleScopesInstance;
 
     @Inject
     Event<RefreshTokenCapturedEvent> refreshTokenEvent;
@@ -162,7 +166,8 @@ public class GoogleAuthorizationService {
                     + "permissions when asked; if it repeats, remove this app under your Google account's "
                     + "third-party access first.");
         }
-        refreshTokenEvent.fireAsync(new RefreshTokenCapturedEvent(response.refreshToken(), config.scopes()));
+        String grantedScopes = resolveGrantedScopes(response, issued);
+        refreshTokenEvent.fireAsync(new RefreshTokenCapturedEvent(response.refreshToken(), grantedScopes));
         boolean resuming = issued.memoryId != null;
         if (resuming) {
             callbackCompletedEvent.fireAsync(new OAuthCallbackCompletedEvent(
@@ -174,6 +179,22 @@ public class GoogleAuthorizationService {
         return new Outcome(Status.AUTHORIZED, toldToChat
                 ? "Google is authorized. I am picking up your earlier request."
                 : "Google is authorized.");
+    }
+
+    private String resolveGrantedScopes(TokenResponse response, GoogleOAuthState issued) {
+        if (response.scope() != null && !response.scope().isBlank()) {
+            GoogleScopes scopes = googleScopesInstance != null && !googleScopesInstance.isUnsatisfied()
+                    ? googleScopesInstance.get()
+                    : GoogleScopes.baseOnly();
+            String filtered = scopes.filterToPresentModules(response.scope());
+            if (!filtered.isBlank()) {
+                return filtered;
+            }
+        }
+        if (issued.requestedScopes != null && !issued.requestedScopes.isBlank()) {
+            return issued.requestedScopes;
+        }
+        return urls.requestedScopes();
     }
 
     private static Outcome refused(String via, Status status, boolean codePresent, String stateCheck, String message) {

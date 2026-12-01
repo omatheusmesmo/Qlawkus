@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.google.gmail.deployment;
 
+import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.GoogleGmailConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.GoogleGmailRestClient;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.GoogleGmailScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessage;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageList;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageRef;
@@ -23,6 +25,11 @@ class GoogleGmailProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep(onlyIf = IsGmailEnabled.class)
+    GoogleScopeBuildItem registerGmailScopes() {
+        return new GoogleScopeBuildItem("gmail", GoogleGmailScopes.ALL);
     }
 
     @BuildStep(onlyIf = IsGmailEnabled.class)

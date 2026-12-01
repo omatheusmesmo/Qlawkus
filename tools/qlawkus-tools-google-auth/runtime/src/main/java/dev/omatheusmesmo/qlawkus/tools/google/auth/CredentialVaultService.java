@@ -7,16 +7,22 @@ import io.quarkus.scheduler.Scheduler;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @ApplicationScoped
 public class CredentialVaultService {
+
+    private static final String INVALID_GRANT = "invalid_grant";
+    private static final Duration NOTICE_COOLDOWN = Duration.ofHours(24);
 
     @Inject
     GoogleVaultConfig vaultConfig;
@@ -34,31 +40,46 @@ public class CredentialVaultService {
     @Inject
     GoogleAuthDatabase database;
 
+    @Inject
+    Instance<GoogleInvalidGrantNotifier> invalidGrantNotifier;
+
+    private volatile Clock clock = Clock.systemUTC();
+
+    public void useClock(Clock clock) {
+        this.clock = clock == null ? Clock.systemUTC() : clock;
+    }
+
     private volatile AesEncryptor encryptor;
     private volatile MemoryCredential memoryStore;
     private volatile boolean renewalScheduled;
     private volatile boolean vaultRenewalFailing;
+    private volatile boolean memoryRenewalFailing;
+    private volatile boolean memoryReauthorizationRequired;
+    private volatile Instant memoryInvalidGrantNotifiedAt;
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
     boolean useVault() {
         return database.isActive() && vaultConfig.enabled() && vaultConfig.encryptionPassphrase().isPresent()
-            && !vaultConfig.encryptionPassphrase().get().isBlank();
+                && !vaultConfig.encryptionPassphrase().get().isBlank();
     }
 
     public void onStartup(@Observes StartupEvent event) {
         boolean hasExistingCredential;
         if (useVault()) {
-            hasExistingCredential = GoogleCredential.findByProvider("google") != null;
+            hasExistingCredential = database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
         } else {
             hasExistingCredential = memoryStore != null && memoryStore.refreshToken() != null;
         }
 
         if (hasExistingCredential) {
             Log.infof("CredentialVaultService: existing credential found on startup, scheduling renewal (mode: %s)",
-                useVault() ? "vault" : "memory");
+                    useVault() ? "vault" : "memory");
             scheduleRenewal();
             if (useVault()) {
-                renewVaultAccessTokenIfNeeded();
+                database.inTransaction(() -> {
+                    renewVaultAccessTokenIfNeeded();
+                    return null;
+                });
             }
         } else {
             Log.info("CredentialVaultService: no existing credential, renewal will be scheduled on first authorization");
@@ -70,9 +91,12 @@ public class CredentialVaultService {
             persistRefreshToken(event.refreshToken(), event.grantedScopes());
         } else {
             memoryStore = new MemoryCredential(event.refreshToken(), null, null, event.grantedScopes());
+            memoryRenewalFailing = false;
+            memoryReauthorizationRequired = false;
+            memoryInvalidGrantNotifiedAt = null;
             Log.warn("Refresh token captured in MEMORY ONLY (vault disabled or no encryption-passphrase). "
-                + "Token will be LOST on container restart. To persist, set qlawkus.google.vault.enabled=true "
-                + "and qlawkus.google.vault.encryption-passphrase.");
+                    + "Token will be LOST on container restart. To persist, set qlawkus.google.vault.enabled=true "
+                    + "and qlawkus.google.vault.encryption-passphrase.");
         }
         scheduleRenewal();
     }
@@ -91,23 +115,37 @@ public class CredentialVaultService {
         credential.encryptedAccessToken = null;
         credential.expiresAt = null;
         credential.grantedScopes = grantedScopes;
+        credential.reauthorizationRequired = false;
+        credential.invalidGrantNotifiedAt = null;
         credential.persist();
+        vaultRenewalFailing = false;
 
         Log.info("Google refresh token persisted (encrypted)");
     }
 
     public void renewAccessToken() {
-        if (useVault()) {
-            renewVaultAccessToken();
-        } else {
-            renewMemoryAccessToken();
+        if (reauthorizationRequired()) {
+            Log.debug("Google credential requires re-authorization, skipping renewal");
+            return;
         }
+        performAccessTokenRenewal();
     }
 
     @Transactional
     public void forceRenewAccessToken() {
         Log.info("Forcing Google access token renewal");
-        renewAccessToken();
+        performAccessTokenRenewal();
+    }
+
+    private void performAccessTokenRenewal() {
+        if (useVault()) {
+            database.inTransaction(() -> {
+                renewVaultAccessToken();
+                return null;
+            });
+        } else {
+            renewMemoryAccessToken();
+        }
     }
 
     @Transactional
@@ -120,25 +158,31 @@ public class CredentialVaultService {
 
         AesEncryptor enc = getEncryptor();
         String refreshToken = decryptStored(credential.encryptedRefreshToken);
-        if (refreshToken == null) return;
+        if (refreshToken == null) {
+            return;
+        }
 
         try {
             TokenResponse response = deviceFlowClient.refreshAccessToken(
-                authConfig.requireClientId(),
-                authConfig.requireClientSecret(),
-                refreshToken,
-                "refresh_token");
+                    authConfig.requireClientId(),
+                    authConfig.requireClientSecret(),
+                    refreshToken,
+                    "refresh_token");
 
             if (response.error() != null) {
+                String code = Problems.safeCode(response.error());
                 vaultRenewalFailing = true;
                 Log.errorf("Failed to renew Google access token: OAuth error %s. %s",
-                    Problems.safeCode(response.error()), Problems.action(Problems.safeCode(response.error())));
+                        code, Problems.action(code));
+                handleVaultRenewalError(credential, code);
                 return;
             }
 
             credential.encryptedAccessToken = enc.encrypt(response.accessToken());
             credential.tokenType = response.tokenType();
-            credential.expiresAt = Instant.now().plusSeconds(response.expiresIn());
+            credential.expiresAt = clock.instant().plusSeconds(response.expiresIn());
+            credential.reauthorizationRequired = false;
+            credential.invalidGrantNotifiedAt = null;
             vaultRenewalFailing = false;
 
             if (response.refreshToken() != null && !response.refreshToken().equals(refreshToken)) {
@@ -148,26 +192,59 @@ public class CredentialVaultService {
 
             Log.infof("Google access token renewed (encrypted), expires in %ds", response.expiresIn());
         } catch (Exception e) {
+            String code = Problems.code(e);
             vaultRenewalFailing = true;
             Log.errorf(e, "Failed to renew Google access token: %s", Problems.explain(e));
+            handleVaultRenewalError(credential, code);
+        }
+    }
+
+    private void handleVaultRenewalError(GoogleCredential credential, String errorCode) {
+        if (!INVALID_GRANT.equals(errorCode)) {
+            return;
+        }
+        credential.reauthorizationRequired = true;
+        credential.encryptedAccessToken = null;
+        credential.expiresAt = null;
+        Instant now = clock.instant();
+        if (isNoticeDue(credential.invalidGrantNotifiedAt, now) && sendInvalidGrantNotice()) {
+            credential.invalidGrantNotifiedAt = now;
         }
     }
 
     public boolean renewalFailing() {
-        return vaultRenewalFailing;
+        return useVault() ? vaultRenewalFailing : memoryRenewalFailing;
+    }
+
+    public boolean reauthorizationRequired() {
+        if (useVault()) {
+            return database.inTransaction(() -> {
+                GoogleCredential credential = GoogleCredential.findByProvider("google");
+                return credential != null && credential.reauthorizationRequired;
+            });
+        }
+        return memoryReauthorizationRequired;
     }
 
     @Transactional
     void renewVaultAccessTokenIfNeeded() {
         GoogleCredential credential = GoogleCredential.findByProvider("google");
-        if (credential == null) return;
+        if (credential == null) {
+            return;
+        }
 
-        if (credential.expiresAt != null && credential.expiresAt.isAfter(Instant.now().plusSeconds(60))) {
+        if (credential.reauthorizationRequired) {
+            Log.debug("Google credential requires re-authorization, skipping startup renewal");
+            return;
+        }
+
+        if (credential.expiresAt != null
+                && credential.expiresAt.isAfter(clock.instant().plusSeconds(60))) {
             Log.debug("Google access token still valid, skipping startup renewal");
             return;
         }
 
-        Log.info("Google access token expired at startup, renewing now");
+        Log.info("Google access token expired or missing at startup, renewing now");
         renewVaultAccessToken();
     }
 
@@ -180,28 +257,60 @@ public class CredentialVaultService {
 
         try {
             TokenResponse response = deviceFlowClient.refreshAccessToken(
-                authConfig.requireClientId(),
-                authConfig.requireClientSecret(),
-                current.refreshToken(),
-                "refresh_token");
+                    authConfig.requireClientId(),
+                    authConfig.requireClientSecret(),
+                    current.refreshToken(),
+                    "refresh_token");
 
             if (response.error() != null) {
+                String code = Problems.safeCode(response.error());
+                memoryRenewalFailing = true;
                 Log.errorf("Failed to renew in-memory Google access token: OAuth error %s. %s",
-                    Problems.safeCode(response.error()), Problems.action(Problems.safeCode(response.error())));
+                        code, Problems.action(code));
+                handleMemoryRenewalError(current, code);
                 return;
             }
 
             String newRefresh = response.refreshToken() != null ? response.refreshToken() : current.refreshToken();
             memoryStore = new MemoryCredential(
-                newRefresh,
-                response.accessToken(),
-                Instant.now().plusSeconds(response.expiresIn()),
-                current.grantedScopes());
+                    newRefresh,
+                    response.accessToken(),
+                    clock.instant().plusSeconds(response.expiresIn()),
+                    current.grantedScopes());
+            memoryRenewalFailing = false;
+            memoryReauthorizationRequired = false;
+            memoryInvalidGrantNotifiedAt = null;
 
             Log.infof("In-memory Google access token renewed, expires in %ds", response.expiresIn());
         } catch (Exception e) {
+            String code = Problems.code(e);
+            memoryRenewalFailing = true;
             Log.errorf(e, "Failed to renew in-memory Google access token: %s", Problems.explain(e));
+            handleMemoryRenewalError(current, code);
         }
+    }
+
+    private void handleMemoryRenewalError(MemoryCredential current, String errorCode) {
+        if (!INVALID_GRANT.equals(errorCode)) {
+            return;
+        }
+        memoryReauthorizationRequired = true;
+        memoryStore = new MemoryCredential(current.refreshToken(), null, null, current.grantedScopes());
+        Instant now = clock.instant();
+        if (isNoticeDue(memoryInvalidGrantNotifiedAt, now) && sendInvalidGrantNotice()) {
+            memoryInvalidGrantNotifiedAt = now;
+        }
+    }
+
+    private boolean isNoticeDue(Instant lastNotifiedAt, Instant now) {
+        return lastNotifiedAt == null || !now.isBefore(lastNotifiedAt.plus(NOTICE_COOLDOWN));
+    }
+
+    private boolean sendInvalidGrantNotice() {
+        if (invalidGrantNotifier == null || invalidGrantNotifier.isUnsatisfied()) {
+            return false;
+        }
+        return invalidGrantNotifier.get().notifyOwner();
     }
 
     @Transactional
@@ -214,31 +323,39 @@ public class CredentialVaultService {
 
     private String getVaultAccessToken() {
         GoogleCredential credential = GoogleCredential.findByProvider("google");
-        if (credential == null) return null;
+        if (credential == null || credential.reauthorizationRequired) {
+            return null;
+        }
 
-        if (credential.expiresAt != null && credential.expiresAt.isAfter(Instant.now().plusSeconds(60))
-            && credential.encryptedAccessToken != null) {
+        if (credential.expiresAt != null
+                && credential.expiresAt.isAfter(clock.instant().plusSeconds(60))
+                && credential.encryptedAccessToken != null) {
             return decryptStored(credential.encryptedAccessToken);
         }
 
         renewVaultAccessToken();
 
         credential = GoogleCredential.findByProvider("google");
-        return credential != null && credential.encryptedAccessToken != null
-            ? decryptStored(credential.encryptedAccessToken) : null;
+        return credential != null && !credential.reauthorizationRequired && credential.encryptedAccessToken != null
+                ? decryptStored(credential.encryptedAccessToken)
+                : null;
     }
 
     private String getMemoryAccessToken() {
         MemoryCredential current = memoryStore;
-        if (current == null) return null;
+        if (current == null || memoryReauthorizationRequired) {
+            return null;
+        }
 
-        if (current.expiresAt() != null && current.expiresAt().isAfter(Instant.now().plusSeconds(60))) {
+        if (current.expiresAt() != null
+                && current.expiresAt().isAfter(clock.instant().plusSeconds(60))
+                && current.accessToken() != null) {
             return current.accessToken();
         }
 
         renewMemoryAccessToken();
         MemoryCredential refreshed = memoryStore;
-        return refreshed != null ? refreshed.accessToken() : null;
+        return !memoryReauthorizationRequired && refreshed != null ? refreshed.accessToken() : null;
     }
 
     public boolean hasCredential() {
@@ -301,8 +418,8 @@ public class CredentialVaultService {
     private void reportUndecryptableCredential() {
         if (undecryptableReported.compareAndSet(false, true)) {
             Log.error("Stored Google credential (provider=google) cannot be decrypted: the vault passphrase "
-                + "does not match the one it was encrypted with. Google is treated as not authorized; "
-                + "re-authorize Google to replace the stored credential.");
+                    + "does not match the one it was encrypted with. Google is treated as not authorized; "
+                    + "re-authorize Google to replace the stored credential.");
         } else {
             Log.debug("Stored Google credential still cannot be decrypted; Google is treated as not authorized");
         }
@@ -311,25 +428,29 @@ public class CredentialVaultService {
     private AesEncryptor getEncryptor() {
         if (encryptor == null) {
             String passphrase = vaultConfig.encryptionPassphrase()
-                .orElseThrow(() -> new IllegalStateException(
-                    "qlawkus.google.vault.encryption-passphrase is required when vault is enabled"));
+                    .orElseThrow(() -> new IllegalStateException(
+                            "qlawkus.google.vault.encryption-passphrase is required when vault is enabled"));
             encryptor = new AesEncryptor(passphrase);
         }
         return encryptor;
     }
 
     private synchronized void scheduleRenewal() {
-        if (renewalScheduled) return;
+        if (renewalScheduled) {
+            return;
+        }
         String interval = vaultConfig.renewalIntervalSeconds() + "s";
         scheduler.newJob("google-token-renewal")
-            .setInterval(interval)
-            .setTask(ctx -> renewAccessToken())
-            .schedule();
+                .setInterval(interval)
+                .setDelayed(interval)
+                .setTask(ctx -> renewAccessToken())
+                .schedule();
         renewalScheduled = true;
         Log.infof("Scheduled Google token renewal every %s (mode: %s)",
-            interval, useVault() ? "vault" : "memory");
+                interval, useVault() ? "vault" : "memory");
     }
 
     private record MemoryCredential(String refreshToken, String accessToken, Instant expiresAt,
-                                    String grantedScopes) {}
+                                    String grantedScopes) {
+    }
 }

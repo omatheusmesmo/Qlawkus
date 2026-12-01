@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar.deployment;
 
+import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarPermissionDefaults;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.GoogleCalendarConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.GoogleCalendarRestClient;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.GoogleCalendarScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.TimezoneNormalizer;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventAttendee;
@@ -28,6 +30,11 @@ class GoogleCalendarProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep(onlyIf = IsCalendarEnabled.class)
+    GoogleScopeBuildItem registerCalendarScopes() {
+        return new GoogleScopeBuildItem("calendar", GoogleCalendarScopes.ALL);
     }
 
     @BuildStep(onlyIf = IsCalendarEnabled.class)

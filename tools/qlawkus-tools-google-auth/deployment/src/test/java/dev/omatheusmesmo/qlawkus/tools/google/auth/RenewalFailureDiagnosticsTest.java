@@ -58,7 +58,7 @@ class RenewalFailureDiagnosticsTest {
         assertTrue(vault.renewalFailing());
         DiagnosticLine line = diagnostics.lines().get(0);
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
-        assertEquals("datasource=on vault=db authorized=yes renew=failed", line.summary());
+        assertEquals("datasource=on vault=db authorized=no renew=invalid_grant", line.summary());
         assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
     }
 

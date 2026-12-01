@@ -2,12 +2,15 @@ package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -20,8 +23,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>Every URL carries a PKCE S256 challenge (the matching verifier stays in {@link GoogleOAuthStateStore})
  * and asks for offline access explicitly. {@code prompt=consent} is added only when Google would
- * otherwise skip the refresh token: none is stored, the stored grant was made for other scopes (or does
- * not record them), or the previous attempt came back without one.
+ * otherwise skip the refresh token: none is stored, re-authorization is required, the stored grant
+ * was made for other scopes (or does not record them), or the previous attempt came back without one.
  */
 @ApplicationScoped
 public class GoogleAuthorizationUrls {
@@ -38,6 +41,9 @@ public class GoogleAuthorizationUrls {
 
     @Inject
     CredentialVaultService vault;
+
+    @Inject
+    Instance<GoogleScopes> googleScopesInstance;
 
     /**
      * Whether an OAuth client is configured at all. Callers surface this as a diagnostic rather than
@@ -56,37 +62,94 @@ public class GoogleAuthorizationUrls {
     }
 
     /**
+     * The space-separated OAuth2 scopes requested by default for the Google modules present in this
+     * build, with any non-present module scopes dropped from configuration overrides.
+     */
+    public String requestedScopes() {
+        return scopes().resolveRequestedScopes(config.scopes());
+    }
+
+    /**
      * Issues a fresh state token and returns the consent URL to send the user to. The delivery
      * identifiers are carried through the state so the callback can notify the originating chat;
      * pass {@code null} for all three when the flow starts from a browser, where there is no chat to
      * answer and the confirmation is the callback page itself.
      */
     public String issue(String memoryId, String providerId, String chatId) {
-        GoogleOAuthStateStore.IssuedState state = stateStore.issue(memoryId, providerId, chatId);
-        boolean consent = needsConsent();
+        String requested = requestedScopes();
+        GoogleOAuthStateStore.IssuedState state = stateStore.issue(memoryId, providerId, chatId, requested);
+        boolean consent = needsConsent(requested);
         Log.infof("GoogleAuthorizationUrls: authorization URL generated, redirect_uri=%s memoryId=%s consent=%s",
                 config.redirectUri(), memoryId, consent);
+        return buildUrl(requested, state, consent, false);
+    }
+
+    /**
+     * Issues an incremental authorization URL asking for {@code neededScopes} with
+     * {@code include_granted_scopes=true} and PKCE, keeping previously granted scopes intact.
+     */
+    public String issueIncremental(String memoryId, String providerId, String chatId,
+            Collection<String> neededScopes) {
+        List<String> filteredNeeded = scopes().filterToPresentModules(neededScopes);
+        String incrementalScopes = filteredNeeded.isEmpty()
+                ? requestedScopes()
+                : String.join(" ", filteredNeeded);
+        String baseExisting = vault.grantedScopes()
+                .map(s -> scopes().filterToPresentModules(s))
+                .orElse("");
+        List<String> mergedList = GoogleScopes.mergeScopes(
+                baseExisting.isBlank() ? String.join(" ", GoogleScopes.BASE_SCOPES) : baseExisting,
+                Arrays.asList(incrementalScopes.split("\\s+")));
+        String mergedScopes = String.join(" ", mergedList);
+
+        GoogleOAuthStateStore.IssuedState state = stateStore.issue(memoryId, providerId, chatId, mergedScopes);
+        boolean consent = needsIncrementalConsent(incrementalScopes);
+        Log.infof("GoogleAuthorizationUrls: incremental authorization URL generated, redirect_uri=%s memoryId=%s consent=%s",
+                config.redirectUri(), memoryId, consent);
+        return buildUrl(incrementalScopes, state, consent, true);
+    }
+
+    private String buildUrl(String scope, GoogleOAuthStateStore.IssuedState state, boolean consent,
+            boolean includeGrantedScopes) {
         return AUTH_ENDPOINT
                 + "?client_id=" + encode(config.requireClientId())
                 + "&redirect_uri=" + encode(config.redirectUri())
                 + "&response_type=code"
-                + "&scope=" + encode(config.scopes())
+                + "&scope=" + encode(scope)
                 + "&access_type=offline"
+                + (includeGrantedScopes ? "&include_granted_scopes=true" : "")
                 + "&code_challenge=" + encode(state.codeChallenge())
                 + "&code_challenge_method=S256"
                 + (consent ? "&prompt=consent" : "")
                 + "&state=" + encode(state.token());
     }
 
-    private boolean needsConsent() {
+    private boolean needsConsent(String requested) {
         if (consentRequired.getAndSet(false)) {
             return true;
         }
-        if (!vault.hasUsableRefreshToken()) {
+        if (!vault.hasUsableRefreshToken() || vault.reauthorizationRequired()) {
             return true;
         }
         Optional<String> granted = vault.grantedScopes();
-        return granted.isEmpty() || !scopeSet(granted.get()).equals(scopeSet(config.scopes()));
+        return granted.isEmpty() || !scopeSet(granted.get()).equals(scopeSet(requested));
+    }
+
+    private boolean needsIncrementalConsent(String incrementalScopes) {
+        if (consentRequired.getAndSet(false)) {
+            return true;
+        }
+        if (!vault.hasUsableRefreshToken() || vault.reauthorizationRequired()) {
+            return true;
+        }
+        Optional<String> granted = vault.grantedScopes();
+        return granted.isEmpty() || !scopeSet(granted.get()).containsAll(scopeSet(incrementalScopes));
+    }
+
+    private GoogleScopes scopes() {
+        return googleScopesInstance != null && !googleScopesInstance.isUnsatisfied()
+                ? googleScopesInstance.get()
+                : GoogleScopes.baseOnly();
     }
 
     private static Set<String> scopeSet(String scopes) {

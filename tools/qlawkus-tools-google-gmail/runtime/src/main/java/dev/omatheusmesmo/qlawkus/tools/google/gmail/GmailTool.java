@@ -48,6 +48,10 @@ public class GmailTool implements ApprovalSummary {
     @Inject
     GoogleApiExecutor apiExecutor;
 
+    private static final List<String> READ_SCOPES = List.of(GoogleGmailScopes.READONLY);
+    private static final List<String> SEND_SCOPES = List.of(GoogleGmailScopes.SEND);
+    private static final List<String> MODIFY_SCOPES = List.of(GoogleGmailScopes.MODIFY);
+
     private final ConcurrentHashMap<String, Long> recentSends = new ConcurrentHashMap<>();
 
     private static final long SEND_DEDUP_WINDOW_MS = 30_000;
@@ -60,7 +64,7 @@ public class GmailTool implements ApprovalSummary {
         int limit = maxResults != null && maxResults > 0 ? maxResults : config.maxResults();
 
         try {
-            GmailMessageList result = apiExecutor.executeWithAuthRetry(() ->
+            GmailMessageList result = apiExecutor.executeWithAuthRetry(READ_SCOPES, () ->
                 gmailClient.listMessages(config.userId(), limit, query));
 
             if (result.messages().isEmpty()) {
@@ -70,7 +74,7 @@ public class GmailTool implements ApprovalSummary {
             return result.messages().stream()
                 .map(ref -> {
                     try {
-                        GmailMessage msg = apiExecutor.executeWithAuthRetry(() ->
+                        GmailMessage msg = apiExecutor.executeWithAuthRetry(READ_SCOPES, () ->
                             gmailClient.getMessage(config.userId(), ref.id(), "metadata"));
                         return formatMessageSummary(msg);
                     } catch (Exception e) {
@@ -89,7 +93,7 @@ public class GmailTool implements ApprovalSummary {
         @P("The Gmail message ID") String messageId) {
 
         try {
-            GmailMessage msg = apiExecutor.executeWithAuthRetry(() ->
+            GmailMessage msg = apiExecutor.executeWithAuthRetry(READ_SCOPES, () ->
                 gmailClient.getMessage(config.userId(), messageId, "full"));
             return formatMessageFull(msg);
         } catch (Exception e) {
@@ -112,7 +116,7 @@ public class GmailTool implements ApprovalSummary {
         String encoded = encodeMessage(to, subject, body, null);
 
         try {
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(SEND_SCOPES, () -> {
                 gmailClient.sendMessage(config.userId(), new GmailSendRequest(encoded));
                 return null;
             });
@@ -135,7 +139,7 @@ public class GmailTool implements ApprovalSummary {
         @P(value = "If true, reply to all recipients (From + To + Cc). If false, reply only to sender.", required = false) Boolean replyAll) {
 
         try {
-            GmailMessage original = apiExecutor.executeWithAuthRetry(() ->
+            GmailMessage original = apiExecutor.executeWithAuthRetry(READ_SCOPES, () ->
                 gmailClient.getMessage(config.userId(), messageId, "metadata"));
 
             String from = original.from();
@@ -160,7 +164,7 @@ public class GmailTool implements ApprovalSummary {
 
             String encoded = encodeMessage(recipients, subject, body, messageIdHeader);
 
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(SEND_SCOPES, () -> {
                 gmailClient.sendMessage(config.userId(), new GmailSendRequest(encoded, threadId));
                 return null;
             });
@@ -185,7 +189,7 @@ public class GmailTool implements ApprovalSummary {
             String threadId = null;
             String messageIdHeader = null;
             if (replyToMessageId != null && !replyToMessageId.isBlank()) {
-                GmailMessage original = apiExecutor.executeWithAuthRetry(() ->
+                GmailMessage original = apiExecutor.executeWithAuthRetry(READ_SCOPES, () ->
                     gmailClient.getMessage(config.userId(), replyToMessageId, "metadata"));
                 threadId = original.threadId();
                 messageIdHeader = original.messageIdHeader();
@@ -193,7 +197,7 @@ public class GmailTool implements ApprovalSummary {
 
             String encoded = encodeMessage(to, subject, body, messageIdHeader);
             GmailDraftRequest request = new GmailDraftRequest(new GmailSendRequest(encoded, threadId));
-            GmailDraft draft = apiExecutor.executeWithAuthRetry(() ->
+            GmailDraft draft = apiExecutor.executeWithAuthRetry(MODIFY_SCOPES, () ->
                 gmailClient.createDraft(config.userId(), request));
             return "Draft " + draft.id() + " created and NOT sent. The owner can review and send it from Gmail.";
         } catch (Exception e) {
@@ -207,7 +211,7 @@ public class GmailTool implements ApprovalSummary {
         @P("The Gmail message ID to trash") String messageId) {
 
         try {
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(MODIFY_SCOPES, () -> {
                 gmailClient.trashMessage(config.userId(), messageId);
                 return null;
             });
@@ -223,7 +227,7 @@ public class GmailTool implements ApprovalSummary {
         @P("The Gmail message ID to restore") String messageId) {
 
         try {
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(MODIFY_SCOPES, () -> {
                 gmailClient.untrashMessage(config.userId(), messageId);
                 return null;
             });
@@ -248,7 +252,7 @@ public class GmailTool implements ApprovalSummary {
         GmailModifyRequest request = new GmailModifyRequest(addLabelIds, removeLabelIds);
 
         try {
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(MODIFY_SCOPES, () -> {
                 gmailClient.modifyMessage(config.userId(), messageId, request);
                 return null;
             });

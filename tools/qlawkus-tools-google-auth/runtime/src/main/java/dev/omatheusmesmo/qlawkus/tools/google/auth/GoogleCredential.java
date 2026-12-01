@@ -33,6 +33,11 @@ public class GoogleCredential extends PanacheEntityBase {
     @Column(columnDefinition = "TEXT")
     public String grantedScopes;
 
+    @Column(nullable = false)
+    public boolean reauthorizationRequired;
+
+    public Instant invalidGrantNotifiedAt;
+
     public Instant expiresAt;
 
     public Instant createdAt;

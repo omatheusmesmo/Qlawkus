@@ -109,7 +109,7 @@ class GoogleAuthorizationServiceTest {
 
         Awaitility.await().untilAsserted(() -> {
             assertEquals("rt", vault.getDecryptedRefreshToken());
-            assertEquals(config.scopes(), vault.grantedScopes().orElseThrow());
+            assertEquals(urls.requestedScopes(), vault.grantedScopes().orElseThrow());
         });
     }
 

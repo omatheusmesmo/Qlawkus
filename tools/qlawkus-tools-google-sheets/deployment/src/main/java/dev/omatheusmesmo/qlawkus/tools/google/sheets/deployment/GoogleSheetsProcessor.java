@@ -1,7 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.sheets.deployment;
 
+import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.GoogleSheetsConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.GoogleSheetsRestClient;
+import dev.omatheusmesmo.qlawkus.tools.google.sheets.GoogleSheetsScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.SheetsTool;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
@@ -21,6 +23,11 @@ class GoogleSheetsProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep(onlyIf = IsSheetsEnabled.class)
+    GoogleScopeBuildItem registerSheetsScopes() {
+        return new GoogleScopeBuildItem("sheets", GoogleSheetsScopes.ALL);
     }
 
     @BuildStep(onlyIf = IsSheetsEnabled.class)

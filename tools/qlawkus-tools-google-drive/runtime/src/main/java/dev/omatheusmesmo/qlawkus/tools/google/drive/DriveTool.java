@@ -58,7 +58,7 @@ public class DriveTool implements ApprovalSummary {
         String fieldsParam = "files(" + config.fields() + ")";
 
         try {
-            DriveFileList result = apiExecutor.executeWithAuthRetry(() ->
+            DriveFileList result = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     driveClient.listFiles(limit, query, fieldsParam));
 
             if (result.files() == null || result.files().isEmpty()) {
@@ -87,7 +87,7 @@ public class DriveTool implements ApprovalSummary {
             String base64Content = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(content.getBytes());
 
-            DriveFile uploaded = apiExecutor.executeWithAuthRetry(() ->
+            DriveFile uploaded = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     uploadClient.uploadSimple("media", fileName, type, base64Content));
 
             return "File uploaded: " + uploaded.name() + " (ID: " + uploaded.id() + ")\nLink: " + uploaded.webViewLink();
@@ -102,9 +102,9 @@ public class DriveTool implements ApprovalSummary {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile metadata = apiExecutor.executeWithAuthRetry(() ->
+            DriveFile metadata = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     driveClient.getFile(fileId, config.fields()));
-            String content = apiExecutor.executeWithAuthRetry(() ->
+            String content = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     downloadClient.downloadFile(fileId, "media"));
 
             if (content == null || content.isBlank()) {
@@ -127,7 +127,7 @@ public class DriveTool implements ApprovalSummary {
         String permissionRole = role != null && !role.isBlank() ? role : "reader";
 
         try {
-            DrivePermission permission = apiExecutor.executeWithAuthRetry(() ->
+            DrivePermission permission = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     driveClient.createPermission(fileId, new DrivePermissionRequest("user", permissionRole, email), "id,emailAddress,role"));
             return "File shared with " + permission.emailAddress() + " as " + permission.role();
         } catch (Exception e) {
@@ -141,7 +141,7 @@ public class DriveTool implements ApprovalSummary {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile file = apiExecutor.executeWithAuthRetry(() ->
+            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     driveClient.updateFile(fileId, new DriveTrashRequest(true), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") moved to trash.";
         } catch (Exception e) {
@@ -155,7 +155,7 @@ public class DriveTool implements ApprovalSummary {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile file = apiExecutor.executeWithAuthRetry(() ->
+            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
                     driveClient.updateFile(fileId, new DriveTrashRequest(false), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") restored from trash.";
         } catch (Exception e) {

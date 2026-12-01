@@ -61,7 +61,7 @@ class GoogleAuthorizationUrlsTest {
         ConsentQuery query = issue();
 
         assertEquals(config.redirectUri(), query.get("redirect_uri"));
-        assertEquals(config.scopes(), query.get("scope"));
+        assertEquals(urls.requestedScopes(), query.get("scope"));
         assertEquals("code", query.get("response_type"));
     }
 
@@ -74,7 +74,7 @@ class GoogleAuthorizationUrlsTest {
 
     @Test
     void withAStoredRefreshTokenForTheSameScopesConsentIsNotForced() {
-        List<String> reordered = Arrays.asList(config.scopes().split(" "));
+        List<String> reordered = Arrays.asList(urls.requestedScopes().split(" "));
         Collections.reverse(reordered);
         stored(Optional.of(String.join(" ", reordered)));
 
@@ -97,10 +97,31 @@ class GoogleAuthorizationUrlsTest {
 
     @Test
     void afterAnAttemptThatCameBackWithoutARefreshTokenTheNextUrlForcesConsentOnce() {
-        stored(Optional.of(config.scopes()));
+        stored(Optional.of(urls.requestedScopes()));
         urls.requireConsentNextTime();
 
         assertEquals("consent", issue().get("prompt"));
         assertFalse(issue().has("prompt"));
+    }
+
+    @Test
+    void whenReauthorizationIsRequiredConsentIsForced() {
+        stored(Optional.of(urls.requestedScopes()));
+        when(vault.reauthorizationRequired()).thenReturn(true);
+
+        assertEquals("consent", issue().get("prompt"));
+    }
+
+    @Test
+    void incrementalUrlIncludesGrantedScopesPkceAndConsentWhenExpanding() {
+        stored(Optional.of("openid email"));
+
+        ConsentQuery query = new ConsentQuery(
+                urls.issueIncremental(null, null, null, List.of("openid", "profile")));
+
+        assertEquals("true", query.get("include_granted_scopes"));
+        assertEquals("S256", query.get("code_challenge_method"));
+        assertEquals("offline", query.get("access_type"));
+        assertEquals("consent", query.get("prompt"));
     }
 }
