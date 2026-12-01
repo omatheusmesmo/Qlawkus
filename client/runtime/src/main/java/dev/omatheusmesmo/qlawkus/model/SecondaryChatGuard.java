@@ -66,8 +66,10 @@ public class SecondaryChatGuard {
                 .requestVolumeThreshold(RETRIES + 1)
                 .failureRatio(1.0)
                 .delay(config.circuitBreakerResetTimeout().toMillis(), ChronoUnit.MILLIS)
+                .skipOn(ModelScope.BudgetExhausted.class)
                 .done()
                 .withFallback()
+                .skipOn(ModelScope.BudgetExhausted.class)
                 .handler(cause -> onFallback())
                 .done()
                 .build();

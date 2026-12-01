@@ -69,11 +69,10 @@ public class FallbackChatModel implements ChatModel {
             return pinnedCall(request, pinned.get());
         }
         if (!config.fallbackEnabled()) {
-            return guard.callPrimaryOnly(() -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)));
+            return guard.callPrimaryOnly(() -> callPrimary(request));
         }
         String next = config.secondaryEnabled() ? AgentMeters.TIER_SECONDARY : AgentMeters.TIER_FALLBACK;
-        return guard.call(() -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)), next,
-                () -> afterPrimary(request));
+        return guard.call(() -> callPrimary(request), next, () -> afterPrimary(request));
     }
 
     /**
@@ -82,14 +81,13 @@ public class FallbackChatModel implements ChatModel {
      */
     private ChatResponse pinnedCall(ChatRequest request, String tier) {
         return switch (tier) {
-            case ServedTier.PRIMARY -> guard.callPrimaryOnly(
-                    () -> ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request)));
+            case ServedTier.PRIMARY -> guard.callPrimaryOnly(() -> callPrimary(request));
             case ServedTier.SECONDARY -> {
                 if (!config.secondaryEnabled()) {
                     throw new IllegalStateException("The secondary model tier is not configured.");
                 }
                 yield secondaryGuard.call(
-                        () -> ServedTier.answered(ServedTier.SECONDARY, secondary.chat(FallbackRequests.forFallback(request))),
+                        () -> callSecondary(request),
                         () -> {
                             throw new IllegalStateException("The pinned secondary model tier failed.");
                         });
@@ -104,11 +102,22 @@ public class FallbackChatModel implements ChatModel {
             return ollama(request);
         }
         return secondaryGuard.call(
-                () -> ServedTier.answered(ServedTier.SECONDARY, secondary.chat(FallbackRequests.forFallback(request))),
+                () -> callSecondary(request),
                 () -> ollama(request));
     }
 
+    private ChatResponse callPrimary(ChatRequest request) {
+        ModelScope.admit();
+        return ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request));
+    }
+
+    private ChatResponse callSecondary(ChatRequest request) {
+        ModelScope.admit();
+        return ServedTier.answered(ServedTier.SECONDARY, secondary.chat(FallbackRequests.forFallback(request)));
+    }
+
     private ChatResponse ollama(ChatRequest request) {
+        ModelScope.admit();
         return ServedTier.answered(ServedTier.FALLBACK, fallback.chat(sanitizeForOllama(request)));
     }
 

@@ -46,7 +46,7 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
 public class PrimaryChatGuard {
 
     static final List<Class<? extends Throwable>> NON_RETRYABLE =
-            List.of(NonRetriableException.class, UnsupportedFeatureException.class);
+            List.of(NonRetriableException.class, UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class);
 
     /**
      * {@code abortOn} also covers an already-open circuit: retrying into a breaker that just rejected
@@ -186,6 +186,8 @@ public class PrimaryChatGuard {
     public ChatResponse callPrimaryOnly(Supplier<ChatResponse> primary) {
         try {
             return failures.observe(WorkloadGuards.CHAT, resolve(WorkloadContext.current()), primary);
+        } catch (ModelScope.BudgetExhausted exhausted) {
+            throw exhausted;
         } catch (RuntimeException failure) {
             Log.warnf("Primary chat model failed: %s No fallback is configured. %s",
                     ModelProblems.explain(failure), ModelProblems.NO_FALLBACK_ACTION);
