@@ -632,6 +632,7 @@ class CrewServiceTest {
 
         assertEquals("owner", started.principal());
         assertEquals("owner", store().find(started.id()).orElseThrow().principal());
+        await(() -> !notices.isEmpty() && service.status(started.id()).settled());
     }
 
     @Test

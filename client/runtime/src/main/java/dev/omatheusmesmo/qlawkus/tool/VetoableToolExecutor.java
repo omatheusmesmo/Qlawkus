@@ -5,6 +5,8 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import jakarta.enterprise.inject.Instance;
 import java.util.Optional;
 
@@ -44,6 +46,7 @@ final class VetoableToolExecutor implements ToolExecutor {
         for (ToolCallVeto veto : vetoes) {
             Optional<String> refusal = veto.refusal(memoryId);
             if (refusal.isPresent()) {
+                ToolCallOutcome.report(ToolOutcome.REFUSED);
                 return refusal;
             }
         }

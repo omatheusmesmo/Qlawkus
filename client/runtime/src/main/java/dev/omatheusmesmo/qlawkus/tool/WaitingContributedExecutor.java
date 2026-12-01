@@ -5,6 +5,8 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 
 /**
  * Stands in front of a contributed tool inside an unattended conversation. A contributed tool has no
@@ -28,13 +30,20 @@ final class WaitingContributedExecutor implements ToolExecutor {
 
     @Override
     public String execute(ToolExecutionRequest request, Object memoryId) {
-        return waits() ? REFUSAL : delegate.execute(request, memoryId);
+        if (waits()) {
+            ToolCallOutcome.report(ToolOutcome.REFUSED);
+            return REFUSAL;
+        }
+        return delegate.execute(request, memoryId);
     }
 
     @Override
     public ToolExecutionResult executeWithContext(ToolExecutionRequest request, InvocationContext context) {
-        return waits() ? ToolExecutionResult.builder().resultText(REFUSAL).build()
-                : delegate.executeWithContext(request, context);
+        if (waits()) {
+            ToolCallOutcome.report(ToolOutcome.REFUSED);
+            return ToolExecutionResult.builder().resultText(REFUSAL).build();
+        }
+        return delegate.executeWithContext(request, context);
     }
 
     private boolean waits() {

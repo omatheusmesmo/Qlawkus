@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tool.shell;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
 import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
@@ -486,6 +488,7 @@ public class ShellTool {
     }
 
     private CommandResult blockedResult(SecurityResult security, long start) {
+        ToolCallOutcome.report(ToolOutcome.REFUSED);
         return new CommandResult(
                 "",
                 secretRedactor.redact(security.toString()),

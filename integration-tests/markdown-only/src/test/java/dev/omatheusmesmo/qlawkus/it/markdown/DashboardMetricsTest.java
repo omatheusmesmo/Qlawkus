@@ -6,6 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -119,7 +120,7 @@ class DashboardMetricsTest {
         meters.heartbeat("observed", took, true);
         meters.fallback(AgentMeters.SURFACE_CHAT, AgentMeters.TIER_SECONDARY);
         meters.fallback(AgentMeters.SURFACE_CHAT, AgentMeters.TIER_FALLBACK);
-        meters.tool("dashboard-probe", took, true);
+        meters.tool("dashboard-probe", took, ToolOutcome.OK);
         meters.toolQuarantined("dashboard-probe");
         meters.turnGate("dashboard-probe", AgentMeters.GATE_PASS);
         meters.turnGateDuration("dashboard-probe", Duration.ofMillis(20));

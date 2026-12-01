@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.junit.QuarkusTest;
@@ -120,6 +122,16 @@ class WebSearchToolTest {
         assertTrue(tool.searchWeb("test").contains("unavailable"));
         assertTrue(System.nanoTime() - start < 3_000_000_000L);
         assertEquals(1, SearchServer.calls.get());
+    }
+
+    @Test
+    void aFailedSearchReportsItselfAsErrorToTheCallInProgress() {
+        SearchServer.status = 503;
+        try (ToolCallOutcome scope = ToolCallOutcome.open()) {
+            tool.searchWeb("test");
+
+            assertEquals(ToolOutcome.ERROR, scope.reported().orElseThrow());
+        }
     }
 
     public static class SearchServer implements QuarkusTestResourceLifecycleManager {

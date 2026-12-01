@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
@@ -160,6 +162,25 @@ class ApprovalServiceTest {
     private double requests(String outcome) {
         Counter counter = registry.find(AgentMeters.APPROVAL_REQUESTS).tag("outcome", outcome).counter();
         return counter == null ? 0.0 : counter.count();
+    }
+
+    @Test
+    void aHeldCallReportsItselfAsHeldToTheCallInProgress() {
+        try (ToolCallOutcome scope = ToolCallOutcome.open()) {
+            service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+            assertEquals(ToolOutcome.HELD, scope.reported().orElseThrow());
+        }
+    }
+
+    @Test
+    void aRefusedCallReportsItselfAsRefusedToTheCallInProgress() {
+        try (ToolCallOutcome scope = ToolCallOutcome.open()) {
+            String text = service.requestApproval("sendEmail", "not a json object", "telegram:42", ORIGIN);
+
+            assertTrue(text.startsWith("Not run"), text);
+            assertEquals(ToolOutcome.REFUSED, scope.reported().orElseThrow());
+        }
     }
 
     @Test

@@ -6,6 +6,8 @@ import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.test.junit.QuarkusTest;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -125,6 +127,15 @@ class ShellToolTest {
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertEquals(List.of(),
                 grandchildren.stream().filter(ProcessHandle::isAlive).map(ProcessHandle::pid).toList(),
                 "Grandchildren of the command must not survive the kill"));
+    }
+
+    @Test
+    void runCommand_outsideTheWorkspace_reportsItselfAsRefusedToTheCallInProgress() {
+        try (ToolCallOutcome scope = ToolCallOutcome.open()) {
+            shellTool.runCommand("echo hello", "/usr/bin", null);
+
+            assertEquals(ToolOutcome.REFUSED, scope.reported().orElseThrow());
+        }
     }
 
     @Test

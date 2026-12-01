@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
@@ -60,7 +61,7 @@ class QlawToolContributionTest {
         var executor = provider.provideTools(null).tools().values().iterator().next();
         assertSame(expected, executor.executeWithContext(request, context));
         verify(provider.streamedTools).enter("conversation");
-        verify(provider.meters).tool(eq("mcp_test"), any(), eq(true));
+        verify(provider.meters).tool(eq("mcp_test"), any(), eq(ToolOutcome.ERROR));
         verify(delegate).executeWithContext(request, context);
     }
 

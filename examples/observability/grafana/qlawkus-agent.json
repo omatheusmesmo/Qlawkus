@@ -460,7 +460,7 @@
     {
       "type": "timeseries",
       "title": "Tool calls by outcome",
-      "description": "Extension tool calls per second, per tool. A failure series names the tool that broke.",
+      "description": "Extension tool calls per second, per tool and outcome: ok, held (waiting for your approval), refused (stopped before it ran) or error (it threw or reported a failure). An error series names the tool that broke.",
       "id": 12,
       "datasource": {
         "type": "prometheus",

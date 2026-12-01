@@ -463,7 +463,7 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 
 |`qlawkus.tool.invocations` +
 `qlawkus.tool.duration`
-|Which tool is failing, rather than that some tool is. Covers the tool extensions; the built-in memory and skill tools are registered directly on the AI service and are not counted here.
+|Which tool is failing, rather than that some tool is. `outcome` is `ok`, `held` (waiting for your approval), `refused` (stopped before it ran) or `error` (it threw, or reported a failure), so a call that never ran is not counted as a success. Covers the tool extensions; the built-in memory and skill tools are registered directly on the AI service and are not counted here.
 |`tool`, `outcome`
 
 |`qlawkus.store.operations` +
@@ -616,7 +616,7 @@ The `Agent turn` line carries these fields:
 * `duration`, `tools` (count and names), `facts` and `tokens`, as described above.
 * `error` and `cause`, only when `outcome=error`: the class and the message of the root exception.
 
-The `Tool call` line carries `tool` in the MDC and in its text, with `outcome` and `duration`. A failed call is a warning with `error` and `cause` appended. A tool that reports a failure in its returned text instead of throwing gets no `cause`, because there is no exception to read; its text is content, and content is logged only at DEBUG.
+The `Tool call` line carries `tool` in the MDC and in its text, with `duration` and an `outcome` of `ok`, `held`, `refused` or `error`. `held` is a call the approval gate is waiting on from you. `refused` is a call stopped before it ran: a path outside the workspace, a command the filter blocks, a web search while search is disabled, a call made for a crew worker that was cancelled or timed out, or a call that needs your approval inside an unattended turn. `error` is a call that threw or returned a failure it reports. A failed call is a warning with `error` and `cause` appended. A tool that reports a failure in its returned text instead of throwing gets no `cause`, because there is no exception to read; its text is content, and content is logged only at DEBUG.
 
 The `Reply delivery failed` line carries `provider`, `chatId`, `kind`, `sentParts` of the total, the exception class and `elapsedMs`. When the platform answered, it also carries `httpStatus`, `providerCode` and `providerMessage`. The status is present for Telegram and Slack when their client raised an HTTP error, and for Discord; the Discord code and message are Discord's own (`10003` is an unknown channel, `50001` a missing access, `50013` missing permissions). Any 4xx other than 429 is permanent and is not retried; a 429 or a 5xx is retried first, so the line appears only after the retries are spent.
 
