@@ -25,6 +25,10 @@ class WebSearchToolTest {
     @dev.omatheusmesmo.qlawkus.tool.QlawTool
     WebSearchTool tool;
 
+    /**
+     * The breaker is shared by every test of this application and opens after three failures in a row, so each
+     * test starts after a successful search that keeps its window closed.
+     */
     @BeforeEach
     void reset() {
         SearchServer.status = 200;
@@ -35,6 +39,7 @@ class WebSearchToolTest {
                     {"title":"LangChain4j","url":"https://docs.langchain4j.dev/","content":"Second snippet"},
                     {"title":"Ignored","url":"https://example.com/","content":"Third snippet"}]}
                 """;
+        tool.searchWeb("warm up");
         SearchServer.calls.set(0);
         SearchServer.resultPageCalls.set(0);
     }

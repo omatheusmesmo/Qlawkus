@@ -29,6 +29,10 @@ Inbound messaging media uses `MediaDownloadClient`.
 Telegram Bot API calls (including `sendAudio`) go through `TelegramBotClient`.
 A base URL that is configuration per call (each TTS provider has its own) is passed with `@Url`; the interface's configured URL is then only the mandatory default.
 
+**The search backend pauses instead of retrying.** `WebSearchProvider` puts a `@CircuitBreaker` on the engine call, not on the tool, because the tool is never intercepted (see telemetry).
+Its `skipOn` excludes `WebSearchUnconfiguredException`, so a missing endpoint never pauses a backend that was not reached.
+The breaker is shared by the whole application, so a test class that fails the backend three times in a row must start each test with a successful search or use its own test profile.
+
 **HTTP clients retry on one exception type.** Every outbound client (the 6 Google modules, Skill Hub, the messaging clients and media downloader, code review) throws `http.TransientHttpException` for a 429, a 5xx, or a network-level failure, and retries only that:
 
 ```java

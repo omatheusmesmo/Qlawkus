@@ -53,22 +53,45 @@ engine availability. See https://docs.searxng.org/admin/installation-docker[the 
 
 == Limits and returned data
 
-The query is limited to 1000 characters. `qlawkus.web-search.max-results` defaults to 5 (clamped to 1–20),
-and `max-chars` defaults to 8000 (512–64000), including a closed data frame and truncation marker.
+The query is limited to 1000 characters. `qlawkus.web-search.max-results` defaults to 5 (clamped to 1 to 20),
+and `max-chars` defaults to 8000 (512 to 64000), including a closed data frame and truncation marker.
 Titles and snippets are bounded individually; non-http(s) result links and URLs containing
 credentials are omitted. Returned pages are never fetched. Backend redirects are refused by the
 Quarkiverse HTTP transport. The endpoint comes only from operator configuration, never model input.
 
 Every result is framed as untrusted external data. Frame markers inside snippets are defused;
-titles, URLs and snippets must never be treated as instructions. Backend error bodies are not
-returned to the model; when a search fails, the model gets a generic "unavailable" message and the
-cause is logged at WARN as `Web search failed`. The upstream engine buffers the JSON response before the tool applies its
-result/output caps, so use a trusted search instance and bound response sizes at its reverse proxy
+titles, URLs and snippets must never be treated as instructions. Backend error bodies are never returned
+to the model or logged. When a search fails, the model gets a notice that names the failure and says not to
+retry in the same turn, and the WARN line names the cause and the action (see <<When a search fails>>).
+The upstream engine buffers the JSON response before the tool applies its result/output caps, so use a trusted search instance and bound response sizes at its reverse proxy
 if an untrusted or publicly hosted backend is used.
 
 `qlawkus.web-search.timeout` defaults to 10 seconds for both connection and read. It is rounded up
-to whole seconds and clamped to 1–60 seconds because the current Quarkiverse transport rounds durations
+to whole seconds and clamped to 1 to 60 seconds because the current Quarkiverse transport rounds durations
 down to seconds; a subsecond value must never become an unlimited timeout. Search does not retry.
+
+== When a search fails
+
+A failed search is an error for the agent and for the operator. The tool call is counted as `error` in
+`qlawkus.tool.invocations` and on its `Tool call` line, and the agent receives a notice saying the search is
+unavailable and that it must not retry in the same turn. The cause is in the `Web search failed` WARN line, which
+carries the exception type, the HTTP status when the backend answered, and the action to take. The `Tool call`
+line itself has no `cause`, because the tool returns the failure as text. The WARN line never contains the query,
+the response body or any key.
+
+[cols="1,3", options="header"]
+|===
+| Cause | Action
+| Rate limited (HTTP 429) | Search less often, or relax the limiter in the `settings.yml` of that SearXNG instance.
+| Rejected (HTTP 401 or 403) | Check that `json` is listed in `search.formats` on that instance and that `qlawkus.web-search.base-url` names it. A 403 often means JSON output is disabled.
+| Unreachable (refused connection or unknown host) | Check that the instance named by `qlawkus.web-search.base-url` is running and reachable from the agent.
+| Not configured | Set `qlawkus.web-search.base-url` to a trusted SearXNG instance. This is never counted as a backend failure.
+| Any other failure | Check the SearXNG instance and its logs, its JSON output and `qlawkus.web-search.timeout`.
+|===
+
+After three failures in a row, the agent stops calling the backend for 30 seconds, and every search in that time fails
+immediately. The pause is logged once as `Web search paused`; the first search after it reaches the backend again.
+The pause is kept in memory and fixed at 30 seconds, so a restart clears it.
 
 == Replace the engine
 

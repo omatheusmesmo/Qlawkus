@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.web.search.WebSearchEngine;
 import dev.langchain4j.web.search.WebSearchOrganicResult;
 import dev.langchain4j.web.search.WebSearchRequest;
 import dev.langchain4j.web.search.WebSearchResults;
@@ -28,12 +27,12 @@ public class WebSearchTool {
     private static final String TAIL = "\n</web-search-data>";
     private static final String TRUNCATED = "\n[truncated]";
     private final WebSearchConfig config;
-    private final WebSearchEngine engine;
+    private final WebSearchProvider provider;
 
     @Inject
-    public WebSearchTool(WebSearchConfig config, WebSearchEngine engine) {
+    public WebSearchTool(WebSearchConfig config, WebSearchProvider provider) {
         this.config = config;
-        this.engine = engine;
+        this.provider = provider;
     }
 
     @Tool("Search the web for current information. Returns source URLs, titles and snippets for citation. "
@@ -50,7 +49,7 @@ public class WebSearchTool {
             int maxResults = Math.clamp(config.maxResults(), 1, 20);
             dev.langchain4j.web.search.WebSearchTool delegate =
                     new dev.langchain4j.web.search.WebSearchTool(request -> {
-                        WebSearchResults results = engine.search(WebSearchRequest.builder()
+                        WebSearchResults results = provider.search(WebSearchRequest.builder()
                                 .searchTerms(request.searchTerms()).maxResults(maxResults).build());
                         List<WebSearchOrganicResult> bounded = results.results().stream()
                                 .filter(result -> safeUrl(result.url()))
@@ -61,12 +60,22 @@ public class WebSearchTool {
                         return WebSearchResults.from(results.searchInformation(), bounded);
                     });
             return frame(delegate.searchWeb(query.strip()), Math.clamp(config.maxChars(), 512, 64000));
-        } catch (RuntimeException e) {
-            LOG.warn("Web search failed", e);
-            ToolCallOutcome.report(ToolOutcome.ERROR);
-            return "Web search is unavailable. Check the trusted SearXNG endpoint, JSON search format and timeout "
-                    + "(qlawkus.web-search.base-url).";
+        } catch (RuntimeException failure) {
+            return failed(failure);
         }
+    }
+
+    private String failed(RuntimeException failure) {
+        ToolCallOutcome.report(ToolOutcome.ERROR);
+        WebSearchProblems.Failure kind = WebSearchProblems.classify(failure);
+        if (kind != WebSearchProblems.Failure.PAUSED) {
+            LOG.warn(WebSearchProblems.explain(kind, failure));
+        } else if (provider.announcePause()) {
+            LOG.warn(WebSearchProblems.pauseLine());
+        } else {
+            LOG.debug("Web search skipped while paused after repeated failures.");
+        }
+        return WebSearchProblems.notice(kind);
     }
 
     private static boolean safeUrl(URI uri) {
