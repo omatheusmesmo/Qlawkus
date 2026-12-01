@@ -300,6 +300,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      * asked in the turn that starts it, kept redacted and bounded so the closing turn can quote it.
      */
     synchronized Crew start(String title, List<CrewTask> tasks, CrewOrigin origin, String request) {
+        return startWithInputs(title, tasks, "", origin, request);
+    }
+
+    synchronized Crew startFromTemplate(String title, List<CrewTask> tasks, String inputsFrame, CrewOrigin origin,
+            String request) {
+        return startWithInputs(title, tasks, inputsFrame, origin, request);
+    }
+
+    private Crew startWithInputs(String title, List<CrewTask> tasks, String inputsFrame, CrewOrigin origin,
+            String request) {
         if (!settings.enabled()) {
             throw new SpecialistProblem(409, "Crews are turned off.");
         }
@@ -310,8 +320,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     + " queued. Wait for one to finish or cancel one first.");
         }
         var now = clock.instant();
+        String suffix = inputsFrame == null || inputsFrame.isEmpty() ? "" : "\n\n" + inputsFrame;
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
-                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task),
+                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief() + suffix, grantOf(task),
                         modelOf(task), afterOf(task), task.requiresSuccess(), now)).toList(),
                 0, null, request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
@@ -1128,7 +1139,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return clean.substring(0, end) + TRUNCATED;
     }
 
-    private void validate(String title, List<CrewTask> tasks) {
+    void validate(String title, List<CrewTask> tasks) {
+        validatePlan(title, tasks, settings, permitted, redactor);
+    }
+
+    static void validatePlan(String title, List<CrewTask> tasks, SpecialistsConfig.CrewSettings settings,
+            List<SpecialistsConfig.Tier> permitted, UnaryOperator<String> redactor) {
         if (title == null || title.isBlank() || title.strip().length() > MAX_TITLE) {
             throw SpecialistProblem.invalid("The title must be 1 to " + MAX_TITLE + " characters.");
         }
@@ -1143,7 +1159,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (!names.add(task.name())) {
                 throw SpecialistProblem.invalid("Task names must be unique.");
             }
-            if (task.brief() == null || task.brief().isBlank() || task.brief().length() > MAX_BRIEF) {
+            if (task.brief() == null || task.brief().isBlank() || task.brief().strip().length() > MAX_BRIEF) {
                 throw SpecialistProblem.invalid("Each brief must be 1 to " + MAX_BRIEF + " characters.");
             }
             CrewAccess.parse(task.access());
@@ -1155,13 +1171,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                         + " tool names, each matching " + TOOL_NAME.pattern() + ".");
             }
         }
-        if (looksSecret(title) || tasks.stream().anyMatch(task -> looksSecret(task.brief()))) {
+        if (looksSecret(title, redactor) || tasks.stream().anyMatch(task -> looksSecret(task.brief(), redactor))) {
             throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
         }
-        validateDependencies(tasks, names);
+        validateDependencies(tasks, names, settings);
     }
 
-    private void validateDependencies(List<CrewTask> tasks, Set<String> names) {
+    private static void validateDependencies(List<CrewTask> tasks, Set<String> names,
+            SpecialistsConfig.CrewSettings settings) {
         Map<String, List<String>> graph = new HashMap<>();
         for (CrewTask task : tasks) {
             List<String> after = afterOf(task);
@@ -1209,22 +1226,22 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return depth;
     }
 
-    private static List<String> afterOf(CrewTask task) {
+    static List<String> afterOf(CrewTask task) {
         return task.after() == null ? List.of() : task.after().stream().distinct().toList();
     }
 
-    private SpecialistsConfig.Tier modelOf(CrewTask task) {
+    static SpecialistsConfig.Tier modelOf(CrewTask task) {
         return task.model() == null || task.model().isBlank() ? SpecialistsConfig.Tier.DEFAULT
                 : SpecialistsConfig.Tier.parse(task.model());
     }
 
-    private CrewGrant grantOf(CrewTask task) {
+    static CrewGrant grantOf(CrewTask task) {
         List<String> tools = task.tools() == null ? List.of()
                 : task.tools().stream().map(name -> name == null ? "" : name.strip()).distinct().toList();
         return new CrewGrant(CrewAccess.parse(task.access()), tools);
     }
 
-    private boolean looksSecret(String text) {
+    static boolean looksSecret(String text, UnaryOperator<String> redactor) {
         return !text.equals(redactor.apply(text)) || text.contains("PRIVATE KEY-----");
     }
 

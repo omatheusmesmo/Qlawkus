@@ -18,7 +18,8 @@ import java.util.function.Function;
 @ApplicationScoped
 public class CrewToolAvailability implements ToolAvailability {
 
-    private static final Set<String> TOOLS = Set.of("startCrew", "crewStatus", "cancelCrew");
+    private static final Set<String> TOOLS = Set.of("startCrew", "crewStatus", "cancelCrew", "listCrewTemplates",
+            "proposeCrewTemplate", "runCrewTemplate");
 
     private final SpecialistsConfig.CrewSettings settings;
     private final CrewService crews;

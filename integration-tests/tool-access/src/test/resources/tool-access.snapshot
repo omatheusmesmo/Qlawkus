@@ -36,6 +36,7 @@ installSkillsFromSource	CREATE	INFERRED
 killProcess	EXECUTE	FALLBACK
 listActiveProcesses	READ	INFERRED
 listBuckets	READ	INFERRED
+listCrewTemplates	READ	DECLARED
 listDriveFiles	READ	INFERRED
 listEmails	READ	INFERRED
 listEnvironment	READ	INFERRED
@@ -51,6 +52,7 @@ listSpecialists	READ	INFERRED
 makeDirectory	CREATE	DECLARED
 mcpAuthorizationStatus	READ	DECLARED
 modifyEmailLabels	UPDATE	DECLARED
+proposeCrewTemplate	READ	DECLARED
 proposePermissionChange	READ	DECLARED
 publishSkill	CREATE	DECLARED
 queryLogs	READ	INFERRED
@@ -62,6 +64,7 @@ registerArtifact	CREATE	DECLARED
 removeMcpConnection	DELETE	INFERRED
 replyToEmail	SEND	INFERRED
 runCommand	EXECUTE	INFERRED
+runCrewTemplate	EXECUTE	DECLARED
 runInstalledSkillScript	EXECUTE	INFERRED
 runLocalTests	EXECUTE	INFERRED
 runSkillScript	EXECUTE	INFERRED

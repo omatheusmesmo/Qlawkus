@@ -3,12 +3,17 @@
 {#head}<script src="/console/specialists.js" defer></script>{/head}
 <header class="content-head">
     <h1>Specialists</h1>
-    <p class="lede">Give the agent reusable roles for read-only analysis.</p>
+    <p class="lede">Give the agent reusable roles for read-only analysis and approved crew templates.</p>
 </header>
 <p id="specialist-status" class="result"></p>
 <section class="panel" aria-labelledby="specialist-catalog-heading">
     <h2 id="specialist-catalog-heading" class="panel-title">Catalog</h2>
     <div id="specialist-catalog" aria-busy="true"><p class="muted">Loading specialists…</p></div>
+</section>
+<p id="crew-template-status" class="result"></p>
+<section class="panel" aria-labelledby="crew-template-catalog-heading">
+    <h2 id="crew-template-catalog-heading" class="panel-title">Crew templates</h2>
+    <div id="crew-template-catalog" aria-busy="true"><p class="muted">Loading crew templates…</p></div>
 </section>
 <section class="panel" aria-labelledby="specialist-editor-heading">
     <h2 id="specialist-editor-heading" class="panel-title">New specialist</h2>
@@ -32,6 +37,39 @@
             <button type="submit" class="btn btn-primary" id="specialist-save" disabled>Save specialist</button>
             <button type="button" class="btn btn-secondary" id="specialist-new" hidden>New specialist</button>
             <button type="button" class="btn btn-danger" id="specialist-remove" hidden>Remove specialist</button>
+        </div>
+    </form>
+</section>
+<section class="panel" aria-labelledby="crew-template-editor-heading">
+    <h2 id="crew-template-editor-heading" class="panel-title">New crew template</h2>
+    <form id="crew-template-editor" class="form">
+        <div class="field">
+            <label class="field-label" for="crew-template-id">Identifier</label>
+            <input class="input" id="crew-template-id" required maxlength="32" pattern="[a-z][a-z0-9\-]&#123;0,31&#125;"
+                   placeholder="repo-audit" autocomplete="off">
+        </div>
+        <div class="field">
+            <label class="field-label" for="crew-template-title">Title</label>
+            <input class="input" id="crew-template-title" required maxlength="120"
+                   placeholder="Audit repository changes" autocomplete="off">
+        </div>
+        <div class="field">
+            <label class="field-label" for="crew-template-placeholders">Placeholders (optional)</label>
+            <input class="input" id="crew-template-placeholders" placeholder="repo, date" autocomplete="off">
+            <p class="field-hint">Comma-separated input names supplied as data when running the template.</p>
+        </div>
+        <div class="field">
+            <label class="field-label" for="crew-template-tasks">Tasks (JSON array)</label>
+            <textarea class="textarea textarea-mono" id="crew-template-tasks" rows="6" required spellcheck="false"
+                      placeholder='[&#123;"name":"gather","brief":"Summarize recent commits for the repository in Inputs.","access":"read","tools":["readFile"]&#125;]'></textarea>
+            <p class="field-hint">Each task sets name, brief, access (read, write, execute), optional tools, model, after, and requiresSuccess.</p>
+        </div>
+        <label class="field-check"><input id="crew-template-confirmed" type="checkbox" checked> Confirmed</label>
+        <div class="actions">
+            <button type="submit" class="btn btn-primary" id="crew-template-save">Save template</button>
+            <button type="button" class="btn btn-secondary" id="crew-template-confirm" hidden>Confirm draft</button>
+            <button type="button" class="btn btn-secondary" id="crew-template-new" hidden>New template</button>
+            <button type="button" class="btn btn-danger" id="crew-template-remove" hidden>Remove template</button>
         </div>
     </form>
 </section>

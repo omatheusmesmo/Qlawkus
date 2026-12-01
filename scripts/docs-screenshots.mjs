@@ -70,6 +70,42 @@ async function seed() {
         enabled: true,
     });
     console.log(`seed specialist: ${specialist.status}`);
+    const confirmedTemplate = await put("/api/admin/crew-templates", {
+        id: "release-audit",
+        title: "Audit release readiness",
+        placeholders: ["repo", "tag"],
+        confirmed: true,
+        tasks: [
+            {
+                name: "gather",
+                brief: "Collect merged changes and test status for the repository and tag in Inputs.",
+                access: "read",
+                tools: ["readFile", "globFiles"],
+            },
+            {
+                name: "verify",
+                brief: "Verify changelog completeness from the gathered report.",
+                access: "read",
+                after: ["gather"],
+                requiresSuccess: true,
+            },
+        ],
+    });
+    console.log(`seed confirmed crew template: ${confirmedTemplate.status}`);
+    const draftTemplate = await put("/api/admin/crew-templates", {
+        id: "docs-sync",
+        title: "Sync documentation mirror",
+        placeholders: ["section"],
+        confirmed: false,
+        tasks: [
+            {
+                name: "check",
+                brief: "Check site/content for documentation drift in the section named in Inputs.",
+                access: "read",
+            },
+        ],
+    });
+    console.log(`seed draft crew template: ${draftTemplate.status}`);
 }
 
 await mkdir(outDir, { recursive: true });
@@ -82,12 +118,19 @@ try {
         const context = await browser.newContext({
             viewport: VIEWPORT,
             colorScheme: theme,
-            httpCredentials: { username: user, password },
             reducedMotion: "reduce",
         });
         const page = await context.newPage();
+        await page.goto(base + "/console/login", { waitUntil: "load" });
+        await page.fill("input[name=username]", user);
+        await page.fill("input[name=password]", password);
+        await Promise.all([page.waitForURL("**/console**"), page.click("button[type=submit]")]);
         for (const [slug, path] of PAGES) {
-            await page.goto(base + path, { waitUntil: "load" });
+            const response = await page.goto(base + path, { waitUntil: "load" }).catch(() => null);
+            if (!response || response.status() >= 400) {
+                console.log(`skip ${slug}: ${response ? response.status() : "unavailable"}`);
+                continue;
+            }
             await page.waitForTimeout(1500);
             await page.screenshot({ path: join(outDir, `${slug}-${theme}.png`) });
             written++;
