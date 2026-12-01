@@ -15,62 +15,68 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Every failed Google authorization says the cause and the action, whichever path it came from, and never
+ * logs the provider's free-text description or a code it cannot vouch for.
+ */
 class GoogleOAuthLogTest {
 
     private static final String PROVIDER_TEXT = "s3cr3t-text";
 
     @Test
     void aDeclinedConsentLogsTheCodeAndItsActionButNeverTheProviderDescription() {
-        GoogleOAuthCallbackResource resource = new GoogleOAuthCallbackResource();
+        GoogleAuthorizationService service = new GoogleAuthorizationService();
 
-        List<String> lines = warnings(() -> resource.callback(null, null, "access_denied", PROVIDER_TEXT));
+        List<String> lines = warnings(() -> service.complete(null, null, "access_denied", PROVIDER_TEXT, "callback"));
 
-        assertEquals(List.of("GoogleOAuth callback: Google returned error=access_denied. "
-                + "The owner declined the consent screen; start authorization again."), lines);
+        assertEquals(List.of("GoogleAuthorization: via=callback code=missing state=unchecked outcome=GOOGLE_ERROR. "
+                + "error=access_denied. The owner declined the consent screen; start authorization again."), lines);
         assertNoPlantedText(lines, PROVIDER_TEXT);
     }
 
     @Test
     void anUnsafeErrorCodeIsLoggedAsUnknownNeverAsRawText() {
-        GoogleOAuthCallbackResource resource = new GoogleOAuthCallbackResource();
+        GoogleAuthorizationService service = new GoogleAuthorizationService();
 
-        List<String> lines = warnings(() -> resource.callback(null, null, "ya29 raw token", PROVIDER_TEXT));
+        List<String> lines = warnings(() -> service.complete(null, null, "ya29 raw token", PROVIDER_TEXT, "chat"));
 
-        assertEquals(List.of("GoogleOAuth callback: Google returned error=unknown."), lines);
+        assertEquals(List.of("GoogleAuthorization: via=chat code=missing state=unchecked outcome=GOOGLE_ERROR. "
+                + "error=unknown."), lines);
         assertNoPlantedText(lines, "ya29");
         assertNoPlantedText(lines, PROVIDER_TEXT);
     }
 
     @Test
     void aRejectedCodeExchangeLogsTheProviderCodeButNeverItsDescription() {
-        GoogleOAuthCallbackResource resource = new GoogleOAuthCallbackResource();
-        resource.config = mock(GoogleAuthConfig.class);
-        resource.stateStore = mock(GoogleOAuthStateStore.class);
-        when(resource.stateStore.consume("state-1")).thenReturn(new GoogleOAuthState());
-        resource.oauthClient = mock(GoogleDeviceFlowClient.class);
-        when(resource.oauthClient.exchangeAuthorizationCode(any(), any(), any(), any(), any()))
+        GoogleAuthorizationService service = new GoogleAuthorizationService();
+        service.config = mock(GoogleAuthConfig.class);
+        service.stateStore = mock(GoogleOAuthStateStore.class);
+        when(service.stateStore.consume("state-1")).thenReturn(new GoogleOAuthState());
+        service.oauthClient = mock(GoogleDeviceFlowClient.class);
+        when(service.oauthClient.exchangeAuthorizationCode(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new TokenResponse(null, null, null, 0, "invalid_grant", PROVIDER_TEXT));
 
-        List<String> lines = errors(() -> resource.callback("code-1", "state-1", null, null));
+        List<String> lines = errors(() -> service.complete("code-1", "state-1", null, null, "callback"));
 
         assertEquals(1, lines.size(), () -> "expected one error line, got " + lines);
-        assertTrue(lines.get(0).startsWith("GoogleOAuth callback: token exchange rejected error=invalid_grant."),
+        assertTrue(lines.get(0).startsWith("GoogleAuthorization: token exchange rejected error=invalid_grant."),
                 lines.get(0));
         assertTrue(lines.get(0).contains("The authorization code expired or was already used"), lines.get(0));
         assertFalse(lines.get(0).contains("refresh token"), lines.get(0));
         assertNoPlantedText(lines, PROVIDER_TEXT);
+        assertNoPlantedText(lines, "code-1");
     }
 
     @Test
-    void aMissingStateLogsTheActionToStartAgain() {
-        GoogleOAuthCallbackResource resource = new GoogleOAuthCallbackResource();
-        resource.stateStore = mock(GoogleOAuthStateStore.class);
-        when(resource.stateStore.consume("state-1")).thenReturn(null);
+    void aSpentStateLogsTheActionToStartAgain() {
+        GoogleAuthorizationService service = new GoogleAuthorizationService();
+        service.stateStore = mock(GoogleOAuthStateStore.class);
+        when(service.stateStore.consume("state-1")).thenReturn(null);
 
-        List<String> lines = warnings(() -> resource.callback("code-1", "state-1", null, null));
+        List<String> lines = warnings(() -> service.complete("code-1", "state-1", null, null, "console"));
 
-        assertEquals(List.of("GoogleOAuth callback: state token invalid or expired. Start the authorization again."),
-                lines);
+        assertEquals(List.of("GoogleAuthorization: via=console code=present state=invalid outcome=INVALID_STATE. "
+                + "Start the authorization again."), lines);
     }
 
     @Test
@@ -103,9 +109,10 @@ class GoogleOAuthLogTest {
         Handler handler = new Handler() {
             @Override
             public void publish(LogRecord record) {
-                if (record.getLevel().intValue() == level.intValue()
-                        && record.getMessage() != null && record.getMessage().startsWith("GoogleOAuth")) {
-                    messages.add(record.getMessage());
+                String message = record.getMessage();
+                if (record.getLevel().intValue() == level.intValue() && message != null
+                        && (message.startsWith("GoogleOAuth") || message.startsWith("GoogleAuthorization"))) {
+                    messages.add(message);
                 }
             }
 

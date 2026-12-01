@@ -74,7 +74,7 @@ class ImageWithoutDatabaseTest {
 
     @Test
     void googleSignInStateLivesInMemoryWithoutADatabase() {
-        String token = oauthStates.issue("memory-1", "discord", "chat-1");
+        String token = oauthStates.issue("memory-1", "discord", "chat-1").token();
 
         GoogleOAuthState state = oauthStates.consume(token);
 

@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
@@ -18,6 +19,8 @@ import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
@@ -65,6 +68,9 @@ public class ApiResource {
     AgentConfig agentConfig;
 
     @Inject
+    PreModelHandlers preModelHandlers;
+
+    @Inject
     Instance<AttachmentChat> attachmentChat;
 
     @Inject
@@ -81,6 +87,9 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.TEXT_PLAIN)
     public String chatSync(@Valid ChatRequest request) {
+        if (preModelHandlers.claims(request.message())) {
+            return preModelHandlers.handle(request.message());
+        }
         String conversation = conversationId();
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
@@ -96,6 +105,11 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
     public Multi<OutboundSseEvent> chat(@Valid ChatRequest request, @Context Sse sse) {
+        if (preModelHandlers.claims(request.message())) {
+            return Uni.createFrom().item(() -> preModelHandlers.handle(request.message()))
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply));
+        }
         ToolProgress mode = request.effectiveToolProgress();
         String conversation = conversationId();
         return agentStream.stream(conversation, request.message(), restOrigin(conversation))
@@ -119,6 +133,9 @@ public class ApiResource {
             throw attachmentError(Response.Status.BAD_REQUEST, "Set X-Qlawkus-Attachments to 1.");
         }
         requestedToolProgress(toolProgress);
+        if (preModelHandlers.claims(message)) {
+            return answeredBeforeTheModel(sse, preModelHandlers.handle(message));
+        }
         if (!attachmentChat.isResolvable()) {
             throw attachmentError(Response.Status.SERVICE_UNAVAILABLE, "Attachment analysis is unavailable in this distribution.");
         }
@@ -136,6 +153,11 @@ public class ApiResource {
         long duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         return Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
                 doneNode(new AgentEvent.Done(null, null, 0, duration))));
+    }
+
+    private Multi<OutboundSseEvent> answeredBeforeTheModel(Sse sse, String reply) {
+        return Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
+                doneNode(new AgentEvent.Done(null, null, 0, 0))));
     }
 
     @ServerExceptionMapper

@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationControl;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
@@ -51,6 +52,7 @@ class MessagingOrchestratorLogTest {
         WorkingMemoryStore workingMemoryStore = Mockito.mock(WorkingMemoryStore.class);
 
         orchestrator.agentService = agentService;
+        orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
         orchestrator.authService = authService;
         orchestrator.notificationService = notificationService;
         orchestrator.transcriptionService = transcriptionService;

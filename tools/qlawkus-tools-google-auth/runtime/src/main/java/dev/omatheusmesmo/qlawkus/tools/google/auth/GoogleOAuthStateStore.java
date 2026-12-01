@@ -5,6 +5,9 @@ import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
@@ -12,9 +15,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Holds the one-time state tokens of a Google sign-in. They live in the Google database when it is
- * configured, and in memory when it is not: a token lasts ten minutes and is read back by the same
- * instance that issued it, so losing them on a restart only asks the owner to start the sign-in again.
+ * Holds the one-time state tokens of a Google sign-in, each with the PKCE code verifier issued next to it.
+ * They live in the Google database when it is configured, and in memory when it is not: a token lasts ten
+ * minutes and is read back by the same instance that issued it, so losing them on a restart only asks the
+ * owner to start the sign-in again. Consuming a token returns its verifier and deletes both, so neither
+ * can be replayed. A token stored before PKCE existed has no verifier and still completes without one.
  */
 @ApplicationScoped
 public class GoogleOAuthStateStore {
@@ -31,11 +36,19 @@ public class GoogleOAuthStateStore {
         this.random = new SecureRandom();
     }
 
-    public String issue() {
+    /**
+     * A freshly issued state: the token that travels in the consent URL and the S256 challenge derived
+     * from the verifier kept here. The verifier itself never leaves the store except through
+     * {@link #consume}.
+     */
+    public record IssuedState(String token, String codeChallenge) {
+    }
+
+    public IssuedState issue() {
         return issue(null, null, null);
     }
 
-    public String issue(String memoryId, String providerId, String chatId) {
+    public IssuedState issue(String memoryId, String providerId, String chatId) {
         GoogleOAuthState entity = newState(memoryId, providerId, chatId);
         if (database.isActive()) {
             database.inTransaction(() -> persist(entity));
@@ -45,7 +58,7 @@ public class GoogleOAuthStateStore {
         }
         Log.debugf("GoogleOAuthStateStore: issued state token (memoryId=%s provider=%s chatId=%s)",
                 memoryId, providerId, chatId);
-        return entity.token;
+        return new IssuedState(entity.token, challengeOf(entity.codeVerifier));
     }
 
     public GoogleOAuthState consume(String token) {
@@ -75,7 +88,23 @@ public class GoogleOAuthStateStore {
         entity.memoryId = memoryId;
         entity.providerId = providerId;
         entity.chatId = chatId;
+        entity.codeVerifier = newVerifier();
         return entity;
+    }
+
+    private String newVerifier() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String challengeOf(String verifier) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+        } catch (NoSuchAlgorithmException unavailable) {
+            throw new IllegalStateException("SHA-256 is required for PKCE", unavailable);
+        }
     }
 
     private Object persist(GoogleOAuthState entity) {

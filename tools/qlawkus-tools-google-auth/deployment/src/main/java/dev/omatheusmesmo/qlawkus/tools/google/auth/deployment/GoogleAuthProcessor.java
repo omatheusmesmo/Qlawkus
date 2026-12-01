@@ -4,13 +4,16 @@ import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthTool;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationService;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationUrls;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleCredential;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthCallbackResource;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthStartResource;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthState;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthDatabase;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthPasteResource;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthStateStore;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GooglePasteHandler;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleVaultConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.TokenResponse;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.RefreshTokenCapturedEvent;
@@ -41,6 +44,9 @@ class GoogleAuthProcessor {
             .addBeanClass(GoogleAuthorizationUrls.class)
             .addBeanClass(GoogleOAuthCallbackResource.class)
             .addBeanClass(GoogleOAuthStartResource.class)
+            .addBeanClass(GoogleOAuthPasteResource.class)
+            .addBeanClass(GoogleAuthorizationService.class)
+            .addBeanClass(GooglePasteHandler.class)
             .addBeanClass(GoogleAuthDatabase.class)
             .addBeanClass(GoogleOAuthStateStore.class)
             .addBeanClass(GoogleOAuthState.class)

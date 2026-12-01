@@ -31,6 +31,9 @@ public class GoogleOAuthState extends PanacheEntityBase {
     @Column(name = "chat_id")
     public String chatId;
 
+    @Column(name = "code_verifier", length = 128)
+    public String codeVerifier;
+
     public static GoogleOAuthState findByToken(String token) {
         return find("token = ?1", token).firstResult();
     }

@@ -35,12 +35,25 @@ The Google Workspace tools (Gmail, Calendar, Drive, Sheets, Storage) require OAu
    * `https://www.googleapis.com/auth/drive`
    * `https://www.googleapis.com/auth/spreadsheets`
    * `https://www.googleapis.com/auth/devstorage.read_write`
-5. **Test users:** Add your Google account (and any other test accounts)
-6. Save and continue
+5. Save and continue
+6. Back on the **OAuth consent screen** page, set **Publishing status** to **In production** (**Publish app**). See <<_publishing_status,Publishing status>> below before you skip this.
+
+=== Publishing status
+
+A consent screen left in **Testing** looks like the safe default and is a trap. Google expires the refresh token of an External app in Testing after **7 days** when it asks for scopes beyond `openid`, `email` and `profile`, which every Google tool here does. The agent then works for a week and stops: the log shows `invalid_grant` on renewal and every tool fails until you authorize again.
+
+For a personal agent, publish the app:
+
+* Set **Publishing status** to **In production**. You do not need to submit it for verification.
+* Google then shows an **unverified app** warning on the consent screen ("Google hasn't verified this app"). It appears because the app is yours and not reviewed, and you are the only user. Choose **Advanced** and **Go to (app name) (unsafe)** to continue. You will see it each time you authorize.
+* An unverified app is limited to 100 users, which is far more than one owner needs, and its refresh tokens do **not** expire after 7 days. They last until you revoke access, stop using them for six months, or change your Google password (Google revokes refresh tokens that carry Gmail scopes when the password changes, so authorize again then).
+* Keep **Test users** empty: in production they are ignored.
+
+If you keep the app in **Testing** anyway (a Workspace **Internal** app does not have this limit), add your account as a test user and expect to authorize again every 7 days.
 
 == 3. Create OAuth 2.0 Client ID (Desktop App Type)
 
-**Important:** The client must be of type **Desktop app** (not Web application).
+The default client is a **Desktop app**. It needs no domain and no HTTPS, and it works from any browser: if the page Google sends you to does not load (see <<_7_first_authorization_flow,First Authorization Flow>>), you paste its address back to the agent. Use a **Web application** client instead only when the instance is reachable over HTTPS (see <<_web_application_client_with_an_https_redirect,Web application client with an HTTPS redirect>>).
 
 1. Go to **APIs & Services** > **Credentials**
 2. Click **Create Credentials** > **OAuth client ID**
@@ -63,7 +76,18 @@ export GOOGLE_REDIRECT_URI=http://localhost:8742/api/google/oauth/callback
 **Important notes:**
 
 * The redirect URI must match exactly what you'll use. For local Docker, use `http://localhost:8742/api/google/oauth/callback` (port 8742 is mapped in `docker-compose.yml`).
-* For production, update the redirect URI to your domain (e.g., `https://yourdomain.com/api/google/oauth/callback`).
+* A Desktop app client accepts `http://localhost` and `http://127.0.0.1` on any port without registering anything. The address does not have to be reachable from your browser: only its path matters when you paste it back.
+* For an HTTPS domain, use a Web application client and register the redirect URI (next section).
+
+=== Web application client with an HTTPS redirect
+
+When the instance sits behind a reverse proxy or a tunnel with a public HTTPS address, Google can send the browser straight to the agent and no pasting is needed:
+
+1. In **APIs & Services** > **Credentials**, create an **OAuth client ID** with **Application type** set to **Web application**.
+2. Under **Authorized redirect URIs**, add `https://<domain>/api/google/oauth/callback`, with the exact scheme, host and path of your instance. A Web application client must list each redirect URI it uses, so every instance needs its own entry.
+3. Set `GOOGLE_REDIRECT_URI=https://<domain>/api/google/oauth/callback` together with the new client ID and secret, and restart.
+
+Pasting the address back still works with this client if the redirect fails once, because the path is the same.
 
 == 5. Enable the tools you need
 
@@ -92,14 +116,26 @@ When enabled with a passphrase, the refresh token is encrypted with AES-256-GCM 
 
 == 7. First Authorization Flow
 
-Authorization uses the OAuth 2.0 authorization-code (loopback) flow. The agent never sees your Google password: it hands you a consent URL, and Google redirects a one-time code back to the callback, which the agent exchanges for a refresh token.
+Authorization uses the OAuth 2.0 authorization-code flow with PKCE (S256). The agent never sees your Google password: it hands you a consent URL, and Google redirects a one-time code to the callback, which the agent exchanges for a refresh token. The URL asks for offline access, so a refresh token is issued, and it asks for consent explicitly only when it is needed: the first time, when the scopes changed since the last grant, or after an attempt that came back without a refresh token. A normal re-authorization with the same scopes skips the repeated consent prompt.
 
 1. Start the agent (dev mode or Docker)
-2. Send a message that requires Google access (e.g., "List my emails")
+2. Send a message that requires Google access (e.g., "List my emails"), or open the Google step of the xref:console.adoc[Console] wizard and choose **Authorize Google**
 3. The agent calls its `startGoogleAuthorization` tool and returns an authorization URL
 4. Open the URL in a browser, sign in with your Google account, and grant the requested scopes
 5. Google redirects to `/api/google/oauth/callback`; the agent exchanges the code for a refresh token, stores it (see the vault above), and confirms via `checkGoogleAuthorization`
 6. Ask again - the agent retries the original request automatically
+
+=== Authorizing from a phone or another machine
+
+The redirect points at the address in `GOOGLE_REDIRECT_URI`, usually `localhost`. If you open the consent URL on a machine that is not the one running the agent, the last page fails to load ("This site can't be reached"). That is expected, and it is not an error: the address in the browser bar is what you need.
+
+1. Copy the whole address from the browser's address bar. It looks like `http://localhost:8742/api/google/oauth/callback?state=...&code=...&scope=...`.
+2. Paste it back in one of two places:
+   * **In the chat** (Discord, Telegram or the console chat): send it as a message. The agent finishes the authorization and replies with the outcome. Before the model is called, the message is recognized and handled on its own, so the code is never sent to the model provider and is not written to the chat history, a fact, a journal or the log.
+   * **In the console**: paste it into **Address your browser ended on** in the Google step and choose **Finish authorization**.
+3. The agent answers `Google is authorized.`
+
+The same checks apply as for the redirect. Only an address whose path is the configured redirect path is accepted (its host is whatever your browser used). The `state` must be one this instance issued in the last ten minutes and has not been used before, and the address must carry a `code`; otherwise it is refused with a message and nothing is exchanged. Start the authorization again after a refusal, because the state is spent once a code has been tried. The code is single use and short lived, and it is useless without the client secret, which stays on the instance. In a chat that keeps its history on the provider's side (Telegram, Discord), delete the message with the address once the agent has answered.
 
 ++++
 <div class="mermaid">
@@ -110,14 +146,18 @@ sequenceDiagram
     U->>A: "List my emails"
     A-->>U: authorization URL (startGoogleAuthorization)
     U->>G: open URL, sign in, grant scopes
-    G-->>A: redirect to /api/google/oauth/callback?code
-    A->>G: exchange code for refresh token
+    alt the browser reaches the agent
+        G-->>A: redirect to /api/google/oauth/callback?code
+    else the page does not load
+        U->>A: paste the address from the browser bar
+    end
+    A->>G: exchange code and PKCE verifier for refresh token
     A->>A: store refresh token in the vault
     A-->>U: authorized - retry your request
 </div>
 ++++
 
-The xref:console.adoc[Console] onboarding wizard can run this same authorization from a web page instead of chat.
+The xref:console.adoc[Console] onboarding wizard can run this same authorization from a web page instead of chat, including the paste field for a browser that cannot reach the redirect.
 
 == Available tools
 
@@ -205,9 +245,12 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 |===
 |Issue |Solution
 
-|`redirect_uri_mismatch` |Ensure `GOOGLE_REDIRECT_URI` matches exactly what's in Google Console (including trailing slash).
-|`access_denied` |Add your account as a test user in OAuth consent screen.
-|`invalid_grant` |Token expired or revoked. Clear the vault and re-authorize.
+|`redirect_uri_mismatch` |Ensure `GOOGLE_REDIRECT_URI` matches exactly what's in Google Console (including trailing slash). A Desktop app accepts any `localhost` port; a Web application client must list the URI.
+|`access_denied` |With the consent screen in **Testing**, add your account as a test user, or publish the app (see <<_publishing_status,Publishing status>>). Otherwise you chose **Cancel** on the consent screen.
+|`invalid_grant` |The refresh token was revoked or expired. The usual cause is a consent screen left in **Testing**, which expires it after 7 days: publish the app (see <<_publishing_status,Publishing status>>) and authorize again. Also raised when you removed the app from your Google account or the vault passphrase changed. Clear the vault and re-authorize.
+|The last page does not load after consent |Expected away from the machine running the agent. Copy the address from the browser bar and paste it into the chat or the console (see <<_authorizing_from_a_phone_or_another_machine,Authorizing from a phone or another machine>>).
+|"The address expired or was already used" |The state in the address was consumed or is older than ten minutes. Start the authorization again and use the new address.
+|"Google did not return a refresh token" |Google skips the token for an account that already approved the app when consent is not forced. Start the authorization again: the next URL asks for consent explicitly.
 |Tools not showing up |Verify the tool is enabled (see step 5) and the required API is enabled in Google Cloud Console.
 |===
 
