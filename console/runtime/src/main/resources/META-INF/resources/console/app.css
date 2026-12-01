@@ -418,6 +418,7 @@ body {
 
 .pill { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
 .pill-ok { background: var(--up-soft); color: var(--text); }
+.pill-warn { background: var(--accent-soft); color: var(--text); }
 .pill-err { background: var(--danger-soft); color: var(--danger); }
 
 .phaseb { padding: 12px 0; border-top: 1px solid var(--border); }

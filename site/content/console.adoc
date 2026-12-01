@@ -173,7 +173,10 @@ Results and briefs are shown as plain text: a result that contains HTML or a Mar
 </picture>
 ++++
 
-`/console/specialists` is the catalog of reusable roles the agent can delegate bounded, read-only analysis to. Create a specialist with an identifier, instructions (up to 1,200 characters) and a model tier, edit or disable it, or remove it; changes apply immediately and persist in `specialists.json`. It needs the optional `specialists` capability. See xref:architecture.adoc#_bounded_specialist_delegation[Bounded specialist delegation] for how runs work and which tiers are permitted.
+`/console/specialists` holds two catalogs under the optional `specialists` capability:
+
+* *Specialists* are reusable roles for bounded, read-only analysis. Create a specialist with an identifier, instructions (up to 1,200 characters) and a model tier, edit or disable it, or remove it; changes apply immediately and persist in `specialists.json`. See xref:architecture.adoc#_bounded_specialist_delegation[Bounded specialist delegation] for how runs work and which tiers are permitted.
+* *Crew templates* are saved multi-worker crew plans (`crew-templates.json`) with optional placeholder names and fixed per-task grants. Proposals made by the agent via `proposeCrewTemplate` appear here as *Draft* entries alongside *Confirmed* templates; review, edit, confirm or remove them here, or confirm a proposed draft from its approval prompt before the agent can run it with `runCrewTemplate`. See xref:architecture.adoc#_crew_templates[Crew templates].
 
 === Artifacts
 

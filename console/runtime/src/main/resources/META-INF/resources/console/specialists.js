@@ -2,6 +2,7 @@
     "use strict";
 
     const api = "/api/admin/specialists";
+    const templateApi = "/api/admin/crew-templates";
     const catalog = document.getElementById("specialist-catalog");
     const status = document.getElementById("specialist-status");
     const form = document.getElementById("specialist-editor");
@@ -13,28 +14,58 @@
     const save = document.getElementById("specialist-save");
     const reset = document.getElementById("specialist-new");
     const remove = document.getElementById("specialist-remove");
+
+    const templateCatalog = document.getElementById("crew-template-catalog");
+    const templateStatus = document.getElementById("crew-template-status");
+    const templateForm = document.getElementById("crew-template-editor");
+    const templateHeading = document.getElementById("crew-template-editor-heading");
+    const templateId = document.getElementById("crew-template-id");
+    const templateTitle = document.getElementById("crew-template-title");
+    const templatePlaceholders = document.getElementById("crew-template-placeholders");
+    const templateTasks = document.getElementById("crew-template-tasks");
+    const templateConfirmed = document.getElementById("crew-template-confirmed");
+    const templateSave = document.getElementById("crew-template-save");
+    const templateConfirmBtn = document.getElementById("crew-template-confirm");
+    const templateNew = document.getElementById("crew-template-new");
+    const templateRemove = document.getElementById("crew-template-remove");
+
     const modelNames = {DEFAULT: "Default chain", FALLBACK: "Local fallback", PRIMARY: "Primary", SECONDARY: "Secondary"};
     let availableModels = [];
     let current = null;
+    let currentTemplate = null;
     let busy = false;
+    let templateBusy = false;
 
     function report(text, error) {
         status.textContent = text;
         window.qlawkusToast(text, error ? "error" : "ok");
     }
 
-    async function request(path, method = "GET", body) {
+    function reportTemplate(text, error) {
+        templateStatus.textContent = text;
+        window.qlawkusToast(text, error ? "error" : "ok");
+    }
+
+    async function requestUrl(baseUrl, path, method = "GET", body, fallbackError) {
         const options = {method, headers: {"Accept": "application/json"}};
         if (body !== undefined) {
             options.headers["Content-Type"] = "application/json";
             options.body = JSON.stringify(body);
         }
-        const response = await fetch(api + path, options);
+        const response = await fetch(baseUrl + path, options);
         if (!response.ok) {
             const problem = await response.json().catch(() => null);
-            throw new Error(problem?.error || "The specialist request failed (" + response.status + ").");
+            throw new Error(problem?.error || fallbackError + " (" + response.status + ").");
         }
         return response.status === 204 ? null : response.json();
+    }
+
+    function request(path, method = "GET", body) {
+        return requestUrl(api, path, method, body, "The specialist request failed");
+    }
+
+    function requestTemplate(path, method = "GET", body) {
+        return requestUrl(templateApi, path, method, body, "The crew template request failed");
     }
 
     function element(tag, text, className) {
@@ -108,6 +139,100 @@
         catalog.replaceChildren(table);
     }
 
+    function editTemplate(template) {
+        currentTemplate = template?.id ?? null;
+        templateHeading.textContent = currentTemplate ? "Edit " + currentTemplate : "New crew template";
+        templateId.value = currentTemplate ?? "";
+        templateId.readOnly = currentTemplate !== null;
+        templateTitle.value = template?.title ?? "";
+        templatePlaceholders.value = template?.placeholders?.length ? template.placeholders.join(", ") : "";
+        templateTasks.value = template?.tasks ? JSON.stringify(template.tasks, null, 2) : "";
+        templateTasks.removeAttribute("aria-invalid");
+        templateConfirmed.checked = template ? Boolean(template.confirmed) : true;
+        templateConfirmBtn.hidden = !template || Boolean(template.confirmed);
+        templateNew.hidden = currentTemplate === null;
+        templateRemove.hidden = currentTemplate === null;
+        templateSave.disabled = templateBusy;
+    }
+
+    function describeTask(task) {
+        const parts = [String(task.access || "read").toLowerCase()];
+        if (task.tools && task.tools.length) parts.push("only " + task.tools.join(", "));
+        if (task.after && task.after.length) parts.push("after " + task.after.join(", "));
+        if (task.requiresSuccess) parts.push("requires-success");
+        return task.name + " (" + parts.join(", ") + ")";
+    }
+
+    function renderTemplates(templates) {
+        if (!templates.length) {
+            templateCatalog.replaceChildren(
+                element("p", "Crew templates saved by you or proposed by the agent appear here.", "muted"));
+            return;
+        }
+
+        const table = element("table", undefined, "tbl tbl-stack");
+        const headers = table.createTHead().insertRow();
+        for (const title of ["Template", "Placeholders", "Status", "Actions"]) {
+            const cell = element("th", title);
+            cell.scope = "col";
+            headers.append(cell);
+        }
+
+        const rows = table.createTBody();
+        for (const template of templates) {
+            const row = rows.insertRow();
+            const summary = row.insertCell();
+            summary.dataset.label = "Template";
+            const taskSummary = (template.tasks || []).map(describeTask).join("; ");
+            summary.append(
+                element("strong", template.id, "mono"),
+                element("div", template.title),
+                element("div", taskSummary, "specialist-instructions muted"));
+
+            const placeholders = row.insertCell();
+            placeholders.dataset.label = "Placeholders";
+            if (template.placeholders && template.placeholders.length) {
+                placeholders.append(element("span", template.placeholders.join(", "), "mono"));
+            } else {
+                placeholders.append(element("span", "None", "muted"));
+            }
+
+            const state = row.insertCell();
+            state.dataset.label = "Status";
+            state.append(element("span", template.confirmed ? "Confirmed" : "Draft",
+                "pill " + (template.confirmed ? "pill-ok" : "pill-warn")));
+
+            const actions = row.insertCell();
+            actions.dataset.label = "Actions";
+            const actionWrap = element("div", undefined, "row-actions");
+            if (!template.confirmed) {
+                const confirmBtn = element("button", "Confirm", "btn btn-primary btn-sm");
+                confirmBtn.type = "button";
+                confirmBtn.setAttribute("aria-label", "Confirm " + template.id);
+                confirmBtn.addEventListener("click", () => confirmTemplateById(template.id));
+                actionWrap.append(confirmBtn);
+            }
+            const editBtn = element("button", "Edit", "btn btn-secondary btn-sm");
+            editBtn.type = "button";
+            editBtn.setAttribute("aria-label", "Edit template " + template.id);
+            editBtn.addEventListener("click", () => {
+                if (templateBusy) return;
+                editTemplate(template);
+                templateTitle.focus();
+            });
+            actionWrap.append(editBtn);
+
+            const removeBtn = element("button", "Remove", "btn btn-danger btn-sm");
+            removeBtn.type = "button";
+            removeBtn.setAttribute("aria-label", "Remove template " + template.id);
+            removeBtn.addEventListener("click", () => removeTemplateById(template.id));
+            actionWrap.append(removeBtn);
+
+            actions.append(actionWrap);
+        }
+        templateCatalog.replaceChildren(table);
+    }
+
     async function load(specialist) {
         const data = await request("");
         availableModels = data.models;
@@ -116,11 +241,70 @@
         catalog.setAttribute("aria-busy", "false");
     }
 
+    async function loadTemplates(selected) {
+        const data = await requestTemplate("");
+        renderTemplates(data.templates || []);
+        editTemplate(selected);
+        templateCatalog.setAttribute("aria-busy", "false");
+    }
+
+    async function confirmTemplateById(selectedId) {
+        if (templateBusy || !selectedId) return;
+        templateBusy = true;
+        templateSave.disabled = true;
+        try {
+            const confirmed = await requestTemplate("/" + encodeURIComponent(selectedId) + "/confirm", "POST");
+            await loadTemplates(currentTemplate === selectedId ? confirmed : null);
+            reportTemplate("Confirmed " + selectedId + ".", false);
+        } catch (failure) {
+            reportTemplate(failure.message, true);
+        } finally {
+            templateBusy = false;
+            templateSave.disabled = false;
+        }
+    }
+
+    async function removeTemplateById(selectedId) {
+        if (templateBusy || !selectedId) return;
+        const agreed = await window.qlawkusConfirm({
+            action: "Remove crew template",
+            target: selectedId,
+            message: "The crew template is removed and the agent can no longer run it."
+        });
+        if (!agreed || templateBusy) return;
+        templateBusy = true;
+        templateSave.disabled = true;
+        try {
+            await requestTemplate("/" + encodeURIComponent(selectedId), "DELETE");
+            await loadTemplates(null);
+            reportTemplate("Removed " + selectedId + ".", false);
+        } catch (failure) {
+            reportTemplate(failure.message, true);
+        } finally {
+            templateBusy = false;
+            templateSave.disabled = false;
+        }
+    }
+
     reset.addEventListener("click", () => {
         if (!busy) {
             edit(null);
             id.focus();
         }
+    });
+
+    templateNew.addEventListener("click", () => {
+        if (!templateBusy) {
+            editTemplate(null);
+            templateId.focus();
+        }
+    });
+
+    templateConfirmBtn.addEventListener("click", () => confirmTemplateById(currentTemplate));
+    templateRemove.addEventListener("click", () => removeTemplateById(currentTemplate));
+
+    templateTasks.addEventListener("input", () => {
+        templateTasks.removeAttribute("aria-invalid");
     });
 
     remove.addEventListener("click", async () => {
@@ -168,9 +352,60 @@
         }
     });
 
+    templateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (templateBusy) return;
+        let parsedTasks;
+        try {
+            parsedTasks = JSON.parse(templateTasks.value);
+        } catch {
+            templateTasks.setAttribute("aria-invalid", "true");
+            templateTasks.focus();
+            reportTemplate("Tasks must be valid JSON.", true);
+            return;
+        }
+        if (!Array.isArray(parsedTasks)) {
+            templateTasks.setAttribute("aria-invalid", "true");
+            templateTasks.focus();
+            reportTemplate("Tasks must be a JSON array.", true);
+            return;
+        }
+        const placeholders = templatePlaceholders.value
+            .split(",")
+            .map((item) => item.trim())
+            .filter(Boolean);
+        const body = {
+            id: templateId.value,
+            title: templateTitle.value,
+            placeholders,
+            tasks: parsedTasks,
+            confirmed: templateConfirmed.checked
+        };
+        templateBusy = true;
+        templateSave.disabled = true;
+        try {
+            const saved = currentTemplate
+                ? await requestTemplate("/" + encodeURIComponent(currentTemplate), "PUT", body)
+                : await requestTemplate("", "POST", body);
+            await loadTemplates(saved);
+            reportTemplate("Saved " + saved.id + ".", false);
+        } catch (failure) {
+            reportTemplate(failure.message, true);
+        } finally {
+            templateBusy = false;
+            templateSave.disabled = false;
+        }
+    });
+
     load(null).catch((failure) => {
         catalog.setAttribute("aria-busy", "false");
         catalog.replaceChildren();
         report(failure.message, true);
+    });
+
+    loadTemplates(null).catch((failure) => {
+        templateCatalog.setAttribute("aria-busy", "false");
+        templateCatalog.replaceChildren();
+        reportTemplate(failure.message, true);
     });
 })();

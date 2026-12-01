@@ -1,0 +1,306 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Coordinates lifecycle and execution of reusable {@link CrewTemplate} plans. Model proposals always save
+ * an unconfirmed draft and request owner confirmation via {@link ApprovalGate}; only the authenticated owner
+ * (via REST/console or approving the {@link CrewTemplateAction}) can confirm a template.
+ */
+@ApplicationScoped
+public class CrewTemplateService {
+
+    static final int MAX_TEMPLATES = 64;
+    static final int MAX_PLACEHOLDERS = 16;
+    static final int MAX_PLACEHOLDER_VALUE = 200;
+    private static final Pattern PLACEHOLDER_NAME = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
+
+    private final CrewTemplateStore store;
+    private final CrewService crews;
+    private final SpecialistsConfig config;
+    private final SecretRedactor redactor;
+    private final ApprovalGate approvals;
+    private final Clock clock;
+    private final ObjectMapper json = JsonMapper.builder().build();
+
+    @Inject
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
+            ApprovalGate approvals) {
+        this(store, crews, config, redactor, approvals, Clock.systemUTC());
+    }
+
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
+            ApprovalGate approvals, Clock clock) {
+        this.store = store;
+        this.crews = crews;
+        this.config = config;
+        this.redactor = redactor;
+        this.approvals = approvals;
+        this.clock = clock;
+    }
+
+    public synchronized List<CrewTemplate> list() {
+        return store.list();
+    }
+
+    public synchronized CrewTemplate get(String id) {
+        return store.find(id)
+                .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
+    }
+
+    List<SpecialistsConfig.Tier> models() {
+        return config.allowedModels().stream().distinct().toList();
+    }
+
+    public synchronized CrewTemplate create(TemplateInput input) {
+        CrewTemplate draft = validateAndBuild(input, input == null || input.confirmed() == null || input.confirmed(),
+                null);
+        Map<String, CrewTemplate> templates = store.loadMap();
+        if (templates.containsKey(draft.id())) {
+            throw new SpecialistProblem(409, "That crew template id already exists.");
+        }
+        if (templates.size() >= MAX_TEMPLATES) {
+            throw new SpecialistProblem(409, "The catalog holds at most " + MAX_TEMPLATES + " crew templates.");
+        }
+        templates.put(draft.id(), draft);
+        store.saveAll(templates.values());
+        return draft;
+    }
+
+    public synchronized CrewTemplate update(String id, TemplateInput input) {
+        if (input == null || id == null || !id.equals(input.id())) {
+            throw SpecialistProblem.invalid("The crew template id must match the URL.");
+        }
+        Map<String, CrewTemplate> templates = store.loadMap();
+        CrewTemplate existing = templates.get(id);
+        if (existing == null) {
+            throw new SpecialistProblem(404, "That crew template does not exist.");
+        }
+        boolean confirmed = input.confirmed() == null ? existing.confirmed() : input.confirmed();
+        CrewTemplate updated = validateAndBuild(input, confirmed, existing);
+        templates.put(id, updated);
+        store.saveAll(templates.values());
+        return updated;
+    }
+
+    public synchronized CrewTemplate confirm(String id) {
+        Map<String, CrewTemplate> templates = store.loadMap();
+        CrewTemplate existing = templates.get(id);
+        if (existing == null) {
+            throw new SpecialistProblem(404, "That crew template does not exist.");
+        }
+        if (existing.confirmed()) {
+            return existing;
+        }
+        CrewTemplate confirmed = existing.confirm(clock.instant());
+        templates.put(id, confirmed);
+        store.saveAll(templates.values());
+        return confirmed;
+    }
+
+    public synchronized void delete(String id) {
+        Map<String, CrewTemplate> templates = store.loadMap();
+        if (templates.remove(id) == null) {
+            throw new SpecialistProblem(404, "That crew template does not exist.");
+        }
+        store.saveAll(templates.values());
+    }
+
+    synchronized ProposalOutcome propose(String id, String title, List<CrewTask> tasks, List<String> placeholders,
+            AgentDeliveryContext.Snapshot origin) {
+        if (!config.crew().enabled()) {
+            throw new SpecialistProblem(409, "Crews are turned off.");
+        }
+        List<TaskInput> taskInputs = tasks == null ? List.of()
+                : tasks.stream()
+                        .map(task -> task == null ? null
+                                : new TaskInput(task.name(), task.brief(), task.access(), task.tools(), task.model(),
+                                        task.after(), task.requiresSuccess()))
+                        .toList();
+        CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false), false,
+                null);
+        Map<String, CrewTemplate> templates = store.loadMap();
+        if (templates.containsKey(draft.id())) {
+            throw new SpecialistProblem(409, "That crew template id already exists.");
+        }
+        if (templates.size() >= MAX_TEMPLATES) {
+            throw new SpecialistProblem(409, "The catalog holds at most " + MAX_TEMPLATES + " crew templates.");
+        }
+        ObjectNode arguments = json.createObjectNode();
+        arguments.put("templateId", draft.id());
+        arguments.put("digest", draft.digest());
+        String preview = previewOf(draft);
+        Optional<String> requestId = approvals.requestOwnerAction(CrewTemplateAction.NAME,
+                json.writeValueAsString(arguments), preview, origin);
+        if (requestId.isEmpty()) {
+            throw new SpecialistProblem(409, "Too many approval requests are already waiting for the owner.");
+        }
+        templates.put(draft.id(), draft);
+        store.saveAll(templates.values());
+        return new ProposalOutcome(draft, requestId.get());
+    }
+
+    private static String text(JsonNode node, String field) {
+        JsonNode value = node.path(field);
+        return value.isString() ? value.asString() : null;
+    }
+
+    synchronized String confirmProposed(ApprovalRequest request) {
+        JsonNode arguments;
+        try {
+            arguments = json.readTree(request.arguments());
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("the stored crew template proposal cannot be read");
+        }
+        String templateId = text(arguments, "templateId");
+        String digest = text(arguments, "digest");
+        if (templateId == null || digest == null) {
+            throw new IllegalStateException("the stored crew template proposal is incomplete");
+        }
+        Map<String, CrewTemplate> templates = store.loadMap();
+        CrewTemplate existing = templates.get(templateId);
+        if (existing == null) {
+            throw new IllegalStateException("template '" + templateId + "' no longer exists");
+        }
+        if (existing.confirmed()) {
+            throw new IllegalStateException("template '" + templateId + "' is already confirmed");
+        }
+        if (!existing.digest().equals(digest)) {
+            throw new IllegalStateException(
+                    "template '" + templateId + "' changed after this approval was requested; ask again");
+        }
+        CrewTemplate confirmed = existing.confirm(clock.instant());
+        templates.put(templateId, confirmed);
+        store.saveAll(templates.values());
+        return "Confirmed crew template " + confirmed.id() + " (\"" + confirmed.title() + "\").";
+    }
+
+    Crew run(String id, Map<String, String> values, CrewOrigin origin, String request) {
+        CrewTemplate template;
+        synchronized (this) {
+            template = store.find(id)
+                    .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
+        }
+        if (!template.confirmed()) {
+            throw new SpecialistProblem(409,
+                    "Crew template '" + id + "' is an unconfirmed draft. The owner must confirm it before it can run.");
+        }
+        Map<String, String> cleanValues = validatePlaceholderValues(template, values);
+        String inputsFrame = CrewResultFrame.inputsBlock(template.placeholders(), cleanValues);
+        List<CrewTask> tasks = template.tasks().stream().map(CrewTemplateTask::toCrewTask).toList();
+        return crews.startFromTemplate(template.title(), tasks, inputsFrame, origin, request);
+    }
+
+    private Map<String, String> validatePlaceholderValues(CrewTemplate template, Map<String, String> values) {
+        Map<String, String> provided = values == null ? Map.of() : values;
+        Set<String> declared = Set.copyOf(template.placeholders());
+        for (Map.Entry<String, String> entry : provided.entrySet()) {
+            if (entry.getKey() == null || !declared.contains(entry.getKey())) {
+                throw SpecialistProblem.invalid(
+                        "Unknown placeholder '" + entry.getKey() + "' for template '" + template.id() + "'.");
+            }
+        }
+        for (String placeholder : template.placeholders()) {
+            String raw = provided.get(placeholder);
+            if (raw == null || raw.isBlank()) {
+                throw SpecialistProblem.invalid("Missing value for placeholder '" + placeholder + "'.");
+            }
+            if (raw.length() > MAX_PLACEHOLDER_VALUE) {
+                throw SpecialistProblem.invalid(
+                        "Placeholder '" + placeholder + "' exceeds " + MAX_PLACEHOLDER_VALUE + " characters.");
+            }
+            if (CrewService.looksSecret(raw, redactor::redact)) {
+                throw SpecialistProblem.invalid("Placeholder values must not contain credentials.");
+            }
+        }
+        return provided;
+    }
+
+    private CrewTemplate validateAndBuild(TemplateInput input, boolean confirmed, CrewTemplate existing) {
+        if (input == null || !SpecialistDefinition.validId(input.id())) {
+            throw SpecialistProblem.invalid("Template id must match [a-z][a-z0-9-]{0,31}.");
+        }
+        List<CrewTask> crewTasks = input.tasks() == null ? List.of()
+                : input.tasks().stream()
+                        .map(task -> task == null ? null
+                                : new CrewTask(task.name(), task.brief(), task.access(), task.tools(), task.model(),
+                                        task.after(), task.requiresSuccess()))
+                        .toList();
+        List<SpecialistsConfig.Tier> permitted = models();
+        CrewService.validatePlan(input.title(), crewTasks, config.crew(), permitted, redactor::redact);
+        List<String> placeholders = validatePlaceholders(input.placeholders());
+        List<CrewTemplateTask> storedTasks = crewTasks.stream()
+                .map(task -> {
+                    CrewGrant grant = CrewService.grantOf(task);
+                    return new CrewTemplateTask(task.name(), task.brief().strip(), grant.access(), grant.tools(),
+                            CrewService.modelOf(task), CrewService.afterOf(task), task.requiresSuccess());
+                })
+                .toList();
+        Instant now = clock.instant();
+        Instant createdAt = existing == null || existing.createdAt() == null ? now : existing.createdAt();
+        Instant confirmedAt = !confirmed ? null
+                : existing != null && existing.confirmed() && existing.confirmedAt() != null ? existing.confirmedAt()
+                        : now;
+        return new CrewTemplate(input.id(), input.title().strip(), storedTasks, placeholders, confirmed, createdAt, now,
+                confirmedAt);
+    }
+
+    private static List<String> validatePlaceholders(List<String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return List.of();
+        }
+        if (raw.size() > MAX_PLACEHOLDERS) {
+            throw SpecialistProblem.invalid("A template declares at most " + MAX_PLACEHOLDERS + " placeholders.");
+        }
+        List<String> cleaned = new ArrayList<>(raw.size());
+        Set<String> seen = new HashSet<>();
+        for (String item : raw) {
+            String value = item == null ? "" : item.strip();
+            if (!PLACEHOLDER_NAME.matcher(value).matches()) {
+                throw SpecialistProblem.invalid("Each placeholder name must match " + PLACEHOLDER_NAME.pattern() + ".");
+            }
+            if (!seen.add(value)) {
+                throw SpecialistProblem.invalid("Placeholder names must be unique.");
+            }
+            cleaned.add(value);
+        }
+        return List.copyOf(cleaned);
+    }
+
+    private static String previewOf(CrewTemplate template) {
+        String tasks = template.tasks().stream()
+                .map(task -> task.name() + ":" + task.access().word())
+                .collect(Collectors.joining(", "));
+        return "Crew template " + template.id() + " (\"" + template.title() + "\": " + tasks + ")";
+    }
+
+    record ProposalOutcome(CrewTemplate template, String requestId) {
+    }
+
+    public record TemplateInput(String id, String title, List<TaskInput> tasks, List<String> placeholders,
+            Boolean confirmed) {
+    }
+
+    public record TaskInput(String name, String brief, String access, List<String> tools, String model,
+            List<String> after, boolean requiresSuccess) {
+    }
+}

@@ -2,6 +2,11 @@ package dev.omatheusmesmo.qlawkus.specialists.deployment;
 
 import dev.omatheusmesmo.qlawkus.specialists.CrewAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApprovalRequirement;
+import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateAction;
+import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateAdminResource;
+import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService;
+import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateStore;
+import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateTools;
 import dev.omatheusmesmo.qlawkus.specialists.CrewToolAvailability;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTools;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistAdminResource;
@@ -21,7 +26,9 @@ class SpecialistsProcessor {
     AdditionalBeanBuildItem entryPoints() {
         return AdditionalBeanBuildItem.builder().setUnremovable()
                 .addBeanClasses(SpecialistAdminResource.class, SpecialistTools.class, CrewAdminResource.class,
-                        CrewTools.class, CrewToolAvailability.class, CrewApprovalRequirement.class)
+                        CrewTools.class, CrewToolAvailability.class, CrewApprovalRequirement.class,
+                        CrewTemplateStore.class, CrewTemplateService.class, CrewTemplateAction.class,
+                        CrewTemplateTools.class, CrewTemplateAdminResource.class)
                 .build();
     }
 }
