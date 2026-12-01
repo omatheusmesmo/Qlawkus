@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
@@ -8,11 +16,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class SlackProviderAdapterTest {
+
+    private static final BrandTokens BRAND = new BrandTokens("Qlawkus", "#F5821F", "#43A35F", "#C0392B",
+            Optional.empty(), "Your own agent, on your own machine.");
+    private static final String ID = "0123456789abcdef0123456789abcdef";
+    private static final String TS = "1700000000.000100";
 
     private SlackProviderAdapter adapter;
     private SlackApiClient apiClient;
@@ -29,6 +44,7 @@ class SlackProviderAdapterTest {
         adapter.apiClient = apiClient;
         adapter.config = config;
         adapter.orchestrator = orchestrator;
+        adapter.brand = BRAND;
 
         when(config.botToken()).thenReturn("xoxb-test-token");
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
@@ -81,5 +97,71 @@ class SlackProviderAdapterTest {
         doThrow(new RuntimeException("slack error")).when(apiClient).postMessage(any(), any());
 
         assertThrows(RuntimeException.class, () -> adapter.send("C98765", "hi").await().indefinitely());
+    }
+
+    @Test
+    void sendCard_postsTheBlockKitCardWithUnfurlsOffAndReturnsItsTimestamp() {
+        MessageCard card = approvalCard();
+        when(apiClient.postCard(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
+
+        assertEquals(Optional.of(TS), adapter.sendCard("C98765", card).await().indefinitely());
+
+        verify(apiClient).postCard(
+                eq("Bearer xoxb-test-token"),
+                argThat(req -> "C98765".equals(req.channel())
+                        && !req.unfurlLinks()
+                        && !req.unfurlMedia()
+                        && SlackCardBlocks.attachments(card, BRAND).equals(req.attachments())));
+    }
+
+    @Test
+    void sendCard_whenSlackRefusesTheBlocks_sendsTheTextCardInstead() {
+        MessageCard card = approvalCard();
+        when(apiClient.postCard(any(), argThat(req -> req != null && !req.attachments().isEmpty())))
+                .thenReturn(new SlackApiClient.ApiResponse(false, null, "invalid_blocks"));
+        when(apiClient.postCard(any(), argThat(req -> req != null && req.attachments().isEmpty())))
+                .thenReturn(new SlackApiClient.ApiResponse(true, "1700000000.000200", null));
+
+        assertEquals(Optional.of("1700000000.000200"), adapter.sendCard("C98765", card).await().indefinitely());
+
+        verify(apiClient).postCard(
+                eq("Bearer xoxb-test-token"),
+                argThat(req -> req.attachments().isEmpty()
+                        && SlackCardBlocks.fallbackText(card).equals(req.text())
+                        && !req.unfurlLinks()
+                        && !req.unfurlMedia()));
+    }
+
+    @Test
+    void updateCard_editsTheCardInPlaceWithChatUpdate() {
+        MessageCard card = approvalCard();
+        when(apiClient.updateCard(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
+
+        assertEquals(Optional.of(TS), adapter.updateCard("C98765", TS, card).await().indefinitely());
+
+        verify(apiClient).updateCard(
+                eq("Bearer xoxb-test-token"),
+                argThat(req -> "C98765".equals(req.channel())
+                        && TS.equals(req.ts())
+                        && SlackCardBlocks.attachments(card, BRAND).equals(req.attachments())));
+        verify(apiClient, never()).postCard(any(), any());
+    }
+
+    @Test
+    void updateCard_whenTheMessageIsGone_postsTheCardAgain() {
+        when(apiClient.updateCard(any(), any()))
+                .thenReturn(new SlackApiClient.ApiResponse(false, null, "message_not_found"));
+        when(apiClient.postCard(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, "1700000000.000300", null));
+
+        assertEquals(Optional.of("1700000000.000300"),
+                adapter.updateCard("C98765", TS, approvalCard()).await().indefinitely());
+    }
+
+    private static MessageCard approvalCard() {
+        return MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
+                .line(new OwnedText("Qlawkus wants to run a shell command."))
+                .action(new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE))
+                .action(new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE))
+                .build();
     }
 }

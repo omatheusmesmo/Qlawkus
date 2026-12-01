@@ -1,10 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -48,12 +52,70 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
                 .item(() -> {
                     apiClient.sendMessage(
                             config.phoneNumberId(),
-                            "Bearer " + config.accessToken(),
+                            bearer(),
                             WhatsAppApiClient.SendMessageRequest.textTo(to, text));
                     return null;
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .replaceWithVoid();
+    }
+
+    /**
+     * Sends the card as reply buttons or a list. When Meta refuses the interactive message, the text card with
+     * its commands is sent instead, so a request is never left without a way to decide.
+     */
+    @Override
+    public Uni<Optional<String>> sendCard(String to, MessageCard card) {
+        Optional<WhatsAppApiClient.Interactive> interactive = WhatsAppCardMessages.interactive(card);
+        if (interactive.isEmpty()) {
+            return sendCardText(to, card);
+        }
+        return Uni.createFrom()
+                .item(() -> {
+                    apiClient.sendMessage(
+                            config.phoneNumberId(),
+                            bearer(),
+                            WhatsAppApiClient.SendMessageRequest.interactiveTo(to, interactive.get()));
+                    return Optional.<String>empty();
+                })
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .onFailure().recoverWithUni(failure -> {
+                    Log.warnf("WhatsApp: card buttons were not accepted, sending the text card error=%s",
+                            failure.getClass().getSimpleName());
+                    return sendCardText(to, card);
+                });
+    }
+
+    /**
+     * WhatsApp cannot edit a sent message, so only a final state is announced, as one headline. Progress is not
+     * sent: the chat would fill with it.
+     */
+    @Override
+    public Uni<Optional<String>> updateCard(String to, String messageRef, MessageCard card) {
+        if (!WhatsAppCardMessages.isFinal(card.state())) {
+            return Uni.createFrom().item(Optional.<String>empty());
+        }
+        return send(to, WhatsAppCardMessages.headline(card)).replaceWith(Optional.<String>empty());
+    }
+
+    /**
+     * Handles a pressed reply button or list row. The press is turned into the typed {@code /approve} or
+     * {@code /deny} command from the sender and handed to the orchestrator, which applies the allowlist. A
+     * payload this feature did not create is ignored.
+     */
+    public Uni<Void> handleButtonReply(WhatsAppEvent.Message message) {
+        Optional<MessagingMessage> command = Optional.ofNullable(message.interactive())
+                .flatMap(WhatsAppEvent.InteractiveReply::replyId)
+                .flatMap(payload -> ApprovalCallbacks.toCommand("whatsapp", message.from(), message.from(), payload));
+        return command.map(orchestrator::process).orElseGet(() -> Uni.createFrom().voidItem());
+    }
+
+    private Uni<Optional<String>> sendCardText(String to, MessageCard card) {
+        return send(to, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+    }
+
+    private String bearer() {
+        return "Bearer " + config.accessToken();
     }
 
     public MessagingMessage mapEvent(WhatsAppEvent.Message message) {

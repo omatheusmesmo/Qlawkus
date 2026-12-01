@@ -46,12 +46,18 @@ public class WhatsAppWebhookResource {
                 .filter(c -> c.value() != null && c.value().messages() != null)
                 .flatMap(c -> c.value().messages().stream())
                 .forEach(message -> {
-                    adapter.receive(adapter.mapEvent(message))
+                    handle(message)
                             .subscribe().with(
                                     r -> {},
                                     err -> Log.errorf(err, "WhatsApp processing error msgId=%s", message.id()));
                 });
 
         return Uni.createFrom().item(Response.ok().build());
+    }
+
+    private Uni<?> handle(WhatsAppEvent.Message message) {
+        return "interactive".equals(message.type())
+                ? adapter.handleButtonReply(message)
+                : adapter.receive(adapter.mapEvent(message));
     }
 }

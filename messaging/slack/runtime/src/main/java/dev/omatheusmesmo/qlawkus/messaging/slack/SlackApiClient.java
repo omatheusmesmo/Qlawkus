@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
@@ -16,6 +17,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * {@code @Retry} covers one API call, not one message send - a caller that calls this client once
@@ -40,11 +42,50 @@ public interface SlackApiClient {
             PostMessageRequest request
     );
 
+    @POST
+    @Path("/chat.postMessage")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    ApiResponse postCard(
+            @HeaderParam("Authorization") String authorization,
+            CardMessageRequest request
+    );
+
+    @POST
+    @Path("/chat.update")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    ApiResponse updateCard(
+            @HeaderParam("Authorization") String authorization,
+            ChatUpdateRequest request
+    );
+
     record PostMessageRequest(
             String channel,
             String text,
             @JsonProperty("mrkdwn") boolean markdown
     ) {}
+
+    record CardMessageRequest(
+            String channel,
+            String text,
+            List<Attachment> attachments,
+            @JsonProperty("unfurl_links") boolean unfurlLinks,
+            @JsonProperty("unfurl_media") boolean unfurlMedia
+    ) {}
+
+    record ChatUpdateRequest(
+            String channel,
+            String ts,
+            String text,
+            List<Attachment> attachments
+    ) {}
+
+    record Attachment(String color, List<SlackBlock> blocks) {}
+
+    /** Slack answers 200 with {@code ok: false} for a refused request, so the adapter checks it. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ApiResponse(boolean ok, String ts, String error) {}
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
+import java.util.Optional;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record WhatsAppEvent(
@@ -44,7 +45,8 @@ public record WhatsAppEvent(
             String from,
             String type,
             Text text,
-            Audio audio
+            Audio audio,
+            InteractiveReply interactive
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -52,4 +54,19 @@ public record WhatsAppEvent(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Audio(@JsonProperty("id") String fileId) {}
+
+    /** The reply to a button or a list row of an interactive message the agent sent. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record InteractiveReply(
+            String type,
+            @JsonProperty("button_reply") Reply buttonReply,
+            @JsonProperty("list_reply") Reply listReply
+    ) {
+        public Optional<String> replyId() {
+            return Optional.ofNullable(buttonReply != null ? buttonReply : listReply).map(Reply::id);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Reply(String id, String title) {}
 }

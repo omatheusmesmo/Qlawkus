@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
@@ -17,6 +18,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 /**
  * {@code @Retry} covers one API call, not one message send - a caller that calls this client once
@@ -42,19 +44,42 @@ public interface WhatsAppApiClient {
             SendMessageRequest request
     );
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record SendMessageRequest(
             @JsonProperty("messaging_product") String messagingProduct,
             @JsonProperty("recipient_type") String recipientType,
             String to,
             String type,
-            TextBody text
+            TextBody text,
+            Interactive interactive
     ) {
         static SendMessageRequest textTo(String to, String body) {
-            return new SendMessageRequest("whatsapp", "individual", to, "text", new TextBody(body));
+            return new SendMessageRequest("whatsapp", "individual", to, "text", new TextBody(body, false), null);
+        }
+
+        static SendMessageRequest interactiveTo(String to, Interactive interactive) {
+            return new SendMessageRequest("whatsapp", "individual", to, "interactive", null, interactive);
         }
     }
 
-    record TextBody(String body) {}
+    record TextBody(String body, @JsonProperty("preview_url") boolean previewUrl) {}
+
+    /** A message with reply buttons ({@code type} "button") or a list ({@code type} "list"). */
+    record Interactive(String type, Body body, Action action) {
+
+        record Body(String text) {}
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        record Action(List<Button> buttons, String button, List<Section> sections) {}
+
+        record Button(String type, Reply reply) {}
+
+        record Reply(String id, String title) {}
+
+        record Section(String title, List<Row> rows) {}
+
+        record Row(String id, String title) {}
+    }
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {
