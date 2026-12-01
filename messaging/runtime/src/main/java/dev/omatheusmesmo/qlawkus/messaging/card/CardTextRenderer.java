@@ -40,7 +40,7 @@ public final class CardTextRenderer {
         return String.join("\n", lines);
     }
 
-    private static String mark(CardState state) {
+    public static String mark(CardState state) {
         return switch (state) {
             case WORKING -> BrandMarks.WORKING;
             case DONE -> BrandMarks.DONE;

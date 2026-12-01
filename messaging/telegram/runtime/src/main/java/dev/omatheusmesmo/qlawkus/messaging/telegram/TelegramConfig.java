@@ -40,4 +40,12 @@ public interface TelegramConfig {
      * require this secret, including when the webhook is registered outside Qlawkus.
      */
     Optional<String> webhookSecretToken();
+
+    /**
+     * Whether the agent sets its Telegram profile at startup: the name, the description, the short description
+     * and the command menu. Each value is written only when Telegram holds a different one, and a failure is
+     * logged once without stopping the boot.
+     */
+    @WithDefault("true")
+    boolean syncProfile();
 }

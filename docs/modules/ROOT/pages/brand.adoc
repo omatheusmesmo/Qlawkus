@@ -31,7 +31,7 @@ The agent has one brand kit. The console, the docs site and each chat platform r
 
 | `qlawkus.brand.avatar`
 | The bundled `qlawkus-avatar.png`
-| The bot profile picture, and the Slack icon. A file path or a URL.
+| The bot profile picture (Telegram takes it from BotFather, see below), and the Slack icon. A file path or a URL.
 
 | `qlawkus.brand.tagline`
 | `Your own agent, on your own machine.`
@@ -67,6 +67,10 @@ The bundled avatar is the kumquat from the favicon, in three sizes:
 |===
 
 The files are generated from the favicon by `scripts/brand-avatars.sh`, which also refreshes the copy the agent bundles for native images. Nothing is generated at build time.
+
+=== Set the Telegram profile photo
+
+The Telegram Bot API cannot set a bot's profile photo, so set it once by hand. In Telegram, send `/setuserpic` to @BotFather, choose your bot, and send `qlawkus-avatar.png` (or your own 512 px picture). The agent sets the name, the description, the short description and the command menu itself at startup, as described in xref:messaging.adoc#_profile_and_command_menu[Messaging], so this is the only step that stays in BotFather.
 
 == Status marks
 
@@ -120,7 +124,7 @@ Reply /approve 7f3a or /deny 7f3a.
 
 Each platform draws the same card with what it has. The mark, the title, the body and the actions stay the same, and only the container changes:
 
-Telegram:: Plain text with a bold title, no colour, since Telegram cards have none. The actions are inline buttons when the adapter sets them, otherwise the reply text shown above.
+Telegram:: A MarkdownV2 card: the mark and a bold title, each field as a monospace line, the progress bar, an italic footer, and the actions as inline buttons. Telegram has no colour, so the mark carries the state and there is no bar.
 
 Discord:: A Components V2 container. Its accent bar takes the state's colour: `qlawkus.brand.accent` for working and waiting, `qlawkus.brand.positive` for done, and `qlawkus.brand.attention` for needs-you and failed. The title carries the mark, and the actions are buttons. A platform that refuses the container gets an embed of the same colour, and then plain text. The card has no avatar thumbnail: a thumbnail needs a URL, and system cards carry none.
 
@@ -130,7 +134,7 @@ WhatsApp:: Reply buttons for up to three options, or a list for four, under a bo
 
 Console:: A panel with the accent taken from the console tokens, the same mark and the same title and actions.
 
-Discord, Slack and WhatsApp draw the native cards described above. The other platforms show the plain text card until their adapters draw theirs.
+Discord, Telegram, Slack and WhatsApp draw the native cards described above. The other platforms show the plain text card until their adapters draw theirs.
 
 == Override the brand
 
@@ -144,4 +148,4 @@ QLAWKUS_BRAND_AVATAR=/opt/acme/avatar.png
 QLAWKUS_BRAND_TAGLINE=Acme's assistant, on your own machine.
 ----
 
-Keys that are not set keep their defaults. The avatar is read from the file path or fetched from the URL when a chat adapter sets it, so a path must be readable by the agent process.
+Keys that are not set keep their defaults. The avatar is read from the file path or fetched from the URL when a chat adapter sets it, so a path must be readable by the agent process. Telegram cannot take it through the Bot API, so set the picture in BotFather instead.

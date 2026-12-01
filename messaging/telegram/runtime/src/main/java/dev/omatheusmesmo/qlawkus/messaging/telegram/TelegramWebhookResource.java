@@ -52,9 +52,9 @@ public class TelegramWebhookResource {
             return Uni.createFrom().item(Response.status(Response.Status.FORBIDDEN).build());
         }
 
-        Uni.createFrom().item(() -> adapter.mapUpdate(update))
+        Uni.createFrom().item(update)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                .flatMap(adapter::receive)
+                .flatMap(adapter::receiveUpdate)
                 .subscribe().with(
                         r -> {},
                         err -> Log.errorf(err, "Telegram processing error updateId=%d", update.updateId()));

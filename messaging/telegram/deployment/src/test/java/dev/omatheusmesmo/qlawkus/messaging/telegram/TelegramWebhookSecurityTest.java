@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
@@ -29,15 +28,13 @@ class TelegramWebhookSecurityTest {
     @SuppressWarnings("unchecked")
     private final Instance<ArtifactLibrary> artifacts = mock(Instance.class);
     private final TelegramWebhookResource resource = new TelegramWebhookResource();
-    private final MessagingMessage mapped = MessagingMessage.text("telegram", "42", "42", "hello");
 
     @BeforeEach
     void configureResource() {
         resource.config = config;
         resource.adapter = adapter;
         resource.artifacts = artifacts;
-        when(adapter.mapUpdate(any())).thenReturn(mapped);
-        when(adapter.receive(mapped)).thenReturn(Uni.createFrom().item(new MessagingResponse("42", "")));
+        when(adapter.receiveUpdate(any())).thenReturn(Uni.createFrom().item(new MessagingResponse("42", "")));
     }
 
     @Test
@@ -50,7 +47,7 @@ class TelegramWebhookSecurityTest {
         verifyNoInteractions(adapter);
 
         assertEquals(200, status(SECRET, document()));
-        verify(adapter, timeout(2_000)).receive(mapped);
+        verify(adapter, timeout(2_000)).receiveUpdate(any());
     }
 
     @Test
@@ -68,7 +65,7 @@ class TelegramWebhookSecurityTest {
 
         assertEquals(200, status(null, text()));
         assertEquals(200, status(null, voice()));
-        verify(adapter, timeout(2_000).times(2)).receive(mapped);
+        verify(adapter, timeout(2_000).times(2)).receiveUpdate(any());
     }
 
     @Test
@@ -85,7 +82,7 @@ class TelegramWebhookSecurityTest {
         assertEquals(403, status("incorrect", text()));
         verifyNoInteractions(adapter);
         assertEquals(200, status(SECRET, text()));
-        verify(adapter, timeout(2_000)).receive(mapped);
+        verify(adapter, timeout(2_000)).receiveUpdate(any());
     }
 
     @Test

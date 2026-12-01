@@ -33,6 +33,19 @@ Discord builds every card payload in `DiscordCardMessages`: a Components V2 cont
 
 Slack answers 200 with `ok: false` for a refused card, so `SlackProviderAdapter.acknowledged` turns it into a failure that falls back to the text card. The `@Retry` on `SlackApiClient` never sees it, because it only retries status codes. Slack's mrkdwn escape lives in `SlackCardBlocks` as a copy of the Slack dialect of `CardTextRenderer`, which is private to that class; `SlackCardBlocksTest` pins it, so change both together. A Slack card has no actions block until Slack has an interactivity endpoint with signing-secret verification: an actions block without that endpoint is a button that does nothing. WhatsApp reply ids are the approval payloads, and an `interactive` webhook message goes to `WhatsAppProviderAdapter.handleButtonReply`. A press is then as trusted as the webhook that delivered it, and `WhatsAppWebhookResource` does not verify `X-Hub-Signature-256` yet. `updateCard` on WhatsApp announces only the final states (done and failed), since the Cloud API cannot edit a message.
 
+## Telegram identity
+
+Telegram's identity is the profile, the reactions and the native card; the behaviour is in `site/content/messaging.adoc`. The invariants a change must keep:
+
+- Telegram enters through `TelegramProviderAdapter.receiveUpdate(update)`, which the poller and the webhook call. Reactions need the owner's Telegram message id, which `MessagingMessage` does not carry, so a caller that maps the update and calls `receive` directly gets no acknowledgement.
+- Reactions use only the two emoji in `ACKNOWLEDGED_REACTION` and `WRITING_REACTION`, both in Telegram's allowed set. Telegram rejects any other emoji with `REACTION_INVALID`. A reaction is best effort: its failure is debug-logged and never fails the turn. The acknowledgement is removed in `onTermination`, so a failed turn clears it too.
+- `reactionDelay` (10 s) is package-private so tests can shorten it; do not make it configuration without a reason.
+- The profile sync runs on a worker thread from the `StartupEvent` observer, never on the boot path. It reads each value before writing (Telegram rate-limits `setMyName`), and each step is isolated. A run logs one WARN with the cause and the action, however many steps failed. `TelegramProfileSync.COMMANDS` lists only commands the orchestrator already answers; add one only with its handler.
+- `TelegramCardRenderer` escapes every value. Outside code the full MarkdownV2 set is escaped; inside a field's code span only the backtick and the backslash are, because Telegram reads nothing else there. Adding a character to either set needs a test that pins it.
+- A card is sent with `link_preview_options.is_disabled` on every send and edit. A native send that fails falls back to plain text (no `parse_mode`), deliberately not MarkdownV2: a markup bug must not also silence the fallback that tells the owner about the request.
+- `sendCard` returns the Telegram message id, which `updateCard` edits: the text first, then the keyboard (`editMessageReplyMarkup`, empty to remove it). A failed edit sends the card again as a new message rather than dropping the update.
+- The tool trace (expandable blockquote) and the live crew card are not built yet.
+
 ## attachments/
 
 **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`).

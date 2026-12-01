@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 class TelegramApprovalButtonsTest {
 
@@ -59,25 +61,44 @@ class TelegramApprovalButtonsTest {
     }
 
     @Test
-    void theApprovalCardCarriesAnApproveAndADenyButtonAndIsSentAsPlainText() {
+    void theApprovalCardIsSentAsMarkdownV2WithApproveAndDenyButtonsAndNoLinkPreview() {
+        when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
+                new TelegramBotClient.SentMessage(55L)));
+
         Optional<String> ref = adapter.sendCard("42", approval()).await().indefinitely();
 
-        assertTrue(ref.isEmpty());
+        assertEquals(Optional.of("55"), ref);
         ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
                 ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
         verify(botClient).sendMessage(eq(TOKEN), sent.capture());
         TelegramBotClient.SendMessageRequest request = sent.getValue();
         assertEquals("42", request.chatId());
-        assertEquals("\u25C6 Approval needed\nRun the build.\nReply /approve " + ID + " or /deny " + ID + ".",
-                request.text());
-        assertNull(request.parseMode(), "the card is not MarkdownV2, so it must not be parsed as such");
+        assertEquals("\u25C6 *Approval needed*\nRun the build\\.", request.text());
+        assertEquals("MarkdownV2", request.parseMode());
+        assertTrue(request.linkPreviewOptions().disabled());
         List<TelegramBotClient.InlineKeyboardButton> row = request.replyMarkup().inlineKeyboard().get(0);
         assertEquals(ApprovalCards.approvePayload(ID), row.get(0).callbackData());
         assertEquals(ApprovalCards.denyPayload(ID), row.get(1).callbackData());
     }
 
     @Test
-    void aFailedButtonSendFallsBackToTheTextFallbackSoTheOwnerStillSeesTheRequest() {
+    void aCardWithoutActionsIsSentWithoutAKeyboard() {
+        when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
+                new TelegramBotClient.SentMessage(55L)));
+        MessageCard notice = MessageCard.builder(CardKind.NOTICE, CardState.DONE, "Finished")
+                .line(new OwnedText("Report ready.")).build();
+
+        adapter.sendCard("42", notice).await().indefinitely();
+
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
+                ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
+        verify(botClient).sendMessage(eq(TOKEN), sent.capture());
+        assertNull(sent.getValue().replyMarkup());
+        assertEquals("MarkdownV2", sent.getValue().parseMode());
+    }
+
+    @Test
+    void aFailedNativeSendFallsBackToPlainTextWithTheCommandsSoTheOwnerStillSeesTheRequest() {
         doThrow(new IllegalStateException("blocked")).when(botClient)
                 .sendMessage(eq(TOKEN), argThat(request -> request.replyMarkup() != null));
 
@@ -88,9 +109,41 @@ class TelegramApprovalButtonsTest {
         verify(botClient, times(2)).sendMessage(eq(TOKEN), sent.capture());
         TelegramBotClient.SendMessageRequest text = sent.getAllValues().get(1);
         assertNull(text.replyMarkup());
-        assertEquals("MarkdownV2", text.parseMode());
-        assertEquals("\u25C6 *Approval needed*\nRun the build\\.\nReply /approve " + ID + " or /deny " + ID + "\\.",
+        assertNull(text.parseMode());
+        assertEquals("\u25C6 Approval needed\nRun the build.\nReply /approve " + ID + " or /deny " + ID + ".",
                 text.text());
+    }
+
+    @Test
+    void anEditSendsTheTextWithMarkdownV2ThenReplacesTheButtons() {
+        adapter.updateCard("42", "55", approval()).await().indefinitely();
+
+        InOrder order = inOrder(botClient);
+        ArgumentCaptor<TelegramBotClient.EditMessageTextRequest> text =
+                ArgumentCaptor.forClass(TelegramBotClient.EditMessageTextRequest.class);
+        order.verify(botClient).editMessageText(eq(TOKEN), text.capture());
+        assertEquals(55L, text.getValue().messageId());
+        assertEquals("MarkdownV2", text.getValue().parseMode());
+        assertEquals("\u25C6 *Approval needed*\nRun the build\\.", text.getValue().text());
+        ArgumentCaptor<TelegramBotClient.EditMessageReplyMarkupRequest> markup =
+                ArgumentCaptor.forClass(TelegramBotClient.EditMessageReplyMarkupRequest.class);
+        order.verify(botClient).editMessageReplyMarkup(eq(TOKEN), markup.capture());
+        assertEquals(55L, markup.getValue().messageId());
+        assertEquals(ApprovalCards.approvePayload(ID),
+                markup.getValue().replyMarkup().inlineKeyboard().get(0).get(0).callbackData());
+    }
+
+    @Test
+    void aFailedEditSendsTheCardAgainAsANewMessage() {
+        doThrow(new IllegalStateException("message to edit not found")).when(botClient)
+                .editMessageText(eq(TOKEN), any());
+        when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
+                new TelegramBotClient.SentMessage(56L)));
+
+        Optional<String> ref = adapter.updateCard("42", "55", approval()).await().indefinitely();
+
+        assertEquals(Optional.of("56"), ref);
+        verify(botClient).sendMessage(eq(TOKEN), any());
     }
 
     @Test
