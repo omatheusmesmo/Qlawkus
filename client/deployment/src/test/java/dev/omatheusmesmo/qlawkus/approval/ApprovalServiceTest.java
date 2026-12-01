@@ -268,6 +268,29 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void everyStateARequestReachesAfterItsPromptIsReportedSoItsCardCanShowIt() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        service.approve(store.list().get(0).id(), "owner");
+        assertEquals(List.of(ApprovalStatus.EXECUTING, ApprovalStatus.EXECUTED), notifier.changed);
+
+        notifier.changed.clear();
+        service.requestApproval("sendEmail", "{\"to\":\"bo@example.com\"}", "telegram:42", ORIGIN);
+        service.deny(pending().id(), "owner");
+        assertEquals(List.of(ApprovalStatus.DENIED), notifier.changed);
+
+        notifier.changed.clear();
+        service.requestApproval("sendEmail", "{\"to\":\"cy@example.com\"}", "telegram:42", ORIGIN);
+        clock.advance(Duration.ofHours(25));
+        service.sweepExpired();
+        assertEquals(List.of(ApprovalStatus.EXPIRED), notifier.changed);
+    }
+
+    private ApprovalRequest pending() {
+        return store.list().stream().filter(request -> request.status() == ApprovalStatus.PENDING).findFirst()
+                .orElseThrow();
+    }
+
+    @Test
     void theSweepExpiresPendingRequestsPastTheirDeadline() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
         String id = store.list().get(0).id();
@@ -561,6 +584,7 @@ class ApprovalServiceTest {
 
         final List<String> origin = new ArrayList<>();
         final List<ApprovalRequest> decided = new ArrayList<>();
+        final List<ApprovalStatus> changed = new ArrayList<>();
 
         @Override
         public void notifyOrigin(ApprovalRequest request, String text) {
@@ -581,6 +605,11 @@ class ApprovalServiceTest {
         @Override
         public void decided(ApprovalRequest request) {
             decided.add(request);
+        }
+
+        @Override
+        public void changed(ApprovalRequest request) {
+            changed.add(request.status());
         }
     }
 

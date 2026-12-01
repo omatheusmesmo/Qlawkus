@@ -18,12 +18,23 @@ public class NotificationService {
 
     public enum DeliveryStatus { SENT, PARTIAL, FAILED, NO_PROVIDER }
 
+    /**
+     * How a send went. {@code messageRef} is the platform's id for a delivered card, which a later
+     * {@link #updateCard} edits, and empty for text, for a failure, or when the platform reports none.
+     */
     public record DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts,
-                                 String errorType, Integer httpStatus) {}
+                                 String errorType, Integer httpStatus, Optional<String> messageRef) {
+
+        public DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts, String errorType,
+                              Integer httpStatus) {
+            this(status, acceptedParts, totalParts, errorType, httpStatus, Optional.empty());
+        }
+    }
 
     private static final String TEXT = "text";
     private static final String VOICE = "voice";
     private static final String CARD = "card";
+    private static final String CARD_EDIT = "card-edit";
 
     @Inject
     ProviderRegistry providerRegistry;
@@ -76,9 +87,9 @@ public class NotificationService {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
                         Uni.createFrom().deferred(() -> provider.sendCard(chatId, card))
-                                .map(ignored -> {
+                                .map(messageRef -> {
                                     logDelivered(providerId, chatId, conversation, CARD, 1, startNanos);
-                                    return new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null);
+                                    return new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null, messageRef);
                                 })
                                 .onFailure().recoverWithItem(failure -> {
                                     var detail = failureDetail(provider, failure);
@@ -93,6 +104,26 @@ public class NotificationService {
                             providerId, chatId);
                     return Uni.createFrom().item(new DeliveryReport(DeliveryStatus.NO_PROVIDER, 0, 0, null, null));
                 });
+    }
+
+    /**
+     * Shows a new state of a card sent earlier as {@code messageRef}. A failure is logged and swallowed: the
+     * card keeps its last state, and the chat still gets the reply that follows the change.
+     */
+    public Uni<Void> updateCard(String providerId, String chatId, String messageRef, MessageCard card,
+                                String conversation) {
+        return providerRegistry.getProvider(providerId)
+                .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
+                        Uni.createFrom().deferred(() -> provider.updateCard(chatId, messageRef, card))
+                                .invoke(ignored -> logDelivered(providerId, chatId, conversation, CARD_EDIT, 1,
+                                        startNanos))
+                                .replaceWithVoid()
+                                .onFailure().recoverWithUni(failure -> {
+                                    logFailed(providerId, chatId, conversation, CARD_EDIT, 0, 1, failure, startNanos,
+                                            failureDetail(provider, failure));
+                                    return Uni.createFrom().voidItem();
+                                })))
+                .orElseGet(() -> Uni.createFrom().voidItem());
     }
 
     /**

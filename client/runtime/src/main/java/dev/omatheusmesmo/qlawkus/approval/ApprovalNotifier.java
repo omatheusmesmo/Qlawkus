@@ -16,4 +16,12 @@ public interface ApprovalNotifier {
 
     /** Reports an owner decision whose outcome the agent should be told about so it can continue. */
     void decided(ApprovalRequest request);
+
+    /**
+     * Reports a state the request reached after its prompt (running, done, denied, expired, failed or waiting
+     * for review), so the card that asked for it can show the outcome. Called once per state change, after the
+     * store recorded it. Does nothing by default.
+     */
+    default void changed(ApprovalRequest request) {
+    }
 }

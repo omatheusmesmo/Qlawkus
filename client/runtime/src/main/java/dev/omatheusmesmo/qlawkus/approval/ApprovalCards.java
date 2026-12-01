@@ -53,6 +53,40 @@ public final class ApprovalCards {
                 .build();
     }
 
+    /**
+     * The card that asked for {@code request}, showing the state it reached: the same title and summary, the
+     * expiry line replaced by what happened, and no buttons. {@code prompt} must come from {@link #prompt}, whose
+     * last line is the expiry. Only code-owned text is added, never the tool's result.
+     */
+    public static MessageCard settled(MessageCard prompt, ApprovalRequest request) {
+        MessageCard.Builder card = MessageCard.builder(prompt.kind(), stateOf(request.status()), prompt.title());
+        prompt.lines().subList(0, prompt.lines().size() - 1).forEach(card::line);
+        card.line(new OwnedText(outcomeOf(request.status())));
+        prompt.footer().ifPresent(card::footer);
+        return card.build();
+    }
+
+    private static CardState stateOf(ApprovalStatus status) {
+        return switch (status) {
+            case PENDING, NEEDS_REVIEW -> CardState.NEEDS_YOU;
+            case APPROVED, EXECUTING -> CardState.WORKING;
+            case EXECUTED, DENIED -> CardState.DONE;
+            case FAILED, EXPIRED -> CardState.FAILED;
+        };
+    }
+
+    private static String outcomeOf(ApprovalStatus status) {
+        return switch (status) {
+            case PENDING -> "Waiting for a decision.";
+            case APPROVED, EXECUTING -> "Approved, running now.";
+            case EXECUTED -> "Approved and done.";
+            case DENIED -> "Denied, so nothing ran.";
+            case FAILED -> "Did not complete.";
+            case EXPIRED -> "Expired without a decision, so nothing ran.";
+            case NEEDS_REVIEW -> "Interrupted by a restart; check whether it ran.";
+        };
+    }
+
     private static String headline(ApprovalRequest request) {
         return request.isOwnerAction() ? request.preview() : "Run " + request.toolName();
     }
