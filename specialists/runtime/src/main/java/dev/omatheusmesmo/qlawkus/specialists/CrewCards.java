@@ -36,11 +36,13 @@ final class CrewCards {
         MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, "Crew finished")
                 .line(new UntrustedText(bounded(crew.title())));
         if (crew.stopReason() == Crew.StopReason.BUDGET) {
-            card.line(new OwnedText("Stopped: token budget of " + maxTokens + " reached."));
+            card.line(new OwnedText("Stopped: token budget of " + maxTokens + " reached at " + crew.tokens()
+                    + " tokens."));
         }
         for (int index = 0; index < crew.workers().size(); index++) {
             CrewWorker worker = crew.workers().get(index);
-            card.field("Worker " + (index + 1), new UntrustedText(worker.name() + " (" + worker.state() + ")"));
+            card.field("Worker " + (index + 1),
+                    new UntrustedText(CrewWorkerOutline.cardLabel(worker, crew, false)));
         }
         if (!crew.workers().isEmpty()) {
             card.progress((int) done, crew.workers().size());

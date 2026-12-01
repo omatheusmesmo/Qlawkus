@@ -38,12 +38,23 @@ class CrewCardsTest {
 
     @Test
     void aCrewStoppedByItsTokenBudgetSaysSoInTheCard() {
-        MessageCard card = CrewCards.finished(crew("release check", Crew.StopReason.BUDGET), 100);
+        Crew crew = crew("release check", Crew.StopReason.BUDGET, 55_000);
+        CrewWorker ran = CrewWorker.queued("scan", "brief", CrewGrant.READ_ONLY, null, List.of(), false, Instant.EPOCH)
+                .started(Instant.EPOCH).finished(WorkerState.CANCELLED, Instant.EPOCH.plusSeconds(200), null, null);
+        crew = new Crew(crew.id(), crew.title(), crew.principal(), crew.createdAt(), crew.origin(), crew.notified(),
+                List.of(ran), 55_000, Crew.StopReason.BUDGET, crew.request(), crew.summary());
+        MessageCard card = CrewCards.finished(crew, 50_000);
 
-        assertEquals("Stopped: token budget of 100 reached.", card.lines().get(1).value());
+        assertEquals("Stopped: token budget of 50000 reached at 55000 tokens.", card.lines().get(1).value());
+        assertTrue(card.fields().getFirst().value().value().contains("ran 3m20s"));
+        assertTrue(card.fields().getFirst().value().value().contains("stopped: budget"));
+    }
+
+    private static Crew crew(String title, Crew.StopReason reason, long tokens) {
+        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), tokens, reason, null, null);
     }
 
     private static Crew crew(String title, Crew.StopReason reason) {
-        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), 0, reason, null, null);
+        return crew(title, reason, 0);
     }
 }

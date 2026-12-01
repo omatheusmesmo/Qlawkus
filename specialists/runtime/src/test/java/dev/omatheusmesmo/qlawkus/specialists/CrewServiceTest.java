@@ -795,7 +795,7 @@ class CrewServiceTest {
         assertEquals(List.of("qlawkus-crew-" + started.id() + "-b", "qlawkus-crew-" + started.id() + "-c"), ran);
         assertEquals(List.of("qlawkus-crew-" + started.id() + "-a"), forgotten);
         await(() -> notices.size() == 1);
-        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED)"), text(notices.get(0)));
+        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED, stopped: interrupted)"), text(notices.get(0)));
         assertEquals(WorkerState.INTERRUPTED, store().find(started.id()).orElseThrow().workers().get(0).state());
         assertEquals("resumed", after.status(started.id()).workers().get(1).result());
     }
@@ -818,7 +818,7 @@ class CrewServiceTest {
 
         assertEquals(List.of(WorkerState.INTERRUPTED), states(after, started.id()));
         assertEquals(1, notices.size());
-        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED)"), text(notices.get(0)));
+        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED, stopped: interrupted)"), text(notices.get(0)));
     }
 
     @Test

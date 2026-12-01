@@ -71,8 +71,8 @@ class CrewReplyTest {
         String prompt = prompts.get(0);
         assertTrue(prompt.contains("release check"), prompt);
         assertTrue(prompt.contains(ASK), prompt);
-        assertTrue(prompt.contains("<crew-result worker=\"a\" state=\"DONE\">"), prompt);
-        assertTrue(prompt.contains("<crew-result worker=\"b\" state=\"DONE\">"), prompt);
+        assertTrue(prompt.contains("<crew-result worker=\"a\" state=\"DONE\""), prompt);
+        assertTrue(prompt.contains("<crew-result worker=\"b\" state=\"DONE\""), prompt);
         assertTrue(prompt.indexOf("done a") > prompt.indexOf("<crew-result worker=\"a\""), prompt);
         assertTrue(prompt.indexOf("done a") < prompt.indexOf("</crew-result>"), prompt);
         assertEquals(2, count(prompt, "</crew-result>"), prompt);
@@ -190,9 +190,9 @@ class CrewReplyTest {
         assertEquals(1, prompts.size());
         String prompt = prompts.get(0);
         assertTrue(prompt.contains("cancelled"), prompt);
-        assertTrue(prompt.contains("<crew-result worker=\"a\" state=\"DONE\">"), prompt);
+        assertTrue(prompt.contains("<crew-result worker=\"a\" state=\"DONE\""), prompt);
         assertTrue(prompt.contains("done a"), prompt);
-        assertTrue(prompt.contains("<crew-result worker=\"b\" state=\"CANCELLED\">"), prompt);
+        assertTrue(prompt.contains("<crew-result worker=\"b\" state=\"CANCELLED\""), prompt);
         assertEquals("The release is fine.", replies.get(0).response());
     }
 
@@ -213,7 +213,7 @@ class CrewReplyTest {
 
         assertEquals(1, cards.size());
         assertTrue(replies.isEmpty());
-        assertTrue(CrewFixtures.text(cards.get(0)).contains("a (CANCELLED)"), CrewFixtures.text(cards.get(0)));
+        assertTrue(CrewFixtures.text(cards.get(0)).contains("a (CANCELLED"), CrewFixtures.text(cards.get(0)));
     }
 
     @Test
@@ -225,7 +225,7 @@ class CrewReplyTest {
         await(() -> !prompts.isEmpty());
 
         String prompt = prompts.get(0);
-        int open = prompt.indexOf("<crew-result worker=\"a\" state=\"DONE\">");
+        int open = prompt.indexOf("<crew-result worker=\"a\" state=\"DONE\"");
         int close = prompt.indexOf("</crew-result>");
         assertTrue(open >= 0 && close > open);
         assertTrue(prompt.indexOf(INJECTION) > open && prompt.indexOf(INJECTION) < close, prompt);
