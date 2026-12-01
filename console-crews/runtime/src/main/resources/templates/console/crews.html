@@ -1,0 +1,27 @@
+{#include console/base}
+{#title}Qlawkus Console - Crews{/title}
+<header class="content-head">
+    <h1>Crews</h1>
+    <p class="lede">Background work the agent started for you. {activeCount} active.</p>
+</header>
+
+<section class="panel">
+    <table class="tbl tbl-stack">
+        <thead><tr><th>Title</th><th>State</th><th>Started</th><th>Duration</th><th>Workers</th><th>Origin</th></tr></thead>
+        <tbody>
+        {#for row in rows}
+            <tr data-crew="{row.id}" data-state="{row.state}">
+                <td data-label="Title"><a class="crew-link" href="/console/crews/{row.id}">{row.title}</a></td>
+                <td data-label="State">{row.state}</td>
+                <td data-label="Started">{#if row.started}{#include console/time t=row.started /}{/if}</td>
+                <td data-label="Duration">{row.duration}</td>
+                <td data-label="Workers">{row.summary}</td>
+                <td data-label="Origin">{row.origin}</td>
+            </tr>
+        {#else}
+            <tr><td colspan="6" class="muted">No crews yet. Ask the agent to run work in the background.</td></tr>
+        {/for}
+        </tbody>
+    </table>
+</section>
+{/include}

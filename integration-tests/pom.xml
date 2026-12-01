@@ -17,6 +17,7 @@
     <module>console</module>
     <module>console-voice</module>
     <module>console-skill-hub</module>
+    <module>console-crews</module>
     <module>markdown-only</module>
     <module>image-no-database</module>
     <module>mcp-client</module>
