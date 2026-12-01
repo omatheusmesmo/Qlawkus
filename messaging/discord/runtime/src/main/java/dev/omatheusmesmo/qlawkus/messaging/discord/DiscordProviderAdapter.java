@@ -106,13 +106,14 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final BrandTokens brand;
     private final DiscordPresence presence;
     private final DiscordSlashCommands slashCommands;
+    private final DiscordAppEmojis appEmojis;
     private volatile GatewayDiscordClient gatewayClient;
     private Disposable loginSubscription;
     private boolean stopping;
 
     DiscordProviderAdapter(DiscordConfig config, MediaDownloader mediaDownloader, MessagingOrchestrator orchestrator,
             DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService, BrandTokens brand,
-            DiscordPresence presence, DiscordSlashCommands slashCommands) {
+            DiscordPresence presence, DiscordSlashCommands slashCommands, DiscordAppEmojis appEmojis) {
         this.config = config;
         this.mediaDownloader = mediaDownloader;
         this.orchestrator = orchestrator;
@@ -121,6 +122,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         this.brand = brand;
         this.presence = presence;
         this.slashCommands = slashCommands;
+        this.appEmojis = appEmojis;
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -172,6 +174,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         gatewayClient = gateway;
         setupListeners(gateway);
         slashCommandRegistrar.register(gateway, config.applicationId().orElse(""), config.guildId());
+        appEmojis.sync(gateway, config.applicationId().orElse(""));
         postStartupGreeting(gateway);
         presence.attach(gateway);
         Log.info("Discord: Gateway connected");
@@ -535,10 +538,10 @@ public class DiscordProviderAdapter implements MessagingProvider {
      */
     @Override
     public Uni<Optional<String>> sendCard(String channelId, MessageCard card) {
-        return postRequest(channelId, DiscordCardMessages.componentsRequest(card, brand, newNonce()))
+        return postRequest(channelId, DiscordCardMessages.componentsRequest(card, brand, appEmojis::decorate, newNonce()))
                 .onFailure(DiscordProviderAdapter::isRefusal)
                 .recoverWithUni(refused -> postRequest(channelId,
-                        DiscordCardMessages.embedRequest(card, brand, newNonce())))
+                        DiscordCardMessages.embedRequest(card, brand, appEmojis::decorate, newNonce())))
                 .map(DiscordProviderAdapter::messageRef)
                 .onFailure().recoverWithUni(failure -> {
                     MessagingLog.warn(providerId(), channelId,
@@ -555,9 +558,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
      */
     @Override
     public Uni<Optional<String>> updateCard(String chatId, String messageRef, MessageCard card) {
-        return Uni.createFrom().deferred(() -> editMessage(chatId, messageRef, DiscordCardMessages.componentsEdit(card, brand)))
+        return Uni.createFrom().deferred(() -> editMessage(chatId, messageRef, DiscordCardMessages.componentsEdit(card, brand, appEmojis::decorate)))
                 .onFailure(DiscordProviderAdapter::isRefusal)
-                .recoverWithUni(refused -> editMessage(chatId, messageRef, DiscordCardMessages.embedEdit(card, brand)))
+                .recoverWithUni(refused -> editMessage(chatId, messageRef, DiscordCardMessages.embedEdit(card, brand, appEmojis::decorate)))
                 .map(DiscordProviderAdapter::messageRef)
                 .onFailure().recoverWithUni(failure -> {
                     MessagingLog.warn(providerId(), chatId,
@@ -569,7 +572,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     private Uni<Optional<String>> sendCardText(String channelId, MessageCard card) {
         return postRequest(channelId, DiscordCardMessages.textRequest(
-                CardTextRenderer.render(card, supportedFormat()), newNonce())).map(DiscordProviderAdapter::messageRef);
+                appEmojis.decorate(CardTextRenderer.render(card, supportedFormat())), newNonce())).map(DiscordProviderAdapter::messageRef);
     }
 
     private Uni<MessageData> postRequest(String channelId, MessageCreateRequest request) {

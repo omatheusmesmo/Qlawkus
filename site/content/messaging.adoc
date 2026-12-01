@@ -136,6 +136,14 @@ The bot's status line says what the agent is doing, in one of three fixed phrase
 The phrase is never model text. Discord limits how often a bot may change its status, so Qlawkus publishes a change at most once every 15 seconds: a change inside that window is sent once, as the latest state, when the window closes.
 A status update is best effort. If Discord refuses one, the agent keeps running and logs a warning.
 
+=== 7. Application Emoji
+
+At connect, Qlawkus uploads the five status marks as the bot's own application emoji, named `qlawkus_working`, `qlawkus_done`, `qlawkus_needs_you`, `qlawkus_failed` and `qlawkus_waiting`. Application emoji belong to the application, so every server the bot is in can show them without an upload there.
+
+Qlawkus lists the application's emoji first and uploads only the names that are missing, so a restart uploads nothing. The upload needs `QLAWKUS_MESSAGING_DISCORD_APPLICATION_ID`. Without it, the marks stay Unicode glyphs and the log says why. A mark that cannot be uploaded keeps its glyph, and each failure is logged as a warning with its cause.
+
+The uploaded emoji replaces the glyph that starts a card's title. Tool progress lines keep their own emoji. The upload runs after the bot connects, so a card sent before it finishes keeps its glyph.
+
 == Telegram Bot
 
 === 1. Create a Telegram Bot

@@ -33,6 +33,8 @@ Discord slash commands: `DiscordSlashCommandRegistrar.commands()` is the catalog
 
 `DiscordPresence` publishes only the three `Status` labels, at most once per `MIN_INTERVAL`. It counts Discord turns and the pending approvals from `ApprovalPromptEvent` and `ApprovalOutcomeEvent`, so crew state is not reflected yet. Its publish is best effort and never blocks boot.
 
+`DiscordAppEmojis` uploads the five `BrandMarks` as application emoji. Its PNGs live in `messaging/discord/runtime/src/main/resources/discord/emojis/`, registered for native images in `DiscordProcessor`. They were rendered at 128 px from `site/public/images/brand/mark-*.svg` with `rsvg-convert`, on a copy where the CSS custom properties are replaced by their light values: rsvg left the failed and waiting marks empty when they were resolved. The sync starts from `gatewayConnected`, because it needs the Gateway's REST client, and it never blocks or throws. A failed list uploads nothing, a name already listed is reused so a second start makes no upload call, and `decorate` replaces only a glyph that starts the text and is followed by a space, so model text cannot choose an emoji. Tool-category emoji stay Unicode, since no image assets exist for them.
+
 Slack answers 200 with `ok: false` for a refused card, so `SlackProviderAdapter.acknowledged` turns it into a failure that falls back to the text card. The `@Retry` on `SlackApiClient` never sees it, because it only retries status codes. Slack's mrkdwn escape lives in `SlackCardBlocks` as a copy of the Slack dialect of `CardTextRenderer`, which is private to that class; `SlackCardBlocksTest` pins it, so change both together. A Slack card has no actions block until Slack has an interactivity endpoint with signing-secret verification: an actions block without that endpoint is a button that does nothing. WhatsApp reply ids are the approval payloads, and an `interactive` webhook message goes to `WhatsAppProviderAdapter.handleButtonReply`. A press is then as trusted as the webhook that delivered it, and `WhatsAppWebhookResource` does not verify `X-Hub-Signature-256` yet. `updateCard` on WhatsApp announces only the final states (done and failed), since the Cloud API cannot edit a message.
 
 ## Telegram identity
@@ -47,6 +49,7 @@ Telegram's identity is the profile, the reactions and the native card; the behav
 - A card is sent with `link_preview_options.is_disabled` on every send and edit. A native send that fails falls back to plain text (no `parse_mode`), deliberately not MarkdownV2: a markup bug must not also silence the fallback that tells the owner about the request.
 - `sendCard` returns the Telegram message id, which `updateCard` edits: the text first, then the keyboard (`editMessageReplyMarkup`, empty to remove it). A failed edit sends the card again as a new message rather than dropping the update.
 - The tool trace (expandable blockquote) and the live crew card are not built yet.
+
 
 ## attachments/
 

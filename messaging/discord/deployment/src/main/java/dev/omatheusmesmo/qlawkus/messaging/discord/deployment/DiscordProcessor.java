@@ -22,6 +22,7 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.IndexDependencyBuildItem;
 import io.quarkus.deployment.builditem.ShutdownListenerBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 
@@ -103,6 +104,16 @@ class DiscordProcessor {
     @BuildStep
     ShutdownListenerBuildItem drainGatewayOnShutdown() {
         return new ShutdownListenerBuildItem(new DiscordShutdownListener());
+    }
+
+    @BuildStep
+    NativeImageResourceBuildItem bundleApplicationEmojis() {
+        return new NativeImageResourceBuildItem(
+                "discord/emojis/mark-working.png",
+                "discord/emojis/mark-done.png",
+                "discord/emojis/mark-needs-you.png",
+                "discord/emojis/mark-failed.png",
+                "discord/emojis/mark-waiting.png");
     }
 
     @BuildStep
