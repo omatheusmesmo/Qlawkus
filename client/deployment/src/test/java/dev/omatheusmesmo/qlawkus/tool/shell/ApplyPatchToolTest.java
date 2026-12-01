@@ -50,5 +50,7 @@ class ApplyPatchToolTest {
         assertFalse(Files.exists(base.resolve("a.txt")));
         assertFalse(Files.exists(base.resolve("b.txt")));
         assertTrue(Files.exists(base.resolve("c.txt")));
+        Files.delete(base.resolve("c.txt"));
+        Files.delete(base);
     }
 }

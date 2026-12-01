@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.util.Optional;
+
 /**
  * An action only the owner can release, recorded and decided through the same approval request as a
  * gated tool call but never offered to the model as a tool. The approval service looks the name up here
@@ -21,4 +23,12 @@ public interface OwnerAction {
      * that it could not, which records the request as failed with the message.
      */
     String run(ApprovalRequest request);
+
+    /**
+     * How the request reads on its approval card. The default says nothing, which gives the generic card;
+     * the request's preview is the text a handler already wrote for the owner.
+     */
+    default Optional<ApprovalEffect> describe(ApprovalRequest request) {
+        return Optional.empty();
+    }
 }

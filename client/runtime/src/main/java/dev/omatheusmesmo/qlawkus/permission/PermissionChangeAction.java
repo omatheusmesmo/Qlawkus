@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.Optional;
 
 /**
  * Carries a loosening that a chat sender asked for until the owner decides it. The approval service
@@ -30,5 +32,11 @@ public class PermissionChangeAction implements OwnerAction {
     @Override
     public String run(ApprovalRequest request) {
         return permissions.applyApproved(request);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(ApprovalRequest request) {
+        return Optional.of(new ApprovalEffect("Approve a permission change?", request.preview(), "Apply",
+                "Don't change"));
     }
 }

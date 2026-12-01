@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.sheets;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
@@ -26,7 +30,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class SheetsTool {
+public class SheetsTool implements ApprovalSummary {
 
     private static final String INSERT_ROWS = "INSERT_ROWS";
 
@@ -144,5 +148,10 @@ public class SheetsTool {
         }
 
         return rows;
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return SheetsSummaries.TABLE.describe(toolName, arguments);
     }
 }

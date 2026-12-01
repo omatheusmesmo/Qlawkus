@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
@@ -37,7 +40,7 @@ import java.util.stream.Collectors;
  */
 @QlawTool
 @ApplicationScoped
-public class SkillHubTool {
+public class SkillHubTool implements ApprovalSummary {
 
   private static final String NOT_APPROVED =
       "Nothing was written: this change needs the owner's approval, which the platform asks for. Do not "
@@ -322,4 +325,9 @@ public class SkillHubTool {
     String folder = recorded.candidate() == null ? "" : " (skill '" + recorded.candidate() + "')";
     return "from " + recorded.source() + folder + ", installed " + Instant.ofEpochMilli(recorded.installedEpochMs());
   }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return SkillHubSummaries.TABLE.describe(toolName, arguments);
+    }
 }
