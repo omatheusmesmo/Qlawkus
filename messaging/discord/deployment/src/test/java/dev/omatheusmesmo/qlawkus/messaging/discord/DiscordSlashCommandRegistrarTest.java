@@ -1,0 +1,97 @@
+package dev.omatheusmesmo.qlawkus.messaging.discord;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.command.ApplicationCommandOption;
+import discord4j.discordjson.json.ApplicationCommandData;
+import discord4j.discordjson.json.ApplicationCommandOptionData;
+import discord4j.discordjson.json.ApplicationCommandRequest;
+import discord4j.rest.RestClient;
+import discord4j.rest.service.ApplicationService;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import reactor.core.publisher.Mono;
+
+class DiscordSlashCommandRegistrarTest {
+
+    private final DiscordSlashCommandRegistrar registrar = new DiscordSlashCommandRegistrar();
+
+    @Test
+    void theCatalogKeepsQlawkusAndAddsApproveDenyAndCrew() {
+        List<String> names = DiscordSlashCommandRegistrar.commands().stream()
+                .map(ApplicationCommandRequest::name).toList();
+
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew"), names);
+    }
+
+    @Test
+    void approveAndDenyTakeARequiredAutocompletedIdOption() {
+        for (ApplicationCommandRequest command : DiscordSlashCommandRegistrar.commands()) {
+            if (!"approve".equals(command.name()) && !"deny".equals(command.name())) {
+                continue;
+            }
+            ApplicationCommandOptionData id = command.options().get().get(0);
+            assertEquals("id", id.name());
+            assertEquals(ApplicationCommandOption.Type.STRING.getValue(), id.type());
+            assertTrue(id.required().get());
+            assertTrue(id.autocomplete().get());
+        }
+    }
+
+    @Test
+    void crewHasAStatusSubcommand() {
+        ApplicationCommandRequest crew = DiscordSlashCommandRegistrar.commands().stream()
+                .filter(command -> "crew".equals(command.name())).findFirst().orElseThrow();
+
+        ApplicationCommandOptionData status = crew.options().get().get(0);
+        assertEquals("status", status.name());
+        assertEquals(ApplicationCommandOption.Type.SUB_COMMAND.getValue(), status.type());
+    }
+
+    @Test
+    void everyCommandIsRegisteredInTheGuildWhenOneIsConfigured() {
+        ApplicationService service = mock(ApplicationService.class);
+        when(service.createGuildApplicationCommand(anyLong(), anyLong(), any()))
+                .thenReturn(Mono.just(mock(ApplicationCommandData.class)));
+
+        registrar.register(gatewayWith(service), "1", Optional.of("2"));
+
+        ArgumentCaptor<ApplicationCommandRequest> sent = ArgumentCaptor.forClass(ApplicationCommandRequest.class);
+        verify(service, times(4)).createGuildApplicationCommand(eq(1L), eq(2L), sent.capture());
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew"),
+                sent.getAllValues().stream().map(ApplicationCommandRequest::name).toList());
+    }
+
+    @Test
+    void everyCommandIsRegisteredGloballyWithoutAGuild() {
+        ApplicationService service = mock(ApplicationService.class);
+        when(service.createGlobalApplicationCommand(anyLong(), any()))
+                .thenReturn(Mono.just(mock(ApplicationCommandData.class)));
+
+        registrar.register(gatewayWith(service), "1", Optional.empty());
+
+        ArgumentCaptor<ApplicationCommandRequest> sent = ArgumentCaptor.forClass(ApplicationCommandRequest.class);
+        verify(service, times(4)).createGlobalApplicationCommand(eq(1L), sent.capture());
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew"),
+                sent.getAllValues().stream().map(ApplicationCommandRequest::name).toList());
+    }
+
+    private static GatewayDiscordClient gatewayWith(ApplicationService service) {
+        GatewayDiscordClient gateway = mock(GatewayDiscordClient.class);
+        RestClient rest = mock(RestClient.class);
+        when(gateway.getRestClient()).thenReturn(rest);
+        when(rest.getApplicationService()).thenReturn(service);
+        return gateway;
+    }
+}

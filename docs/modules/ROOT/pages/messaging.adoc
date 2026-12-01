@@ -108,8 +108,14 @@ To find your ID, enable Developer Mode in Discord (User Settings, Advanced), the
 The bot registers a `/qlawkus` command with subcommands:
 
 * `/qlawkus ask question:<text>` - ask the agent a question
+* `/qlawkus verbose` - cycle how much tool activity this chat sees
 * `/qlawkus status` - health check
 * `/qlawkus help` - usage info
+
+It also registers three commands for the approvals and the crews:
+
+* `/approve id:<request id>` and `/deny id:<request id>` - decide a pending approval request. The `id` option autocompletes with the pending requests of the conversation you are typing in, each shown as a short id, the tool name and a one-line preview (cut to Discord's 100 character limit), so you pick a request instead of copying its id. Only a user on the allowlist sees suggestions; anyone else gets an empty list. The command is turned into the plain `/approve <id>` or `/deny <id>` message from you, so the allowlist and the single-decision rule are exactly those of the typed commands and the buttons, see xref:approvals.adoc#_buttons[Owner Approvals]. The confirmation is private to you, and a user outside the allowlist is answered privately with "Not authorized." and decides nothing.
+* `/crew status` - asks the agent for the status of its crews, as an ordinary message from you. The agent answers in the channel.
 
 If you set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID`, commands sync instantly to that guild. Without it, global sync can take up to 1 hour.
 

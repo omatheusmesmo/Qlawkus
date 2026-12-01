@@ -271,6 +271,8 @@ On **Telegram** and **Discord** the notice for a new request carries two buttons
 * On Telegram a button press arriving through the **webhook** is accepted only when `qlawkus.messaging.telegram.webhook-secret-token` is configured and the `X-Telegram-Bot-Api-Secret-Token` header matches; otherwise the webhook answers `403`. Without that check anyone who knew the owner's numeric id could post a forged press. A press received by long polling is authenticated by the bot token itself.
 * If the prompt cannot be posted with buttons (no bot token, a gateway that is down, a failed call), the same notice is sent as text with the commands, so a request is never left without a way to decide.
 
+On **Discord** the same decision is also a slash command, `/approve id:<request id>` and `/deny id:<request id>`. It follows the same rule as a button: the command becomes the plain `/approve <id>` or `/deny <id>` message from the user who typed it, a user outside the allowlist decides nothing and is answered privately with "Not authorized.", and a malformed id is answered with the usage and never reaches the orchestrator. The `id` option autocompletes with the ids of the requests still pending in the conversation, each with its tool name and preview as plain text of at most 100 characters; for a user outside the allowlist the list is empty, so no id leaks.
+
 **Slack** has no buttons. Its adapter has no interactivity endpoint and no signature verification for one, and Slack is not part of the reference distribution, so a Slack chat keeps the `/approve` and `/deny` text fallback. Adding buttons there needs its interactivity endpoint and signing-secret check first.
 
 == The hitl modes of Skill Hub and MCP
