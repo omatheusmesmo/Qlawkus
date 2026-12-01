@@ -12,27 +12,41 @@ import java.util.List;
  */
 @RegisterForReflection
 public record CrewWorker(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model,
-        WorkerState state, Instant queuedAt, Instant startedAt, Instant finishedAt, String result, String error,
-        List<CrewApproval> approvals) {
+        List<String> after, boolean requiresSuccess, WorkerState state, Instant queuedAt, Instant startedAt,
+        Instant finishedAt, String result, String error, List<CrewApproval> approvals) {
 
     private static final int MAX_APPROVALS = 20;
 
     public CrewWorker {
+        after = after == null ? List.of() : List.copyOf(after);
         approvals = approvals == null ? List.of() : List.copyOf(approvals);
     }
 
+    public CrewWorker(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model, WorkerState state,
+            Instant queuedAt, Instant startedAt, Instant finishedAt, String result, String error,
+            List<CrewApproval> approvals) {
+        this(name, brief, grant, model, List.of(), false, state, queuedAt, startedAt, finishedAt, result, error,
+                approvals);
+    }
+
     static CrewWorker queued(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model, Instant at) {
-        return new CrewWorker(name, brief, grant, model, WorkerState.QUEUED, at, null, null, null, null, List.of());
+        return queued(name, brief, grant, model, List.of(), false, at);
+    }
+
+    static CrewWorker queued(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model,
+            List<String> after, boolean requiresSuccess, Instant at) {
+        return new CrewWorker(name, brief, grant, model, after, requiresSuccess, WorkerState.QUEUED, at, null, null,
+                null, null, List.of());
     }
 
     CrewWorker started(Instant at) {
-        return new CrewWorker(name, brief, grant, model, WorkerState.RUNNING, queuedAt, at, null, null, null,
-                approvals);
+        return new CrewWorker(name, brief, grant, model, after, requiresSuccess, WorkerState.RUNNING, queuedAt, at,
+                null, null, null, approvals);
     }
 
     CrewWorker finished(WorkerState outcome, Instant at, String output, String errorType) {
-        return new CrewWorker(name, brief, grant, model, outcome, queuedAt, startedAt, at, output, errorType,
-                approvals);
+        return new CrewWorker(name, brief, grant, model, after, requiresSuccess, outcome, queuedAt, startedAt, at,
+                output, errorType, approvals);
     }
 
     CrewWorker withApproval(CrewApproval approval) {
@@ -40,7 +54,7 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
         next.removeIf(kept -> kept.id().equals(approval.id()));
         next.add(approval);
         List<CrewApproval> bounded = next.subList(Math.max(0, next.size() - MAX_APPROVALS), next.size());
-        return new CrewWorker(name, brief, grant, model, state, queuedAt, startedAt, finishedAt, result, error,
-                bounded);
+        return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
+                finishedAt, result, error, bounded);
     }
 }

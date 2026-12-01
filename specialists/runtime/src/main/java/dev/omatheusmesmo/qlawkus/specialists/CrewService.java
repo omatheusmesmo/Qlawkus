@@ -68,7 +68,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final int MAX_BRIEF = 2_000;
     private static final int MAX_REQUEST = 2_000;
     private static final int MAX_TOOLS = 30;
+    private static final int MAX_DEPTH = 4;
     private static final int MAX_APPROVAL_SUMMARY = 500;
+    private static final String CREW_TIMEOUT_ERROR = "crew duration limit reached (qlawkus.specialists.crew.max-duration)";
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
     private static final String CREW_MDC = "crew";
@@ -108,6 +110,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final Map<String, Crew> running = new LinkedHashMap<>();
     private final Map<String, Crew> waiting = new LinkedHashMap<>();
     private final Map<String, CrewTracing.Run> traces = new HashMap<>();
+    private final Map<String, ScheduledFuture<?>> crewDeadlines = new HashMap<>();
     private boolean stopping;
 
     @Inject
@@ -242,8 +245,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         var now = clock.instant();
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
                 tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief(), grantOf(task),
-                        modelOf(task), now)).toList(), 0, null,
-                request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
+                        modelOf(task), afterOf(task), task.requiresSuccess(), now)).toList(),
+                0, null, request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
         if (starts) {
             run(crew);
@@ -470,6 +473,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Crew updated = crew.update(worker -> worker.state() == WorkerState.RUNNING
                     ? worker.finished(WorkerState.INTERRUPTED, now, null, null) : worker);
             interrupted.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.INTERRUPTED, now));
+            updated = resolveDependencies(updated, null, now);
             if (updated.settled()) {
                 Crew closed = updated.markNotified();
                 store.save(closed);
@@ -497,6 +501,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         stopping = true;
         alive.forEach(Job::interrupt);
         alive.forEach(Job::cancelDeadline);
+        crewDeadlines.values().forEach(deadline -> deadline.cancel(false));
+        crewDeadlines.clear();
         traces.values().forEach(CrewTracing.Run::interrupted);
         traces.clear();
         timers.shutdownNow();
@@ -507,7 +513,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Crew crew = null;
             CrewWorker next = null;
             for (Crew candidate : running.values()) {
-                next = candidate.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
+                next = candidate.workers().stream()
+                        .filter(worker -> worker.state() == WorkerState.QUEUED && isReady(candidate, worker))
                         .findFirst().orElse(null);
                 if (next != null) {
                     crew = candidate;
@@ -519,7 +526,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
             var now = clock.instant();
             CrewTracing.Run trace = traceOf(crew.id());
-            Job job = new Job(crew.id(), next.name(), next.brief(), crew.origin(), now, next.model(), trace);
+            String prompt = CrewResultFrame.workerPrompt(PROMPT, crew, next);
+            Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace);
             trace.started(next.name());
             Crew updated = crew.update(next.name(), worker -> worker.started(now));
             running.put(crew.id(), updated);
@@ -572,7 +580,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         MDC.put(CREW_MDC, job.crewId);
         try (Scope ignored = job.trace.enter(job.name)) {
             return ModelScope.callAs(servedName(job.model), job,
-                    () -> turn.run(ConversationId.crew(job.crewId, job.name), PROMPT + job.brief, job.origin));
+                    () -> turn.run(ConversationId.crew(job.crewId, job.name), job.prompt, job.origin));
         } finally {
             MDC.remove(CREW_MDC);
         }
@@ -648,6 +656,41 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         close(finished, false);
     }
 
+    private void expireCrew(String crewId) {
+        Crew finished;
+        synchronized (this) {
+            if (stopping) {
+                return;
+            }
+            Crew crew = running.get(crewId);
+            if (crew == null || crew.settled()) {
+                return;
+            }
+            var now = clock.instant();
+            List<CrewWorker> unfinished = unfinished(crew);
+            Crew closed = crew.update(worker -> {
+                if (worker.state().isFinished()) {
+                    return worker;
+                }
+                if (worker.state() == WorkerState.RUNNING) {
+                    return worker.finished(WorkerState.TIMEOUT, now, null, null);
+                }
+                return worker.finished(WorkerState.CANCELLED, now, null, CREW_TIMEOUT_ERROR);
+            });
+            CrewTracing.Run trace = traceOf(crewId);
+            for (CrewWorker worker : unfinished) {
+                WorkerState outcome = worker.state() == WorkerState.RUNNING ? WorkerState.TIMEOUT
+                        : WorkerState.CANCELLED;
+                meterWorker(worker.startedAt(), outcome, now);
+                trace.workerEnded(worker.name(), workerOutcome(outcome), outcome == WorkerState.TIMEOUT);
+            }
+            trace.event("timeout");
+            alive.stream().filter(job -> job.crewId.equals(crewId)).forEach(Job::abandon);
+            finished = conclude(closed, outcomeOf(closed));
+        }
+        close(finished, false);
+    }
+
     /** Records a worker's outcome once. Returns the crew when this was its last unfinished worker. */
     private Crew settle(Job job, WorkerState state, String output, String error) {
         if (stopping || job.settled) {
@@ -660,10 +703,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         var now = clock.instant();
         Crew updated = crew.update(job.name, worker -> worker.finished(state, now, output, error));
-        running.put(job.crewId, updated);
         meterWorker(job.startedAt, state, now);
         job.trace.workerEnded(job.name, workerOutcome(state),
                 state == WorkerState.FAILED || state == WorkerState.TIMEOUT);
+        updated = resolveDependencies(updated, job.trace, now);
+        running.put(job.crewId, updated);
         if (updated.settled()) {
             return conclude(updated, outcomeOf(updated));
         }
@@ -671,8 +715,70 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return null;
     }
 
+    private Crew resolveDependencies(Crew crew, CrewTracing.Run trace, Instant now) {
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            Map<String, CrewWorker> byName = workersByName(crew);
+            for (CrewWorker worker : crew.workers()) {
+                if (worker.state() != WorkerState.QUEUED || !worker.requiresSuccess() || !isReady(byName, worker)) {
+                    continue;
+                }
+                CrewWorker failed = firstNonDonePredecessor(byName, worker);
+                if (failed != null) {
+                    String reason = "cancelled: predecessor " + failed.name() + " ended as " + failed.state();
+                    crew = crew.update(worker.name(),
+                            target -> target.finished(WorkerState.CANCELLED, now, null, reason));
+                    meterWorker(null, WorkerState.CANCELLED, now);
+                    if (trace != null) {
+                        trace.workerEnded(worker.name(), AgentMeters.WORKER_CANCELLED, false);
+                    }
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return crew;
+    }
+
+    private static boolean isReady(Crew crew, CrewWorker worker) {
+        return worker.after().isEmpty() || isReady(workersByName(crew), worker);
+    }
+
+    private static boolean isReady(Map<String, CrewWorker> byName, CrewWorker worker) {
+        for (String dependency : worker.after()) {
+            CrewWorker predecessor = byName.get(dependency);
+            if (predecessor == null || !predecessor.state().isFinished()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static CrewWorker firstNonDonePredecessor(Map<String, CrewWorker> byName, CrewWorker worker) {
+        for (String dependency : worker.after()) {
+            CrewWorker predecessor = byName.get(dependency);
+            if (predecessor != null && predecessor.state() != WorkerState.DONE) {
+                return predecessor;
+            }
+        }
+        return null;
+    }
+
+    private static Map<String, CrewWorker> workersByName(Crew crew) {
+        Map<String, CrewWorker> byName = new HashMap<>();
+        for (CrewWorker candidate : crew.workers()) {
+            byName.put(candidate.name(), candidate);
+        }
+        return byName;
+    }
+
     /** Writes the final board, drops the crew from the running or waiting set and starts the next waiting crew. */
     private Crew conclude(Crew crew, String outcome) {
+        ScheduledFuture<?> deadline = crewDeadlines.remove(crew.id());
+        if (deadline != null) {
+            deadline.cancel(false);
+        }
         var now = clock.instant();
         Crew finished = crew.markNotified();
         saveQuietly(finished);
@@ -706,6 +812,55 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         running.put(crew.id(), crew);
         traces.put(crew.id(), tracing.begin(crew.id(), crew.workers().stream()
                 .filter(worker -> worker.state() == WorkerState.QUEUED).map(CrewWorker::name).toList()));
+        Duration timeout = crewTimeout(crew);
+        if (crew.workers().size() > 1 || timeout.compareTo(settings.workerTimeout()) < 0) {
+            crewDeadlines.put(crew.id(), timers.schedule(() -> expireCrew(crew.id()),
+                    timeout.toMillis(), TimeUnit.MILLISECONDS));
+        }
+    }
+
+    private Duration crewTimeout(Crew crew) {
+        int depth = maxChainDepth(crew);
+        int workers = crew.workers().size();
+        int slots = Math.max(1, concurrency);
+        int waves = Math.max(depth, (workers + slots - 1) / slots);
+        Duration cap = settings.maxDuration();
+        long perWorkerMillis = settings.workerTimeout().toMillis();
+        if (perWorkerMillis <= 0) {
+            return cap;
+        }
+        long capMillis = cap.toMillis();
+        long totalMillis = perWorkerMillis > capMillis / waves ? capMillis : perWorkerMillis * waves;
+        return Duration.ofMillis(Math.min(totalMillis, capMillis));
+    }
+
+    private static int maxChainDepth(Crew crew) {
+        Map<String, List<String>> deps = new HashMap<>();
+        for (CrewWorker worker : crew.workers()) {
+            deps.put(worker.name(), worker.after());
+        }
+        Map<String, Integer> depths = new HashMap<>();
+        int max = 1;
+        for (CrewWorker worker : crew.workers()) {
+            max = Math.max(max, chainDepth(worker.name(), deps, depths));
+        }
+        return max;
+    }
+
+    private static int chainDepth(String name, Map<String, List<String>> deps, Map<String, Integer> depths) {
+        Integer known = depths.get(name);
+        if (known != null) {
+            return known;
+        }
+        int childMax = 0;
+        for (String dep : deps.getOrDefault(name, List.of())) {
+            if (deps.containsKey(dep)) {
+                childMax = Math.max(childMax, chainDepth(dep, deps, depths));
+            }
+        }
+        int depth = 1 + childMax;
+        depths.put(name, depth);
+        return depth;
     }
 
     private CrewTracing.Run traceOf(String crewId) {
@@ -909,6 +1064,59 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (looksSecret(title) || tasks.stream().anyMatch(task -> looksSecret(task.brief()))) {
             throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
         }
+        validateDependencies(tasks, names);
+    }
+
+    private void validateDependencies(List<CrewTask> tasks, Set<String> names) {
+        Map<String, List<String>> graph = new HashMap<>();
+        for (CrewTask task : tasks) {
+            List<String> after = afterOf(task);
+            for (String dep : task.after() == null ? List.<String>of() : task.after()) {
+                if (dep == null || !names.contains(dep)) {
+                    throw SpecialistProblem.invalid("Task '" + task.name() + "' depends on unknown task '"
+                            + dep + "'.");
+                }
+                if (dep.equals(task.name())) {
+                    throw SpecialistProblem.invalid("Task '" + task.name() + "' cannot depend on itself.");
+                }
+            }
+            graph.put(task.name(), after);
+        }
+        Map<String, Integer> visit = new HashMap<>();
+        Map<String, Integer> depths = new HashMap<>();
+        int maxDepth = 1;
+        for (CrewTask task : tasks) {
+            maxDepth = Math.max(maxDepth, measureDepth(task.name(), graph, visit, depths));
+        }
+        int limit = Math.max(1, Math.min(settings.maxDepth(), MAX_DEPTH));
+        if (maxDepth > limit) {
+            throw SpecialistProblem.invalid("Task dependency depth " + maxDepth + " exceeds the limit of "
+                    + limit + ".");
+        }
+    }
+
+    private static int measureDepth(String name, Map<String, List<String>> graph, Map<String, Integer> visit,
+            Map<String, Integer> depths) {
+        Integer state = visit.get(name);
+        if (Integer.valueOf(1).equals(state)) {
+            throw SpecialistProblem.invalid("Task dependencies must not contain a cycle.");
+        }
+        if (Integer.valueOf(2).equals(state)) {
+            return depths.get(name);
+        }
+        visit.put(name, 1);
+        int childMax = 0;
+        for (String dep : graph.getOrDefault(name, List.of())) {
+            childMax = Math.max(childMax, measureDepth(dep, graph, visit, depths));
+        }
+        visit.put(name, 2);
+        int depth = 1 + childMax;
+        depths.put(name, depth);
+        return depth;
+    }
+
+    private static List<String> afterOf(CrewTask task) {
+        return task.after() == null ? List.of() : task.after().stream().distinct().toList();
     }
 
     private SpecialistsConfig.Tier modelOf(CrewTask task) {
@@ -945,7 +1153,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
         private final String crewId;
         private final String name;
-        private final String brief;
+        private final String prompt;
         private final CrewOrigin origin;
         private final Instant startedAt;
         private final SpecialistsConfig.Tier model;
@@ -956,11 +1164,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private Thread thread;
         private ScheduledFuture<?> deadline;
 
-        private Job(String crewId, String name, String brief, CrewOrigin origin, Instant startedAt,
+        private Job(String crewId, String name, String prompt, CrewOrigin origin, Instant startedAt,
                 SpecialistsConfig.Tier model, CrewTracing.Run trace) {
             this.crewId = crewId;
             this.name = name;
-            this.brief = brief;
+            this.prompt = prompt;
             this.origin = origin;
             this.startedAt = startedAt;
             this.model = model;

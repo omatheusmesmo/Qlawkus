@@ -17,6 +17,8 @@ class ToolDescriptionTest {
         assertTrue(description.contains("runSpecialists"), description);
         assertTrue(description.contains("scheduleTask"), description);
         assertTrue(description.contains("do not need each other's results"), description);
+        assertTrue(description.contains("use after when a task needs another task's result; a task with after starts only when those finish"),
+                description);
     }
 
     @Test

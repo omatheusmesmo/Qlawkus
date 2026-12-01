@@ -63,6 +63,14 @@ final class CrewFixtures {
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
             Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, maxToolCalls,
+                onFinish, replyTimeout, maxActive, maxQueued, resumeOnStart, 3, Duration.ofMinutes(30));
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart, int maxDepth,
+            Duration maxDuration) {
         return new SpecialistsConfig.CrewSettings() {
             @Override
             public int maxActive() {
@@ -127,6 +135,16 @@ final class CrewFixtures {
             @Override
             public Duration replyTimeout() {
                 return replyTimeout;
+            }
+
+            @Override
+            public int maxDepth() {
+                return maxDepth;
+            }
+
+            @Override
+            public Duration maxDuration() {
+                return maxDuration;
             }
         };
     }

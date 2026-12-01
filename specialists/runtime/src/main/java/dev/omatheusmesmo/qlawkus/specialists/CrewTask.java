@@ -1,12 +1,15 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.langchain4j.model.output.structured.Description;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
 
 /**
  * One task of a crew as the model asks for it. The brief is everything its worker is given. The model is a tier
- * the owner permits, and {@code null} means the default chain.
+ * the owner permits, and {@code null} means the default chain. {@code after} names earlier tasks in the same crew
+ * that must finish before this task starts.
  */
 @RegisterForReflection
 public record CrewTask(
@@ -24,13 +27,33 @@ public record CrewTask(
         List<String> tools,
         @Description("Optional model tier the worker runs on: default, fallback, primary or secondary, as the owner "
                 + "permits. Leave out for the default. Cheap fetch-and-summarize work can use fallback or secondary.")
-        String model) {
+        String model,
+        @Description("Optional names of other tasks in this crew that must finish before this task starts.")
+        @JsonProperty(required = false)
+        List<String> after,
+        @Description("Optional; when true, this task is cancelled without running if any task in after did not "
+                + "succeed. Default false.")
+        @JsonProperty(required = false)
+        @JsonAlias("requires-success")
+        boolean requiresSuccess) {
 
     public CrewTask(String name, String brief) {
-        this(name, brief, null, null, null);
+        this(name, brief, null, null, null, null, false);
     }
 
     public CrewTask(String name, String brief, String access, List<String> tools) {
-        this(name, brief, access, tools, null);
+        this(name, brief, access, tools, null, null, false);
+    }
+
+    public CrewTask(String name, String brief, String access, List<String> tools, String model) {
+        this(name, brief, access, tools, model, null, false);
+    }
+
+    public CrewTask(String name, String brief, List<String> after) {
+        this(name, brief, null, null, null, after, false);
+    }
+
+    public CrewTask(String name, String brief, List<String> after, boolean requiresSuccess) {
+        this(name, brief, null, null, null, after, requiresSuccess);
     }
 }

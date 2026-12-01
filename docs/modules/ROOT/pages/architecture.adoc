@@ -236,7 +236,7 @@ A crew is a set of workers that carry out the owner's tasks in the background wh
 
 The agent has three tools, usable only from an authenticated owner conversation:
 
-* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. When other crews are already running it is queued instead, and the reply says its position and how many crews are ahead of it. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling and a `tools` list, described under "What a worker may do". The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
+* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. When other crews are already running it is queued instead, and the reply says its position and how many crews are ahead of it. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling, a `tools` list (described under "What a worker may do"), an `after` list of earlier task names to wait for, and `requiresSuccess` (also accepted as `requires-success`, described under "Task dependencies"). The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
 * `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT`, `CANCELLED` or `INTERRUPTED`, with what it was granted, the approvals decided for it and the result once there is one, and the `summary` the closing reply wrote when there is one. A crew that is waiting for its turn also shows its position. Access class `READ`.
 * `cancelCrew(id)` cancels the queued and running workers, and a crew that is still waiting is cancelled without ever starting. Access class `UPDATE`: it stops work and deletes nothing of the owner's, so a matrix that asks before deletes does not hold it up while the workers keep going.
 
@@ -248,7 +248,31 @@ The agent has three tools, usable only from an authenticated owner conversation:
 
 === Limits and timeouts
 
-A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). Each task may name a model tier, and the crew has a token budget and a limit on tool calls per worker, described under "Model tier, token budget and tool calls". A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A cancelled or timed-out worker runs no further tool call and makes no further model call: a model call already in flight may still finish, and every tool or model call after that is refused instead of run. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). Each task may name a model tier, and the crew has a token budget and a limit on tool calls per worker, described under "Model tier, token budget and tool calls". A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. The crew's overall deadline is the sum of `worker-timeout` along its longest dependency chain (and sequential waves when `concurrency` is narrower), bounded by `qlawkus.specialists.crew.max-duration` (default `30m`). When that overall deadline expires, running workers end as `TIMEOUT` and queued workers end as `CANCELLED`. A cancelled or timed-out worker runs no further tool call and makes no further model call: a model call already in flight may still finish, and every tool or model call after that is refused instead of run. A failing worker records the type of the error only and does not stop independent tasks. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+
+=== Task dependencies
+
+A task may declare `after`, a list of other task names in the same crew, and `requiresSuccess` (also accepted as `requires-success`, default `false`). A task with `after` stays `QUEUED` until every named predecessor settles (`DONE`, `FAILED`, `TIMEOUT`, `CANCELLED` or `INTERRUPTED`):
+
+* When `requiresSuccess` is `true` and any predecessor ended in a state other than `DONE`, the dependent task is cancelled without running (`CANCELLED`), recording which predecessor did not succeed. Downstream tasks that also set `requiresSuccess` settle transitively.
+* Otherwise (`requiresSuccess` is `false` or every predecessor finished `DONE`), the dependent worker starts and receives each predecessor's result appended to its brief inside a defused `<crew-result worker="..." state="...">` untrusted-data block. If a predecessor did not succeed, the block tells the worker which input is missing and its state.
+* Reading a predecessor's output grants no extra permissions: each task keeps its own `access` ceiling and `tools` list. A read-only verifier is simply a task with `access: read` and `after` naming the worker tasks.
+
+At `startCrew`, unknown predecessor names, self-dependencies, cycles and chains deeper than `qlawkus.specialists.crew.max-depth` (default `3`, hard cap `4`) are refused. Depth is counted in tasks: a task with no `after` has depth `1`, and a task waiting on it has depth `2`.
+
+Example (research two sources in parallel, then compare):
+
+[source,json]
+----
+{
+  "title": "Compare release options",
+  "tasks": [
+    {"name": "option-a", "brief": "Fetch and summarize option A release notes.", "access": "read"},
+    {"name": "option-b", "brief": "Fetch and summarize option B release notes.", "access": "read"},
+    {"name": "compare", "brief": "Compare the two options and recommend one.", "access": "read", "after": ["option-a", "option-b"], "requires-success": true}
+  ]
+}
+----
 
 === Model tier, token budget and tool calls
 
