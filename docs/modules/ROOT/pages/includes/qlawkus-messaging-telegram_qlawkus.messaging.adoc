@@ -112,5 +112,26 @@ endif::add-copy-button-to-env-var[]
 |string
 |
 
+a| [[qlawkus-messaging-telegram_qlawkus-messaging-telegram-sync-profile]] [.property-path]##link:#qlawkus-messaging-telegram_qlawkus-messaging-telegram-sync-profile[`+++qlawkus.messaging.telegram.sync-profile+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.telegram.sync-profile+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether the agent sets its Telegram profile at startup: the name, the description, the short description and the command menu. Each value is written only when Telegram holds a different one, and a failure is logged once without stopping the boot.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_TELEGRAM_SYNC_PROFILE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_TELEGRAM_SYNC_PROFILE+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 |===
 

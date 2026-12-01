@@ -120,9 +120,9 @@ public class TelegramPoller {
     }
 
     private void dispatch(TelegramUpdate update) {
-        Uni.createFrom().item(() -> adapter.mapUpdate(update))
+        Uni.createFrom().item(update)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                .flatMap(adapter::receive)
+                .flatMap(adapter::receiveUpdate)
                 .subscribe().with(
                         r -> {},
                         err -> Log.errorf(err, "Telegram poll processing error updateId=%d", update.updateId()));

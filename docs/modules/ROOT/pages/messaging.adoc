@@ -186,6 +186,29 @@ A plain `docker compose restart` reuses the existing container and does not re-r
 
 The webhook path is `/api/webhook/telegram` (the Slack and WhatsApp adapters, when enabled, use `/api/webhook/slack` and `/api/webhook/whatsapp`).
 
+=== Profile and command menu
+
+At startup the agent brings the bot's Telegram profile in line with the xref:brand.adoc[Brand Kit]: the display name from `qlawkus.brand.name`, a description that says what the bot is and that it answers only its owner, the short description from `qlawkus.brand.tagline`, and the `/` command menu, which lists `/approve`, `/deny` and `/verbose` with a line each. A value is written only when Telegram holds a different one, so a restart that changes nothing sends no request. A failure, such as a rejected token, is logged once with its cause and the step to take, and never stops the agent from starting.
+
+The menu follows the commands the agent answers, so a new owner command appears there once it is answered. To keep the profile you set by hand in BotFather, set `QLAWKUS_MESSAGING_TELEGRAM_SYNC_PROFILE=false`. The profile photo is the one thing the Bot API cannot set; see xref:brand.adoc#_avatar[Brand Kit] for the BotFather step.
+
+=== Reactions and typing
+
+While a turn runs, the owner's message carries a reaction, so the owner sees that the agent picked the message up without a status message in the chat:
+
+[cols="1,3", options="header"]
+|===
+| Reaction | Shown when
+
+| 👀
+| The turn starts.
+
+| ✍
+| The turn is still running after 10 seconds.
+|===
+
+Both reactions are removed when the turn ends, whether the reply was sent or the turn failed, so the chat is left with the reply alone. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, and Qlawkus uses only the two above.
+
 == Documents and images
 
 In the console chat, the paperclip button next to the message box opens the file chooser. The chosen files appear above the message box with their size and a button to remove each one, and a file that is too large, empty or not a PDF, PNG or JPEG is refused as soon as it is chosen, with the reason. You can also send a file to the bot in Discord or Telegram. Add a question in the chat message or caption. With a file alone, Qlawkus describes its contents. Each file can contain up to 2 MiB. The console and Discord accept up to three files per message. Telegram analyzes each document or photo message separately. Webhook delivery of those updates requires the shared secret described above.
@@ -287,7 +310,7 @@ Each platform draws the card with what it has:
 
 * **Text fallback.** A platform without native cards receives the card as text: the mark, the title, the body, the fields, the progress bar, the footer, and a line that names the commands for the actions, such as `Reply /approve 7f3a or /deny 7f3a.` Every line is escaped for the platform's markup, so a tool preview that contains Markdown, HTML, a link or an image is shown as written and does not format the message.
 * **Discord.** A card is a Components V2 container. Its accent bar takes the colour of the card's state from the xref:brand.adoc[Brand Kit], the title carries the mark, and the actions are Approve and Deny buttons. Discord answers 400 to a payload whose shape it refuses, so the card is then sent as an embed of the same colour, and if Discord refuses that too, as the text fallback. A card that changes state can be edited in place. Every system message suppresses all mentions, so no text in a card can ping anyone. The buttons keep the payloads and the rules described in xref:approvals.adoc#_buttons[Owner Approvals].
-* **Telegram.** An approval card carries Approve and Deny buttons. Their payloads and the rules that decide a request are unchanged: a press is turned into the typed command from the user who pressed it, see xref:approvals.adoc#_buttons[Owner Approvals]. If the buttons cannot be sent, the text fallback is sent instead, so a request is never left without a way to decide.
+* **Telegram.** The card is drawn natively in MarkdownV2: the title line carries the state mark and a bold title, each field is a monospace `label: value` line, the progress bar follows, the footer is italic, and the actions are an inline keyboard. Every line that came from the model or a tool is escaped, so a link or a Markdown marker in it is shown as written. Link previews are off for system messages. An approval card carries Approve and Deny buttons, whose payloads and the rules that decide a request are unchanged: a press is turned into the typed command from the user who pressed it, see xref:approvals.adoc#_buttons[Owner Approvals]. If the card cannot be drawn with its keyboard or its formatting, it is sent as plain text with the commands written out, so a request is never left without a way to decide.
 * **Slack.** A Block Kit card inside a colour bar. The bar takes the card's state colour from the xref:brand.adoc[Brand Kit], the title carries the mark, then the lines, the fields and the footer follow, and the commands are written out as text. Slack has no buttons yet: they need an interactivity endpoint, so an approval is answered with the typed `/approve` or `/deny` command. Link previews are off for system messages, and every text from the model or a tool is escaped for Slack's markup, so it cannot mention a channel, link or format the message.
 * **WhatsApp.** Up to three options are reply buttons and four are a list. A press is turned into the typed command from the sender, see xref:approvals.adoc#_buttons[Owner Approvals]. If Meta refuses the buttons, the text card with its commands is sent instead. WhatsApp cannot edit a sent message, so a card is not updated while it works. When it reaches a final state (done or failed), one headline line follows.
 

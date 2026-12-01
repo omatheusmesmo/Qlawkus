@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
@@ -32,6 +33,12 @@ import java.util.Optional;
 @ApplicationScoped
 public class TelegramProviderAdapter implements MessagingProvider {
 
+    static final String ACKNOWLEDGED_REACTION = "\uD83D\uDC40";
+    static final String WRITING_REACTION = "\u270D";
+    private static final String MARKDOWN_V2 = "MarkdownV2";
+    private static final TelegramBotClient.LinkPreviewOptions NO_LINK_PREVIEW =
+            new TelegramBotClient.LinkPreviewOptions(true);
+
     @Inject
     TelegramConfig config;
 
@@ -47,6 +54,8 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Inject
     MediaDownloader mediaDownloader;
+
+    Duration reactionDelay = Duration.ofSeconds(10);
 
     @Override
     public String providerId() {
@@ -141,28 +150,72 @@ public class TelegramProviderAdapter implements MessagingProvider {
     @Override
     public Uni<Optional<String>> sendCard(String chatId, MessageCard card) {
         Optional<String> token = botToken();
-        if (token.isEmpty() || card.actions().isEmpty()) {
+        if (token.isEmpty()) {
             return sendCardText(chatId, card);
         }
-        var buttons = new TelegramBotClient.InlineKeyboardMarkup(List.of(card.actions().stream()
-                .map(action -> new TelegramBotClient.InlineKeyboardButton(action.label(), action.payload()))
-                .toList()));
-        String text = CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT);
         return Uni.createFrom()
-                .item(() -> {
-                    botClient.sendMessage(token.get(), new TelegramBotClient.SendMessageRequest(chatId, text, null, buttons));
-                    return Optional.<String>empty();
-                })
+                .item(() -> Optional.of(String.valueOf(postCard(token.get(), chatId, card))))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onFailure().recoverWithUni(failure -> {
-                    Log.warnf("Telegram: card buttons could not be delivered, sending text error=%s",
-                            failure.getClass().getSimpleName());
+                    Log.warnf("Telegram: card could not be drawn natively, sending it as text: %s",
+                            DeliveryProblems.explain("telegram", failure));
                     return sendCardText(chatId, card);
                 });
     }
 
+    @Override
+    public Uni<Optional<String>> updateCard(String chatId, String messageRef, MessageCard card) {
+        Optional<String> token = botToken();
+        if (token.isEmpty()) {
+            return sendCard(chatId, card);
+        }
+        return Uni.createFrom()
+                .item(() -> {
+                    editCard(token.get(), chatId, Long.parseLong(messageRef), card);
+                    return Optional.of(messageRef);
+                })
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .onFailure().recoverWithUni(failure -> {
+                    Log.warnf("Telegram: card could not be edited, sending it again: %s",
+                            DeliveryProblems.explain("telegram", failure));
+                    return sendCard(chatId, card);
+                });
+    }
+
+    private long postCard(String token, String chatId, MessageCard card) {
+        TelegramBotClient.InlineKeyboardMarkup keyboard = card.actions().isEmpty() ? null : TelegramCardRenderer.keyboard(card);
+        TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token,
+                new TelegramBotClient.SendMessageRequest(chatId, TelegramCardRenderer.render(card), MARKDOWN_V2,
+                        keyboard, NO_LINK_PREVIEW));
+        if (response == null || response.result() == null) {
+            throw new IllegalStateException("Telegram sendMessage returned no message");
+        }
+        return response.result().messageId();
+    }
+
+    private void editCard(String token, String chatId, long messageId, MessageCard card) {
+        botClient.editMessageText(token, new TelegramBotClient.EditMessageTextRequest(chatId, messageId,
+                TelegramCardRenderer.render(card), MARKDOWN_V2, NO_LINK_PREVIEW));
+        botClient.editMessageReplyMarkup(token, new TelegramBotClient.EditMessageReplyMarkupRequest(chatId, messageId,
+                TelegramCardRenderer.keyboard(card)));
+    }
+
     private Uni<Optional<String>> sendCardText(String chatId, MessageCard card) {
-        return send(chatId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+        Optional<String> token = botToken();
+        if (token.isEmpty()) {
+            return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
+        }
+        return Uni.createFrom()
+                .item(() -> {
+                    TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token.get(),
+                            new TelegramBotClient.SendMessageRequest(chatId,
+                                    CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT), null, null,
+                                    NO_LINK_PREVIEW));
+                    return response == null || response.result() == null
+                            ? Optional.<String>empty()
+                            : Optional.of(String.valueOf(response.result().messageId()));
+                })
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
 
     /**
@@ -216,6 +269,47 @@ public class TelegramProviderAdapter implements MessagingProvider {
                     messageId, new TelegramBotClient.InlineKeyboardMarkup(List.of())));
         } catch (RuntimeException failure) {
             Log.debugf("Telegram: removing approval buttons failed: %s", failure.getMessage());
+        }
+    }
+
+    /**
+     * Receives an update from the poller or the webhook. The owner's message gets the acknowledgement reaction when
+     * the turn starts and loses it when the turn ends, whether the reply was sent or the turn failed; a turn still
+     * running after {@link #reactionDelay} also shows the writing reaction.
+     */
+    public Uni<MessagingResponse> receiveUpdate(TelegramUpdate update) {
+        MessagingMessage message = mapUpdate(update);
+        Optional<String> token = botToken();
+        if (token.isEmpty()) {
+            return receive(message);
+        }
+        String chatId = message.chatId();
+        long messageId = update.message().messageId();
+        Cancellable writing = scheduleWritingReaction(token.get(), chatId, messageId);
+        setReaction(token.get(), chatId, messageId, ACKNOWLEDGED_REACTION);
+        return receive(message)
+                .onTermination().invoke(writing::cancel)
+                .onTermination().call(() -> Uni.createFrom().voidItem()
+                        .invoke(() -> setReaction(token.get(), chatId, messageId, null))
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()));
+    }
+
+    private Cancellable scheduleWritingReaction(String token, String chatId, long messageId) {
+        return Uni.createFrom().voidItem()
+                .onItem().delayIt().by(reactionDelay)
+                .emitOn(Infrastructure.getDefaultWorkerPool())
+                .subscribe().with(ignored -> setReaction(token, chatId, messageId, WRITING_REACTION));
+    }
+
+    private void setReaction(String token, String chatId, long messageId, String emoji) {
+        List<TelegramBotClient.ReactionType> reaction = emoji == null
+                ? List.of()
+                : List.of(TelegramBotClient.ReactionType.ofEmoji(emoji));
+        try {
+            botClient.setMessageReaction(token,
+                    new TelegramBotClient.SetMessageReactionRequest(chatId, messageId, reaction));
+        } catch (RuntimeException failure) {
+            Log.debugf("Telegram: setMessageReaction failed chatId=%s: %s", chatId, failure.getMessage());
         }
     }
 

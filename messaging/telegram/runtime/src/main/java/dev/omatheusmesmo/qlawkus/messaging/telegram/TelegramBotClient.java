@@ -158,12 +158,20 @@ public interface TelegramBotClient {
             @JsonProperty("chat_id") String chatId,
             String text,
             @JsonProperty("parse_mode") String parseMode,
-            @JsonProperty("reply_markup") InlineKeyboardMarkup replyMarkup
+            @JsonProperty("reply_markup") InlineKeyboardMarkup replyMarkup,
+            @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions
     ) {
         public SendMessageRequest(String chatId, String text, String parseMode) {
-            this(chatId, text, parseMode, null);
+            this(chatId, text, parseMode, null, null);
+        }
+
+        public SendMessageRequest(String chatId, String text, String parseMode, InlineKeyboardMarkup replyMarkup) {
+            this(chatId, text, parseMode, replyMarkup, null);
         }
     }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record LinkPreviewOptions(@JsonProperty("is_disabled") boolean disabled) {}
 
     record InlineKeyboardMarkup(@JsonProperty("inline_keyboard") List<List<InlineKeyboardButton>> inlineKeyboard) {}
 
@@ -178,16 +186,71 @@ public interface TelegramBotClient {
             @JsonProperty("reply_markup") InlineKeyboardMarkup replyMarkup
     ) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     record EditMessageTextRequest(
             @JsonProperty("chat_id") String chatId,
             @JsonProperty("message_id") long messageId,
-            String text
-    ) {}
+            String text,
+            @JsonProperty("parse_mode") String parseMode,
+            @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions
+    ) {
+        public EditMessageTextRequest(String chatId, long messageId, String text) {
+            this(chatId, messageId, text, null, null);
+        }
+    }
 
     record DeleteMessageRequest(
             @JsonProperty("chat_id") String chatId,
             @JsonProperty("message_id") long messageId
     ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotNameResponse(boolean ok, BotName result) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotName(String name) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SetMyNameRequest(String name) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotDescriptionResponse(boolean ok, BotDescription result) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotDescription(String description) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SetMyDescriptionRequest(String description) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotShortDescriptionResponse(boolean ok, BotShortDescription result) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotShortDescription(@JsonProperty("short_description") String shortDescription) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record SetMyShortDescriptionRequest(@JsonProperty("short_description") String shortDescription) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotCommandsResponse(boolean ok, List<BotCommand> result) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BotCommand(String command, String description) {}
+
+    record SetMyCommandsRequest(List<BotCommand> commands) {}
+
+    record SetMessageReactionRequest(
+            @JsonProperty("chat_id") String chatId,
+            @JsonProperty("message_id") long messageId,
+            List<ReactionType> reaction
+    ) {}
+
+    record ReactionType(String type, String emoji) {
+
+        public static ReactionType ofEmoji(String emoji) {
+            return new ReactionType("emoji", emoji);
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record SendMessageResponse(boolean ok, SentMessage result) {}
@@ -208,6 +271,56 @@ public interface TelegramBotClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record GetUpdatesResponse(boolean ok, List<TelegramUpdate> result) {}
+
+    @GET
+    @Path("/getMyName")
+    @Produces(MediaType.APPLICATION_JSON)
+    BotNameResponse getMyName(@PathParam("token") String token);
+
+    @POST
+    @Path("/setMyName")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    void setMyName(@PathParam("token") String token, SetMyNameRequest request);
+
+    @GET
+    @Path("/getMyDescription")
+    @Produces(MediaType.APPLICATION_JSON)
+    BotDescriptionResponse getMyDescription(@PathParam("token") String token);
+
+    @POST
+    @Path("/setMyDescription")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    void setMyDescription(@PathParam("token") String token, SetMyDescriptionRequest request);
+
+    @GET
+    @Path("/getMyShortDescription")
+    @Produces(MediaType.APPLICATION_JSON)
+    BotShortDescriptionResponse getMyShortDescription(@PathParam("token") String token);
+
+    @POST
+    @Path("/setMyShortDescription")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    void setMyShortDescription(@PathParam("token") String token, SetMyShortDescriptionRequest request);
+
+    @GET
+    @Path("/getMyCommands")
+    @Produces(MediaType.APPLICATION_JSON)
+    BotCommandsResponse getMyCommands(@PathParam("token") String token);
+
+    @POST
+    @Path("/setMyCommands")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    void setMyCommands(@PathParam("token") String token, SetMyCommandsRequest request);
+
+    @POST
+    @Path("/setMessageReaction")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    void setMessageReaction(@PathParam("token") String token, SetMessageReactionRequest request);
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {
