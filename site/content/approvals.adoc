@@ -169,7 +169,7 @@ A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) i
 
 === The heartbeat
 
-The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, because the next beat reuses a request that is still pending for the same tool and arguments. Each reuse is counted as the `reused` outcome of `qlawkus.approval.requests`, and each held call as `qlawkus.approval.unattended`; see xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself]. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
+The heartbeat turn is unattended too. With `qlawkus.heartbeat.unattended` at its default (`matrix`) it gets the same treatment as a crew worker: the matrix decides, and a `delete` or a `send` always waits. The same call over two beats leaves one pending request, as described under Repeated calls below. Each reuse is counted as the `reused` outcome of `qlawkus.approval.requests`, and each held call as `qlawkus.approval.unattended`; see xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself]. A contributed (MCP) tool cannot wait for an approval, so a call that would have to wait is refused in the turn, in the heartbeat and in a crew worker alike. See xref:scheduler.adoc#_heartbeat[Heartbeat] for the warning about `allow` tools.
 
 === What it does not cover
 
@@ -246,6 +246,12 @@ After the owner approves or denies, the agent resumes the conversation the reque
 Expiry and review do **not** resume the agent: the owner is told in the chat, and no model turn is spent while nobody is there.
 
 Requests that came from the REST API or the console have no chat to resume into. Their outcome is recorded and visible in the queue, but the agent is not woken; the owner tells it the outcome in the next message.
+
+== Repeated calls
+
+A call that is still waiting for the owner is not asked twice. When the agent asks again for the same tool with the same arguments in the same conversation while the first request is pending, the existing request is handed back to the agent and the owner gets no second card. The call is matched on the exact arguments, so a different recipient or a different event is a new request. Once the first request is decided, the same call can be requested again and gets a new request.
+
+The resumed turn lists the other gated calls of its conversation, by request id, tool and preview, with their status. A pending call is still waiting for the owner and its outcome will follow. A call that was already executed, denied, failed or expired is not run again. The agent is told not to request any of them again. The newest 20 are listed.
 
 == Restarts and NEEDS_REVIEW
 

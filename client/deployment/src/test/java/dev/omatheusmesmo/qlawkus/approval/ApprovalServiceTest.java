@@ -122,21 +122,39 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void anIdenticalCallFromTheOwnersChatIsCreatedAgainAndNeverReused() {
-        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
-        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+    void anIdenticalCallFromTheOwnersChatWhilePendingIsReusedAndTheOwnerIsAskedOnce() {
+        String first = service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        String second = service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
 
-        assertEquals(2.0, requests(AgentMeters.APPROVAL_CREATED));
-        assertEquals(0.0, requests(AgentMeters.APPROVAL_REUSED));
+        assertEquals(1, store.list().size());
+        String id = store.list().get(0).id();
+        assertTrue(first.contains(id));
+        assertTrue(second.contains(id));
+        assertEquals(1, notifier.origin.size(), "the owner gets one card, not one per repeated call");
+        assertEquals(1.0, requests(AgentMeters.APPROVAL_CREATED));
+        assertEquals(1.0, requests(AgentMeters.APPROVAL_REUSED));
     }
 
     @Test
-    void outsideTheHeartbeatTheSameCallStillCreatesARequestEachTime() {
+    void anIdenticalCallAfterTheFirstWasDecidedCreatesANewRequest() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        service.deny(store.list().get(0).id(), "owner");
+
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
 
         assertEquals(2, store.list().size());
         assertEquals(2, notifier.origin.size());
+    }
+
+    @Test
+    void anIdenticalCallFromAnotherConversationIsNeverJoinedToThisOne() {
+        AgentDeliveryContext.Snapshot other = new AgentDeliveryContext.Snapshot("telegram:99", "telegram", "99");
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        service.requestApproval("sendEmail", ARGS, "telegram:99", other);
+
+        assertEquals(2, store.list().size());
+        assertEquals(0.0, requests(AgentMeters.APPROVAL_REUSED));
     }
 
     private double requests(String outcome) {
@@ -264,11 +282,11 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void callingTheGatedToolAgainCreatesAnotherPendingRequestAndApprovesNothing() {
+    void callingTheGatedToolAgainWhilePendingJoinsTheRequestAndApprovesNothing() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
 
-        assertEquals(2, store.list().size());
+        assertEquals(1, store.list().size());
         assertTrue(store.list().stream().allMatch(request -> request.status() == ApprovalStatus.PENDING));
         assertEquals(0, tools.calls.size());
     }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ApprovalResumePromptTest {
@@ -12,7 +13,7 @@ class ApprovalResumePromptTest {
 
     @Test
     void anExecutedOutcomeCarriesTheBoundedResultAsDataAndNeverAnInvitationToRepeatIt() {
-        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.EXECUTED, "sent to ana"));
+        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.EXECUTED, "sent to ana"), List.of());
 
         assertTrue(prompt.contains("EXECUTED"));
         assertTrue(prompt.contains("sent to ana"));
@@ -21,7 +22,7 @@ class ApprovalResumePromptTest {
 
     @Test
     void aDeniedOutcomeSaysTheActionDidNotRun() {
-        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.DENIED, null));
+        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.DENIED, null), List.of());
 
         assertTrue(prompt.contains("denied"));
         assertTrue(prompt.contains("did not run"));
@@ -29,7 +30,7 @@ class ApprovalResumePromptTest {
 
     @Test
     void aFailedOutcomeSaysItDidNotComplete() {
-        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.FAILED, "boom"));
+        String prompt = ApprovalResumePrompt.render(request(ApprovalStatus.FAILED, "boom"), List.of());
 
         assertTrue(prompt.contains("FAILED"));
         assertTrue(prompt.contains("boom"));

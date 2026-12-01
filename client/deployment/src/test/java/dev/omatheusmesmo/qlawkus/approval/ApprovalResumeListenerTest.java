@@ -202,6 +202,42 @@ class ApprovalResumeListenerTest {
         assertTrue(decided.isEmpty());
     }
 
+    @Test
+    void theResumedTurnIsToldWhichOtherCallsAreStillPendingAndAResubmissionJoinsThem() {
+        ApprovalService service = service();
+        String otherArgs = "{\"to\":\"bo@example.com\"}";
+        String thirdArgs = "{\"to\":\"caio@example.com\"}";
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        service.requestApproval("sendEmail", otherArgs, "telegram:42", ORIGIN);
+        service.requestApproval("sendEmail", thirdArgs, "telegram:42", ORIGIN);
+        String approvedId = idOf(ApprovalBinding.canonicalArguments(ARGS));
+        String pendingId = idOf(ApprovalBinding.canonicalArguments(otherArgs));
+        String deniedId = idOf(ApprovalBinding.canonicalArguments(thirdArgs));
+        service.deny(deniedId, "owner");
+
+        service.approve(approvedId, "owner");
+
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(agent, times(2)).chat(eq("telegram:42"), prompt.capture());
+        assertTrue(prompt.getValue().contains(pendingId), prompt.getValue());
+        assertTrue(prompt.getValue().contains("PENDING"), prompt.getValue());
+        assertTrue(prompt.getValue().contains(deniedId), prompt.getValue());
+        assertTrue(prompt.getValue().contains("DENIED"), prompt.getValue());
+
+        String resubmitted = service.requestApproval("sendEmail", otherArgs, "telegram:42", ORIGIN);
+
+        assertTrue(resubmitted.contains(pendingId), resubmitted);
+        assertEquals(3, store.list().size(), "the resumed turn must not open a second request for the other call");
+    }
+
+    private String idOf(String canonicalArguments) {
+        return store.list().stream()
+                .filter(request -> request.arguments().equals(canonicalArguments))
+                .findFirst()
+                .orElseThrow()
+                .id();
+    }
+
     private ApprovalService service() {
         ApprovalNotifier notifier = new ApprovalNotifier() {
             @Override
@@ -224,6 +260,7 @@ class ApprovalResumeListenerTest {
                 Runnable::run, new AgentDeliveryContext(), AgentMeters.disabled(), Clock.fixed(START,
                         ZoneOffset.UTC), List.of(), tool -> PermissionLevel.ALLOW);
         created.recover();
+        listener.approvals = created;
         return created;
     }
 

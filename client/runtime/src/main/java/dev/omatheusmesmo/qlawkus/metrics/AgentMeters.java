@@ -101,7 +101,7 @@ public class AgentMeters {
     /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a gated call was refused before any request existed. */
     public static final String APPROVAL_REFUSED = "refused";
 
-    /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a heartbeat asked again for a call that is still pending. */
+    /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a conversation asked again for a call that is still pending in it. */
     public static final String APPROVAL_REUSED = "reused";
 
     /** The {@code outcome} tag of {@link #APPROVAL_DECISIONS} for an owner approval. */

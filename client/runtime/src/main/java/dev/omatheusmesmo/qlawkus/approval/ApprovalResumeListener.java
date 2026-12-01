@@ -13,6 +13,8 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Resumes the conversation a decided request came from, so the agent can tell the owner what happened
@@ -37,6 +39,9 @@ public class ApprovalResumeListener {
     @Inject
     Instance<CrewOutcomeSink> crewOutcomes;
 
+    @Inject
+    ApprovalService approvals;
+
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {
         Infrastructure.getDefaultWorkerPool().execute(() -> withRequestContext(() -> resume(event.request())));
     }
@@ -53,7 +58,12 @@ public class ApprovalResumeListener {
         AgentDeliveryContext.Snapshot previous = deliveryContext.snapshot();
         deliveryContext.set(request.memoryId(), request.providerId(), request.chatId());
         try {
-            String response = agentRunner.chat(request.memoryId(), ApprovalResumePrompt.render(request));
+            List<ApprovalRequest> related = approvals.list().stream()
+                    .filter(other -> !other.id().equals(request.id())
+                            && Objects.equals(request.memoryId(), other.memoryId()))
+                    .limit(ApprovalResumePrompt.RELATED_MAX)
+                    .toList();
+            String response = agentRunner.chat(request.memoryId(), ApprovalResumePrompt.render(request, related));
             if (response != null && !response.isBlank()) {
                 resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), response));
             }
