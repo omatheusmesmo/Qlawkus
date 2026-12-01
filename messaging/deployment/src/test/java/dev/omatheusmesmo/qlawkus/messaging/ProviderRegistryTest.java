@@ -6,8 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import jakarta.enterprise.inject.Instance;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -104,5 +106,48 @@ class ProviderRegistryTest {
 
         assertThrows(UnsupportedOperationException.class,
                 () -> registry.activeProviders().add(provider("x")));
+    }
+
+    @Test
+    void awaitReady_returnsAtOnceForAProviderThatIsReadyAndForOneThatNeverComes() {
+        MessagingProvider ready = provider("telegram");
+        when(ready.isReady()).thenReturn(true);
+        MessagingProvider never = provider("discord");
+        when(never.isReady()).thenReturn(false);
+        registry.providers = instanceOf(ready, never);
+        registry.config = configWith(Map.of());
+        when(registry.config.providerReadyWait()).thenReturn(Duration.ofMillis(300));
+        registry.init();
+
+        long start = System.nanoTime();
+        assertTrue(registry.awaitReady("telegram"));
+        assertFalse(registry.awaitReady("unknown"));
+        assertFalse(registry.awaitReady("discord"));
+
+        long elapsedMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+        assertTrue(elapsedMs >= 300 && elapsedMs < 3000, "waited " + elapsedMs + " ms for the one that never came");
+    }
+
+    @Test
+    void awaitReady_waitsForAProviderThatConnectsLate() {
+        MessagingProvider late = provider("discord");
+        AtomicBoolean connected = new AtomicBoolean();
+        when(late.isReady()).thenAnswer(call -> connected.get());
+        registry.providers = instanceOf(late);
+        registry.config = configWith(Map.of());
+        when(registry.config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
+        registry.init();
+        Thread connect = Thread.ofVirtual().start(() -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            connected.set(true);
+        });
+
+        assertTrue(registry.awaitReady("discord"));
+        assertTrue(connected.get());
+        connect.interrupt();
     }
 }

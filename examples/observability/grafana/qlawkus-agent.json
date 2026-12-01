@@ -1833,8 +1833,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Active crews",
-      "description": "1 while this process runs a crew, 0 otherwise.",
+      "title": "Active and queued crews",
+      "description": "Crews this process is running (up to max-active) and crews waiting in the queue behind them.",
       "id": 46,
       "datasource": {
         "type": "prometheus",
@@ -1870,6 +1870,15 @@
           "expr": "max(qlawkus_crew_active)",
           "legendFormat": "active",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(qlawkus_crew_queued)",
+          "legendFormat": "queued",
+          "refId": "B"
         }
       ]
     },

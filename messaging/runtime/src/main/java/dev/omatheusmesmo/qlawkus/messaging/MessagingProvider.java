@@ -11,6 +11,15 @@ public interface MessagingProvider {
 
     String providerId();
 
+    /**
+     * Whether a send can succeed right now. An adapter that connects in the background answers {@code false}
+     * until the connection is up, so a notice produced during startup can wait for it instead of being lost.
+     * Adapters that call a stateless HTTP API are always ready.
+     */
+    default boolean isReady() {
+        return true;
+    }
+
     MessagingFormat supportedFormat();
 
     Uni<MessagingResponse> receive(MessagingMessage message);

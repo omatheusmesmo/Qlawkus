@@ -126,6 +126,8 @@ If login fails, Qlawkus logs the cause at WARN and retries in the background wit
 When SmallRye Health is installed, `/q/health/ready` includes the `discord-gateway` check with `data.status` set to `connected`, `degraded` or `disabled`.
 A disconnected Discord adapter reports `degraded` while its readiness check stays `UP`, so HTTP and other messaging channels can continue to serve requests.
 
+A result the agent produces without being asked, such as a crew's completion notice or a scheduled task's reply, waits for the Gateway to connect before it is sent, for at most `qlawkus.messaging.provider-ready-wait` (default 60 seconds), and is then sent anyway. This matters right after a restart, when the Gateway is still logging in.
+
 Discord closes HTTP connections that sit idle, so a reply that follows hours of silence (a daily scheduled task, for example) could find a dead connection and fail with `Connection reset by peer`.
 Qlawkus closes its own idle Discord connections after 20 seconds, and retries a reply, an approval prompt or a file up to three more times with a short backoff when the connection itself fails.
 Each message carries a single nonce across those attempts, so Discord never posts it twice, and a refusal from Discord (a missing permission, for example) is not retried.

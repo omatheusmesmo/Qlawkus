@@ -169,6 +169,23 @@ class DiscordProviderAdapterTest {
         assertReadiness(check, "degraded");
     }
 
+    @Test
+    void theProviderIsReadyOnlyOnceTheGatewayConnectsOrWhenNothingWillConnectIt() {
+        assertTrue(adapter.isReady(), "no bot token, so nothing is going to connect and nobody should wait");
+
+        when(config.botToken()).thenReturn(Optional.of("fixture-token"));
+        assertFalse(adapter.isReady());
+
+        var gateway = mockGateway();
+        adapter.connect(Mono.just(gateway));
+        try {
+            assertTrue(adapter.isReady());
+        } finally {
+            adapter.stop();
+        }
+        assertFalse(adapter.isReady());
+    }
+
     private void assertReadiness(DiscordReadinessCheck check, String status) {
         var response = check.call().await().atMost(Duration.ofSeconds(2));
         assertEquals(HealthCheckResponse.Status.UP, response.getStatus());

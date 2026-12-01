@@ -195,6 +195,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
         return gatewayClient;
     }
 
+    /** Ready once the Gateway is connected, or when no bot token is set and nothing is going to connect it. */
+    @Override
+    public boolean isReady() {
+        return gatewayClient != null || config.botToken().isEmpty();
+    }
+
     private void postStartupGreeting(GatewayDiscordClient gateway) {
         config.startupChannelId().ifPresent(channelId ->
                 gateway.getChannelById(Snowflake.of(channelId))

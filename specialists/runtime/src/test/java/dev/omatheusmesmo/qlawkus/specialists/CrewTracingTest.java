@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.queueing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -228,6 +229,35 @@ class CrewTracingTest {
         SpanData crew = only("qlawkus.crew");
         assertEquals("interrupted", text(crew, "qlawkus.crew.outcome"));
         assertEquals(2, spans("qlawkus.crew.worker").size());
+    }
+
+    @Test
+    void crewsRunningSideBySideAndOneThatWaitedEachKeepTheirOwnTrace() {
+        timers.setRemoveOnCancelPolicy(true);
+        CrewService service = new CrewService(queueing(4, 2, 2, 3, false), new CrewStore(state.resolve("crews")),
+                (conversation, prompt, origin) -> {
+                    awaitUninterruptibly(gate);
+                    return "done";
+                }, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers,
+                new AgentMeters(new SimpleMeterRegistry()), CrewTracing.of(tracer));
+        Crew first = service.start(TITLE, tasks("a"), ORIGIN);
+        Crew second = service.start(TITLE, tasks("b"), ORIGIN);
+        Crew third = service.start(TITLE, tasks("c"), ORIGIN);
+
+        gate.countDown();
+        await(() -> spans("qlawkus.crew").size() == 3);
+
+        List<SpanData> crews = spans("qlawkus.crew");
+        assertEquals(List.of(first.id(), second.id(), third.id()).stream().sorted().toList(),
+                crews.stream().map(span -> text(span, "qlawkus.crew.id")).sorted().toList());
+        for (SpanData crew : crews) {
+            List<SpanData> workers = spans("qlawkus.crew.worker").stream()
+                    .filter(worker -> worker.getParentSpanId().equals(crew.getSpanId())).toList();
+            assertEquals(1, workers.size(), crew.toString());
+            assertEquals(crew.getTraceId(), workers.get(0).getTraceId());
+            assertEquals(text(crew, "qlawkus.crew.id"), text(workers.get(0), "qlawkus.crew.id"));
+            assertEquals("done", text(crew, "qlawkus.crew.outcome"));
+        }
     }
 
     @Test

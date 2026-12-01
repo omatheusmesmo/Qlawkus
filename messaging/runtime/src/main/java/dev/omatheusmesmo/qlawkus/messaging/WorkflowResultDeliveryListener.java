@@ -31,6 +31,7 @@ public class WorkflowResultDeliveryListener {
 
         Stage stage;
         try {
+            notificationService.awaitReady(event.providerId());
             var report = notificationService.sendTracked(event.providerId(), event.chatId(), event.response(), null)
                     .await().indefinitely();
             stage = switch (report.status()) {

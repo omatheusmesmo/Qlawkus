@@ -8,14 +8,19 @@ import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -132,6 +137,50 @@ class NotificationServiceTest {
         verify(provider).send("chat-1", notice);
         verify(audit).record(new TaskAuditEvent("task", run, "telegram", TaskAuditEvent.Stage.FAILURE_NOTICE_SENT,
                 null, null, null, 1, 1));
+    }
+
+    @Test
+    void aWorkflowResultWaitsForAProviderThatConnectsLateInsteadOfBeingDropped() {
+        AtomicBoolean connected = new AtomicBoolean();
+        AtomicReference<Boolean> connectedWhenSent = new AtomicReference<>();
+        when(provider.isReady()).thenAnswer(call -> connected.get());
+        when(provider.send("chat-1", "Crew finished.")).thenAnswer(call -> {
+            connectedWhenSent.set(connected.get());
+            return Uni.createFrom().voidItem();
+        });
+        when(chunkingService.chunk("Crew finished.", "telegram")).thenReturn(List.of("Crew finished."));
+        MessagingConfig config = mock(MessagingConfig.class);
+        when(config.provider()).thenReturn(Map.of());
+        when(config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
+        var registry = new ProviderRegistry();
+        registry.providers = instanceOfProviders();
+        registry.config = config;
+        registry.init();
+        service.providerRegistry = registry;
+        var listener = new WorkflowResultDeliveryListener();
+        listener.notificationService = service;
+        listener.audit = mock(TaskAudit.class);
+        Thread connect = Thread.ofVirtual().start(() -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            connected.set(true);
+        });
+
+        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "chat-1", "Crew finished."));
+
+        assertEquals(Boolean.TRUE, connectedWhenSent.get());
+        verify(provider, times(1)).send("chat-1", "Crew finished.");
+        connect.interrupt();
+    }
+
+    @SuppressWarnings("unchecked")
+    private Instance<MessagingProvider> instanceOfProviders() {
+        var instance = mock(Instance.class);
+        when(instance.iterator()).thenReturn(List.of(provider).iterator());
+        return instance;
     }
 
     @Test

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.queueing;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -23,6 +24,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -150,6 +152,75 @@ class CrewToolsTest {
 
         String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
         assertEquals(null, crews.status(id).request());
+    }
+
+    @Test
+    void theQueueAndTheResumeHaveTheirDefaults() throws NoSuchMethodException {
+        assertEquals("1", defaultOf("maxActive"));
+        assertEquals("3", defaultOf("maxQueued"));
+        assertEquals("true", defaultOf("resumeOnStart"));
+    }
+
+    @Test
+    void aSecondCrewIsQueuedAndTheReplySaysWhereItStandsAndTheStatusShowsThePosition() {
+        CountDownLatch release = new CountDownLatch(1);
+        CrewService service = crews = new CrewService(queueing(4, 2, 1, 1, true),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> {
+                    try {
+                        release.await();
+                    } catch (InterruptedException stop) {
+                        throw new IllegalStateException(stop);
+                    }
+                    return "result text";
+                }, executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        tools.startCrew("first", TASKS);
+
+        String queued = tools.startCrew("second", TASKS);
+        String refused = tools.startCrew("third", TASKS);
+
+        assertTrue(queued.startsWith("Queued crew "), queued);
+        assertTrue(queued.contains("position 1"), queued);
+        assertTrue(queued.contains("behind 1 crew"), queued);
+        assertTrue(refused.startsWith("Error"), refused);
+        String id = queued.substring("Queued crew ".length(), "Queued crew ".length() + 16);
+        String status = tools.crewStatus(id);
+        assertTrue(status.contains("Queued at position 1"), status);
+        assertTrue(status.contains("- a: QUEUED"), status);
+        assertTrue(tools.cancelCrew(id).contains("CANCELLED"));
+        release.countDown();
+    }
+
+    @Test
+    void anInterruptedWorkerIsDescribedSoTheModelDoesNotRerunItBlindly() {
+        CountDownLatch release = new CountDownLatch(1);
+        CrewStore store = new CrewStore(state.resolve("crews"));
+        CrewService before = new CrewService(queueing(4, 1, 1, 1, true), store,
+                (conversation, prompt, origin) -> {
+                    try {
+                        release.await();
+                    } catch (InterruptedException stop) {
+                        throw new IllegalStateException(stop);
+                    }
+                    return "x";
+                }, executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        delivery.set("telegram:42", "telegram", "42");
+        Crew started = before.start("research", TASKS, new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> before.status(started.id()).workers().get(0).state() == WorkerState.RUNNING);
+        before.stop();
+        release.countDown();
+        CrewService after = crews = new CrewService(queueing(4, 1, 1, 1, true), store,
+                (conversation, prompt, origin) -> "x", executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        after.recover();
+
+        String status = new CrewTools(after, delivery, CrewFixtures.admin()).crewStatus(started.id());
+
+        assertTrue(status.contains("- a: INTERRUPTED"), status);
+        assertTrue(status.contains("interrupted by a restart"), status);
     }
 
     @Test

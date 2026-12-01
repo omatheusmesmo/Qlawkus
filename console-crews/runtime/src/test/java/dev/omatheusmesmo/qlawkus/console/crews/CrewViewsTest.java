@@ -63,10 +63,13 @@ class CrewViewsTest {
                 worker("two", WorkerState.DONE, T0, T0.plusSeconds(1)),
                 worker("three", WorkerState.FAILED, T0, T0.plusSeconds(1)),
                 worker("four", WorkerState.TIMEOUT, T0, T0.plusSeconds(1)),
-                worker("five", WorkerState.CANCELLED, null, T0.plusSeconds(1)));
+                worker("five", WorkerState.CANCELLED, null, T0.plusSeconds(1)),
+                worker("six", WorkerState.INTERRUPTED, T0, T0.plusSeconds(1)));
 
-        assertEquals("2 done, 1 failed, 1 timed out, 1 cancelled", CrewViews.view(crew, T0, ZONE).summary());
-        assertEquals("2 done, 1 failed, 1 timed out, 1 cancelled", CrewViews.rows(List.of(crew), T0, ZONE).get(0).summary());
+        assertEquals("2 done, 1 failed, 1 timed out, 1 cancelled, 1 interrupted",
+                CrewViews.view(crew, T0, ZONE).summary());
+        assertEquals("2 done, 1 failed, 1 timed out, 1 cancelled, 1 interrupted",
+                CrewViews.rows(List.of(crew), T0, ZONE).get(0).summary());
     }
 
     @Test

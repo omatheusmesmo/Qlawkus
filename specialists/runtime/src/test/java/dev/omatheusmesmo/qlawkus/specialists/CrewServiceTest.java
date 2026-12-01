@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.queueing;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -542,6 +543,244 @@ class CrewServiceTest {
 
     private static ChatResponse answer(int tokens) {
         return ChatResponse.builder().aiMessage(AiMessage.from("ok")).tokenUsage(new TokenUsage(tokens, 0)).build();
+    }
+
+    @Test
+    void aStartPastMaxActiveQueuesUpToMaxQueuedAndTheNextIsRefused() {
+        CrewService service = queueingService(1, 2, false, this::held);
+
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+        Crew second = service.start("second", tasks("b"), ORIGIN);
+        Crew third = service.start("third", tasks("c"), ORIGIN);
+
+        assertTrue(service.placeOf(first.id()).isEmpty());
+        assertEquals(new CrewService.QueuePlace(1, 1), service.placeOf(second.id()).orElseThrow());
+        assertEquals(new CrewService.QueuePlace(2, 2), service.placeOf(third.id()).orElseThrow());
+        assertEquals(List.of(WorkerState.QUEUED), states(service, second.id()));
+        assertEquals(409, assertThrows(SpecialistProblem.class,
+                () -> service.start("fourth", tasks("d"), ORIGIN)).status());
+        assertEquals(1, store().find(second.id()).orElseThrow().workers().size());
+        gate.countDown();
+        await(() -> service.status(third.id()).settled());
+    }
+
+    @Test
+    void aQueueOfZeroRefusesTheSecondCrewAsBefore() {
+        CrewService service = queueingService(1, 0, false, this::held);
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+
+        assertEquals(409, assertThrows(SpecialistProblem.class,
+                () -> service.start("second", tasks("b"), ORIGIN)).status());
+        gate.countDown();
+        await(() -> service.status(first.id()).settled());
+    }
+
+    @Test
+    void theQueueAdvancesInOrderWhenTheActiveCrewSettles() {
+        List<String> order = new CopyOnWriteArrayList<>();
+        CrewService service = queueingService(1, 3, false, conversation -> {
+            order.add(conversation.substring(conversation.lastIndexOf('-') + 1));
+            return held(conversation);
+        });
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+        Crew second = service.start("second", tasks("b"), ORIGIN);
+        Crew third = service.start("third", tasks("c"), ORIGIN);
+        await(() -> order.size() == 1);
+
+        assertEquals(List.of("a"), order);
+        gate.countDown();
+        await(() -> service.status(third.id()).settled());
+
+        assertEquals(List.of("a", "b", "c"), order);
+        assertEquals(List.of(WorkerState.DONE), states(service, first.id()));
+        assertEquals(List.of(WorkerState.DONE), states(service, second.id()));
+        assertTrue(service.placeOf(third.id()).isEmpty());
+    }
+
+    @Test
+    void theQueueAdvancesWhenTheActiveCrewIsCancelled() {
+        CrewService service = queueingService(1, 3, false, this::held);
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+        Crew second = service.start("second", tasks("b"), ORIGIN);
+        await(() -> running.get() == 1);
+
+        service.cancel(first.id());
+        gate.countDown();
+        await(() -> service.status(second.id()).settled());
+
+        assertEquals(List.of(WorkerState.DONE), states(service, second.id()));
+    }
+
+    @Test
+    void cancellingAQueuedCrewNeverStartsItAndNotifiesTheChat() {
+        List<String> ran = new CopyOnWriteArrayList<>();
+        CrewService service = queueingService(1, 3, false, conversation -> {
+            ran.add(conversation);
+            return held(conversation);
+        });
+        Crew first = service.start("first", tasks("a"), ORIGIN);
+        Crew second = service.start("second", tasks("b", "c"), ORIGIN);
+        Crew third = service.start("third", tasks("d"), ORIGIN);
+
+        Crew cancelled = service.cancel(second.id());
+
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED), states(service, second.id()));
+        assertTrue(cancelled.settled());
+        assertEquals(new CrewService.QueuePlace(1, 1), service.placeOf(third.id()).orElseThrow());
+        assertEquals(1, notices.size());
+        gate.countDown();
+        await(() -> service.status(third.id()).settled());
+        assertEquals(List.of("qlawkus-crew-" + first.id() + "-a", "qlawkus-crew-" + third.id() + "-d"), ran);
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED),
+                store().find(second.id()).orElseThrow().workers().stream().map(CrewWorker::state).toList());
+    }
+
+    @Test
+    void theConcurrencyLimitIsSharedByTwoActiveCrews() {
+        CrewService service = queueingService(2, 3, 2, false, this::held);
+
+        Crew first = service.start("first", tasks("a", "b"), ORIGIN);
+        Crew second = service.start("second", tasks("c", "d"), ORIGIN);
+        await(() -> running.get() == 2);
+
+        assertEquals(List.of(WorkerState.RUNNING, WorkerState.RUNNING), states(service, first.id()));
+        assertEquals(List.of(WorkerState.QUEUED, WorkerState.QUEUED), states(service, second.id()));
+        assertTrue(service.placeOf(second.id()).isEmpty(), "admitted, it only waits for a worker slot");
+        gate.countDown();
+        await(() -> service.status(second.id()).settled());
+        assertEquals(2, peak.get());
+    }
+
+    @Test
+    void aRestartResumesQueuedWorkersAndInterruptsTheOneThatWasRunning() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        Crew started = before.start("research", tasks("a", "b", "c"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+        List<String> forgotten = new CopyOnWriteArrayList<>();
+        List<String> ran = new CopyOnWriteArrayList<>();
+
+        CrewService after = new CrewService(queueing(4, 1, 1, 3, true), store(), new CrewWorkerTurn() {
+            @Override
+            public String run(String conversation, String prompt, CrewOrigin origin) {
+                ran.add(conversation);
+                return "resumed";
+            }
+
+            @Override
+            public void forget(String conversation) {
+                forgotten.add(conversation);
+            }
+        }, executor, notices::add, text -> text, Clock.systemUTC());
+        after.recover();
+        await(() -> after.status(started.id()).settled());
+
+        assertEquals(List.of(WorkerState.INTERRUPTED, WorkerState.DONE, WorkerState.DONE),
+                states(after, started.id()));
+        assertEquals(List.of("qlawkus-crew-" + started.id() + "-b", "qlawkus-crew-" + started.id() + "-c"), ran);
+        assertEquals(List.of("qlawkus-crew-" + started.id() + "-a"), forgotten);
+        await(() -> notices.size() == 1);
+        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED)"), text(notices.get(0)));
+        assertEquals(WorkerState.INTERRUPTED, store().find(started.id()).orElseThrow().workers().get(0).state());
+        assertEquals("resumed", after.status(started.id()).workers().get(1).result());
+    }
+
+    @Test
+    void anInterruptedWorkerIsNeverRunAgainEvenWhenNothingElseIsLeft() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        Crew started = before.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+
+        CrewService after = new CrewService(queueing(4, 1, 1, 3, true), store(),
+                (conversation, prompt, origin) -> {
+                    throw new AssertionError("an interrupted worker must not run again");
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        after.recover();
+        after.recover();
+
+        assertEquals(List.of(WorkerState.INTERRUPTED), states(after, started.id()));
+        assertEquals(1, notices.size());
+        assertTrue(text(notices.get(0)).contains("a (INTERRUPTED)"), text(notices.get(0)));
+    }
+
+    @Test
+    void aRestartKeepsQueuedCrewsQueuedInOrderBehindTheOneThatHadStarted() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        Crew first = before.start("first", tasks("a", "b"), ORIGIN);
+        Crew second = before.start("second", tasks("c"), ORIGIN);
+        Crew third = before.start("third", tasks("d"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+        List<String> ran = new CopyOnWriteArrayList<>();
+
+        CrewService after = new CrewService(queueing(4, 1, 1, 3, true), store(),
+                (conversation, prompt, origin) -> {
+                    ran.add(conversation.substring(conversation.lastIndexOf('-') + 1));
+                    return "ok";
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        after.recover();
+        await(() -> after.status(third.id()).settled());
+
+        assertEquals(List.of("b", "c", "d"), ran);
+        assertEquals(List.of(WorkerState.INTERRUPTED, WorkerState.DONE), states(after, first.id()));
+        assertEquals(List.of(WorkerState.DONE), states(after, second.id()));
+    }
+
+    @Test
+    void aRestartWithResumeOffCancelsEveryUnfinishedWorkerAsBefore() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        Crew first = before.start("first", tasks("a", "b"), ORIGIN);
+        Crew second = before.start("second", tasks("c"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+
+        CrewService after = new CrewService(queueing(4, 1, 1, 3, false), store(),
+                (conversation, prompt, origin) -> {
+                    throw new AssertionError("resume-on-start=false must not run a worker");
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+        after.recover();
+
+        assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED), states(after, first.id()));
+        assertEquals(List.of(WorkerState.CANCELLED), states(after, second.id()));
+        assertEquals(2, notices.size());
+    }
+
+    @Test
+    void aBoardWithAnInterruptedWorkerRoundTripsThroughTheFile() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        Crew started = before.start("research", tasks("a"), ORIGIN);
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+        new CrewService(queueing(4, 1, 1, 3, true), store(), (conversation, prompt, origin) -> "x", executor,
+                notices::add, text -> text, Clock.systemUTC()).recover();
+
+        String file = read(started.id());
+
+        assertTrue(file.contains("\"INTERRUPTED\""), file);
+        assertEquals(WorkerState.INTERRUPTED, store().find(started.id()).orElseThrow().workers().get(0).state());
+    }
+
+    private CrewService queueingService(int maxActive, int maxQueued, boolean resume,
+            Function<String, String> worker) {
+        return queueingService(maxActive, maxQueued, 2, resume, worker);
+    }
+
+    private CrewService queueingService(int maxActive, int maxQueued, int concurrency, boolean resume,
+            Function<String, String> worker) {
+        return new CrewService(queueing(4, concurrency, maxActive, maxQueued, resume), store(),
+                (conversation, prompt, origin) -> worker.apply(conversation), executor, notices::add,
+                text -> text, Clock.systemUTC());
     }
 
     private static ScheduledThreadPoolExecutor timers() {

@@ -6,6 +6,7 @@ import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
+import java.time.Duration;
 import java.util.Map;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
@@ -16,6 +17,13 @@ public interface MessagingConfig {
      * Per-provider configuration keyed by provider ID (e.g. telegram, discord).
      */
     Map<String, ProviderConfig> provider();
+
+    /**
+     * Longest a workflow result, such as a crew's completion notice, waits for its provider to be ready
+     * before it is sent anyway. It only matters right after startup, while an adapter is still connecting.
+     */
+    @WithDefault("60s")
+    Duration providerReadyWait();
 
     /**
      * Tool activity shown in a status message while a turn runs.
