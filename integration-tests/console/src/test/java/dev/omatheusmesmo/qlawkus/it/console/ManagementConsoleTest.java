@@ -20,14 +20,14 @@ class ManagementConsoleTest {
 
   @Test
   void pages_requireAuthentication() {
-    given().when().get("/console/memory").then().statusCode(401);
-    given().when().get("/console/skills").then().statusCode(401);
-    given().when().get("/console/cognition").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/memory");
+    ConsoleAuth.assertRequiresLogin("/console/skills");
+    ConsoleAuth.assertRequiresLogin("/console/cognition");
   }
 
   @Test
   void memoryPage_rendersReadViewAndActions() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/memory")
         .then().statusCode(200)
         .body(containsString("<h1>Memory</h1>"))
@@ -38,7 +38,7 @@ class ManagementConsoleTest {
 
   @Test
   void skillsPage_rendersTableAndActions() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/skills")
         .then().statusCode(200)
         .body(containsString("<h1>Skills</h1>"))
@@ -48,7 +48,7 @@ class ManagementConsoleTest {
 
   @Test
   void cognitionPage_showsUnavailableInMarkdownBuild() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/cognition")
         .then().statusCode(200)
         .body(containsString("<h1>Cognition</h1>"))
@@ -57,7 +57,7 @@ class ManagementConsoleTest {
 
   @Test
   void sharedNav_linksTheManagementPages() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/memory")
         .then().statusCode(200)
         .body(containsString("href=\"/console/skills\""))

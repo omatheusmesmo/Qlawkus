@@ -244,6 +244,11 @@ body {
 .theme-choice:hover { color: #fff; }
 .theme-choice[aria-checked="true"] { background: var(--accent-strong); color: #fff; font-weight: 600; }
 .sidebar-foot { margin-top: auto; color: #a8a2b0; font-size: 13px; }
+.sidebar-session { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; border-top: 1px solid #2f2b38; }
+.sidebar-user { font-family: var(--mono); font-size: 13px; color: #d8d4dd; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-logout { margin: 0; }
+.sidebar-logout .btn { background: var(--sidebar-soft); border-color: #3a3642; color: #ece9f0; }
+.sidebar-logout .btn:hover { border-color: var(--accent); color: #fff; }
 
 .content {
   flex: 1;

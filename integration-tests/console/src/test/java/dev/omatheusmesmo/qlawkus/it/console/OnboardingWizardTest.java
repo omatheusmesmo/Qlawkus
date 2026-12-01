@@ -45,13 +45,13 @@ class OnboardingWizardTest {
 
   @Test
   void setupPage_requiresAuthentication() {
-    given().when().get("/console/setup").then().statusCode(401);
-    given().when().post("/console/setup/llm").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/setup");
+    ConsoleAuth.assertPostRequiresLogin("/console/setup/llm");
   }
 
   @Test
   void setupPage_rendersPhaseAAndPhaseB() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/setup")
         .then().statusCode(200)
         .body(containsString("First-run setup"))
@@ -69,7 +69,7 @@ class OnboardingWizardTest {
    */
   @Test
   void googleStep_waitsForAnOAuthClientInsteadOfOfferingToAuthorize() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/setup")
         .then().statusCode(200)
         .body(containsString("GOOGLE_CLIENT_ID"))
@@ -78,7 +78,7 @@ class OnboardingWizardTest {
 
   @Test
   void llmStep_writesTheApiKeySecret() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("apiKey", "real-secret-key")
         .formParam("baseUrl", "https://example.test/v1")
@@ -94,7 +94,7 @@ class OnboardingWizardTest {
 
   @Test
   void llmStep_storesTheChosenProviderSoTheEmbeddingModelFollowsIt() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("provider", "nvidia")
         .formParam("apiKey", "real-secret-key")
@@ -110,7 +110,7 @@ class OnboardingWizardTest {
 
   @Test
   void llmStep_rejectsAProviderItDoesNotKnowAndStoresNothing() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("provider", "not-a-provider")
         .formParam("apiKey", "real-secret-key")
@@ -127,7 +127,7 @@ class OnboardingWizardTest {
 
   @Test
   void storageStep_postgresStoresTheBackendAndTheDatasource() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("backend", "hybrid")
         .formParam("jdbcUrl", "jdbc:postgresql://db:5432/qlawkus")
@@ -148,7 +148,7 @@ class OnboardingWizardTest {
 
   @Test
   void storageStep_markdownStoresOnlyTheChoice() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("backend", "markdown")
         .when().post("/console/setup/storage")
@@ -164,7 +164,7 @@ class OnboardingWizardTest {
 
   @Test
   void storageStep_postgresNeedsAJdbcUrlAndStoresNothingWithout() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("backend", "pgvector")
         .when().post("/console/setup/storage")
@@ -180,7 +180,7 @@ class OnboardingWizardTest {
   @Test
   void storageStep_postgresRejectsAJdbcUrlWithoutAHostAndStoresNothing() {
     for (String malformed : new String[] {"jdbc:postgresql:", "jdbc:postgresql://", "jdbc:postgresql:///db"}) {
-      given().auth().preemptive().basic(USER, PASS)
+      ConsoleAuth.session()
           .contentType("application/x-www-form-urlencoded")
           .formParam("backend", "pgvector")
           .formParam("jdbcUrl", malformed)
@@ -198,7 +198,7 @@ class OnboardingWizardTest {
 
   @Test
   void storageStep_rejectsAStoreItDoesNotKnow() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("backend", "mongo")
         .when().post("/console/setup/storage")
@@ -213,7 +213,7 @@ class OnboardingWizardTest {
 
   @Test
   void capabilitiesStep_stagesManifestAlwaysKeepingConsole() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("capability", "brag")
         .when().post("/console/setup/capabilities")
@@ -229,7 +229,7 @@ class OnboardingWizardTest {
 
   @Test
   void messagingStep_writesTheBotTokenSecret() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("property", "qlawkus.messaging.discord.bot-token")
         .formParam("token", "a-real-bot-token")

@@ -27,7 +27,7 @@ class OverviewApprovalsGatedTest {
 
   @Test
   void theCardListsTheGatedToolsByName() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console/overview/approvals")
         .then().statusCode(200)
         .body(containsString("data-gated=\"2\""))

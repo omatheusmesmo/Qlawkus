@@ -98,7 +98,7 @@ class ScheduleConsoleTest {
     String id = task.task().id();
     String path = "/api/admin/scheduled-tasks/" + id;
     try {
-      given().auth().preemptive().basic(USER, PASS).when().get("/console/schedule").then()
+      ConsoleAuth.session().when().get("/console/schedule").then()
           .statusCode(200)
           .body(containsString("Agent-scheduled tasks"))
           .body(containsString("Send the &lt;agenda&gt; summary"))
@@ -110,8 +110,8 @@ class ScheduleConsoleTest {
       given().when().delete(path).then().statusCode(401);
       given().auth().preemptive().basic(USER, PASS).when().delete("/api/admin/scheduled-tasks/memory-review")
           .then().statusCode(404);
-      given().auth().preemptive().basic(USER, PASS).when().delete(path).then().statusCode(204);
-      given().auth().preemptive().basic(USER, PASS).when().get("/console/schedule").then()
+      ConsoleAuth.session().when().delete(path).then().statusCode(204);
+      ConsoleAuth.session().when().get("/console/schedule").then()
           .statusCode(200)
           .body(not(containsString("fixture-chat")))
           .body(containsString("No tasks are scheduled by the agent."))
@@ -123,12 +123,12 @@ class ScheduleConsoleTest {
 
   @Test
   void page_requiresAuthentication() {
-    given().when().get("/console/schedule").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/schedule");
   }
 
   @Test
   void page_listsAllFiveJobsWithCronAndTriggers() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/schedule")
         .then().statusCode(200)
         .body(containsString("<h1>Schedule</h1>"))
@@ -157,7 +157,7 @@ class ScheduleConsoleTest {
         .when().post("/api/admin/composition/redeploys")
         .then().statusCode(201);
 
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/schedule")
         .then().statusCode(200)
         .body(containsString("Last redeploy"))
@@ -171,7 +171,7 @@ class ScheduleConsoleTest {
 
   @Test
   void sharedNav_linksTheSchedulePage() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(containsString("href=\"/console/schedule\""));

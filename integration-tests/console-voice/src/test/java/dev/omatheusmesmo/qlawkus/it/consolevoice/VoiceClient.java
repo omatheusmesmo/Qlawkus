@@ -9,6 +9,10 @@ import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.websockets.next.BasicWebSocketConnector;
 import io.quarkus.websockets.next.WebSocketClientConnection;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -44,7 +48,11 @@ final class VoiceClient implements AutoCloseable {
             configured = configured.addHeader("Origin", origin);
         }
         if (authorization != null) {
-            configured = configured.addHeader("Authorization", authorization);
+            if (authorization.startsWith("Basic ") || authorization.startsWith("Bearer ")) {
+                configured = configured.addHeader("Authorization", authorization);
+            } else {
+                configured = configured.addHeader("Cookie", authorization);
+            }
         }
         VoiceClient client = new VoiceClient();
         client.connection = configured
@@ -52,6 +60,29 @@ final class VoiceClient implements AutoCloseable {
                 .onTextMessage((c, message) -> client.record(message))
                 .connectAndAwait();
         return client;
+    }
+
+    static String session(URI base, String user, String password) {
+        try {
+            String body = "username=" + URLEncoder.encode(user, StandardCharsets.UTF_8)
+                    + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
+            HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+            HttpRequest request = HttpRequest.newBuilder(base.resolve("/console/login"))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            return response.headers().allValues("Set-Cookie").stream()
+                    .filter(header -> header.startsWith("quarkus-credential="))
+                    .map(header -> {
+                        int semi = header.indexOf(';');
+                        return semi < 0 ? header : header.substring(0, semi);
+                    })
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No session cookie returned: " + response.statusCode()));
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to sign in to console", e);
+        }
     }
 
     static String basic(String user, String password) {

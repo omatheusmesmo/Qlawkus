@@ -31,7 +31,7 @@ class OverviewApprovalsCardTest {
 
   @Test
   void theCardAsksForAuthentication() {
-    given().get("/console/overview/approvals").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/overview/approvals");
   }
 
   @Test
@@ -69,7 +69,7 @@ class OverviewApprovalsCardTest {
   }
 
   private static String get(String path) {
-    return given().auth().preemptive().basic("qlawkus", "qlawkus-test").get(path)
+    return ConsoleAuth.session().get(path)
         .then().statusCode(200).extract().asString();
   }
 }

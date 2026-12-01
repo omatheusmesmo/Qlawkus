@@ -13,7 +13,7 @@ class ObservabilityLinksAbsentTest {
 
   @Test
   void overview_hasNoObservabilityCardWhenUnconfigured() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(not(containsString("Observability")))

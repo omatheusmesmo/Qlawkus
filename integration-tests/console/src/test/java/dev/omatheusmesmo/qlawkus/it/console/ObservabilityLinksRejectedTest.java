@@ -24,7 +24,7 @@ class ObservabilityLinksRejectedTest {
 
   @Test
   void overview_rendersNoLinkForAScriptUrl() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(not(containsString("Observability")))

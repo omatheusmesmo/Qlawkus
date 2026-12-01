@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
 
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.Test;
 
 /** Exercises the optional console and MCP extensions together, without a live model or MCP server. */
@@ -11,13 +12,25 @@ import org.junit.jupiter.api.Test;
 class McpConsolePageTest {
     @Test
     void pageRequiresAuthenticationAndRendersTheInstalledCapability() {
-        given().get("/console/mcp").then().statusCode(401);
-        given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console/mcp")
+        given().redirects().follow(false).get("/console/mcp").then().statusCode(302)
+                .header("Location", endsWith("/console/login"));
+        consoleSession().get("/console/mcp")
                 .then().statusCode(200).body(containsString("MCP connections"))
                 .body(containsString("/console/mcp.js"), containsString("mcp-secret-value"),
                         containsString("type=\"password\""), containsString("Browser sign-in (SSO)"));
-        given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console")
+        consoleSession().get("/console")
                 .then().statusCode(200).body(containsString("href=\"/console/mcp\""));
+    }
+
+    private static RequestSpecification consoleSession() {
+        String cookie = given().redirects().follow(false)
+                .contentType("application/x-www-form-urlencoded")
+                .formParam("username", "qlawkus")
+                .formParam("password", "qlawkus-test")
+                .when().post("/console/login")
+                .then().statusCode(302)
+                .extract().cookie("quarkus-credential");
+        return given().cookie("quarkus-credential", cookie);
     }
 
     @Test

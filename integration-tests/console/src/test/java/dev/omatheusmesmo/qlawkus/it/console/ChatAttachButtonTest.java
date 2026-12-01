@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class ChatAttachButtonTest {
 
   private static String page() {
-    return given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    return ConsoleAuth.session()
         .get("/console/chat").then().statusCode(200).extract().asString();
   }
 

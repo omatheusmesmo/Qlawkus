@@ -19,14 +19,14 @@ class ConsoleCrewsAbsentTest {
 
     @Test
     void theCrewsPageIsNotServedWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console/crews")
                 .then().statusCode(404);
     }
 
     @Test
     void theSidebarHasNoCrewsLinkWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console/approvals")
                 .then().statusCode(200)
                 .body(not(containsString("href=\"/console/crews\"")))

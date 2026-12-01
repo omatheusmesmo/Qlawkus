@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -19,9 +18,6 @@ import org.junit.jupiter.api.Test;
 @TestProfile(GoogleAuthorizeStepTest.ConfiguredOAuthClient.class)
 class GoogleAuthorizeStepTest {
 
-  private static final String USER = "qlawkus";
-  private static final String PASS = "qlawkus-test";
-
   public static class ConfiguredOAuthClient implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
@@ -33,7 +29,7 @@ class GoogleAuthorizeStepTest {
 
   @Test
   void googleStep_offersTheAuthorizationLinkOnceTheClientIsConfigured() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/setup")
         .then().statusCode(200)
         .body(containsString("href=\"/api/google/oauth/start\""));
@@ -46,7 +42,7 @@ class GoogleAuthorizeStepTest {
    */
   @Test
   void googleStep_offersAFieldToPasteTheAddressTheBrowserEndedOn() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/setup")
         .then().statusCode(200)
         .body(containsString("hx-post=\"/api/google/oauth/paste\""))

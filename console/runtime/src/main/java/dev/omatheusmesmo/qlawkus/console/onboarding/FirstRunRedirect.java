@@ -37,7 +37,7 @@ public class FirstRunRedirect {
         return setup.isResolvable() && setup.get().required();
     }
 
-    static boolean isConsolePage(String path) {
+    public static boolean isConsolePage(String path) {
         if (!path.equals(CONSOLE) && !path.startsWith(CONSOLE + "/")) {
             return false;
         }

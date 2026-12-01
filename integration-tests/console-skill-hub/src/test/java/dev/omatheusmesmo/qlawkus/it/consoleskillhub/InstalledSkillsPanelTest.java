@@ -4,7 +4,6 @@ import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.postJson
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.postText;
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.skillMd;
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.stubSkill;
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
@@ -40,7 +39,7 @@ class InstalledSkillsPanelTest {
     String source = config.baseUrl() + "/panel/linked/SKILL.md";
     postJson("install", "{\"source\":\"" + source + "\"}").then().statusCode(200);
 
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills/install")
         .then().statusCode(200)
         .body(containsString("linked-panel"))
@@ -53,7 +52,7 @@ class InstalledSkillsPanelTest {
   void aPastedSkillHasNoSourceAndNoUpdateAction() {
     postText("install/text", skillMd("pasted-panel", "Pasted by hand")).then().statusCode(200);
 
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills/install")
         .then().statusCode(200)
         .body(containsString("pasted-panel"))
@@ -65,7 +64,7 @@ class InstalledSkillsPanelTest {
   void skillTextIsEscapedNeverRenderedAsMarkup() {
     postText("install/text", skillMd("markup-panel", "<img src=x onerror=alert(1)>")).then().statusCode(200);
 
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills/install")
         .then().statusCode(200)
         .body(containsString("&lt;img src=x onerror=alert(1)&gt;"))

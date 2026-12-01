@@ -66,6 +66,6 @@ class VoiceSessionLimitTest {
 
     private VoiceClient open() {
         return VoiceClient.open(connector, base, VoiceTestSupport.origin(base),
-                VoiceClient.basic(USER, PASSWORD));
+                VoiceClient.session(base, USER, PASSWORD));
     }
 }

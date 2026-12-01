@@ -23,12 +23,12 @@ class ChatConsoleTest {
 
   @Test
   void page_requiresAuthentication() {
-    given().when().get("/console/chat").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/chat");
   }
 
   @Test
   void page_rendersTheChatFormAndScriptReference() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/chat")
         .then().statusCode(200)
         .body(containsString("<h1>Chat</h1>"))
@@ -42,7 +42,7 @@ class ChatConsoleTest {
 
   @Test
   void sharedNav_linksTheChatPage() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(containsString("href=\"/console/chat\""));

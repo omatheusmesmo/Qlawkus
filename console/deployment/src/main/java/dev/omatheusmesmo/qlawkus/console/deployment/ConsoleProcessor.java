@@ -1,39 +1,46 @@
 package dev.omatheusmesmo.qlawkus.console.deployment;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
-import dev.omatheusmesmo.qlawkus.console.ConsoleNavigation;
 import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
+import dev.omatheusmesmo.qlawkus.console.ConsoleNavigation;
+import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.ConsoleStatus;
-import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.auth.ConsoleAuthFilter;
+import dev.omatheusmesmo.qlawkus.console.auth.ConsoleFormSecurity;
+import dev.omatheusmesmo.qlawkus.console.auth.ConsoleSessionStore;
+import dev.omatheusmesmo.qlawkus.console.auth.LoginRateLimiter;
+import dev.omatheusmesmo.qlawkus.console.auth.LoginResource;
+import dev.omatheusmesmo.qlawkus.console.management.ApprovalsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ArtifactsConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.CognitionConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ConfigConsoleResource;
-import dev.omatheusmesmo.qlawkus.console.management.MemoryConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.McpConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.MemoryConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.OverviewConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
 import dev.omatheusmesmo.qlawkus.console.management.ScheduleConsoleResource;
-import dev.omatheusmesmo.qlawkus.console.management.ApprovalsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.SkillsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.SpecialistsConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunRedirect;
+import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunResource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.OnboardingResource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
+import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.qute.TemplateData;
 import io.quarkus.qute.deployment.TemplateDataBuildItem;
-import io.quarkus.deployment.annotations.BuildProducer;
+import io.quarkus.vertx.http.runtime.VertxHttpBuildTimeConfig;
+import java.util.List;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
-
-import java.util.List;
 
 /**
  * Build steps for the optional {@code qlawkus-console} extension: the server-rendered admin UI.
@@ -58,12 +65,25 @@ class ConsoleProcessor {
     AdditionalBeanBuildItem consoleBeans() {
         return AdditionalBeanBuildItem.builder()
                 .addBeanClasses(ConsoleResource.class, ConsoleStatus.class, SetupState.class,
+                        FirstRunRedirect.class, FirstRunResource.class,
                         OnboardingResource.class, MemoryConsoleResource.class, SkillsConsoleResource.class,
                         ApprovalsConsoleResource.class,
                         CognitionConsoleResource.class, ConfigConsoleResource.class, ScheduleConsoleResource.class,
                         ChatConsoleResource.class, ConsoleNavigation.class, ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,
                         OverviewConsoleResource.class)
+                .setUnremovable()
+                .build();
+    }
+
+    @BuildStep
+    AdditionalBeanBuildItem formAuthBeans(Capabilities capabilities, VertxHttpBuildTimeConfig httpConfig) {
+        if (capabilities.isPresent(Capability.OIDC) || !httpConfig.auth().form()) {
+            return null;
+        }
+        return AdditionalBeanBuildItem.builder()
+                .addBeanClasses(ConsoleFormSecurity.class, ConsoleAuthFilter.class,
+                        ConsoleSessionStore.class, LoginRateLimiter.class, LoginResource.class)
                 .setUnremovable()
                 .build();
     }

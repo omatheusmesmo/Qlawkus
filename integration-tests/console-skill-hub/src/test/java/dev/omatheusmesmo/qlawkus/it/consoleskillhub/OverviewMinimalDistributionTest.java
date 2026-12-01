@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.it.consoleskillhub;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -39,7 +38,7 @@ class OverviewMinimalDistributionTest {
     }
 
     private static String get(String path) {
-        return given().auth().preemptive().basic("qlawkus", "qlawkus-test").get(path)
+        return PanelSupport.consoleSession().get(path)
                 .then().statusCode(200).extract().asString();
     }
 }

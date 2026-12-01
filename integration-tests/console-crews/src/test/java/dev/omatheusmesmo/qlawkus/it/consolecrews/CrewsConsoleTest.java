@@ -6,6 +6,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 
@@ -52,18 +53,18 @@ class CrewsConsoleTest {
 
     @Test
     void theCrewsPagesRequireCredentials() {
-        given().when().get(PAGE).then().statusCode(401);
-        given().when().get(PAGE + "/0123456789abcdef").then().statusCode(401);
+        given().redirects().follow(false).when().get(PAGE).then().statusCode(302)
+                .header("Location", endsWith("/console/login"));
+        given().redirects().follow(false).when().get(PAGE + "/0123456789abcdef").then().statusCode(302)
+                .header("Location", endsWith("/console/login"));
     }
 
     @Test
     void theSidebarLinksTheCrewsPageAndAnUnknownCrewIsNotFound() {
-        given().auth().preemptive().basic(USER, PASS)
-                .when().get("/console/approvals")
+        console().when().get("/console/approvals")
                 .then().statusCode(200)
                 .body(containsString("href=\"/console/crews\""));
-        given().auth().preemptive().basic(USER, PASS)
-                .when().get(PAGE + "/0123456789abcdef")
+        console().when().get(PAGE + "/0123456789abcdef")
                 .then().statusCode(404);
     }
 
@@ -80,12 +81,12 @@ class CrewsConsoleTest {
                 .then().statusCode(200).body(containsString("Crew is on it."));
         String id = awaitState("RUNNING");
 
-        owner().get(PAGE).then().statusCode(200)
+        console().get(PAGE).then().statusCode(200)
                 .body(containsString("slow report"))
                 .body(containsString("Running"))
                 .body(containsString("href=\"" + PAGE + "/" + id + "\""));
 
-        owner().get(PAGE + "/" + id).then().statusCode(200)
+        console().get(PAGE + "/" + id).then().statusCode(200)
                 .body(containsString("hx-get=\"" + PAGE + "/" + id + "/live\""))
                 .body(containsString("every 3s"))
                 .body(containsString("hx-post=\"" + API + "/" + id + "/cancel\""))
@@ -94,7 +95,7 @@ class CrewsConsoleTest {
 
         owner().post(API + "/" + id + "/cancel").then().statusCode(200);
 
-        owner().get(PAGE + "/" + id + "/live").then().statusCode(200)
+        console().get(PAGE + "/" + id + "/live").then().statusCode(200)
                 .body(containsString("Cancelled"))
                 .body(containsString("Finished"))
                 .body(not(containsString("hx-get")))
@@ -119,11 +120,11 @@ class CrewsConsoleTest {
                      "decidedAt":"2020-01-01T10:00:04Z"}]}]}
                 """.formatted(FINISHED_ID));
 
-        owner().get(PAGE).then().statusCode(200)
+        console().get(PAGE).then().statusCode(200)
                 .body(containsString("ship check"))
                 .body(containsString("Finished"));
 
-        owner().get(PAGE + "/" + FINISHED_ID).then().statusCode(200)
+        console().get(PAGE + "/" + FINISHED_ID).then().statusCode(200)
                 .body(containsString("&lt;img src=&quot;https://evil.example/pixel.png&quot;&gt;"))
                 .body(containsString("&lt;script&gt;alert(1)&lt;/script&gt;"))
                 .body(containsString("![p](https://evil.example/p.png)"))
@@ -133,7 +134,7 @@ class CrewsConsoleTest {
                 .body(not(containsString("hx-get")))
                 .body(containsString("Done"));
 
-        owner().get(PAGE + "/" + FINISHED_ID + "/live").then().statusCode(200)
+        console().get(PAGE + "/" + FINISHED_ID + "/live").then().statusCode(200)
                 .body(containsString("scheduleTask"))
                 .body(containsString("APPROVED"))
                 .body(not(containsString("<img")));
@@ -168,5 +169,16 @@ class CrewsConsoleTest {
 
     private static RequestSpecification owner() {
         return given().auth().preemptive().basic(USER, PASS).contentType("application/json");
+    }
+
+    private static RequestSpecification console() {
+        String cookie = given().redirects().follow(false)
+                .contentType("application/x-www-form-urlencoded")
+                .formParam("username", USER)
+                .formParam("password", PASS)
+                .when().post("/console/login")
+                .then().statusCode(302)
+                .extract().cookie("quarkus-credential");
+        return given().cookie("quarkus-credential", cookie);
     }
 }

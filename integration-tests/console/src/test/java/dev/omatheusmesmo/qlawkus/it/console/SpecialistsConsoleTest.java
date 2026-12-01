@@ -41,9 +41,9 @@ class SpecialistsConsoleTest {
     void theOwnerCanCreateEditDisableAndRunFromTheCatalog() {
         String id = id();
         given().get(API).then().statusCode(401);
-        given().get("/console/specialists").then().statusCode(401);
+        ConsoleAuth.assertRequiresLogin("/console/specialists");
         given().auth().preemptive().basic("other", "other-test").get(API).then().statusCode(403);
-        owner().get("/console/specialists").then().statusCode(200)
+        ConsoleAuth.session().get("/console/specialists").then().statusCode(200)
                 .body(containsString("id=\"specialist-editor\""))
                 .body(containsString("href=\"/console/specialists\""));
         owner().get("/console/specialists.js").then().statusCode(200)

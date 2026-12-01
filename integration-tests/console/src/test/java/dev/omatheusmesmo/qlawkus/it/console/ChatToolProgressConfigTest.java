@@ -26,7 +26,7 @@ class ChatToolProgressConfigTest {
 
   @Test
   void page_carriesTheConfiguredMode() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console/chat")
         .then().statusCode(200)
         .body(containsString("data-tool-progress=\"verbose\""));

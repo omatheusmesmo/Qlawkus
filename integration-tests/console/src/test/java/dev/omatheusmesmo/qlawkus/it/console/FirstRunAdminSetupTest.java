@@ -68,6 +68,9 @@ class FirstRunAdminSetupTest {
     given().redirects().follow(false)
         .when().get("/console/memory")
         .then().statusCode(303).header("Location", endsWith(PAGE));
+    given().redirects().follow(false)
+        .when().get("/console/login")
+        .then().statusCode(303).header("Location", endsWith(PAGE));
   }
 
   @Test
@@ -114,10 +117,20 @@ class FirstRunAdminSetupTest {
     given().contentType("application/x-www-form-urlencoded")
         .formParam("token", setup.token()).formParam("password", PASSWORD).formParam("confirm", PASSWORD)
         .when().post(PAGE)
-        .then().statusCode(200).body(containsString("Password set")).body(containsString("qlawkus"));
+        .then().statusCode(200)
+        .body(containsString("Password set"))
+        .body(containsString("qlawkus"))
+        .body(containsString("href=\"/console/login\""));
 
     given().redirects().follow(false).when().get(PAGE).then().statusCode(303).header("Location", endsWith("/console"));
-    given().redirects().follow(false).when().get("/console").then().statusCode(401);
-    given().auth().preemptive().basic("qlawkus", PASSWORD).when().get("/console").then().statusCode(200);
+    given().redirects().follow(false).when().get("/console").then().statusCode(302)
+        .header("Location", endsWith("/console/login"));
+    given().redirects().follow(false).auth().preemptive().basic("qlawkus", PASSWORD)
+        .when().get("/console").then().statusCode(302)
+        .header("Location", endsWith("/console/login"));
+
+    String sessionCookie = ConsoleAuth.login("qlawkus", PASSWORD);
+    given().cookie("quarkus-credential", sessionCookie).when().get("/console").then().statusCode(200);
+    given().auth().preemptive().basic("qlawkus", PASSWORD).when().get("/api/admin/memory").then().statusCode(200);
   }
 }

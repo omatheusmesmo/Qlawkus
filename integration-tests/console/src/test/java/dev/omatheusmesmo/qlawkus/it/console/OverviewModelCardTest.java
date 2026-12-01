@@ -43,7 +43,7 @@ class OverviewModelCardTest {
 
     @Test
     void theCardAsksForAuthentication() {
-        given().get("/console/overview/model").then().statusCode(401);
+        ConsoleAuth.assertRequiresLogin("/console/overview/model");
     }
 
     @Test
@@ -103,7 +103,7 @@ class OverviewModelCardTest {
     }
 
     private static String get(String path) {
-        return given().auth().preemptive().basic("qlawkus", "qlawkus-test").get(path)
+        return ConsoleAuth.session().get(path)
                 .then().statusCode(200).extract().asString();
     }
 }

@@ -159,7 +159,7 @@ class VoiceDecisionLanguageTest {
 
     private VoiceClient open() {
         return VoiceClient.open(connector, base, VoiceTestSupport.origin(base),
-                VoiceClient.basic(VoiceTestSupport.USER, VoiceTestSupport.PASSWORD));
+                VoiceClient.session(base, VoiceTestSupport.USER, VoiceTestSupport.PASSWORD));
     }
 
     private static void assertPortugueseAudio(VoiceClient client) {

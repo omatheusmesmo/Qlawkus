@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.it.consoleskillhub;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -16,12 +17,13 @@ class InstallPanelPageTest {
 
   @Test
   void theInstallPageRequiresCredentials() {
-    given().when().get("/console/skills/install").then().statusCode(401);
+    given().redirects().follow(false).when().get("/console/skills/install").then().statusCode(302)
+        .header("Location", endsWith("/console/login"));
   }
 
   @Test
   void theInstallPageRendersTheLinkTextAndUploadForms() {
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills/install")
         .then().statusCode(200)
         .body(containsString("id=\"install-link-form\""))
@@ -35,7 +37,7 @@ class InstallPanelPageTest {
 
   @Test
   void theSkillsPageLinksTheInstallPanelBecauseTheExtensionIsPresent() {
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills")
         .then().statusCode(200)
         .body(containsString("href=\"/console/skills/install\""));

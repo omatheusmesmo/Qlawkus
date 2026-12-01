@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
@@ -51,6 +52,17 @@ final class PanelSupport {
   static void stubSkill(WireMock wiremock, String path, String markdown) {
     wiremock.register(WireMock.get(WireMock.urlEqualTo(path))
         .willReturn(WireMock.aResponse().withStatus(200).withBody(markdown)));
+  }
+
+  static RequestSpecification consoleSession() {
+    String cookie = given().redirects().follow(false)
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("username", USER)
+        .formParam("password", PASSWORD)
+        .when().post("/console/login")
+        .then().statusCode(302)
+        .extract().cookie("quarkus-credential");
+    return given().cookie("quarkus-credential", cookie);
   }
 
   static Response postJson(String path, String json) {

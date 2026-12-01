@@ -5,6 +5,7 @@ import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.time.Duration;
 import java.util.Optional;
 
 /**
@@ -29,6 +30,16 @@ public interface ConsoleConfig {
      */
     Chat chat();
 
+    /**
+     * Console browser session lifetime and idle timeout settings.
+     */
+    Session session();
+
+    /**
+     * Console login rate-limiting settings.
+     */
+    Login login();
+
     interface Chat {
 
         /**
@@ -40,5 +51,35 @@ public interface ConsoleConfig {
          */
         @WithDefault("preview")
         ToolProgress toolProgress();
+    }
+
+    interface Session {
+
+        /**
+         * Idle timeout for a console browser session before re-authentication is required.
+         */
+        @WithDefault("30M")
+        Duration idleTimeout();
+
+        /**
+         * Maximum absolute lifetime of a console browser session, regardless of activity.
+         */
+        @WithDefault("12H")
+        Duration maxLifetime();
+    }
+
+    interface Login {
+
+        /**
+         * Maximum number of failed console login attempts allowed per client IP within the rate-limit window.
+         */
+        @WithDefault("5")
+        int maxAttempts();
+
+        /**
+         * Sliding window duration for per-IP failed console login rate limiting.
+         */
+        @WithDefault("5M")
+        Duration window();
     }
 }

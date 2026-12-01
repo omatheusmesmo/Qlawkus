@@ -27,7 +27,7 @@ class SetupBannerTest {
 
   @Test
   void console_showsSetupBannerWhenUnconfigured() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(containsString("setup-banner"))

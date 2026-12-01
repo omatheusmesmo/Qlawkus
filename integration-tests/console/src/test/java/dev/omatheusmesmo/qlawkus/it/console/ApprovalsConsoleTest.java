@@ -33,7 +33,7 @@ class ApprovalsConsoleTest {
 
   @Test
   void approvalsPage_requiresAuthentication() {
-    given().when().get("/console/approvals").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/approvals");
   }
 
   @Test
@@ -46,7 +46,7 @@ class ApprovalsConsoleTest {
         .map(ApprovalRequest::id)
         .orElseThrow();
 
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/approvals")
         .then().statusCode(200)
         .body(containsString("<h1>Approvals</h1>"))
@@ -57,7 +57,7 @@ class ApprovalsConsoleTest {
 
   @Test
   void sharedNav_linksTheApprovalsPage() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/skills")
         .then().statusCode(200)
         .body(containsString("href=\"/console/approvals\""))
