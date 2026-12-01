@@ -50,7 +50,7 @@ public class SheetsTool implements ApprovalSummary {
             @P("Cell range in A1 notation, e.g. 'Sheet1!A1:D10'") String range) {
 
         try {
-            SheetValues result = apiExecutor.executeWithAuthRetry(() ->
+            SheetValues result = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
                     sheetsClient.getValues(spreadsheetId, range));
 
             if (result.values() == null || result.values().isEmpty()) {
@@ -82,7 +82,7 @@ public class SheetsTool implements ApprovalSummary {
             List<List<String>> rows = parseValues(values);
             UpdateValuesRequest request = new UpdateValuesRequest(rows);
 
-            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(() ->
+            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
                     sheetsClient.updateValues(spreadsheetId, range, config.valueInputOption(), request));
 
             return String.format("Updated %d cells across %d rows, %d columns.",
@@ -103,7 +103,7 @@ public class SheetsTool implements ApprovalSummary {
         try {
             UpdateValuesRequest request = new UpdateValuesRequest(parseValues(rows));
 
-            AppendValuesResponse response = apiExecutor.executeWithAuthRetry(() ->
+            AppendValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
                     sheetsClient.appendValues(spreadsheetId, range, config.valueInputOption(), INSERT_ROWS, request));
 
             return String.format("Appended %d row(s) to %s.",
@@ -124,7 +124,7 @@ public class SheetsTool implements ApprovalSummary {
             UpdateValuesRequest request = new UpdateValuesRequest(
                     Collections.singletonList(Collections.singletonList(value)));
 
-            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(() ->
+            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
                     sheetsClient.updateValues(spreadsheetId, cell, config.valueInputOption(), request));
 
             return String.format("Cell %s updated. %d cell changed.", cell, response.updatedCells());

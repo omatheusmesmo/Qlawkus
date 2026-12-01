@@ -32,9 +32,12 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
 
     @Override
     public List<DiagnosticLine> lines() {
-        boolean authorized = vault.hasCredential();
+        boolean hasCredential = vault.hasCredential();
+        boolean reauthRequired = vault.reauthorizationRequired();
+        boolean renewalFailing = vault.renewalFailing();
+        boolean authorized = hasCredential && !reauthRequired && !renewalFailing;
         if (vault.useVault()) {
-            return List.of(vaultLine(authorized));
+            return List.of(vaultLine(hasCredential, reauthRequired, renewalFailing));
         }
         return List.of(new DiagnosticLine("google",
                 "datasource=%s vault=memory authorized=%s missing=%s".formatted(
@@ -42,13 +45,17 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
                 DiagnosticLine.Severity.DEGRADED, ACTION));
     }
 
-    private DiagnosticLine vaultLine(boolean authorized) {
-        if (!authorized) {
+    private DiagnosticLine vaultLine(boolean hasCredential, boolean reauthRequired, boolean renewalFailing) {
+        if (!hasCredential) {
             return new DiagnosticLine("google", "datasource=on vault=db authorized=no",
                     DiagnosticLine.Severity.DEGRADED, AUTHORIZE_ACTION);
         }
-        if (vault.renewalFailing()) {
-            return new DiagnosticLine("google", "datasource=on vault=db authorized=yes renew=failed",
+        if (reauthRequired) {
+            return new DiagnosticLine("google", "datasource=on vault=db authorized=no renew=invalid_grant",
+                    DiagnosticLine.Severity.DEGRADED, RENEW_ACTION);
+        }
+        if (renewalFailing) {
+            return new DiagnosticLine("google", "datasource=on vault=db authorized=no renew=failed",
                     DiagnosticLine.Severity.DEGRADED, RENEW_ACTION);
         }
         return new DiagnosticLine("google", "datasource=on vault=db authorized=yes", DiagnosticLine.Severity.OK, null);

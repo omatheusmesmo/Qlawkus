@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -9,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -38,6 +41,20 @@ class GoogleNotConnectedMessageTest {
 
         assertFalse(called.get());
         assertEquals(GoogleNotConnectedException.MESSAGE, text);
+    }
+
+    @Test
+    void doesNotForceRenewOn401WhenReauthorizationIsAlreadyRequired() {
+        CredentialVaultService vault = mock(CredentialVaultService.class);
+        when(vault.hasCredential()).thenReturn(true);
+        when(vault.reauthorizationRequired()).thenReturn(true);
+        GoogleApiExecutor executor = executorWithVault(vault);
+
+        assertThrows(WebApplicationException.class, () -> executor.executeWithAuthRetry(() -> {
+            throw new WebApplicationException(401);
+        }));
+
+        verify(vault, never()).forceRenewAccessToken();
     }
 
     private static GoogleNotConnectedException refusal(GoogleApiExecutor executor, AtomicBoolean called) {

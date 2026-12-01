@@ -24,17 +24,17 @@ The Google Workspace tools (Gmail, Calendar, Drive, Sheets, Storage) require OAu
    * **App name:** Qlawkus (or your preferred name)
    * **User support email:** your email
    * **Developer contact information:** your email
-4. **Scopes:** Add the following scopes (this is where the app declares what it will access):
+4. **Scopes:** Add the scopes for the Google modules you enable in your build (this is where the app declares what it may access). Qlawkus computes its requested OAuth scopes at build time from the enabled Google modules, so a build without a module never asks for that module's scopes:
    * `openid`
    * `email`
    * `profile`
-   * `https://www.googleapis.com/auth/calendar`
-   * `https://www.googleapis.com/auth/gmail.modify`
-   * `https://www.googleapis.com/auth/gmail.readonly`
-   * `https://www.googleapis.com/auth/gmail.send`
-   * `https://www.googleapis.com/auth/drive`
-   * `https://www.googleapis.com/auth/spreadsheets`
-   * `https://www.googleapis.com/auth/devstorage.read_write`
+   * `https://www.googleapis.com/auth/calendar` (Calendar)
+   * `https://www.googleapis.com/auth/gmail.modify` (Gmail)
+   * `https://www.googleapis.com/auth/gmail.readonly` (Gmail)
+   * `https://www.googleapis.com/auth/gmail.send` (Gmail)
+   * `https://www.googleapis.com/auth/drive` (Drive)
+   * `https://www.googleapis.com/auth/spreadsheets` (Sheets)
+   * `https://www.googleapis.com/auth/devstorage.read_write` (Storage)
 5. Save and continue
 6. Back on the **OAuth consent screen** page, set **Publishing status** to **In production** (**Publish app**). See <<_publishing_status,Publishing status>> below before you skip this.
 
@@ -116,7 +116,11 @@ When enabled with a passphrase, the refresh token is encrypted with AES-256-GCM 
 
 == 7. First Authorization Flow
 
-Authorization uses the OAuth 2.0 authorization-code flow with PKCE (S256). The agent never sees your Google password: it hands you a consent URL, and Google redirects a one-time code to the callback, which the agent exchanges for a refresh token. The URL asks for offline access, so a refresh token is issued, and it asks for consent explicitly only when it is needed: the first time, when the scopes changed since the last grant, or after an attempt that came back without a refresh token. A normal re-authorization with the same scopes skips the repeated consent prompt.
+Authorization uses the OAuth 2.0 authorization-code flow with PKCE (S256). The agent never sees your Google password: it hands you a consent URL, and Google redirects a one-time code to the callback, which the agent exchanges for a refresh token.
+
+By default, Qlawkus requests only the OIDC base scopes (`openid`, `email`, `profile`) plus the scopes declared by the Google Workspace modules enabled in this build. Any leftover scopes in `qlawkus.google.auth.scopes` for modules absent from the build are dropped automatically. The URL asks for offline access, so a refresh token is issued, and it asks for consent explicitly (`prompt=consent`) only when it is needed: the first time, when the stored credential needs re-authorization, when the scopes changed or expanded since the last grant, or after an attempt that came back without a refresh token. A normal re-authorization with the same scopes skips the repeated consent prompt.
+
+If a Google tool call later receives HTTP 403 `insufficient_scope`, the tool returns an error naming the needed scope and an incremental authorization link built with `include_granted_scopes=true` and PKCE, so you can grant the missing permission without losing existing grants.
 
 1. Start the agent (dev mode or Docker)
 2. Send a message that requires Google access (e.g., "List my emails"), or open the Google step of the xref:console.adoc[Console] wizard and choose **Authorize Google**
@@ -247,14 +251,14 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 
 |`redirect_uri_mismatch` |Ensure `GOOGLE_REDIRECT_URI` matches exactly what's in Google Console (including trailing slash). A Desktop app accepts any `localhost` port; a Web application client must list the URI.
 |`access_denied` |With the consent screen in **Testing**, add your account as a test user, or publish the app (see <<_publishing_status,Publishing status>>). Otherwise you chose **Cancel** on the consent screen.
-|`invalid_grant` |The refresh token was revoked or expired. The usual cause is a consent screen left in **Testing**, which expires it after 7 days: publish the app (see <<_publishing_status,Publishing status>>) and authorize again. Also raised when you removed the app from your Google account or the vault passphrase changed. Clear the vault and re-authorize.
+|`invalid_grant` |The refresh token was revoked or expired. The usual cause is a consent screen left in **Testing**, which expires it after 7 days: publish the app (see <<_publishing_status,Publishing status>>) and authorize again. Also raised when you removed the app from your Google account or the vault passphrase changed. On `invalid_grant` during token renewal, Qlawkus marks the credential as needing re-authorization (the startup report and `/api/admin/diagnostics` report `DEGRADED` with `authorized=no`) and sends one chat notice per 24 hours with a fresh consent link and paste-back instructions.
 |The last page does not load after consent |Expected away from the machine running the agent. Copy the address from the browser bar and paste it into the chat or the console (see <<_authorizing_from_a_phone_or_another_machine,Authorizing from a phone or another machine>>).
 |"The address expired or was already used" |The state in the address was consumed or is older than ten minutes. Start the authorization again and use the new address.
 |"Google did not return a refresh token" |Google skips the token for an account that already approved the app when consent is not forced. Start the authorization again: the next URL asks for consent explicitly.
 |Tools not showing up |Verify the tool is enabled (see step 5) and the required API is enabled in Google Cloud Console.
 |`Google is not connected` |No credential is stored or in memory. The tools do not call Google at all: authorize Google (see section 7), then retry.
 |`Google tools are off in this build` |The application was built with `qlawkus.google.vault.enabled=false`, so it has nowhere to keep a token and authorizing would not help. Rebuild with `QLAWKUS_VAULT_ENABLED=true`.
-|`insufficient scope` (HTTP 403) |Google received a token and refused the request because the token lacks a scope. Re-authorize so the consent includes the scopes the tool needs.
+|`insufficient scope` (HTTP 403) |Google received a token and refused the request because the token lacks a scope. The tool error names the missing scope and includes an incremental authorization link (`include_granted_scopes=true`); open it and authorize (or paste the callback address back) to add the missing permission without revoking existing scopes.
 |`access token is missing or expired` (HTTP 401) |A credential is stored, but no access token can be obtained, for example because the refresh token was revoked. Re-authorize.
 |===
 
@@ -263,6 +267,8 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 Tokens kept in memory (the vault is disabled or has no passphrase) are lost when the process restarts. After a restart the agent is not connected until the owner authorizes Google again, and the tools answer with the not-connected message. The log line `Refresh token captured in MEMORY ONLY` marks this mode when the token is captured.
 
 == Scopes Reference
+
+Default scopes are computed at build time from the enabled Google modules; a build without a module omits its scopes.
 
 [cols="1,2",options="header"]
 |===

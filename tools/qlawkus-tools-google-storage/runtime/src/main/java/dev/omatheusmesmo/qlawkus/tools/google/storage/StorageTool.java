@@ -50,7 +50,7 @@ public class StorageTool {
         }
 
         try {
-            StorageBucketList result = apiExecutor.executeWithAuthRetry(() ->
+            StorageBucketList result = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
                     storageClient.listBuckets(project));
 
             if (result.items() == null || result.items().isEmpty()) {
@@ -77,7 +77,7 @@ public class StorageTool {
             String base64Content = Base64.getUrlEncoder().withoutPadding()
                     .encodeToString(content.getBytes());
 
-            StorageObject uploaded = apiExecutor.executeWithAuthRetry(() ->
+            StorageObject uploaded = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
                     storageClient.uploadObject(bucketName, "media", objectName, base64Content));
 
             return "Object uploaded: " + uploaded.name() + " to bucket " + uploaded.bucket()
@@ -94,9 +94,9 @@ public class StorageTool {
             @P("Object name (key) to download") String objectName) {
 
         try {
-            StorageObject metadata = apiExecutor.executeWithAuthRetry(() ->
+            StorageObject metadata = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
                     storageClient.getObjectMetadata(bucketName, objectName));
-            String content = apiExecutor.executeWithAuthRetry(() ->
+            String content = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
                     downloadClient.downloadObject(bucketName, objectName, "media"));
 
             if (content == null || content.isBlank()) {

@@ -114,7 +114,7 @@ public class CalendarTool implements ApprovalSummary {
             String pageToken = null;
             do {
                 String token = pageToken;
-                CalendarEventList page = apiExecutor.executeWithAuthRetry(() ->
+                CalendarEventList page = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                         calendarClient.listEvents(
                                 config.calendarId(),
                                 timeMin,
@@ -218,7 +218,7 @@ public class CalendarTool implements ApprovalSummary {
                 null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData, recurrenceRules, null);
 
         try {
-            CalendarEvent created = apiExecutor.executeWithAuthRetry(() ->
+            CalendarEvent created = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
             String reply = "Event created: " + formatEvent(created);
             if (recurrenceRules != null) {
@@ -301,7 +301,7 @@ public class CalendarTool implements ApprovalSummary {
             if (refusal != null) {
                 return refusal;
             }
-            CalendarEvent updated = apiExecutor.executeWithAuthRetry(() ->
+            CalendarEvent updated = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.patchEvent(config.calendarId(), eventId, NOTIFY_GUESTS, patch));
             return "Event updated (changed: " + String.join(", ", changed) + "): " + formatEvent(updated);
         } catch (Exception e) {
@@ -319,13 +319,13 @@ public class CalendarTool implements ApprovalSummary {
             @P("The event's current title exactly as listEvents shows it") String currentTitle) {
 
         try {
-            CalendarEvent existing = apiExecutor.executeWithAuthRetry(() ->
+            CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.getEvent(config.calendarId(), eventId));
             String refusal = refusalFor(existing, eventId, currentTitle, false);
             if (refusal != null) {
                 return refusal;
             }
-            apiExecutor.executeWithAuthRetry(() -> {
+            apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () -> {
                 calendarClient.deleteEvent(config.calendarId(), eventId, NOTIFY_GUESTS);
                 return null;
             });
@@ -350,7 +350,7 @@ public class CalendarTool implements ApprovalSummary {
                 List.of(new FreeBusyRequest.FreeBusyItem(config.calendarId())));
 
         try {
-            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(() ->
+            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
 
@@ -386,7 +386,7 @@ public class CalendarTool implements ApprovalSummary {
                 List.of(new FreeBusyRequest.FreeBusyItem(config.calendarId())));
 
         try {
-            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(() ->
+            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
 
@@ -430,7 +430,7 @@ public class CalendarTool implements ApprovalSummary {
     }
 
     private String refusalFor(String eventId, String currentTitle, boolean moves) throws Exception {
-        CalendarEvent existing = apiExecutor.executeWithAuthRetry(() ->
+        CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                 calendarClient.getEvent(config.calendarId(), eventId));
         return refusalFor(existing, eventId, currentTitle, moves);
     }

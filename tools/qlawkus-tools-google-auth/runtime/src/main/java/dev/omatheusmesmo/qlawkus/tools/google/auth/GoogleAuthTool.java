@@ -40,7 +40,15 @@ public class GoogleAuthTool {
             + "and when it was last confirmed. Use this after the user says they authorized to verify "
             + "the callback was received before retrying any Google API calls.")
     public String checkGoogleAuthorization() {
+        if (vault.reauthorizationRequired()) {
+            return "Google authorization status: reauthorization_required (refresh token expired or revoked). "
+                    + "Call startGoogleAuthorization to authorize again.";
+        }
         String token = vault.getAccessToken();
+        if (vault.reauthorizationRequired()) {
+            return "Google authorization status: reauthorization_required (refresh token expired or revoked). "
+                    + "Call startGoogleAuthorization to authorize again.";
+        }
         boolean hasToken = token != null && !token.isBlank();
         String refreshToken = vault.getDecryptedRefreshToken();
         boolean hasRefreshToken = refreshToken != null && !refreshToken.isBlank();

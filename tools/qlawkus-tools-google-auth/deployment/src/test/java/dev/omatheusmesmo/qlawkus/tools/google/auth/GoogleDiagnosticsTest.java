@@ -42,8 +42,19 @@ class GoogleDiagnosticsTest {
         DiagnosticLine line = line(true, true, Optional.of(PASSPHRASE), true, true);
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
-        assertEquals("datasource=on vault=db authorized=yes renew=failed", line.summary());
+        assertEquals("datasource=on vault=db authorized=no renew=failed", line.summary());
         assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
+    }
+
+    @Test
+    void aStoredCredentialWithInvalidGrantReportsDegradedAndNotAuthorizedYes() {
+        DiagnosticLine dbLine = line(true, true, Optional.of(PASSPHRASE), true, true, true);
+        assertEquals(DiagnosticLine.Severity.DEGRADED, dbLine.severity());
+        assertEquals("datasource=on vault=db authorized=no renew=invalid_grant", dbLine.summary());
+
+        DiagnosticLine memLine = line(false, true, Optional.of(PASSPHRASE), true, true, true);
+        assertEquals(DiagnosticLine.Severity.DEGRADED, memLine.severity());
+        assertTrue(memLine.summary().contains("authorized=no"), memLine.summary());
     }
 
     @Test
@@ -98,6 +109,11 @@ class GoogleDiagnosticsTest {
 
     private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized, boolean renewalFailing) {
+        return line(datasource, vaultEnabled, passphrase, authorized, renewalFailing, false);
+    }
+
+    private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
+            boolean authorized, boolean renewalFailing, boolean reauthRequired) {
         GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
         when(database.isActive()).thenReturn(datasource);
         GoogleVaultConfig vaultConfig = mock(GoogleVaultConfig.class);
@@ -110,6 +126,7 @@ class GoogleDiagnosticsTest {
         CredentialVaultService vaults = spy(vault);
         doReturn(authorized).when(vaults).hasCredential();
         doReturn(renewalFailing).when(vaults).renewalFailing();
+        doReturn(reauthRequired).when(vaults).reauthorizationRequired();
 
         return new GoogleDiagnostics(database, vaultConfig, vaults).lines().get(0);
     }

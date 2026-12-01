@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive.deployment;
 
+import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.DriveTool;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDrivePermissionDefaults;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveConfig;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveRestClient;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveDownloadClient;
+import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveUploadClient;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFile;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFileList;
@@ -26,6 +28,11 @@ class GoogleDriveProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep(onlyIf = IsDriveEnabled.class)
+    GoogleScopeBuildItem registerDriveScopes() {
+        return new GoogleScopeBuildItem("drive", GoogleDriveScopes.ALL);
     }
 
     @BuildStep(onlyIf = IsDriveEnabled.class)

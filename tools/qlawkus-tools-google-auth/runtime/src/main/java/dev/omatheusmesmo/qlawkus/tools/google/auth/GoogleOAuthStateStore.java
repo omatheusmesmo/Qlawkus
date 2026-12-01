@@ -49,7 +49,11 @@ public class GoogleOAuthStateStore {
     }
 
     public IssuedState issue(String memoryId, String providerId, String chatId) {
-        GoogleOAuthState entity = newState(memoryId, providerId, chatId);
+        return issue(memoryId, providerId, chatId, null);
+    }
+
+    public IssuedState issue(String memoryId, String providerId, String chatId, String requestedScopes) {
+        GoogleOAuthState entity = newState(memoryId, providerId, chatId, requestedScopes);
         if (database.isActive()) {
             database.inTransaction(() -> persist(entity));
         } else {
@@ -79,7 +83,7 @@ public class GoogleOAuthStateStore {
         return entity;
     }
 
-    private GoogleOAuthState newState(String memoryId, String providerId, String chatId) {
+    private GoogleOAuthState newState(String memoryId, String providerId, String chatId, String requestedScopes) {
         byte[] bytes = new byte[24];
         random.nextBytes(bytes);
         GoogleOAuthState entity = new GoogleOAuthState();
@@ -89,6 +93,7 @@ public class GoogleOAuthStateStore {
         entity.providerId = providerId;
         entity.chatId = chatId;
         entity.codeVerifier = newVerifier();
+        entity.requestedScopes = requestedScopes;
         return entity;
     }
 

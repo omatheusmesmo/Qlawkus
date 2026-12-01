@@ -34,6 +34,9 @@ public class GoogleOAuthState extends PanacheEntityBase {
     @Column(name = "code_verifier", length = 128)
     public String codeVerifier;
 
+    @Column(name = "requested_scopes", columnDefinition = "TEXT")
+    public String requestedScopes;
+
     public static GoogleOAuthState findByToken(String token) {
         return find("token = ?1", token).firstResult();
     }
