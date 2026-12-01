@@ -14,12 +14,15 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.opentelemetry.api.trace.Tracer;
+import io.opentelemetry.context.Scope;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.nio.file.Path;
 import java.security.SecureRandom;
@@ -94,19 +97,22 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final ScheduledExecutorService timers;
     private final AgentMeters meters;
     private final List<SpecialistsConfig.Tier> permitted;
+    private final CrewTracing tracing;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private Crew active;
+    private CrewTracing.Run trace = CrewTracing.Run.NONE;
     private boolean stopping;
 
     @Inject
     CrewService(SpecialistsConfig config, AgentConfig agent, CrewWorkerTurn turn, CrewSynthesisTurn synthesis,
             SecretRedactor redactor, Event<MessageCardReadyEvent> cards, Event<WorkflowResultReadyEvent> replies,
-            WorkloadGuards workloads, AgentMeters meters) {
+            WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
-                workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels());
+                workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
+                CrewTracing.of(tracer));
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -151,17 +157,34 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             int bulkhead, ScheduledExecutorService timers, AgentMeters meters,
             List<SpecialistsConfig.Tier> permitted) {
         this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, bulkhead, timers,
-                meters, permitted);
+                meters, permitted, CrewTracing.disabled());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
+            Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock,
+            int bulkhead, ScheduledExecutorService timers, AgentMeters meters, CrewTracing tracing) {
+        this(settings, store, turn, NO_SYNTHESIS, executor, notices, NO_REPLIES, redactor, clock, bulkhead, timers,
+                meters, DEFAULT_PERMITTED, tracing);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
             Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
             ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted) {
+        this(settings, store, turn, synthesis, executor, notices, replies, redactor, clock, bulkhead, timers, meters,
+                permitted, CrewTracing.disabled());
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
+            CrewTracing tracing) {
         this.synthesis = synthesis;
         this.timers = timers;
         this.meters = meters;
         this.permitted = List.copyOf(permitted);
+        this.tracing = tracing;
         this.settings = settings;
         this.store = store;
         this.turn = turn;
@@ -215,7 +238,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
         active = crew;
-        Log.infof("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(), concurrency);
+        trace = tracing.begin(crew.id(), crew.workers().stream().map(CrewWorker::name).toList());
+        Log.debugf("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(), concurrency);
         dispatch();
         return active;
     }
@@ -323,6 +347,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             active = active.update(worker -> worker.state().isFinished() ? worker
                     : worker.finished(WorkerState.CANCELLED, now, null, null));
             unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
+            unfinished.forEach(worker -> trace.workerEnded(worker.name(), AgentMeters.WORKER_CANCELLED, false));
+            trace.event("cancelled");
             alive.stream().filter(job -> job.crewId.equals(id)).forEach(Job::abandon);
             cancelled = conclude(AgentMeters.CREW_CANCELLED);
         }
@@ -376,6 +402,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         stopping = true;
         alive.forEach(Job::interrupt);
         alive.forEach(Job::cancelDeadline);
+        trace.interrupted();
         timers.shutdownNow();
     }
 
@@ -387,7 +414,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 return;
             }
             var now = clock.instant();
-            Job job = new Job(active.id(), next.name(), next.brief(), active.origin(), now, next.model());
+            Job job = new Job(active.id(), next.name(), next.brief(), active.origin(), now, next.model(), trace);
+            trace.started(next.name());
             active = active.update(next.name(), worker -> worker.started(now));
             saveQuietly(active);
             alive.add(job);
@@ -429,7 +457,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private String runTurn(Job job) {
         MDC.put(CREW_MDC, job.crewId);
-        try {
+        try (Scope ignored = job.trace.enter(job.name)) {
             return ModelScope.callAs(servedName(job.model), job,
                     () -> turn.run(ConversationId.crew(job.crewId, job.name), PROMPT + job.brief, job.origin));
         } finally {
@@ -514,6 +542,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         var now = clock.instant();
         active = active.update(job.name, worker -> worker.finished(state, now, output, error));
         meterWorker(job.startedAt, state, now);
+        job.trace.workerEnded(job.name, workerOutcome(state),
+                state == WorkerState.FAILED || state == WorkerState.TIMEOUT);
         if (active.settled()) {
             return conclude(outcomeOf(active));
         }
@@ -527,14 +557,18 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         saveQuietly(finished);
         active = null;
         prune();
-        finish(finished, outcome, now);
+        try (Scope ignored = trace.enter()) {
+            finish(finished, outcome, now);
+        }
+        trace.crewEnded(outcome, AgentMeters.CREW_FAILED.equals(outcome));
+        trace = CrewTracing.Run.NONE;
         return finished;
     }
 
     private void finish(Crew crew, String outcome, Instant at) {
         Duration took = Duration.between(crew.createdAt(), at);
         meters.crewFinished(outcome, took);
-        Log.infof("Crew finished crew=%s outcome=%s stop=%s duration=%dms done=%d failed=%d timeout=%d cancelled=%d",
+        Log.debugf("Crew finished crew=%s outcome=%s stop=%s duration=%dms done=%d failed=%d timeout=%d cancelled=%d",
                 crew.id(), outcome, crew.stopReason() == null ? "none" : crew.stopReason(), took.toMillis(),
                 count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED),
                 count(crew, WorkerState.TIMEOUT), count(crew, WorkerState.CANCELLED));
@@ -761,6 +795,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private final CrewOrigin origin;
         private final Instant startedAt;
         private final SpecialistsConfig.Tier model;
+        private final CrewTracing.Run trace;
         private boolean settled;
         private boolean halted;
         private int toolCalls;
@@ -768,13 +803,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private ScheduledFuture<?> deadline;
 
         private Job(String crewId, String name, String brief, CrewOrigin origin, Instant startedAt,
-                SpecialistsConfig.Tier model) {
+                SpecialistsConfig.Tier model, CrewTracing.Run trace) {
             this.crewId = crewId;
             this.name = name;
             this.brief = brief;
             this.origin = origin;
             this.startedAt = startedAt;
             this.model = model;
+            this.trace = trace;
         }
 
         @Override
