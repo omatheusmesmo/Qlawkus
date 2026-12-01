@@ -30,9 +30,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -50,10 +54,11 @@ import java.util.regex.Pattern;
 import org.jboss.logging.MDC;
 
 /**
- * Runs crews. One crew at a time has unfinished workers, and at most {@code concurrency} worker threads are
- * alive. A worker that timed out or was cancelled keeps its slot until its thread really returns, and what
- * it returns afterwards is discarded. Every state change happens under this object's monitor and is written
- * to the board before it can be observed; notices are sent outside it.
+ * Runs crews. At most {@code max-active} crews run at once and up to {@code max-queued} more wait in order;
+ * at most {@code concurrency} worker threads are alive across all of them. A worker that timed out or was
+ * cancelled keeps its slot until its thread really returns, and what it returns afterwards is discarded.
+ * Every state change happens under this object's monitor and is written to the board before it can be
+ * observed; notices are sent outside it.
  */
 @ApplicationScoped
 public class CrewService implements CrewOutcomeSink, ToolCallVeto {
@@ -100,8 +105,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final CrewTracing tracing;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
-    private Crew active;
-    private CrewTracing.Run trace = CrewTracing.Run.NONE;
+    private final Map<String, Crew> running = new LinkedHashMap<>();
+    private final Map<String, Crew> waiting = new LinkedHashMap<>();
+    private final Map<String, CrewTracing.Run> traces = new HashMap<>();
     private boolean stopping;
 
     @Inject
@@ -196,6 +202,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this.concurrency = bulkhead > 0 ? Math.min(settings.concurrency(), bulkhead) : settings.concurrency();
         this.bulkhead = bulkhead;
         meters.crewActive(this, CrewService::runningCrews);
+        meters.crewQueued(this, CrewService::queuedCrews);
     }
 
     private static ScheduledExecutorService newTimers() {
@@ -227,9 +234,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             throw new SpecialistProblem(409, "Crews are turned off.");
         }
         validate(title, tasks);
-        if (active != null) {
-            throw new SpecialistProblem(409, "Crew " + active.id()
-                    + " is still running. Wait for it to finish or cancel it first.");
+        boolean starts = running.size() < settings.maxActive();
+        if (!starts && waiting.size() >= settings.maxQueued()) {
+            throw new SpecialistProblem(409, "Too many crews: " + running.size() + " running and " + waiting.size()
+                    + " queued. Wait for one to finish or cancel one first.");
         }
         var now = clock.instant();
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
@@ -237,11 +245,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                         modelOf(task), now)).toList(), 0, null,
                 request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
-        active = crew;
-        trace = tracing.begin(crew.id(), crew.workers().stream().map(CrewWorker::name).toList());
-        Log.debugf("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(), concurrency);
-        dispatch();
-        return active;
+        if (starts) {
+            run(crew);
+            Log.debugf("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(),
+                    concurrency);
+            dispatch();
+            return running.getOrDefault(crew.id(), crew);
+        }
+        waiting.put(crew.id(), crew);
+        Log.debugf("Crew queued crew=%s workers=%d position=%d", crew.id(), crew.workers().size(), waiting.size());
+        return crew;
     }
 
     /**
@@ -289,11 +302,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     /** The grant of a worker of the crew that is running, or empty when the conversation is not one of them. */
     synchronized Optional<CrewGrant> grantOf(String conversation) {
         String crewId = ConversationId.crewId(conversation);
-        if (active == null || crewId == null || !active.id().equals(crewId)) {
+        Crew crew = crewId == null ? null : running.get(crewId);
+        if (crew == null) {
             return Optional.empty();
         }
         String name = ConversationId.crewWorker(conversation);
-        return active.workers().stream().filter(worker -> worker.name().equals(name)).findFirst()
+        return crew.workers().stream().filter(worker -> worker.name().equals(name)).findFirst()
                 .map(CrewWorker::grant);
     }
 
@@ -305,8 +319,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (crewId == null || name == null) {
             return;
         }
-        boolean running = active != null && active.id().equals(crewId);
-        Crew crew = running ? active : store.find(crewId).orElse(null);
+        boolean live = running.containsKey(crewId);
+        Crew crew = live ? running.get(crewId) : store.find(crewId).orElse(null);
         if (crew == null || crew.workers().stream().noneMatch(worker -> worker.name().equals(name))) {
             return;
         }
@@ -314,19 +328,39 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 bounded(request.resultSummary(), Math.min(MAX_APPROVAL_SUMMARY, settings.maxResultChars())),
                 request.decidedAt());
         Crew updated = crew.update(name, worker -> worker.withApproval(kept));
-        if (running) {
-            active = updated;
+        if (live) {
+            running.put(crewId, updated);
         }
         saveQuietly(updated);
     }
 
+    /** Where a crew waits: its 1-based position in the queue and how many crews are ahead of it, running ones included. */
+    record QueuePlace(int position, int ahead) {
+    }
+
+    synchronized Optional<QueuePlace> placeOf(String id) {
+        int position = 0;
+        for (String queued : waiting.keySet()) {
+            position++;
+            if (queued.equals(id)) {
+                return Optional.of(new QueuePlace(position, running.size() + position - 1));
+            }
+        }
+        return Optional.empty();
+    }
+
     synchronized double runningCrews() {
-        return active != null && !stopping ? 1 : 0;
+        return stopping ? 0 : running.size();
+    }
+
+    synchronized double queuedCrews() {
+        return stopping ? 0 : waiting.size();
     }
 
     public synchronized Crew status(String id) {
-        if (active != null && active.id().equals(id)) {
-            return active;
+        Crew live = id == null ? null : running.getOrDefault(id, waiting.get(id));
+        if (live != null) {
+            return live;
         }
         return store.find(id).orElseThrow(() -> new SpecialistProblem(404, "That crew does not exist."));
     }
@@ -339,18 +373,20 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     public Crew cancel(String id) {
         Crew cancelled;
         synchronized (this) {
-            if (active == null || !active.id().equals(id)) {
+            Crew crew = id == null ? null : running.getOrDefault(id, waiting.get(id));
+            if (crew == null) {
                 return status(id);
             }
             var now = clock.instant();
-            List<CrewWorker> unfinished = unfinished(active);
-            active = active.update(worker -> worker.state().isFinished() ? worker
+            List<CrewWorker> unfinished = unfinished(crew);
+            Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
                     : worker.finished(WorkerState.CANCELLED, now, null, null));
             unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
+            CrewTracing.Run trace = traceOf(id);
             unfinished.forEach(worker -> trace.workerEnded(worker.name(), AgentMeters.WORKER_CANCELLED, false));
             trace.event("cancelled");
             alive.stream().filter(job -> job.crewId.equals(id)).forEach(Job::abandon);
-            cancelled = conclude(AgentMeters.CREW_CANCELLED);
+            cancelled = conclude(closed, AgentMeters.CREW_CANCELLED);
         }
         close(cancelled, true);
         return cancelled;
@@ -361,6 +397,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Log.infof("Crew concurrency %d is held to %d by the crew bulkhead; the other workers wait their turn",
                     settings.concurrency(), bulkhead);
         }
+        Log.infof("Crews: %d at a time, %d may queue, workers of an unfinished crew %s on restart",
+                settings.maxActive(), settings.maxQueued(), settings.resumeOnStart() ? "resume" : "are cancelled");
         try {
             recover();
         } catch (RuntimeException failure) {
@@ -372,52 +410,120 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         stop();
     }
 
-    /** Cancels, without resuming, whatever a previous process left unfinished. */
+    /**
+     * Settles what a previous process left unfinished. With {@code resume-on-start}, a worker that was running
+     * becomes {@code INTERRUPTED} and is never run again, because a turn with tools is not idempotent, while a
+     * worker that never started runs. A crew that had started keeps its place ahead of the ones still queued,
+     * and the queued ones keep their order. Without it, every unfinished worker is cancelled.
+     */
     void recover() {
         List<Crew> recovered = new ArrayList<>();
         synchronized (this) {
+            List<Crew> unfinished = new ArrayList<>();
             for (Crew crew : store.list()) {
-                if (crew.settled() && crew.notified() || active != null && active.id().equals(crew.id())) {
+                if (running.containsKey(crew.id()) || waiting.containsKey(crew.id())) {
                     continue;
                 }
-                var now = clock.instant();
-                List<CrewWorker> unfinished = unfinished(crew);
-                unfinished.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
-                Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
-                        : worker.finished(WorkerState.CANCELLED, now, null, null)).markNotified();
-                store.save(closed);
-                recovered.add(closed);
-                if (!unfinished.isEmpty()) {
-                    unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
-                    finish(closed, AgentMeters.CREW_ABANDONED, now);
+                if (crew.settled()) {
+                    if (!crew.notified()) {
+                        Crew closed = crew.markNotified();
+                        store.save(closed);
+                        recovered.add(closed);
+                    }
+                    continue;
                 }
+                unfinished.add(crew);
+            }
+            unfinished.sort(Comparator.comparing(Crew::createdAt));
+            if (settings.resumeOnStart()) {
+                resume(unfinished, recovered);
+            } else {
+                unfinished.forEach(crew -> cancelUnfinished(crew, recovered));
             }
             prune();
+            dispatch();
         }
         recovered.forEach(this::notice);
     }
 
-    /** Interrupts the workers and leaves the board as it is, so the next start cancels what was unfinished. */
+    private void cancelUnfinished(Crew crew, List<Crew> recovered) {
+        var now = clock.instant();
+        List<CrewWorker> unfinished = unfinished(crew);
+        unfinished.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
+        Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
+                : worker.finished(WorkerState.CANCELLED, now, null, null)).markNotified();
+        store.save(closed);
+        recovered.add(closed);
+        unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
+        finish(closed, AgentMeters.CREW_ABANDONED, now);
+    }
+
+    private void resume(List<Crew> unfinished, List<Crew> recovered) {
+        var now = clock.instant();
+        List<Crew> started = new ArrayList<>();
+        List<Crew> notStarted = new ArrayList<>();
+        for (Crew crew : unfinished) {
+            boolean hadStarted = crew.workers().stream().anyMatch(worker -> worker.state() != WorkerState.QUEUED);
+            List<CrewWorker> interrupted = crew.workers().stream()
+                    .filter(worker -> worker.state() == WorkerState.RUNNING).toList();
+            interrupted.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
+            Crew updated = crew.update(worker -> worker.state() == WorkerState.RUNNING
+                    ? worker.finished(WorkerState.INTERRUPTED, now, null, null) : worker);
+            interrupted.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.INTERRUPTED, now));
+            if (updated.settled()) {
+                Crew closed = updated.markNotified();
+                store.save(closed);
+                recovered.add(closed);
+                finish(closed, AgentMeters.CREW_ABANDONED, now);
+                continue;
+            }
+            store.save(updated);
+            Log.debugf("Crew resumed crew=%s interrupted=%d queued=%d", updated.id(), interrupted.size(),
+                    count(updated, WorkerState.QUEUED));
+            (hadStarted ? started : notStarted).add(updated);
+        }
+        started.addAll(notStarted);
+        for (Crew crew : started) {
+            if (running.size() < settings.maxActive()) {
+                run(crew);
+            } else {
+                waiting.put(crew.id(), crew);
+            }
+        }
+    }
+
+    /** Interrupts the workers and leaves the board as it is, so the next start resumes or cancels what was unfinished. */
     synchronized void stop() {
         stopping = true;
         alive.forEach(Job::interrupt);
         alive.forEach(Job::cancelDeadline);
-        trace.interrupted();
+        traces.values().forEach(CrewTracing.Run::interrupted);
+        traces.clear();
         timers.shutdownNow();
     }
 
     private void dispatch() {
-        while (!stopping && active != null && alive.size() < concurrency) {
-            CrewWorker next = active.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
-                    .findFirst().orElse(null);
+        while (!stopping && alive.size() < concurrency) {
+            Crew crew = null;
+            CrewWorker next = null;
+            for (Crew candidate : running.values()) {
+                next = candidate.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
+                        .findFirst().orElse(null);
+                if (next != null) {
+                    crew = candidate;
+                    break;
+                }
+            }
             if (next == null) {
                 return;
             }
             var now = clock.instant();
-            Job job = new Job(active.id(), next.name(), next.brief(), active.origin(), now, next.model(), trace);
+            CrewTracing.Run trace = traceOf(crew.id());
+            Job job = new Job(crew.id(), next.name(), next.brief(), crew.origin(), now, next.model(), trace);
             trace.started(next.name());
-            active = active.update(next.name(), worker -> worker.started(now));
-            saveQuietly(active);
+            Crew updated = crew.update(next.name(), worker -> worker.started(now));
+            running.put(crew.id(), updated);
+            saveQuietly(updated);
             alive.add(job);
             executor.execute(() -> work(job));
             job.deadline = timers.schedule(() -> expire(job), settings.workerTimeout().toMillis(),
@@ -481,32 +587,37 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private void spend(Job job, int tokens) {
         Crew ended = null;
         synchronized (this) {
-            if (active == null || !active.id().equals(job.crewId)) {
+            Crew crew = running.get(job.crewId);
+            if (crew == null) {
                 return;
             }
-            active = active.withTokens(active.tokens() + tokens);
+            crew = crew.withTokens(crew.tokens() + tokens);
+            running.put(crew.id(), crew);
             long budget = settings.maxTokens();
-            if (budget > 0 && active.tokens() > budget && active.stopReason() == null) {
-                ended = stopForBudget();
+            if (budget > 0 && crew.tokens() > budget && crew.stopReason() == null) {
+                ended = stopForBudget(crew);
             } else {
-                saveQuietly(active);
+                saveQuietly(crew);
             }
         }
         close(ended, false);
     }
 
-    private Crew stopForBudget() {
+    private Crew stopForBudget(Crew crew) {
         var now = clock.instant();
-        List<CrewWorker> queued = active.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
+        List<CrewWorker> queued = crew.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
                 .toList();
-        active = active.stoppedFor(Crew.StopReason.BUDGET).update(worker -> worker.state() == WorkerState.QUEUED
+        Crew stopped = crew.stoppedFor(Crew.StopReason.BUDGET).update(worker -> worker.state() == WorkerState.QUEUED
                 ? worker.finished(WorkerState.CANCELLED, now, null, null) : worker);
+        running.put(stopped.id(), stopped);
         queued.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
-        alive.stream().filter(job -> job.crewId.equals(active.id())).forEach(job -> job.halted = true);
-        if (active.settled()) {
-            return conclude(AgentMeters.CREW_CANCELLED);
+        CrewTracing.Run trace = traceOf(stopped.id());
+        queued.forEach(worker -> trace.workerEnded(worker.name(), AgentMeters.WORKER_CANCELLED, false));
+        alive.stream().filter(job -> job.crewId.equals(stopped.id())).forEach(job -> job.halted = true);
+        if (stopped.settled()) {
+            return conclude(stopped, AgentMeters.CREW_CANCELLED);
         }
-        saveQuietly(active);
+        saveQuietly(stopped);
         return null;
     }
 
@@ -536,42 +647,72 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             return null;
         }
         job.settled = true;
-        if (active == null || !active.id().equals(job.crewId)) {
+        Crew crew = running.get(job.crewId);
+        if (crew == null) {
             return null;
         }
         var now = clock.instant();
-        active = active.update(job.name, worker -> worker.finished(state, now, output, error));
+        Crew updated = crew.update(job.name, worker -> worker.finished(state, now, output, error));
+        running.put(job.crewId, updated);
         meterWorker(job.startedAt, state, now);
         job.trace.workerEnded(job.name, workerOutcome(state),
                 state == WorkerState.FAILED || state == WorkerState.TIMEOUT);
-        if (active.settled()) {
-            return conclude(outcomeOf(active));
+        if (updated.settled()) {
+            return conclude(updated, outcomeOf(updated));
         }
-        saveQuietly(active);
+        saveQuietly(updated);
         return null;
     }
 
-    private Crew conclude(String outcome) {
+    /** Writes the final board, drops the crew from the running or waiting set and starts the next waiting crew. */
+    private Crew conclude(Crew crew, String outcome) {
         var now = clock.instant();
-        Crew finished = active.markNotified();
+        Crew finished = crew.markNotified();
         saveQuietly(finished);
-        active = null;
+        running.remove(crew.id());
+        waiting.remove(crew.id());
         prune();
+        CrewTracing.Run trace = traceOf(crew.id());
+        traces.remove(crew.id());
         try (Scope ignored = trace.enter()) {
             finish(finished, outcome, now);
         }
         trace.crewEnded(outcome, AgentMeters.CREW_FAILED.equals(outcome));
-        trace = CrewTracing.Run.NONE;
+        admit();
         return finished;
+    }
+
+    private void admit() {
+        var next = waiting.values().iterator();
+        while (!stopping && running.size() < settings.maxActive() && next.hasNext()) {
+            Crew crew = next.next();
+            next.remove();
+            run(crew);
+            Log.debugf("Crew started crew=%s workers=%d concurrency=%d", crew.id(), crew.workers().size(),
+                    concurrency);
+        }
+        dispatch();
+    }
+
+    /** Moves a crew into the running set and opens its trace, with a span for each worker that has not run yet. */
+    private void run(Crew crew) {
+        running.put(crew.id(), crew);
+        traces.put(crew.id(), tracing.begin(crew.id(), crew.workers().stream()
+                .filter(worker -> worker.state() == WorkerState.QUEUED).map(CrewWorker::name).toList()));
+    }
+
+    private CrewTracing.Run traceOf(String crewId) {
+        return traces.getOrDefault(crewId, CrewTracing.Run.NONE);
     }
 
     private void finish(Crew crew, String outcome, Instant at) {
         Duration took = Duration.between(crew.createdAt(), at);
         meters.crewFinished(outcome, took);
-        Log.debugf("Crew finished crew=%s outcome=%s stop=%s duration=%dms done=%d failed=%d timeout=%d cancelled=%d",
-                crew.id(), outcome, crew.stopReason() == null ? "none" : crew.stopReason(), took.toMillis(),
-                count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED),
-                count(crew, WorkerState.TIMEOUT), count(crew, WorkerState.CANCELLED));
+        Log.debugf("Crew finished crew=%s outcome=%s stop=%s duration=%dms done=%d failed=%d timeout=%d "
+                + "cancelled=%d interrupted=%d", crew.id(), outcome,
+                crew.stopReason() == null ? "none" : crew.stopReason(), took.toMillis(),
+                count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED), count(crew, WorkerState.TIMEOUT),
+                count(crew, WorkerState.CANCELLED), count(crew, WorkerState.INTERRUPTED));
     }
 
     private void meterWorker(Instant startedAt, WorkerState outcome, Instant at) {
@@ -589,6 +730,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             case FAILED -> AgentMeters.WORKER_FAILED;
             case TIMEOUT -> AgentMeters.WORKER_TIMEOUT;
             case CANCELLED -> AgentMeters.WORKER_CANCELLED;
+            case INTERRUPTED -> AgentMeters.WORKER_INTERRUPTED;
             case QUEUED, RUNNING -> throw new IllegalArgumentException("Not a final worker state: " + state);
         };
     }

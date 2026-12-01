@@ -112,6 +112,48 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++4+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-active]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-active[`+++qlawkus.specialists.crew.max-active+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-active+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most crews running at the same time. A crew started past this waits in the queue.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_ACTIVE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_ACTIVE+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++1+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-queued]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-queued[`+++qlawkus.specialists.crew.max-queued+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-queued+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most crews waiting for a running one to finish. A start beyond this and `max-active` is refused.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_QUEUED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_QUEUED+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++3+++`
+
 a| [[qlawkus-specialists_qlawkus-specialists-crew-concurrency]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-concurrency[`+++qlawkus.specialists.crew.concurrency+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.specialists.crew.concurrency+++[]
@@ -120,7 +162,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Most workers running at the same time.
+Most workers running at the same time, counted across every running crew.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -132,6 +174,27 @@ endif::add-copy-button-to-env-var[]
 --
 |int
 |`+++2+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-resume-on-start]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-resume-on-start[`+++qlawkus.specialists.crew.resume-on-start+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.resume-on-start+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether a restart resumes the crews it finds unfinished: workers that never started run, and workers that were running are marked `INTERRUPTED` and never run again. When `false`, a restart cancels everything that was unfinished.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_RESUME_ON_START+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_RESUME_ON_START+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-crew-worker-timeout]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-worker-timeout[`+++qlawkus.specialists.crew.worker-timeout+++`]##
 ifdef::add-copy-button-to-config-props[]

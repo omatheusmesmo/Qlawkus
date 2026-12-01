@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.queueing;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -164,6 +165,49 @@ class CrewMetricsTest {
     }
 
     @Test
+    void crewsWaitingForASlotAreTheQueuedGaugeAndNeverTheActiveOne() {
+        CrewService service = new CrewService(queueing(4, 2, 1, 3, false), store(),
+                (conversation, prompt, origin) -> held(conversation), executor, notices::add, text -> text,
+                Clock.systemUTC(), 0, timers, meters());
+
+        service.start("first", tasks("a"), ORIGIN);
+        Crew second = service.start("second", tasks("b"), ORIGIN);
+        service.start("third", tasks("c"), ORIGIN);
+
+        assertEquals(1.0, active());
+        assertEquals(2.0, queued());
+        service.cancel(second.id());
+        assertEquals(1.0, queued());
+        assertEquals(1.0, runs(AgentMeters.CREW_CANCELLED));
+        gate.countDown();
+        await(() -> queued() == 0.0 && active() == 0.0);
+    }
+
+    @Test
+    void aWorkerARestartFoundRunningIsCountedAsInterruptedAndTheCrewAsAbandoned() {
+        CountDownLatch entered = new CountDownLatch(1);
+        CrewService before = new CrewService(queueing(4, 1, 1, 3, true), store(),
+                (conversation, prompt, origin) -> {
+                    entered.countDown();
+                    return held(conversation);
+                }, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers, meters());
+        before.start("research", tasks("a"), ORIGIN);
+        await(() -> entered.getCount() == 0);
+        before.stop();
+        drainWorkers();
+
+        new CrewService(queueing(4, 1, 1, 3, true), store(), (conversation, prompt, origin) -> {
+            throw new AssertionError("an interrupted worker must not run again");
+        }, Executors.newVirtualThreadPerTaskExecutor(), notices::add, text -> text, Clock.systemUTC(), 0, timers,
+                meters()).recover();
+
+        assertEquals(1.0, workers(AgentMeters.WORKER_INTERRUPTED));
+        assertEquals(1.0, workerTimings(AgentMeters.WORKER_INTERRUPTED));
+        assertEquals(1.0, runs(AgentMeters.CREW_ABANDONED));
+        assertEquals(1.0, totalRuns());
+    }
+
+    @Test
     void stopLeavesNoCrewActiveInThisProcess() {
         CrewService service = service(2, Duration.ofMinutes(1), this::held);
         service.start("research", tasks("a"), ORIGIN);
@@ -201,6 +245,11 @@ class CrewMetricsTest {
 
     private double active() {
         var gauge = registry.find(AgentMeters.CREW_ACTIVE).gauge();
+        return gauge == null ? 0.0 : gauge.value();
+    }
+
+    private double queued() {
+        var gauge = registry.find(AgentMeters.CREW_QUEUED).gauge();
         return gauge == null ? 0.0 : gauge.value();
     }
 

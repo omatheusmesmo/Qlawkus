@@ -392,11 +392,13 @@ Job memory-review finished duration=812ms removed=3 threshold=0.92
 
 A job that fails logs one warning with the exception class, not its message.
 
-A crew writes a start line and a conclusion line at DEBUG, however it ends: every worker finished, cancelled, or closed by a restart that found it unfinished. The crew itself is read from its <<_reading_a_crew_as_a_trace,trace>> and its meters, so INFO stays for what went wrong: a worker that fails logs one warning with the crew id, the worker and the exception class. Both DEBUG lines carry the crew id and counts only, never the title, the briefs or the results:
+A crew writes a start line and a conclusion line at DEBUG, however it ends: every worker finished, cancelled, or closed by a restart that found it unfinished. A crew that has to wait for a running one writes a `queued` line first, with its position, and its `started` line comes when its turn arrives; a restart that resumes a crew writes a `resumed` line. The crew itself is read from its <<_reading_a_crew_as_a_trace,trace>> and its meters, so INFO stays for what went wrong: a worker that fails logs one warning with the crew id, the worker and the exception class. These DEBUG lines carry the crew id and counts only, never the title, the briefs or the results:
 
 ----
+Crew queued crew=3f9c2a1b7d4e5f60 workers=3 position=1
 Crew started crew=3f9c2a1b7d4e5f60 workers=3 concurrency=2
-Crew finished crew=3f9c2a1b7d4e5f60 outcome=partial duration=184000ms done=2 failed=0 timeout=1 cancelled=0
+Crew resumed crew=8a1d00c93be7f215 interrupted=1 queued=2
+Crew finished crew=3f9c2a1b7d4e5f60 outcome=partial stop=none duration=184000ms done=2 failed=0 timeout=1 cancelled=0 interrupted=0
 ----
 
 `outcome` is `done`, `partial`, `failed`, `cancelled` or `abandoned`, as described in the next section. Every line a worker writes during its turn carries `crew` as an MDC field, so the JSON console filters one crew with `mdc.crew`, and the `traceId` of those lines is the crew's trace.
@@ -531,9 +533,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 `qlawkus.crew.duration` +
 `qlawkus.crew.workers` +
 `qlawkus.crew.worker.duration` +
-`qlawkus.crew.active`
-|How background crews end. `runs` counts each crew once: `done` when every worker finished, `partial` when some did, `failed` when none did, `cancelled` when the owner or the agent cancelled it, and `abandoned` when a restart found it unfinished and closed it. `duration` is its wall time, published with the p50 and p95. `workers` counts each worker once when it reaches its final state (`done`, `failed`, `timeout` or `cancelled`), and `worker.duration` times the ones that started; a worker cancelled before it ran is counted with no duration. `active` is `1` while this process runs a crew and `0` otherwise. A crew a shutdown left unfinished is counted by the restart that closes it, never by the shutdown itself.
-|`outcome` (`runs`, `duration`: `done`, `partial`, `failed`, `cancelled`, `abandoned`; `workers`, `worker.duration`: `done`, `failed`, `timeout`, `cancelled`)
+`qlawkus.crew.active` +
+`qlawkus.crew.queued`
+|How background crews end. `runs` counts each crew once: `done` when every worker finished, `partial` when some did, `failed` when none did, `cancelled` when the owner or the agent cancelled it, and `abandoned` when a restart found it unfinished and closed it because nothing was left to run (every unfinished worker had been running, or `resume-on-start` is off). `duration` is its wall time, published with the p50 and p95. `workers` counts each worker once when it reaches its final state (`done`, `failed`, `timeout`, `cancelled` or `interrupted`, the last for a worker a restart found running and did not run again), and `worker.duration` times the ones that started; a worker cancelled before it ran is counted with no duration. `active` is the number of crews this process is running, at most `max-active`, and `queued` is the number waiting for one of them to finish. A crew a shutdown left unfinished is counted by the restart that closes it or, when the restart resumes it, by the run that finishes it, never by the shutdown itself.
+|`outcome` (`runs`, `duration`: `done`, `partial`, `failed`, `cancelled`, `abandoned`; `workers`, `worker.duration`: `done`, `failed`, `timeout`, `cancelled`, `interrupted`)
 |===
 
 A Grafana dashboard for all of these, plus the upstream turn and model meters, ships under `examples/observability/grafana/qlawkus-agent.json`. It is versioned with the code and checked against it: the build fails when a panel queries a series the agent does not publish, or when a meter is charted nowhere.

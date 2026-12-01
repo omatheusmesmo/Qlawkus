@@ -50,7 +50,35 @@ final class CrewFixtures {
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
             Duration replyTimeout) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, maxToolCalls,
+                onFinish, replyTimeout, 1, 0, false);
+    }
+
+    static SpecialistsConfig.CrewSettings queueing(int maxWorkers, int concurrency, int maxActive, int maxQueued,
+            boolean resumeOnStart) {
+        return settings(true, maxWorkers, concurrency, Duration.ofMinutes(1), 4000, 20, 0, 30,
+                SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), maxActive, maxQueued, resumeOnStart);
+    }
+
+    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
+            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart) {
         return new SpecialistsConfig.CrewSettings() {
+            @Override
+            public int maxActive() {
+                return maxActive;
+            }
+
+            @Override
+            public int maxQueued() {
+                return maxQueued;
+            }
+
+            @Override
+            public boolean resumeOnStart() {
+                return resumeOnStart;
+            }
+
             @Override
             public boolean enabled() {
                 return enabled;

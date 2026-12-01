@@ -49,11 +49,30 @@ public interface SpecialistsConfig {
         @Max(8)
         int maxWorkers();
 
-        /** Most workers running at the same time. */
+        /** Most crews running at the same time. A crew started past this waits in the queue. */
+        @WithDefault("1")
+        @Min(1)
+        @Max(3)
+        int maxActive();
+
+        /** Most crews waiting for a running one to finish. A start beyond this and {@code max-active} is refused. */
+        @WithDefault("3")
+        @Min(0)
+        int maxQueued();
+
+        /** Most workers running at the same time, counted across every running crew. */
         @WithDefault("2")
         @Min(1)
         @Max(4)
         int concurrency();
+
+        /**
+         * Whether a restart resumes the crews it finds unfinished: workers that never started run, and workers
+         * that were running are marked {@code INTERRUPTED} and never run again. When {@code false}, a restart
+         * cancels everything that was unfinished.
+         */
+        @WithDefault("true")
+        boolean resumeOnStart();
 
         /** Deadline of one worker, counted from the moment it starts running. */
         @WithDefault("10m")

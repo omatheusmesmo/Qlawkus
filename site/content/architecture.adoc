@@ -236,17 +236,25 @@ A crew is a set of workers that carry out the owner's tasks in the background wh
 
 The agent has three tools, usable only from an authenticated owner conversation:
 
-* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling and a `tools` list, described under "What a worker may do". The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
-* `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT` or `CANCELLED`, with what it was granted, the approvals decided for it and the result once there is one, and the `summary` the closing reply wrote when there is one. Access class `READ`.
-* `cancelCrew(id)` cancels the queued and running workers. Access class `UPDATE`: it stops work and deletes nothing of the owner's, so a matrix that asks before deletes does not hold it up while the workers keep going.
+* `startCrew(title, tasks)` puts a crew on the board and returns its id at once. When other crews are already running it is queued instead, and the reply says its position and how many crews are ahead of it. Each task has a `name` (a lowercase letter, then up to 31 lowercase letters, digits or hyphens, unique in the crew) and a `brief` of up to 2000 characters, which is the only context its worker gets. It can also carry an `access` ceiling and a `tools` list, described under "What a worker may do". The title is limited to 120 characters. A title or brief that looks like a credential is refused. Access class `EXECUTE`.
+* `crewStatus(id)` reports each worker as `QUEUED`, `RUNNING`, `DONE`, `FAILED`, `TIMEOUT`, `CANCELLED` or `INTERRUPTED`, with what it was granted, the approvals decided for it and the result once there is one, and the `summary` the closing reply wrote when there is one. A crew that is waiting for its turn also shows its position. Access class `READ`.
+* `cancelCrew(id)` cancels the queued and running workers, and a crew that is still waiting is cancelled without ever starting. Access class `UPDATE`: it stops work and deletes nothing of the owner's, so a matrix that asks before deletes does not hold it up while the workers keep going.
 
-Only one crew runs at a time. A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). Each task may name a model tier, and the crew has a token budget and a limit on tool calls per worker, described under "Model tier, token budget and tool calls". A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A cancelled or timed-out worker runs no further tool call: the model may still be mid-turn, so each call it makes after that is refused instead of run. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
+=== Queue
+
+`max-active` crews run at once (default 1, at most 3) and up to `max-queued` more wait their turn (default 3). A crew started past both limits is refused, so the owner is told to wait or cancel one. A queued crew is on the board with all its workers `QUEUED` and starts by itself, in the order it was started, as soon as a running crew finishes or is cancelled. The agent is not asked to poll: the chat gets the usual notice when the crew finishes.
+
+`concurrency` is the total across every running crew, not per crew, so raising `max-active` shares the same worker slots rather than adding more. The workers of the crew that started first are dispatched first.
+
+=== Limits and timeouts
+
+A crew takes up to `max-workers` tasks (default 4, at most 8) and runs at most `concurrency` of them at once (default 2, at most 4). Each task may name a model tier, and the crew has a token budget and a limit on tool calls per worker, described under "Model tier, token budget and tool calls". A worker past `worker-timeout` (default 10 minutes) ends as `TIMEOUT`. Its thread keeps its place until it really returns, and a late answer is discarded. A cancelled or timed-out worker runs no further tool call: the model may still be mid-turn, so each call it makes after that is refused instead of run. A failing worker records the type of the error only and does not stop the others. A result is redacted and then cut at `max-result-chars` (default 4000), ending in `[truncated]`. All settings are in the xref:config-reference.adoc[configuration reference].
 
 === Model tier, token budget and tool calls
 
 A task may name a `model` tier, from the same set `qlawkus.specialists.allowed-models` permits for specialists (`default`, `fallback`, and `primary` or `secondary` once the owner permits them). Without one, the worker runs on the default chain. A tier the owner does not permit, or a name that is not a tier, refuses the whole crew at start, the error names the permitted tiers, and nothing is started. `crewStatus` shows the tier of each worker.
 
-A crew has a token budget, `qlawkus.specialists.crew.max-tokens` (default 200000, `0` for none). The tokens that each model answer of its workers reports are added up for the crew, tool-loop answers included. When the sum passes the budget, the queued workers are cancelled and the crew stops with the reason `BUDGET`. A running worker finishes the model call it is in, then makes no further model call and no tool call. It ends as `CANCELLED`, or as `DONE` when its answer had already come back. `crewStatus` then shows the tokens used and `Stopped: BUDGET.`, and the completion notice ends its first line with `(stopped: token budget of N reached)`. The owner's own turns are not counted.
+A crew has a token budget, `qlawkus.specialists.crew.max-tokens` (default 200000, `0` for none). The tokens that each model answer of its workers reports are added up for the crew, tool-loop answers included. When the sum passes the budget, the queued workers are cancelled and the crew stops with the reason `BUDGET`. A running worker finishes the model call it is in, then makes no further model call and no tool call. It ends as `CANCELLED`, or as `DONE` when its answer had already come back. `crewStatus` then shows the tokens used and `Stopped: BUDGET.`, and the completion notice ends its first line with `(stopped: token budget of N reached)`. The owner's own turns are not counted. A crew stopped by its budget frees its place, so the next waiting crew starts.
 
 Each worker may make at most `qlawkus.specialists.crew.max-tool-calls` tool calls (default 30). The call after the last allowed one is refused, the worker ends as `FAILED` with the error `stopped after 30 tool calls (qlawkus.specialists.crew.max-tool-calls)` on the board, and its later model calls are refused too.
 
@@ -304,6 +312,15 @@ WARNING: because workers follow the matrix, a tool you have allowed runs without
 === Board, notice and restart
 
 Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the principal that started it (always `owner` for now), the text of the owner's request in the turn that started it (redacted and cut at 2000 characters the way a brief is), the tier of each worker, the tokens used and the stop reason (`BUDGET`) when the budget stopped it. The newest `retention` finished crews are kept (default 20).
+
+After a restart the board is read again at startup, once the instance lock is held, and what is found is settled by `qlawkus.specialists.crew.resume-on-start` (default `true`):
+
+* A worker that never started (`QUEUED`) runs, and a crew that was waiting stays queued, in its original order and behind any crew that had already started.
+* A worker that was `RUNNING` is marked `INTERRUPTED` and is never run again. A worker's turn can call tools, so it may already have sent a message, written a file or run a command, and running it again would repeat that. The status says it was interrupted and that it may have partly run, so the agent can look at what it did before redoing any of it.
+* A crew whose unfinished workers were all running is closed at startup, and the chat gets its notice then.
+* With `false`, a restart cancels every unfinished worker as `CANCELLED`, the behavior before queues existed.
+
+The completion notice of a crew that ends at startup, or soon after, is held until the messaging provider that owns the chat reports it is connected, for at most `qlawkus.messaging.provider-ready-wait` (default 60 seconds), and is then sent anyway. Before this, a Discord Gateway that was still connecting dropped it. Providers that call a plain HTTP API are always ready.
 
 What the chat that started the crew gets when the last worker settles is set by `qlawkus.specialists.crew.on-finish`:
 

@@ -25,7 +25,7 @@ final class CrewViews {
 
     private static final String APPROVAL_ANCHOR = "/console/approvals#approval-";
     private static final List<WorkerState> SUMMARY_ORDER = List.of(WorkerState.QUEUED, WorkerState.RUNNING,
-            WorkerState.DONE, WorkerState.FAILED, WorkerState.TIMEOUT, WorkerState.CANCELLED);
+            WorkerState.DONE, WorkerState.FAILED, WorkerState.TIMEOUT, WorkerState.CANCELLED, WorkerState.INTERRUPTED);
 
     private CrewViews() {
     }
@@ -142,13 +142,14 @@ final class CrewViews {
             case FAILED -> "Failed";
             case TIMEOUT -> "Timed out";
             case CANCELLED -> "Cancelled";
+            case INTERRUPTED -> "Interrupted";
         };
     }
 
     private static String tone(WorkerState state) {
         return switch (state) {
             case DONE -> "ok";
-            case FAILED, TIMEOUT -> "err";
+            case FAILED, TIMEOUT, INTERRUPTED -> "err";
             case QUEUED, RUNNING, CANCELLED -> "";
         };
     }

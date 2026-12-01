@@ -145,6 +145,7 @@ public class AgentMeters {
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
     public static final String CREW_WORKER_DURATION = "qlawkus.crew.worker.duration";
     public static final String CREW_ACTIVE = "qlawkus.crew.active";
+    public static final String CREW_QUEUED = "qlawkus.crew.queued";
 
     /** The {@code outcome} tag of {@link #CREW_RUNS} when every worker of the crew finished. */
     public static final String CREW_DONE = "done";
@@ -172,6 +173,9 @@ public class AgentMeters {
 
     /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker cancelled before it finished. */
     public static final String WORKER_CANCELLED = "cancelled";
+
+    /** The {@code outcome} tag of {@link #CREW_WORKERS} for a worker a restart found running and did not run again. */
+    public static final String WORKER_INTERRUPTED = "interrupted";
 
     public static final String REDEPLOY_RUNS = "qlawkus.redeploy.runs";
     public static final String REDEPLOY_PHASE_DURATION = "qlawkus.redeploy.phase.duration";
@@ -519,12 +523,19 @@ public class AgentMeters {
     }
 
     /**
-     * Publishes the number of crews not yet settled, read from the supplier on every scrape. The source is
+     * Publishes the number of crews running now, read from the supplier on every scrape. The source is
      * the service that runs the crews: Micrometer holds it weakly, so the gauge lives as long as the service.
      */
     public <T> void crewActive(T source, ToDoubleFunction<T> active) {
         if (registry != null) {
             Gauge.builder(CREW_ACTIVE, source, active).register(registry);
+        }
+    }
+
+    /** Publishes the number of crews waiting for a running one to finish, read on every scrape like {@link #crewActive}. */
+    public <T> void crewQueued(T source, ToDoubleFunction<T> queued) {
+        if (registry != null) {
+            Gauge.builder(CREW_QUEUED, source, queued).register(registry);
         }
     }
 

@@ -16,6 +16,8 @@ import java.util.Optional;
 @ApplicationScoped
 public class ProviderRegistry implements TaskProviderAvailability {
 
+    private static final long READY_POLL_MILLIS = 100;
+
     @Inject
     Instance<MessagingProvider> providers;
 
@@ -47,6 +49,33 @@ public class ProviderRegistry implements TaskProviderAvailability {
     @Override
     public boolean isAvailable(String providerId) {
         return active.containsKey(providerId);
+    }
+
+    /**
+     * Blocks the calling thread until the provider reports ready, for at most {@code provider-ready-wait}.
+     * Returns {@code false} for an unknown provider at once, and for one that was still not ready when the
+     * wait ran out, which the caller then tries anyway.
+     */
+    public boolean awaitReady(String providerId) {
+        MessagingProvider provider = active.get(providerId);
+        if (provider == null) {
+            return false;
+        }
+        long deadline = System.nanoTime() + config.providerReadyWait().toNanos();
+        while (!provider.isReady()) {
+            if (System.nanoTime() - deadline >= 0) {
+                Log.warnf("ProviderRegistry: provider=%s was not ready after %s, sending anyway", providerId,
+                        config.providerReadyWait());
+                return false;
+            }
+            try {
+                Thread.sleep(READY_POLL_MILLIS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
     }
 
     public Collection<MessagingProvider> activeProviders() {

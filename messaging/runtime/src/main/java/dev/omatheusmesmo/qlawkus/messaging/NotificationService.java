@@ -34,6 +34,11 @@ public class NotificationService {
     @Inject
     ChunkingService chunkingService;
 
+    /** Waits, within the configured bound, for the provider to be ready. See {@link ProviderRegistry#awaitReady}. */
+    public boolean awaitReady(String providerId) {
+        return providerRegistry.awaitReady(providerId);
+    }
+
     public Uni<Void> send(String providerId, String chatId, String text) {
         return send(providerId, chatId, text, null);
     }
