@@ -19,14 +19,14 @@ class ConsoleVoiceAbsentTest {
 
     @Test
     void theVoicePageIsNotServedWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console/voice")
                 .then().statusCode(404);
     }
 
     @Test
     void theNavigationHasNoVoiceEntryWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console")
                 .then().statusCode(200)
                 .body(not(containsString("href=\"/console/voice\"")))

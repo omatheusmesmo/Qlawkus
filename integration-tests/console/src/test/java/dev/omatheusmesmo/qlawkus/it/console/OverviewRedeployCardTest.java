@@ -24,7 +24,7 @@ class OverviewRedeployCardTest {
 
     @Test
     void theCardAsksForAuthentication() {
-        given().get("/console/overview/redeploy").then().statusCode(401);
+        ConsoleAuth.assertRequiresLogin("/console/overview/redeploy");
     }
 
     @Test
@@ -73,7 +73,7 @@ class OverviewRedeployCardTest {
     }
 
     private static String get(String path) {
-        return given().auth().preemptive().basic(USER, PASS).get(path)
+        return ConsoleAuth.session().get(path)
                 .then().statusCode(200).extract().asString();
     }
 }

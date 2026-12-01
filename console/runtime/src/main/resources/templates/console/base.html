@@ -78,7 +78,20 @@
             </div>
         </nav>
         <div class="nav-backdrop" id="nav-backdrop" hidden></div>
-        <div class="sidebar-foot">Control plane</div>
+        <div class="sidebar-foot">
+            {#if inject:consoleNavigation.currentUser}
+            <div class="sidebar-session">
+                <span class="sidebar-user" title="Signed in as">{inject:consoleNavigation.currentUser}</span>
+                {#if inject:consoleNavigation.formAuthEnabled}
+                <form method="post" action="/console/logout" class="sidebar-logout">
+                    <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>
+                </form>
+                {/if}
+            </div>
+            {#else}
+            <span>Control plane</span>
+            {/if}
+        </div>
     </aside>
     <main class="content" id="main" tabindex="-1">
 {#insert /}

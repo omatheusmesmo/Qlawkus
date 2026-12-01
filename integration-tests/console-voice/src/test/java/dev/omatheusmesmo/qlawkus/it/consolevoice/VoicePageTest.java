@@ -2,9 +2,12 @@ package dev.omatheusmesmo.qlawkus.it.consolevoice;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.not;
 
+import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import java.net.URI;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -14,14 +17,19 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class VoicePageTest {
 
+    @TestHTTPResource("/")
+    URI base;
+
     @Test
     void theVoicePageRequiresCredentials() {
-        given().when().get("/console/voice").then().statusCode(401);
+        given().redirects().follow(false).when().get("/console/voice").then().statusCode(302)
+                .header("Location", endsWith("/console/login"));
     }
 
     @Test
     void theVoicePageRendersTheMicrophoneControlsForTheOwner() {
-        given().auth().basic(VoiceTestSupport.USER, VoiceTestSupport.PASSWORD)
+        String session = VoiceClient.session(base, VoiceTestSupport.USER, VoiceTestSupport.PASSWORD);
+        given().header("Cookie", session)
                 .when().get("/console/voice")
                 .then().statusCode(200)
                 .body(containsString("id=\"voice-toggle\""))
@@ -31,7 +39,8 @@ class VoicePageTest {
 
     @Test
     void theConsoleNavigationLinksTheVoicePage() {
-        given().auth().basic(VoiceTestSupport.USER, VoiceTestSupport.PASSWORD)
+        String session = VoiceClient.session(base, VoiceTestSupport.USER, VoiceTestSupport.PASSWORD);
+        given().header("Cookie", session)
                 .when().get("/console")
                 .then().statusCode(200)
                 .body(containsString("href=\"/console/voice\""))

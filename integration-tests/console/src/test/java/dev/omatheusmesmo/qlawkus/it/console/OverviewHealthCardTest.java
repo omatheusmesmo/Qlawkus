@@ -76,7 +76,7 @@ class OverviewHealthCardTest {
     }
 
     private static String card(String path) {
-        return given().auth().preemptive().basic("qlawkus", "qlawkus-test").get(path)
+        return ConsoleAuth.session().get(path)
                 .then().statusCode(200).extract().asString();
     }
 }

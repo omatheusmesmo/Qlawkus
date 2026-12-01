@@ -21,13 +21,13 @@ class ConsoleScaffoldTest {
 
   @Test
   void landingPage_requiresAuthentication() {
-    given().when().get("/console").then().statusCode(401);
-    given().when().get("/console/status").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console");
+    ConsoleAuth.assertRequiresLogin("/console/status");
   }
 
   @Test
   void landingPage_rendersTheFrame() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(containsString("Qlawkus"))
@@ -38,7 +38,7 @@ class ConsoleScaffoldTest {
 
   @Test
   void landingPage_describesItselfAndEnablesEveryNavItem() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(not(containsString("Scaffold ready")))
@@ -49,7 +49,7 @@ class ConsoleScaffoldTest {
 
   @Test
   void statusFragment_reportsLiveCompositionState() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/status")
         .then().statusCode(200)
         .body(containsString("up"))

@@ -19,14 +19,14 @@ class ConsoleSkillHubAbsentTest {
 
     @Test
     void theInstallPageIsNotServedWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console/skills/install")
                 .then().statusCode(404);
     }
 
     @Test
     void theSkillsPageHasNoInstallLinkWithoutTheExtension() {
-        given().auth().preemptive().basic(USER, PASS)
+        ConsoleAuth.session()
                 .when().get("/console/skills")
                 .then().statusCode(200)
                 .body(not(containsString("href=\"/console/skills/install\"")))

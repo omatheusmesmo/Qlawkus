@@ -23,7 +23,7 @@ class ObservabilityLinksConfiguredTest {
 
   @Test
   void overview_linksTheDashboardAndExploreOnEachBackend() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(containsString("Observability"))
@@ -37,7 +37,7 @@ class ObservabilityLinksConfiguredTest {
 
   @Test
   void configPage_listsTheNewProperty() {
-    given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(containsString("qlawkus.console.grafana-url"));

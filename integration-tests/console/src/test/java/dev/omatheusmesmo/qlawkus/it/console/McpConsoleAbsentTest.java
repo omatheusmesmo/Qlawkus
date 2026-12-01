@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 class McpConsoleAbsentTest {
     @Test
     void consoleWithoutMcpDoesNotAdvertiseOrServeItsPage() {
-        given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console")
+        ConsoleAuth.session().get("/console")
                 .then().statusCode(200).body(not(containsString("href=\"/console/mcp\"")));
-        given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console/mcp")
+        ConsoleAuth.session().get("/console/mcp")
                 .then().statusCode(404);
     }
 }

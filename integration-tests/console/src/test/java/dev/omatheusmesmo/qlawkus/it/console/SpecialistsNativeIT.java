@@ -28,7 +28,7 @@ class SpecialistsNativeIT {
                 {"id":"native-review","instructions":"Review the supplied data.","model":"FALLBACK","enabled":true}
                 """;
         given().get(API).then().statusCode(401);
-        owner().get("/console/specialists").then().statusCode(200);
+        ConsoleAuth.session().get("/console/specialists").then().statusCode(200);
         owner().body(definition.replace("native-review", "../invalid")).post(API).then().statusCode(400);
         owner().body(definition).post(API).then().statusCode(201);
         owner().body("""

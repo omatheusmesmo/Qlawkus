@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.it.consoleskillhub;
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.postJson;
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.skillMd;
 import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.stubSkill;
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
@@ -46,7 +45,7 @@ class InstallThroughPanelTest {
         .then().statusCode(200)
         .body(containsString("flow-panel"));
 
-    given().auth().basic(PanelSupport.USER, PanelSupport.PASSWORD)
+    PanelSupport.consoleSession()
         .when().get("/console/skills/install")
         .then().statusCode(200)
         .body(containsString("flow-panel"))

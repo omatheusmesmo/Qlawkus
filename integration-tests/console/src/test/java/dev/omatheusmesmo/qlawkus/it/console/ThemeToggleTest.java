@@ -22,12 +22,12 @@ class ThemeToggleTest {
   private static final Path CSS = Path.of("../../console/runtime/src/main/resources/META-INF/resources/console/app.css");
 
   private static String page() {
-    return given().auth().preemptive().basic("qlawkus", "qlawkus-test").when().get("/console/memory").then()
+    return ConsoleAuth.session().when().get("/console/memory").then()
         .extract().asString();
   }
 
   private static String script(String name) {
-    return given().auth().preemptive().basic("qlawkus", "qlawkus-test").when().get("/console/" + name).then()
+    return ConsoleAuth.session().when().get("/console/" + name).then()
         .extract().asString();
   }
 

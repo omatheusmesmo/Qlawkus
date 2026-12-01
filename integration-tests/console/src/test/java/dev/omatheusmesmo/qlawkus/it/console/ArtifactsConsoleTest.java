@@ -102,12 +102,13 @@ class ArtifactsConsoleTest {
         Files.writeString(report, "changed after registration");
 
         given().get(path).then().statusCode(401);
-        given().get("/console/artifacts").then().statusCode(401);
+        ConsoleAuth.assertRequiresLogin("/console/artifacts");
         anotherUser().get(path).then().statusCode(404);
         anotherUser().get(path + "/preview").then().statusCode(404);
-        anotherUser().get("/console/artifacts").then().statusCode(200).body(not(containsString(FILE)));
+        ConsoleAuth.session("other", "other-test").get("/console/artifacts").then().statusCode(200)
+                .body(not(containsString(FILE)));
 
-        owner().get("/console/artifacts").then().statusCode(200)
+        ConsoleAuth.session().get("/console/artifacts").then().statusCode(200)
                 .body(containsString("href=\"/console/artifacts\""))
                 .body(containsString("href=\"" + path + "/preview\"")).body(containsString(FILE));
         byte[] download = owner().get(path).then().statusCode(200)
@@ -148,7 +149,7 @@ class ArtifactsConsoleTest {
 
         wiremock.verifyThat(postRequestedFor(urlEqualTo(CHAT))
                 .withRequestBody(matchingJsonPath("$.tools[?(@.function.name == 'registerArtifact')]")));
-        var response = owner().get("/console/artifacts").then().statusCode(200)
+        var response = ConsoleAuth.session().get("/console/artifacts").then().statusCode(200)
                 .body(containsString("generated.csv")).extract().asString();
         var link = Pattern.compile("/api/artifacts/([0-9a-f-]{36})").matcher(response);
         assertTrue(link.find());

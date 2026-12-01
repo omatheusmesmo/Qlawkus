@@ -51,7 +51,7 @@ class HeartbeatConsoleTest {
                          "phases":{"verify":123},"message":"Fixture verified the redeploy."}
                         """)
                 .post("/api/admin/composition/redeploys").then().statusCode(201);
-        given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console/schedule").then()
+        ConsoleAuth.session().get("/console/schedule").then()
                 .statusCode(200).body(containsString("id=\"heartbeat\""))
                 .body(containsString("Memory review (dedup facts)"))
                 .body(containsString("Fixture verified the redeploy."))

@@ -12,7 +12,23 @@ The console never re-implements admin logic. Its read views inject the same SPIs
 
 The console is the composition capability `console`. It ships in the reference `app` (it is in the baked `agent.yml`), so a stock build already serves it; a slimmed distribution can leave it out (see xref:composition.adoc[Composition]). When present, browse to `/console` - `http://localhost:8080/console` in dev mode, or `http://localhost:8742/console` for the containerized run.
 
-Every console page is `@Authenticated` and carries no login of its own: it reuses whatever mechanism the app already enforces on `/api/admin/*`. In the bundled distribution that is HTTP Basic over an Argon2id credential (`qlawkus` / `dev` in dev mode; see xref:secrets.adoc[Secrets]). Add `quarkus-oidc` to the app and the console is behind SSO with no console-side change.
+== Sign-in, session, and sign-out
+
+Unauthenticated requests to console pages redirect to `/console/login` and return to the originally requested page after sign-in. In the bundled distribution, `/console/*` uses Quarkus form authentication verified against the same Argon2id admin credential (`qlawkus` / `dev` in dev mode; see xref:secrets.adoc[Secrets]) and refuses HTTP Basic credentials so browsers never cache them for console pages. Meanwhile `/api/*` continues to accept HTTP Basic for scripts and `curl`, alongside the console session cookie for browser actions. Add `quarkus-oidc` to the app and SSO takes over with no console-side change.
+
+The session cookie is issued with `HttpOnly`, `SameSite=Strict`, and `Secure` when served over HTTPS. The sidebar displays the signed-in user and a *Sign out* button posting to `POST /console/logout`, which clears the cookie and revokes the session server-side so replaying an old cookie is refused.
+
+[cols="1,1,2",options="header"]
+|===
+|Property |Default |Meaning
+
+|`qlawkus.console.session.idle-timeout` |`30M` |Idle timeout before a session cookie expires (`quarkus.http.auth.form.timeout`).
+|`qlawkus.console.session.max-lifetime` |`12H` |Maximum absolute lifetime of a session across activity and cookie refreshes.
+|`qlawkus.console.login.max-attempts` |`5` |Failed login attempts allowed per client IP within the rate-limit window before returning `429`.
+|`qlawkus.console.login.window` |`5M` |Window duration for per-IP failed login rate limiting.
+|===
+
+Failed sign-in attempts show a generic error without revealing whether the username or password was wrong, count toward the per-IP rate limit, and log `Console login failed` without the username or password.
 
 == Cross-site requests are refused
 

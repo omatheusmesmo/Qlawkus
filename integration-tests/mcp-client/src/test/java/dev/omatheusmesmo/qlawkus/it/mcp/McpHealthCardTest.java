@@ -45,7 +45,14 @@ class McpHealthCardTest {
     }
 
     private static String card() {
-        return given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/console/overview/health")
+        String cookie = given().redirects().follow(false)
+                .contentType("application/x-www-form-urlencoded")
+                .formParam("username", "qlawkus")
+                .formParam("password", "qlawkus-test")
+                .when().post("/console/login")
+                .then().statusCode(302)
+                .extract().cookie("quarkus-credential");
+        return given().cookie("quarkus-credential", cookie).get("/console/overview/health")
                 .then().statusCode(200).extract().asString();
     }
 }

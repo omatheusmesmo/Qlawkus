@@ -77,7 +77,7 @@ class ComposedDistributionE2ETest {
     assertFalse(classPresent("io.quarkus.devservices.postgresql.deployment.PostgresqlDevServicesProcessor"),
         "no Postgres Dev Service may be started");
 
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console")
         .then().statusCode(200)
         .body(containsString("Qlawkus"));
@@ -85,7 +85,7 @@ class ComposedDistributionE2ETest {
 
   @Test
   void console_staysBehindTheSharedAuthenticatedGate() {
-    given().when().get("/console").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console");
     given().when().get("/api/admin/secrets").then().statusCode(401);
   }
 
@@ -119,7 +119,7 @@ class ComposedDistributionE2ETest {
 
   @Test
   void consoleStatus_reportsTheSameManifestTheAppBootedWith() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/status")
         .then().statusCode(200)
         .body(containsString("default: disabled"))

@@ -23,12 +23,12 @@ class ConfigEditorTest {
 
   @Test
   void page_requiresAuthentication() {
-    given().when().get("/console/config").then().statusCode(401);
+    ConsoleAuth.assertRequiresLogin("/console/config");
   }
 
   @Test
   void page_rendersScopedPropertiesGroupedByRoot() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(containsString("<h1>Config</h1>"))
@@ -41,7 +41,7 @@ class ConfigEditorTest {
 
   @Test
   void page_rendersJavadocMarkupInDescriptions() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(not(containsString("{@code")))
@@ -51,7 +51,7 @@ class ConfigEditorTest {
 
   @Test
   void page_showsAShortSourceLabelWithTheFullNameInATooltip() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(containsString("class=\"cfg-src\" title=\"DefaultValuesConfigSource\">default<"))
@@ -61,7 +61,7 @@ class ConfigEditorTest {
 
   @Test
   void page_usesTheSharedButtonSystem() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .body(containsString("class=\"btn btn-primary\""))
@@ -71,7 +71,7 @@ class ConfigEditorTest {
 
   @Test
   void sharedNav_linksTheConfigPage() {
-    given().auth().preemptive().basic(USER, PASS)
+    ConsoleAuth.session()
         .when().get("/console/memory")
         .then().statusCode(200)
         .body(containsString("href=\"/console/config\""));

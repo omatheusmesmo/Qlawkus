@@ -27,11 +27,11 @@ class ConfirmationDialogTest {
   private static final Pattern MIGRATE_ELEMENT = Pattern.compile("<button\\b[^>]*hx-post=\"[^\"]*cognition/migrate[^>]*>");
 
   private static String get(String path) {
-    return given().auth().preemptive().basic(USER, PASS).when().get(path).then().extract().asString();
+    return ConsoleAuth.session().when().get(path).then().extract().asString();
   }
 
   private static boolean exists(String path) {
-    return given().auth().preemptive().basic(USER, PASS).when().get(path).statusCode() == 200;
+    return ConsoleAuth.session().when().get(path).statusCode() == 200;
   }
 
   @Test

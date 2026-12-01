@@ -50,15 +50,22 @@ class VoiceSecurityTest {
     }
 
     @Test
-    void theUpgradeIsRefusedForAForeignOrigin() {
-        assertThrows(Exception.class, () -> VoiceClient.open(connector, base, "https://evil.example",
+    void theUpgradeIsRefusedWithBasicCredentials() {
+        assertThrows(Exception.class, () -> VoiceClient.open(connector, base, VoiceTestSupport.origin(base),
                 VoiceClient.basic(USER, PASSWORD)));
     }
 
     @Test
+    void theUpgradeIsRefusedForAForeignOrigin() {
+        String session = VoiceClient.session(base, USER, PASSWORD);
+        assertThrows(Exception.class, () -> VoiceClient.open(connector, base, "https://evil.example",
+                session));
+    }
+
+    @Test
     void theConsoleOwnOriginIsAccepted() {
-        try (VoiceClient client = VoiceClient.open(connector, base, VoiceTestSupport.origin(base),
-                VoiceClient.basic(USER, PASSWORD))) {
+        String session = VoiceClient.session(base, USER, PASSWORD);
+        try (VoiceClient client = VoiceClient.open(connector, base, VoiceTestSupport.origin(base), session)) {
             assertTrue(client.isOpen());
             client.awaitType("ready");
         }

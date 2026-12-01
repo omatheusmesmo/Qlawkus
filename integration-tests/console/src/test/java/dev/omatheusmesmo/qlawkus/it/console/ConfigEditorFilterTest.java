@@ -33,7 +33,7 @@ class ConfigEditorFilterTest {
   private static final Pattern SOURCE = Pattern.compile("class=\"cfg-src\"[^>]*>([^<]*)<");
 
   private String page() {
-    return given().auth().preemptive().basic(USER, PASS)
+    return ConsoleAuth.session()
         .when().get("/console/config")
         .then().statusCode(200)
         .extract().asString();
