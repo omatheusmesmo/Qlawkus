@@ -27,12 +27,15 @@ import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
 import discord4j.discordjson.Id;
+import discord4j.discordjson.json.ApplicationEmojiDataList;
+import discord4j.discordjson.json.EmojiData;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.discordjson.json.MessageData;
 import discord4j.discordjson.json.MessageEditRequest;
 import discord4j.gateway.GatewayClient;
 import discord4j.gateway.GatewayClientGroup;
 import discord4j.rest.RestClient;
+import discord4j.rest.service.EmojiService;
 import discord4j.rest.entity.RestChannel;
 import discord4j.rest.entity.RestMessage;
 import discord4j.rest.http.client.ClientException;
@@ -86,6 +89,7 @@ class DiscordProviderAdapterTest {
     private MessagingOrchestrator orchestrator;
     private DiscordSlashCommandRegistrar registrar;
     private DiscordPresence presence;
+    private DiscordAppEmojis appEmojis;
 
     @BeforeEach
     void setUp() {
@@ -94,8 +98,10 @@ class DiscordProviderAdapterTest {
         orchestrator = Mockito.mock(MessagingOrchestrator.class);
         registrar = Mockito.mock(DiscordSlashCommandRegistrar.class);
         presence = Mockito.mock(DiscordPresence.class);
+        appEmojis = new DiscordAppEmojis();
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
-                Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class));
+                Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
+                appEmojis);
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -294,6 +300,34 @@ class DiscordProviderAdapterTest {
         verify(channel, Mockito.times(2)).createMessage(request.capture());
         assertEquals(request.getAllValues().getFirst().nonce(), request.getAllValues().getLast().nonce());
         assertTrue(request.getAllValues().getLast().enforceNonce().get());
+    }
+
+    @Test
+    void sendCard_titleUsesTheUploadedApplicationEmojiForItsMark() {
+        GatewayDiscordClient gateway = mockGateway();
+        RestClient rest = Mockito.mock(RestClient.class);
+        RestChannel channel = Mockito.mock(RestChannel.class);
+        EmojiService emojis = Mockito.mock(EmojiService.class);
+        when(gateway.getRestClient()).thenReturn(rest);
+        when(rest.getChannelById(Snowflake.of("123"))).thenReturn(channel);
+        when(rest.getEmojiService()).thenReturn(emojis);
+        when(emojis.getApplicationEmojis(4242L)).thenReturn(Mono.just(ApplicationEmojiDataList.builder()
+                .items(List.of(EmojiData.builder().id(555L).name("qlawkus_needs_you").build(),
+                        EmojiData.builder().id(556L).name("qlawkus_working").build(),
+                        EmojiData.builder().id(557L).name("qlawkus_done").build(),
+                        EmojiData.builder().id(558L).name("qlawkus_failed").build(),
+                        EmojiData.builder().id(559L).name("qlawkus_waiting").build()))
+                .build()));
+        appEmojis.sync(gateway, "4242");
+        adapter.connect(Mono.just(gateway));
+        when(channel.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("991")));
+
+        adapter.sendCard("123", approval("req-1")).await().atMost(Duration.ofSeconds(3));
+
+        var request = ArgumentCaptor.forClass(MessageCreateRequest.class);
+        verify(channel).createMessage(request.capture());
+        String title = request.getValue().components().get().getFirst().components().get().getFirst().content().get();
+        assertTrue(title.startsWith("<:qlawkus_needs_you:555> **Approval needed**"), title);
     }
 
     @Test

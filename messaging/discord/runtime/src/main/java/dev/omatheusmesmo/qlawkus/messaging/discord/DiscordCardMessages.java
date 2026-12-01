@@ -13,6 +13,7 @@ import discord4j.discordjson.json.MessageEditRequest;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * The Discord payloads of a system message. A card is a Components V2 container with the state's accent, and
@@ -32,19 +33,21 @@ final class DiscordCardMessages {
     private DiscordCardMessages() {
     }
 
-    static MessageCreateRequest componentsRequest(MessageCard card, BrandTokens brand, String nonce) {
+    static MessageCreateRequest componentsRequest(MessageCard card, BrandTokens brand, UnaryOperator<String> marks,
+            String nonce) {
         return MessageCreateRequest.builder()
                 .flags(COMPONENTS_V2_FLAG)
-                .components(List.of(container(card, brand)))
+                .components(List.of(container(card, brand, marks)))
                 .allowedMentions(NO_MENTIONS)
                 .nonce(nonce)
                 .enforceNonce(true)
                 .build();
     }
 
-    static MessageCreateRequest embedRequest(MessageCard card, BrandTokens brand, String nonce) {
+    static MessageCreateRequest embedRequest(MessageCard card, BrandTokens brand, UnaryOperator<String> marks,
+            String nonce) {
         return MessageCreateRequest.builder()
-                .embeds(List.of(embed(card, brand)))
+                .embeds(List.of(embed(card, brand, marks)))
                 .components(buttonRows(card))
                 .allowedMentions(NO_MENTIONS)
                 .nonce(nonce)
@@ -61,16 +64,16 @@ final class DiscordCardMessages {
                 .build();
     }
 
-    static MessageEditRequest componentsEdit(MessageCard card, BrandTokens brand) {
+    static MessageEditRequest componentsEdit(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
         return MessageEditRequest.builder()
-                .components(List.of(container(card, brand)))
+                .components(List.of(container(card, brand, marks)))
                 .allowedMentions(NO_MENTIONS)
                 .build();
     }
 
-    static MessageEditRequest embedEdit(MessageCard card, BrandTokens brand) {
+    static MessageEditRequest embedEdit(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
         return MessageEditRequest.builder()
-                .embeds(List.of(embed(card, brand)))
+                .embeds(List.of(embed(card, brand, marks)))
                 .components(buttonRows(card))
                 .allowedMentions(NO_MENTIONS)
                 .build();
@@ -85,13 +88,13 @@ final class DiscordCardMessages {
         return Integer.parseInt(hex.substring(1), 16);
     }
 
-    static String text(MessageCard card) {
-        return CardTextRenderer.render(card, MessagingFormat.DISCORD_MARKDOWN);
+    static String text(MessageCard card, UnaryOperator<String> marks) {
+        return marks.apply(CardTextRenderer.render(card, MessagingFormat.DISCORD_MARKDOWN));
     }
 
-    private static ComponentData container(MessageCard card, BrandTokens brand) {
+    private static ComponentData container(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
         List<ComponentData> parts = new ArrayList<>();
-        parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(text(card)).build());
+        parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(text(card, marks)).build());
         if (!card.actions().isEmpty()) {
             parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
             parts.add(DiscordApprovalButtons.componentRow(card.actions()));
@@ -103,10 +106,10 @@ final class DiscordCardMessages {
                 .build();
     }
 
-    private static EmbedData embed(MessageCard card, BrandTokens brand) {
+    private static EmbedData embed(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
         return EmbedData.builder()
                 .color(accent(card.state(), brand))
-                .description(text(card))
+                .description(text(card, marks))
                 .build();
     }
 

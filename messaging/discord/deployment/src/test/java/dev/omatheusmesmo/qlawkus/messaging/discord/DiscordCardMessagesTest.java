@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,6 +30,7 @@ class DiscordCardMessagesTest {
     private static final BrandTokens BRAND = new BrandTokens("Qlawkus", "#F5821F", "#43A35F", "#C0392B",
             Optional.empty(), "Your own agent, on your own machine.");
     private static final String NONCE = "nonce-1";
+    private static final UnaryOperator<String> PLAIN = UnaryOperator.identity();
     private static final String REQUEST_ID = "0123456789abcdef0123456789abcdef";
     private static final int ACCENT = 0xF5821F;
     private static final int POSITIVE = 0x43A35F;
@@ -53,7 +55,7 @@ class DiscordCardMessagesTest {
 
     @Test
     void aCardIsAContainerWithItsAccentTextSeparatorAndApprovalButtonsAndNoContent() {
-        MessageCreateRequest request = DiscordCardMessages.componentsRequest(approval(CardState.NEEDS_YOU), BRAND, NONCE);
+        MessageCreateRequest request = DiscordCardMessages.componentsRequest(approval(CardState.NEEDS_YOU), BRAND, PLAIN, NONCE);
 
         assertEquals(COMPONENTS_V2, request.flags().get());
         assertTrue(request.content().isAbsent());
@@ -79,7 +81,7 @@ class DiscordCardMessagesTest {
                 .line(new OwnedText("Three tasks done."))
                 .build();
 
-        List<ComponentData> parts = DiscordCardMessages.componentsRequest(card, BRAND, NONCE)
+        List<ComponentData> parts = DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE)
                 .components().get().getFirst().components().get();
 
         assertEquals(List.of(TEXT_DISPLAY), parts.stream().map(ComponentData::type).toList());
@@ -91,7 +93,7 @@ class DiscordCardMessagesTest {
                 .line(new UntrustedText("@everyone **pwn** [go](https://evil.example)"))
                 .build();
 
-        String text = textOf(DiscordCardMessages.componentsRequest(card, BRAND, NONCE));
+        String text = textOf(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE));
 
         assertTrue(text.startsWith(BrandMarks.WORKING + " **Working**"), text);
         assertTrue(text.contains("\\*\\*pwn\\*\\*"), text);
@@ -102,18 +104,18 @@ class DiscordCardMessagesTest {
     void theEmbedFallbackCarriesTheSameStateAccentAndTextWithoutComponentsV2() {
         MessageCard card = approval(CardState.DONE);
 
-        MessageCreateRequest request = DiscordCardMessages.embedRequest(card, BRAND, NONCE);
+        MessageCreateRequest request = DiscordCardMessages.embedRequest(card, BRAND, PLAIN, NONCE);
 
         EmbedData embed = request.embeds().get().getFirst();
         assertEquals(POSITIVE, embed.color().get());
-        assertEquals(textOf(DiscordCardMessages.componentsRequest(card, BRAND, NONCE)), embed.description().get());
+        assertEquals(textOf(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE)), embed.description().get());
         assertTrue(request.flags().isAbsent());
         assertEquals(ACTION_ROW, request.components().get().getFirst().type());
     }
 
     @Test
     void theEditReplacesTheCardOnTheSameMessageWithTheNewState() {
-        MessageEditRequest edit = DiscordCardMessages.componentsEdit(approval(CardState.DONE), BRAND);
+        MessageEditRequest edit = DiscordCardMessages.componentsEdit(approval(CardState.DONE), BRAND, PLAIN);
 
         assertTrue(edit.content().isAbsent());
         assertEquals(POSITIVE, edit.components().get().orElseThrow().getFirst().accentColor().get().orElseThrow());
@@ -121,7 +123,7 @@ class DiscordCardMessagesTest {
 
     @Test
     void theEmbedEditReplacesTheFallbackCardWithTheNewState() {
-        MessageEditRequest edit = DiscordCardMessages.embedEdit(approval(CardState.FAILED), BRAND);
+        MessageEditRequest edit = DiscordCardMessages.embedEdit(approval(CardState.FAILED), BRAND, PLAIN);
 
         assertEquals(ATTENTION, edit.embeds().get().orElseThrow().getFirst().color().get());
     }
@@ -130,11 +132,25 @@ class DiscordCardMessagesTest {
     void everySystemMessageSuppressesEveryMention() {
         MessageCard card = approval(CardState.NEEDS_YOU);
 
-        assertNoMentions(DiscordCardMessages.componentsRequest(card, BRAND, NONCE).allowedMentions().get());
-        assertNoMentions(DiscordCardMessages.embedRequest(card, BRAND, NONCE).allowedMentions().get());
+        assertNoMentions(DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE).allowedMentions().get());
+        assertNoMentions(DiscordCardMessages.embedRequest(card, BRAND, PLAIN, NONCE).allowedMentions().get());
         assertNoMentions(DiscordCardMessages.textRequest("hello", NONCE).allowedMentions().get());
-        assertNoMentions(DiscordCardMessages.componentsEdit(card, BRAND).allowedMentions().get().orElseThrow());
-        assertNoMentions(DiscordCardMessages.embedEdit(card, BRAND).allowedMentions().get().orElseThrow());
+        assertNoMentions(DiscordCardMessages.componentsEdit(card, BRAND, PLAIN).allowedMentions().get().orElseThrow());
+        assertNoMentions(DiscordCardMessages.embedEdit(card, BRAND, PLAIN).allowedMentions().get().orElseThrow());
+    }
+
+    @Test
+    void theApplicationEmojiReplacesTheMarkInEveryFormOfTheCard() {
+        UnaryOperator<String> uploaded = text -> text.replace(BrandMarks.NEEDS_YOU, "<:qlawkus_needs_you:102>");
+        MessageCard card = approval(CardState.NEEDS_YOU);
+
+        String text = textOf(DiscordCardMessages.componentsRequest(card, BRAND, uploaded, NONCE));
+
+        assertTrue(text.startsWith("<:qlawkus_needs_you:102> **Approval needed**"), text);
+        assertEquals(text, DiscordCardMessages.embedRequest(card, BRAND, uploaded, NONCE).embeds().get().getFirst()
+                .description().get());
+        assertTrue(DiscordCardMessages.componentsEdit(card, BRAND, uploaded).components().get().orElseThrow()
+                .getFirst().components().get().getFirst().content().get().startsWith("<:qlawkus_needs_you:102>"));
     }
 
     private static void assertNoMentions(AllowedMentionsData mentions) {
