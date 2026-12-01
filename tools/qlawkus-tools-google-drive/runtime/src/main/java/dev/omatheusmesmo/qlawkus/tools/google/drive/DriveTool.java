@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
@@ -25,7 +29,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class DriveTool {
+public class DriveTool implements ApprovalSummary {
 
     @Inject
     GoogleDriveConfig config;
@@ -165,5 +169,10 @@ public class DriveTool {
         return String.format("%s (%s) | Type: %s | Modified: %s | Size: %s\nLink: %s",
                 file.name(), file.id(), file.mimeType(), file.modifiedTime(), size,
                 file.webViewLink() != null ? file.webViewLink() : "N/A");
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return DriveSummaries.TABLE.describe(toolName, arguments);
     }
 }

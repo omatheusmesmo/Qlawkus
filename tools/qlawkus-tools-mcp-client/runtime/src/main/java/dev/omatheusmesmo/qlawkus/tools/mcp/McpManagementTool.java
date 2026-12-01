@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
@@ -20,7 +24,7 @@ import java.util.Objects;
  */
 @QlawTool(capturePayload = false)
 @ApplicationScoped
-public class McpManagementTool {
+public class McpManagementTool implements ApprovalSummary {
     private final McpRegistry registry;
     private final ObjectMapper json;
     private final McpConfig config;
@@ -114,5 +118,10 @@ public class McpManagementTool {
         } catch (JacksonException e) {
             return "Error: MCP status could not be rendered.";
         }
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return McpSummaries.TABLE.describe(toolName, arguments);
     }
 }

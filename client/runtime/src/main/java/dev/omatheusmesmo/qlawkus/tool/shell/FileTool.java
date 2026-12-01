@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.Tool;
@@ -27,7 +31,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 @QlawTool
-public class FileTool {
+public class FileTool implements ApprovalSummary {
 
     private static final long KB = 1024;
     private static final long MB = 1024 * KB;
@@ -304,5 +308,10 @@ public class FileTool {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ShellSummaries.TABLE.describe(toolName, arguments);
     }
 }

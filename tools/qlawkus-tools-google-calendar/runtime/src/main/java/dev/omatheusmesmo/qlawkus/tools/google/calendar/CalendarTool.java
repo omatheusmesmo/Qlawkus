@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
@@ -44,7 +48,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class CalendarTool {
+public class CalendarTool implements ApprovalSummary {
 
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
@@ -622,5 +626,10 @@ public class CalendarTool {
             sb.append(" | Link: ").append(event.htmlLink());
         }
         return sb.toString();
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return CalendarSummaries.TABLE.describe(toolName, arguments);
     }
 }

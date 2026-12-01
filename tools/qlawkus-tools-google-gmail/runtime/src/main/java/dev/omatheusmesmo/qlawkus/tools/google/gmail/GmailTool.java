@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.gmail;
 
+import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
@@ -32,7 +36,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class GmailTool {
+public class GmailTool implements ApprovalSummary {
 
     @Inject
     GoogleGmailConfig config;
@@ -348,5 +352,10 @@ public class GmailTool {
         }
 
         return String.join(", ", result);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return GmailSummaries.TABLE.describe(toolName, arguments);
     }
 }

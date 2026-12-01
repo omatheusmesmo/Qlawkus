@@ -1,14 +1,12 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -19,19 +17,15 @@ class ApprovalCardsTest {
     private static final Instant NOW = Instant.parse("2026-11-20T10:00:00Z");
 
     @Test
-    void aGatedToolPromptIsAnApprovalCardWithItsDetailsAndTwoDecisionActions() {
+    void aGatedToolPromptIsAnApprovalCardWithTwoDecisionActions() {
         MessageCard card = ApprovalCards.prompt(request("sendEmail", "send mail to a@b.c"));
 
         assertEquals(CardKind.APPROVAL, card.kind());
         assertEquals(CardState.NEEDS_YOU, card.state());
         assertEquals("Approval needed", card.title());
-        assertEquals("Tool", card.fields().get(0).label());
-        assertEquals(new OwnedText("sendEmail"), card.fields().get(0).value());
-        assertEquals("Preview", card.fields().get(1).label());
-        assertInstanceOf(UntrustedText.class, card.fields().get(1).value());
-        assertEquals("send mail to a@b.c", card.fields().get(1).value().value());
-        assertEquals("Expires", card.fields().get(2).label());
-        assertEquals(NOW.plusSeconds(60).toString(), card.fields().get(2).value().value());
+        assertEquals(new UntrustedText("Run sendEmail"), card.lines().get(0));
+        assertEquals("Expires in 1 min", card.lines().get(1).value());
+        assertEquals("Request " + ID, card.footer().orElseThrow());
         assertEquals(2, card.actions().size());
         assertEquals("qa:approve:" + ID, card.actions().get(0).payload());
         assertEquals("/approve " + ID, card.actions().get(0).command());
@@ -46,6 +40,7 @@ class ApprovalCardsTest {
         MessageCard card = ApprovalCards.prompt(request(OwnerAction.PREFIX + "permissions", "allow calendar delete"));
 
         assertTrue(card.fields().stream().noneMatch(field -> "Tool".equals(field.label())));
+        assertEquals("allow calendar delete", card.lines().get(0).value());
         assertEquals(2, card.actions().size());
     }
 

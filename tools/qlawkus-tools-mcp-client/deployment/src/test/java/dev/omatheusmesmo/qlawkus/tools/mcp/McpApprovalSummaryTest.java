@@ -1,0 +1,61 @@
+package dev.omatheusmesmo.qlawkus.tools.mcp;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class McpApprovalSummaryTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    void savingAConnectionNamesItAndNeverItsEndpointOrCredentials() throws Exception {
+        ApprovalEffect effect = describe("configureMcpConnection",
+                "{\"connection\":{\"id\":\"github\",\"url\":\"https://mcp.example/sse\","
+                        + "\"credential\":\"SECRET-alias\"},\"confirm\":true}");
+
+        assertEquals("Approve changing an MCP connection?", effect.title());
+        assertEquals("Save the MCP connection \"github\"", effect.summary());
+        assertEquals("Save", effect.approveLabel());
+        assertEquals("Don't save", effect.denyLabel());
+        assertFalse(effect.summary().contains("SECRET"));
+        assertFalse(effect.summary().contains("mcp.example"));
+    }
+
+    @Test
+    void aConnectionWithNoIdStillReadsAsASentence() throws Exception {
+        assertEquals("Save an MCP connection", describe("configureMcpConnection", "{\"connection\":{}}").summary());
+        assertEquals("Save an MCP connection", describe("configureMcpConnection", "{}").summary());
+    }
+
+    @Test
+    void removingAConnectionOffersRemoveOrKeep() throws Exception {
+        ApprovalEffect effect = describe("removeMcpConnection", "{\"id\":\"github\"}");
+
+        assertEquals("Approve removing an MCP connection?", effect.title());
+        assertEquals("Remove the MCP connection \"github\"", effect.summary());
+        assertEquals("Remove", effect.approveLabel());
+        assertEquals("Keep", effect.denyLabel());
+    }
+
+    @Test
+    void aLongIdIsCut() throws Exception {
+        ApprovalEffect effect = describe("removeMcpConnection", "{\"id\":\"" + "i".repeat(1000) + "\"}");
+
+        assertTrue(effect.summary().length() < 140, effect.summary());
+    }
+
+    @Test
+    void anotherToolIsNotDescribed() throws Exception {
+        assertEquals(Optional.empty(), McpSummaries.TABLE.describe("listMcpConnections", JSON.readTree("{}")));
+    }
+
+    private static ApprovalEffect describe(String tool, String arguments) throws Exception {
+        return McpSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
+    }
+}

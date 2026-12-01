@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
@@ -28,7 +31,7 @@ import java.util.stream.Stream;
  * refuses the other kind, so the approval cannot be skipped by picking the other name.
  */
 @QlawTool
-public class SkillScriptTool {
+public class SkillScriptTool implements ApprovalSummary {
 
     public static final String OWN_TOOL = "runSkillScript";
 
@@ -184,5 +187,10 @@ public class SkillScriptTool {
 
     private static CommandResult refused(String message) {
         return new CommandResult("", message, ShellTool.SECURITY_BLOCK_EXIT_CODE, 0, false);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ShellSummaries.TABLE.describe(toolName, arguments);
     }
 }

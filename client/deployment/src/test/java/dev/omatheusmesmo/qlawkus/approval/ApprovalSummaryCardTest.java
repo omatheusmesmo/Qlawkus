@@ -1,0 +1,198 @@
+package dev.omatheusmesmo.qlawkus.approval;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * What the approval service puts on the card: the summary a tool's bean gave it, redacted and bounded, and
+ * the line that says who asked and why the call was held.
+ */
+class ApprovalSummaryCardTest {
+
+    private static final String ARGS = "{\"to\":\"ana@example.com\",\"subject\":\"hi\"}";
+    private static final AgentDeliveryContext.Snapshot ORIGIN =
+            new AgentDeliveryContext.Snapshot("telegram:42", "telegram", "42");
+    private static final int BOUND = ApprovalService.SUMMARY_MAX_CHARS;
+
+    @TempDir
+    Path root;
+
+    private final List<MessageCard> cards = new ArrayList<>();
+    private final List<ApprovalSummary> summaries = new ArrayList<>();
+    private final List<OwnerAction> ownerActions = new ArrayList<>();
+    private PermissionLevel level = PermissionLevel.ASK;
+    private ApprovalService service;
+
+    @BeforeEach
+    void setUp() {
+        ApprovalNotifier notifier = new ApprovalNotifier() {
+            @Override
+            public void notifyOrigin(ApprovalRequest request, String text) {
+            }
+
+            @Override
+            public void prompt(ApprovalRequest request, MessageCard card) {
+                cards.add(card);
+            }
+
+            @Override
+            public void decided(ApprovalRequest request) {
+            }
+        };
+        ApprovedToolExecutors tools = name -> Optional.<ToolExecutor>empty();
+        ApprovalConfig config = new ApprovalConfig() {
+            @Override
+            public Optional<List<String>> tools() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Duration expiry() {
+                return Duration.ofHours(24);
+            }
+
+            @Override
+            public int maxPending() {
+                return 50;
+            }
+
+            @Override
+            public int previewMaxChars() {
+                return 200;
+            }
+        };
+        service = new ApprovalService(new FileApprovalStore(root, 100), config, tools, notifier,
+                text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),
+                AgentMeters.disabled(), Clock.fixed(Instant.parse("2026-11-20T10:00:00Z"), ZoneOffset.UTC),
+                ownerActions, tool -> level, summaries);
+    }
+
+    @AfterEach
+    void clearHold() {
+        UnattendedHolds.clear();
+    }
+
+    @Test
+    void theToolsSummaryIsTheHeadlineAndTheRawArgumentsAreNot() {
+        summaries.add(describing("sendEmail", args -> ApprovalEffect.of("Approve sending an email?",
+                "Send an email to " + ApprovalText.plain(args, "to", "someone"))));
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Approve sending an email?", card.title());
+        assertEquals("Send an email to ana@example.com", card.lines().get(0).value());
+        assertFalse(card.lines().stream().anyMatch(line -> line.value().contains("{")));
+    }
+
+    @Test
+    void aSecretInASummaryNeverReachesTheCard() {
+        summaries.add(describing("sendEmail", args -> ApprovalEffect.of("Approve sending an email?",
+                "Send an email carrying SECRET-token-123")));
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        String line = cards.get(0).lines().get(0).value();
+        assertFalse(line.contains("SECRET"), line);
+        assertTrue(line.contains("[redacted]"), line);
+    }
+
+    @Test
+    void aLongSummaryIsCutToTheBound() {
+        summaries.add(describing("sendEmail", args -> ApprovalEffect.of("Approve sending an email?",
+                "x".repeat(BOUND * 3))));
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        String line = cards.get(0).lines().get(0).value();
+        assertEquals(BOUND, line.length());
+        assertTrue(line.endsWith("..."));
+    }
+
+    @Test
+    void aSummaryThatThrowsOrSaysNothingFallsBackToRunTool() {
+        summaries.add((tool, args) -> {
+            throw new IllegalStateException("boom");
+        });
+        summaries.add((tool, args) -> Optional.empty());
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertEquals("Approval needed", cards.get(0).title());
+        assertEquals("Run sendEmail", cards.get(0).lines().get(0).value());
+    }
+
+    @Test
+    void theContextSaysWhoAskedAndWhyItWasHeld() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        assertEquals("Asked in chat. Held by your permission settings.", cards.get(0).lines().get(1).value());
+
+        UnattendedHolds.record(AgentMeters.disabled(), ConversationId.HEARTBEAT, AgentMeters.UNATTENDED_REASON_FLOOR);
+        service.requestApproval("sendEmail", "{\"to\":\"b@c.d\"}", ConversationId.HEARTBEAT, ORIGIN);
+        assertEquals("Asked by the heartbeat. Held because nobody is watching, so deleting and sending wait for you.",
+                cards.get(1).lines().get(1).value());
+
+        UnattendedHolds.record(AgentMeters.disabled(), ConversationId.crew("0123456789abcdef", "research"),
+                AgentMeters.UNATTENDED_REASON_FLOOR);
+        service.requestApproval("sendEmail", "{\"to\":\"c@d.e\"}", ConversationId.crew("0123456789abcdef", "research"),
+                ORIGIN);
+        assertTrue(cards.get(2).lines().get(1).value().startsWith("Asked by a crew worker. Held because"),
+                cards.get(2).lines().get(1).value());
+    }
+
+    @Test
+    void anOwnerActionReadsThroughItsOwnDescription() {
+        ownerActions.add(new OwnerAction() {
+            @Override
+            public String name() {
+                return OwnerAction.PREFIX + "permissions";
+            }
+
+            @Override
+            public String run(ApprovalRequest request) {
+                return "done";
+            }
+
+            @Override
+            public Optional<ApprovalEffect> describe(ApprovalRequest request) {
+                return Optional.of(new ApprovalEffect("Approve a permission change?", request.preview(), "Apply",
+                        "Don't change"));
+            }
+        });
+
+        service.requestOwnerAction(OwnerAction.PREFIX + "permissions", "{\"x\":1}",
+                "calendar delete: deny -> ask", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Approve a permission change?", card.title());
+        assertEquals("calendar delete: deny -> ask", card.lines().get(0).value());
+        assertEquals("Apply", card.actions().get(0).label());
+        assertEquals("Don't change", card.actions().get(1).label());
+    }
+
+    private static ApprovalSummary describing(String tool, Function<JsonNode, ApprovalEffect> effect) {
+        return (name, args) -> tool.equals(name) ? Optional.of(effect.apply(args)) : Optional.empty();
+    }
+}

@@ -214,9 +214,55 @@ Decisions are owner-only and never reachable from the model:
 
 There is no endpoint that runs a tool directly, so a decision can only release a call the owner already saw recorded.
 
+=== The card
+
+The notice for a new request is a card that says what will happen, in plain words, instead of a tool name and its arguments:
+
+----
+Approve deleting an event?
+Delete the event "Call teste Meet"
+Asked in chat. Held by your permission settings.
+Expires in 24 h
+[Delete] [Keep]
+Request 5a1f...
+----
+
+* **Title.** Names the effect and ends in a question. A call with no summary reads "Approval needed".
+* **Summary.** One line, the sentence the tool wrote for the call. A call with no summary reads "Run <tool>"; the raw JSON of the arguments is never the headline. The exact arguments stay one step away: `GET /api/admin/approvals/{id}` and the `/console/approvals` page show them.
+* **Context.** Who asked (a chat turn, the heartbeat or a crew worker) and why the call was held (your permission settings, the unattended floor that holds deleting and sending when nobody is watching, a read-only conversation, or a tool that is not classified).
+* **Expiry.** Relative to when the request was made: "Expires in 24 h", "Expires in 90 min", "Expires in 3 days".
+* **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card.
+* **Request id.** Shown once, in the footer, so it can be typed. On a channel without buttons the card is sent as text and ends with the two commands.
+
+The summary is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
+
+==== Giving a tool a summary
+
+A gated tool describes its own calls. The `@QlawTool` bean implements `dev.omatheusmesmo.qlawkus.approval.ApprovalSummary` and answers for the tools it owns; the platform finds it through CDI, so nothing is registered. `ApprovalSummaryTable` keeps that to one line per tool:
+
+[source,java]
+----
+@QlawTool
+@ApplicationScoped
+public class NoteTool implements ApprovalSummary {
+
+    private static final ApprovalSummaryTable SUMMARIES = ApprovalSummaryTable.builder()
+            .tool("deleteNote", args -> new ApprovalEffect("Approve deleting a note?",
+                    "Delete the note " + ApprovalText.quoted(args, "title", "a note"), "Delete", "Keep"))
+            .build();
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return SUMMARIES.describe(toolName, arguments);
+    }
+}
+----
+
+`ApprovalText` reads a field as one short line (whitespace flattened, cut with an ellipsis), so a long value cannot stretch the card. Say what the call does and name its target, but leave out message bodies, cell values, script arguments and endpoints. A summary that throws or answers nothing falls back to the generic card. The gated tools of the reference distribution (Calendar, Gmail, Drive, Sheets, the shell, workspace file deletion, skill scripts, MCP connections, Skill Hub and permission changes) all ship one.
+
 === Buttons
 
-On **Telegram** and **Discord** the notice for a new request carries Approve and Deny buttons. A button is a convenience for typing the command, not a second decision path: a press becomes the plain `/approve <id>` or `/deny <id>` message from the user who pressed it and goes through the same orchestrator as typed text, so the messaging allowlist applies to the person who pressed, the model is never involved, and the compare-and-set above still decides.
+On **Telegram** and **Discord** the notice for a new request carries two buttons, Approve and Deny or the labels the card names. A button is a convenience for typing the command, not a second decision path: a press becomes the plain `/approve <id>` or `/deny <id>` message from the user who pressed it and goes through the same orchestrator as typed text, so the messaging allowlist applies to the person who pressed, the model is never involved, and the compare-and-set above still decides.
 
 * A press by someone outside the allowlist decides nothing and leaves the buttons for the owner. Telegram answers it with an empty acknowledgement; Discord answers it privately with "Not authorized.".
 * A payload this feature did not create, or a malformed request id, is ignored without asking the allowlist.

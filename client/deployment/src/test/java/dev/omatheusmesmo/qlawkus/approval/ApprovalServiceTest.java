@@ -185,15 +185,15 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void theOwnerIsToldTheIdToolAndPreviewAndHowToDecide() {
+    void theOwnerIsToldWhatRunsAndHowToDecide() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
 
         String id = store.list().get(0).id();
         assertEquals(1, notifier.origin.size());
         String message = notifier.origin.get(0);
         assertTrue(message.contains(id));
-        assertTrue(message.contains("sendEmail"));
-        assertTrue(message.contains("ana@example.com"));
+        assertTrue(message.contains("Run sendEmail"));
+        assertFalse(message.contains("ana@example.com"), "the raw arguments are not the card");
         assertTrue(message.contains("/approve " + id));
         assertTrue(message.contains("/deny " + id));
     }
@@ -571,7 +571,9 @@ class ApprovalServiceTest {
         public void prompt(ApprovalRequest request, MessageCard card) {
             List<String> parts = new ArrayList<>();
             parts.add(card.title());
+            card.lines().forEach(line -> parts.add(line.value()));
             card.fields().forEach(field -> parts.add(field.label() + ": " + field.value().value()));
+            card.footer().ifPresent(parts::add);
             card.actions().forEach(action -> parts.add(action.command()));
             origin.add(String.join("\n", parts));
         }
