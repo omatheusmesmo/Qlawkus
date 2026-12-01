@@ -216,6 +216,61 @@ class CrewFlowTest {
         assertTrue(synthesisInput().contains("Is the release fine?"));
     }
 
+    @Test
+    void aReadOnlyVerifierRunsAfterWorkerWithFramedResultAndSynthesisSeesBoth() throws Exception {
+        wiremock.resetToDefaultMappings();
+        wiremock.resetRequests();
+        stubEmbeddings();
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).willReturn(toolCall("owner-start", "startCrew",
+                "{\\\"title\\\":\\\"verified release\\\",\\\"tasks\\\":["
+                        + "{\\\"name\\\":\\\"worker\\\",\\\"brief\\\":\\\"Gather release details.\\\",\\\"access\\\":\\\"execute\\\"},"
+                        + "{\\\"name\\\":\\\"verifier\\\",\\\"brief\\\":\\\"Verify the gathered release details.\\\",\\\"access\\\":\\\"read\\\",\\\"after\\\":[\\\"worker\\\"],\\\"requires-success\\\":true}"
+                        + "]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing("Started crew "))
+                .willReturn(answer("Crew with verifier started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Gather release details."))
+                .willReturn(answer("worker-findings-marker: checksum abc123.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Verify the gathered release details."))
+                .withRequestBody(containing("worker-findings-marker: checksum abc123."))
+                .willReturn(answer("verifier-findings-marker: checksum verified.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1).withRequestBody(containing(SYNTHESIS))
+                .willReturn(answer("both-verified-summary: checksum verified.")));
+
+        int known = owner().get(API).then().extract().jsonPath().getList("$").size();
+        owner().body("{\"message\":\"Gather and verify the release.\"}").post("/api/chat/sync")
+                .then().statusCode(200).body(containsString("Crew with verifier started."));
+
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        String id = null;
+        while (System.nanoTime() < deadline) {
+            var crews = owner().get(API).then().statusCode(200).extract().jsonPath();
+            if (crews.getList("$").size() > known
+                    && "DONE".equals(crews.getString("[0].workers[0].state"))
+                    && "DONE".equals(crews.getString("[0].workers[1].state"))) {
+                id = crews.getString("[0].id");
+                break;
+            }
+            Thread.sleep(100);
+        }
+        assertTrue(id != null, "the crew with verifier did not finish in time");
+        owner().get(API + "/" + id).then().statusCode(200)
+                .body("workers[0].name", equalTo("worker"))
+                .body("workers[0].grant.access", equalTo("EXECUTE"))
+                .body("workers[1].name", equalTo("verifier"))
+                .body("workers[1].grant.access", equalTo("READ"))
+                .body("workers[1].after[0]", equalTo("worker"))
+                .body("workers[1].requiresSuccess", equalTo(true));
+
+        awaitSummary(id, "both-verified-summary");
+        String input = synthesisInput();
+        assertTrue(input.contains("<crew-result worker=\\\"worker\\\" state=\\\"DONE\\\">"), input);
+        assertTrue(input.contains("<crew-result worker=\\\"verifier\\\" state=\\\"DONE\\\">"), input);
+        assertTrue(input.contains("worker-findings-marker"), input);
+        assertTrue(input.contains("verifier-findings-marker"), input);
+    }
+
     private void stubEmbeddings() {
         String vector = "[" + "0.01,".repeat(1023) + "0.01]";
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(

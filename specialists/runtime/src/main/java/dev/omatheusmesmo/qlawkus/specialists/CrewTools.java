@@ -35,7 +35,9 @@ public class CrewTools {
             + "Use it when the owner asks for work in the background, in parallel or while you talk, or when the "
             + "work takes minutes and splits into parts that do not need each other's results. "
             + "Do not use it for a question you can answer in this turn, for a single short tool call, or when one "
-            + "step needs another step's result: do those steps yourself, in order. Each worker costs a full model "
+            + "step needs another step's result: do those steps yourself, in order. "
+            + "To chain crew tasks, use after when a task needs another task's result; a task with after starts "
+            + "only when those finish. Each worker costs a full model "
             + "turn. For a quick read-only second opinion on text you already have, use runSpecialists. "
             + "To run work later or on a schedule, use scheduleTask. "
             + "It returns at once with the crew id and notifies the owner when every worker has finished, so do not "
@@ -105,7 +107,14 @@ public class CrewTools {
                 .append(queued.ahead()).append(" crew(s); no worker has started."));
         for (CrewWorker worker : crew.workers()) {
             text.append("\n- ").append(worker.name()).append(": ").append(worker.state()).append(" [")
-                    .append(worker.grant().describe()).append(", model ").append(worker.model().word()).append(']');
+                    .append(worker.grant().describe()).append(", model ").append(worker.model().word());
+            if (!worker.after().isEmpty()) {
+                text.append(", after ").append(String.join(", ", worker.after()));
+            }
+            if (worker.requiresSuccess()) {
+                text.append(", requires-success");
+            }
+            text.append(']');
             if (worker.state() == WorkerState.INTERRUPTED) {
                 text.append(" (interrupted by a restart: it may have partly run, so it was not run again; check "
                         + "what it did before redoing it)");

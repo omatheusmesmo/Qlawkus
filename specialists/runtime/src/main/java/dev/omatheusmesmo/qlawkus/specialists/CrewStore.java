@@ -98,7 +98,8 @@ class CrewStore {
             List<CrewWorker> workers = new ArrayList<>();
             for (JsonNode worker : node.path("workers")) {
                 workers.add(new CrewWorker(text(worker, "name"), text(worker, "brief"), grant(worker.path("grant")),
-                        tier(worker), WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
+                        tier(worker), after(worker.path("after")), worker.path("requiresSuccess").asBoolean(false),
+                        WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
                         instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
                         text(worker, "error"), approvals(worker.path("approvals"))));
             }
@@ -140,6 +141,9 @@ class CrewStore {
             var tools = grant.putArray("tools");
             worker.grant().tools().forEach(tools::add);
             entry.put("model", worker.model().name());
+            var after = entry.putArray("after");
+            worker.after().forEach(after::add);
+            entry.put("requiresSuccess", worker.requiresSuccess());
             entry.put("state", worker.state().name());
             put(entry, "queuedAt", worker.queuedAt());
             put(entry, "startedAt", worker.startedAt());
@@ -181,6 +185,16 @@ class CrewStore {
         } catch (IllegalArgumentException unknown) {
             return null;
         }
+    }
+
+    private static List<String> after(JsonNode node) {
+        List<String> after = new ArrayList<>();
+        for (JsonNode dep : node) {
+            if (dep.isString()) {
+                after.add(dep.asString());
+            }
+        }
+        return after;
     }
 
     private static CrewGrant grant(JsonNode node) {

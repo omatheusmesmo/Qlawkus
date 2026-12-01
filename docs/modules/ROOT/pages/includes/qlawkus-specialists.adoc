@@ -343,6 +343,48 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-specialists_qlawkus-specialists[icon:question-circle[title=More information about the Duration format]]
 |`+++60S+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-depth]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-depth[`+++qlawkus.specialists.crew.max-depth+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-depth+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Longest dependency chain a crew accepts, counted in tasks (a task with no `after` has depth 1, and one waiting on it has depth 2). Capped at 4 even when configured higher.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_DEPTH+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_DEPTH+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++3+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-duration]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-duration[`+++qlawkus.specialists.crew.max-duration+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-duration+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Overall deadline of one crew across its dependency chains. The crew's deadline is the longest chain's `worker-timeout` sum, bounded by this duration.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_DURATION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_DURATION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-specialists_qlawkus-specialists[icon:question-circle[title=More information about the Duration format]]
+|`+++30M+++`
+
 |===
 
 ifndef::no-duration-note[]

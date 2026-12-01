@@ -115,6 +115,8 @@ class CrewToolsTest {
         assertEquals("30", defaultOf("maxToolCalls"));
         assertEquals("reply", defaultOf("onFinish"));
         assertEquals("60s", defaultOf("replyTimeout"));
+        assertEquals("3", defaultOf("maxDepth"));
+        assertEquals("30m", defaultOf("maxDuration"));
     }
 
     @Test
@@ -302,6 +304,31 @@ class CrewToolsTest {
 
         assertTrue(status.contains("model fallback"), status);
         assertFalse(status.contains("stopped"), status);
+    }
+
+    @Test
+    void statusIncludesAfterAndRequiresSuccessAndCancellationReason() {
+        CrewService service = crews = new CrewService(settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        throw new IllegalStateException("boom");
+                    }
+                    return "result text";
+                }, executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String started = tools.startCrew("chained", List.of(
+                new CrewTask("a", "gather"),
+                new CrewTask("b", "verify", List.of("a"), true)));
+
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> crews.status(id).settled());
+        String status = tools.crewStatus(id);
+        assertTrue(status.contains("after a"), status);
+        assertTrue(status.contains("requires-success"), status);
+        assertTrue(status.contains("b: CANCELLED"), status);
+        assertTrue(status.contains("predecessor a ended as FAILED"), status);
     }
 
     private static ApprovalRequest approval(String crewId, String worker, String status, String summary) {

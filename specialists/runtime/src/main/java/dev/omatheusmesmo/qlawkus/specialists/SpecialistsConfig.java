@@ -124,6 +124,22 @@ public interface SpecialistsConfig {
          */
         @WithDefault("60s")
         Duration replyTimeout();
+
+        /**
+         * Longest dependency chain a crew accepts, counted in tasks (a task with no {@code after} has depth 1,
+         * and one waiting on it has depth 2). Capped at 4 even when configured higher.
+         */
+        @WithDefault("3")
+        @Min(1)
+        @Max(4)
+        int maxDepth();
+
+        /**
+         * Overall deadline of one crew across its dependency chains. The crew's deadline is the longest chain's
+         * {@code worker-timeout} sum, bounded by this duration.
+         */
+        @WithDefault("30m")
+        Duration maxDuration();
     }
 
     enum OnFinish {
