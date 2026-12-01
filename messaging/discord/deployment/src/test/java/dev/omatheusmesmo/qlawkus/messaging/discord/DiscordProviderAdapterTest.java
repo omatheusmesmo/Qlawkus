@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
+import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
 import discord4j.core.object.entity.Attachment;
@@ -94,7 +95,7 @@ class DiscordProviderAdapterTest {
         registrar = Mockito.mock(DiscordSlashCommandRegistrar.class);
         presence = Mockito.mock(DiscordPresence.class);
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
-                Mockito.mock(MessagingAuthService.class), BRAND, presence);
+                Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class));
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -121,6 +122,7 @@ class DiscordProviderAdapterTest {
             verify(registrar, timeout(5000)).register(gateway, "", Optional.empty());
             verify(gateway).on(MessageCreateEvent.class);
             verify(gateway).on(ChatInputInteractionEvent.class);
+            verify(gateway).on(eq(ChatInputAutoCompleteEvent.class), any());
             verify(gateway).on(eq(ButtonInteractionEvent.class), any());
             assertSame(gateway, adapter.gateway());
             assertEquals(2, attempts.get());
@@ -171,6 +173,7 @@ class DiscordProviderAdapterTest {
         var gateway = Mockito.mock(GatewayDiscordClient.class);
         when(gateway.on(MessageCreateEvent.class)).thenReturn(Flux.empty());
         when(gateway.on(ChatInputInteractionEvent.class)).thenReturn(Flux.empty());
+        when(gateway.on(eq(ChatInputAutoCompleteEvent.class), any())).thenReturn(Flux.empty());
         when(gateway.on(eq(ButtonInteractionEvent.class), any())).thenReturn(Flux.empty());
         return gateway;
     }

@@ -22,6 +22,7 @@ import discord4j.common.util.Snowflake;
 import discord4j.core.DiscordClientBuilder;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
+import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
 import discord4j.core.object.entity.Attachment;
@@ -32,8 +33,11 @@ import discord4j.core.object.entity.User;
 import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
+import discord4j.core.spec.InteractionApplicationCommandCallbackSpec;
+import discord4j.core.spec.InteractionCallbackSpec;
 import discord4j.core.spec.InteractionReplyEditSpec;
 import discord4j.core.spec.MessageEditSpec;
+import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.discordjson.json.MessageData;
 import discord4j.discordjson.json.MessageEditRequest;
@@ -58,6 +62,7 @@ import java.net.URI;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -100,13 +105,14 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final MessagingAuthService authService;
     private final BrandTokens brand;
     private final DiscordPresence presence;
+    private final DiscordSlashCommands slashCommands;
     private volatile GatewayDiscordClient gatewayClient;
     private Disposable loginSubscription;
     private boolean stopping;
 
     DiscordProviderAdapter(DiscordConfig config, MediaDownloader mediaDownloader, MessagingOrchestrator orchestrator,
             DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService, BrandTokens brand,
-            DiscordPresence presence) {
+            DiscordPresence presence, DiscordSlashCommands slashCommands) {
         this.config = config;
         this.mediaDownloader = mediaDownloader;
         this.orchestrator = orchestrator;
@@ -114,6 +120,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         this.authService = authService;
         this.brand = brand;
         this.presence = presence;
+        this.slashCommands = slashCommands;
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -206,6 +213,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .subscribe(this::handleSlashCommand,
                         err -> Log.errorf(err, "Discord: slash command listener error"));
 
+        gateway.on(ChatInputAutoCompleteEvent.class, this::handleAutoComplete)
+                .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: autocomplete listener error"));
+
         gateway.on(ButtonInteractionEvent.class, this::handleApprovalButton)
                 .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: button listener error"));
     }
@@ -288,10 +298,89 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     private void handleSlashCommand(ChatInputInteractionEvent event) {
-        if (!"qlawkus".equals(event.getCommandName())) {
-            return;
+        switch (event.getCommandName()) {
+            case "qlawkus" -> handleQlawkusCommand(event);
+            case "approve", "deny" -> handleDecisionCommand(event, event.getCommandName())
+                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: %s command failed", event.getCommandName()));
+            case "crew" -> handleCrewCommand(event)
+                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: crew command failed"));
+            default -> { }
         }
+    }
 
+    /**
+     * Handles {@code /approve id:} and {@code /deny id:}. The command becomes the plain {@code /approve <id>}
+     * or {@code /deny <id>} message from the user who typed it and goes through the orchestrator, exactly like a
+     * button press, so the allowlist and the compare-and-set stay the only gate. The confirmation is private.
+     */
+    Mono<Void> handleDecisionCommand(ChatInputInteractionEvent event, String verb) {
+        String id = event.getOption("id")
+                .flatMap(ApplicationCommandInteractionOption::getValue)
+                .map(ApplicationCommandInteractionOptionValue::asString)
+                .orElse("");
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.decision(verb, id, channelId, userId);
+        return switch (press.outcome()) {
+            case IGNORE -> replyPrivately(event, "Usage: /" + verb + " id:<request id>");
+            case REJECT -> {
+                Log.warnf("Discord: /%s rejected userId=%s reason=allowlist", verb, userId);
+                yield replyPrivately(event, "Not authorized.");
+            }
+            case DECIDE -> runPrivately(event, press.command(), "Sent /" + verb + " " + id + ".");
+        };
+    }
+
+    /** Handles {@code /crew status}: an ordinary owner turn that asks the agent for the status of its crews. */
+    Mono<Void> handleCrewCommand(ChatInputInteractionEvent event) {
+        String sub = event.getOptions().stream().findFirst()
+                .map(ApplicationCommandInteractionOption::getName).orElse("");
+        if (!"status".equals(sub)) {
+            return replyPrivately(event, "Usage: /crew status");
+        }
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.crewStatus(channelId, userId);
+        if (press.outcome() != DiscordApprovalButtons.Outcome.DECIDE) {
+            return replyPrivately(event, "Not authorized.");
+        }
+        return runPrivately(event, press.command(), "Asked the agent for the status of its crews.");
+    }
+
+    /**
+     * Answers autocomplete of the {@code id} option with the pending request ids of this conversation. Anyone
+     * outside the allowlist, and any other command or option, gets an empty list.
+     */
+    Mono<Void> handleAutoComplete(ChatInputAutoCompleteEvent event) {
+        String command = event.getCommandName();
+        List<ApplicationCommandOptionChoiceData> choices = List.of();
+        if (("approve".equals(command) || "deny".equals(command)) && "id".equals(event.getFocusedOption().getName())) {
+            String typed = event.getFocusedOption().getValue()
+                    .map(ApplicationCommandInteractionOptionValue::asString).orElse("");
+            choices = slashCommands.suggestions(typed,
+                    event.getInteraction().getChannelId().asString(),
+                    event.getInteraction().getUser().getId().asString());
+        }
+        return event.respondWithSuggestions(choices)
+                .onErrorResume(failure -> {
+                    Log.warnf("Discord: autocomplete response failed error=%s", failure.getClass().getSimpleName());
+                    return Mono.empty();
+                });
+    }
+
+    private Mono<Void> replyPrivately(ChatInputInteractionEvent event, String text) {
+        return event.reply(InteractionApplicationCommandCallbackSpec.builder().content(text).ephemeral(true).build());
+    }
+
+    private Mono<Void> runPrivately(ChatInputInteractionEvent event, MessagingMessage command, String confirmation) {
+        return event.deferReply(InteractionCallbackSpec.builder().ephemeral(true).build())
+                .then(Mono.defer(() -> Mono.fromCompletionStage(
+                        orchestrator.process(command).subscribeAsCompletionStage())))
+                .then(Mono.defer(() -> event.editReply(InteractionReplyEditSpec.builder().contentOrNull(confirmation).build())))
+                .then();
+    }
+
+    private void handleQlawkusCommand(ChatInputInteractionEvent event) {
         String sub = event.getOptions().stream()
                 .findFirst()
                 .map(ApplicationCommandInteractionOption::getName)
