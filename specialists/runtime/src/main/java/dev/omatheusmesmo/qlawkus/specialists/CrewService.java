@@ -116,6 +116,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final AgentMeters meters;
     private final List<SpecialistsConfig.Tier> permitted;
     private final CrewTracing tracing;
+    private final CrewOriginDelivery originDelivery;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -128,13 +129,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, SecretRedactor redactor, Event<MessageCardReadyEvent> cards,
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads,
-            AgentMeters meters, Instance<Tracer> tracer) {
+            AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer));
+                CrewTracing.of(tracer), originDelivery);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -177,7 +178,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
             Executor executor, Consumer<MessageCardReadyEvent> notices, UnaryOperator<String> redactor, Clock clock) {
         this(settings, store, workspace, turn, NO_SYNTHESIS, executor, notices, NO_LIVE, NO_REPLIES, redactor, clock, 0,
-                newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED, CrewTracing.disabled());
+                newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED, CrewTracing.disabled(), null);
     }
 
     /** {@code notices} carries the finish card and {@code replies} the agent's own synthesized answer. */
@@ -246,14 +247,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing) {
         this(settings, store, null, turn, synthesis, executor, notices, liveCards, replies, redactor, clock, bulkhead,
-                timers, meters, permitted, tracing);
+                timers, meters, permitted, tracing, null);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
             Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
-            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing) {
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
+            CrewOriginDelivery originDelivery) {
         this.workspace = workspace;
         this.synthesis = synthesis;
         this.timers = timers;
@@ -271,6 +273,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this.clock = clock;
         this.concurrency = bulkhead > 0 ? Math.min(settings.concurrency(), bulkhead) : settings.concurrency();
         this.bulkhead = bulkhead;
+        this.originDelivery = originDelivery;
         meters.crewActive(this, CrewService::runningCrews);
         meters.crewQueued(this, CrewService::queuedCrews);
     }
@@ -1051,7 +1054,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         String clean = redactor.apply(answer.strip());
         recordSummary(crew.id(), bounded(clean, settings.maxResultChars()));
         if (!crew.origin().hasChat()) {
-            Log.infof("Crew reply stored crew=%s", crew.id());
+            deliverToOriginConversation(crew, clean);
+            Log.infof("Crew reply delivered crew=%s", crew.id());
             return;
         }
         send(crew, clean);
@@ -1073,6 +1077,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void notice(Crew crew) {
         if (!crew.origin().hasChat()) {
+            deliverToOriginConversation(crew, CrewCards.plainText(CrewCards.finished(crew, settings.maxTokens())));
             return;
         }
         try {
@@ -1106,6 +1111,17 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
+    }
+
+    private void deliverToOriginConversation(Crew crew, String text) {
+        if (originDelivery == null) {
+            return;
+        }
+        String memoryId = crew.origin().memoryId();
+        if (memoryId == null) {
+            return;
+        }
+        originDelivery.appendAssistant(memoryId, text);
     }
 
     private void prune() {

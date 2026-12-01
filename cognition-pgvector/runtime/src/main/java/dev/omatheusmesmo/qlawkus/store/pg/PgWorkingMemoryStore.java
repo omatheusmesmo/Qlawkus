@@ -56,8 +56,24 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
     List<ChatMessage> appended = messages.stream()
         .filter(m -> !existingJson.contains(ChatMessageJson.serialize(m)))
         .toList();
+    publishAppended(memoryId, appended, true);
+  }
+
+  @Override
+  @Transactional
+  public void appendMessages(String memoryId, List<ChatMessage> messages, boolean completesTurn) {
+    if (messages.isEmpty()) {
+      return;
+    }
+    for (ChatMessage message : messages) {
+      ChatMessageEntity.fromChatMessage(memoryId, message).persist();
+    }
+    publishAppended(memoryId, messages, completesTurn);
+  }
+
+  private void publishAppended(String memoryId, List<ChatMessage> appended, boolean completesTurn) {
     if (!appended.isEmpty()) {
-      messagesAppended.fireAsync(new MessagesAppendedEvent(memoryId, appended));
+      messagesAppended.fireAsync(new MessagesAppendedEvent(memoryId, appended, completesTurn));
     }
   }
 

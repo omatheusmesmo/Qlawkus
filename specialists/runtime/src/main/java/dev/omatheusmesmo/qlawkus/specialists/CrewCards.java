@@ -1,10 +1,14 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardText;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+import java.util.ArrayList;
+import java.util.List;
 
 final class CrewCards {
 
@@ -49,6 +53,15 @@ final class CrewCards {
         }
         return card.footer("Crew id: " + crew.id() + ". Ask me for the details of any worker and I will read its full "
                 + "result from the crew.").build();
+    }
+
+    static String plainText(MessageCard card) {
+        List<String> parts = new ArrayList<>();
+        parts.add(card.title());
+        card.lines().forEach((CardText line) -> parts.add(line.value()));
+        card.fields().forEach((CardField field) -> parts.add(field.value().value()));
+        card.footer().ifPresent(parts::add);
+        return String.join("\n", parts);
     }
 
     private static String bounded(String title) {
