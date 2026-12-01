@@ -57,12 +57,15 @@ import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -71,12 +74,16 @@ import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationTransformation;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
+import org.jboss.jandex.IndexView;
+import org.jboss.jandex.RecordComponentInfo;
+import org.jboss.jandex.Type;
 import org.eclipse.jgit.internal.JGitText;
 
 class ClientProcessor {
 
     private static final String FEATURE = "qlawkus-client";
     private static final DotName CLAW_TOOL_ANNOTATION = DotName.createSimple(QlawTool.class.getName());
+    private static final DotName TOOL_ANNOTATION = DotName.createSimple("dev.langchain4j.agent.tool.Tool");
     private static final DotName DTO_PACKAGE = DotName.createSimple("dev.omatheusmesmo.qlawkus.dto");
     private static final String LANGCHAIN4J_JSON_CODEC = "io.quarkiverse.langchain4j.QuarkusJsonCodecFactory";
     private static final String LANGCHAIN4J_JACKSON_PACKAGE = "io.quarkiverse.langchain4j.runtime.jackson.";
@@ -437,6 +444,48 @@ class ClientProcessor {
                 .methods()
                 .fields()
                 .build();
+    }
+
+    /**
+     * Registers what each {@code @Tool} method of a {@code @QlawTool} bean returns, with its type arguments and
+     * the records it holds, so Jackson can serialize the result in a native image wherever the type lives.
+     * Types outside the index (the JDK, libraries) are left to their own registration.
+     */
+    @BuildStep
+    ReflectiveClassBuildItem registerToolResultsForReflection(CombinedIndexBuildItem combinedIndex) {
+        IndexView index = combinedIndex.getIndex();
+        Deque<Type> pending = new ArrayDeque<>();
+        for (AnnotationInstance tool : index.getAnnotations(TOOL_ANNOTATION)) {
+            if (tool.target().kind() == AnnotationTarget.Kind.METHOD
+                    && tool.target().asMethod().declaringClass().hasDeclaredAnnotation(CLAW_TOOL_ANNOTATION)) {
+                pending.add(tool.target().asMethod().returnType());
+            }
+        }
+        Set<String> classNames = new TreeSet<>();
+        while (!pending.isEmpty()) {
+            Type type = pending.pop();
+            switch (type.kind()) {
+                case ARRAY -> pending.add(type.asArrayType().elementType());
+                case PARAMETERIZED_TYPE -> {
+                    pending.addAll(type.asParameterizedType().arguments());
+                    registerIndexed(index, type.name(), classNames, pending);
+                }
+                case CLASS -> registerIndexed(index, type.name(), classNames, pending);
+                default -> {
+                }
+            }
+        }
+        return ReflectiveClassBuildItem.builder(classNames.toArray(String[]::new)).methods().fields().build();
+    }
+
+    private static void registerIndexed(IndexView index, DotName name, Set<String> classNames, Deque<Type> pending) {
+        ClassInfo info = index.getClassByName(name);
+        if (info == null || !classNames.add(name.toString())) {
+            return;
+        }
+        for (RecordComponentInfo component : info.recordComponents()) {
+            pending.add(component.type());
+        }
     }
 
     @BuildStep
