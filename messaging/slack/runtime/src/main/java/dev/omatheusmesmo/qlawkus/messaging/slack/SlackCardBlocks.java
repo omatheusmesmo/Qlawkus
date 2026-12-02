@@ -31,7 +31,8 @@ final class SlackCardBlocks {
         card.lines().forEach(line -> blocks.add(SlackBlock.section(escape(line.value()))));
         if (!card.fields().isEmpty()) {
             blocks.add(SlackBlock.fields(card.fields().stream()
-                    .map(field -> "*" + escape(field.label()) + "*\n" + escape(field.value().value()))
+                    .map(field -> CardTextRenderer.markPrefix(field) + "*" + escape(field.label()) + "*\n"
+                            + escape(field.value().value()))
                     .toList()));
         }
         List<String> context = new ArrayList<>();

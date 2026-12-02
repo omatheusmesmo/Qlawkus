@@ -237,15 +237,18 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     /**
-     * Handles a pressed Approve or Deny button. The press becomes the typed command from the user who
-     * pressed it and goes through the orchestrator, which applies the allowlist again; a press by anyone
+     * Handles a pressed Approve, Deny, Status or Cancel crew button. The press becomes the typed command or the
+     * fixed crew turn from the user who pressed it and goes through the orchestrator, which applies the allowlist again; a press by anyone
      * else is answered privately and leaves the buttons in place for the owner.
      */
     Mono<Void> handleApprovalButton(ButtonInteractionEvent event) {
         String userId = event.getInteraction().getUser().getId().asString();
         String channelId = event.getInteraction().getChannelId().asString();
-        DiscordApprovalButtons.Press press =
+        DiscordApprovalButtons.Press approval =
                 DiscordApprovalButtons.classify(event.getCustomId(), channelId, userId, authService);
+        DiscordApprovalButtons.Press press = approval.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+                : approval;
         return switch (press.outcome()) {
             case IGNORE -> Mono.empty();
             case REJECT -> {

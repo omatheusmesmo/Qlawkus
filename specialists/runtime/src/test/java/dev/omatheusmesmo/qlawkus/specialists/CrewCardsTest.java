@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ class CrewCardsTest {
     private static final CrewOrigin ORIGIN = new CrewOrigin("memory", "telegram", "42");
 
     @Test
-    void aLiveChannelCardShowsProgressAndTheCrewTitleOnly() {
+    void aLiveChannelCardShowsTheCrewTitleAndProgress() {
         Crew crew = new Crew("7f3a", "release check", "owner", Instant.EPOCH, ORIGIN, false, List.of(
                 CrewWorker.queued("a", "brief", CrewGrant.READ_ONLY, null, List.of(), false, Instant.EPOCH)),
                 0, null, null, null);
@@ -25,6 +26,44 @@ class CrewCardsTest {
         assertEquals("Crew running", card.title());
         assertTrue(card.progress().isPresent());
         assertEquals(1, card.progress().orElseThrow().total());
+    }
+
+    @Test
+    void theLiveCardListsEachWorkerWithTheMarkOfItsState() {
+        CrewWorker queued = CrewWorker.queued("docs", "brief", CrewGrant.READ_ONLY, null, Instant.EPOCH);
+        CrewWorker running = queued("build").started(Instant.EPOCH);
+        CrewWorker done = queued("changelog").started(Instant.EPOCH)
+                .finished(WorkerState.DONE, Instant.EPOCH.plusSeconds(72), "ok", null);
+        CrewWorker timedOut = queued("vendor").started(Instant.EPOCH)
+                .finished(WorkerState.TIMEOUT, Instant.EPOCH.plusSeconds(600), null, null);
+        Crew crew = new Crew("7f3a", "release check", "owner", Instant.EPOCH, ORIGIN, false,
+                List.of(done, running, queued, timedOut), 0, null, null, null);
+
+        MessageCard card = CrewCards.channel(crew, CardState.WORKING);
+
+        assertEquals(List.of(CardState.DONE, CardState.WORKING, CardState.WAITING, CardState.FAILED),
+                card.fields().stream().map(field -> field.mark().orElseThrow()).toList());
+        assertTrue(card.fields().get(0).value().value().startsWith("changelog"), card.fields().get(0).value().value());
+        assertTrue(card.fields().get(3).value().value().contains("timeout"), card.fields().get(3).value().value());
+        assertTrue(card.fields().get(0).value() instanceof UntrustedText);
+    }
+
+    @Test
+    void theFinishedCardMarksEachWorkerToo() {
+        CrewWorker done = queued("a").started(Instant.EPOCH).finished(WorkerState.DONE, Instant.EPOCH, "ok", null);
+        CrewWorker failed = queued("b").started(Instant.EPOCH)
+                .finished(WorkerState.FAILED, Instant.EPOCH, null, "IllegalStateException");
+        Crew crew = new Crew("7f3a", "release check", "owner", Instant.EPOCH, ORIGIN, false, List.of(done, failed),
+                12, null, null, null);
+
+        MessageCard card = CrewCards.finished(crew, 100);
+
+        assertEquals(List.of(CardState.DONE, CardState.FAILED),
+                card.fields().stream().map(field -> field.mark().orElseThrow()).toList());
+    }
+
+    private static CrewWorker queued(String name) {
+        return CrewWorker.queued(name, "brief", CrewGrant.READ_ONLY, null, Instant.EPOCH);
     }
 
     @Test

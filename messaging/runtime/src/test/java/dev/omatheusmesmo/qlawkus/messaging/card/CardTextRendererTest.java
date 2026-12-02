@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -34,6 +35,20 @@ class CardTextRendererTest {
             .build();
 
     private static final String UNTRUSTED = "**b** <i>h</i> [l](https://e.test) ![i](https://e.test/i.png)";
+
+    @Test
+    void aFieldWithAStateOpensWithThatStatesMark() {
+        MessageCard card = MessageCard.builder(CardKind.CREW, CardState.WORKING, "Crew running")
+                .field(CardState.DONE, "Worker 1", new UntrustedText("changelog (DONE)"))
+                .field("Worker 2", new UntrustedText("docs (QUEUED)"))
+                .build();
+
+        String text = CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT);
+
+        assertEquals(List.of(CardTextRenderer.mark(CardState.WORKING) + " Crew running",
+                CardTextRenderer.mark(CardState.DONE) + " Worker 1: changelog (DONE)",
+                "Worker 2: docs (QUEUED)"), List.of(text.split("\n")));
+    }
 
     private static MessageCard untrustedNote(String value) {
         return MessageCard.builder(CardKind.NOTICE, CardState.WAITING, "Note")

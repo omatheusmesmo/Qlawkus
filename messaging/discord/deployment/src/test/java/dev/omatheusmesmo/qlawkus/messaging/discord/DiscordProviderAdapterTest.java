@@ -150,6 +150,33 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void aCancelCrewPressBecomesTheFixedCrewTurnFromThePresser() {
+        MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
+        when(auth.isAuthorized(any())).thenReturn(true);
+        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
+                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions());
+        ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
+        when(event.getCustomId()).thenReturn("qcrew:cancel:4f2c9a1e0b7d4c3e");
+        InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
+        when(defer.then(any(Mono.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(event.deferEdit()).thenReturn(defer);
+        User user = Mockito.mock(User.class);
+        Interaction interaction = Mockito.mock(Interaction.class);
+        when(event.getInteraction()).thenReturn(interaction);
+        when(interaction.getUser()).thenReturn(user);
+        when(user.getId()).thenReturn(Snowflake.of(7L));
+        when(interaction.getChannelId()).thenReturn(Snowflake.of(9L));
+
+        adapter.handleApprovalButton(event).block();
+
+        ArgumentCaptor<MessagingMessage> turn = ArgumentCaptor.forClass(MessagingMessage.class);
+        verify(orchestrator).process(turn.capture());
+        assertTrue(turn.getValue().text().contains("cancelCrew") && turn.getValue().text().contains("4f2c9a1e0b7d4c3e"),
+                turn.getValue().text());
+        assertEquals("7", turn.getValue().userId());
+    }
+
+    @Test
     void failedLoginRetriesAndRegistersListenersAfterRecovery() {
         var gateway = mockGateway();
         var attempts = new AtomicInteger();

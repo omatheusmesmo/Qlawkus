@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -53,8 +54,8 @@ public class DiscordCrewLiveCardListener {
     private void started(CrewLiveCardEvent event) {
         Optional<String> existing = sessions.cardMessageId(event.crewId());
         Uni<Optional<String>> delivery = existing
-                .map(messageRef -> adapter.updateCard(event.chatId(), messageRef, event.channelCard()))
-                .orElseGet(() -> adapter.sendCard(event.chatId(), event.channelCard()));
+                .map(messageRef -> adapter.updateCard(event.chatId(), messageRef, card(event)))
+                .orElseGet(() -> adapter.sendCard(event.chatId(), card(event)));
         Optional<String> messageRef = delivery.await().atMost(CARD_WAIT);
         messageRef.ifPresent(ref -> {
             sessions.remember(event.crewId(),
@@ -69,7 +70,7 @@ public class DiscordCrewLiveCardListener {
 
     private void progress(CrewLiveCardEvent event) {
         sessions.cardMessageId(event.crewId()).ifPresent(messageRef ->
-                adapter.updateCard(event.chatId(), messageRef, event.channelCard()).await().atMost(CARD_WAIT));
+                adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
         event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
                 sessions.sendThreadLine(gateway, event.crewId(), line)));
         trackProgress(event);
@@ -77,11 +78,15 @@ public class DiscordCrewLiveCardListener {
 
     private void settled(CrewLiveCardEvent event) {
         sessions.cardMessageId(event.crewId()).ifPresent(messageRef ->
-                adapter.updateCard(event.chatId(), messageRef, event.channelCard()).await().atMost(CARD_WAIT));
+                adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
         event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
                 sessions.sendThreadLine(gateway, event.crewId(), line)));
         adapter.connectedGateway().ifPresent(gateway -> sessions.archive(gateway, event.crewId()));
         presence.crewSettled(event.crewId());
+    }
+
+    private static MessageCard card(CrewLiveCardEvent event) {
+        return DiscordCrewControls.withControls(event.channelCard(), event.crewId(), event.phase());
     }
 
     private void trackProgress(CrewLiveCardEvent event) {

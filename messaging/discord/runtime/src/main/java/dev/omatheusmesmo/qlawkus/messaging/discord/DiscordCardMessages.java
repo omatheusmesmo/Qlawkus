@@ -16,9 +16,10 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 /**
- * The Discord payloads of a system message. A card is a Components V2 container with the state's accent, and
- * the embed and plain-text forms carry the same text and colour for the platforms that refuse V2. Every system
- * message suppresses every mention, so nothing in a card, however it was worded, can ping anyone.
+ * The Discord payloads of a system message. A card is a Components V2 container with the state's accent: a
+ * header, a divider, one body, a subtext footer and the buttons after another divider. The embed and
+ * plain-text forms carry the same text and colour for the platforms that refuse V2. Every system message
+ * suppresses every mention, so nothing in a card, however it was worded, can ping anyone.
  */
 final class DiscordCardMessages {
 
@@ -105,18 +106,16 @@ final class DiscordCardMessages {
     }
 
     private static ComponentData container(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {
+        DiscordCardLayout.Blocks blocks = DiscordCardLayout.blocks(card, marks);
         List<ComponentData> parts = new ArrayList<>();
-        List<String> blocks = DiscordCardLayout.blocks(card, marks);
-        for (int index = 0; index < blocks.size(); index++) {
-            if (index > 0) {
-                parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
-            }
-            parts.add(ComponentData.builder().type(TEXT_DISPLAY).content(blocks.get(index)).build());
-        }
+        parts.add(textDisplay(blocks.header()));
+        blocks.body().ifPresent(body -> {
+            parts.add(divider());
+            parts.add(textDisplay(body));
+        });
+        blocks.footer().ifPresent(footer -> parts.add(textDisplay(footer)));
         if (!card.actions().isEmpty()) {
-            if (!parts.isEmpty()) {
-                parts.add(ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build());
-            }
+            parts.add(divider());
             parts.add(DiscordApprovalButtons.componentRow(card.actions()));
         }
         return ComponentData.builder()
@@ -124,6 +123,14 @@ final class DiscordCardMessages {
                 .accentColor(accent(card.state(), brand))
                 .components(parts)
                 .build();
+    }
+
+    private static ComponentData textDisplay(String content) {
+        return ComponentData.builder().type(TEXT_DISPLAY).content(content).build();
+    }
+
+    private static ComponentData divider() {
+        return ComponentData.builder().type(SEPARATOR).divider(true).spacing(SEPARATOR_SPACING).build();
     }
 
     private static EmbedData embed(MessageCard card, BrandTokens brand, UnaryOperator<String> marks) {

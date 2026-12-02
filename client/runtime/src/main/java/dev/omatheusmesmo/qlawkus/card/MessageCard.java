@@ -64,6 +64,11 @@ public record MessageCard(CardKind kind, CardState state, String title, List<Car
             return this;
         }
 
+        public Builder field(CardState mark, String label, CardText value) {
+            fields.add(new CardField(label, value, Optional.of(mark)));
+            return this;
+        }
+
         public Builder progress(int done, int total) {
             progress = new CardProgress(done, total);
             return this;

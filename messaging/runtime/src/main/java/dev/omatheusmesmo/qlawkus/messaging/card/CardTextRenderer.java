@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.card;
 
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -28,7 +29,8 @@ public final class CardTextRenderer {
         List<String> lines = new ArrayList<>();
         lines.add(mark(card.state()) + " " + dialect.bold(dialect.escape(card.title())));
         card.lines().forEach(line -> lines.add(dialect.escape(line.value())));
-        card.fields().forEach(field -> lines.add(dialect.escape(field.label() + ": " + field.value().value())));
+        card.fields().forEach(field -> lines.add(markPrefix(field)
+                + dialect.escape(field.label() + ": " + field.value().value())));
         card.progress().ifPresent(progress ->
                 lines.add(dialect.escape(BrandMarks.progress(progress.done(), progress.total()))));
         card.footer().ifPresent(footer -> lines.add(dialect.escape(footer)));
@@ -38,6 +40,11 @@ public final class CardTextRenderer {
             lines.add(dialect.escape("Reply " + String.join(" or ", commands) + "."));
         }
         return String.join("\n", lines);
+    }
+
+    /** The mark of the state a field carries and a space, or nothing for a field without one. */
+    public static String markPrefix(CardField field) {
+        return field.mark().map(state -> mark(state) + " ").orElse("");
     }
 
     public static String mark(CardState state) {
