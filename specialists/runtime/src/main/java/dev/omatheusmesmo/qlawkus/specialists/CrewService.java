@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
@@ -653,38 +654,67 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void work(Job job) {
         String output = null;
-        String error = null;
+        Throwable failure = null;
         try {
             if (job.attach()) {
                 output = runTurn(job);
             }
-        } catch (ModelScope.BudgetExhausted stopped) {
-            error = stopped.getClass().getSimpleName();
-            Log.debugf("Crew %s worker %s stopped (%s)", job.crewId, job.name, error);
-        } catch (RuntimeException | Error failure) {
-            error = ModelProblems.summarize(failure);
-            if (alreadyEnded(job)) {
-                Log.debugf("Crew %s worker %s stopped after settle (%s)", job.crewId, job.name, error);
-            } else {
-                Log.warnf("Crew %s worker %s failed (%s)", job.crewId, job.name, error);
-            }
+        } catch (RuntimeException | Error caught) {
+            failure = caught;
         } finally {
             Crew finished;
+            CrewWorker worker = null;
+            Crew board = null;
+            boolean lateReturn;
             synchronized (this) {
+                lateReturn = failure != null && alreadyEnded(job);
                 job.thread = null;
                 clearCancellationInterrupt();
                 job.cancelDeadline();
-                if (error == null) {
+                if (failure == null) {
                     finished = settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null);
-                } else if (job.halted) {
+                } else if (job.halted
+                        || FailureChain.first(failure, ModelScope.BudgetExhausted.class).isPresent()) {
                     finished = settle(job, WorkerState.CANCELLED, null, null);
                 } else {
-                    finished = settle(job, WorkerState.FAILED, null, error);
+                    finished = settle(job, WorkerState.FAILED, null, ModelProblems.summarize(failure));
+                }
+                board = finished != null ? finished : running.get(job.crewId);
+                if (board != null) {
+                    worker = board.workers().stream().filter(candidate -> candidate.name().equals(job.name))
+                            .findFirst().orElse(null);
                 }
                 alive.remove(job);
                 dispatch();
             }
+            logWorkerOutcome(job, board, worker, failure, lateReturn);
             close(finished, false);
+        }
+    }
+
+    private void logWorkerOutcome(Job job, Crew crew, CrewWorker worker, Throwable failure, boolean lateReturn) {
+        if (worker == null || !worker.state().isFinished() || worker.state() == WorkerState.DONE) {
+            return;
+        }
+        if (lateReturn) {
+            Log.debugf("Crew %s worker %s stopped after settle (%s)", job.crewId, job.name,
+                    ModelProblems.summarize(failure));
+            return;
+        }
+        switch (worker.state()) {
+            case FAILED -> Log.warnf("Crew %s worker %s failed (%s)", job.crewId, job.name, worker.error());
+            case TIMEOUT -> Log.infof("Crew %s worker %s stopped (timeout)", job.crewId, job.name);
+            case CANCELLED -> {
+                if (crew != null && crew.stopReason() == Crew.StopReason.BUDGET) {
+                    Log.infof("Crew %s worker %s stopped: token budget reached (%d of %d)", job.crewId, job.name,
+                            crew.tokens(), settings.maxTokens());
+                } else {
+                    String reason = worker.error() == null || worker.error().isBlank() ? "cancelled" : worker.error();
+                    Log.infof("Crew %s worker %s stopped (%s)", job.crewId, job.name, reason);
+                }
+            }
+            case INTERRUPTED -> Log.infof("Crew %s worker %s stopped (interrupted)", job.crewId, job.name);
+            case DONE, QUEUED, RUNNING -> { }
         }
     }
 
