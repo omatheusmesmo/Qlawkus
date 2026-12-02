@@ -30,6 +30,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -606,6 +610,54 @@ class CrewServiceTest {
     }
 
     @Test
+    void aWorkerStoppedByTheBudgetLogsStoppedEvenWhenBudgetExhaustedIsWrapped() {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 100, 30,
+                (conversation, prompt, origin) -> {
+                    ServedTier.answered(ServedTier.FALLBACK, answer(150));
+                    try {
+                        ModelScope.admit();
+                    } catch (ModelScope.BudgetExhausted exhausted) {
+                        throw new AgentInvocationException(exhausted);
+                    }
+                    return "never";
+                });
+        Crew[] started = new Crew[1];
+        withCrewLogs(lines, () -> {
+            started[0] = service.start("research", tasks("a"), ORIGIN);
+            await(() -> service.status(started[0].id()).settled());
+        });
+
+        CrewWorker worker = store().find(started[0].id()).orElseThrow().workers().get(0);
+        assertEquals(WorkerState.CANCELLED, worker.state());
+        assertEquals(Crew.StopReason.BUDGET, store().find(started[0].id()).orElseThrow().stopReason());
+        assertNull(worker.error());
+        assertTrue(lines.stream().anyMatch(line -> line.contains("stopped: token budget reached (150 of 100)")),
+                lines.toString());
+        assertFalse(lines.stream().anyMatch(line -> line.contains("failed (")),
+                "budget stop must not log failed, got " + lines);
+    }
+
+    @Test
+    void aWorkerFailureLogsAndStoresItsRootCause() {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 0, 30,
+                (conversation, prompt, origin) -> {
+                    throw new AgentInvocationException(new RateLimitException());
+                });
+        Crew[] started = new Crew[1];
+        withCrewLogs(lines, () -> {
+            started[0] = service.start("research", tasks("a"), ORIGIN);
+            await(() -> service.status(started[0].id()).settled());
+        });
+
+        CrewWorker worker = store().find(started[0].id()).orElseThrow().workers().get(0);
+        assertEquals(WorkerState.FAILED, worker.state());
+        assertEquals("AgentInvocationException, caused by RateLimitException", worker.error());
+        assertTrue(lines.stream().anyMatch(line -> line.contains("failed (" + worker.error() + ")")), lines.toString());
+    }
+
+    @Test
     void aCrewWithinItsBudgetRunsToCompletionWithItsTokensOnTheBoard() {
         CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 1_000, 30,
                 (conversation, prompt, origin) -> {
@@ -670,6 +722,49 @@ class CrewServiceTest {
         return new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20, maxTokens, maxToolCalls),
                 store(), turn, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers(),
                 AgentMeters.disabled(), permitted);
+    }
+
+    private void withCrewLogs(List<String> lines, Runnable run) {
+        Logger logger = Logger.getLogger(CrewService.class.getName());
+        Handler capture = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                String formatted = record.getMessage();
+                if (record.getParameters() != null && record.getParameters().length > 0) {
+                    formatted = String.format(formatted, record.getParameters());
+                }
+                lines.add(record.getLevel() + " " + formatted);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Level previous = logger.getLevel();
+        logger.setLevel(Level.ALL);
+        logger.addHandler(capture);
+        try {
+            run.run();
+        } finally {
+            logger.removeHandler(capture);
+            logger.setLevel(previous);
+        }
+    }
+
+    /** Stand-in for the Quarkus AI service wrapper named in crew budget-stop logs. */
+    private static final class AgentInvocationException extends RuntimeException {
+
+        private AgentInvocationException(Throwable cause) {
+            super(cause);
+        }
+    }
+
+    /** Stand-in for a provider rate-limit failure surfaced through the agent path. */
+    private static final class RateLimitException extends RuntimeException {
     }
 
     private String quickTurn(String conversation, String prompt, CrewOrigin origin) {
