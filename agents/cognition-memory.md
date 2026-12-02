@@ -27,7 +27,7 @@ Three layers, all injected each turn via `SoulEngine` (the agent's `systemMessag
 
 Stores & retrieval:
 
-- **Active Memory** - `ActiveMemoryAugmentor` is the AiService `retrievalAugmentor`; it runs an `EmbeddingStoreContentRetriever` before each reply and injects query-relevant facts.
+- **Active Memory** - `ActiveMemoryAugmentor` is the AiService `retrievalAugmentor`; it runs an `EmbeddingStoreContentRetriever` before each reply and injects query-relevant facts. quarkus-langchain4j stores the augmented user message, not the original, so both working memory stores pass what they persist through `RecalledMemory.withoutRecall`, which cuts the block at the injector's own separator (`RecalledMemory.template()` is the single source of both). The cut is safe mid-turn only because the AI service memory uses the default deferred flush: a turn's messages are buffered and reach the store at commit. Switching a service to the immediate flush would make the model lose the recalled facts on every tool round after the first.
   The index comes from `FactStore.embeddingStore()` on the resolved `FactStore` (markdown: its in-process index; pgvector/hybrid: the pg table), never from a lookup of a concrete store class: in hybrid the `@DefaultBean` `MarkdownFactStore` stays in the build whenever anything keeps it (`@Unremovable`, `quarkus.arc.remove-unused-beans=false`), and recall would then read its in-process index, which never sees a fact `HybridFactStore` writes after it loads (pinned by `HybridActiveMemoryTest`).
   It filters OUT `source=transcript` so curated facts stay clean.
 - **Working memory** - `WorkingMemoryStore` SPI (also a langchain4j `ChatMemoryStore`), windowed to 40 messages.

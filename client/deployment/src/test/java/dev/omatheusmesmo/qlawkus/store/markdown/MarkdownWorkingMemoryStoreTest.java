@@ -9,11 +9,13 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageType;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import io.quarkus.test.junit.QuarkusTest;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -46,6 +48,33 @@ class MarkdownWorkingMemoryStoreTest {
     assertEquals(2, messages.size());
     assertEquals("hi", ((UserMessage) messages.get(0)).singleText());
     assertEquals("hello", ((AiMessage) messages.get(1)).text());
+  }
+
+  @Test
+  void whatActiveMemoryRecalledForATurnIsNotStoredAndTheNextTurnStillAppends() {
+    MarkdownWorkingMemoryStore store = store();
+    UserMessage first = UserMessage.from(recalled("book a table"));
+    store.updateMessages("default", List.of(first, AiMessage.from("Booked.")));
+    List<ChatMessage> history = new ArrayList<>(store.getMessages("default"));
+    history.add(UserMessage.from(recalled("and a taxi")));
+    history.add(AiMessage.from("Taxi at eight."));
+
+    store.updateMessages("default", history);
+
+    List<ChatMessage> messages = store.getMessages("default");
+    assertEquals(4, messages.size());
+    assertEquals("book a table", ((UserMessage) messages.get(0)).singleText());
+    assertEquals("and a taxi", ((UserMessage) messages.get(2)).singleText());
+
+    store.appendMessages("default", List.of(UserMessage.from(recalled("cancel it"))), false);
+
+    assertEquals("cancel it", ((UserMessage) store.getMessages("default").get(4)).singleText());
+  }
+
+  private static String recalled(String ownerText) {
+    return RecalledMemory.template()
+        .replace("{{userMessage}}", ownerText)
+        .replace("{{contents}}", "The owner lives in Lisbon.\nsource: owner");
   }
 
   @Test

@@ -38,15 +38,15 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
    * Frames retrieved facts in the user message and surfaces each fact's {@code source} as
    * provenance, so the model knows these are recalled memories (not the user's words) and where
    * they came from. Empty retrieval is a no-op, so this is safe to apply unconditionally.
+   * The frame lives for one turn: the working memory stores cut it before persisting the turn
+   * ({@link RecalledMemory}), so the window keeps only the owner's words.
    *
    * <p>The injector's prompt template is not native-image safe to build at image build time, so
    * {@code ClientProcessor} marks this class for runtime class initialization
    * ({@code RuntimeInitializedClassBuildItem}); the field is then initialized at runtime.
    */
   private static final ContentInjector MEMORY_INJECTOR = DefaultContentInjector.builder()
-      .promptTemplate(PromptTemplate.from("{{userMessage}}\n\n"
-          + "Relevant things you remember (each item is a stored memory, with its source):\n"
-          + "{{contents}}"))
+      .promptTemplate(PromptTemplate.from(RecalledMemory.template()))
       .metadataKeysToInclude(List.of("source"))
       .build();
 

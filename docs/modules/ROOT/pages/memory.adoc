@@ -24,7 +24,7 @@ The result is recall that is both *reliable* (always runs) and *bounded* (only w
 
 |*Persona* |The agent's own `Soul` (identity, mood, focus), rendered into the system prompt by `SoulEngine`. Framing, not retrieval.
 |*Owner profile* |A single `UserProfile` describing the person served, injected on every turn by `SoulEngine`. Stable framing maintained by the `updateUserProfile` tool and refreshed nightly.
-|*Active memory (facts)* |Query-relevant facts retrieved before each reply by the `ActiveMemoryAugmentor` (a RAG retrieval augmentor) and injected into the prompt. This is the RAG path described above.
+|*Active memory (facts)* |Query-relevant facts retrieved before each reply by the `ActiveMemoryAugmentor` (a RAG retrieval augmentor) and injected into the prompt. This is the RAG path described above. The facts are shown for that turn only: the conversation history keeps your message as you wrote it, so a later turn never resends facts recalled earlier, including ones corrected or deleted since.
 |===
 
 Persona and owner profile are *stable framing* and live in the system prompt. Facts are *retrieved knowledge* and flow through the RAG augmentor - the two are kept separate on purpose.

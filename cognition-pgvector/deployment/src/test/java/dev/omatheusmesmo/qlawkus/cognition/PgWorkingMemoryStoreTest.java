@@ -47,6 +47,22 @@ class PgWorkingMemoryStoreTest {
 
   @Test
   @Transactional
+  void whatActiveMemoryRecalledForATurnIsNotStored() {
+    String sessionId = "recalled-session";
+    String recalled = RecalledMemory.template()
+        .replace("{{userMessage}}", "book a table")
+        .replace("{{contents}}", "The owner lives in Lisbon.\nsource: owner");
+    store.updateMessages(sessionId, List.of(UserMessage.from(recalled), AiMessage.from("Booked.")));
+    store.appendMessages(sessionId, List.of(UserMessage.from(recalled)), false);
+
+    List<ChatMessage> retrieved = store.getMessages(sessionId);
+
+    assertEquals("book a table", ((UserMessage) retrieved.get(0)).singleText());
+    assertEquals("book a table", ((UserMessage) retrieved.get(2)).singleText());
+  }
+
+  @Test
+  @Transactional
   void updateMessages_replacesExistingMessages() {
     String sessionId = "test-session-2";
     store.updateMessages(sessionId, List.of(
