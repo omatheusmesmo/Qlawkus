@@ -6,7 +6,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationControl;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -16,7 +16,6 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.langchain4j.exception.HttpException;
 import io.smallrye.mutiny.Uni;
@@ -48,8 +47,7 @@ class MessagingOrchestratorLogTest {
         notificationService = Mockito.mock(NotificationService.class);
         transcriptionService = Mockito.mock(VoiceTranscriptionService.class);
         VoiceResponsePreference voicePreference = Mockito.mock(VoiceResponsePreference.class);
-        ConversationControl conversationControl = Mockito.mock(ConversationControl.class);
-        WorkingMemoryStore workingMemoryStore = Mockito.mock(WorkingMemoryStore.class);
+        ConversationLifecycle conversationLifecycle = Mockito.mock(ConversationLifecycle.class);
 
         orchestrator.agentService = agentService;
         orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
@@ -57,8 +55,7 @@ class MessagingOrchestratorLogTest {
         orchestrator.notificationService = notificationService;
         orchestrator.transcriptionService = transcriptionService;
         orchestrator.voicePreference = voicePreference;
-        orchestrator.conversationControl = conversationControl;
-        orchestrator.workingMemoryStore = workingMemoryStore;
+        orchestrator.conversationLifecycle = conversationLifecycle;
 orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         orchestrator.ttsRouter = Mockito.mock(TtsRouter.class);
         orchestrator.progressRouter = new ToolProgressRouter();
@@ -91,7 +88,6 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
 
         when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
         when(voicePreference.isRequested()).thenReturn(false);
-        when(conversationControl.isClearRequested()).thenReturn(false);
         when(authService.isAuthorized(any())).thenReturn(true);
     }
 

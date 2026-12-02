@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -44,6 +45,9 @@ public class RoutineRunner {
 
     @Inject
     AgentRunner agent;
+
+    @Inject
+    ConversationLifecycle lifecycle;
 
     @Inject
     AgentDeliveryContext delivery;
@@ -101,6 +105,7 @@ public class RoutineRunner {
         }
         delivery.set(memoryId, destination.providerId(), destination.chatId(), true);
         try {
+            lifecycle.beforeTurn(memoryId);
             String reply = WorkloadContext.callAs(WorkloadContext.BATCH,
                     () -> agent.chat(memoryId, prompt(routine)));
             if (reply == null || reply.isBlank()) {

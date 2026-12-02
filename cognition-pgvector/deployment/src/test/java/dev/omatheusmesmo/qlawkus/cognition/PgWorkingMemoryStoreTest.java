@@ -3,16 +3,21 @@ package dev.omatheusmesmo.qlawkus.cognition;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.pg.ChatMessageEntity;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
@@ -59,6 +64,36 @@ class PgWorkingMemoryStoreTest {
 
     assertEquals("book a table", ((UserMessage) retrieved.get(0)).singleText());
     assertEquals("book a table", ((UserMessage) retrieved.get(2)).singleText());
+  }
+
+  @Test
+  @Transactional
+  void anArchivedConversationLeavesTheWindowButStaysInTheDayForTheJournal() {
+    String live = "archive-live";
+    store.updateMessages(live, List.of(new UserMessage("plan the trip"), AiMessage.from("Sure.")));
+
+    store.archiveMessages(live);
+
+    assertTrue(store.getMessages(live).isEmpty());
+    assertNull(store.lastActivity(live));
+    assertTrue(store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).stream()
+        .anyMatch(m -> m instanceof UserMessage user && "plan the trip".equals(user.singleText())));
+  }
+
+  @Test
+  @Transactional
+  void archivingPurgesArchivesOlderThanTheRetention() {
+    String live = "archive-purge";
+    String stale = ConversationId.archived(live, Instant.now().minus(Duration.ofDays(8)));
+    String recent = ConversationId.archived(live, Instant.now().minus(Duration.ofDays(6)));
+    store.updateMessages(stale, List.of(new UserMessage("last week")));
+    store.updateMessages(recent, List.of(new UserMessage("this week")));
+    store.updateMessages(live, List.of(new UserMessage("today")));
+
+    store.archiveMessages(live);
+
+    assertTrue(store.getMessages(stale).isEmpty());
+    assertEquals(1, store.getMessages(recent).size());
   }
 
   @Test

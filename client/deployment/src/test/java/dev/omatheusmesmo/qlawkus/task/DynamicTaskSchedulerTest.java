@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -44,6 +45,7 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 /**
@@ -73,6 +75,9 @@ class DynamicTaskSchedulerTest {
 
     @InjectMock
     AgentRunner runner;
+
+    @InjectMock
+    ConversationLifecycle lifecycle;
 
     @BeforeEach
     void clearDeliveryAndProbe() {
@@ -210,6 +215,19 @@ class DynamicTaskSchedulerTest {
         assertFalse(delivery.unattended(), "unattended is cleared after the run");
         Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ResultProbe.RESULTS.isEmpty());
         assertEquals(List.of(new Delivered("telegram", "42", "time to stretch")), ResultProbe.RESULTS);
+    }
+
+    @Test
+    void aRunAppliesTheIdleResetToItsConversationBeforeTheTurn() {
+        String id = tasks.create(MEMORY, TELEGRAM, "water the plants", RECURRING).task().id();
+        when(runner.chat(eq(MEMORY), anyString())).thenReturn("done");
+
+        tasks.fire(id);
+
+        InOrder order = Mockito.inOrder(lifecycle, runner);
+        order.verify(lifecycle).beforeTurn(MEMORY);
+        order.verify(runner).chat(eq(MEMORY), anyString());
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ResultProbe.RESULTS.isEmpty());
     }
 
     @Test
@@ -401,8 +419,9 @@ class DynamicTaskSchedulerTest {
                 return active.get();
             }
         };
+        ConversationLifecycle crewLifecycle = Mockito.mock(ConversationLifecycle.class);
         DynamicTaskScheduler crewScheduler = new DynamicTaskScheduler(
-                scheduler, runner, delivery, null, null, config,
+                scheduler, runner, crewLifecycle, delivery, null, null, config,
                 new MarkdownScheduledTaskStore(Path.of("target/test-crew-scheduler-" + UUID.randomUUID())),
                 new TaskAudit(), null, starter);
 
@@ -413,7 +432,7 @@ class DynamicTaskSchedulerTest {
             assertEquals(1, starts.get());
             assertEquals(Boolean.TRUE, seenUnattended.get());
             assertFalse(delivery.unattended());
-            Mockito.verifyNoInteractions(runner);
+            Mockito.verifyNoInteractions(runner, crewLifecycle);
 
             try (CapturedLogs logs = new CapturedLogs()) {
                 crewScheduler.fire(id);

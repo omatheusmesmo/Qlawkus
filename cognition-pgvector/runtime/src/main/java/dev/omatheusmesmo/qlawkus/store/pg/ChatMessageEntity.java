@@ -55,6 +55,20 @@ public class ChatMessageEntity extends PanacheEntityBase {
         .getResultList();
   }
 
+  /** Moves every message of {@code from} to {@code to}, keeping their timestamps. */
+  public static long renameMemoryId(String from, String to) {
+    return update("memoryId = ?1 where memoryId = ?2", to, from);
+  }
+
+  /** Distinct ids of the archived conversations. */
+  @SuppressWarnings("unchecked")
+  public static List<String> findArchivedMemoryIds() {
+    return getEntityManager()
+        .createQuery("SELECT DISTINCT m.memoryId FROM ChatMessageEntity m WHERE m.memoryId LIKE :prefix")
+        .setParameter("prefix", ConversationId.ARCHIVED_PREFIX + "%")
+        .getResultList();
+  }
+
   public static Instant findLatestTimestamp(String memoryId) {
     ChatMessageEntity latest = find("memoryId = ?1 order by createdAt desc", memoryId).firstResult();
     return latest != null ? latest.createdAt : null;

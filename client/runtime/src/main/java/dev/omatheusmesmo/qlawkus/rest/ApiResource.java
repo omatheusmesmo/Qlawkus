@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
@@ -82,6 +83,9 @@ public class ApiResource {
     @Inject
     ObjectMapper json;
 
+    @Inject
+    ConversationLifecycle lifecycle;
+
     @POST
     @Path("/chat/sync")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -93,9 +97,11 @@ public class ApiResource {
         String conversation = conversationId();
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
+        lifecycle.beforeTurn(conversation);
         try {
             return agentService.chatSync(conversation, request.message());
         } finally {
+            lifecycle.afterTurn(conversation);
             delivery.restore(previous);
         }
     }

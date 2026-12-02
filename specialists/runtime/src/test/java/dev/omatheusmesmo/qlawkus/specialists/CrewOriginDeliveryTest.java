@@ -78,6 +78,11 @@ class CrewOriginDeliveryTest {
         }
 
         @Override
+        public void archiveMessages(String memoryId) {
+            messages.remove(memoryId);
+        }
+
+        @Override
         public Instant lastActivity(String memoryId) {
             return null;
         }

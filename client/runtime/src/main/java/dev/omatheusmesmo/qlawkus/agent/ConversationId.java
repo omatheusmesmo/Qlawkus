@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.time.Instant;
+import java.util.Optional;
+
 /**
  * Stable chat-memory identifiers. A single shared conversation gives the owner
  * continuity across every interface (Discord, Telegram, REST), so a message in
@@ -24,6 +27,12 @@ public final class ConversationId {
      * run, and nothing said in it is learned, journaled or archived.
      */
     public static final String CREW_PREFIX = "qlawkus-crew-";
+
+    /**
+     * Prefix of a conversation moved out of the window by a reset. The window never reads it again; it stays
+     * only so the nightly journal can still consolidate the day it belongs to.
+     */
+    public static final String ARCHIVED_PREFIX = "qlawkus-archived-";
 
     private static final int CREW_ID_LENGTH = 16;
 
@@ -52,6 +61,32 @@ public final class ConversationId {
             return null;
         }
         return memoryId.substring(CREW_PREFIX.length(), CREW_PREFIX.length() + CREW_ID_LENGTH);
+    }
+
+    /** The id {@code memoryId} is archived under when it is reset at {@code at}. */
+    public static String archived(String memoryId, Instant at) {
+        return ARCHIVED_PREFIX + at.toEpochMilli() + "-" + memoryId;
+    }
+
+    /** Whether {@code memoryId} is an archived conversation. */
+    public static boolean isArchived(String memoryId) {
+        return memoryId != null && memoryId.startsWith(ARCHIVED_PREFIX);
+    }
+
+    /** When an archived conversation was archived, or empty when {@code memoryId} is not a well-formed one. */
+    public static Optional<Instant> archivedAt(String memoryId) {
+        if (!isArchived(memoryId)) {
+            return Optional.empty();
+        }
+        int end = memoryId.indexOf('-', ARCHIVED_PREFIX.length());
+        if (end < 0) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Instant.ofEpochMilli(Long.parseLong(memoryId.substring(ARCHIVED_PREFIX.length(), end))));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
     }
 
     /** The worker name of a crew worker conversation, or {@code null} when {@code memoryId} is not one. */

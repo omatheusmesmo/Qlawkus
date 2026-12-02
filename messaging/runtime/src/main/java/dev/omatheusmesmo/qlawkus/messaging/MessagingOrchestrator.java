@@ -9,11 +9,10 @@ import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationControl;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
@@ -36,7 +35,6 @@ import jakarta.inject.Inject;
 
 import java.text.Normalizer;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -94,10 +92,7 @@ public class MessagingOrchestrator {
     ReplyLanguageResolver replyLanguages;
 
     @Inject
-    ConversationControl conversationControl;
-
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
+    ConversationLifecycle conversationLifecycle;
 
     @Inject
     TtsRouter ttsRouter;
@@ -285,19 +280,6 @@ public class MessagingOrchestrator {
         return type + ": " + trimmed;
     }
 
-    private void expireIdleConversation(String conversationId) {
-        long contextTtlMinutes = agentConfig.contextTtlMinutes();
-        if (contextTtlMinutes <= 0) {
-            return;
-        }
-        Instant last = workingMemoryStore.lastActivity(conversationId);
-        if (last != null && Duration.between(last, Instant.now()).toMinutes() >= contextTtlMinutes) {
-            workingMemoryStore.deleteMessages(conversationId);
-            Log.infof("MessagingOrchestrator: conversation id=%s idle >= %d min, resetting context",
-                    conversationId, contextTtlMinutes);
-        }
-    }
-
     private String memoryId(MessagingMessage message) {
         return agentConfig.sharedContext().enabled()
                 ? ConversationId.SHARED
@@ -336,13 +318,10 @@ public class MessagingOrchestrator {
             voicePreference.request(null);
             Log.info("MessagingOrchestrator: auto-detected voice intent from user message, language follows the reply (LLM may override)");
         }
-        AgentResult result;
-        boolean clearRequested;
         try {
-            expireIdleConversation(conversationId);
+            conversationLifecycle.beforeTurn(conversationId);
             String response = invokeAgent(conversationId, message.forModel(text), message);
-            clearRequested = conversationControl.isClearRequested();
-            result = new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
+            return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
             if (deliveryContextInstance.isResolvable()) {
                 deliveryContextInstance.get().clear();
@@ -351,11 +330,6 @@ public class MessagingOrchestrator {
                 requestContext.terminate();
             }
         }
-        if (clearRequested) {
-            workingMemoryStore.deleteMessages(conversationId);
-            Log.infof("MessagingOrchestrator: cleared conversation memory id=%s", conversationId);
-        }
-        return result;
     }
 
     private String invokeAgent(String conversationId, String text, MessagingMessage message) {
@@ -371,7 +345,11 @@ public class MessagingOrchestrator {
                             ModelProblems.explain(e));
                 }
             }
-            return agentService.chatSync(conversationId, text);
+            try {
+                return agentService.chatSync(conversationId, text);
+            } finally {
+                conversationLifecycle.afterTurn(conversationId);
+            }
         } finally {
             progressRouter.end(conversationId, turn);
             turn.finish(toolProgress.completion());

@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
@@ -104,6 +105,16 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
   @Transactional
   public void deleteMessages(String memoryId) {
     ChatMessageEntity.deleteByMemoryId(memoryId);
+  }
+
+  @Override
+  @Transactional
+  public void archiveMessages(String memoryId) {
+    Instant now = Instant.now();
+    ChatMessageEntity.findArchivedMemoryIds().stream()
+        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
+        .forEach(ChatMessageEntity::deleteByMemoryId);
+    ChatMessageEntity.renameMemoryId(memoryId, ConversationId.archived(memoryId, now));
   }
 
   @Override
