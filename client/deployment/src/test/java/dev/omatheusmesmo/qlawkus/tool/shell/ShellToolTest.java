@@ -416,9 +416,10 @@ class ShellToolTest {
 
         CommandResult result = shellTool.runCommand("echo " + marker, missingWorkdir, null);
 
-        assertEquals(-1, result.exitCode(), "Command that cannot start should report -1: " + result);
-        assertTrue(result.stderr().contains("Failed to start command"),
-                "stderr should explain the start failure, got: " + result);
+        assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, result.exitCode(),
+                "Missing workdir should be refused before start: " + result);
+        assertTrue(result.stderr().contains("Working directory does not exist"),
+                "stderr should explain the missing workdir, got: " + result);
         assertEquals(baseline, shellTool.getRunningCount(), "A command that never started must not hold a slot");
         assertNotTracked(marker);
     }
@@ -618,6 +619,24 @@ class ShellToolTest {
         String workspace = workspaceConfinement.getWorkspacePath().toString();
         SecurityResult result = shellTool.checkSecurity("ls", workspace + "/../../etc");
         assertTrue(result.blocked(), "Traversal workdir should be blocked");
+    }
+
+    @Test
+    void runCommand_workdirTilde_runsInWorkspaceRoot() {
+        Path workspace = workspaceConfinement.getWorkspacePath();
+        CommandResult result = shellTool.runCommand("pwd", "~", null);
+        assertEquals(0, result.exitCode(), "pwd in ~ should succeed: " + result);
+        String out = result.stdout().trim();
+        assertEquals(workspace.toString(), out,
+                "Expected workspace root, got stdout=" + out + " stderr=" + result.stderr());
+    }
+
+    @Test
+    void runCommand_missingWorkdir_notReportedAsLauncherFailure() {
+        CommandResult result = shellTool.runCommand("whoami", "missing-workdir-783", null);
+        assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, result.exitCode());
+        assertTrue(result.stderr().contains("does not exist"), result.stderr());
+        assertFalse(result.stderr().contains("run-as launcher failed"), result.stderr());
     }
 
     @Test
