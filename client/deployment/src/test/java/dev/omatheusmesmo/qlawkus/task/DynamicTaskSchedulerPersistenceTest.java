@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
@@ -273,6 +274,28 @@ class DynamicTaskSchedulerPersistenceTest {
             assertNull(scheduler.getScheduledJob(never.id()));
         } finally {
             restarted.cancel(never.id());
+        }
+    }
+
+    @Test
+    void aTemplateBackedTaskSurvivesStoreAndRestoreAtBoot(@TempDir Path dir) {
+        MarkdownScheduledTaskStore disk = new MarkdownScheduledTaskStore(dir);
+        ScheduledTask templateTask = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + UUID.randomUUID(),
+                MEMORY, TELEGRAM, null, RECURRING, false,
+                ZonedDateTime.now(ZoneId.of("UTC")).toInstant(), TaskStatus.ACTIVE,
+                "daily-audit", Map.of("repo", "acme/app"));
+        disk.save(templateTask);
+        DynamicTaskScheduler restarted = schedulerOver(new MarkdownScheduledTaskStore(dir));
+        try {
+            TaskRestoreReport report = restarted.restore();
+
+            assertEquals(1, report.restored());
+            TaskView view = restarted.list().get(0);
+            assertEquals("daily-audit", view.task().crewTemplate());
+            assertEquals(Map.of("repo", "acme/app"), view.task().crewValues());
+            assertEquals("crew: daily-audit", view.task().displayLabel());
+        } finally {
+            restarted.cancel(templateTask.id());
         }
     }
 

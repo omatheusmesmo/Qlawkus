@@ -24,6 +24,7 @@
     const templatePlaceholders = document.getElementById("crew-template-placeholders");
     const templateTasks = document.getElementById("crew-template-tasks");
     const templateConfirmed = document.getElementById("crew-template-confirmed");
+    const templateUnattended = document.getElementById("crew-template-unattended");
     const templateSave = document.getElementById("crew-template-save");
     const templateConfirmBtn = document.getElementById("crew-template-confirm");
     const templateNew = document.getElementById("crew-template-new");
@@ -149,6 +150,7 @@
         templateTasks.value = template?.tasks ? JSON.stringify(template.tasks, null, 2) : "";
         templateTasks.removeAttribute("aria-invalid");
         templateConfirmed.checked = template ? Boolean(template.confirmed) : true;
+        templateUnattended.checked = Boolean(template?.unattended);
         templateConfirmBtn.hidden = !template || Boolean(template.confirmed);
         templateNew.hidden = currentTemplate === null;
         templateRemove.hidden = currentTemplate === null;
@@ -201,6 +203,9 @@
             state.dataset.label = "Status";
             state.append(element("span", template.confirmed ? "Confirmed" : "Draft",
                 "pill " + (template.confirmed ? "pill-ok" : "pill-warn")));
+            if (template.unattended) {
+                state.append(" ", element("span", "Unattended", "pill pill-warn"));
+            }
 
             const actions = row.insertCell();
             actions.dataset.label = "Actions";
@@ -379,7 +384,8 @@
             title: templateTitle.value,
             placeholders,
             tasks: parsedTasks,
-            confirmed: templateConfirmed.checked
+            confirmed: templateConfirmed.checked,
+            unattended: templateUnattended.checked
         };
         templateBusy = true;
         templateSave.disabled = true;

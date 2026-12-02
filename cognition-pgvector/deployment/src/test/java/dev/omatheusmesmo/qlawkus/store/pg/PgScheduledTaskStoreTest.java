@@ -12,6 +12,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,18 @@ class PgScheduledTaskStoreTest {
     store.save(task);
 
     assertEquals(List.of(task), store.loadAll());
+  }
+
+  @Test
+  void aTemplateBackedTaskIsSavedWithNullPromptAndValuesMap() {
+    ScheduledTask templateTask = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + UUID.randomUUID(),
+        "telegram:42", new TaskDestination("telegram", "42"), null, RECURRING, false,
+        Instant.parse("2026-11-01T10:00:00Z"), TaskStatus.ACTIVE,
+        "daily-audit", Map.of("repo", "acme/app"));
+
+    store.save(templateTask);
+
+    assertEquals(List.of(templateTask), store.loadAll());
   }
 
   @Test

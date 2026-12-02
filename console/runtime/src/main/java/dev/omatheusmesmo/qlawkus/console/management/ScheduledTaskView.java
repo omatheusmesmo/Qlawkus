@@ -9,7 +9,7 @@ public record ScheduledTaskView(String id, String description, String cron, Stri
                                 boolean oneShot, TaskStatus status, TimeLabel nextFireTime) {
     static ScheduledTaskView of(TaskView view, TimeLabel nextFireTime) {
         var task = view.task();
-        return new ScheduledTaskView(task.id(), task.task(), task.cron(), task.destination().providerId(),
+        return new ScheduledTaskView(task.id(), task.displayLabel(), task.cron(), task.destination().providerId(),
                 task.destination().chatId(), task.oneShot(), task.status(), nextFireTime);
     }
 

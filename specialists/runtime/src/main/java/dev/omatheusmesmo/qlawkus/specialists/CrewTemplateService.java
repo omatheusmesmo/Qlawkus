@@ -72,8 +72,9 @@ public class CrewTemplateService {
     }
 
     public synchronized CrewTemplate create(TemplateInput input) {
-        CrewTemplate draft = validateAndBuild(input, input == null || input.confirmed() == null || input.confirmed(),
-                null);
+        boolean confirmed = input == null || input.confirmed() == null || input.confirmed();
+        boolean unattended = input != null && Boolean.TRUE.equals(input.unattended());
+        CrewTemplate draft = validateAndBuild(input, confirmed, unattended, null);
         Map<String, CrewTemplate> templates = store.loadMap();
         if (templates.containsKey(draft.id())) {
             throw new SpecialistProblem(409, "That crew template id already exists.");
@@ -96,7 +97,8 @@ public class CrewTemplateService {
             throw new SpecialistProblem(404, "That crew template does not exist.");
         }
         boolean confirmed = input.confirmed() == null ? existing.confirmed() : input.confirmed();
-        CrewTemplate updated = validateAndBuild(input, confirmed, existing);
+        boolean unattended = input.unattended() == null ? existing.unattended() : input.unattended();
+        CrewTemplate updated = validateAndBuild(input, confirmed, unattended, existing);
         templates.put(id, updated);
         store.saveAll(templates.values());
         return updated;
@@ -136,8 +138,8 @@ public class CrewTemplateService {
                                 : new TaskInput(task.name(), task.brief(), task.access(), task.tools(), task.model(),
                                         task.after(), task.requiresSuccess()))
                         .toList();
-        CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false), false,
-                null);
+        CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false, false),
+                false, false, null);
         Map<String, CrewTemplate> templates = store.loadMap();
         if (templates.containsKey(draft.id())) {
             throw new SpecialistProblem(409, "That crew template id already exists.");
@@ -195,6 +197,13 @@ public class CrewTemplateService {
     }
 
     Crew run(String id, Map<String, String> values, CrewOrigin origin, String request) {
+        return run(id, values, origin, request, false);
+    }
+
+    void validateForSchedule(String id, Map<String, String> values) {
+        if (!config.crew().enabled()) {
+            throw new SpecialistProblem(409, "Crews are turned off.");
+        }
         CrewTemplate template;
         synchronized (this) {
             template = store.find(id)
@@ -203,6 +212,23 @@ public class CrewTemplateService {
         if (!template.confirmed()) {
             throw new SpecialistProblem(409,
                     "Crew template '" + id + "' is an unconfirmed draft. The owner must confirm it before it can run.");
+        }
+        validatePlaceholderValues(template, values);
+    }
+
+    Crew run(String id, Map<String, String> values, CrewOrigin origin, String request, boolean requireUnattended) {
+        CrewTemplate template;
+        synchronized (this) {
+            template = store.find(id)
+                    .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
+        }
+        if (!template.confirmed()) {
+            throw new SpecialistProblem(409,
+                    "Crew template '" + id + "' is an unconfirmed draft. The owner must confirm it before it can run.");
+        }
+        if (requireUnattended && !template.unattended()) {
+            throw new SpecialistProblem(409,
+                    "Crew template '" + id + "' is not marked for unattended runs. Enable Unattended on it in the console before running it from the heartbeat.");
         }
         Map<String, String> cleanValues = validatePlaceholderValues(template, values);
         String inputsFrame = CrewResultFrame.inputsBlock(template.placeholders(), cleanValues);
@@ -235,7 +261,8 @@ public class CrewTemplateService {
         return provided;
     }
 
-    private CrewTemplate validateAndBuild(TemplateInput input, boolean confirmed, CrewTemplate existing) {
+    private CrewTemplate validateAndBuild(TemplateInput input, boolean confirmed, boolean unattended,
+            CrewTemplate existing) {
         if (input == null || !SpecialistDefinition.validId(input.id())) {
             throw SpecialistProblem.invalid("Template id must match [a-z][a-z0-9-]{0,31}.");
         }
@@ -260,8 +287,8 @@ public class CrewTemplateService {
         Instant confirmedAt = !confirmed ? null
                 : existing != null && existing.confirmed() && existing.confirmedAt() != null ? existing.confirmedAt()
                         : now;
-        return new CrewTemplate(input.id(), input.title().strip(), storedTasks, placeholders, confirmed, createdAt, now,
-                confirmedAt);
+        return new CrewTemplate(input.id(), input.title().strip(), storedTasks, placeholders, confirmed, unattended,
+                createdAt, now, confirmedAt);
     }
 
     private static List<String> validatePlaceholders(List<String> raw) {
@@ -297,7 +324,12 @@ public class CrewTemplateService {
     }
 
     public record TemplateInput(String id, String title, List<TaskInput> tasks, List<String> placeholders,
-            Boolean confirmed) {
+            Boolean confirmed, Boolean unattended) {
+
+        public TemplateInput(String id, String title, List<TaskInput> tasks, List<String> placeholders,
+                Boolean confirmed) {
+            this(id, title, tasks, placeholders, confirmed, null);
+        }
     }
 
     public record TaskInput(String name, String brief, String access, List<String> tools, String model,

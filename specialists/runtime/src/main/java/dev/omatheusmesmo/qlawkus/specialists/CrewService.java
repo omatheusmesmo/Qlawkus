@@ -484,6 +484,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return store.list();
     }
 
+    synchronized boolean isActive(String id) {
+        return id != null && (running.containsKey(id) || waiting.containsKey(id));
+    }
+
     /** Cancels what has not finished. A crew that is already over is returned as it is. */
     public Crew cancel(String id) {
         Crew cancelled;

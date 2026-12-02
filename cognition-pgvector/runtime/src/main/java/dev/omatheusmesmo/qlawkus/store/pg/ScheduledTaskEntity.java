@@ -9,10 +9,18 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Entity
 @Table(name = "scheduled_task")
 public class ScheduledTaskEntity extends PanacheEntityBase {
+
+  private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
   @Id
   @Column(length = 64)
@@ -27,7 +35,7 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
   @Column(nullable = false)
   public String chatId;
 
-  @Column(columnDefinition = "TEXT", nullable = false)
+  @Column(columnDefinition = "TEXT")
   public String task;
 
   @Column(nullable = false)
@@ -42,6 +50,12 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
   @Column(nullable = false)
   public Instant createdAt;
 
+  @Column(name = "crew_template", length = 64)
+  public String crewTemplate;
+
+  @Column(name = "crew_values", columnDefinition = "TEXT")
+  public String crewValues;
+
   void copyFrom(ScheduledTask scheduled) {
     memoryId = scheduled.memoryId();
     providerId = scheduled.destination().providerId();
@@ -51,10 +65,40 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
     oneShot = scheduled.oneShot();
     status = scheduled.status().name();
     createdAt = scheduled.createdAt();
+    crewTemplate = scheduled.crewTemplate();
+    crewValues = encodeValues(scheduled.crewValues());
   }
 
   ScheduledTask toTask() {
     return new ScheduledTask(id, memoryId, new TaskDestination(providerId, chatId), task, cron, oneShot,
-        createdAt, TaskStatus.valueOf(status));
+        createdAt, TaskStatus.valueOf(status), crewTemplate, decodeValues(crewValues));
+  }
+
+  private static String encodeValues(Map<String, String> values) {
+    if (values == null || values.isEmpty()) {
+      return null;
+    }
+    ObjectNode node = MAPPER.createObjectNode();
+    for (Map.Entry<String, String> entry : values.entrySet()) {
+      node.put(entry.getKey(), entry.getValue());
+    }
+    return MAPPER.writeValueAsString(node);
+  }
+
+  private static Map<String, String> decodeValues(String raw) {
+    if (raw == null || raw.isBlank()) {
+      return Map.of();
+    }
+    JsonNode node = MAPPER.readTree(raw);
+    if (!node.isObject() || node.isEmpty()) {
+      return Map.of();
+    }
+    Map<String, String> values = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> entry : node.properties()) {
+      if (entry.getValue().isTextual()) {
+        values.put(entry.getKey(), entry.getValue().asText());
+      }
+    }
+    return values;
   }
 }

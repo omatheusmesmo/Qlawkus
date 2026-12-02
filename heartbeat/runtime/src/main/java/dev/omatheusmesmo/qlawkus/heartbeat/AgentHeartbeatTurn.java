@@ -45,7 +45,7 @@ public class AgentHeartbeatTurn implements HeartbeatTurn {
             requests.activate();
         }
         delivery.set(ConversationId.HEARTBEAT, destination == null ? null : destination.providerId(),
-                destination == null ? null : destination.chatId());
+                destination == null ? null : destination.chatId(), true);
         try {
             memory.deleteMessages(ConversationId.HEARTBEAT);
             return WorkloadContext.callAs(WorkloadContext.BATCH, () -> agent.chat(ConversationId.HEARTBEAT, prompt));

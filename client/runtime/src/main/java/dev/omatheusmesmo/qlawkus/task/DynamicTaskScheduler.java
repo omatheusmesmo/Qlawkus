@@ -20,6 +20,7 @@ import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.time.DateTimeException;
 import java.time.Instant;
@@ -29,12 +30,14 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -76,8 +79,10 @@ public class DynamicTaskScheduler {
     private final ScheduledTaskStore store;
     private final TaskAudit audit;
     private final ActivityLog activityLog;
+    private final Supplier<ScheduledCrewStarter> crewStarter;
     private final ZoneId zone;
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
+    private final Map<String, String> activeCrewIds = new ConcurrentHashMap<>();
 
     DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
@@ -85,10 +90,34 @@ public class DynamicTaskScheduler {
         this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, ActivityLog.NOOP);
     }
 
-    @Inject
     public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog) {
+        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+                (ScheduledCrewStarter) null);
+    }
+
+    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+            Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
+            AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
+            ScheduledCrewStarter crewStarter) {
+        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+                () -> crewStarter);
+    }
+
+    @Inject
+    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+            Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
+            AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
+            Instance<ScheduledCrewStarter> crewStarters) {
+        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null);
+    }
+
+    private DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+            Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
+            AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
+            Supplier<ScheduledCrewStarter> crewStarter) {
         this.scheduler = scheduler;
         this.agentRunner = agentRunner;
         this.delivery = delivery;
@@ -97,6 +126,7 @@ public class DynamicTaskScheduler {
         this.store = store;
         this.audit = audit;
         this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
+        this.crewStarter = crewStarter;
         this.zone = ZoneId.of(config.timezone());
     }
 
@@ -104,12 +134,27 @@ public class DynamicTaskScheduler {
         requireText(memoryId, "conversation", MAX_DESTINATION_LENGTH);
         requireText(task, "task", MAX_TASK_LENGTH);
         requireText(cron, "cron", MAX_CRON_LENGTH);
+        return registerTask(memoryId, destination, task.strip(), null, Map.of(), cron.strip());
+    }
+
+    public synchronized TaskView createCrewTemplate(String memoryId, TaskDestination destination, String crewTemplate,
+            Map<String, String> values, String cron) {
+        requireText(memoryId, "conversation", MAX_DESTINATION_LENGTH);
+        requireText(crewTemplate, "crewTemplate", MAX_CRON_LENGTH);
+        requireText(cron, "cron", MAX_CRON_LENGTH);
+        Map<String, String> cleanValues = copyValues(values);
+        requireCrewStarter().validate(crewTemplate.strip(), cleanValues);
+        return registerTask(memoryId, destination, null, crewTemplate.strip(), cleanValues, cron.strip());
+    }
+
+    private TaskView registerTask(String memoryId, TaskDestination destination, String task, String crewTemplate,
+            Map<String, String> crewValues, String cron) {
         if (tasks.size() >= MAX_TASKS) {
             throw new IllegalStateException("at most " + MAX_TASKS + " scheduled tasks; cancel one first");
         }
         String id = ID_PREFIX + UUID.randomUUID();
-        ScheduledTask scheduled = new ScheduledTask(id, memoryId, destination, task.strip(), cron.strip(),
-                isOneShot(cron), Instant.now(), TaskStatus.ACTIVE);
+        ScheduledTask scheduled = new ScheduledTask(id, memoryId, destination, task, cron,
+                isOneShot(cron), Instant.now(), TaskStatus.ACTIVE, crewTemplate, crewValues);
         tasks.put(id, scheduled);
         Instant nextFire;
         try {
@@ -149,6 +194,7 @@ public class DynamicTaskScheduler {
             throw new IllegalStateException("could not remove the task record, so the task stays scheduled", e);
         }
         ScheduledTask cancelled = tasks.remove(id);
+        activeCrewIds.remove(id);
         scheduler.unscheduleJob(id);
         if (cancelled != null) {
             record(cancelled, null, Stage.CANCELLED, null, null);
@@ -369,12 +415,30 @@ public class DynamicTaskScheduler {
         if (activated) {
             requests.activate();
         }
-        delivery.set(task.memoryId(), destination.providerId(), destination.chatId());
+        delivery.set(task.memoryId(), destination.providerId(), destination.chatId(), true);
         JobLog.Run run = JobLog.start(task.id()).count("destination", destination.providerId());
         record(task, runId, Stage.STARTED, null, null);
         long startedNanos = System.nanoTime();
         String activityOutcome = "failed";
         try {
+            if (task.isCrewTemplate()) {
+                ScheduledCrewStarter starter = requireCrewStarter();
+                String previousCrewId = activeCrewIds.get(task.id());
+                if (previousCrewId != null && starter.isActive(previousCrewId)) {
+                    Log.infof("Scheduled crew skipped for task %s (previous crew still active: %s)",
+                            task.id(), previousCrewId);
+                    run.count("outcome", "skipped").finish();
+                    activityOutcome = "skipped";
+                    return;
+                }
+                String crewId = TaskAudit.callAs(runId, () -> starter.start(
+                        task.crewTemplate(), task.crewValues(), task.memoryId(), destination));
+                activeCrewIds.put(task.id(), crewId);
+                record(task, runId, Stage.QUEUED, null, null);
+                run.count("outcome", "queued").finish();
+                activityOutcome = "queued";
+                return;
+            }
             String response = TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
                     () -> agentRunner.chat(task.memoryId(), prompt(task))));
             if (response == null || response.isBlank()) {
@@ -402,6 +466,28 @@ public class DynamicTaskScheduler {
                 requests.terminate();
             }
         }
+    }
+
+    private ScheduledCrewStarter requireCrewStarter() {
+        ScheduledCrewStarter starter = crewStarter == null ? null : crewStarter.get();
+        if (starter == null) {
+            throw new IllegalStateException("scheduled crew templates require the specialists capability");
+        }
+        return starter;
+    }
+
+    private static Map<String, String> copyValues(Map<String, String> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> clean = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : raw.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) {
+                throw new IllegalArgumentException("placeholder names and values must not be null");
+            }
+            clean.put(entry.getKey(), entry.getValue());
+        }
+        return Map.copyOf(clean);
     }
 
     private void record(ScheduledTask task, UUID runId, Stage stage, Instant nextFire, String errorType) {

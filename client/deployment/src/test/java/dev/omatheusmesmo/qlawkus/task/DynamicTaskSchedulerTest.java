@@ -17,12 +17,14 @@ import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
@@ -30,9 +32,12 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.LogRecord;
 import org.awaitility.Awaitility;
@@ -188,7 +193,7 @@ class DynamicTaskSchedulerTest {
         AtomicReference<Seen> seen = new AtomicReference<>();
         when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
             seen.set(new Seen(delivery.memoryId(), delivery.providerId(), delivery.chatId(),
-                    WorkloadContext.current(), invocation.getArgument(1)));
+                    WorkloadContext.current(), invocation.getArgument(1), delivery.unattended()));
             return "time to stretch";
         });
 
@@ -198,9 +203,11 @@ class DynamicTaskSchedulerTest {
         assertEquals(MEMORY, observed.memoryId(), "the run keeps the conversation that scheduled it");
         assertEquals("telegram", observed.providerId(), "the run delivers to the destination");
         assertEquals("42", observed.chatId());
+        assertTrue(observed.unattended(), "a scheduled task run is marked unattended");
         assertEquals(WorkloadContext.INTERACTIVE, observed.workload(), "an owner request is never batch work");
         assertTrue(observed.prompt().contains("stretch"), "the agent receives the owner's request");
         assertNull(delivery.memoryId(), "the delivery context is cleared after the run");
+        assertFalse(delivery.unattended(), "unattended is cleared after the run");
         Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ResultProbe.RESULTS.isEmpty());
         assertEquals(List.of(new Delivered("telegram", "42", "time to stretch")), ResultProbe.RESULTS);
     }
@@ -370,7 +377,63 @@ class DynamicTaskSchedulerTest {
         assertThrows(IllegalArgumentException.class, () -> new TaskDestination("telegram", longChat));
     }
 
-    record Seen(String memoryId, String providerId, String chatId, String workload, String prompt) {
+    @Test
+    void templateBackedTaskStartsCrewDirectlyWithoutCallingAgentRunnerAndSkipsOverlappingRuns() {
+        AtomicInteger starts = new AtomicInteger();
+        AtomicBoolean active = new AtomicBoolean(false);
+        AtomicReference<Boolean> seenUnattended = new AtomicReference<>();
+        ScheduledCrewStarter starter = new ScheduledCrewStarter() {
+            @Override
+            public void validate(String templateId, Map<String, String> values) {
+            }
+
+            @Override
+            public String start(String templateId, Map<String, String> values, String memoryId,
+                    TaskDestination destination) {
+                seenUnattended.set(delivery.unattended());
+                int n = starts.incrementAndGet();
+                active.set(true);
+                return "crew-" + n;
+            }
+
+            @Override
+            public boolean isActive(String crewId) {
+                return active.get();
+            }
+        };
+        DynamicTaskScheduler crewScheduler = new DynamicTaskScheduler(
+                scheduler, runner, delivery, null, null, config,
+                new MarkdownScheduledTaskStore(Path.of("target/test-crew-scheduler-" + UUID.randomUUID())),
+                new TaskAudit(), null, starter);
+
+        String id = crewScheduler.createCrewTemplate(MEMORY, TELEGRAM, "daily-audit",
+                Map.of("repo", "acme/app"), RECURRING).task().id();
+        try {
+            crewScheduler.fire(id);
+            assertEquals(1, starts.get());
+            assertEquals(Boolean.TRUE, seenUnattended.get());
+            assertFalse(delivery.unattended());
+            Mockito.verifyNoInteractions(runner);
+
+            try (CapturedLogs logs = new CapturedLogs()) {
+                crewScheduler.fire(id);
+                assertEquals(1, starts.get());
+                assertTrue(logs.info().stream().map(LogRecord::getMessage)
+                        .anyMatch(msg -> msg.contains("Scheduled crew skipped")
+                                && msg.contains("previous crew still active")));
+            }
+
+            active.set(false);
+            crewScheduler.fire(id);
+            assertEquals(2, starts.get());
+            Mockito.verifyNoInteractions(runner);
+        } finally {
+            crewScheduler.cancel(id);
+        }
+    }
+
+    record Seen(String memoryId, String providerId, String chatId, String workload, String prompt,
+            boolean unattended) {
     }
 
     record Delivered(String providerId, String chatId, String response) {

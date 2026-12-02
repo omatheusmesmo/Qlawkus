@@ -52,6 +52,7 @@ class CrewTemplateStoreTest {
                         SpecialistsConfig.Tier.DEFAULT, List.of(), false)),
                 List.of(),
                 true,
+                true,
                 T0,
                 T1,
                 T1);
@@ -62,6 +63,7 @@ class CrewTemplateStoreTest {
         CrewTemplateStore reloaded = new CrewTemplateStore(file, JsonMapper.builder().build());
         CrewTemplate loadedDraft = reloaded.find("release-check").orElseThrow();
         assertFalse(loadedDraft.confirmed());
+        assertFalse(loadedDraft.unattended());
         assertNull(loadedDraft.confirmedAt());
         assertEquals("Release Check", loadedDraft.title());
         assertEquals(List.of("repo", "date"), loadedDraft.placeholders());
@@ -74,6 +76,7 @@ class CrewTemplateStoreTest {
 
         CrewTemplate loadedConfirmed = reloaded.find("quick-audit").orElseThrow();
         assertTrue(loadedConfirmed.confirmed());
+        assertTrue(loadedConfirmed.unattended());
         assertEquals(T1, loadedConfirmed.confirmedAt());
         assertEquals(List.of(), loadedConfirmed.placeholders());
 
@@ -101,5 +104,39 @@ class CrewTemplateStoreTest {
 
         assertEquals(503, assertThrows(SpecialistProblem.class, store::list).status());
         assertEquals("{not valid json", Files.readString(file));
+    }
+
+    @Test
+    void legacyJsonWithoutUnattendedDefaultsToFalse() throws IOException {
+        Path file = state.resolve("crew-templates.json");
+        Files.writeString(file, """
+                [
+                  {
+                    "id": "legacy-check",
+                    "title": "Legacy Check",
+                    "placeholders": [],
+                    "confirmed": true,
+                    "createdAt": "2026-12-01T10:00:00Z",
+                    "updatedAt": "2026-12-01T10:00:00Z",
+                    "confirmedAt": "2026-12-01T10:00:00Z",
+                    "tasks": [
+                      {
+                        "name": "audit",
+                        "brief": "Audit logs.",
+                        "access": "READ",
+                        "tools": ["readFile"],
+                        "model": "DEFAULT",
+                        "after": [],
+                        "requiresSuccess": false
+                      }
+                    ]
+                  }
+                ]
+                """);
+        CrewTemplateStore store = new CrewTemplateStore(file, JsonMapper.builder().build());
+
+        CrewTemplate loaded = store.find("legacy-check").orElseThrow();
+        assertTrue(loaded.confirmed());
+        assertFalse(loaded.unattended());
     }
 }

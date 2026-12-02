@@ -4,20 +4,25 @@ import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
+import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -142,6 +147,7 @@ class CrewTemplateToolsTest {
         assertTrue(proposed.contains("NOT been confirmed"), proposed);
         CrewTemplate draft = templateStore.find("repo-audit").orElseThrow();
         assertFalse(draft.confirmed());
+        assertFalse(draft.unattended());
         assertEquals(1, approvals.requests.size());
         ApprovalRequest request = approvals.requests.values().iterator().next();
         assertTrue(request.isOwnerAction());
@@ -328,6 +334,96 @@ class CrewTemplateToolsTest {
         for (String name : List.of("listCrewTemplates", "proposeCrewTemplate", "runCrewTemplate")) {
             assertFalse(disabled.isOffered(name), name);
         }
+    }
+
+    @Test
+    void runCrewTemplateAllowsScheduledAndRoutineRunsAndGatesHeartbeatByUnattendedFlag() {
+        templates.create(new CrewTemplateService.TemplateInput(
+                "interactive-only",
+                "Interactive Only",
+                List.of(new CrewTemplateService.TaskInput("audit", "Audit logs.", "read", List.of("readFile"),
+                        null, List.of(), false)),
+                List.of(),
+                true,
+                false));
+        templates.create(new CrewTemplateService.TemplateInput(
+                "heartbeat-ready",
+                "Heartbeat Ready",
+                List.of(new CrewTemplateService.TaskInput("audit", "Audit logs.", "execute", List.of(),
+                        null, List.of(), false)),
+                List.of(),
+                true,
+                true));
+
+        delivery.set("telegram:42", "telegram", "42");
+        String listing = tools.listCrewTemplates();
+        assertTrue(listing.contains("heartbeat-ready [confirmed, unattended]"), listing);
+        assertFalse(listing.contains("interactive-only [confirmed, unattended]"), listing);
+
+        delivery.set("telegram:42", "telegram", "42", true);
+        String scheduledRun = tools.runCrewTemplate("interactive-only", Map.of());
+        assertTrue(scheduledRun.startsWith("Started crew "), scheduledRun);
+
+        delivery.set(ConversationId.SHARED, "telegram", "42", true);
+        String routineRun = tools.runCrewTemplate("interactive-only", Map.of());
+        assertTrue(routineRun.startsWith("Started crew "), routineRun);
+
+        delivery.set(ConversationId.HEARTBEAT, "discord", "42", true);
+        String refused = tools.runCrewTemplate("interactive-only", Map.of());
+        assertTrue(refused.startsWith("Error:"), refused);
+        assertTrue(refused.toLowerCase().contains("unattended"), refused);
+        assertTrue(refused.toLowerCase().contains("console"), refused);
+
+        String allowed = tools.runCrewTemplate("heartbeat-ready", Map.of());
+        assertTrue(allowed.startsWith("Started crew "), allowed);
+        String crewId = allowed.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> crews.status(crewId).settled());
+
+        ToolAccessRegistry floorRegistry = new ToolAccessRegistry(List.of(
+                new ToolAccessEntry("readFile", AccessClass.READ, AccessSource.DECLARED, "Bean#readFile"),
+                new ToolAccessEntry("sendEmail", AccessClass.SEND, AccessSource.DECLARED, "Bean#sendEmail"),
+                new ToolAccessEntry("deleteFile", AccessClass.DELETE, AccessSource.DECLARED, "Bean#deleteFile")));
+        CrewApprovalRequirement requirement = new CrewApprovalRequirement(
+                new UnattendedFloor(floorRegistry), delivery, AgentMeters.disabled());
+        delivery.set(ConversationId.crew(crewId, "audit"), "discord", "42", true);
+        assertFalse(requirement.requires("readFile"));
+        assertTrue(requirement.requires("sendEmail"));
+        assertTrue(requirement.requires("deleteFile"));
+    }
+
+    @Test
+    void scheduledCrewStarterValidatesStartsAndTracksActiveCrew() {
+        SpecialistsScheduledCrewStarter starter = new SpecialistsScheduledCrewStarter(templates, crews);
+        templates.create(new CrewTemplateService.TemplateInput(
+                "sched-tpl",
+                "Scheduled Template",
+                List.of(new CrewTemplateService.TaskInput("audit", "Audit Inputs.", "read", List.of("readFile"),
+                        null, List.of(), false)),
+                List.of("repo"),
+                true,
+                false));
+        templates.create(new CrewTemplateService.TemplateInput(
+                "draft-tpl",
+                "Draft Template",
+                List.of(new CrewTemplateService.TaskInput("audit", "Audit.", "read", List.of(),
+                        null, List.of(), false)),
+                List.of(),
+                false,
+                false));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> starter.validate("missing-tpl", Map.of()));
+        assertThrows(IllegalStateException.class,
+                () -> starter.validate("draft-tpl", Map.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> starter.validate("sched-tpl", Map.of()));
+
+        starter.validate("sched-tpl", Map.of("repo", "acme/app"));
+        String crewId = starter.start("sched-tpl", Map.of("repo", "acme/app"),
+                "telegram:42", new TaskDestination("telegram", "42"));
+        await(() -> crews.status(crewId).settled());
+        assertFalse(starter.isActive(crewId));
+        assertFalse(starter.isActive("nonexistent-crew"));
     }
 
     private static final class CapturingApprovalGate implements ApprovalGate {

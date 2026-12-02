@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.TreeSet;
 
 @ApplicationScoped
-class TaskDestinationResolver {
+public class TaskDestinationResolver {
 
     private final OwnerChatDirectory ownerChats;
     private final DynamicTaskScheduler scheduler;

@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -9,6 +8,8 @@ import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Maps a stored task field by field through Jackson's tree model, so no type is found by reflection
@@ -39,6 +40,11 @@ final class ScheduledTaskJson {
         node.put("oneShot", task.oneShot());
         node.put("createdAt", task.createdAt() == null ? null : task.createdAt().toString());
         node.put("status", task.status() == null ? null : task.status().name());
+        node.put("crewTemplate", task.crewTemplate());
+        ObjectNode valuesNode = node.putObject("crewValues");
+        for (Map.Entry<String, String> entry : task.crewValues().entrySet()) {
+            valuesNode.put(entry.getKey(), entry.getValue());
+        }
         return MAPPER.writeValueAsString(node);
     }
 
@@ -59,7 +65,22 @@ final class ScheduledTaskJson {
                 node.path("cron").asText(null),
                 node.path("oneShot").asBoolean(false),
                 instant(node.path("createdAt")),
-                status(node.path("status")));
+                status(node.path("status")),
+                node.path("crewTemplate").asText(null),
+                readValues(node.path("crewValues")));
+    }
+
+    private static Map<String, String> readValues(JsonNode node) {
+        if (!node.isObject() || node.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonNode> entry : node.properties()) {
+            if (entry.getValue().isTextual()) {
+                values.put(entry.getKey(), entry.getValue().asText());
+            }
+        }
+        return values;
     }
 
     private static Instant instant(JsonNode node) {

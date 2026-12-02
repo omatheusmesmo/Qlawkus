@@ -8,9 +8,14 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 @QlawTool
 @ApplicationScoped
@@ -27,17 +32,41 @@ public class TaskSchedulerTool {
     private final DynamicTaskScheduler scheduler;
     private final AgentDeliveryContext delivery;
     private final TaskDestinationResolver destinations;
+    private final Supplier<ScheduledCrewStarter> crewStarter;
+
+    public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
+            TaskDestinationResolver destinations) {
+        this(scheduler, delivery, destinations, (ScheduledCrewStarter) null);
+    }
+
+    public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
+            TaskDestinationResolver destinations, ScheduledCrewStarter crewStarter) {
+        this(scheduler, delivery, destinations, () -> crewStarter);
+    }
 
     @Inject
     public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
-            TaskDestinationResolver destinations) {
+            TaskDestinationResolver destinations, Instance<ScheduledCrewStarter> crewStarters) {
+        this(scheduler, delivery, destinations,
+                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null);
+    }
+
+    private TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
+            TaskDestinationResolver destinations, Supplier<ScheduledCrewStarter> crewStarter) {
         this.scheduler = scheduler;
         this.delivery = delivery;
         this.destinations = destinations;
+        this.crewStarter = crewStarter;
     }
 
-    @Tool("Schedule a task the agent runs later at the owner's request, and deliver its reply to a chat. Use it "
-            + "for reminders and recurring jobs, such as \"remind me in 20 minutes\" or \"every weekday at nine\". "
+    public String scheduleTask(String task, String cron, String inMinutes, String providerId) {
+        return scheduleTask(task, cron, inMinutes, providerId, null, null);
+    }
+
+    @Tool("Schedule a task or a confirmed crew template to run later at the owner's request, and deliver its reply "
+            + "to a chat. Use it for reminders and recurring jobs, such as \"remind me in 20 minutes\" or \"every "
+            + "weekday at nine\". Give either task (an instruction run by the agent) or crewTemplate (a confirmed "
+            + "template id started directly with zero model turn beforehand), never both. "
             + "Give exactly one timing: inMinutes for a one-time task that many minutes from now (\"in 20 minutes\" "
             + "is inMinutes 20), or cron for a recurring task or one fixed date. Cron is Quartz: seconds minutes "
             + "hours day-of-month month day-of-week year, with ? in the day you do not use. Examples: every 5 "
@@ -53,8 +82,9 @@ public class TaskSchedulerTool {
             + "gives the task id, the next run, the timezone and the destination: tell the owner those. To confirm a "
             + "recurring task is really set, use listScheduledTasks rather than assuming it. " + DURABILITY)
     public String scheduleTask(
-            @P("What to do when the task runs, as a complete self-contained instruction. It runs later without this "
-                    + "conversation in view, so include every detail it needs. It must not ask the owner questions.")
+            @P(value = "What to do when the task runs, as a complete self-contained instruction. It runs later without "
+                    + "this conversation in view, so include every detail it needs. It must not ask the owner "
+                    + "questions. Omit it (do not send an empty string) when crewTemplate is used.", required = false)
             String task,
             @P(value = "Quartz cron for a recurring task or one fixed date, in the agent's timezone. Examples: "
                     + "\"0 0/5 * * * ? *\" every 5 minutes, \"0 0 9 ? * MON-FRI *\" weekdays at nine. Omit it (do not "
@@ -67,7 +97,13 @@ public class TaskSchedulerTool {
                     + "Omit it (do not send an empty string) to deliver to this chat, or to the owner's most recent chat "
                     + "on any provider when this conversation is not a chat. Set it only when the owner names a provider; "
                     + "never guess one.", required = false)
-            String providerId) {
+            String providerId,
+            @P(value = "Confirmed crew template id from listCrewTemplates to start directly at the scheduled time. "
+                    + "Omit it (do not send an empty string) when task is used.", required = false)
+            String crewTemplate,
+            @P(value = "Placeholder values keyed by placeholder name when crewTemplate is used. Omit when task is used.",
+                    required = false)
+            Map<String, String> values) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return CREW_REFUSAL;
         }
@@ -76,7 +112,8 @@ public class TaskSchedulerTool {
             return error("there is no conversation to schedule this for");
         }
         var request = new ScheduleRequest(origin.providerId(), origin.chatId(), strip(task), strip(cron),
-                strip(inMinutes), TaskDestinationResolver.providerName(providerId));
+                strip(inMinutes), TaskDestinationResolver.providerName(providerId), strip(crewTemplate),
+                valuesOrEmpty(values));
         AgentTurn turn = AgentTurn.current();
         if (turn == null) {
             turn = AgentTurn.forConversation(origin.memoryId()).filter(AgentTurn::streamed).orElse(null);
@@ -86,8 +123,26 @@ public class TaskSchedulerTool {
 
     private String schedule(AgentDeliveryContext.Snapshot origin, ScheduleRequest request) {
         try {
+            boolean hasTask = !isBlank(request.task());
+            boolean hasTemplate = !isBlank(request.crewTemplate());
+            if (hasTask && hasTemplate) {
+                throw new IllegalArgumentException("give either task or crewTemplate, not both");
+            }
+            if (!hasTask && !hasTemplate) {
+                throw new IllegalArgumentException("give either task or crewTemplate");
+            }
+            if (!hasTemplate && !request.values().isEmpty()) {
+                throw new IllegalArgumentException("values applies only with crewTemplate");
+            }
+            if (hasTemplate && (crewStarter == null || crewStarter.get() == null)) {
+                throw new IllegalStateException("scheduled crew templates require the specialists capability");
+            }
             TaskDestination destination = destinations.resolve(origin, request.provider());
             String resolvedCron = cronFor(request.cron(), request.inMinutes());
+            if (hasTemplate) {
+                return scheduled(scheduler.createCrewTemplate(origin.memoryId(), destination, request.crewTemplate(),
+                        request.values(), resolvedCron));
+            }
             return scheduled(scheduler.create(origin.memoryId(), destination, request.task(), resolvedCron));
         } catch (TaskDestinationResolver.Problem problem) {
             Log.infof("Schedule destination resolution failed code=%s", problem.code());
@@ -121,8 +176,12 @@ public class TaskSchedulerTool {
                     .append(" | next run ").append(formatted(view.nextFire()))
                     .append(" | ").append(schedule(task))
                     .append(" | ").append(state(task))
-                    .append(" | delivers to ").append(where(task.destination()))
-                    .append(" | task: ").append(task.task());
+                    .append(" | delivers to ").append(where(task.destination()));
+            if (task.isCrewTemplate()) {
+                listing.append(" | ").append(task.displayLabel());
+            } else {
+                listing.append(" | task: ").append(task.task());
+            }
         }
         return listing.toString();
     }
@@ -211,7 +270,12 @@ public class TaskSchedulerTool {
         return isBlank(value) ? null : value.strip();
     }
 
+    /** Keeps null entries so {@link DynamicTaskScheduler} refuses them, rather than dropping a placeholder quietly. */
+    private static Map<String, String> valuesOrEmpty(Map<String, String> raw) {
+        return raw == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(raw));
+    }
+
     private record ScheduleRequest(String originProvider, String originChat, String task, String cron,
-            String inMinutes, String provider) {
+            String inMinutes, String provider, String crewTemplate, Map<String, String> values) {
     }
 }

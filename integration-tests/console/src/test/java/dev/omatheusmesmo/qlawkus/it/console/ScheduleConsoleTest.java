@@ -22,7 +22,10 @@ import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -198,5 +201,72 @@ class ScheduleConsoleTest {
         .delete("/api/admin/runtime-toggles?property=qlawkus.memory-review.cron")
         .then()
         .statusCode(204);
+  }
+
+  @Test
+  void scheduledCrewTemplateAppearsOnSchedulePageAndFiresDirectlyWithoutLlmTurn() {
+    String templateId = "sched-" + UUID.randomUUID().toString().substring(0, 8);
+    given().auth().preemptive().basic(USER, PASS).contentType("application/json")
+        .body("""
+            {"id":"%s","title":"Scheduled Audit","placeholders":["repo"],"confirmed":true,
+             "tasks":[{"name":"inspect","brief":"Check the repo in Inputs.","access":"read","tools":["readFile"]}]}
+            """.formatted(templateId))
+        .post("/api/admin/crew-templates")
+        .then().statusCode(201);
+
+    String taskId = null;
+    try {
+      var view = tasks.createCrewTemplate("telegram:42", new TaskDestination("telegram", "42"),
+          templateId, Map.of("repo", "acme/app"), "0 0 9 * * ? 2099");
+      taskId = view.task().id();
+
+      ConsoleAuth.session().when().get("/console/schedule").then()
+          .statusCode(200)
+          .body(containsString("crew: " + templateId))
+          .body(not(containsString("acme/app")));
+
+      wiremock.resetToDefaultMappings();
+      wiremock.resetRequests();
+      String vector = "[" + "0.01,".repeat(1023) + "0.01]";
+      wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(
+          "{\"data\":[{\"embedding\":" + vector + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+      wiremock.register(post(urlEqualTo("/v1/chat/completions")).atPriority(2)
+          .withRequestBody(containing("You are a background worker in a crew"))
+          .willReturn(okJson("""
+              {"id":"w1","object":"chat.completion","created":1,"model":"test",
+               "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Worker checked acme/app."}}]}
+              """)));
+      wiremock.register(post(urlEqualTo("/v1/chat/completions")).atPriority(1)
+          .withRequestBody(containing("This message was written by the system"))
+          .willReturn(okJson("""
+              {"id":"s1","object":"chat.completion","created":1,"model":"test",
+               "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Scheduled audit done."}}]}
+              """)));
+
+      tasks.fire(taskId);
+
+      long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+      while (System.nanoTime() < deadline) {
+        var crews = given().auth().preemptive().basic(USER, PASS).get("/api/admin/crews")
+            .then().statusCode(200).extract().jsonPath();
+        if (crews.getList("$").stream().anyMatch(item -> "Scheduled Audit".equals(((Map<?, ?>) item).get("title"))
+            && "DONE".equals(((Map<?, ?>) ((List<?>) ((Map<?, ?>) item).get("workers")).get(0)).get("state")))) {
+          break;
+        }
+        try {
+          Thread.sleep(50);
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          break;
+        }
+      }
+      wiremock.verifyThat(0, postRequestedFor(urlEqualTo("/v1/chat/completions"))
+          .withRequestBody(containing("A task the owner asked you to schedule is due now")));
+    } finally {
+      if (taskId != null) {
+        tasks.cancel(taskId);
+      }
+      given().auth().preemptive().basic(USER, PASS).delete("/api/admin/crew-templates/" + templateId);
+    }
   }
 }

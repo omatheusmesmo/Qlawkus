@@ -116,9 +116,11 @@ class RoutineRunnerTest {
     void theRunIsOnTheBatchWorkloadWithTheDestinationBoundAndClearedAfter() {
         AtomicReference<String> workload = new AtomicReference<>();
         AtomicReference<String> chat = new AtomicReference<>();
+        AtomicReference<Boolean> unattended = new AtomicReference<>();
         when(agent.chat(anyString(), anyString())).thenAnswer(invocation -> {
             workload.set(WorkloadContext.current());
             chat.set(delivery.providerId() + ":" + delivery.chatId());
+            unattended.set(delivery.unattended());
             return "report";
         });
 
@@ -126,7 +128,9 @@ class RoutineRunnerTest {
 
         assertEquals(WorkloadContext.BATCH, workload.get(), "nobody is waiting on a routine");
         assertEquals("telegram:42", chat.get(), "the tools of the turn can see where the answer goes");
+        assertEquals(Boolean.TRUE, unattended.get(), "a routine run is marked unattended");
         assertNull(delivery.chatId(), "the thread is left clean");
+        assertFalse(delivery.unattended(), "unattended is cleared after the routine");
     }
 
     @Test

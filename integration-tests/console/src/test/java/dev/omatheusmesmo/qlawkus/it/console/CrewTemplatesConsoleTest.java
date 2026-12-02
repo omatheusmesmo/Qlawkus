@@ -75,9 +75,11 @@ class CrewTemplatesConsoleTest {
         ConsoleAuth.session().get("/console/specialists").then().statusCode(200)
                 .body(containsString("id=\"crew-template-catalog\""))
                 .body(containsString("id=\"crew-template-editor\""))
-                .body(containsString("id=\"crew-template-confirm\""));
+                .body(containsString("id=\"crew-template-confirm\""))
+                .body(containsString("id=\"crew-template-unattended\""));
         owner().get("/console/specialists.js").then().statusCode(200)
                 .body(containsString("/api/admin/crew-templates"))
+                .body(containsString("unattended"))
                 .body(containsString("qlawkusConfirm"))
                 .body(containsString("qlawkusToast"));
 
@@ -97,6 +99,7 @@ class CrewTemplatesConsoleTest {
                     """.formatted(id)).post(API).then().statusCode(201)
                     .body("id", equalTo(id))
                     .body("confirmed", equalTo(false))
+                    .body("unattended", equalTo(false))
                     .body("placeholders[0]", equalTo("repo"));
 
             owner().body("""
@@ -104,21 +107,25 @@ class CrewTemplatesConsoleTest {
                     """.formatted(id)).post(API).then().statusCode(409);
 
             owner().get(API).then().statusCode(200)
-                    .body("templates.find { it.id == '" + id + "' }.confirmed", equalTo(false));
+                    .body("templates.find { it.id == '" + id + "' }.confirmed", equalTo(false))
+                    .body("templates.find { it.id == '" + id + "' }.unattended", equalTo(false));
             owner().get(API + "/" + id).then().statusCode(200).body("title", equalTo("Release Audit"));
 
             owner().body("""
-                    {"id":"%s","title":"Updated Release Audit","placeholders":["repo"],"confirmed":false,
+                    {"id":"%s","title":"Updated Release Audit","placeholders":["repo"],"confirmed":false,"unattended":true,
                      "tasks":[{"name":"gather","brief":"Inspect repo from Inputs.","access":"write","tools":["readFile","writeFile"]}]}
                     """.formatted(id)).put(API + "/" + id).then().statusCode(200)
                     .body("title", equalTo("Updated Release Audit"))
                     .body("confirmed", equalTo(false))
+                    .body("unattended", equalTo(true))
                     .body("tasks[0].access", equalTo("WRITE"));
 
             owner().post(API + "/" + id + "/confirm").then().statusCode(200)
-                    .body("confirmed", equalTo(true));
+                    .body("confirmed", equalTo(true))
+                    .body("unattended", equalTo(true));
             owner().get(API + "/" + id).then().statusCode(200)
-                    .body("confirmed", equalTo(true));
+                    .body("confirmed", equalTo(true))
+                    .body("unattended", equalTo(true));
 
             owner().delete(API + "/" + id).then().statusCode(204);
             owner().get(API + "/" + id).then().statusCode(404);
