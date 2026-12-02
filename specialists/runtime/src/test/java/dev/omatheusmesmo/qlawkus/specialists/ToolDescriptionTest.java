@@ -22,6 +22,14 @@ class ToolDescriptionTest {
     }
 
     @Test
+    void startCrewSaysAWorkerSeesNoneOfTheOwnersMemoryUnlessShared() throws NoSuchMethodException {
+        String description = description(CrewTools.class.getMethod("startCrew", String.class, List.class));
+
+        assertTrue(description.contains("none of the owner's memory"), description);
+        assertTrue(description.contains("memory"), description);
+    }
+
+    @Test
     void runSpecialistsPointsToStartCrewForLongWork() {
         String description = description(method(SpecialistTools.class, "runSpecialists"));
 

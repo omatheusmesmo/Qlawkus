@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
@@ -27,6 +28,9 @@ public class SoulEngine implements SystemMessageProvider {
 
   @Override
   public Optional<String> getSystemMessage(Object memoryId) {
+    if (memoryId != null && ConversationId.isCrew(memoryId.toString())) {
+      return Optional.of(crewWorkerSystemMessage(memoryId.toString()));
+    }
     Soul soul = Arc.container().instance(SoulStore.class).get().load();
     AgentTurn turn = AgentTurn.current();
     String languagePolicy = turn == null || turn.replyStyle().language() == null ? languagePolicyContext() : "";
@@ -37,6 +41,24 @@ public class SoulEngine implements SystemMessageProvider {
 
     return Optional.of(soul.toSystemMessage() + ownerContext() + skillsContext() + executionBias()
         + workspaceContext() + currentDateTimeContext() + voiceCapabilityContext() + languagePolicy + replyStyle);
+  }
+
+  /**
+   * A crew worker runs material the owner has not seen, so it gets a working prompt and none of the persona,
+   * the current state, the skills or the voice: only what the task needs. The owner block is added only when
+   * the turn that started the crew shared the profile with this worker.
+   */
+  private String crewWorkerSystemMessage(String memoryId) {
+    WorkerMemoryPolicy policy = Arc.container().instance(WorkerMemoryPolicy.class).get();
+    String owner = policy.allows(memoryId, MemorySlice.PROFILE) ? ownerContext() : "";
+    return "# Crew worker\n\n"
+        + "You are a crew worker: you do one task from its brief, in the background, and your final answer is "
+        + "the task's result, which the agent that started the crew reads. Nobody reads your messages while "
+        + "you work and nobody answers questions, so do not ask any: decide, and state what you assumed. "
+        + "The owner's memory reaches you only when it was shared for this task; a memory tool that answers "
+        + "\"Not run\" was not shared, so go on without it. Keep the result short and factual, in the language "
+        + "of the brief, and say plainly what you could not do."
+        + owner + executionBias() + workspaceContext() + currentDateTimeContext();
   }
 
   private String languagePolicyContext() {

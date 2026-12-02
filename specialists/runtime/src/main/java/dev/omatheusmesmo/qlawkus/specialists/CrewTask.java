@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * One task of a crew as the model asks for it. The brief is everything its worker is given. The model is a tier
  * the owner permits, and {@code null} means the default chain. {@code after} names earlier tasks in the same crew
- * that must finish before this task starts.
+ * that must finish before this task starts. {@code memory} names the slices of the owner's memory the worker may
+ * see; without it the worker sees none.
  */
 @RegisterForReflection
 public record CrewTask(
@@ -35,7 +36,17 @@ public record CrewTask(
                 + "succeed. Default false.")
         @JsonProperty(required = false)
         @JsonAlias("requires-success")
-        boolean requiresSuccess) {
+        boolean requiresSuccess,
+        @Description("Optional parts of the owner's memory this worker may see: profile (the owner's profile "
+                + "in its instructions), facts (searchMemories) or transcripts (searchTranscripts). Leave out "
+                + "unless the task cannot be done without them: by default a worker sees none.")
+        @JsonProperty(required = false)
+        List<String> memory) {
+
+    public CrewTask(String name, String brief, String access, List<String> tools, String model, List<String> after,
+            boolean requiresSuccess) {
+        this(name, brief, access, tools, model, after, requiresSuccess, null);
+    }
 
     public CrewTask(String name, String brief) {
         this(name, brief, null, null, null, null, false);

@@ -1,6 +1,11 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -83,6 +88,61 @@ class CrewWorkerCognitionTest {
     assertTrue(tool.createOrUpdateSkill("from-worker", "d", "b").startsWith("Not run"));
     assertTrue(tool.deleteSkill("from-worker").startsWith("Not run"));
     assertTrue(store.get("from-worker").isEmpty());
+  }
+
+  @Test
+  void aWorkerCannotSearchFactsUnlessTheyWereShared() {
+    SearchMemoriesTool tool = new SearchMemoriesTool();
+    tool.factStore = mock(FactStore.class);
+    tool.agentConfig = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
+    tool.delivery = delivery;
+    tool.memoryPolicy = new DefaultWorkerMemoryPolicy();
+
+    List<String> found = tool.searchMemories("where the owner works");
+
+    assertEquals(1, found.size());
+    assertTrue(found.get(0).startsWith("Not run"), found.get(0));
+    verifyNoInteractions(tool.factStore);
+  }
+
+  @Test
+  void aWorkerCannotSearchTranscriptsUnlessTheyWereShared() {
+    SearchTranscriptsTool tool = new SearchTranscriptsTool();
+    tool.factStore = mock(FactStore.class);
+    tool.agentConfig = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
+    tool.delivery = delivery;
+    tool.memoryPolicy = (memoryId, slice) -> slice == MemorySlice.FACTS;
+
+    List<String> found = tool.searchTranscripts("what we said about the release");
+
+    assertEquals(1, found.size());
+    assertTrue(found.get(0).startsWith("Not run"), found.get(0));
+    verifyNoInteractions(tool.factStore);
+  }
+
+  @Test
+  void aWorkerSearchesTheFactsTheOrchestratorShared() {
+    SearchMemoriesTool tool = new SearchMemoriesTool();
+    tool.factStore = mock(FactStore.class);
+    tool.agentConfig = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
+    tool.delivery = delivery;
+    tool.memoryPolicy = (memoryId, slice) -> slice == MemorySlice.FACTS;
+    when(tool.factStore.search(eq("employer"), anyInt(), anyDouble())).thenReturn(List.of("Owner works at Acme"));
+
+    assertEquals(List.of("Owner works at Acme"), tool.searchMemories("employer"));
+  }
+
+  @Test
+  void onlyACrewWorkerIsEverNarrowedWhateverThePolicySays() {
+    delivery.set("telegram:42", "telegram", "42");
+    SearchMemoriesTool tool = new SearchMemoriesTool();
+    tool.factStore = mock(FactStore.class);
+    tool.agentConfig = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
+    tool.delivery = delivery;
+    tool.memoryPolicy = (memoryId, slice) -> false;
+    when(tool.factStore.search(eq("employer"), anyInt(), anyDouble())).thenReturn(List.of("Owner works at Acme"));
+
+    assertEquals(List.of("Owner works at Acme"), tool.searchMemories("employer"));
   }
 
   @Test

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import dev.omatheusmesmo.qlawkus.agent.Principals;
+import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import io.quarkus.logging.Log;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -9,8 +10,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import tools.jackson.databind.JsonNode;
@@ -140,6 +143,8 @@ class CrewStore {
             grant.put("access", worker.grant().access().name());
             var tools = grant.putArray("tools");
             worker.grant().tools().forEach(tools::add);
+            var memory = grant.putArray("memory");
+            worker.grant().memory().stream().sorted().map(MemorySlice::word).forEach(memory::add);
             entry.put("model", worker.model().name());
             var after = entry.putArray("after");
             worker.after().forEach(after::add);
@@ -203,7 +208,9 @@ class CrewStore {
         }
         List<String> tools = new ArrayList<>();
         node.path("tools").forEach(tool -> tools.add(tool.asString()));
-        return new CrewGrant(CrewAccess.parse(text(node, "access")), tools);
+        Set<MemorySlice> memory = new HashSet<>();
+        node.path("memory").forEach(slice -> MemorySlice.parse(slice.asString()).ifPresent(memory::add));
+        return new CrewGrant(CrewAccess.parse(text(node, "access")), tools, memory);
     }
 
     private static List<CrewApproval> approvals(JsonNode node) {
