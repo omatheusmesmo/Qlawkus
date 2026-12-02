@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Delivers approval notices through CDI events. A request waiting for the owner becomes an
@@ -41,7 +43,8 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
         if (request.providerId() == null || request.chatId() == null) {
             return;
         }
-        promptEvent.fireAsync(new ApprovalPromptEvent(request.providerId(), request.chatId(), request.id(), card));
+        promptEvent.fireAsync(new ApprovalPromptEvent(request.providerId(), request.chatId(), request.id(), card,
+                Optional.ofNullable(ConversationId.crewId(request.memoryId()))));
     }
 
     @Override

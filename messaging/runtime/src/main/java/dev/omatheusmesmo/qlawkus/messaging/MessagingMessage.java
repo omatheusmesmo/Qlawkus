@@ -4,16 +4,32 @@ import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * One owner message from a channel. {@code chatId} is the chat the message belongs to: the allowlist, the
+ * owner's last chat and the tool-progress setting key on it. {@code replyChatId} is where the answer goes, which
+ * differs when the message was written in a place inside that chat, such as a Discord thread. {@code context}
+ * is a line the channel adds in front of the owner's text for the model only (say, which crew the thread is
+ * about); commands are read from the owner's text alone.
+ */
 public record MessagingMessage(
         String providerId,
         String chatId,
         String userId,
         String text,
         Optional<byte[]> audio,
-        List<ChatAttachment> attachments
+        List<ChatAttachment> attachments,
+        String replyChatId,
+        String context
 ) {
     public MessagingMessage {
         attachments = List.copyOf(attachments);
+        replyChatId = replyChatId == null ? chatId : replyChatId;
+        context = context == null ? "" : context;
+    }
+
+    public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio,
+            List<ChatAttachment> attachments) {
+        this(providerId, chatId, userId, text, audio, attachments, null, null);
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio) {
@@ -26,5 +42,15 @@ public record MessagingMessage(
 
     public static MessagingMessage audio(String providerId, String chatId, String userId, byte[] audioBytes) {
         return new MessagingMessage(providerId, chatId, userId, "", Optional.of(audioBytes));
+    }
+
+    /** This message as written in {@code threadId}, a place inside its chat, with {@code context} for the model. */
+    public MessagingMessage inThread(String threadId, String context) {
+        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context);
+    }
+
+    /** What the model reads for {@code ownerText}: the channel's context line, then the owner's words. */
+    public String forModel(String ownerText) {
+        return context.isEmpty() ? ownerText : context + "\n\n" + ownerText;
     }
 }

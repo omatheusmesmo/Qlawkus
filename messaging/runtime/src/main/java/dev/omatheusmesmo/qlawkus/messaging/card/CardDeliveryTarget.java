@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.card;
 
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.util.Optional;
 
 /**
  * Chooses which chat id receives a system card. The default sends to the id on the event; platforms may
@@ -9,4 +10,9 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 public interface CardDeliveryTarget {
 
     String targetChatId(String providerId, String chatId, MessageCard card);
+
+    /** The chat a crew has of its own on {@code providerId} (a Discord thread), when it has one. */
+    default Optional<String> crewChatId(String providerId, String crewId) {
+        return Optional.empty();
+    }
 }

@@ -1,12 +1,19 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.util.Optional;
 
 /**
  * The owner prompt for a request that is waiting for a decision, as its approval card. A channel that can show
  * buttons draws the card's actions; one that cannot sends the card as text, which names the commands
  * {@code /approve <id>} and {@code /deny <id>}. Both routes end at the same {@link ApprovalService}, behind the
- * same allowlist.
+ * same allowlist. {@code crewId} names the crew whose worker asked, so a channel that gives a crew a place of its
+ * own (a Discord thread) can show the prompt there.
  */
-public record ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card) {
+public record ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
+        Optional<String> crewId) {
+
+    public ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card) {
+        this(providerId, chatId, requestId, card, Optional.empty());
+    }
 }

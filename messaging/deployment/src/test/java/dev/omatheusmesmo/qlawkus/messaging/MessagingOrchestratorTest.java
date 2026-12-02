@@ -108,6 +108,36 @@ class MessagingOrchestratorTest {
     }
 
     @Test
+    void aMessageInAThreadIsAnsweredInTheThreadWithItsContextWhileTheChatStaysTheParent() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("Worker 2 read the changelog.");
+        MessagingMessage msg = MessagingMessage.text("discord", "42", "user-1", "details of worker 2")
+                .inThread("777", "This message was written in the Discord thread of crew 4f2c9a1e0b7d4c3e.");
+
+        orchestrator.process(msg).await().indefinitely();
+
+        verify(agentService).chatSync(any(),
+                eq("This message was written in the Discord thread of crew 4f2c9a1e0b7d4c3e.\n\ndetails of worker 2"));
+        verify(notificationService).send("discord", "777", "Worker 2 read the changelog.", ConversationId.SHARED);
+        verify(ownerChats).remember("discord", "42");
+    }
+
+    @Test
+    void aCommandWrittenInAThreadIsStillACommandAndIsAnsweredInTheThread() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        PermissionCommands permissionCommands = Mockito.mock(PermissionCommands.class);
+        when(permissionCommands.handle(any(), any())).thenReturn("calendar delete: allow -> ask");
+        orchestrator.permissionCommands = permissionCommands;
+        MessagingMessage msg = MessagingMessage.text("discord", "42", "user-1", "/permissions calendar delete ask")
+                .inThread("777", "This message was written in the Discord thread of crew 4f2c9a1e0b7d4c3e.");
+
+        orchestrator.process(msg).await().indefinitely();
+
+        verifyNoInteractions(agentService);
+        verify(notificationService).send(eq("discord"), eq("777"), eq("calendar delete: allow -> ask"), any());
+    }
+
+    @Test
     void process_permissionsCommand_isAnsweredBeforeTheModelAndNeverReachesIt() {
         when(authService.isAuthorized(any())).thenReturn(true);
         PermissionCommands permissionCommands = Mockito.mock(PermissionCommands.class);

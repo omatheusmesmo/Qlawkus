@@ -31,4 +31,15 @@ class DiscordCrewCardDeliveryTargetTest {
 
         assertEquals("999", target.targetChatId("discord", "100", card));
     }
+
+    @Test
+    void aCrewLivesInItsThreadOnDiscordOnly() {
+        DiscordCrewSessions sessions = new DiscordCrewSessions();
+        sessions.remember("7f3a", new DiscordCrewSessions.Session("100", "200", Optional.of("999")));
+        DiscordCrewCardDeliveryTarget target = new DiscordCrewCardDeliveryTarget(sessions);
+
+        assertEquals(Optional.of("999"), target.crewChatId("discord", "7f3a"));
+        assertEquals(Optional.empty(), target.crewChatId("telegram", "7f3a"));
+        assertEquals(Optional.empty(), target.crewChatId("discord", "other"));
+    }
 }

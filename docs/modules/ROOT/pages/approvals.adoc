@@ -165,7 +165,7 @@ Every applied change is recorded in `permissions/audit.json`: who asked (the adm
 
 === Crew workers
 
-A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) is an unattended conversation, so the matrix is applied with a floor: a tool of access class `delete` or `send` always waits for the owner there, whatever the matrix says. `startCrew` can also narrow each worker with an `access` ceiling and a list of tool names, which hides the tools above them from that worker, the same way a denied tool is hidden. The ceiling and the list only narrow the matrix, they never widen it. When the owner decides a request raised by a worker, the outcome and a short, redacted summary are written on that worker's board entry as well as posted to the chat.
+A crew worker (see xref:architecture.adoc#_background_crews[Background crews]) is an unattended conversation, so the matrix is applied with a floor: a tool of access class `delete` or `send` always waits for the owner there, whatever the matrix says. `startCrew` can also narrow each worker with an `access` ceiling and a list of tool names, which hides the tools above them from that worker, the same way a denied tool is hidden. The ceiling and the list only narrow the matrix, they never widen it. When the owner decides a request raised by a worker, the outcome and a short, redacted summary are written on that worker's board entry as well as posted to the chat. On Discord, a worker's approval card goes in its crew's thread (see xref:messaging.adoc#_discord_identity[Discord identity]) and is edited there once decided; on the other channels it goes to the chat the crew was started from.
 
 === The heartbeat
 

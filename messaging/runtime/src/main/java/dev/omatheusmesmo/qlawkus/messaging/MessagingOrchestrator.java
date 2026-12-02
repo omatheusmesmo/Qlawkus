@@ -134,28 +134,28 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> preModelHandlers.handle(message.text()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.chatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
         }
 
         if (!message.attachments().isEmpty()) {
             return analyzeAttachments(message, conversation);
         }
         if (ToolProgressSettings.isVerboseCommand(message.text())) {
-            return notificationService.send(channel, message.chatId(), cycleAuthorizedToolProgress(message), conversation);
+            return notificationService.send(channel, message.replyChatId(), cycleAuthorizedToolProgress(message), conversation);
         }
 
         if (ApprovalCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> approvalCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.chatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
         }
 
         if (PermissionCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> permissionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.chatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
         }
 
         long startMs = System.currentTimeMillis();
@@ -179,13 +179,13 @@ public class MessagingOrchestrator {
 
     private Uni<Void> analyzeAttachments(MessagingMessage message, String conversation) {
         if (!attachmentChat.isResolvable()) {
-            return notificationService.send(message.providerId(), message.chatId(),
+            return notificationService.send(message.providerId(), message.replyChatId(),
                     "Attachment analysis is unavailable in this distribution.", conversation);
         }
         return Uni.createFrom().item(() -> attachmentChat.get().answer(message.text(), message.attachments()))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onFailure(AttachmentRejected.class).recoverWithItem(Throwable::getMessage)
-                .flatMap(reply -> notificationService.send(message.providerId(), message.chatId(), reply, conversation));
+                .flatMap(reply -> notificationService.send(message.providerId(), message.replyChatId(), reply, conversation));
     }
 
     private static String kindOf(MessagingMessage message) {
@@ -210,13 +210,13 @@ public class MessagingOrchestrator {
                             () -> synthesizeReply(result, conversation)))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(audio -> notificationService.sendVoice(
-                        channel, message.chatId(), audio,
+                        channel, message.replyChatId(), audio,
                         voiceFilename(result.text()), result.text(), conversation))
                     .onFailure().recoverWithUni(() -> notificationService.send(
-                        channel, message.chatId(), result.text(), conversation));
+                        channel, message.replyChatId(), result.text(), conversation));
             }
         }
-        return notificationService.send(channel, message.chatId(), result.text(), conversation);
+        return notificationService.send(channel, message.replyChatId(), result.text(), conversation);
     }
 
     private byte[] synthesizeReply(AgentResult result, String conversation) {
@@ -340,7 +340,7 @@ public class MessagingOrchestrator {
         boolean clearRequested;
         try {
             expireIdleConversation(conversationId);
-            String response = invokeAgent(conversationId, text, message);
+            String response = invokeAgent(conversationId, message.forModel(text), message);
             clearRequested = conversationControl.isClearRequested();
             result = new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
@@ -385,7 +385,7 @@ public class MessagingOrchestrator {
         }
         return providerRegistry.getProvider(message.providerId())
                 .flatMap(MessagingProvider::progressSink)
-                .map(sink -> ToolProgressReporter.forChat(mode, sink, message.chatId(), toolProgress.maxLines()))
+                .map(sink -> ToolProgressReporter.forChat(mode, sink, message.replyChatId(), toolProgress.maxLines()))
                 .orElse(null);
     }
 
