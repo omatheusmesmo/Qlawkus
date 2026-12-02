@@ -2,27 +2,32 @@ package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 import java.util.List;
 import java.util.Optional;
 
+@RegisterForReflection
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record WhatsAppEvent(
         String object,
         List<Entry> entry
 ) {
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Entry(
             String id,
             List<Change> changes
     ) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Change(
             Value value,
             String field
     ) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Value(
             @JsonProperty("messaging_product") String messagingProduct,
@@ -30,15 +35,18 @@ public record WhatsAppEvent(
             List<Message> messages
     ) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Contact(
             @JsonProperty("wa_id") String waId,
             Profile profile
     ) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Profile(String name) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Message(
             String id,
@@ -49,13 +57,16 @@ public record WhatsAppEvent(
             InteractiveReply interactive
     ) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Text(String body) {}
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Audio(@JsonProperty("id") String fileId) {}
 
     /** The reply to a button or a list row of an interactive message the agent sent. */
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record InteractiveReply(
             String type,
@@ -67,6 +78,7 @@ public record WhatsAppEvent(
         }
     }
 
+    @RegisterForReflection
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Reply(String id, String title) {}
 }

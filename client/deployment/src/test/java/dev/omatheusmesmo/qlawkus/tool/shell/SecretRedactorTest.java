@@ -93,6 +93,7 @@ class SecretRedactorTest {
     @Test
     void redact_masksTelegramWebhookCredentials() {
         assertTrue(SecretPropertyCatalog.isSecret("qlawkus.messaging.telegram.webhook-secret-token"));
+        assertTrue(SecretPropertyCatalog.isSecret("qlawkus.messaging.whatsapp.app-secret"));
         String out = SecretRedactor.redact(
                 "X-Telegram-Bot-Api-Secret-Token: test-secret_42 {\"secret_token\":\"test-secret_42\"}", List.of());
 

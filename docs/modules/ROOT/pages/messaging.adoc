@@ -215,7 +215,7 @@ replies with your ID.
 After you change `.env`, recreate the app container: `./run.sh prod restart` recreates the app service.
 A plain `docker compose restart` reuses the existing container and does not re-read the environment.
 
-The webhook path is `/api/webhook/telegram` (the Slack and WhatsApp adapters, when enabled, use `/api/webhook/slack` and `/api/webhook/whatsapp`).
+The webhook path is `/api/webhook/telegram` (the Slack and WhatsApp adapters, when enabled, use `/api/webhook/slack` and `/api/webhook/whatsapp`). For WhatsApp, `POST /api/webhook/whatsapp` verifies the `X-Hub-Signature-256` HMAC-SHA256 signature over the raw request body using `qlawkus.messaging.whatsapp.app-secret` from the encrypted keystore (see xref:secrets.adoc[Secrets]) and fails closed with HTTP `401` when the secret is unset or blank.
 
 === Profile and command menu
 

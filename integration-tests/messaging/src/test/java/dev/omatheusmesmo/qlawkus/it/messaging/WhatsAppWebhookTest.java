@@ -6,9 +6,16 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.smallrye.mutiny.Uni;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.HexFormat;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,6 +27,8 @@ import static org.mockito.Mockito.when;
 
 @QuarkusTest
 class WhatsAppWebhookTest {
+
+    private static final String APP_SECRET = "test-whatsapp-app-secret";
 
     @InjectMock
     MessagingOrchestrator orchestrator;
@@ -39,7 +48,7 @@ class WhatsAppWebhookTest {
                 .get("/api/webhook/whatsapp")
                 .then()
                 .statusCode(200)
-                .body(org.hamcrest.Matchers.equalTo("challenge-value"));
+                .body(Matchers.equalTo("challenge-value"));
     }
 
     @Test
@@ -79,6 +88,7 @@ class WhatsAppWebhookTest {
 
         given()
                 .contentType(ContentType.JSON)
+                .header("X-Hub-Signature-256", sign(payload))
                 .body(payload)
                 .when()
                 .post("/api/webhook/whatsapp")
@@ -96,14 +106,39 @@ class WhatsAppWebhookTest {
 
     @Test
     void webhook_emptyBodyReturns200WithoutCallingOrchestrator() {
+        String payload = "{}";
         given()
                 .contentType(ContentType.JSON)
-                .body("{}")
+                .header("X-Hub-Signature-256", sign(payload))
+                .body(payload)
                 .when()
                 .post("/api/webhook/whatsapp")
                 .then()
                 .statusCode(200);
 
         verify(orchestrator, never()).process(any());
+    }
+
+    @Test
+    void webhook_unsignedRequestReturns401WithoutCallingOrchestrator() {
+        given()
+                .contentType(ContentType.JSON)
+                .body("{}")
+                .when()
+                .post("/api/webhook/whatsapp")
+                .then()
+                .statusCode(401);
+
+        verify(orchestrator, never()).process(any());
+    }
+
+    private static String sign(String payload) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(APP_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return "sha256=" + HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }
