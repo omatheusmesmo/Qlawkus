@@ -14,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  *   PLAYWRIGHT_INDEX    path to playwright's index.mjs when it is not importable as "playwright"
  *   CHROMIUM_PATH       chromium or chrome executable when the bundled browser is missing
  *   OUT_DIR             default site/public/images/console
+ *   ONLY                comma-separated page slugs to capture (default: all)
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const base = (process.env.BASE_URL ?? "http://localhost:8080").replace(/\/$/, "");
@@ -22,6 +23,9 @@ const password = process.env.QLAWKUS_PASSWORD;
 const outDir = resolve(process.env.OUT_DIR ?? join(here, "..", "site", "public", "images", "console"));
 const executablePath = process.env.CHROMIUM_PATH || undefined;
 const playwrightEntry = process.env.PLAYWRIGHT_INDEX;
+const only = process.env.ONLY
+    ? new Set(process.env.ONLY.split(",").map((s) => s.trim()).filter(Boolean))
+    : null;
 
 if (!password) {
     console.error("QLAWKUS_PASSWORD is required");
@@ -41,6 +45,7 @@ const PAGES = [
     ["chat", "/console/chat"],
     ["approvals", "/console/approvals"],
     ["crews", "/console/crews"],
+    ["activity", "/console/activity"],
     ["voice", "/console/voice"],
     ["specialists", "/console/specialists"],
     ["artifacts", "/console/artifacts"],
@@ -50,7 +55,7 @@ const PAGES = [
     ["config", "/console/config"],
     ["mcp", "/console/mcp"],
     ["schedule", "/console/schedule"],
-];
+].filter(([slug]) => !only || only.has(slug));
 const THEMES = ["light", "dark"];
 const VIEWPORT = { width: 1280, height: 800 };
 
@@ -106,6 +111,8 @@ async function seed() {
         ],
     });
     console.log(`seed draft crew template: ${draftTemplate.status}`);
+    const lifecycle = await put("/api/admin/skills/lifecycle", {});
+    console.log(`seed activity: ${lifecycle.status}`);
 }
 
 await mkdir(outDir, { recursive: true });

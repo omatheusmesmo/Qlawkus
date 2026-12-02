@@ -41,7 +41,8 @@ public class PgWriteProbe {
     SKILL("skill", "INSERT", "UPDATE", "DELETE"),
     SCHEDULED_TASK("scheduled_task", "INSERT", "UPDATE", "DELETE"),
     OWNER_CHAT("owner_chat", "INSERT", "UPDATE"),
-    APPROVAL_REQUEST("approval_request", "INSERT", "UPDATE", "DELETE");
+    APPROVAL_REQUEST("approval_request", "INSERT", "UPDATE", "DELETE"),
+    ACTIVITY_LOG("activity_log", "INSERT", "DELETE");
 
     final String name;
     final List<String> privileges;

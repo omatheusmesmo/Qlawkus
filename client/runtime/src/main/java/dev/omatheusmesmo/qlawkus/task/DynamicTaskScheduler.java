@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.task;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
@@ -30,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -70,13 +75,20 @@ public class DynamicTaskScheduler {
     private final Event<ScheduledTaskFailedEvent> failedEvent;
     private final ScheduledTaskStore store;
     private final TaskAudit audit;
+    private final ActivityLog activityLog;
     private final ZoneId zone;
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
+
+    DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+            Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
+            AgentConfig config, ScheduledTaskStore store, TaskAudit audit) {
+        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, ActivityLog.NOOP);
+    }
 
     @Inject
     public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
-            AgentConfig config, ScheduledTaskStore store, TaskAudit audit) {
+            AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog) {
         this.scheduler = scheduler;
         this.agentRunner = agentRunner;
         this.delivery = delivery;
@@ -84,6 +96,7 @@ public class DynamicTaskScheduler {
         this.failedEvent = failedEvent;
         this.store = store;
         this.audit = audit;
+        this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         this.zone = ZoneId.of(config.timezone());
     }
 
@@ -359,23 +372,31 @@ public class DynamicTaskScheduler {
         delivery.set(task.memoryId(), destination.providerId(), destination.chatId());
         JobLog.Run run = JobLog.start(task.id()).count("destination", destination.providerId());
         record(task, runId, Stage.STARTED, null, null);
+        long startedNanos = System.nanoTime();
+        String activityOutcome = "failed";
         try {
             String response = TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
                     () -> agentRunner.chat(task.memoryId(), prompt(task))));
             if (response == null || response.isBlank()) {
                 record(task, runId, Stage.NO_REPLY, null, null);
                 run.count("outcome", "no-reply").finish();
+                activityOutcome = "no-reply";
                 return;
             }
             record(task, runId, Stage.QUEUED, null, null);
             resultEvent.fireAsync(new WorkflowResultReadyEvent(destination.providerId(), destination.chatId(),
                     response, task.id(), runId));
             run.count("outcome", "queued").finish();
+            activityOutcome = "queued";
         } catch (RuntimeException e) {
             record(task, runId, Stage.EXECUTION_FAILED, null, e.getClass().getSimpleName());
             run.fail(e);
             failedEvent.fireAsync(new ScheduledTaskFailedEvent(task.id(), runId, destination));
         } finally {
+            long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            ActivityRecorder.recordSafely(activityLog, new ActivityEntry(Instant.now(),
+                    ActivityKind.SCHEDULED_TASK, task.id(), activityOutcome, durationMs,
+                    destination.providerId(), task.memoryId()));
             delivery.clear();
             if (activated) {
                 requests.terminate();

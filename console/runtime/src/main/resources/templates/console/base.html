@@ -44,6 +44,7 @@
             {#if inject:consoleNavigation.hasFeature('crews')}
             <a class="nav-item{#if active == 'crews'} is-active{/if}" href="/console/crews"{#if active == 'crews'} aria-current="page"{/if}>Crews</a>
             {/if}
+            <a class="nav-item{#if active == 'activity'} is-active{/if}" href="/console/activity"{#if active == 'activity'} aria-current="page"{/if}>Activity</a>
             {#if inject:consoleNavigation.voiceEnabled}
             <a class="nav-item{#if active == 'voice'} is-active{/if}" href="/console/voice"{#if active == 'voice'} aria-current="page"{/if}>Voice</a>
             {/if}

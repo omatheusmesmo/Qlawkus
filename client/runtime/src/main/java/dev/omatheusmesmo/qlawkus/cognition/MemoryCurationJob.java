@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.MemoryCurationConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -37,6 +39,9 @@ public class MemoryCurationJob {
   @Inject
   UserProfileStore userProfileStore;
 
+  @Inject
+  ActivityLog activityLog;
+
   @Scheduled(identity = "memory-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-curation.cron:0 45 3 * * ?}")
   void curate() {
     if (config.enabled()) {
@@ -46,15 +51,20 @@ public class MemoryCurationJob {
   }
 
   public boolean curateProfile() {
+    long startedNanos = System.nanoTime();
     JobLog.Run run = JobLog.start("memory-curation");
+    String outcome = "failed";
     try {
       boolean refreshed = refreshProfile(run);
       run.count("refreshed", refreshed ? 1 : 0);
       run.finish();
+      outcome = "ok";
       return refreshed;
     } catch (RuntimeException e) {
       run.fail(e);
       throw e;
+    } finally {
+      ActivityRecorder.recordJob(activityLog, "memory-curation", outcome, startedNanos);
     }
   }
 

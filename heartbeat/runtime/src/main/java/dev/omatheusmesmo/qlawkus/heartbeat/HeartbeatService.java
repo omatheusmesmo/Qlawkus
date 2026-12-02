@@ -1,5 +1,10 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -27,6 +32,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -56,6 +62,7 @@ public class HeartbeatService {
     private final Executor executor;
     private final AgentMeters meters;
     private final Consumer<HeartbeatSettings> settingsValidator;
+    private final ActivityLog activityLog;
     private final AtomicBoolean running = new AtomicBoolean();
 
     private volatile HeartbeatState state;
@@ -65,15 +72,24 @@ public class HeartbeatService {
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Instance<OwnerNoticeDelivery> noticeDelivery, HeartbeatObservationSource observations,
             AgentHeartbeatTurn turn, @VirtualThreads ExecutorService executor, AgentMeters meters,
-            HeartbeatSettingsValidator settingsValidator) {
+            HeartbeatSettingsValidator settingsValidator, ActivityLog activityLog) {
         this(config, store, chats, () -> noticeDelivery.isResolvable() ? noticeDelivery.get() : null,
-                observations::read, turn, Clock.systemUTC(), executor, meters, settingsValidator::validate);
+                observations::read, turn, Clock.systemUTC(), executor, meters, settingsValidator::validate,
+                activityLog);
     }
 
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Supplier<OwnerNoticeDelivery> noticeDelivery, Supplier<HeartbeatObservations> observations,
             HeartbeatTurn turn, Clock clock, Executor executor, AgentMeters meters,
             Consumer<HeartbeatSettings> settingsValidator) {
+        this(config, store, chats, noticeDelivery, observations, turn, clock, executor, meters, settingsValidator,
+                ActivityLog.NOOP);
+    }
+
+    HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
+            Supplier<OwnerNoticeDelivery> noticeDelivery, Supplier<HeartbeatObservations> observations,
+            HeartbeatTurn turn, Clock clock, Executor executor, AgentMeters meters,
+            Consumer<HeartbeatSettings> settingsValidator, ActivityLog activityLog) {
         this.config = config;
         this.store = store;
         this.chats = chats;
@@ -84,6 +100,7 @@ public class HeartbeatService {
         this.executor = executor;
         this.meters = meters;
         this.settingsValidator = settingsValidator;
+        this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         state = initialState();
     }
 
@@ -338,8 +355,12 @@ public class HeartbeatService {
         }
         save(new HeartbeatState(current.settings(), current.boundChat(), current.revision(), next,
                 current.day(), current.usedRuns(), failures, finished, notices));
-        observe(result.outcome(), Duration.between(finished.startedAt(), now).abs());
+        Duration duration = Duration.between(finished.startedAt(), now).abs();
+        observe(result.outcome(), duration);
         Log.infof("Heartbeat run finished outcome=%s tokens=%d", result.outcome(), result.tokens());
+        ActivityRecorder.recordSafely(activityLog, new ActivityEntry(now, ActivityKind.HEARTBEAT, "heartbeat",
+                result.outcome().name().toLowerCase(Locale.ROOT), duration.toMillis(),
+                claim.settings().provider(), ConversationId.HEARTBEAT));
     }
 
     private HeartbeatState initialState() {

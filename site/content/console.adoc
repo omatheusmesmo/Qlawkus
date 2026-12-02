@@ -2,9 +2,9 @@
 :page-nav-group: Platform
 :page-nav-order: 210
 :page-title: Console
-:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, crews, specialists, artifacts, memory, skills, cognition, config, MCP connections and schedule, each with a screenshot.
+:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, crews, activity, specialists, artifacts, memory, skills, cognition, config, MCP connections and schedule, each with a screenshot.
 
-The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, crews, specialists, artifacts, memory, skills, cognition, configuration, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
+The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
 
 The console never re-implements admin logic. Its read views inject the same SPIs the agent uses (`FactStore`, `SkillStore`, the live Quarkus `Scheduler`, the config-metadata index); every mutating action is driven from the page by HTMX against the existing `/api/admin/*` endpoints. So the UI and the API can never drift, and anything the console does is equally scriptable with `curl`.
 
@@ -45,7 +45,7 @@ Behind a reverse proxy that rewrites the host, enable `quarkus.http.proxy.proxy-
 
 == Navigation
 
-The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Voice), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
+The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Activity, Voice), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
 
 On a narrow screen (900 px or less) the sidebar becomes a slim top bar with a menu button. The menu opens as a drawer: focus moves into it, Tab stays inside it, and Escape or a tap outside closes it and returns focus to the button. The first Tab stop on every page is a link that skips straight to the content.
 
@@ -150,6 +150,20 @@ The page sends the mode with each message, so the endpoint itself leaves out wha
 Open a crew to see each worker: its brief, the access it was granted and any tools it was limited to, its state, how long it ran, its result and the approvals it asked for. A worker that a restart found running shows as Interrupted, since it may have partly run and is not run again. Each approval links to its row on the xref:approvals.adoc[Approvals] page. While a crew is running the page refreshes every three seconds and stops once every worker has settled. *Cancel crew* stops the queued and running workers, as `POST /api/admin/crews/{id}/cancel` does; it deletes nothing, and the finished results stay on the board. See xref:architecture.adoc#_background_crews[Background crews] for what a worker may do.
 
 Results and briefs are shown as plain text: a result that contains HTML or a Markdown image is shown as written, and no remote image is loaded. The page needs the optional `console.crews` capability, which in turn needs `specialists`; without it the sidebar has no Crews entry and `/console/crews` is not served.
+
+=== Activity
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/activity-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/activity-light.png" alt="The Activity page listing background runs with filters and approval links" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/activity` is a single read-only timeline of everything the agent ran in the background: agent-scheduled tasks, heartbeat beats, weekly and morning routines, background crews, and the five nightly jobs. Each row shows when the run finished (in `qlawkus.agent.timezone`), its kind, its identifier (task id, crew id, routine, `heartbeat`, or job identity), its outcome, how long it took, its destination provider when one applied, and a *Waiting on you* link to xref:approvals.adoc[Approvals] when a matching gated tool call is still pending.
+
+Filter the timeline by kind, outcome, or *Only waiting on me* without leaving the page. The timeline records identifiers, outcomes, destinations, and durations only: task instructions, prompts, tool arguments, and replies never appear in the log or on the page. Entries are kept for `qlawkus.activity.retention-days` days (default `14`) and pruned automatically.
 
 === Voice
 

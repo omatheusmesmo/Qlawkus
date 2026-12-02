@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
@@ -117,6 +121,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final List<SpecialistsConfig.Tier> permitted;
     private final CrewTracing tracing;
     private final CrewOriginDelivery originDelivery;
+    private final ActivityLog activityLog;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -129,13 +134,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, SecretRedactor redactor, Event<MessageCardReadyEvent> cards,
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads,
-            AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery) {
+            AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery, ActivityLog activityLog) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer), originDelivery);
+                CrewTracing.of(tracer), originDelivery, activityLog);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -247,7 +252,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing) {
         this(settings, store, null, turn, synthesis, executor, notices, liveCards, replies, redactor, clock, bulkhead,
-                timers, meters, permitted, tracing, null);
+                timers, meters, permitted, tracing, null, ActivityLog.NOOP);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<WorkflowResultReadyEvent> replies, UnaryOperator<String> redactor, Clock clock, int bulkhead,
+            ScheduledExecutorService timers, AgentMeters meters, List<SpecialistsConfig.Tier> permitted,
+            CrewTracing tracing, ActivityLog activityLog) {
+        this(settings, store, null, turn, synthesis, executor, notices, NO_LIVE, replies, redactor, clock, bulkhead,
+                timers, meters, permitted, tracing, null, activityLog);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
@@ -256,12 +270,23 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
             CrewOriginDelivery originDelivery) {
+        this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, redactor, clock,
+                bulkhead, timers, meters, permitted, tracing, originDelivery, ActivityLog.NOOP);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
+            CrewOriginDelivery originDelivery, ActivityLog activityLog) {
         this.workspace = workspace;
         this.synthesis = synthesis;
         this.timers = timers;
         this.meters = meters;
         this.permitted = List.copyOf(permitted);
         this.tracing = tracing;
+        this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         this.settings = settings;
         this.store = store;
         this.turn = turn;
@@ -966,6 +991,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 crew.stopReason() == null ? "none" : crew.stopReason(), took.toMillis(),
                 count(crew, WorkerState.DONE), count(crew, WorkerState.FAILED), count(crew, WorkerState.TIMEOUT),
                 count(crew, WorkerState.CANCELLED), count(crew, WorkerState.INTERRUPTED));
+        ActivityRecorder.recordSafely(activityLog, new ActivityEntry(at, ActivityKind.CREW, crew.id(), outcome,
+                took.toMillis(), crew.origin() == null ? null : crew.origin().providerId(),
+                ConversationId.CREW_PREFIX + crew.id()));
     }
 
     private void meterWorker(Instant startedAt, WorkerState outcome, Instant at) {
