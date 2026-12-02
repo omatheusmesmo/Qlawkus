@@ -626,6 +626,7 @@ class CrewServiceTest {
         withCrewLogs(lines, () -> {
             started[0] = service.start("research", tasks("a"), ORIGIN);
             await(() -> service.status(started[0].id()).settled());
+            await(() -> lines.stream().anyMatch(line -> line.contains(" worker a ")));
         });
 
         CrewWorker worker = store().find(started[0].id()).orElseThrow().workers().get(0);
@@ -649,6 +650,7 @@ class CrewServiceTest {
         withCrewLogs(lines, () -> {
             started[0] = service.start("research", tasks("a"), ORIGIN);
             await(() -> service.status(started[0].id()).settled());
+            await(() -> lines.stream().anyMatch(line -> line.contains(" worker a ")));
         });
 
         CrewWorker worker = store().find(started[0].id()).orElseThrow().workers().get(0);
@@ -1395,12 +1397,12 @@ class CrewServiceTest {
     @Test
     void overallTimeoutAllowsLongestChainSumAndRespectsMaxDurationCap() {
         CrewService chainAllowed = new CrewService(
-                settings(true, 4, 2, Duration.ofMillis(120), 4000, 20, 0, 30,
+                settings(true, 4, 2, Duration.ofMillis(500), 4000, 20, 0, 30,
                         SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 1, 0, false, 3,
                         Duration.ofSeconds(10)),
                 store(), (conversation, prompt, origin) -> {
                     try {
-                        Thread.sleep(80);
+                        Thread.sleep(300);
                     } catch (InterruptedException stop) {
                         throw new IllegalStateException(stop);
                     }
@@ -1416,7 +1418,7 @@ class CrewServiceTest {
         CrewService capped = new CrewService(
                 settings(true, 4, 2, Duration.ofMillis(500), 4000, 20, 0, 30,
                         SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 1, 0, false, 3,
-                        Duration.ofMillis(160)),
+                        Duration.ofMillis(400)),
                 store(), (conversation, prompt, origin) -> {
                     String worker = conversation.substring("qlawkus-crew-".length() + 17);
                     if ("a".equals(worker)) {
