@@ -118,6 +118,25 @@ class DiscordSlashCommandsTest {
     }
 
     @Test
+    void resetIsThePlainResetCommandFromTheUserWhoTypedIt() {
+        when(auth.isAuthorized(any())).thenReturn(true);
+
+        DiscordApprovalButtons.Press press = commands.reset("9", "7");
+
+        assertEquals(DiscordApprovalButtons.Outcome.DECIDE, press.outcome());
+        assertEquals("/reset", press.command().text());
+        assertEquals("9", press.command().chatId());
+        assertEquals("7", press.command().userId());
+    }
+
+    @Test
+    void resetFromAUserOutsideTheAllowlistIsRejected() {
+        when(auth.isAuthorized(any())).thenReturn(false);
+
+        assertEquals(DiscordApprovalButtons.Outcome.REJECT, commands.reset("9", "666").outcome());
+    }
+
+    @Test
     void noteBecomesAPlainNoteCommandWithOrWithoutAWorker() {
         when(auth.isAuthorized(any())).thenReturn(true);
 

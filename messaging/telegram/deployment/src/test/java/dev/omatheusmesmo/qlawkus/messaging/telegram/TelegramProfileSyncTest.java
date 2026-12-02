@@ -103,7 +103,8 @@ class TelegramProfileSyncTest {
 
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo(BOT + "/setMyCommands"))
                 .withRequestBody(WireMock.matchingJsonPath("$.commands[1].command", WireMock.equalTo("deny")))
-                .withRequestBody(WireMock.matchingJsonPath("$.commands[2].command", WireMock.equalTo("verbose"))));
+                .withRequestBody(WireMock.matchingJsonPath("$.commands[2].command", WireMock.equalTo("verbose")))
+                .withRequestBody(WireMock.matchingJsonPath("$.commands[3].command", WireMock.equalTo("reset"))));
     }
 
     @Test

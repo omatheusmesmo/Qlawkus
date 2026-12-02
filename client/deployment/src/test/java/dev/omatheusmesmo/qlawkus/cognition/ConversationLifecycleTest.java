@@ -1,12 +1,17 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import java.time.Duration;
@@ -94,5 +99,49 @@ class ConversationLifecycleTest {
         lifecycle.afterTurn(ConversationId.SHARED);
 
         verify(store, never()).archiveMessages(anyString());
+    }
+
+    @Test
+    void aResetWithNoTurnRunningArchivesAtOnce() {
+        assertEquals(ClearOutcome.CLEARED, lifecycle.clear(ConversationId.SHARED));
+
+        verify(store).archiveMessages(ConversationId.SHARED);
+    }
+
+    @Test
+    void aResetDuringATurnWaitsForThatTurnToEnd() {
+        AgentTurn turn = AgentTurn.open(ConversationId.SHARED, "discord", false);
+        try {
+            assertEquals(ClearOutcome.AFTER_TURN, lifecycle.clear(ConversationId.SHARED));
+            verify(store, never()).archiveMessages(anyString());
+        } finally {
+            turn.close("ok");
+        }
+
+        lifecycle.afterTurn(ConversationId.SHARED);
+        lifecycle.afterTurn(ConversationId.SHARED);
+        verify(store).archiveMessages(ConversationId.SHARED);
+    }
+
+    @Test
+    void aResetLeavesUnattendedConversationsAlone() {
+        String crew = ConversationId.crew("0123456789abcdef", "researcher");
+
+        assertEquals(ClearOutcome.UNATTENDED, lifecycle.clear(crew));
+        assertEquals(ClearOutcome.UNATTENDED, lifecycle.clear(ConversationId.HEARTBEAT));
+
+        verify(store, never()).archiveMessages(anyString());
+    }
+
+    @Test
+    void theResetCommandIsRecognisedWithABotSuffixAndInAnyCase() {
+        assertTrue(ConversationLifecycle.isResetCommand("/reset"));
+        assertTrue(ConversationLifecycle.isResetCommand("  /RESET "));
+        assertTrue(ConversationLifecycle.isResetCommand("/reset@qlawkus_bot"));
+
+        assertFalse(ConversationLifecycle.isResetCommand("/resets"));
+        assertFalse(ConversationLifecycle.isResetCommand("/reset everything"));
+        assertFalse(ConversationLifecycle.isResetCommand("reset"));
+        assertFalse(ConversationLifecycle.isResetCommand(null));
     }
 }

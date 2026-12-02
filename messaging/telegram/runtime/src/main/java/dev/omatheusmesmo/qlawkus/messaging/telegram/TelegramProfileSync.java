@@ -28,7 +28,8 @@ public class TelegramProfileSync {
     public static final List<TelegramBotClient.BotCommand> COMMANDS = List.of(
             new TelegramBotClient.BotCommand("approve", "Approve a pending request, using the id from its notice"),
             new TelegramBotClient.BotCommand("deny", "Deny a pending request, using the id from its notice"),
-            new TelegramBotClient.BotCommand("verbose", "Cycle how much tool activity this chat shows"));
+            new TelegramBotClient.BotCommand("verbose", "Cycle how much tool activity this chat shows"),
+            new TelegramBotClient.BotCommand("reset", "Clear this chat's context and start fresh"));
 
     @Inject
     TelegramConfig config;

@@ -95,6 +95,9 @@ public class ApiResource {
             return preModelHandlers.handle(request.message());
         }
         String conversation = conversationId();
+        if (ConversationLifecycle.isResetCommand(request.message())) {
+            return lifecycle.clear(conversation).reply();
+        }
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
         lifecycle.beforeTurn(conversation);
@@ -118,6 +121,11 @@ public class ApiResource {
         }
         ToolProgress mode = request.effectiveToolProgress();
         String conversation = conversationId();
+        if (ConversationLifecycle.isResetCommand(request.message())) {
+            return Uni.createFrom().item(() -> lifecycle.clear(conversation).reply())
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply));
+        }
         return agentStream.stream(conversation, request.message(), restOrigin(conversation))
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
     }
