@@ -299,7 +299,7 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void mapMessageUsesTheParentChannelWhenTheMessageIsInACrewThread() {
+    void aMessageInACrewThreadKeepsTheParentAsItsChatButIsAnsweredInTheThreadAboutThatCrew() {
         DiscordCrewSessions sessions = new DiscordCrewSessions();
         sessions.remember("7f3a", new DiscordCrewSessions.Session("42", "99", Optional.of("777")));
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
@@ -310,7 +310,25 @@ class DiscordProviderAdapterTest {
         when(message.getChannelId()).thenReturn(Snowflake.of(777L));
         when(message.getAttachments()).thenReturn(List.of());
 
-        assertEquals("42", adapter.mapMessage(message).chatId());
+        MessagingMessage mapped = adapter.mapMessage(message);
+
+        assertEquals("42", mapped.chatId());
+        assertEquals("777", mapped.replyChatId());
+        assertTrue(mapped.context().contains("crew 7f3a"), mapped.context());
+        assertEquals("skip archived repos", mapped.text());
+    }
+
+    @Test
+    void aMessageOutsideAnyCrewThreadIsAnsweredWhereItWasWrittenWithNoContext() {
+        var message = Mockito.mock(Message.class);
+        when(message.getContent()).thenReturn("hello");
+        when(message.getChannelId()).thenReturn(Snowflake.of(42L));
+        when(message.getAttachments()).thenReturn(List.of());
+
+        MessagingMessage mapped = adapter.mapMessage(message);
+
+        assertEquals("42", mapped.replyChatId());
+        assertEquals("", mapped.context());
     }
 
     @Test

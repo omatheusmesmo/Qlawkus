@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import java.util.Optional;
 
 /**
  * Asks every {@link CardDeliveryTarget} bean on the classpath and returns the first id that differs from the
@@ -32,5 +33,19 @@ public class CompositeCardDeliveryTarget implements CardDeliveryTarget {
             }
         }
         return chatId;
+    }
+
+    @Override
+    public Optional<String> crewChatId(String providerId, String crewId) {
+        for (CardDeliveryTarget delegate : delegates) {
+            if (delegate instanceof CompositeCardDeliveryTarget) {
+                continue;
+            }
+            Optional<String> resolved = delegate.crewChatId(providerId, crewId);
+            if (resolved.isPresent()) {
+                return resolved;
+            }
+        }
+        return Optional.empty();
     }
 }

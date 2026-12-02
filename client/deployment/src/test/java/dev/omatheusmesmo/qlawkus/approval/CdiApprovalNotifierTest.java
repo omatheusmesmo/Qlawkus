@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import jakarta.enterprise.event.Event;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -48,6 +49,31 @@ class CdiApprovalNotifierTest {
         verify(prompts).fireAsync(prompt.capture());
         assertEquals(new ApprovalPromptEvent("telegram", "42", ID, card), prompt.getValue());
         verify(results, never()).fireAsync(any());
+    }
+
+    @Test
+    void aCrewWorkersPromptNamesItsCrewSoTheChannelCanShowItWhereThatCrewLives() {
+        ApprovalRequest pending = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "sendEmail {}",
+                "qlawkus-crew-4f2c9a1e0b7d4c3e-changelog", "discord", "42", ApprovalStatus.PENDING, NOW,
+                NOW.plusSeconds(60), NOW, null, null);
+        MessageCard card = ApprovalCards.prompt(pending);
+
+        notifier.prompt(pending, card);
+
+        ArgumentCaptor<ApprovalPromptEvent> prompt = ArgumentCaptor.forClass(ApprovalPromptEvent.class);
+        verify(prompts).fireAsync(prompt.capture());
+        assertEquals(Optional.of("4f2c9a1e0b7d4c3e"), prompt.getValue().crewId());
+    }
+
+    @Test
+    void anOwnerTurnsPromptNamesNoCrew() {
+        ApprovalRequest pending = request(ApprovalStatus.PENDING, "telegram", "42");
+
+        notifier.prompt(pending, ApprovalCards.prompt(pending));
+
+        ArgumentCaptor<ApprovalPromptEvent> prompt = ArgumentCaptor.forClass(ApprovalPromptEvent.class);
+        verify(prompts).fireAsync(prompt.capture());
+        assertEquals(Optional.empty(), prompt.getValue().crewId());
     }
 
     @Test

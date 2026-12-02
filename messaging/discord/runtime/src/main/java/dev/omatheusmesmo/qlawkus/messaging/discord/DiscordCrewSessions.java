@@ -9,14 +9,16 @@ import discord4j.discordjson.json.MessageCreateRequest;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
 
 /**
  * Guild crews: the channel holds an accented progress card, and a thread started from that message carries
- * worker updates. Direct messages keep a single card that is edited in place.
+ * worker updates. Direct messages keep a single card that is edited in place. A session outlives its crew, so a
+ * question asked later in an archived thread is still answered there about that crew; only the newest
+ * {@value #MAX_SESSIONS} are kept, in memory, so after a restart a thread is answered as a chat of its own.
  */
 @ApplicationScoped
 public class DiscordCrewSessions {
@@ -24,32 +26,40 @@ public class DiscordCrewSessions {
     record Session(String parentChannelId, String cardMessageId, Optional<String> threadId) {
     }
 
-    private final Map<String, Session> byCrew = new ConcurrentHashMap<>();
+    static final int MAX_SESSIONS = 64;
 
-    Optional<String> threadId(String crewId) {
+    private final Map<String, Session> byCrew = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Session> eldest) {
+            return size() > MAX_SESSIONS;
+        }
+    };
+
+    synchronized Optional<String> threadId(String crewId) {
         return Optional.ofNullable(byCrew.get(crewId)).flatMap(Session::threadId);
     }
 
-    Optional<String> cardMessageId(String crewId) {
+    synchronized Optional<String> cardMessageId(String crewId) {
         return Optional.ofNullable(byCrew.get(crewId)).map(Session::cardMessageId);
     }
 
-    void remember(String crewId, Session session) {
+    synchronized void remember(String crewId, Session session) {
         byCrew.put(crewId, session);
     }
 
-    void forget(String crewId) {
-        byCrew.remove(crewId);
+    synchronized Optional<String> parentChannelForThread(String threadChannelId) {
+        return crewForThread(threadChannelId).map(byCrew::get).map(Session::parentChannelId);
     }
 
-    Optional<String> parentChannelForThread(String threadChannelId) {
-        return byCrew.values().stream()
-                .filter(session -> session.threadId().filter(threadChannelId::equals).isPresent())
-                .map(Session::parentChannelId)
+    /** The crew whose thread is {@code threadChannelId}. */
+    synchronized Optional<String> crewForThread(String threadChannelId) {
+        return byCrew.entrySet().stream()
+                .filter(entry -> entry.getValue().threadId().filter(threadChannelId::equals).isPresent())
+                .map(Map.Entry::getKey)
                 .findFirst();
     }
 
-    Optional<Session> session(String crewId) {
+    synchronized Optional<Session> session(String crewId) {
         return Optional.ofNullable(byCrew.get(crewId));
     }
 
@@ -85,7 +95,7 @@ public class DiscordCrewSessions {
                         .ofType(ThreadChannel.class)
                         .flatMap(thread -> thread.edit(ThreadChannelEditSpec.builder().archived(true).build()))
                         .subscribe(
-                                ignored -> forget(crewId),
+                                ignored -> Log.debugf("Discord: crew thread archived crew=%s", crewId),
                                 error -> Log.warnf("Discord: crew thread archive failed crew=%s error=%s", crewId,
                                         error.getClass().getSimpleName())));
     }

@@ -9,7 +9,8 @@ import jakarta.inject.Inject;
 import java.util.Optional;
 
 /**
- * Sends the detailed crew finish card into the crew thread when one exists, instead of the parent channel.
+ * Gives a crew its thread as its place: the detailed finish card and its workers' approval prompts go there when
+ * the thread exists, instead of the parent channel.
  */
 @ApplicationScoped
 public class DiscordCrewCardDeliveryTarget implements CardDeliveryTarget {
@@ -29,8 +30,13 @@ public class DiscordCrewCardDeliveryTarget implements CardDeliveryTarget {
             return chatId;
         }
         return crewIdFromFooter(card.footer().orElse(""))
-                .flatMap(sessions::threadId)
+                .flatMap(crewId -> crewChatId(providerId, crewId))
                 .orElse(chatId);
+    }
+
+    @Override
+    public Optional<String> crewChatId(String providerId, String crewId) {
+        return "discord".equals(providerId) ? sessions.threadId(crewId) : Optional.empty();
     }
 
     static Optional<String> crewIdFromFooter(String footer) {

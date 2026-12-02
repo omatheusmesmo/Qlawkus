@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
+import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.smallrye.mutiny.Uni;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +30,7 @@ class ApprovalPromptDeliveryListenerTest {
     private NotificationService notifications;
     private ApprovalCardUpdater updater;
     private ApprovalPromptDeliveryListener listener;
+    private CompositeCardDeliveryTarget targets;
 
     @BeforeEach
     void setUp() {
@@ -37,7 +39,9 @@ class ApprovalPromptDeliveryListenerTest {
                 .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
                         NotificationService.DeliveryStatus.SENT, 1, 1, null, null, Optional.of("m1"))));
         updater = mock(ApprovalCardUpdater.class);
-        listener = new ApprovalPromptDeliveryListener(notifications, updater);
+        targets = mock(CompositeCardDeliveryTarget.class);
+        when(targets.crewChatId(anyString(), anyString())).thenReturn(Optional.empty());
+        listener = new ApprovalPromptDeliveryListener(notifications, updater, targets);
     }
 
     @Test
@@ -52,5 +56,28 @@ class ApprovalPromptDeliveryListenerTest {
         listener.deliver(EVENT);
 
         verify(updater).shown(EVENT, "m1");
+    }
+
+    @Test
+    void aCrewWorkersPromptGoesWhereItsCrewLivesAndIsEditedThere() {
+        when(targets.crewChatId("discord", "4f2c9a1e0b7d4c3e")).thenReturn(Optional.of("777"));
+        ApprovalPromptEvent workers = new ApprovalPromptEvent("discord", "42", ID, CARD,
+                Optional.of("4f2c9a1e0b7d4c3e"));
+
+        listener.deliver(workers);
+
+        verify(notifications).sendCardTracked(eq("discord"), eq("777"), eq(CARD), isNull());
+        verify(updater).shown(new ApprovalPromptEvent("discord", "777", ID, CARD, Optional.of("4f2c9a1e0b7d4c3e")),
+                "m1");
+    }
+
+    @Test
+    void aCrewWithNoPlaceOfItsOwnKeepsThePromptInTheChatTheCrewCameFrom() {
+        ApprovalPromptEvent workers = new ApprovalPromptEvent("telegram", "42", ID, CARD,
+                Optional.of("4f2c9a1e0b7d4c3e"));
+
+        listener.deliver(workers);
+
+        verify(notifications).sendCardTracked(eq("telegram"), eq("42"), eq(CARD), isNull());
     }
 }

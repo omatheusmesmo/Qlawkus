@@ -521,6 +521,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
     public MessagingMessage mapMessage(Message msg) {
         String userId = msg.getAuthor().map(User::getId).map(Snowflake::asString).orElse("unknown");
         String channelId = msg.getChannelId().asString();
+        Optional<String> crew = crewSessions.crewForThread(channelId);
         String chatId = crewSessions.parentChannelForThread(channelId).orElse(channelId);
         String text = msg.getContent();
         Optional<byte[]> audio = extractAudioAttachment(msg);
@@ -530,7 +531,13 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .map(attachment -> new ChatAttachment(attachment.getContentType().orElse(null),
                         (long) attachment.getSize(), () -> downloadChatAttachment(attachment.getUrl())))
                 .toList();
-        return new MessagingMessage("discord", chatId, userId, text, audio, attachments);
+        MessagingMessage mapped = new MessagingMessage("discord", chatId, userId, text, audio, attachments);
+        return crew.map(crewId -> mapped.inThread(channelId, crewThreadContext(crewId))).orElse(mapped);
+    }
+
+    static String crewThreadContext(String crewId) {
+        return "This message was written in the Discord thread of crew " + crewId + ", so it is most likely about"
+                + " that crew. Check it with crewStatus before answering about its workers or results.";
     }
 
     private byte[] downloadChatAttachment(String url) {
