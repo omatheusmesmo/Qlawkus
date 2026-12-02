@@ -39,14 +39,16 @@ When you chat with the agent via any channel (REST, Discord, Telegram), it keeps
 export QLAWKUS_AGENT_SHARED_CONTEXT_ENABLED=false
 ----
 
-*Idle reset (default 60 minutes).* If a conversation is idle for longer than the configured window, the working memory is cleared before the next message so stale context does not accumulate. Set the window to `0` to disable:
+*Idle reset (default 60 minutes).* If a conversation is idle for longer than the configured window, the working memory is cleared before the next turn so stale context does not accumulate. Every turn that starts new work applies it: a message on any channel, the console and REST chat, a routine and a scheduled task. A morning routine after a quiet night therefore starts fresh, and its own turn does not keep the reset from firing for your next message. A turn that continues something you already asked for (an approved action being resumed, a retry after you connect an account) keeps the context it needs. Set the window to `0` to disable:
 
 [source,bash]
 ----
 export QLAWKUS_AGENT_CONTEXT_TTL_MINUTES=60
 ----
 
-You can also ask the agent to clear the context at any time. Say things like "clear the context", "reset", "start over", "new topic", or "forget our conversation", and the agent wipes the short-term conversation and starts fresh on the next message. This does *not* erase long-term saved facts about you; only the running back-and-forth is cleared.
+You can also ask the agent to clear the context at any time, on any channel. Say things like "clear the context", "reset", "start over", "new topic", or "forget our conversation", and the agent clears the short-term conversation when that turn ends, even if the turn fails afterwards, so the next message starts fresh. This does *not* erase long-term saved facts about you; only the running back-and-forth is cleared.
+
+Clearing, by the idle reset or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. The log shows each reset at `INFO` (`ConversationLifecycle: conversation id=... idle >= 60 min, context reset` or `... cleared on request`).
 
 == Discord Bot
 

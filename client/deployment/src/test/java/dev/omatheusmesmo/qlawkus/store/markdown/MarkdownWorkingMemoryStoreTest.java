@@ -9,10 +9,13 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageType;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import io.quarkus.test.junit.QuarkusTest;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -75,6 +78,45 @@ class MarkdownWorkingMemoryStoreTest {
     return RecalledMemory.template()
         .replace("{{userMessage}}", ownerText)
         .replace("{{contents}}", "The owner lives in Lisbon.\nsource: owner");
+  }
+
+  @Test
+  void anArchivedConversationLeavesTheWindowButStaysInTheDayForTheJournal() {
+    MarkdownWorkingMemoryStore store = store();
+    store.updateMessages(ConversationId.SHARED, List.of(UserMessage.from("plan the trip"), AiMessage.from("Sure.")));
+
+    store.archiveMessages(ConversationId.SHARED);
+
+    assertTrue(store.getMessages(ConversationId.SHARED).isEmpty());
+    assertNull(store.lastActivity(ConversationId.SHARED));
+    List<ChatMessage> today = store.findByDateRange(LocalDate.now(ZoneOffset.UTC));
+    assertEquals(2, today.size());
+    assertEquals("plan the trip", ((UserMessage) today.get(0)).singleText());
+  }
+
+  @Test
+  void archivingPurgesArchivesOlderThanTheRetention() {
+    MarkdownWorkingMemoryStore store = store();
+    String stale = ConversationId.archived(ConversationId.SHARED, Instant.now().minus(Duration.ofDays(8)));
+    String recent = ConversationId.archived(ConversationId.SHARED, Instant.now().minus(Duration.ofDays(6)));
+    store.updateMessages(stale, List.of(UserMessage.from("last week")));
+    store.updateMessages(recent, List.of(UserMessage.from("this week")));
+    store.updateMessages(ConversationId.SHARED, List.of(UserMessage.from("today")));
+
+    store.archiveMessages(ConversationId.SHARED);
+
+    assertTrue(store.getMessages(stale).isEmpty());
+    assertEquals(1, store.getMessages(recent).size());
+    assertEquals(2, store.count());
+  }
+
+  @Test
+  void archivingAnEmptyConversationDoesNothing() {
+    MarkdownWorkingMemoryStore store = store();
+
+    store.archiveMessages(ConversationId.SHARED);
+
+    assertEquals(0, store.count());
   }
 
   @Test

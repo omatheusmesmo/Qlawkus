@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.store;
 
 import dev.langchain4j.data.message.ChatMessage;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -15,6 +16,17 @@ public interface WorkingMemoryStore {
   void appendMessages(String memoryId, List<ChatMessage> messages, boolean completesTurn);
 
   void deleteMessages(String memoryId);
+
+  /** How long an archived conversation is kept for the journal before archiving purges it. */
+  Duration ARCHIVE_RETENTION = Duration.ofDays(7);
+
+  /**
+   * Resets {@code memoryId} without losing the day: its messages move to an archived id
+   * ({@link dev.omatheusmesmo.qlawkus.agent.ConversationId#archived}) that the window never reads and
+   * {@link #findByDateRange} still does. Also purges archives older than {@link #ARCHIVE_RETENTION}.
+   * Unlike {@link #deleteMessages}, which unattended conversations use because nothing they say is journaled.
+   */
+  void archiveMessages(String memoryId);
 
   /** Timestamp of the most recent message in the conversation, or null if empty. */
   Instant lastActivity(String memoryId);

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -30,6 +31,9 @@ public class AgentRunner {
     @Inject
     ReplyLanguageResolver languages;
 
+    @Inject
+    ConversationLifecycle lifecycle;
+
     public String chat(String memoryId, String message) {
         AgentReplyStyle style = ConversationId.isCrew(memoryId)
                 ? AgentReplyStyle.DEFAULT
@@ -44,6 +48,7 @@ public class AgentRunner {
             throw e;
         } finally {
             turn.close(failure == null ? "ok" : "error", failure);
+            lifecycle.afterTurn(memoryId);
         }
     }
 }

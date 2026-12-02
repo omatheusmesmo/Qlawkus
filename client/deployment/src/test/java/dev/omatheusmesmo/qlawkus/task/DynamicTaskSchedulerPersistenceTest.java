@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
@@ -300,7 +301,7 @@ class DynamicTaskSchedulerPersistenceTest {
     }
 
     private DynamicTaskScheduler schedulerOver(ScheduledTaskStore backing) {
-        return new DynamicTaskScheduler(scheduler, runner, delivery, events, mock(Event.class),
+        return new DynamicTaskScheduler(scheduler, runner, mock(ConversationLifecycle.class), delivery, events, mock(Event.class),
                 config, backing, mock(TaskAudit.class), ActivityLog.NOOP);
     }
 

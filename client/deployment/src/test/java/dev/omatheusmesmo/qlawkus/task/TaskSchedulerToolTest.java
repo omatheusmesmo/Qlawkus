@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -15,6 +16,7 @@ import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -549,7 +551,7 @@ class TaskSchedulerToolTest {
             }
         };
         DynamicTaskScheduler withStarter = new DynamicTaskScheduler(
-                scheduler, null, delivery, null, null, config, store,
+                scheduler, null, mock(ConversationLifecycle.class), delivery, null, null, config, store,
                 new TaskAudit(), null, starter);
         TaskSchedulerTool toolWithStarter = new TaskSchedulerTool(withStarter, delivery, destinations, starter);
 

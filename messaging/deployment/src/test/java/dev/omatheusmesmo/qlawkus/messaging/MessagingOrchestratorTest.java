@@ -10,7 +10,7 @@ import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationControl;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -19,7 +19,6 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
@@ -27,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,6 +40,7 @@ class MessagingOrchestratorTest {
     private MessagingAuthService authService;
     private NotificationService notificationService;
     private OwnerChatDirectory ownerChats;
+    private ConversationLifecycle conversationLifecycle;
 
     @BeforeEach
     void setUp() {
@@ -48,8 +49,7 @@ class MessagingOrchestratorTest {
         authService = Mockito.mock(MessagingAuthService.class);
         notificationService = Mockito.mock(NotificationService.class);
         VoiceResponsePreference voicePreference = Mockito.mock(VoiceResponsePreference.class);
-        ConversationControl conversationControl = Mockito.mock(ConversationControl.class);
-        WorkingMemoryStore workingMemoryStore = Mockito.mock(WorkingMemoryStore.class);
+        conversationLifecycle = Mockito.mock(ConversationLifecycle.class);
         TtsRouter ttsRouter = Mockito.mock(TtsRouter.class);
 
         orchestrator.agentService = agentService;
@@ -57,8 +57,7 @@ class MessagingOrchestratorTest {
         orchestrator.authService = authService;
         orchestrator.notificationService = notificationService;
         orchestrator.voicePreference = voicePreference;
-        orchestrator.conversationControl = conversationControl;
-        orchestrator.workingMemoryStore = workingMemoryStore;
+        orchestrator.conversationLifecycle = conversationLifecycle;
         orchestrator.ttsRouter = ttsRouter;
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
@@ -92,7 +91,6 @@ class MessagingOrchestratorTest {
 
         when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
         when(voicePreference.isRequested()).thenReturn(false);
-        when(conversationControl.isClearRequested()).thenReturn(false);
     }
 
     @Test
@@ -135,6 +133,19 @@ class MessagingOrchestratorTest {
 
         verifyNoInteractions(agentService);
         verify(notificationService).send(eq("discord"), eq("777"), eq("calendar delete: allow -> ask"), any());
+    }
+
+    @Test
+    void process_appliesTheIdleResetBeforeTheTurnAndConsumesAClearAfterIt() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("Hi there!");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        InOrder order = Mockito.inOrder(conversationLifecycle, agentService);
+        order.verify(conversationLifecycle).beforeTurn(ConversationId.SHARED);
+        order.verify(agentService).chatSync(ConversationId.SHARED, "hello");
+        order.verify(conversationLifecycle).afterTurn(ConversationId.SHARED);
     }
 
     @Test

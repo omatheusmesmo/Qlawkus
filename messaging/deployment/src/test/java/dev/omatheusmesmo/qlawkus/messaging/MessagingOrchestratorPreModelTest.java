@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationControl;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
@@ -24,7 +24,6 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
@@ -43,7 +42,7 @@ class MessagingOrchestratorPreModelTest {
     private AgentService agentService;
     private AgentRunner agentRunner;
     private AttachmentChat attachmentChat;
-    private WorkingMemoryStore workingMemory;
+    private ConversationLifecycle lifecycle;
     private NotificationService notifications;
     private PreModelHandlers preModel;
 
@@ -53,7 +52,7 @@ class MessagingOrchestratorPreModelTest {
         agentService = mock(AgentService.class);
         agentRunner = mock(AgentRunner.class);
         attachmentChat = mock(AttachmentChat.class);
-        workingMemory = mock(WorkingMemoryStore.class);
+        lifecycle = mock(ConversationLifecycle.class);
         notifications = mock(NotificationService.class);
         preModel = mock(PreModelHandlers.class);
         MessagingAuthService auth = mock(MessagingAuthService.class);
@@ -68,10 +67,9 @@ class MessagingOrchestratorPreModelTest {
         orchestrator.agentService = agentService;
         orchestrator.preModelHandlers = preModel;
         orchestrator.authService = auth;
-        orchestrator.conversationControl = mock(ConversationControl.class);
         orchestrator.voicePreference = mock(VoiceResponsePreference.class);
         orchestrator.notificationService = notifications;
-        orchestrator.workingMemoryStore = workingMemory;
+        orchestrator.conversationLifecycle = lifecycle;
         orchestrator.ownerChats = mock(OwnerChatDirectory.class);
         orchestrator.agentConfig = agentConfig;
         orchestrator.progressRouter = new ToolProgressRouter();
@@ -106,7 +104,7 @@ class MessagingOrchestratorPreModelTest {
             orchestrator.process(MessagingMessage.text("telegram", "chat-9", "user-1", ADDRESS))
                     .await().indefinitely();
 
-            verifyNoInteractions(agentService, agentRunner, workingMemory);
+            verifyNoInteractions(agentService, agentRunner, lifecycle);
             verify(notifications).send(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
             assertTrue(logs.lines().stream().noneMatch(line -> line.message().contains(PLANTED_CODE)),
                     () -> "the code reached a log line: " + logs.lines());

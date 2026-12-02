@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -77,6 +78,15 @@ public class MarkdownWorkingMemoryFiles {
       Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to write working memory " + memoryId, e);
+    }
+  }
+
+  /** Moves the log of {@code from} to {@code to}, replacing nothing: {@code to} must be a fresh id. */
+  public void move(String from, String to) {
+    try {
+      Files.move(fileFor(from), fileFor(to), StandardCopyOption.ATOMIC_MOVE);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to archive working memory " + from, e);
     }
   }
 

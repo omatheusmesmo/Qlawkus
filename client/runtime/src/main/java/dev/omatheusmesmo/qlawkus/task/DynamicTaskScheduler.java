@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -73,6 +74,7 @@ public class DynamicTaskScheduler {
 
     private final Scheduler scheduler;
     private final AgentRunner agentRunner;
+    private final ConversationLifecycle lifecycle;
     private final AgentDeliveryContext delivery;
     private final Event<WorkflowResultReadyEvent> resultEvent;
     private final Event<ScheduledTaskFailedEvent> failedEvent;
@@ -84,42 +86,48 @@ public class DynamicTaskScheduler {
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, String> activeCrewIds = new ConcurrentHashMap<>();
 
-    DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
-            Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
-            AgentConfig config, ScheduledTaskStore store, TaskAudit audit) {
-        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, ActivityLog.NOOP);
+    DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery, Event<WorkflowResultReadyEvent> resultEvent,
+            Event<ScheduledTaskFailedEvent> failedEvent, AgentConfig config, ScheduledTaskStore store, TaskAudit audit) {
+        this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit,
+                ActivityLog.NOOP);
     }
 
-    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog) {
-        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+        this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
                 (ScheduledCrewStarter) null);
     }
 
-    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
             ScheduledCrewStarter crewStarter) {
-        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+        this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
                 () -> crewStarter);
     }
 
     @Inject
-    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+    public DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
             Instance<ScheduledCrewStarter> crewStarters) {
-        this(scheduler, agentRunner, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
+        this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
                 () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null);
     }
 
-    private DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, AgentDeliveryContext delivery,
+    private DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
             Supplier<ScheduledCrewStarter> crewStarter) {
         this.scheduler = scheduler;
         this.agentRunner = agentRunner;
+        this.lifecycle = lifecycle;
         this.delivery = delivery;
         this.resultEvent = resultEvent;
         this.failedEvent = failedEvent;
@@ -439,6 +447,7 @@ public class DynamicTaskScheduler {
                 activityOutcome = "queued";
                 return;
             }
+            lifecycle.beforeTurn(task.memoryId());
             String response = TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
                     () -> agentRunner.chat(task.memoryId(), prompt(task))));
             if (response == null || response.isBlank()) {

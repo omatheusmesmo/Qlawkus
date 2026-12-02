@@ -123,6 +123,17 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
   }
 
   @Override
+  public void archiveMessages(String memoryId) {
+    Instant now = Instant.now();
+    files.listMemoryIds().stream()
+        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
+        .forEach(files::delete);
+    if (files.exists(memoryId)) {
+      files.move(memoryId, ConversationId.archived(memoryId, now));
+    }
+  }
+
+  @Override
   public Instant lastActivity(String memoryId) {
     List<StoredMessage> stored = files.read(memoryId);
     return stored.isEmpty() ? null : stored.get(stored.size() - 1).createdAt();

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -35,6 +37,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 
 @QuarkusTest
 @TestProfile(RoutineRunnerTest.Enabled.class)
@@ -62,6 +66,9 @@ class RoutineRunnerTest {
 
     @InjectMock
     OwnerChatDirectory owners;
+
+    @InjectMock
+    ConversationLifecycle lifecycle;
 
     private int expectedDeliveries;
 
@@ -98,6 +105,19 @@ class RoutineRunnerTest {
 
         awaitDelivery();
         assertEquals(List.of("telegram|42|Shipped three PRs."), Delivered.ALL);
+    }
+
+    @Test
+    void aRoutineAppliesTheIdleResetBeforeItsTurn() {
+        when(agent.chat(anyString(), anyString())).thenReturn("ok");
+
+        run(Routine.MORNING);
+
+        ArgumentCaptor<String> memoryId = ArgumentCaptor.forClass(String.class);
+        verify(agent).chat(memoryId.capture(), anyString());
+        InOrder order = Mockito.inOrder(lifecycle, agent);
+        order.verify(lifecycle).beforeTurn(memoryId.getValue());
+        order.verify(agent).chat(eq(memoryId.getValue()), anyString());
     }
 
     @Test
