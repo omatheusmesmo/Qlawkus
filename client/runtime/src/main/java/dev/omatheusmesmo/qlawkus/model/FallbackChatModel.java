@@ -13,8 +13,10 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -37,12 +39,17 @@ import java.util.Set;
 @ApplicationScoped
 public class FallbackChatModel implements ChatModel {
 
+    static final String OLLAMA_NUM_CTX = "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-options.num-ctx";
+
     private final ChatModel delegate;
     private final ChatModel secondary;
     private final ChatModel fallback;
     private final PrimaryChatGuard guard;
     private final SecondaryChatGuard secondaryGuard;
     private final ModelFallbackConfig config;
+    private final OptionalInt primaryWindow;
+    private final OptionalInt secondaryWindow;
+    private final OptionalInt fallbackWindow;
 
     @Inject
     public FallbackChatModel(
@@ -58,6 +65,10 @@ public class FallbackChatModel implements ChatModel {
         this.guard = guard;
         this.secondaryGuard = secondaryGuard;
         this.config = config;
+        ModelFallbackConfig.ContextWindow windows = config.contextWindow();
+        this.primaryWindow = windows == null ? OptionalInt.empty() : windows.primary();
+        this.secondaryWindow = windows == null ? OptionalInt.empty() : windows.secondary();
+        this.fallbackWindow = windows != null && windows.fallback().isPresent() ? windows.fallback() : ollamaNumCtx();
         Log.info("FallbackChatModel initialized with @ModelName(\"primary\") delegate");
     }
 
@@ -108,17 +119,43 @@ public class FallbackChatModel implements ChatModel {
 
     private ChatResponse callPrimary(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.PRIMARY, delegate.chat(request));
+        return ServedTier.answered(ServedTier.PRIMARY,
+                delegate.chat(fitted(request, ServedTier.PRIMARY, primaryWindow)));
     }
 
     private ChatResponse callSecondary(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.SECONDARY, secondary.chat(FallbackRequests.forFallback(request)));
+        return ServedTier.answered(ServedTier.SECONDARY, secondary.chat(
+                fitted(FallbackRequests.forFallback(request), ServedTier.SECONDARY, secondaryWindow)));
     }
 
     private ChatResponse ollama(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.FALLBACK, fallback.chat(sanitizeForOllama(request)));
+        return ServedTier.answered(ServedTier.FALLBACK,
+                fallback.chat(fitted(sanitizeForOllama(request), ServedTier.FALLBACK, fallbackWindow)));
+    }
+
+    /**
+     * The request fitted to the tier's window, when the tier has one. A cut is logged with the numbers only,
+     * never the text, since the text is the owner's conversation and what tools read.
+     */
+    private static ChatRequest fitted(ChatRequest request, String tier, OptionalInt window) {
+        if (window.isEmpty()) {
+            return request;
+        }
+        ChatRequest fitted = ContextBudget.fit(request, tier, window.getAsInt());
+        if (fitted != request) {
+            Log.warnf("Cut tool results to fit the %s model's context window: about %d tokens down to %d of %d",
+                    tier, ContextBudget.estimate(request), ContextBudget.estimate(fitted), window.getAsInt());
+        }
+        return fitted;
+    }
+
+    private static OptionalInt ollamaNumCtx() {
+        return ConfigProvider.getConfig()
+                .getOptionalValue(OLLAMA_NUM_CTX, Integer.class)
+                .map(OptionalInt::of)
+                .orElse(OptionalInt.empty());
     }
 
     @Override

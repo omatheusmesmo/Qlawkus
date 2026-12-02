@@ -16,8 +16,9 @@ import java.util.List;
 public record CrewTask(
         @Description("Unique short name: a lowercase letter, then up to 31 lowercase letters, digits or hyphens.")
         String name,
-        @Description("Everything the worker needs to know, up to 2000 characters, excluding credentials. "
-                + "The worker sees nothing else of this conversation.")
+        @Description("Everything the worker needs to know, up to 2000 characters, excluding credentials: the "
+                + "goal, the source to use and the shape of the result. The worker sees nothing else of this "
+                + "conversation.")
         String brief,
         @Description("The most the worker may do: read (the default), write (also create and update) or execute "
                 + "(also run commands). It can only narrow what the owner already allows, and sending or "
@@ -26,8 +27,10 @@ public record CrewTask(
         @Description("Optional names of the only tools the worker may use. Leave out to allow every tool "
                 + "the access level covers.")
         List<String> tools,
-        @Description("Optional model tier the worker runs on: default, fallback, primary or secondary, as the owner "
-                + "permits. Leave out for the default. Cheap fetch-and-summarize work can use fallback or secondary.")
+        @Description("Leave out: the worker then runs on the default model chain, which is right for almost every "
+                + "task. Name a tier (fallback, primary or secondary, as the owner permits) only when the owner "
+                + "asked for that model. A smaller tier has a smaller context window and fails on long pages or "
+                + "many tools.")
         String model,
         @Description("Optional names of other tasks in this crew that must finish before this task starts.")
         @JsonProperty(required = false)

@@ -196,6 +196,69 @@ endif::add-copy-button-to-env-var[]
 |list of int
 |`+++401+++`, `+++403+++`, `+++404+++`, `+++410+++`
 
+a| [[qlawkus-client_qlawkus-model-context-window-primary]] [.property-path]##link:#qlawkus-client_qlawkus-model-context-window-primary[`+++qlawkus.model.context-window.primary+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.model.context-window.primary+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Context window of the primary model. Unset, the primary is not measured.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MODEL_CONTEXT_WINDOW_PRIMARY+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MODEL_CONTEXT_WINDOW_PRIMARY+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|
+
+a| [[qlawkus-client_qlawkus-model-context-window-secondary]] [.property-path]##link:#qlawkus-client_qlawkus-model-context-window-secondary[`+++qlawkus.model.context-window.secondary+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.model.context-window.secondary+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Context window of the secondary model. Unset, the secondary is not measured.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MODEL_CONTEXT_WINDOW_SECONDARY+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MODEL_CONTEXT_WINDOW_SECONDARY+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|
+
+a| [[qlawkus-client_qlawkus-model-context-window-fallback]] [.property-path]##link:#qlawkus-client_qlawkus-model-context-window-fallback[`+++qlawkus.model.context-window.fallback+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.model.context-window.fallback+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Context window of the Ollama fallback. Unset, it is read from `quarkus.langchain4j.ollama."fallback".chat-model.model-options.num-ctx`, the size Ollama is asked to load the model with; with neither set the fallback is not measured. Ollama does not refuse a prompt longer than its window: it drops the start of it, the instructions and the tools first.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MODEL_CONTEXT_WINDOW_FALLBACK+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MODEL_CONTEXT_WINDOW_FALLBACK+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|
+
 a| [[qlawkus-client_qlawkus-model-fallback-ollama-base-url]] [.property-path]##link:#qlawkus-client_qlawkus-model-fallback-ollama-base-url[`+++qlawkus.model.fallback.ollama.base-url+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.model.fallback.ollama.base-url+++[]

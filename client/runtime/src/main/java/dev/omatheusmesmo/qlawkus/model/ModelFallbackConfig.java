@@ -6,6 +6,7 @@ import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
 import java.time.Duration;
+import java.util.OptionalInt;
 import java.util.Set;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
@@ -111,6 +112,37 @@ public interface ModelFallbackConfig {
          */
         @WithDefault("401,403,404,410")
         Set<Integer> statuses();
+    }
+
+    /**
+     * The context window of each chat tier, in tokens. A call is fitted to it before it is sent: the longest
+     * tool results are cut first, and a call that still does not fit is refused with the numbers rather than
+     * sent. A tier with no window is sent as it is.
+     */
+    ContextWindow contextWindow();
+
+    /**
+     * Context windows per tier.
+     */
+    interface ContextWindow {
+
+        /**
+         * Context window of the primary model. Unset, the primary is not measured.
+         */
+        OptionalInt primary();
+
+        /**
+         * Context window of the secondary model. Unset, the secondary is not measured.
+         */
+        OptionalInt secondary();
+
+        /**
+         * Context window of the Ollama fallback. Unset, it is read from
+         * {@code quarkus.langchain4j.ollama."fallback".chat-model.model-options.num-ctx}, the size Ollama is
+         * asked to load the model with; with neither set the fallback is not measured. Ollama does not refuse
+         * a prompt longer than its window: it drops the start of it, the instructions and the tools first.
+         */
+        OptionalInt fallback();
     }
 
     /**

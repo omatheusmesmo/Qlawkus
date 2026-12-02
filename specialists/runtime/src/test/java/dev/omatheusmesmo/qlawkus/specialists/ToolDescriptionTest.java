@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.model.output.structured.Description;
 import java.lang.reflect.Method;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,32 @@ class ToolDescriptionTest {
 
         assertTrue(description.contains("none of the owner's memory"), description);
         assertTrue(description.contains("memory"), description);
+    }
+
+    @Test
+    void startCrewAsksForOneSourceOrQuestionPerTaskSoEachFits() throws NoSuchMethodException {
+        String description = description(CrewTools.class.getMethod("startCrew", String.class, List.class));
+
+        assertTrue(description.contains("one page, file or question per task"), description);
+    }
+
+    @Test
+    void aTaskLeavesTheModelOutUnlessTheOwnerAskedForATier() {
+        String model = fieldDescription("model");
+        String brief = fieldDescription("brief");
+
+        assertTrue(model.contains("Leave out"), model);
+        assertTrue(model.contains("only when the owner asked"), model);
+        assertFalse(model.contains("Cheap"), model);
+        assertTrue(brief.contains("nothing else"), brief);
+    }
+
+    private static String fieldDescription(String component) {
+        try {
+            return String.join(" ", CrewTask.class.getDeclaredField(component).getAnnotation(Description.class).value());
+        } catch (NoSuchFieldException missing) {
+            throw new AssertionError(missing);
+        }
     }
 
     @Test

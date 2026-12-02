@@ -1,16 +1,24 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
  * agent orchestrator. The cause is {@link Problems#describe(Throwable)}; a provider that rejects the key (HTTP
- * 401 or 403) adds the one action that fixes it.
+ * 401 or 403) adds the one action that fixes it, and so does a call that did not fit the context window.
  */
 public final class ModelProblems {
 
     static final String KEY_ACTION = "Check LLM_API_KEY.";
     static final String NO_FALLBACK_ACTION = "Configure a secondary model to keep answering.";
+    static final String CONTEXT_ACTION = "The request did not fit the model's context window: send less text or "
+            + "fewer tools, or raise the window (qlawkus.model.context-window).";
+
+    private static final List<String> CONTEXT_PHRASES = List.of("context length", "context_length",
+            "context window", "maximum context", "prompt is too long", "too many tokens", "exceeds the context",
+            "input is too long", "reduce the length");
 
     private ModelProblems() {
     }
@@ -20,6 +28,59 @@ public final class ModelProblems {
         String cause = Problems.describe(failure) + ".";
         Integer status = Problems.httpStatus(failure);
         boolean rejectedKey = status != null && (status == 401 || status == 403);
-        return rejectedKey ? cause + " " + KEY_ACTION : cause;
+        if (rejectedKey) {
+            return cause + " " + KEY_ACTION;
+        }
+        return isContextOverflow(failure) ? cause + " " + CONTEXT_ACTION : cause;
+    }
+
+    /**
+     * Whether the call failed because it did not fit the model's context window: refused here before it was
+     * sent, or answered by the provider with a bad request whose text says so. The provider's text is only
+     * matched, never repeated.
+     */
+    public static boolean isContextOverflow(Throwable failure) {
+        Integer status = Problems.httpStatus(failure);
+        boolean badRequest = status != null && (status == 400 || status == 413);
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ContextOverflowException) {
+                return true;
+            }
+            if (badRequest && saysContextTooLong(cause.getMessage())) {
+                return true;
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A short line for a failure that is kept where the owner reads it, such as a crew board: the message of a
+     * {@link ContextOverflowException} when there is one, since it holds only the tier and numbers, otherwise
+     * {@link Problems#describe(Throwable)} with the type of the root cause. No other message is repeated.
+     */
+    public static String summarize(Throwable failure) {
+        Throwable root = failure;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ContextOverflowException overflow) {
+                return overflow.getMessage();
+            }
+            root = cause;
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        String line = Problems.describe(failure);
+        return root == failure ? line : line + ", caused by " + root.getClass().getSimpleName();
+    }
+
+    private static boolean saysContextTooLong(String message) {
+        if (message == null) {
+            return false;
+        }
+        String text = message.toLowerCase(Locale.ROOT);
+        return CONTEXT_PHRASES.stream().anyMatch(text::contains);
     }
 }
