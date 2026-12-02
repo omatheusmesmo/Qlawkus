@@ -4,6 +4,8 @@ import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 
+import java.util.Optional;
+
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.messaging.whatsapp")
 public interface WhatsAppConfig {
@@ -22,4 +24,11 @@ public interface WhatsAppConfig {
      * Webhook verification token configured in Meta Developer Console.
      */
     String verifyToken();
+
+    /**
+     * Meta app secret used to verify {@code X-Hub-Signature-256} on webhook deliveries.
+     * Store it in the PKCS12 keystore under {@code qlawkus.messaging.whatsapp.app-secret};
+     * webhook POST requests fail closed with HTTP 401 when unset or blank.
+     */
+    Optional<String> appSecret();
 }

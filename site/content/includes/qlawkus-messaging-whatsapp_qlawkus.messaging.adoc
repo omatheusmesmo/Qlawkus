@@ -70,5 +70,26 @@ endif::add-copy-button-to-env-var[]
 |string
 |required icon:exclamation-circle[title=Configuration property is required]
 
+a| [[qlawkus-messaging-whatsapp_qlawkus-messaging-whatsapp-app-secret]] [.property-path]##link:#qlawkus-messaging-whatsapp_qlawkus-messaging-whatsapp-app-secret[`+++qlawkus.messaging.whatsapp.app-secret+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.whatsapp.app-secret+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Meta app secret used to verify `X-Hub-Signature-256` on webhook deliveries. Store it in the PKCS12 keystore under `qlawkus.messaging.whatsapp.app-secret`; webhook POST requests fail closed with HTTP 401 when unset or blank.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_WHATSAPP_APP_SECRET+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_WHATSAPP_APP_SECRET+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 |===
 
