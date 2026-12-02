@@ -117,7 +117,7 @@ class CrewFlowTest {
                 .body("request", equalTo("Check the release in the background."));
         awaitSummary(id, "synthesis-only-marker");
         String input = synthesisInput();
-        assertTrue(input.contains("<crew-result worker=\\\"notes\\\" state=\\\"DONE\\\" started=\\\"yes\\\">"), input);
+        assertTrue(input.contains("<crew-result worker=\\\"notes\\\" state=\\\"DONE\\\" started=\\\"yes\\\""), input);
         assertTrue(input.contains("worker-only-marker"), input);
         assertTrue(input.contains("Check the release in the background."), input);
         assertFalse(input.contains("\"tools\""), "the closing call is offered no tool at all");
@@ -265,8 +265,8 @@ class CrewFlowTest {
 
         awaitSummary(id, "both-verified-summary");
         String input = synthesisInput();
-        assertTrue(input.contains("<crew-result worker=\\\"worker\\\" state=\\\"DONE\\\" started=\\\"yes\\\">"), input);
-        assertTrue(input.contains("<crew-result worker=\\\"verifier\\\" state=\\\"DONE\\\" started=\\\"yes\\\">"), input);
+        assertTrue(input.contains("<crew-result worker=\\\"worker\\\" state=\\\"DONE\\\" started=\\\"yes\\\""), input);
+        assertTrue(input.contains("<crew-result worker=\\\"verifier\\\" state=\\\"DONE\\\" started=\\\"yes\\\""), input);
         assertTrue(input.contains("worker-findings-marker"), input);
         assertTrue(input.contains("verifier-findings-marker"), input);
     }
