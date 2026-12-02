@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.routine;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -16,8 +20,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -51,6 +57,12 @@ public class RoutineRunner {
     @Inject
     AgentMeters meters;
 
+    @Inject
+    ActivityLog activityLog;
+
+    private record Execution(RoutineOutcome outcome, String destination, String conversationId) {
+    }
+
     /** The scheduled firing: does nothing while the owner has the routine switched off. */
     public RoutineOutcome runScheduled(Routine routine) {
         if (!enabled(routine)) {
@@ -63,17 +75,21 @@ public class RoutineRunner {
     public RoutineOutcome runNow(Routine routine) {
         long startedAt = System.nanoTime();
         JobLog.Run run = JobLog.start(routine.job());
-        RoutineOutcome outcome = execute(routine, run);
-        run.count("outcome", outcome.name().toLowerCase()).finish();
-        meters.job(routine.job(), Duration.ofNanos(System.nanoTime() - startedAt),
-                outcome == RoutineOutcome.SENT ? 1 : 0, outcome != RoutineOutcome.FAILED);
+        Execution execution = execute(routine, run);
+        RoutineOutcome outcome = execution.outcome();
+        String outcomeName = outcome.name().toLowerCase(Locale.ROOT);
+        run.count("outcome", outcomeName).finish();
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
+        meters.job(routine.job(), elapsed, outcome == RoutineOutcome.SENT ? 1 : 0, outcome != RoutineOutcome.FAILED);
+        ActivityRecorder.recordSafely(activityLog, new ActivityEntry(Instant.now(), ActivityKind.ROUTINE,
+                routine.job(), outcomeName, elapsed.toMillis(), execution.destination(), execution.conversationId()));
         return outcome;
     }
 
-    private RoutineOutcome execute(Routine routine, JobLog.Run run) {
+    private Execution execute(Routine routine, JobLog.Run run) {
         Optional<OwnerChat> chat = owners.mostRecent();
         if (chat.isEmpty()) {
-            return RoutineOutcome.NO_DESTINATION;
+            return new Execution(RoutineOutcome.NO_DESTINATION, null, null);
         }
         OwnerChat destination = chat.get();
         String memoryId = agentConfig.sharedContext().enabled() ? ConversationId.SHARED
@@ -90,15 +106,15 @@ public class RoutineRunner {
             if (reply == null || reply.isBlank()) {
                 send(destination, "Your " + routine.title() + " ran, but I came back with nothing to report. "
                         + "Ask me for it and I will try again.");
-                return RoutineOutcome.NO_REPORT;
+                return new Execution(RoutineOutcome.NO_REPORT, destination.providerId(), memoryId);
             }
             send(destination, reply);
-            return RoutineOutcome.SENT;
+            return new Execution(RoutineOutcome.SENT, destination.providerId(), memoryId);
         } catch (RuntimeException e) {
             run.fail(e);
             send(destination, "I could not produce your " + routine.title() + " (" + e.getClass().getSimpleName()
                     + "). Ask me for it and I will try again.");
-            return RoutineOutcome.FAILED;
+            return new Execution(RoutineOutcome.FAILED, destination.providerId(), memoryId);
         } finally {
             delivery.clear();
             if (activated) {

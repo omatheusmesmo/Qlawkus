@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.MarkdownActivityLog;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.approval.FileApprovalStore;
 import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillStore;
@@ -109,6 +111,13 @@ public class CognitionStoreSelector {
   @ApplicationScoped
   ChatMemoryStore chatMemory(Instance<MarkdownWorkingMemoryStore> markdown,
       Instance<PgWorkingMemoryStore> postgres, Instance<HybridWorkingMemoryStore> hybrid) {
+    return pick(markdown, postgres, hybrid);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ActivityLog activity(Instance<MarkdownActivityLog> markdown, Instance<PgActivityLog> postgres,
+      Instance<HybridActivityLog> hybrid) {
     return pick(markdown, postgres, hybrid);
   }
 

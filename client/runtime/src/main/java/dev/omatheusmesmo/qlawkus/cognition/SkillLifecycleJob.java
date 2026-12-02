@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -27,6 +29,9 @@ public class SkillLifecycleJob {
   @Inject
   SkillsConfig config;
 
+  @Inject
+  ActivityLog activityLog;
+
   @Scheduled(identity = "skill-lifecycle", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.lifecycle.cron:0 40 3 * * ?}")
   void sweep() {
     if (config.lifecycle().enabled()) {
@@ -36,16 +41,21 @@ public class SkillLifecycleJob {
   }
 
   public int sweepNow() {
+    long startedNanos = System.nanoTime();
     JobLog.Run run = JobLog.start("skill-lifecycle");
+    String outcome = "failed";
     try {
       int transitioned = skillStore.sweepLifecycle(
           config.lifecycle().staleAfterDays(), config.lifecycle().archiveAfterDays());
       run.count("transitioned", transitioned);
       run.finish();
+      outcome = "ok";
       return transitioned;
     } catch (RuntimeException e) {
       run.fail(e);
       throw e;
+    } finally {
+      ActivityRecorder.recordJob(activityLog, "skill-lifecycle", outcome, startedNanos);
     }
   }
 }

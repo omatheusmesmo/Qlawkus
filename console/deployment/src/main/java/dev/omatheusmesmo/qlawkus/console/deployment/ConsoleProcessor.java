@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.console.auth.ConsoleFormSecurity;
 import dev.omatheusmesmo.qlawkus.console.auth.ConsoleSessionStore;
 import dev.omatheusmesmo.qlawkus.console.auth.LoginRateLimiter;
 import dev.omatheusmesmo.qlawkus.console.auth.LoginResource;
+import dev.omatheusmesmo.qlawkus.console.management.ActivityConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ApprovalsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ArtifactsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
@@ -67,7 +68,7 @@ class ConsoleProcessor {
                 .addBeanClasses(ConsoleResource.class, ConsoleStatus.class, SetupState.class,
                         FirstRunRedirect.class, FirstRunResource.class,
                         OnboardingResource.class, MemoryConsoleResource.class, SkillsConsoleResource.class,
-                        ApprovalsConsoleResource.class,
+                        ActivityConsoleResource.class, ApprovalsConsoleResource.class,
                         CognitionConsoleResource.class, ConfigConsoleResource.class, ScheduleConsoleResource.class,
                         ChatConsoleResource.class, ConsoleNavigation.class, ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,

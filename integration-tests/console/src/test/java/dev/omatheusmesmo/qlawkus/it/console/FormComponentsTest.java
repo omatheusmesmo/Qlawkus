@@ -25,6 +25,7 @@ class FormComponentsTest {
   private static final List<Path> PAGES = List.of(
       CONSOLE.resolve("templates/console/specialists.html"), CONSOLE.resolve("templates/console/mcp.html"),
       CONSOLE.resolve("templates/console/config.html"), CONSOLE.resolve("templates/console/schedule.html"),
+      CONSOLE.resolve("templates/console/activity.html"),
       CONSOLE.resolve("templates/console/skills.html"), CONSOLE.resolve("templates/console/cognition.html"),
       CONSOLE.resolve("templates/console/memory.html"), CONSOLE.resolve("templates/console/setup.html"),
       CONSOLE.resolve("templates/console/chat.html"), CONSOLE.resolve("templates/console/login.html"),

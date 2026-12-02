@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -33,6 +35,9 @@ public class MemoryReviewJob {
   @Inject
   MemoryReviewConfig config;
 
+  @Inject
+  ActivityLog activityLog;
+
   @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
   void review() {
     WorkloadContext.runAs(WorkloadContext.BATCH,
@@ -42,15 +47,20 @@ public class MemoryReviewJob {
   public long reviewNow() {
     double similarityThreshold = config.similarityThreshold();
     double maxCosineDistance = 1.0 - similarityThreshold;
+    long startedNanos = System.nanoTime();
     JobLog.Run run = JobLog.start("memory-review");
+    String outcome = "failed";
     try {
       long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
       run.count("removed", removed).count("threshold", similarityThreshold);
       run.finish();
+      outcome = "ok";
       return removed;
     } catch (RuntimeException e) {
       run.fail(e);
       throw e;
+    } finally {
+      ActivityRecorder.recordJob(activityLog, "memory-review", outcome, startedNanos);
     }
   }
 }

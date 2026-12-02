@@ -12,6 +12,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
@@ -276,7 +278,7 @@ class DynamicTaskSchedulerPersistenceTest {
 
     private DynamicTaskScheduler schedulerOver(ScheduledTaskStore backing) {
         return new DynamicTaskScheduler(scheduler, runner, delivery, events, mock(Event.class),
-                config, backing, mock(TaskAudit.class));
+                config, backing, mock(TaskAudit.class), ActivityLog.NOOP);
     }
 
     private ScheduledTask recordOf(String id) {

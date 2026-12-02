@@ -1,0 +1,42 @@
+{#include console/base}
+{#title}Qlawkus Console - Activity{/title}
+<header class="content-head">
+    <h1>Activity</h1>
+    <p class="lede">One timeline of everything the agent ran in the background ({taskZone}).</p>
+</header>
+
+<section class="panel">
+    <form class="activity-filters" method="get" action="/console/activity"
+          hx-get="/console/activity" hx-target="#activity-results" hx-swap="innerHTML"
+          hx-push-url="true" hx-trigger="change, submit">
+        <label class="field activity-filter-field">
+            <span class="field-label">Kind</span>
+            <select class="select select-sm" id="activity-kind" name="kind">
+            {#for opt in kindOptions}
+                <option value="{opt.value}"{#if opt.selected} selected{/if}>{opt.label}</option>
+            {/for}
+            </select>
+        </label>
+        <label class="field activity-filter-field">
+            <span class="field-label">Outcome</span>
+            <select class="select select-sm" id="activity-outcome" name="outcome">
+            {#for opt in outcomeOptions}
+                <option value="{opt.value}"{#if opt.selected} selected{/if}>{opt.label}</option>
+            {/for}
+            </select>
+        </label>
+        <label class="field-check activity-filter-check">
+            <input type="checkbox" id="activity-waiting" name="waiting" value="true"{#if waitingOnly} checked{/if}>
+            Only waiting on me
+        </label>
+        <div class="activity-filter-actions">
+            <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+            <a class="btn btn-secondary btn-sm" href="/console/activity">Reset</a>
+        </div>
+    </form>
+
+    <div id="activity-results">
+        {#include console/activity-rows /}
+    </div>
+</section>
+{/include}

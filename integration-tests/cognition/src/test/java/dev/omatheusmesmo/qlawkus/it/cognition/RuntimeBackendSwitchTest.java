@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.it.cognition;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.MarkdownActivityLog;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.approval.FileApprovalStore;
 import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillStore;
@@ -66,6 +68,9 @@ class RuntimeBackendSwitchTest {
     @Inject
     ApprovalStore approvals;
 
+    @Inject
+    ActivityLog activity;
+
     @Test
     void everyStoreResolvesToItsMarkdownImplementationWithNoDatabase() {
         assertInstanceOf(MarkdownFactStore.class, ClientProxy.unwrap(facts));
@@ -77,6 +82,7 @@ class RuntimeBackendSwitchTest {
         assertInstanceOf(MarkdownScheduledTaskStore.class, ClientProxy.unwrap(tasks));
         assertInstanceOf(MarkdownSkillStore.class, ClientProxy.unwrap(skills));
         assertInstanceOf(FileApprovalStore.class, ClientProxy.unwrap(approvals));
+        assertInstanceOf(MarkdownActivityLog.class, ClientProxy.unwrap(activity));
     }
 
     @Test

@@ -19,7 +19,7 @@ if (!password) {
     process.exit(1);
 }
 
-const PAGES = ["/console/specialists", "/console/config", "/console/schedule", "/console/setup", "/console/skills", "/console/mcp", "/console/skills/install"];
+const PAGES = ["/console/activity", "/console/specialists", "/console/config", "/console/schedule", "/console/setup", "/console/skills", "/console/mcp", "/console/skills/install"];
 const VIEWPORTS = [
     { name: "desktop", width: 1440, height: 900 },
     { name: "phone", width: 390, height: 844 },

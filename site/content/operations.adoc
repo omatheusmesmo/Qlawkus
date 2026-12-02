@@ -190,6 +190,12 @@ The API returns newest events first. The default `limit` is 100, with a maximum 
 
 Metadata expires after 14 days by default. Set `qlawkus.debug-history.retention-days` to a value from 1 to 90. To opt in to short redacted excerpts of user messages and model replies, set `qlawkus.debug-history.capture-text=true` and request `includeText=true`. Excerpts expire after 24 hours. The journal excludes assembled prompts, task instructions, headers, audio and tool arguments and results. Treat optional excerpts as conversation data.
 
+== Background activity log
+
+Every background execution (agent-scheduled tasks, heartbeat beats, routines, crews, and nightly jobs) writes one summary entry to `ActivityLog`, rendered in the console at `/console/activity` (see xref:console.adoc#_activity[Activity]). Entries store only the completion timestamp, kind, identifier, outcome, duration, destination provider, and conversation key for matching pending approvals; prompts, task text, arguments, and replies are never persisted.
+
+Storage follows `qlawkus.cognition.backend`: on `markdown` (and in distributions without `cognition.pgvector`), entries append to bounded daily JSONL files under `<qlawkus.agent.state.root>/activity/`; on `pgvector` and `hybrid`, entries are written to the `activity_log` table (migration `V12`). Older daily files or rows are pruned automatically past `qlawkus.activity.retention-days` (default `14`, clamped to 1 to 365 days).
+
 == NVIDIA post-turn decisions
 
 The reference app includes the `decision.nvidia` capability. The gate runs by default when an NVIDIA key is available. Set `qlawkus.decision.nvidia.enabled=false` to disable it at runtime.

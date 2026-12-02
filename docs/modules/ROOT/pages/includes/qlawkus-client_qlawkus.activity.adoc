@@ -1,0 +1,32 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-activity-retention-days]] [.property-path]##link:#qlawkus-client_qlawkus-activity-retention-days[`+++qlawkus.activity.retention-days+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.activity.retention-days+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Number of days to retain background activity records before older entries or daily files are automatically pruned. Clamped to 1 to 365 days.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_ACTIVITY_RETENTION_DAYS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_ACTIVITY_RETENTION_DAYS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++14+++`
+
+|===
+

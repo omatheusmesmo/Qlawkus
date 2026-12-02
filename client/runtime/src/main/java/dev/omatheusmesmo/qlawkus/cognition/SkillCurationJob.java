@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -34,6 +36,9 @@ public class SkillCurationJob {
   @Inject
   SkillsConfig config;
 
+  @Inject
+  ActivityLog activityLog;
+
   @Scheduled(identity = "skill-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.curation.cron:0 50 3 * * ?}")
   void curate() {
     if (config.curation().enabled()) {
@@ -43,15 +48,20 @@ public class SkillCurationJob {
   }
 
   public long curateNow() {
+    long startedNanos = System.nanoTime();
     JobLog.Run run = JobLog.start("skill-curation");
+    String outcome = "failed";
     try {
       long removed = curateSkills(run);
       run.count("removed", removed);
       run.finish();
+      outcome = "ok";
       return removed;
     } catch (RuntimeException e) {
       run.fail(e);
       throw e;
+    } finally {
+      ActivityRecorder.recordJob(activityLog, "skill-curation", outcome, startedNanos);
     }
   }
 

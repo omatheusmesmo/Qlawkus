@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
@@ -36,6 +38,9 @@ public class EpisodicConsolidatorJob {
   @Inject
   EpisodicStore episodicStore;
 
+  @Inject
+  ActivityLog activityLog;
+
   @Scheduled(identity = "episodic-consolidator", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.consolidator.cron:0 0 3 * * ?}")
   void consolidate() {
     WorkloadContext.runAs(WorkloadContext.BATCH,
@@ -44,14 +49,20 @@ public class EpisodicConsolidatorJob {
 
   public void consolidateNow() {
     LocalDate yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
+    long startedNanos = System.nanoTime();
     JobLog.Run run = JobLog.start("episodic-consolidator");
+    String outcome = "failed";
     try {
       run.count("date", yesterday);
-      run.count("outcome", consolidateDate(yesterday));
+      outcome = consolidateDate(yesterday);
+      run.count("outcome", outcome);
       run.finish();
     } catch (RuntimeException e) {
+      outcome = "failed";
       run.fail(e);
       throw e;
+    } finally {
+      ActivityRecorder.recordJob(activityLog, "episodic-consolidator", outcome, startedNanos);
     }
   }
 
