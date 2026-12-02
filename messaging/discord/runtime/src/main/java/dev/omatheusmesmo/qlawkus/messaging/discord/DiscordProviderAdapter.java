@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
@@ -67,6 +68,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
@@ -112,6 +114,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final DiscordCrewSessions crewSessions;
     private volatile GatewayDiscordClient gatewayClient;
     private final ConcurrentHashMap<String, Boolean> guildChannels = new ConcurrentHashMap<>();
+
+    Duration reactionDelay = Duration.ofSeconds(10);
     private Disposable loginSubscription;
     private boolean stopping;
 
@@ -299,13 +303,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return;
         }
 
-        presence.turnStarted();
-        var processingStage = orchestrator.process(mapped)
-                .onFailure().invoke(err -> Log.errorf(err,
-                        "Discord: orchestrator failed userId=%s", mapped.userId()))
-                .onFailure().recoverWithNull()
-                .onTermination().invoke(presence::turnFinished)
-                .subscribeAsCompletionStage();
+        CompletionStage<TurnOutcome> processingStage = runTurn(msg, mapped);
 
         event.getMessage().getChannel()
                 .ofType(MessageChannel.class)
@@ -313,6 +311,22 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .subscribe(
                         __ -> {},
                         err -> Log.errorf(err, "Discord: typing indicator failed userId=%s", mapped.userId()));
+    }
+
+    /**
+     * Runs the owner's message as a turn with its reactions on the message. The stage completes when the turn ends,
+     * with {@code null} when the reply could not be delivered, and never fails.
+     */
+    CompletionStage<TurnOutcome> runTurn(Message msg, MessagingMessage mapped) {
+        presence.turnStarted();
+        DiscordTurnReactions reactions = DiscordTurnReactions.start(msg, appEmojis, reactionDelay);
+        return orchestrator.answer(mapped)
+                .onTermination().invoke((outcome, failure, cancelled) -> reactions.finish(outcome))
+                .onFailure().invoke(err -> Log.errorf(err,
+                        "Discord: orchestrator failed userId=%s", mapped.userId()))
+                .onFailure().recoverWithNull()
+                .onTermination().invoke(presence::turnFinished)
+                .subscribeAsCompletionStage();
     }
 
     private void handleSlashCommand(ChatInputInteractionEvent event) {

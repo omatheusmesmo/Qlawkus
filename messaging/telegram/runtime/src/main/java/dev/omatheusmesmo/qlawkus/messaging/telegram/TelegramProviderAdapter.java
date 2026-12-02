@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
@@ -35,6 +36,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     static final String ACKNOWLEDGED_REACTION = "\uD83D\uDC40";
     static final String WRITING_REACTION = "\u270D";
+    static final String DONE_REACTION = "\uD83D\uDC4C";
     private static final String MARKDOWN_V2 = "MarkdownV2";
     private static final TelegramBotClient.LinkPreviewOptions NO_LINK_PREVIEW =
             new TelegramBotClient.LinkPreviewOptions(true);
@@ -69,10 +71,13 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<MessagingResponse> receive(MessagingMessage message) {
-        Cancellable typing = startTypingIndicator(message.chatId());
-        return orchestrator.process(message)
-                .onTermination().invoke(typing::cancel)
+        return whileTyping(message.chatId(), orchestrator.process(message))
                 .replaceWith(new MessagingResponse(message.chatId(), ""));
+    }
+
+    private <T> Uni<T> whileTyping(String chatId, Uni<T> turn) {
+        Cancellable typing = startTypingIndicator(chatId);
+        return turn.onTermination().invoke(typing::cancel);
     }
 
     private Cancellable startTypingIndicator(String chatId) {
@@ -274,8 +279,9 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     /**
      * Receives an update from the poller or the webhook. The owner's message gets the acknowledgement reaction when
-     * the turn starts and loses it when the turn ends, whether the reply was sent or the turn failed; a turn still
-     * running after {@link #reactionDelay} also shows the writing reaction.
+     * the turn starts and, when the reply was sent, the done reaction, which stays on the message. A turn the agent
+     * failed, an ignored message and a reply that could not be delivered lose the reaction instead. A turn still
+     * running after {@link #reactionDelay} shows the writing reaction in between.
      */
     public Uni<MessagingResponse> receiveUpdate(TelegramUpdate update) {
         MessagingMessage message = mapUpdate(update);
@@ -284,21 +290,54 @@ public class TelegramProviderAdapter implements MessagingProvider {
             return receive(message);
         }
         String chatId = message.chatId();
-        long messageId = update.message().messageId();
-        Cancellable writing = scheduleWritingReaction(token.get(), chatId, messageId);
-        setReaction(token.get(), chatId, messageId, ACKNOWLEDGED_REACTION);
-        return receive(message)
-                .onTermination().invoke(writing::cancel)
-                .onTermination().call(() -> Uni.createFrom().voidItem()
-                        .invoke(() -> setReaction(token.get(), chatId, messageId, null))
-                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()));
+        TurnReactions reactions = new TurnReactions(token.get(), chatId, update.message().messageId());
+        scheduleWritingReaction(reactions);
+        reactions.acknowledge();
+        return whileTyping(chatId, orchestrator.answer(message))
+                .onTermination().call((outcome, failure, cancelled) -> Uni.createFrom().voidItem()
+                        .invoke(() -> reactions.finish(outcome))
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()))
+                .replaceWith(new MessagingResponse(chatId, ""));
     }
 
-    private Cancellable scheduleWritingReaction(String token, String chatId, long messageId) {
-        return Uni.createFrom().voidItem()
+    private void scheduleWritingReaction(TurnReactions reactions) {
+        Uni.createFrom().voidItem()
                 .onItem().delayIt().by(reactionDelay)
                 .emitOn(Infrastructure.getDefaultWorkerPool())
-                .subscribe().with(ignored -> setReaction(token, chatId, messageId, WRITING_REACTION));
+                .subscribe().with(ignored -> reactions.writing());
+    }
+
+    /**
+     * The reactions of one turn. The writing delay is never cancelled and fires on the worker pool, possibly while the
+     * turn ends, so both go through this lock and a writing tick after the final reaction is dropped.
+     */
+    private final class TurnReactions {
+
+        private final String token;
+        private final String chatId;
+        private final long messageId;
+        private boolean finished;
+
+        TurnReactions(String token, String chatId, long messageId) {
+            this.token = token;
+            this.chatId = chatId;
+            this.messageId = messageId;
+        }
+
+        void acknowledge() {
+            setReaction(token, chatId, messageId, ACKNOWLEDGED_REACTION);
+        }
+
+        synchronized void writing() {
+            if (!finished) {
+                setReaction(token, chatId, messageId, WRITING_REACTION);
+            }
+        }
+
+        synchronized void finish(TurnOutcome outcome) {
+            finished = true;
+            setReaction(token, chatId, messageId, outcome == TurnOutcome.ANSWERED ? DONE_REACTION : null);
+        }
     }
 
     private void setReaction(String token, String chatId, long messageId, String emoji) {

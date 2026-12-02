@@ -243,6 +243,62 @@ class MessagingOrchestratorTest {
     }
 
     @Test
+    void aTurnTheAgentAnsweredEndsAnswered() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(any(), any())).thenReturn("ok");
+
+        TurnOutcome outcome = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "user-1", "ping"))
+                .await().indefinitely();
+
+        assertEquals(TurnOutcome.ANSWERED, outcome);
+    }
+
+    @Test
+    void aTurnWhoseAgentFailedEndsFailedAfterTheFailureNoticeIsSent() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(any(), any())).thenThrow(new RuntimeException("model unavailable"));
+
+        TurnOutcome outcome = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "user-1", "hello"))
+                .await().indefinitely();
+
+        assertEquals(TurnOutcome.FAILED, outcome);
+        verify(notificationService).send(eq("telegram"), eq("chat-1"), contains("Failed"), any());
+    }
+
+    @Test
+    void aMessageOutsideTheAllowlistIsIgnored() {
+        when(authService.isAuthorized(any())).thenReturn(false);
+
+        TurnOutcome outcome = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "intruder", "hello"))
+                .await().indefinitely();
+
+        assertEquals(TurnOutcome.IGNORED, outcome);
+    }
+
+    @Test
+    void aCommandAnsweredBeforeTheModelEndsAnswered() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(conversationLifecycle.clear(ConversationId.SHARED)).thenReturn(ClearOutcome.CLEARED);
+
+        TurnOutcome outcome = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "user-1", "/reset"))
+                .await().indefinitely();
+
+        assertEquals(TurnOutcome.ANSWERED, outcome);
+    }
+
+    @Test
+    void aReplyThatCouldNotBeDeliveredFailsTheTurn() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(any(), any())).thenReturn("ok");
+        when(notificationService.send(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException("channel gone")));
+
+        Uni<TurnOutcome> turn = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "user-1", "ping"));
+
+        assertThrows(IllegalStateException.class, () -> turn.await().indefinitely());
+    }
+
+    @Test
     void process_returnsUniThatCompletesWithoutValue() {
         when(authService.isAuthorized(any())).thenReturn(true);
         when(agentService.chatSync(any(), any())).thenReturn("ok");

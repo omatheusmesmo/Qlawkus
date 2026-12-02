@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
@@ -57,6 +58,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
 import java.io.IOException;
@@ -259,6 +261,39 @@ class DiscordProviderAdapterTest {
         when(gateway.on(eq(ChatInputAutoCompleteEvent.class), any())).thenReturn(Flux.empty());
         when(gateway.on(eq(ButtonInteractionEvent.class), any())).thenReturn(Flux.empty());
         return gateway;
+    }
+
+    @Test
+    void anOwnersMessageIsAcknowledgedAndEndsWithTheDoneReactionOnceAnswered() {
+        var message = Mockito.mock(Message.class);
+        when(message.addReaction(any())).thenReturn(Mono.empty());
+        when(message.removeSelfReaction(any())).thenReturn(Mono.empty());
+        MessagingMessage mapped = MessagingMessage.text("discord", "42", "7", "hello");
+        when(orchestrator.answer(mapped)).thenReturn(Uni.createFrom().item(TurnOutcome.ANSWERED));
+
+        TurnOutcome outcome = adapter.runTurn(message, mapped).toCompletableFuture().join();
+
+        assertEquals(TurnOutcome.ANSWERED, outcome);
+        InOrder order = Mockito.inOrder(message);
+        order.verify(message).addReaction(DiscordTurnReactions.ACKNOWLEDGED_FALLBACK);
+        order.verify(message).addReaction(DiscordTurnReactions.DONE_FALLBACK);
+        order.verify(message).removeSelfReaction(DiscordTurnReactions.ACKNOWLEDGED_FALLBACK);
+    }
+
+    @Test
+    void aTurnWhoseReplyCouldNotBeDeliveredStillCompletesAndLosesItsReaction() {
+        var message = Mockito.mock(Message.class);
+        when(message.addReaction(any())).thenReturn(Mono.empty());
+        when(message.removeSelfReaction(any())).thenReturn(Mono.empty());
+        MessagingMessage mapped = MessagingMessage.text("discord", "42", "7", "hello");
+        when(orchestrator.answer(mapped)).thenReturn(Uni.createFrom().failure(new IllegalStateException("gone")));
+
+        TurnOutcome outcome = adapter.runTurn(message, mapped).toCompletableFuture().join();
+
+        assertNull(outcome);
+        verify(message).removeSelfReaction(DiscordTurnReactions.ACKNOWLEDGED_FALLBACK);
+        verify(message, never()).addReaction(DiscordTurnReactions.DONE_FALLBACK);
+        verify(presence).turnFinished();
     }
 
     @Test

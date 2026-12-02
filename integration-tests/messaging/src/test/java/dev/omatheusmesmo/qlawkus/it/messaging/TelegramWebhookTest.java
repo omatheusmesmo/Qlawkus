@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.it.messaging;
 
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
@@ -15,6 +16,7 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,7 +32,7 @@ class TelegramWebhookTest {
 
     @BeforeEach
     void setUp() {
-        when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+        when(orchestrator.answer(any())).thenReturn(Uni.createFrom().item(TurnOutcome.ANSWERED));
     }
 
     @Test
@@ -56,7 +58,7 @@ class TelegramWebhookTest {
                 .statusCode(200);
 
         ArgumentCaptor<MessagingMessage> captor = ArgumentCaptor.forClass(MessagingMessage.class);
-        verify(orchestrator, timeout(2000)).process(captor.capture());
+        verify(orchestrator, timeout(2000)).answer(captor.capture());
 
         MessagingMessage captured = captor.getValue();
         assertEquals("telegram", captured.providerId());
@@ -79,6 +81,7 @@ class TelegramWebhookTest {
         await().pollDelay(Duration.ofMillis(300))
                 .atMost(500, TimeUnit.MILLISECONDS)
                 .until(() -> true);
-        verify(orchestrator, org.mockito.Mockito.never()).process(any());
+        verify(orchestrator, never()).answer(any());
+        verify(orchestrator, never()).process(any());
     }
 }

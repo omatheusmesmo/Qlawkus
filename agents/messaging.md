@@ -44,14 +44,24 @@ Slack answers 200 with `ok: false` for a refused card, so `SlackProviderAdapter.
 Telegram's identity is the profile, the reactions and the native card; the behaviour is in `site/content/messaging.adoc`. The invariants a change must keep:
 
 - Telegram enters through `TelegramProviderAdapter.receiveUpdate(update)`, which the poller and the webhook call. Reactions need the owner's Telegram message id, which `MessagingMessage` does not carry, so a caller that maps the update and calls `receive` directly gets no acknowledgement.
-- Reactions use only the two emoji in `ACKNOWLEDGED_REACTION` and `WRITING_REACTION`, both in Telegram's allowed set. Telegram rejects any other emoji with `REACTION_INVALID`. A reaction is best effort: its failure is debug-logged and never fails the turn. The acknowledgement is removed in `onTermination`, so a failed turn clears it too.
-- `reactionDelay` (10 s) is package-private so tests can shorten it; do not make it configuration without a reason.
+- Reactions use only the three emoji in `ACKNOWLEDGED_REACTION`, `WRITING_REACTION` and `DONE_REACTION`, all in Telegram's allowed set (✅ is not). Telegram rejects any other emoji with `REACTION_INVALID`. A reaction is best effort: its failure is debug-logged and never fails the turn. The final reaction is set in `onTermination` from the `TurnOutcome` that `MessagingOrchestrator.answer` returns: only `ANSWERED` gets 👌; `FAILED`, `IGNORED` and a failed `Uni` (the reply was not delivered) clear the reaction.
+- The writing delay is never cancelled. `TurnReactions` serializes the writing tick and the final reaction on one lock and drops a tick after the end, so ✍ can never land after 👌. Discord's `DiscordTurnReactions` follows the same rule; keep the guard as the only mechanism, since a cancel next to it is redundant and no test can tell them apart.
+- `reactionDelay` (10 s) is package-private so tests can shorten it, here and in `DiscordProviderAdapter`; do not make it configuration without a reason.
+- `MessagingOrchestrator.process` is `answer(...).replaceWithVoid()`. An adapter that marks the owner's message calls `answer`; the others keep `process`.
 - The profile sync runs on a worker thread from the `StartupEvent` observer, never on the boot path. It reads each value before writing (Telegram rate-limits `setMyName`), and each step is isolated. A run logs one WARN with the cause and the action, however many steps failed. `TelegramProfileSync.COMMANDS` lists only commands the orchestrator already answers; add one only with its handler.
 - `TelegramCardRenderer` escapes every value. Outside code the full MarkdownV2 set is escaped; inside a field's code span only the backtick and the backslash are, because Telegram reads nothing else there. Adding a character to either set needs a test that pins it.
 - A card is sent with `link_preview_options.is_disabled` on every send and edit. A native send that fails falls back to plain text (no `parse_mode`), deliberately not MarkdownV2: a markup bug must not also silence the fallback that tells the owner about the request.
 - `sendCard` returns the Telegram message id, which `updateCard` edits: the text first, then the keyboard (`editMessageReplyMarkup`, empty to remove it). A failed edit sends the card again as a new message rather than dropping the update.
 - The tool trace (expandable blockquote) and the live crew card are not built yet.
 
+
+## Discord reactions
+
+`DiscordProviderAdapter.runTurn` puts `DiscordTurnReactions` on the owner's message; the behaviour is in the Discord identity section of `site/content/messaging.adoc`.
+
+- Discord adds and removes one reaction per call, so a change adds the new reaction before removing the old one (the message is never bare), and every change is chained on `pending` so the calls reach Discord in order even though the working tick fires on a timer thread.
+- Each mark is the application emoji from `DiscordAppEmojis.reaction(mark)`, falling back to Unicode when the mark was not uploaded. The failed mark has no Unicode stand-in on purpose: the failure notice is already in the chat, and ❌ next to it adds nothing.
+- `runTurn` passes `null` to `finish` when the orchestrator's `Uni` fails (the reply was not delivered), which ends like `FAILED`. The returned stage never fails, because `handleMessage` hangs the typing indicator on it.
 
 ## attachments/
 

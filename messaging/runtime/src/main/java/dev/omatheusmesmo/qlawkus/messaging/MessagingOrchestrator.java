@@ -107,18 +107,26 @@ public class MessagingOrchestrator {
     OwnerChatDirectory ownerChats;
 
     public Uni<Void> process(MessagingMessage message) {
+        return answer(message).replaceWithVoid();
+    }
+
+    /**
+     * Runs the owner's message like {@link #process} and says how it ended, so an adapter can leave a final mark on
+     * the message. The {@code Uni} fails when the reply itself could not be delivered.
+     */
+    public Uni<TurnOutcome> answer(MessagingMessage message) {
         String channel = message.providerId();
         if (!authService.isAuthorized(message)) {
             MessagingLog.warn(channel, null, "Message rejected provider=%s userId=%s reason=allowlist",
                     channel, message.userId());
-            return Uni.createFrom().voidItem();
+            return Uni.createFrom().item(TurnOutcome.IGNORED);
         }
 
         return Uni.createFrom().deferred(() -> processAuthorized(message))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
 
-    private Uni<Void> processAuthorized(MessagingMessage message) {
+    private Uni<TurnOutcome> processAuthorized(MessagingMessage message) {
         String channel = message.providerId();
         ownerChats.remember(channel, message.chatId());
         String conversation = memoryId(message);
@@ -129,35 +137,40 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> preModelHandlers.handle(message.text()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         if (ConversationLifecycle.isResetCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> conversationLifecycle.clear(conversation).reply())
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         if (!message.attachments().isEmpty()) {
-            return analyzeAttachments(message, conversation);
+            return analyzeAttachments(message, conversation).replaceWith(TurnOutcome.ANSWERED);
         }
         if (ToolProgressSettings.isVerboseCommand(message.text())) {
-            return notificationService.send(channel, message.replyChatId(), cycleAuthorizedToolProgress(message), conversation);
+            return notificationService.send(channel, message.replyChatId(), cycleAuthorizedToolProgress(message), conversation)
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         if (ApprovalCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> approvalCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         if (PermissionCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> permissionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         long startMs = System.currentTimeMillis();
@@ -174,9 +187,10 @@ public class MessagingOrchestrator {
                 .onFailure().invoke(err -> Log.errorf(err,
                         "MessagingOrchestrator: processing failed userId=%s elapsedMs=%d",
                         message.userId(), System.currentTimeMillis() - startMs))
-                .onFailure().recoverWithItem(err -> AgentResult.textOnly(
-                        "⚠️ Failed to process your message: " + summarizeError(err)))
-                .flatMap(result -> deliver(message, result, conversation));
+                .map(result -> new AgentReply(result, TurnOutcome.ANSWERED))
+                .onFailure().recoverWithItem(err -> new AgentReply(AgentResult.textOnly(
+                        "⚠️ Failed to process your message: " + summarizeError(err)), TurnOutcome.FAILED))
+                .flatMap(turn -> deliver(message, turn.result(), conversation).replaceWith(turn.outcome()));
     }
 
     private Uni<Void> analyzeAttachments(MessagingMessage message, String conversation) {
@@ -396,6 +410,9 @@ public class MessagingOrchestrator {
         static AgentResult textOnly(String text) {
             return new AgentResult(text, false, null);
         }
+    }
+
+    private record AgentReply(AgentResult result, TurnOutcome outcome) {
     }
 
     private String resolveText(MessagingMessage message, String conversation) {
