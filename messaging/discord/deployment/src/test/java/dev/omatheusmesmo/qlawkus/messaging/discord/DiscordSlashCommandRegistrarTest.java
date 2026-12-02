@@ -36,6 +36,22 @@ class DiscordSlashCommandRegistrarTest {
     }
 
     @Test
+    void noCommandListsARequiredOptionAfterAnOptionalOne() {
+        for (ApplicationCommandRequest command : DiscordSlashCommandRegistrar.commands()) {
+            assertRequiredOptionsFirst("/" + command.name(), command.options().toOptional().orElse(List.of()));
+        }
+    }
+
+    @Test
+    void noteTakesTheCrewAndTheTextAndThenTheOptionalWorker() {
+        ApplicationCommandRequest note = DiscordSlashCommandRegistrar.commands().stream()
+                .filter(command -> "note".equals(command.name())).findFirst().orElseThrow();
+
+        assertEquals(List.of("crew", "text", "worker"),
+                note.options().get().stream().map(ApplicationCommandOptionData::name).toList());
+    }
+
+    @Test
     void approveAndDenyTakeARequiredAutocompletedIdOption() {
         for (ApplicationCommandRequest command : DiscordSlashCommandRegistrar.commands()) {
             if (!"approve".equals(command.name()) && !"deny".equals(command.name())) {
@@ -85,6 +101,21 @@ class DiscordSlashCommandRegistrarTest {
         verify(service, times(6)).createGlobalApplicationCommand(eq(1L), sent.capture());
         assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset"),
                 sent.getAllValues().stream().map(ApplicationCommandRequest::name).toList());
+    }
+
+    /**
+     * Discord refuses a command whose required option follows an optional one (HTTP 400, code 50035,
+     * APPLICATION_COMMAND_OPTIONS_REQUIRED_INVALID), so the command is never registered.
+     */
+    private static void assertRequiredOptionsFirst(String path, List<ApplicationCommandOptionData> options) {
+        boolean optionalSeen = false;
+        for (ApplicationCommandOptionData option : options) {
+            boolean required = option.required().toOptional().orElse(false);
+            assertTrue(!required || !optionalSeen,
+                    path + " lists the required option " + option.name() + " after an optional one");
+            optionalSeen |= !required;
+            assertRequiredOptionsFirst(path + " " + option.name(), option.options().toOptional().orElse(List.of()));
+        }
     }
 
     private static GatewayDiscordClient gatewayWith(ApplicationService service) {
