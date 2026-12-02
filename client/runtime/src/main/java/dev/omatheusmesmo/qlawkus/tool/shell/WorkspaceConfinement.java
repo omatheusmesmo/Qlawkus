@@ -61,6 +61,11 @@ public class WorkspaceConfinement {
             return new SecurityResult(false, "", "", workdir);
         }
 
+        SecurityResult tilde = rejectOtherUserHome(workdir);
+        if (tilde != null) {
+            return tilde;
+        }
+
         Path resolved = resolveCanonical(workdir);
         Path workspace = getWorkspacePath();
 
@@ -79,6 +84,34 @@ public class WorkspaceConfinement {
                     "path_traversal", workdir);
         }
 
+        return new SecurityResult(false, "", "", workdir);
+    }
+
+    /**
+     * After {@link #check} passes, verifies the workdir exists on disk. Skipped when workdir is omitted.
+     */
+    public SecurityResult ensureWorkdirExists(String workdir) {
+        if (workdir == null || workdir.isBlank()) {
+            return new SecurityResult(false, "", "", workdir);
+        }
+        SecurityResult tilde = rejectOtherUserHome(workdir);
+        if (tilde != null) {
+            return tilde;
+        }
+        Path resolved = resolveCanonical(workdir);
+        Path workspace = getWorkspacePath();
+        if (resolved == null) {
+            return new SecurityResult(true,
+                    "Cannot resolve working directory (workspace root: " + workspace + ").",
+                    "path_resolution", workdir);
+        }
+        if (!Files.isDirectory(resolved)) {
+            String display = workdirDisplay(resolved, workspace);
+            Log.warnf("WorkspaceConfinement: workdir does not exist: workdir='%s' (resolved='%s')", workdir, resolved);
+            return new SecurityResult(true,
+                    "Working directory does not exist: " + display,
+                    "workdir_missing", workdir);
+        }
         return new SecurityResult(false, "", "", workdir);
     }
 
@@ -125,6 +158,7 @@ public class WorkspaceConfinement {
      */
     public Path resolveCanonical(String pathStr) {
         try {
+            pathStr = expandTildeToWorkspace(pathStr);
             if (pathStr == null || pathStr.isBlank()) {
                 return workspaceReal();
             }
@@ -236,6 +270,50 @@ public class WorkspaceConfinement {
                 throw new IllegalStateException("Workspace root cannot be the user home directory '" + home + "'. Use a subdirectory instead.");
             }
         }
+    }
+
+    /**
+     * Maps {@code ~} and {@code ~/path} to the workspace root (the agent's home for tools).
+     * Other {@code ~user} forms are not expanded here; {@link #check} rejects them.
+     */
+    static String expandTildeToWorkspace(String pathStr) {
+        if (pathStr == null || pathStr.isBlank()) {
+            return pathStr;
+        }
+        String trimmed = pathStr.trim();
+        if (trimmed.equals("~")) {
+            return "";
+        }
+        if (trimmed.startsWith("~/")) {
+            String rest = trimmed.substring(2);
+            return rest.isEmpty() ? "" : rest;
+        }
+        return trimmed;
+    }
+
+    private static SecurityResult rejectOtherUserHome(String workdir) {
+        if (workdir == null || workdir.isBlank()) {
+            return null;
+        }
+        String trimmed = workdir.trim();
+        if (trimmed.startsWith("~") && trimmed.length() > 1 && trimmed.charAt(1) != '/') {
+            return new SecurityResult(true,
+                    "Working directory syntax is not supported: only ~ and paths under ~/ are allowed (workspace root).",
+                    "path_traversal", workdir);
+        }
+        return null;
+    }
+
+    private static String workdirDisplay(Path resolved, Path workspace) {
+        try {
+            Path relative = workspace.relativize(resolved);
+            if (!relative.isAbsolute() && !relative.toString().startsWith("..")) {
+                return relative.toString();
+            }
+        } catch (RuntimeException ignored) {
+            return resolved.toString();
+        }
+        return resolved.toString();
     }
 
     void ensureWorkspaceExists(Path workspace) {

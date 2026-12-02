@@ -46,6 +46,8 @@ public class ShellTool implements ApprovalSummary {
 
     public static final int RUN_AS_FAILURE_EXIT_CODE = -5;
 
+    public static final int WORKDIR_MISSING_EXIT_CODE = -6;
+
     static final Set<String> DEVTOOLS_IMAGE_EXECUTABLES = Set.of("git", "gh");
 
     @Inject
@@ -130,6 +132,9 @@ public class ShellTool implements ApprovalSummary {
         }
 
         SecurityResult pathCheck = workspaceConfinement.check(workdir);
+        if (!pathCheck.blocked() && workdir != null && !workdir.isBlank()) {
+            pathCheck = workspaceConfinement.ensureWorkdirExists(workdir);
+        }
         if (pathCheck.blocked()) {
             Log.warnf("ShellTool: workdir blocked: %s", secretRedactor.redact(pathCheck.toString()));
             CommandResult result = blockedResult(pathCheck, start);
@@ -174,6 +179,10 @@ public class ShellTool implements ApprovalSummary {
         Log.debugf("ShellTool: executing '%s' in %s (timeout=%s)", loggable, dir,
                 timeoutSeconds != null ? timeoutSeconds + "s" : "none");
 
+        if (!Files.isDirectory(dir)) {
+            return workdirMissingResult(dir, loggable, start);
+        }
+
         Process process;
         try {
             ProcessBuilder pb = new ProcessBuilder()
@@ -186,6 +195,9 @@ public class ShellTool implements ApprovalSummary {
         } catch (RunAsLauncher.LauncherException e) {
             return launcherFailed(e.getMessage(), loggable, start);
         } catch (IOException e) {
+            if (!Files.isDirectory(dir)) {
+                return workdirMissingResult(dir, loggable, start);
+            }
             if (runAs.enabled()) {
                 return launcherFailed(e.getMessage(), loggable, start);
             }
@@ -271,6 +283,15 @@ public class ShellTool implements ApprovalSummary {
                 duration,
                 truncated
         );
+    }
+
+    private CommandResult workdirMissingResult(Path dir, String loggable, long start) {
+        Path workspace = workspaceConfinement.getWorkspacePath();
+        String message = "Working directory does not exist or is not a directory: " + dir
+                + " (workspace: " + workspace + ")";
+        Log.warnf("ShellTool: %s; command '%s' was not run", message, loggable);
+        return new CommandResult("", message, WORKDIR_MISSING_EXIT_CODE,
+                System.currentTimeMillis() - start, false);
     }
 
     private CommandResult launcherFailed(String detail, String loggable, long start) {
@@ -385,7 +406,11 @@ public class ShellTool implements ApprovalSummary {
         }
 
         if (workdir != null && !workdir.isBlank()) {
-            return workspaceConfinement.check(workdir);
+            SecurityResult path = workspaceConfinement.check(workdir);
+            if (path.blocked()) {
+                return path;
+            }
+            return workspaceConfinement.ensureWorkdirExists(workdir);
         }
 
         return new SecurityResult(false, "", "", command);

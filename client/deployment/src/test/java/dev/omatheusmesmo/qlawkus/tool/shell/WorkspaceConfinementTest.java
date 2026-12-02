@@ -96,6 +96,47 @@ class WorkspaceConfinementTest {
     }
 
     @Test
+    void resolveCanonical_tilde_mapsToWorkspaceRoot() {
+        Path result = workspaceConfinement.resolveCanonical("~");
+        assertEquals(workspaceConfinement.getWorkspacePath(), result);
+    }
+
+    @Test
+    void resolveCanonical_tildeSubpath_resolvesInsideWorkspace() throws IOException {
+        Path workspace = workspaceConfinement.getWorkspacePath();
+        Path sub = workspace.resolve("tilde-test-dir");
+        Files.createDirectories(sub);
+        try {
+            Path result = workspaceConfinement.resolveCanonical("~/tilde-test-dir");
+            assertEquals(sub.toRealPath(), result.toRealPath());
+        } finally {
+            Files.deleteIfExists(sub);
+        }
+    }
+
+    @Test
+    void check_otherUserHome_blocked() {
+        SecurityResult result = workspaceConfinement.check("~root");
+        assertTrue(result.blocked());
+        assertEquals("path_traversal", result.pattern());
+    }
+
+    @Test
+    void check_tildeClimbingOutOfTheWorkspace_blocked() {
+        SecurityResult result = workspaceConfinement.check("~/../..");
+        assertTrue(result.blocked());
+        assertEquals("path_traversal", result.pattern());
+    }
+
+    @Test
+    void ensureWorkdirExists_missingWorkdir_blocked() {
+        SecurityResult result = workspaceConfinement.ensureWorkdirExists("definitely-not-a-workdir-783");
+        assertTrue(result.blocked());
+        assertEquals("workdir_missing", result.pattern());
+        assertTrue(result.reason().contains("does not exist"));
+    }
+
+    @Test
     void isRestrictToWorkspace_defaultIsTrue() {
         assertTrue(workspaceConfinement.isRestrictToWorkspace(),
             "restrictToWorkspace should default to true");

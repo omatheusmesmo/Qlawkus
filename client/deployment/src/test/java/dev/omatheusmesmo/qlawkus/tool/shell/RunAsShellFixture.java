@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.tool.shell;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -22,7 +24,7 @@ final class RunAsShellFixture {
 
     final ShellConfig shellConfig = mock(ShellConfig.class);
 
-    final WorkspaceConfinement confinement = mock(WorkspaceConfinement.class);
+    final WorkspaceConfinement confinement;
 
     final Path workspace;
 
@@ -32,10 +34,14 @@ final class RunAsShellFixture {
                 "SHELL", "JAVA_HOME", "TMPDIR"));
         when(shellConfig.secretEnv()).thenReturn(Map.of("GH_TOKEN", Optional.of(CANARY_VALUE),
                 "QLAWKUS_TEST_SECRET", Optional.of(CANARY_VALUE)));
-        when(confinement.check(any())).thenReturn(new SecurityResult(false, "", "", ""));
-        when(confinement.resolveCanonical(any())).thenReturn(workspace);
-        when(confinement.getWorkspacePath()).thenReturn(workspace);
-        when(confinement.getWorkspaceEnv()).thenReturn(Map.of("WORKSPACE_FILE_VARIABLE", CANARY_VALUE));
+        if (!Files.isDirectory(workspace)) {
+            throw new IllegalStateException("workspace is not a directory: " + workspace);
+        }
+        WorkspaceConfinement real = new WorkspaceConfinement();
+        real.workspaceRoot = workspace.toAbsolutePath().normalize().toString();
+        real.restrictToWorkspace = true;
+        real.workspaceEnv = Map.of("WORKSPACE_FILE_VARIABLE", CANARY_VALUE);
+        confinement = spy(real);
     }
 
     static RunAsLauncher launcher(Path sudo, String path) {

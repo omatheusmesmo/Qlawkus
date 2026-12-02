@@ -325,6 +325,10 @@ public class PtySessionManager {
         if (security.blocked()) {
             throw new SecurityException("Workdir blocked: " + security.reason());
         }
+        security = workspaceConfinement.ensureWorkdirExists(workdir);
+        if (security.blocked()) {
+            throw new SecurityException("Workdir blocked: " + security.reason());
+        }
         return workspaceConfinement.resolveCanonical(workdir).toFile();
     }
 
