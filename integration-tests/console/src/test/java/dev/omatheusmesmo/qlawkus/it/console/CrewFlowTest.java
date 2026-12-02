@@ -197,6 +197,7 @@ class CrewFlowTest {
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1).withRequestBody(containing(SYNTHESIS))
                 .willReturn(answer("chat-synthesis-marker: the release is fine.")));
         delivered.events().clear();
+        delivered.cards().clear();
         delivery.set("telegram:42", "telegram", "42");
         AgentTurn turn = AgentTurn.open("telegram:42", "telegram", false).request("Is the release fine?");
         try {
@@ -207,14 +208,16 @@ class CrewFlowTest {
         }
 
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (delivered.events().isEmpty() && System.nanoTime() < deadline) {
+        while (delivered.cards().isEmpty() && System.nanoTime() < deadline) {
             Thread.sleep(100);
         }
 
-        assertEquals(1, delivered.events().size());
-        assertEquals("telegram", delivered.events().get(0).providerId());
-        assertEquals("42", delivered.events().get(0).chatId());
-        assertEquals("chat-synthesis-marker: the release is fine.", delivered.events().get(0).response());
+        assertEquals(1, delivered.cards().size());
+        assertTrue(delivered.events().isEmpty());
+        assertEquals("telegram", delivered.cards().get(0).providerId());
+        assertEquals("42", delivered.cards().get(0).chatId());
+        assertTrue(DeliveredNotices.text(delivered.cards().get(0))
+                .contains("chat-synthesis-marker: the release is fine."));
         assertTrue(synthesisInput().contains("Is the release fine?"));
     }
 

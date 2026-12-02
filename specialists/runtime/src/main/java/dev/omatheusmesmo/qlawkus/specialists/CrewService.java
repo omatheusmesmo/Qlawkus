@@ -1086,7 +1086,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Log.infof("Crew reply delivered crew=%s", crew.id());
             return;
         }
-        send(crew, clean);
+        sendReplyCard(crew, clean);
         Log.infof("Crew reply delivered crew=%s", crew.id());
     }
 
@@ -1133,9 +1133,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return done == crew.workers().size() ? CardState.DONE : CardState.FAILED;
     }
 
-    private void send(Crew crew, String text) {
+    private void sendReplyCard(Crew crew, String summary) {
         try {
-            replies.accept(new WorkflowResultReadyEvent(crew.origin().providerId(), crew.origin().chatId(), text));
+            notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
+                    CrewCards.finished(crew, settings.maxTokens(), summary)));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
