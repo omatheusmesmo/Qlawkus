@@ -28,6 +28,7 @@ final class CrewCards {
         };
         MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, title)
                 .line(new UntrustedText(bounded(crew.title())));
+        workers(card, crew);
         if (total > 0) {
             card.progress((int) done, total);
         }
@@ -47,11 +48,7 @@ final class CrewCards {
             card.line(new OwnedText("Stopped: token budget of " + maxTokens + " reached at " + crew.tokens()
                     + " tokens."));
         }
-        for (int index = 0; index < crew.workers().size(); index++) {
-            CrewWorker worker = crew.workers().get(index);
-            card.field("Worker " + (index + 1),
-                    new UntrustedText(CrewWorkerOutline.cardLabel(worker, crew, false)));
-        }
+        workers(card, crew);
         if (summary != null && !summary.isBlank()) {
             card.line(new UntrustedText(summary));
         }
@@ -59,6 +56,23 @@ final class CrewCards {
             card.progress((int) done, crew.workers().size());
         }
         return card.footer(footer(crew, maxTokens)).build();
+    }
+
+    private static void workers(MessageCard.Builder card, Crew crew) {
+        for (int index = 0; index < crew.workers().size(); index++) {
+            CrewWorker worker = crew.workers().get(index);
+            card.field(mark(worker.state()), "Worker " + (index + 1),
+                    new UntrustedText(CrewWorkerOutline.cardLabel(worker, crew, false)));
+        }
+    }
+
+    static CardState mark(WorkerState state) {
+        return switch (state) {
+            case QUEUED -> CardState.WAITING;
+            case RUNNING -> CardState.WORKING;
+            case DONE -> CardState.DONE;
+            case FAILED, TIMEOUT, CANCELLED, INTERRUPTED -> CardState.FAILED;
+        };
     }
 
     private static String footer(Crew crew, long maxTokens) {

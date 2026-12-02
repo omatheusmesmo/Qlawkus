@@ -104,6 +104,30 @@ class DiscordCardMessagesTest {
     }
 
     @Test
+    void aCardIsAHeaderWithItsProgressOneBodyAndASmallFooter() {
+        MessageCard card = MessageCard.builder(CardKind.CREW, CardState.WORKING, "Crew running")
+                .line(new UntrustedText("release check"))
+                .field(CardState.DONE, "Worker 1", new UntrustedText("changelog (DONE)"))
+                .field(CardState.WORKING, "Worker 2", new UntrustedText("build (RUNNING)"))
+                .progress(1, 2)
+                .footer("Crew 7f3a")
+                .build();
+
+        List<ComponentData> parts = DiscordCardMessages.componentsRequest(card, BRAND, PLAIN, NONCE)
+                .components().get().getFirst().components().get();
+
+        assertEquals(List.of(TEXT_DISPLAY, SEPARATOR, TEXT_DISPLAY, TEXT_DISPLAY),
+                parts.stream().map(ComponentData::type).toList());
+        String header = parts.get(0).content().get();
+        assertTrue(header.startsWith(BrandMarks.WORKING + " **Crew running**\n"), header);
+        assertTrue(header.contains(BrandMarks.progress(1, 2)), header);
+        String body = parts.get(2).content().get();
+        assertEquals("release check\n" + BrandMarks.DONE + " **Worker 1** changelog \\(DONE\\)\n"
+                + BrandMarks.WORKING + " **Worker 2** build \\(RUNNING\\)", body);
+        assertEquals("-# Crew 7f3a", parts.get(3).content().get());
+    }
+
+    @Test
     void theEmbedFallbackCarriesTheSameStateAccentAndTextWithoutComponentsV2() {
         MessageCard card = approval(CardState.DONE);
 

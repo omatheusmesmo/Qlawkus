@@ -24,8 +24,8 @@ public final class TelegramCardRenderer {
         List<String> lines = new ArrayList<>();
         lines.add(CardTextRenderer.mark(card.state()) + " *" + escape(card.title()) + "*");
         card.lines().forEach(line -> lines.add(escape(line.value())));
-        card.fields().forEach(field -> lines.add(
-                "`" + escapeCode(field.label() + ": " + field.value().value()) + "`"));
+        card.fields().forEach(field -> lines.add(CardTextRenderer.markPrefix(field)
+                + "`" + escapeCode(field.label() + ": " + field.value().value()) + "`"));
         card.progress().ifPresent(progress -> lines.add(escape(BrandMarks.progress(progress.done(), progress.total()))));
         card.footer().ifPresent(footer -> lines.add("_" + escape(footer) + "_"));
         return String.join("\n", lines);
