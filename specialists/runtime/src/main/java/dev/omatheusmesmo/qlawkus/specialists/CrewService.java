@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -661,7 +662,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             error = stopped.getClass().getSimpleName();
             Log.debugf("Crew %s worker %s stopped (%s)", job.crewId, job.name, error);
         } catch (RuntimeException | Error failure) {
-            error = failure.getClass().getSimpleName();
+            error = ModelProblems.summarize(failure);
             if (alreadyEnded(job)) {
                 Log.debugf("Crew %s worker %s stopped after settle (%s)", job.crewId, job.name, error);
             } else {

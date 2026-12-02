@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ContextOverflowException;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import java.io.IOException;
@@ -158,6 +159,25 @@ class CrewServiceTest {
         assertEquals(WorkerState.FAILED, workers.get(0).state());
         assertEquals("IllegalStateException", workers.get(0).error());
         assertEquals(WorkerState.DONE, workers.get(1).state());
+        assertFalse(read(started.id()).contains("private"));
+    }
+
+    @Test
+    void aFailingWorkerRecordsTheTypeOfTheRootCauseAndAContextOverflowItsNumbers() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), conversation -> {
+            if (conversation.endsWith("-a")) {
+                throw new RuntimeException("agent failed", new IllegalStateException("provider said something private"));
+            }
+            throw new RuntimeException("agent failed", new ContextOverflowException(ServedTier.FALLBACK, 9000, 4096));
+        });
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        List<CrewWorker> workers = service.status(started.id()).workers();
+        assertEquals("RuntimeException, caused by IllegalStateException", workers.get(0).error());
+        assertTrue(workers.get(1).error().contains("4096") && workers.get(1).error().contains("fallback"),
+                workers.get(1).error());
         assertFalse(read(started.id()).contains("private"));
     }
 

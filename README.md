@@ -136,6 +136,7 @@ All runtime config is via `.env` (gitignored) or shell exports. See [`.env.examp
 | `GRAFANA_ADMIN_PASSWORD` | none | Grafana admin password for the bundled `lgtm` service. Required: Grafana will not start without it |
 | `EMBEDDING_DIMENSION` | provider default (NVIDIA `2048`, others `1024`) | Must match embedding model output; a change re-embeds stored vectors at the next boot |
 | `OLLAMA_FALLBACK_MODEL` | `qwen3.5:4b` | Ollama fallback chat model |
+| `OLLAMA_FALLBACK_NUM_CTX` | `16384` | Context window the Ollama fallback model is loaded with; every call to it is fitted to this size |
 | `OLLAMA_FALLBACK_EMBEDDING_MODEL` | `mxbai-embed-large` | Ollama fallback embedding model |
 | `QLAWKUS_ADMIN_PASSWORD_HASH` | — (optional: first-run setup in the console when unset) | Argon2id hash for the admin user — see [Authentication](#authentication) |
 | `POSTGRES_DB` | `qlawkus` | Database name (Docker Compose) |
