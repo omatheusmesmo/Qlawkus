@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -38,7 +39,8 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
 
   @Override
   @Transactional
-  public void updateMessages(String memoryId, List<ChatMessage> messages) {
+  public void updateMessages(String memoryId, List<ChatMessage> incoming) {
+    List<ChatMessage> messages = RecalledMemory.withoutRecall(incoming);
     List<ChatMessageEntity> existing = ChatMessageEntity.findByMemoryIdOrdered(memoryId);
     Set<String> existingJson = existing.stream().map(ChatMessageEntity::jsonWithType).collect(Collectors.toSet());
 
@@ -61,10 +63,11 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
 
   @Override
   @Transactional
-  public void appendMessages(String memoryId, List<ChatMessage> messages, boolean completesTurn) {
-    if (messages.isEmpty()) {
+  public void appendMessages(String memoryId, List<ChatMessage> incoming, boolean completesTurn) {
+    if (incoming.isEmpty()) {
       return;
     }
+    List<ChatMessage> messages = RecalledMemory.withoutRecall(incoming);
     for (ChatMessage message : messages) {
       ChatMessageEntity.fromChatMessage(memoryId, message).persist();
     }
