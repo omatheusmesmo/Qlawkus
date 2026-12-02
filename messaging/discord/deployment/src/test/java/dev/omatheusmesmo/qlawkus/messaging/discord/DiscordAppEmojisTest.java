@@ -1,6 +1,9 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
+import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.emoji.Emoji;
 import discord4j.discordjson.json.ApplicationEmojiCreateRequest;
 import discord4j.discordjson.json.ApplicationEmojiDataList;
 import discord4j.discordjson.json.EmojiData;
@@ -17,6 +20,7 @@ import reactor.core.publisher.Mono;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -104,6 +108,24 @@ class DiscordAppEmojisTest {
         verify(emojis, times(NAMES.size())).createApplicationEmoji(eq(APP_ID), any(ApplicationEmojiCreateRequest.class));
         assertEquals("✕ **Failed**", appEmojis.decorate("✕ **Failed**"));
         assertEquals("<:qlawkus_working:100> **Working**", appEmojis.decorate("◐ **Working**"));
+    }
+
+    @Test
+    void anUploadedMarkIsAlsoAReactionEmojiAndAMissingOneIsNot() {
+        when(emojis.getApplicationEmojis(APP_ID)).thenReturn(Mono.just(list()));
+        when(emojis.createApplicationEmoji(eq(APP_ID), any(ApplicationEmojiCreateRequest.class)))
+                .thenAnswer(invocation -> {
+                    ApplicationEmojiCreateRequest request = invocation.getArgument(1);
+                    return "qlawkus_failed".equals(request.name())
+                            ? Mono.error(new IOException("upload refused"))
+                            : Mono.just(uploaded(request));
+                });
+
+        appEmojis.sync(gateway, APP);
+
+        assertEquals(Optional.of(Emoji.custom(Snowflake.of(104L), "qlawkus_waiting", false)),
+                appEmojis.reaction(BrandMarks.WAITING));
+        assertEquals(Optional.empty(), appEmojis.reaction(BrandMarks.FAILED));
     }
 
     @ParameterizedTest

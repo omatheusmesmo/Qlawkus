@@ -73,6 +73,7 @@ Clearing, by the idle reset or on request, never loses the day: the cleared mess
    * Read Message History
    * Use Slash Commands
    * Attach Files (for voice messages and generated files)
+   * Add Reactions (for the reactions on your message, see <<_discord_identity,Discord identity>>)
 4. Copy the generated URL, open in browser, and invite to your server
 
 === 3. Environment Variables
@@ -156,6 +157,8 @@ The uploaded emoji replaces the glyph that starts a card's title. Tool progress 
 
 Qlawkus speaks in plain text; the platform shows cards. On Discord the kumquat edge is an accented Components V2 container in three parts: a header with the state mark, the bold title and the progress bar; one body with the lines and the fields, a field that names something with a state (a crew worker) opening with that state's mark; and a footer in Discord's small grey subtext. A divider separates the header from the body, and another one the buttons below. Cards take the accent colour from the xref:brand.adoc[Brand Kit] for their state. When Discord refuses Components V2, the same text and colour are sent as an embed, and then as plain text.
 
+Your message carries a reaction while the agent works on it, drawn with the brand's status marks: the waiting mark when the turn starts, the working mark when it is still running after 10 seconds, and the done mark when the reply was sent. The done mark stays, so the channel shows which messages were answered. A turn the agent failed ends with the failed mark next to the failure notice, and a message from someone outside the allowlist loses its reaction. A mark that could not be uploaded as an application emoji falls back to 👀, ✍️ and ✅, and a failed turn then only loses its reaction. In a guild channel the bot needs the *Add Reactions* permission; without it the turn runs the same with no reactions.
+
 Free-text replies from the agent suppress link embeds, and markdown tables from tools or the model are turned into bullet lists (or a short monospace block when the table is narrow) so pipe rows never show raw on mobile.
 
 When a background crew starts in a guild channel, the bot posts the live crew card there and opens a thread from that message. The channel card shows the crew title, the progress bar and each worker with its mark (done, working, waiting or failed), and carries two buttons while the crew runs: *Status* asks the agent for that crew's status and *Cancel crew* asks it to cancel the crew, each as an ordinary turn from the person who pressed it, so only someone on the allowlist gets an answer and the cancel goes through the agent's usual permissions. The buttons disappear when the crew settles. Worker updates, notes, the approval prompts a worker raises and the full completion card go in the thread, which is archived when the crew settles. In a direct message the same card is edited in place, like Telegram.
@@ -232,7 +235,7 @@ The menu follows the commands the agent answers, so a new owner command appears 
 
 === Reactions and typing
 
-While a turn runs, the owner's message carries a reaction, so the owner sees that the agent picked the message up without a status message in the chat:
+While a turn runs, the owner's message carries a reaction, so the owner sees that the agent picked the message up without a status message in the chat. The last one stays and says how the turn ended:
 
 [cols="1,3", options="header"]
 |===
@@ -243,9 +246,12 @@ While a turn runs, the owner's message carries a reaction, so the owner sees tha
 
 | ✍
 | The turn is still running after 10 seconds.
+
+| 👌
+| The reply was sent. It replaces the others and stays on the message.
 |===
 
-Both reactions are removed when the turn ends, whether the reply was sent or the turn failed, so the chat is left with the reply alone. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, and Qlawkus uses only the two above.
+When the turn fails, the owner gets the failure notice and the reaction is removed, so 👌 marks only the messages that were answered. A message from someone outside the allowlist loses its reaction too. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, so the brand marks Discord reacts with are not available here, and Qlawkus uses only the three above.
 
 == Documents and images
 

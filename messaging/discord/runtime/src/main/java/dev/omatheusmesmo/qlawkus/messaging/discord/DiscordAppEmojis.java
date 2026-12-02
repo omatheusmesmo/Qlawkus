@@ -2,7 +2,9 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
+import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.emoji.Emoji;
 import discord4j.discordjson.json.ApplicationEmojiCreateRequest;
 import discord4j.discordjson.json.ApplicationEmojiDataList;
 import discord4j.discordjson.json.EmojiData;
@@ -41,6 +43,8 @@ public class DiscordAppEmojis {
 
     private volatile Map<String, String> markups = Map.of();
 
+    private volatile Map<String, Emoji> reactions = Map.of();
+
     /**
      * Replaces the glyph that starts the text with the application emoji for it, when one is uploaded. Only a glyph
      * at the very start followed by a space is replaced, so model text that contains a glyph is left as written.
@@ -53,6 +57,14 @@ public class DiscordAppEmojis {
             }
         }
         return text;
+    }
+
+    /**
+     * The application emoji for a status mark, to react with. Empty when the mark is not uploaded, so the caller picks
+     * its own Unicode fallback.
+     */
+    public Optional<Emoji> reaction(String mark) {
+        return Optional.ofNullable(reactions.get(mark));
     }
 
     /**
@@ -74,9 +86,16 @@ public class DiscordAppEmojis {
                     return emojis.getApplicationEmojis(appId.get())
                             .flatMapMany(existing -> resolveAll(emojis, appId.get(), existing));
                 })
-                .collectMap(Resolved::mark, Resolved::markup)
+                .collectList()
                 .subscribe(resolved -> {
-                            markups = Map.copyOf(resolved);
+                            Map<String, String> markupsByMark = new HashMap<>();
+                            Map<String, Emoji> reactionsByMark = new HashMap<>();
+                            resolved.forEach(mark -> {
+                                markupsByMark.put(mark.mark(), mark.markup());
+                                reactionsByMark.put(mark.mark(), mark.reaction());
+                            });
+                            markups = Map.copyOf(markupsByMark);
+                            reactions = Map.copyOf(reactionsByMark);
                             Log.infof("Discord: %d of %d status marks ready as application emoji", resolved.size(),
                                     BRAND_EMOJIS.size());
                         },
@@ -112,7 +131,7 @@ public class DiscordAppEmojis {
     }
 
     private static Optional<Resolved> markOf(BrandEmoji brand, EmojiData emoji) {
-        return emoji.id().map(id -> new Resolved(brand.mark(), "<:" + brand.name() + ":" + id.asString() + ">"));
+        return emoji.id().map(id -> new Resolved(brand.mark(), brand.name(), Snowflake.of(id.asString())));
     }
 
     private static String pngDataUri(String resource) throws IOException {
@@ -135,6 +154,14 @@ public class DiscordAppEmojis {
     record BrandEmoji(String name, String mark, String resource) {
     }
 
-    private record Resolved(String mark, String markup) {
+    private record Resolved(String mark, String name, Snowflake id) {
+
+        String markup() {
+            return "<:" + name + ":" + id.asString() + ">";
+        }
+
+        Emoji reaction() {
+            return Emoji.custom(id, name, false);
+        }
     }
 }
