@@ -363,10 +363,12 @@ class CrewTemplateToolsTest {
         delivery.set("telegram:42", "telegram", "42", true);
         String scheduledRun = tools.runCrewTemplate("interactive-only", Map.of());
         assertTrue(scheduledRun.startsWith("Started crew "), scheduledRun);
+        awaitSettled(scheduledRun);
 
         delivery.set(ConversationId.SHARED, "telegram", "42", true);
         String routineRun = tools.runCrewTemplate("interactive-only", Map.of());
         assertTrue(routineRun.startsWith("Started crew "), routineRun);
+        awaitSettled(routineRun);
 
         delivery.set(ConversationId.HEARTBEAT, "discord", "42", true);
         String refused = tools.runCrewTemplate("interactive-only", Map.of());
@@ -376,8 +378,7 @@ class CrewTemplateToolsTest {
 
         String allowed = tools.runCrewTemplate("heartbeat-ready", Map.of());
         assertTrue(allowed.startsWith("Started crew "), allowed);
-        String crewId = allowed.substring("Started crew ".length(), "Started crew ".length() + 16);
-        await(() -> crews.status(crewId).settled());
+        String crewId = awaitSettled(allowed);
 
         ToolAccessRegistry floorRegistry = new ToolAccessRegistry(List.of(
                 new ToolAccessEntry("readFile", AccessClass.READ, AccessSource.DECLARED, "Bean#readFile"),
@@ -477,5 +478,11 @@ class CrewTemplateToolsTest {
         public int pendingCount() {
             return (int) requests.values().stream().filter(r -> r.status() == ApprovalStatus.PENDING).count();
         }
+    }
+
+    private String awaitSettled(String started) {
+        String crewId = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> crews.status(crewId).settled());
+        return crewId;
     }
 }
