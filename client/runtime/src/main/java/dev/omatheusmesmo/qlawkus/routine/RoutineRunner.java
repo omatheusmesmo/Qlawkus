@@ -99,7 +99,7 @@ public class RoutineRunner {
         if (activated) {
             requests.activate();
         }
-        delivery.set(memoryId, destination.providerId(), destination.chatId());
+        delivery.set(memoryId, destination.providerId(), destination.chatId(), true);
         try {
             String reply = WorkloadContext.callAs(WorkloadContext.BATCH,
                     () -> agent.chat(memoryId, prompt(routine)));

@@ -38,7 +38,7 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
         if (activated) {
             requests.activate();
         }
-        delivery.set(conversation, origin.providerId(), origin.chatId());
+        delivery.set(conversation, origin.providerId(), origin.chatId(), true);
         try {
             memory.deleteMessages(conversation);
             return WorkloadContext.callAs(WorkloadContext.CREW, () -> agent.chat(conversation, prompt));

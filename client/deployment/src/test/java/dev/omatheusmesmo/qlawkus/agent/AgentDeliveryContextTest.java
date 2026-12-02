@@ -79,4 +79,25 @@ class AgentDeliveryContextTest {
 
         assertEquals("telegram", context.providerId());
     }
+
+    @Test
+    void unattended_defaultsFalse_tracksSnapshotAndClears() {
+        assertFalse(context.unattended());
+        assertFalse(new AgentDeliveryContext.Snapshot("mem-1", "telegram", "chat-1").unattended());
+        assertFalse(new AgentDeliveryContext.Snapshot("mem-1", "telegram", "chat-1", "owner").unattended());
+
+        context.set("mem-1", "telegram", "chat-1", true);
+        assertTrue(context.unattended());
+        assertTrue(context.snapshot().unattended());
+
+        try (AgentDeliveryContext.Scope ignored = context.scoped("mem-2", "discord", "chat-2", false)) {
+            assertFalse(context.unattended());
+            assertEquals("mem-2", context.memoryId());
+        }
+        assertTrue(context.unattended());
+        assertEquals("mem-1", context.memoryId());
+
+        context.clear();
+        assertFalse(context.unattended());
+    }
 }

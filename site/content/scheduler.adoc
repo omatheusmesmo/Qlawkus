@@ -82,13 +82,13 @@ Four tools, all available to the model in every conversation:
 |Tool |What it does
 
 |`scheduleTask`
-|Schedules a task. Arguments: `task` (required, the instruction to carry out later), `cron` or `inMinutes` (exactly one of them), and `providerId` (optional, a messaging provider name).
+|Schedules a task or a confirmed crew template. Arguments: either `task` (an instruction the agent runs later) or `crewTemplate` (a confirmed template id started directly with zero model turn beforehand) with optional placeholder `values`, plus `cron` or `inMinutes` (exactly one of them), and `providerId` (optional, a messaging provider name).
 
 |`listScheduleDestinations`
 |Lists known messaging providers and whether their chat is available, ambiguous or awaiting confirmation. The result contains provider names only.
 
 |`listScheduledTasks`
-|Lists every task the agent holds: id, next run, schedule, state, where the reply goes, and the task text.
+|Lists every task the agent holds: id, next run, schedule, state, where the reply goes, and the task text (or `crew: <templateId>` for template-backed schedules).
 
 |`cancelScheduledTask`
 |Cancels a task by its id, as printed by `scheduleTask` or `listScheduledTasks`. It also removes a task marked missed or invalid.
@@ -192,7 +192,7 @@ Every task is written to the scheduled-task store before the agent reports it as
 |One `<id>.json` file per task under `scheduled-tasks` in `qlawkus.agent.state.root`. A save writes a temporary file and moves it into place. The markdown store reads at most 100 records at load.
 
 |`pgvector` (default with the pgvector extension)
-|Rows in the `scheduled_task` table, added by migration `V8`.
+|Rows in the `scheduled_task` table, added by migration `V8` and extended for template-backed crews in `V13`.
 
 |`hybrid`
 |The files stay the source of truth, and the table mirrors them. Loading reads the files.
@@ -238,8 +238,10 @@ At schedule time:
 
 At fire time:
 
-* A one-time task is removed from the scheduler and the store before the model is called. A run that then fails is not repeated.
-* The run uses the interactive workload, so it is not abandoned by the background bulkhead. Overlapping runs of the same task are skipped.
+* A one-time task is removed from the scheduler and the store before the model (or crew) is called. A run that then fails is not repeated.
+* Prompt tasks run on the interactive workload, so they are not abandoned by the background bulkhead. Overlapping runs of the same task are skipped.
+* Template-backed schedules start their crew directly through `ScheduledCrewStarter` without an intermediate model turn and deliver the crew's closing reply to the scheduled task's destination. If the crew started by the previous firing of that schedule is still active or queued, the new firing is skipped and logged.
+* Unattended runs (scheduled tasks, routines, and the heartbeat) cannot call `startCrew`; they may start crews only from confirmed templates (`runCrewTemplate`, which in heartbeat turns also requires the owner to have enabled `unattended` on the template in the console).
 * A reply that is blank delivers nothing.
 * A run that throws logs the failure and tries to send the owner a short notice at the task destination.
 * Delivery is best effort. When a provider rejects all or part of a scheduled reply, Qlawkus makes one best-effort attempt to send a notice to the same destination. When the provider is inactive, the delivery record shows that outcome. The run itself is never repeated automatically. A reply or failure notice queued in memory is lost on restart.

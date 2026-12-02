@@ -52,8 +52,11 @@ public class CrewTemplateTools {
                     text.append('\n');
                 }
                 text.append(template.id())
-                        .append(" [").append(template.confirmed() ? "confirmed" : "draft").append("] \"")
-                        .append(template.title()).append('"');
+                        .append(" [").append(template.confirmed() ? "confirmed" : "draft");
+                if (template.unattended()) {
+                    text.append(", unattended");
+                }
+                text.append("] \"").append(template.title()).append('"');
                 if (!template.placeholders().isEmpty()) {
                     text.append(" placeholders: ").append(String.join(", ", template.placeholders()));
                 }
@@ -112,7 +115,8 @@ public class CrewTemplateTools {
             AgentDeliveryContext.Snapshot origin = delivery.snapshot();
             String request = AgentTurn.forConversation(origin.memoryId()).flatMap(AgentTurn::request).orElse(null);
             Crew crew = templates.run(id, values,
-                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request);
+                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request,
+                    ConversationId.HEARTBEAT.equals(origin.memoryId()));
             return crews.placeOf(crew.id())
                     .map(place -> "Queued crew " + crew.id() + " from template " + id + " with "
                             + crew.workers().size() + " worker(s) at position " + place.position() + ", behind "

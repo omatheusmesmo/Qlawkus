@@ -19,6 +19,7 @@ import java.util.function.Supplier;
 public class CrewTools {
 
     static final String NO_NESTING = "Not run: a crew worker cannot start or cancel a crew.";
+    static final String UNATTENDED_REFUSAL = "Not run: unattended runs start crews from a saved template.";
 
     private final CrewService crews;
     private final AgentDeliveryContext delivery;
@@ -51,8 +52,11 @@ public class CrewTools {
         if (insideWorker()) {
             return NO_NESTING;
         }
+        var origin = delivery.snapshot();
+        if (ConversationId.isUnattended(origin.memoryId()) || origin.unattended()) {
+            return UNATTENDED_REFUSAL;
+        }
         return authorized(() -> {
-            var origin = delivery.snapshot();
             String request = AgentTurn.forConversation(origin.memoryId()).flatMap(AgentTurn::request).orElse(null);
             Crew crew = crews.start(title, tasks,
                     new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request);

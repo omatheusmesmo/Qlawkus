@@ -11,6 +11,28 @@ public class AgentDeliveryContext {
         restore(new Snapshot(memoryId, providerId, chatId));
     }
 
+    public void set(String memoryId, String providerId, String chatId, boolean unattended) {
+        restore(new Snapshot(memoryId, providerId, chatId, null, unattended));
+    }
+
+    public void setUnattended(boolean unattended) {
+        HOLDER.get().unattended = unattended;
+    }
+
+    public Scope scoped(String memoryId, String providerId, String chatId, boolean unattended) {
+        Snapshot previous = snapshot();
+        boolean hadHolder = previous.memoryId() != null || previous.providerId() != null
+                || previous.chatId() != null || previous.authenticatedOwner() != null || previous.unattended();
+        set(memoryId, providerId, chatId, unattended);
+        return () -> {
+            if (hadHolder) {
+                restore(previous);
+            } else {
+                clear();
+            }
+        };
+    }
+
     public String memoryId() {
         return HOLDER.get().memoryId;
     }
@@ -21,6 +43,10 @@ public class AgentDeliveryContext {
 
     public String chatId() {
         return HOLDER.get().chatId;
+    }
+
+    public boolean unattended() {
+        return HOLDER.get().unattended;
     }
 
     public boolean hasDeliveryInfo() {
@@ -34,7 +60,7 @@ public class AgentDeliveryContext {
 
     public Snapshot snapshot() {
         Holder h = HOLDER.get();
-        return new Snapshot(h.memoryId, h.providerId, h.chatId, h.authenticatedOwner);
+        return new Snapshot(h.memoryId, h.providerId, h.chatId, h.authenticatedOwner, h.unattended);
     }
 
     public void restore(Snapshot snapshot) {
@@ -43,11 +69,24 @@ public class AgentDeliveryContext {
         h.providerId = snapshot.providerId();
         h.chatId = snapshot.chatId();
         h.authenticatedOwner = snapshot.authenticatedOwner();
+        h.unattended = snapshot.unattended();
     }
 
-    public record Snapshot(String memoryId, String providerId, String chatId, String authenticatedOwner) {
+    public interface Scope extends AutoCloseable {
+
+        @Override
+        void close();
+    }
+
+    public record Snapshot(String memoryId, String providerId, String chatId, String authenticatedOwner,
+            boolean unattended) {
+
         public Snapshot(String memoryId, String providerId, String chatId) {
-            this(memoryId, providerId, chatId, null);
+            this(memoryId, providerId, chatId, null, false);
+        }
+
+        public Snapshot(String memoryId, String providerId, String chatId, String authenticatedOwner) {
+            this(memoryId, providerId, chatId, authenticatedOwner, false);
         }
     }
 
@@ -56,5 +95,6 @@ public class AgentDeliveryContext {
         String providerId;
         String chatId;
         String authenticatedOwner;
+        boolean unattended;
     }
 }

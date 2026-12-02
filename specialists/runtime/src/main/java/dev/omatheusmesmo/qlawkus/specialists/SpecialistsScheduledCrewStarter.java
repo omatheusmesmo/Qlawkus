@@ -1,0 +1,52 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.task.ScheduledCrewStarter;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.Map;
+
+/**
+ * Bridges {@code client}'s {@link ScheduledCrewStarter} SPI to {@link CrewTemplateService} and {@link CrewService}
+ * so scheduled tasks backed by a confirmed crew template start a crew directly without an intermediate model turn.
+ */
+@ApplicationScoped
+public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
+
+    private final CrewTemplateService templates;
+    private final CrewService crews;
+
+    @Inject
+    public SpecialistsScheduledCrewStarter(CrewTemplateService templates, CrewService crews) {
+        this.templates = templates;
+        this.crews = crews;
+    }
+
+    @Override
+    public void validate(String templateId, Map<String, String> values) {
+        try {
+            templates.validateForSchedule(templateId, values);
+        } catch (SpecialistProblem failure) {
+            if (failure.status() == 400 || failure.status() == 404) {
+                throw new IllegalArgumentException(failure.getMessage(), failure);
+            }
+            throw new IllegalStateException(failure.getMessage(), failure);
+        }
+    }
+
+    @Override
+    public String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination) {
+        try {
+            Crew crew = templates.run(templateId, values,
+                    new CrewOrigin(memoryId, destination.providerId(), destination.chatId()), null, false);
+            return crew.id();
+        } catch (SpecialistProblem failure) {
+            throw new IllegalStateException(failure.getMessage(), failure);
+        }
+    }
+
+    @Override
+    public boolean isActive(String crewId) {
+        return crews.isActive(crewId);
+    }
+}

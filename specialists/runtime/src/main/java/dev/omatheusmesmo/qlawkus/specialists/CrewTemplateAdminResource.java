@@ -105,7 +105,7 @@ public class CrewTemplateAdminResource {
 
     @RegisterForReflection
     record TemplateRequest(String id, String title, List<TaskRequest> tasks, List<String> placeholders,
-            Boolean confirmed) {
+            Boolean confirmed, Boolean unattended) {
 
         CrewTemplateService.TemplateInput toInput() {
             List<CrewTemplateService.TaskInput> mapped = tasks == null ? null
@@ -115,7 +115,7 @@ public class CrewTemplateAdminResource {
                                             task.tools(), task.model(), task.after(),
                                             Boolean.TRUE.equals(task.requiresSuccess())))
                             .toList();
-            return new CrewTemplateService.TemplateInput(id, title, mapped, placeholders, confirmed);
+            return new CrewTemplateService.TemplateInput(id, title, mapped, placeholders, confirmed, unattended);
         }
     }
 

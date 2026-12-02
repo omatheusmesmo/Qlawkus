@@ -43,6 +43,20 @@ class HybridScheduledTaskStoreTest {
   }
 
   @Test
+  void aTemplateBackedSaveReachesTheFilesAndTheMirror() {
+    FakeRepository mirror = new FakeRepository();
+    ScheduledTask task = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + UUID.randomUUID(), "telegram:42",
+        new TaskDestination("telegram", "42"), null, RECURRING, false,
+        Instant.parse("2026-11-01T10:00:00Z"), TaskStatus.ACTIVE,
+        "daily-audit", Map.of("repo", "acme/app"));
+
+    store(mirror).save(task);
+
+    assertEquals(List.of(task), store(mirror).loadAll());
+    assertEquals(List.of(task), mirror.listAll());
+  }
+
+  @Test
   void aLoadReadsTheFilesNotTheMirror() {
     FakeRepository mirror = new FakeRepository();
     ScheduledTask task = task();

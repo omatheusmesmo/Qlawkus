@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
@@ -329,6 +330,26 @@ class CrewToolsTest {
         assertTrue(status.contains("requires-success"), status);
         assertTrue(status.contains("b: CANCELLED"), status);
         assertTrue(status.contains("predecessor a ended as FAILED"), status);
+    }
+
+    @Test
+    void startCrewIsRefusedInUnattendedContextsAcrossSchedulesRoutinesAndHeartbeat() {
+        CrewTools tools = tools(true);
+        String expected = "Not run: unattended runs start crews from a saved template.";
+
+        delivery.set("telegram:42", "telegram", "42", true);
+        assertEquals(expected, tools.startCrew("scheduled", TASKS));
+
+        delivery.set(ConversationId.SHARED, "telegram", "42", true);
+        assertEquals(expected, tools.startCrew("routine", TASKS));
+
+        delivery.set(ConversationId.HEARTBEAT, "discord", "42", true);
+        assertEquals(expected, tools.startCrew("heartbeat", TASKS));
+
+        delivery.set(ConversationId.HEARTBEAT, null, null, false);
+        assertEquals(expected, tools.startCrew("heartbeat-id", TASKS));
+
+        assertTrue(Files.notExists(state.resolve("crews")));
     }
 
     private static ApprovalRequest approval(String crewId, String worker, String status, String summary) {

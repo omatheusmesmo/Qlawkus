@@ -19,12 +19,14 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +56,12 @@ class TaskSchedulerToolTest {
 
     @Inject
     DynamicTaskScheduler tasks;
+
+    @Inject
+    TaskDestinationResolver destinations;
+
+    @Inject
+    Scheduler scheduler;
 
     @Inject
     AgentDeliveryContext delivery;
@@ -108,18 +116,19 @@ class TaskSchedulerToolTest {
     }
 
     @Test
-    void theScheduleToolTakesNoChatIdAndOnlyTheTaskIsRequired() {
+    void theScheduleToolTakesNoChatIdAndTaskOrCrewTemplateAreOptionalInSchema() {
         ToolSpecification spec = specification("scheduleTask");
 
-        assertEquals(Set.of("task", "cron", "inMinutes", "providerId"), spec.parameters().properties().keySet());
-        assertEquals(List.of("task"), spec.parameters().required());
+        assertEquals(Set.of("task", "cron", "inMinutes", "providerId", "crewTemplate", "values"),
+                spec.parameters().properties().keySet());
+        assertEquals(List.of(), spec.parameters().required());
     }
 
     @Test
     void everyOptionalParameterTellsTheModelToOmitItRatherThanSendEmpty() {
         Map<String, JsonSchemaElement> properties = specification("scheduleTask").parameters().properties();
 
-        for (String optional : List.of("cron", "inMinutes", "providerId")) {
+        for (String optional : List.of("task", "cron", "inMinutes", "providerId", "crewTemplate")) {
             assertTrue(descriptionOf(properties.get(optional)).contains("do not send an empty string"),
                     optional + ": " + descriptionOf(properties.get(optional)));
         }
@@ -507,6 +516,59 @@ class TaskSchedulerToolTest {
         String reply = tool.cancelScheduledTask("not-a-task");
 
         assertTrue(reply.startsWith("Error:"), reply);
+    }
+
+    @Test
+    void scheduleTaskValidatesMutuallyExclusiveTaskAndCrewTemplateAndDisplaysCrewLabel() {
+        delivery.set("telegram:42", "telegram", "42");
+        assertTrue(tool.scheduleTask("do work", RECURRING, null, null, "daily-audit", Map.of()).startsWith("Error:"));
+        assertTrue(tool.scheduleTask(null, RECURRING, null, null, null, Map.of()).startsWith("Error:"));
+        assertTrue(tool.scheduleTask("do work", RECURRING, null, null, null, Map.of("repo", "acme/app"))
+                .startsWith("Error:"));
+        assertTrue(tool.scheduleTask(null, RECURRING, null, null, "daily-audit", Map.of("repo", "acme/app"))
+                .contains("specialists"));
+        assertEquals(0, tasks.list().size());
+
+        ScheduledCrewStarter starter = new ScheduledCrewStarter() {
+            @Override
+            public void validate(String templateId, Map<String, String> values) {
+                if ("missing".equals(templateId)) {
+                    throw new IllegalArgumentException("That crew template does not exist.");
+                }
+            }
+
+            @Override
+            public String start(String templateId, Map<String, String> values, String memoryId,
+                    TaskDestination destination) {
+                return "crew-1";
+            }
+
+            @Override
+            public boolean isActive(String crewId) {
+                return false;
+            }
+        };
+        DynamicTaskScheduler withStarter = new DynamicTaskScheduler(
+                scheduler, null, delivery, null, null, config, store,
+                new TaskAudit(), null, starter);
+        TaskSchedulerTool toolWithStarter = new TaskSchedulerTool(withStarter, delivery, destinations, starter);
+
+        assertTrue(toolWithStarter.scheduleTask(null, RECURRING, null, null, "missing", Map.of()).startsWith("Error:"));
+        Map<String, String> withNullValue = new HashMap<>();
+        withNullValue.put("repo", null);
+        String nullValue = toolWithStarter.scheduleTask(null, RECURRING, null, null, "daily-audit", withNullValue);
+        assertTrue(nullValue.startsWith("Error:") && nullValue.contains("must not be null"), nullValue);
+        assertEquals(0, tasks.list().size());
+        String scheduled = toolWithStarter.scheduleTask(null, RECURRING, null, null, "daily-audit",
+                Map.of("repo", "acme/app"));
+        assertTrue(scheduled.startsWith("Scheduled task qlawkus-task-"), scheduled);
+        try {
+            String listing = toolWithStarter.listScheduledTasks();
+            assertTrue(listing.contains("| crew: daily-audit"), listing);
+            assertFalse(listing.contains("acme/app"), listing);
+        } finally {
+            withStarter.list().forEach(view -> withStarter.cancel(view.task().id()));
+        }
     }
 
     private List<ToolSpecification> toolSpecifications() {

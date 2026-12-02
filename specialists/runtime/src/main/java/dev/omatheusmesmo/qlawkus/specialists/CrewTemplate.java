@@ -21,6 +21,7 @@ public record CrewTemplate(
         List<CrewTemplateTask> tasks,
         List<String> placeholders,
         boolean confirmed,
+        boolean unattended,
         Instant createdAt,
         Instant updatedAt,
         Instant confirmedAt) {
@@ -32,8 +33,20 @@ public record CrewTemplate(
         placeholders = placeholders == null ? List.of() : List.copyOf(placeholders);
     }
 
+    public CrewTemplate(
+            String id,
+            String title,
+            List<CrewTemplateTask> tasks,
+            List<String> placeholders,
+            boolean confirmed,
+            Instant createdAt,
+            Instant updatedAt,
+            Instant confirmedAt) {
+        this(id, title, tasks, placeholders, confirmed, false, createdAt, updatedAt, confirmedAt);
+    }
+
     CrewTemplate confirm(Instant at) {
-        return new CrewTemplate(id, title, tasks, placeholders, true, createdAt, at, at);
+        return new CrewTemplate(id, title, tasks, placeholders, true, unattended, createdAt, at, at);
     }
 
     /** Canonical SHA-256 digest of the plan fields used to detect edits before an approval completes. */
@@ -41,6 +54,7 @@ public record CrewTemplate(
         ObjectNode root = CANONICAL_JSON.createObjectNode();
         root.put("id", id);
         root.put("title", title);
+        root.put("unattended", unattended);
         ArrayNode placeholderNodes = root.putArray("placeholders");
         placeholders.forEach(placeholderNodes::add);
         ArrayNode taskNodes = root.putArray("tasks");

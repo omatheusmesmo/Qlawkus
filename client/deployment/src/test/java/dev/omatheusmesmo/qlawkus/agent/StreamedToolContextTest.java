@@ -154,6 +154,18 @@ class StreamedToolContextTest {
             "the context the tool used is not left active on the caller");
     }
 
+    @Test
+    void aStreamedToolSeesAndRestoresUnattendedFlag() {
+        stubToolTurn("probeContext", "{}");
+        Arc.container().requestContext().activate();
+        delivery.set("memory-3", "telegram", CHAT_ID, true);
+
+        stream.stream(conversation(), "probe the context " + marker).collect().asList().await().indefinitely();
+
+        assertEquals(1, StreamedContextProbe.SEEN.size());
+        assertTrue(StreamedContextProbe.SEEN.get(0).unattended());
+    }
+
     private String conversation() {
         return "streamed-" + UUID.randomUUID();
     }

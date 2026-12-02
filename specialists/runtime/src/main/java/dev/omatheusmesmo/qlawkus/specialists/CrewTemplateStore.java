@@ -154,6 +154,7 @@ public class CrewTemplateStore {
         ArrayNode placeholders = node.putArray("placeholders");
         template.placeholders().forEach(placeholders::add);
         node.put("confirmed", template.confirmed());
+        node.put("unattended", template.unattended());
         putInstant(node, "createdAt", template.createdAt());
         putInstant(node, "updatedAt", template.updatedAt());
         putInstant(node, "confirmedAt", template.confirmedAt());
@@ -205,10 +206,11 @@ public class CrewTemplateStore {
         }
         List<String> placeholders = stringList(node.path("placeholders"));
         boolean confirmed = node.path("confirmed").asBoolean(false);
+        boolean unattended = node.path("unattended").asBoolean(false);
         Instant createdAt = instant(node, "createdAt");
         Instant updatedAt = instant(node, "updatedAt");
         Instant confirmedAt = instant(node, "confirmedAt");
-        return new CrewTemplate(id, title, tasks, placeholders, confirmed, createdAt, updatedAt, confirmedAt);
+        return new CrewTemplate(id, title, tasks, placeholders, confirmed, unattended, createdAt, updatedAt, confirmedAt);
     }
 
     private static SpecialistsConfig.Tier parseTier(String value) {

@@ -46,16 +46,18 @@ class AgentHeartbeatTurnTest {
             seen.set(String.join("|", WorkloadContext.current(), delivery.memoryId(), delivery.providerId(),
                     delivery.chatId(), String.valueOf(Arc.container().requestContext().isActive()),
                     String.valueOf(approvals.requires("cancelScheduledTask")), String.valueOf(approvals.requires("scheduleTask")),
-                    String.valueOf(approvals.requires("heartbeatStatus"))));
+                    String.valueOf(approvals.requires("heartbeatStatus")),
+                    String.valueOf(delivery.unattended())));
             return "HEARTBEAT_OK";
         });
 
         String reply = turn.run("Check the logs.", new TaskDestination("discord", "owner-chat"));
 
         assertEquals("HEARTBEAT_OK", reply);
-        assertEquals("batch|" + ConversationId.HEARTBEAT + "|discord|owner-chat|true|true|false|false", seen.get());
+        assertEquals("batch|" + ConversationId.HEARTBEAT + "|discord|owner-chat|true|true|false|false|true", seen.get());
         Mockito.verify(memory, Mockito.times(2)).deleteMessages(ConversationId.HEARTBEAT);
         assertFalse(delivery.hasDeliveryInfo());
+        assertFalse(delivery.unattended());
         assertFalse(approvals.requires("cancelScheduledTask"));
     }
 
