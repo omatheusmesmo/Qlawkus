@@ -114,7 +114,7 @@ public class DiscordSlashCommandRegistrar {
                         .build())
                 .build();
         return List.of(qlawkus, decisionCommand("approve", "Approve a pending request"),
-                decisionCommand("deny", "Deny a pending request"), crewCommand(), note);
+                decisionCommand("deny", "Deny a pending request"), crewCommand(), note, resetCommand());
     }
 
     private static ApplicationCommandRequest decisionCommand(String name, String description) {
@@ -128,6 +128,13 @@ public class DiscordSlashCommandRegistrar {
                         .required(true)
                         .autocomplete(true)
                         .build())
+                .build();
+    }
+
+    private static ApplicationCommandRequest resetCommand() {
+        return ApplicationCommandRequest.builder()
+                .name("reset")
+                .description("Clear this conversation's context and start fresh")
                 .build();
     }
 

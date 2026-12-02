@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * What the {@code /approve}, {@code /deny} and {@code /crew status} slash commands mean, and which
+ * What the {@code /approve}, {@code /deny}, {@code /crew status} and {@code /reset} slash commands mean, and which
  * request ids the autocomplete offers. A slash command is never a decision by itself: it becomes the
  * plain {@code /approve <id>} or {@code /deny <id>} message (or an ordinary owner turn) from the user who
  * typed it, so the messaging allowlist and the compare-and-set in {@link ApprovalService} stay the only
@@ -55,6 +55,11 @@ class DiscordSlashCommands {
     /** The owner turn that asks the agent for the status of its crews. */
     DiscordApprovalButtons.Press crewStatus(String channelId, String userId) {
         return authorize(MessagingMessage.text(PROVIDER, channelId, userId, CREW_STATUS_TURN));
+    }
+
+    /** The plain {@code /reset} message, which clears this conversation without the model. */
+    DiscordApprovalButtons.Press reset(String channelId, String userId) {
+        return authorize(MessagingMessage.text(PROVIDER, channelId, userId, "/reset"));
     }
 
     /**

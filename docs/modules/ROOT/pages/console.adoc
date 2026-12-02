@@ -97,7 +97,7 @@ Every page the sidebar can show has a section here, in sidebar order, with a scr
 </picture>
 ++++
 
-`/console/chat` talks to the agent. The page is a server-rendered shell with one small script (`/console/chat.js`, no build step, no library): the browser calls the existing `POST /api/chat` server-sent-events endpoint and streams the reply into the page, so the console adds no chat logic of its own.
+`/console/chat` talks to the agent. The page is a server-rendered shell with one small script (`/console/chat.js`, no build step, no library): the browser calls the existing `POST /api/chat` server-sent-events endpoint and streams the reply into the page, so the console adds no chat logic of its own. Sending `/reset` clears the conversation without calling the model, the same command the messaging channels answer (see xref:messaging.adoc[Messaging]).
 
 The page streams the agent's reply as it is written. Enter sends, Shift+Enter adds a line, and the send button stays disabled while a reply streams. An error line reports a 401, a server error, or a lost connection. Replies get light formatting (paragraphs, bold, inline code, fenced code blocks, lists) built node by node from plain text, so nothing a model writes is ever parsed as HTML. Each reply has a relative timestamp and a copy button, and the view follows the reply until you scroll up.
 

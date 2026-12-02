@@ -132,6 +132,13 @@ public class MessagingOrchestrator {
                     .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
         }
 
+        if (ConversationLifecycle.isResetCommand(message.text())) {
+            return Uni.createFrom()
+                    .item(() -> conversationLifecycle.clear(conversation).reply())
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation));
+        }
+
         if (!message.attachments().isEmpty()) {
             return analyzeAttachments(message, conversation);
         }

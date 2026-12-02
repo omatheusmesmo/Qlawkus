@@ -324,6 +324,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
                     .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: crew command failed"));
             case "note" -> handleNoteCommand(event)
                     .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: note command failed"));
+            case "reset" -> handleResetCommand(event)
+                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: reset command failed"));
             default -> { }
         }
     }
@@ -398,6 +400,21 @@ public class DiscordProviderAdapter implements MessagingProvider {
             }
             case DECIDE -> runPrivately(event, press.command(), "Sent your note to the coordinator.");
         };
+    }
+
+    /**
+     * Handles {@code /reset}: becomes the plain {@code /reset} message from the user who typed it, which the
+     * orchestrator answers by clearing the conversation without the model (#797).
+     */
+    Mono<Void> handleResetCommand(ChatInputInteractionEvent event) {
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.reset(channelId, userId);
+        if (press.outcome() != DiscordApprovalButtons.Outcome.DECIDE) {
+            Log.warnf("Discord: /reset rejected userId=%s reason=allowlist", userId);
+            return replyPrivately(event, "Not authorized.");
+        }
+        return runPrivately(event, press.command(), "Sent /reset.");
     }
 
     boolean isGuildChannel(String channelId) {
@@ -513,6 +530,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 - `/qlawkus verbose` - cycle how much tool activity this chat sees
                 - `/qlawkus status` - show agent status
                 - `/qlawkus help` - show this help
+                - `/reset` - clear this conversation's context and start fresh
 
                 You can also just send a message in the channel (when `qlawkus.messaging.discord.respond-to-all-messages` is enabled) or in a DM.
                 """;

@@ -48,7 +48,9 @@ export QLAWKUS_AGENT_CONTEXT_TTL_MINUTES=60
 
 You can also ask the agent to clear the context at any time, on any channel. Say things like "clear the context", "reset", "start over", "new topic", or "forget our conversation", and the agent clears the short-term conversation when that turn ends, even if the turn fails afterwards, so the next message starts fresh. This does *not* erase long-term saved facts about you; only the running back-and-forth is cleared.
 
-Clearing, by the idle reset or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. The log shows each reset at `INFO` (`ConversationLifecycle: conversation id=... idle >= 60 min, context reset` or `... cleared on request`).
+Asking in words relies on the model choosing to clear. To clear for certain, send `/reset`: on Telegram and in the console chat type it as a message (Telegram lists it in the `/` menu), on Discord use the `/reset` slash command. It is answered before the model is called and never reaches it. When no reply is being written, the conversation is cleared at once and the agent says so; when a reply is still running in that conversation, it is cleared as soon as that reply finishes, so the reply is not cut in half. Only a user on the allowlist can send it, and the conversation of a background crew is never cleared by it.
+
+Clearing, by the idle reset or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. The log shows each reset at `INFO` (`ConversationLifecycle: conversation id=... idle >= 60 min, context reset`, `... cleared on request` or `... cleared by /reset`).
 
 == Discord Bot
 
@@ -119,6 +121,7 @@ It also registers three commands for the approvals and the crews:
 * `/approve id:<request id>` and `/deny id:<request id>` - decide a pending approval request. The `id` option autocompletes with the pending requests of the conversation you are typing in, each shown as a short id, the tool name and a one-line preview (cut to Discord's 100 character limit), so you pick a request instead of copying its id. Only a user on the allowlist sees suggestions; anyone else gets an empty list. The command is turned into the plain `/approve <id>` or `/deny <id>` message from you, so the allowlist and the single-decision rule are exactly those of the typed commands and the buttons, see xref:approvals.adoc#_buttons[Owner Approvals]. The confirmation is private to you, and a user outside the allowlist is answered privately with "Not authorized." and decides nothing.
 * `/crew status` - asks the agent for the status of its crews, as an ordinary message from you. The agent answers in the channel.
 * `/note crew:<id> worker:<name> text:<note>` - sends a plain `/note <crew> [worker] <text>` message from you so the coordinator can forward it to a background crew when that tool is available (#700). The `worker` option is optional.
+* `/reset` - clears the conversation's context, without the model, as the typed `/reset` does (see <<_conversation_context,Conversation context>>). The confirmation is private to you and the agent also says so in the channel; a user outside the allowlist is answered privately with "Not authorized." and clears nothing.
 
 If you set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID`, commands sync instantly to that guild. Without it, global sync can take up to 1 hour.
 
@@ -223,7 +226,7 @@ The webhook path is `/api/webhook/telegram` (the Slack and WhatsApp adapters, wh
 
 === Profile and command menu
 
-At startup the agent brings the bot's Telegram profile in line with the xref:brand.adoc[Brand Kit]: the display name from `qlawkus.brand.name`, a description that says what the bot is and that it answers only its owner, the short description from `qlawkus.brand.tagline`, and the `/` command menu, which lists `/approve`, `/deny` and `/verbose` with a line each. A value is written only when Telegram holds a different one, so a restart that changes nothing sends no request. A failure, such as a rejected token, is logged once with its cause and the step to take, and never stops the agent from starting.
+At startup the agent brings the bot's Telegram profile in line with the xref:brand.adoc[Brand Kit]: the display name from `qlawkus.brand.name`, a description that says what the bot is and that it answers only its owner, the short description from `qlawkus.brand.tagline`, and the `/` command menu, which lists `/approve`, `/deny`, `/verbose` and `/reset` with a line each. A value is written only when Telegram holds a different one, so a restart that changes nothing sends no request. A failure, such as a rejected token, is logged once with its cause and the step to take, and never stops the agent from starting.
 
 The menu follows the commands the agent answers, so a new owner command appears there once it is answered. To keep the profile you set by hand in BotFather, set `QLAWKUS_MESSAGING_TELEGRAM_SYNC_PROFILE=false`. The profile photo is the one thing the Bot API cannot set; see xref:brand.adoc#_avatar[Brand Kit] for the BotFather step.
 

@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -250,6 +251,19 @@ class MessagingOrchestratorTest {
         Void result = orchestrator.process(msg).await().indefinitely();
 
         assertNull(result);
+    }
+
+    @Test
+    void aResetCommandClearsTheConversationWithoutTheModel() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(conversationLifecycle.clear(ConversationId.SHARED)).thenReturn(ClearOutcome.CLEARED);
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/reset@qlawkus_bot"))
+                .await().indefinitely();
+
+        verify(conversationLifecycle).clear(ConversationId.SHARED);
+        verifyNoInteractions(agentService);
+        verify(notificationService).send("telegram", "chat-1", ClearOutcome.CLEARED.reply(), ConversationId.SHARED);
     }
 
     @Test
