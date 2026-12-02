@@ -75,7 +75,8 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
     }
     return DefaultRetrievalAugmentor.builder()
         .contentRetriever(new MeteredContentRetriever(
-            retriever, Arc.container().instance(AgentMeters.class).get()))
+            new WorkerScopedRetriever(retriever, Arc.container().instance(WorkerMemoryPolicy.class).get()),
+            Arc.container().instance(AgentMeters.class).get()))
         .contentInjector(MEMORY_INJECTOR)
         .build();
   }

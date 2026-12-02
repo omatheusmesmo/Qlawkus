@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
+import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
@@ -37,6 +38,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -58,6 +60,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.jboss.logging.MDC;
 
 /**
@@ -1215,6 +1218,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 throw SpecialistProblem.invalid("The tools of a task are at most " + MAX_TOOLS
                         + " tool names, each matching " + TOOL_NAME.pattern() + ".");
             }
+            if (task.memory() != null && task.memory().stream().anyMatch(slice -> MemorySlice.parse(slice).isEmpty())) {
+                throw SpecialistProblem.invalid("The memory of a task lists only "
+                        + Arrays.stream(MemorySlice.values()).map(MemorySlice::word).collect(Collectors.joining(", "))
+                        + ".");
+            }
         }
         if (looksSecret(title, redactor) || tasks.stream().anyMatch(task -> looksSecret(task.brief(), redactor))) {
             throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
@@ -1283,7 +1291,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     static CrewGrant grantOf(CrewTask task) {
         List<String> tools = task.tools() == null ? List.of()
                 : task.tools().stream().map(name -> name == null ? "" : name.strip()).distinct().toList();
-        return new CrewGrant(CrewAccess.parse(task.access()), tools);
+        Set<MemorySlice> memory = task.memory() == null ? Set.of()
+                : task.memory().stream().map(MemorySlice::parse).flatMap(Optional::stream)
+                        .collect(Collectors.toUnmodifiableSet());
+        return new CrewGrant(CrewAccess.parse(task.access()), tools, memory);
     }
 
     static boolean looksSecret(String text, UnaryOperator<String> redactor) {

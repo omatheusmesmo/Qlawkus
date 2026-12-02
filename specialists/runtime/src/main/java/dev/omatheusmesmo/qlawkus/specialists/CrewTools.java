@@ -41,7 +41,8 @@ public class CrewTools {
             + "turn. For a quick read-only second opinion on text you already have, use runSpecialists. "
             + "To run work later or on a schedule, use scheduleTask. "
             + "It returns at once with the crew id and notifies the owner when every worker has finished, so do not "
-            + "wait or poll. A worker sees only its own brief and gets read access unless its task asks for more "
+            + "wait or poll. A worker sees only its own brief and none of the owner's memory unless its task lists "
+            + "memory, so put what it needs in the brief. It gets read access unless its task asks for more "
             + "(write or execute), narrowed by an optional tools list; no worker gets more than the owner allows, "
             + "and sending or deleting always waits for the owner. A crew started while others run waits in a "
             + "queue and starts by itself; when the queue is full the start is refused.")

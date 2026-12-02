@@ -15,6 +15,7 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
@@ -27,6 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -962,6 +964,30 @@ class CrewServiceTest {
         assertTrue(service.grantOf("qlawkus-crew-" + started.id() + "-nobody").isEmpty());
         gate.countDown();
         await(() -> service.status(started.id()).settled());
+    }
+
+    @Test
+    void aWorkerGetsNoneOfTheOwnersMemoryUnlessItsTaskSharesSome() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
+
+        Crew started = service.start("trip", List.of(new CrewTask("a", "look"),
+                new CrewTask("b", "plan", null, null, null, null, false, List.of("Facts", "profile", "facts"))),
+                ORIGIN);
+
+        assertEquals(Set.of(), started.workers().get(0).grant().memory());
+        assertEquals(Set.of(MemorySlice.FACTS, MemorySlice.PROFILE), started.workers().get(1).grant().memory());
+        assertEquals(Set.of(MemorySlice.FACTS, MemorySlice.PROFILE),
+                service.grantOf("qlawkus-crew-" + started.id() + "-b").orElseThrow().memory());
+        gate.countDown();
+        await(() -> service.status(started.id()).settled());
+    }
+
+    @Test
+    void aMemorySliceThatIsNotKnownIsRefused() {
+        CrewService service = service(4, 2, Duration.ofMinutes(1), this::quick);
+
+        refused(service, "t", List.of(new CrewTask("a", "x", null, null, null, null, false, List.of("diary"))),
+                "memory");
     }
 
     @Test

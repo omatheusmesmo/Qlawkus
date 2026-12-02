@@ -30,6 +30,24 @@ class ReplyLanguageEntryPointsTest {
     }
 
     @Test
+    void aCrewWorkerTurnIsNeverClassified() {
+        AtomicInteger decisions = new AtomicInteger();
+        AgentRunner runner = new AgentRunner();
+        runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            decisions.incrementAndGet();
+            return "pt";
+        });
+        runner.agent = mock(QlawkusAgent.class);
+        runner.soulEngine = mock(SoulEngine.class);
+        String worker = ConversationId.crew("0123456789abcdef", "fetch");
+        when(runner.soulEngine.getSystemMessage(worker)).thenReturn(Optional.empty());
+        when(runner.agent.chat(eq(worker), anyString(), eq("fetch the release notes"))).thenReturn("done");
+
+        assertEquals("done", runner.chat(worker, "fetch the release notes"));
+        assertEquals(0, decisions.get());
+    }
+
+    @Test
     void directSynchronousAiServiceCallsUseTheSameResolver() throws Exception {
         AgentLogInterceptor interceptor = new AgentLogInterceptor();
         interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
