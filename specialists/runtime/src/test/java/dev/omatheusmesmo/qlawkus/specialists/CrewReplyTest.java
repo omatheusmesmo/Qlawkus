@@ -60,14 +60,15 @@ class CrewReplyTest {
         CrewService service = service(SpecialistsConfig.OnFinish.REPLY, this::answer);
 
         Crew started = service.start("release check", tasks("a", "b"), CHAT, ASK);
-        await(() -> !replies.isEmpty());
+        await(() -> !cards.isEmpty());
 
         assertEquals(1, prompts.size());
-        assertEquals(1, replies.size());
-        assertTrue(cards.isEmpty());
-        assertEquals("The release is fine.", replies.get(0).response());
-        assertEquals("telegram", replies.get(0).providerId());
-        assertEquals("42", replies.get(0).chatId());
+        assertTrue(replies.isEmpty());
+        assertEquals(1, cards.size());
+        assertEquals("telegram", cards.get(0).providerId());
+        assertEquals("42", cards.get(0).chatId());
+        String delivered = CrewFixtures.text(cards.get(0));
+        assertTrue(delivered.contains("The release is fine."), delivered);
         String prompt = prompts.get(0);
         assertTrue(prompt.contains("release check"), prompt);
         assertTrue(prompt.contains(ASK), prompt);
@@ -185,7 +186,7 @@ class CrewReplyTest {
                 && service.status(started.id()).workers().get(1).state() == WorkerState.RUNNING);
 
         service.cancel(started.id());
-        await(() -> !replies.isEmpty());
+        await(() -> !cards.isEmpty());
 
         assertEquals(1, prompts.size());
         String prompt = prompts.get(0);
@@ -193,7 +194,7 @@ class CrewReplyTest {
         assertTrue(prompt.contains("<crew-result worker=\"a\" state=\"DONE\""), prompt);
         assertTrue(prompt.contains("done a"), prompt);
         assertTrue(prompt.contains("<crew-result worker=\"b\" state=\"CANCELLED\""), prompt);
-        assertEquals("The release is fine.", replies.get(0).response());
+        assertTrue(CrewFixtures.text(cards.get(0)).contains("The release is fine."));
     }
 
     @Test
@@ -250,7 +251,7 @@ class CrewReplyTest {
         assertTrue(started.request().endsWith("[truncated]"));
         assertEquals(started.request(), store().find(started.id()).orElseThrow().request());
         assertFalse(read(started.id()).contains("hunter2"));
-        await(() -> !replies.isEmpty());
+        await(() -> !cards.isEmpty());
     }
 
     @Test
@@ -272,9 +273,9 @@ class CrewReplyTest {
                 text -> text.replace("SECRET", "***"), Clock.systemUTC());
 
         Crew started = service.start("release check", tasks("a"), CHAT, ASK);
-        await(() -> !replies.isEmpty());
+        await(() -> !cards.isEmpty());
 
-        assertFalse(replies.get(0).response().contains("SECRET"));
+        assertFalse(CrewFixtures.text(cards.get(0)).contains("SECRET"));
         String summary = service.status(started.id()).summary();
         assertEquals(30, summary.length());
         assertTrue(summary.endsWith("[truncated]"));

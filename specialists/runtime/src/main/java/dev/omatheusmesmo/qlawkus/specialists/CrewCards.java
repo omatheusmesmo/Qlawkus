@@ -35,10 +35,14 @@ final class CrewCards {
     }
 
     static MessageCard finished(Crew crew, long maxTokens) {
+        return finished(crew, maxTokens, null);
+    }
+
+    static MessageCard finished(Crew crew, long maxTokens, String summary) {
         long done = crew.workers().stream().filter(worker -> worker.state() == WorkerState.DONE).count();
         CardState state = done == crew.workers().size() ? CardState.DONE : CardState.FAILED;
-        MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, "Crew finished")
-                .line(new UntrustedText(bounded(crew.title())));
+        MessageCard.Builder card = MessageCard.builder(CardKind.CREW, state, bounded(crew.title()))
+                .line(new OwnedText("Crew finished"));
         if (crew.stopReason() == Crew.StopReason.BUDGET) {
             card.line(new OwnedText("Stopped: token budget of " + maxTokens + " reached at " + crew.tokens()
                     + " tokens."));
@@ -48,11 +52,19 @@ final class CrewCards {
             card.field("Worker " + (index + 1),
                     new UntrustedText(CrewWorkerOutline.cardLabel(worker, crew, false)));
         }
+        if (summary != null && !summary.isBlank()) {
+            card.line(new UntrustedText(summary));
+        }
         if (!crew.workers().isEmpty()) {
             card.progress((int) done, crew.workers().size());
         }
-        return card.footer("Crew id: " + crew.id() + ". Ask me for the details of any worker and I will read its full "
-                + "result from the crew.").build();
+        return card.footer(footer(crew, maxTokens)).build();
+    }
+
+    private static String footer(Crew crew, long maxTokens) {
+        String budget = maxTokens > 0 ? "Budget " + maxTokens + " tokens. " : "";
+        return budget + "Spent " + crew.tokens() + " tokens. Crew id: " + crew.id()
+                + ". Ask me for the details of any worker and I will read its full result from the crew.";
     }
 
     static String plainText(MessageCard card) {

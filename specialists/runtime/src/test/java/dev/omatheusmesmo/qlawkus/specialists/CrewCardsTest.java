@@ -31,7 +31,7 @@ class CrewCardsTest {
     void aLongTitleFromTheModelIsBoundedSoTheCardFitsOnAPlatform() {
         MessageCard card = CrewCards.finished(crew("x".repeat(400), null), 100);
 
-        String title = card.lines().get(0).value();
+        String title = card.title();
         assertTrue(title.length() <= 120, "a 400 character title shrinks to a bounded line, got " + title.length());
         assertTrue(title.endsWith("…"));
     }
@@ -50,11 +50,24 @@ class CrewCardsTest {
         assertTrue(card.fields().getFirst().value().value().contains("stopped: budget"));
     }
 
-    private static Crew crew(String title, Crew.StopReason reason, long tokens) {
-        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), tokens, reason, null, null);
+    @Test
+    void aFinishedCardWithSummaryCarriesWorkersAndSummaryAsUntrustedText() {
+        CrewWorker done = new CrewWorker("a", "brief", null, SpecialistsConfig.Tier.DEFAULT, WorkerState.DONE,
+                Instant.EPOCH, Instant.EPOCH, Instant.EPOCH, "ok", null, List.of());
+        Crew crew = new Crew("7f3a", "release check", "owner", Instant.EPOCH, ORIGIN, false, List.of(done), 12, null,
+                null, null);
+        MessageCard card = CrewCards.finished(crew, 100, "All green.");
+
+        assertEquals("release check", card.title());
+        assertTrue(card.lines().stream().anyMatch(line -> "All green.".equals(line.value())));
+        assertEquals("a (DONE)", card.fields().getFirst().value().value());
     }
 
     private static Crew crew(String title, Crew.StopReason reason) {
         return crew(title, reason, 0);
+    }
+
+    private static Crew crew(String title, Crew.StopReason reason, long tokens) {
+        return new Crew("7f3a", title, "owner", Instant.EPOCH, ORIGIN, false, List.of(), tokens, reason, null, null);
     }
 }
