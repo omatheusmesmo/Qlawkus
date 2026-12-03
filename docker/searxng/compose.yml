@@ -1,7 +1,7 @@
 # Optional free search backend. No public port, database or external API key.
 services:
   searxng:
-    image: searxng/searxng:2026.11.23-a7163d091@sha256:a7fc607aa6723f5a8982105bcc5ffba4d1b9fc7c6922a31a88d6e4cba49ef12a
+    image: searxng/searxng:2026.11.30-ac80ddb03@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
     volumes:
       - searxng-config:/etc/searxng
       - searxng-data:/var/cache/searxng
