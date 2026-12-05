@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.deployment;
 
+import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
+
 import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
 import dev.omatheusmesmo.qlawkus.console.ConsoleNavigation;
 import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
@@ -60,6 +62,11 @@ class ConsoleProcessor {
     @BuildStep
     FeatureBuildItem feature() {
         return new FeatureBuildItem(FEATURE);
+    }
+
+    @BuildStep
+    NativeImageResourceBuildItem scheduleTemplates() {
+        return new NativeImageResourceBuildItem("META-INF/qlawkus/schedule-templates.json");
     }
 
     @BuildStep
