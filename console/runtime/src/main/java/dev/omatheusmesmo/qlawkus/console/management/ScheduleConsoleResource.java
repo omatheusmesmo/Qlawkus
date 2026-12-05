@@ -1,25 +1,38 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleConfig;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskProviderAvailability;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
 import io.quarkus.security.Authenticated;
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.ConfigValue;
+import org.jboss.resteasy.reactive.RestForm;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The scheduling page: one row per background job. The effective cron and the previous/next fire
@@ -62,20 +75,33 @@ public class ScheduleConsoleResource {
     private final RedeployHistoryService redeploys;
     private final DynamicTaskScheduler tasks;
     private final ConfigMetadataIndex metadata;
+    private final OwnerChatDirectory ownerChats;
+    private final AgentConfig agentConfig;
+    private final Instance<TaskProviderAvailability> availability;
+    private final List<ScheduleTemplateCatalog.Entry> templates;
 
     public ScheduleConsoleResource(@Location("console/schedule.html") Template scheduleTemplate,
                                     Scheduler scheduler,
                                     RuntimeToggleConfig runtimeToggleConfig,
                                     RedeployHistoryService redeploys,
                                     DynamicTaskScheduler tasks,
-                                    ConfigMetadataIndex metadata) {
+                                    ConfigMetadataIndex metadata,
+                                    OwnerChatDirectory ownerChats,
+                                    AgentConfig agentConfig,
+                                    Instance<TaskProviderAvailability> availability) {
         this.scheduleTemplate = scheduleTemplate;
         this.scheduler = scheduler;
         this.runtimeToggleConfig = runtimeToggleConfig;
         this.redeploys = redeploys;
         this.tasks = tasks;
         this.metadata = metadata;
+        this.ownerChats = ownerChats;
+        this.agentConfig = agentConfig;
+        this.availability = availability;
         this.mpConfig = ConfigProvider.getConfig();
+        this.templates = ScheduleTemplateCatalog.load(
+                mpConfig.getOptionalValue("qlawkus.console.schedule.templates-file", String.class)
+                        .map(java.nio.file.Path::of));
     }
 
     @GET
@@ -89,7 +115,67 @@ public class ScheduleConsoleResource {
         }).toList();
         return scheduleTemplate.data("active", "schedule").data("jobs", jobs).data("redeploy", redeploy)
                 .data("agentTasks", taskRows).data("taskZone", tasks.zone().getId())
+                .data("templateDestinations", ownerChats.knownChats().stream()
+                        .filter(this::canDeliver)
+                        .map(chat -> Map.of("id", destinationId(chat), "provider", chat.providerId(), "chat", chat.chatId()))
+                        .toList())
+                .data("taskTemplates", templates.stream().map(this::templateView).toList())
                 .data("heartbeatAvailable", metadata.roots().stream().anyMatch(root -> root.prefix().equals("qlawkus.heartbeat")));
+    }
+
+    @POST
+    @Path("/from-template")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response createFromTemplate(@RestForm String time, @RestForm List<String> days,
+            @RestForm String destination, @RestForm String prompt, @RestForm("template") String templateId) {
+        var template = templates.stream().filter(entry -> entry.id().equals(templateId)).findFirst().orElse(null);
+        if (template == null || !unavailableReason(template).isEmpty()) {
+            return invalid("Choose an available template.");
+        }
+        if (prompt == null || prompt.isBlank()) {
+            return invalid("Enter a prompt.");
+        }
+        var chat = ownerChats.knownChats().stream().filter(candidate -> destinationId(candidate).equals(destination))
+                .filter(this::canDeliver).findFirst().orElse(null);
+        if (chat == null) {
+            return invalid("Choose an available owner chat.");
+        }
+        try {
+            String cron = TemplateSchedule.parse(time, days).cron();
+            String memoryId = agentConfig.sharedContext().enabled() ? ConversationId.SHARED : ConversationId.REST;
+            tasks.create(memoryId, new TaskDestination(chat.providerId(), chat.chatId()), prompt.strip(), cron);
+            return Response.noContent().build();
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return invalid(e.getMessage());
+        }
+    }
+
+    private static Response invalid(String message) {
+        return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("error", message)).build();
+    }
+
+    private static String destinationId(OwnerChat chat) {
+        return chat.providerId() + ":" + chat.chatId();
+    }
+
+    private boolean canDeliver(OwnerChat chat) {
+        return !availability.isResolvable() || availability.get().isAvailable(chat.providerId());
+    }
+
+    private Map<String, Object> templateView(ScheduleTemplateCatalog.Entry entry) {
+        String reason = unavailableReason(entry);
+        return Map.of("id", entry.id(), "title", entry.title(), "description", entry.description(),
+                "prompt", entry.prompt(), "time", entry.time(), "days", String.join(",", entry.days()),
+                "unavailable", !reason.isEmpty(), "reason", reason);
+    }
+
+    private String unavailableReason(ScheduleTemplateCatalog.Entry entry) {
+        return entry.requires().stream()
+                .filter(name -> metadata.roots().stream().noneMatch(root -> root.prefix().equals(name))
+                        || !mpConfig.getOptionalValue(name + ".enabled", Boolean.class).orElse(false))
+                .map(ScheduleTemplateCatalog::capabilityLabel)
+                .collect(Collectors.joining(", "));
     }
 
     private ScheduledJobView toView(JobDescriptor job) {

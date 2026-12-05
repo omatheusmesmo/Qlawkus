@@ -7,6 +7,54 @@
 
 <section class="panel">
     <h2 class="panel-title">Agent-scheduled tasks</h2>
+    <details>
+        <summary>New from template</summary>
+        <form hx-post="/console/schedule/from-template" hx-target="#agent-tasks-result"
+              data-refresh-on-success data-ok="Task created.">
+            <label>
+                Template
+                <select id="task-template" class="select" name="template" required aria-describedby="task-template-description">
+                    <option value="">Choose a template</option>
+                    {#for template in taskTemplates}
+                        <option value="{template.id}" data-time="{template.time}" data-prompt="{template.prompt}"
+                                data-days="{template.days}" data-description="{template.description}" {#if template.unavailable}disabled{/if}>
+                            {template.title}{#if template.unavailable} — Needs {template.reason}{/if}
+                        </option>
+                    {/for}
+                </select>
+                <span id="task-template-description" class="field-hint"></span>
+            </label>
+            <label>
+                Time
+                <input id="task-template-time" class="input" type="time" name="time" required>
+            </label>
+            <fieldset>
+                    <legend>Repeat on</legend>
+                    <label><input type="checkbox" name="days" value="MON"> Mon</label>
+                    <label><input type="checkbox" name="days" value="TUE"> Tue</label>
+                    <label><input type="checkbox" name="days" value="WED"> Wed</label>
+                    <label><input type="checkbox" name="days" value="THU"> Thu</label>
+                    <label><input type="checkbox" name="days" value="FRI"> Fri</label>
+                    <label><input type="checkbox" name="days" value="SAT"> Sat</label>
+                    <label><input type="checkbox" name="days" value="SUN"> Sun</label>
+            </fieldset>
+            <label>
+                Destination chat
+                <select class="select" name="destination" required>
+                    <option value="">Choose an owner chat</option>
+                    {#for destination in templateDestinations}
+                        <option value="{destination.id}">{destination.provider} · {destination.chat}</option>
+                    {/for}
+                </select>
+            </label>
+            <label>
+                Prompt
+                <textarea id="task-template-prompt" class="textarea" name="prompt" required></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Create task</button>
+        </form>
+    </details>
+    <script src="/console/schedule-templates.js" defer></script>
     <p class="muted">Next runs use {taskZone}.</p>
     <div id="agent-tasks-result" class="result"></div>
     {#if agentTasks.isEmpty}
