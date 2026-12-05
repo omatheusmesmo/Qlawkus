@@ -12,6 +12,12 @@ Agent-created tasks are kept apart from the application's own background jobs (m
 
 The authenticated Schedule page at `/console/schedule` lists the same agent-scheduled tasks with their next run, status and destination. Cancelling from the page uses the same scheduler registry as `cancelScheduledTask`.
 
+== Templates
+
+Open *New from template* to choose a recurring task, edit its prompt, and set the time and weekdays in the scheduler's configured timezone. Choose a previously accepted owner chat for delivery. Templates that need a disabled tool show which tool is required.
+
+A distribution can bundle additional entries at `META-INF/qlawkus/schedule-templates.json` or set `qlawkus.console.schedule.templates-file` to a JSON file before startup. The file contains an array of entries with a unique lowercase `id`, a `title`, a `description`, a `prompt`, a `time` in `HH:mm` format, and a nonempty array of `days` (such as `["MON", "FRI"]`). The `requires` array can be empty or list `qlawkus.google.calendar` or `qlawkus.google.gmail`. Invalid or duplicate entries are skipped with a warning.
+
 == Heartbeat
 
 The optional `heartbeat` capability starts enabled when included in the distribution. The Heartbeat panel on `/console/schedule` lets you edit the prompt, change the interval, choose a notification provider, or pause the checks. The same settings are available through `PUT /api/admin/heartbeat` and in an authorized owner conversation. Saved settings take precedence over the initial defaults. Keep credentials out of the prompt.

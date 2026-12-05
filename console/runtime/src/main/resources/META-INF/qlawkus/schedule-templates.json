@@ -1,0 +1,82 @@
+[
+  {
+    "id": "morning-summary",
+    "title": "Morning summary",
+    "description": "Review today's plans.",
+    "prompt": "Summarize today's calendar events and highlight upcoming commitments.",
+    "time": "08:00",
+    "days": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI",
+      "SAT",
+      "SUN"
+    ],
+    "requires": [
+      "qlawkus.google.calendar"
+    ]
+  },
+  {
+    "id": "weekly-review",
+    "title": "Weekly review",
+    "description": "Review what changed this week.",
+    "prompt": "Summarize what I accomplished this week based on available activity and memory. Distinguish confirmed facts from missing information.",
+    "time": "17:00",
+    "days": [
+      "FRI"
+    ],
+    "requires": []
+  },
+  {
+    "id": "bills-due",
+    "title": "Bills due this week",
+    "description": "Review bill reminders in Gmail.",
+    "prompt": "Find bill reminders due this week and summarize the due dates and amounts shown. Do not pay bills or send messages.",
+    "time": "09:00",
+    "days": [
+      "MON"
+    ],
+    "requires": [
+      "qlawkus.google.gmail"
+    ]
+  },
+  {
+    "id": "pending-approvals",
+    "title": "Pending approvals",
+    "description": "Review open requests.",
+    "prompt": "Summarize pending approvals and highlight any that need attention. Leave all decisions to the owner.",
+    "time": "09:00",
+    "days": [
+      "MON",
+      "TUE",
+      "WED",
+      "THU",
+      "FRI"
+    ],
+    "requires": []
+  },
+  {
+    "id": "backup-review",
+    "title": "Backup and export review",
+    "description": "Check recent evidence of backups or exports.",
+    "prompt": "Review available backup and export status and summarize confirmed successes or failures. Report missing evidence without claiming success.",
+    "time": "10:00",
+    "days": [
+      "MON"
+    ],
+    "requires": []
+  },
+  {
+    "id": "memory-review",
+    "title": "Weekly memory review",
+    "description": "Identify outdated or duplicate notes.",
+    "prompt": "Review available memory and suggest outdated or duplicate notes the owner may want to clean up. Do not delete or change anything.",
+    "time": "16:00",
+    "days": [
+      "FRI"
+    ],
+    "requires": []
+  }
+]

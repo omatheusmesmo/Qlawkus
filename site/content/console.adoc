@@ -266,6 +266,8 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 
 === Schedule
 
+Use *New from template* to choose a recurring task and adjust its prompt, time, weekdays and destination chat before creating it. Entries that require a disabled tool remain visible with the reason.
+
 [subs=attributes]
 ++++
 <picture>

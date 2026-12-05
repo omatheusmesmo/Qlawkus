@@ -2,6 +2,8 @@
 
 Agent-created tasks and the owner-configured heartbeat.
 
+The Schedule console validates bundled and distribution-supplied templates in `ScheduleTemplateCatalog` and creates recurring tasks through `DynamicTaskScheduler` using previously accepted owner chats.
+
 Behavior and configuration are documented for users in `site/content/scheduler.adoc`, which is the source of truth. This page keeps the implementation rationale and the traps worth knowing before changing the code.
 
 ## Scheduled tasks
