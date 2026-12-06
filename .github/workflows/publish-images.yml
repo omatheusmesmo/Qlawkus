@@ -3,7 +3,9 @@ name: Publish images
 run-name: Publish images ${{ github.event_name == 'push' && 'dev' || inputs.version }}
 
 # Builds the JVM and native container images in-container (the Dockerfiles compile the reactor
-# themselves, so no host Maven step is needed) and pushes them to GHCR. Both are the image
+# themselves, so no host Maven step is needed) and pushes them to GHCR. Each one is built twice, for
+# linux/amd64 on ubuntu-latest and for linux/arm64 on ubuntu-24.04-arm, and the manifest job joins the
+# two per-architecture tags into the tag users pull. Both are the image
 # composition: they run on files with no database and switch to Postgres when a datasource is
 # configured, and carry the Google Workspace and Brag tools, whose databases stay off until their URL
 # is given. The devtools variant (git and gh) is built from source (QLAWKUS_IMAGE_VARIANT=devtools).
@@ -107,15 +109,26 @@ jobs:
           echo "Images: ghcr.io/${OWNER}/qlawkus:${VERSION} (push: ${PUSH}, latest tags: ${RELEASE})"
 
   images:
-    name: Image ${{ matrix.name }}
+    name: Image ${{ matrix.name }} (${{ matrix.arch }})
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: jvm
+            arch: amd64
+            runner: ubuntu-latest
+            dockerfile: app/src/main/docker/Dockerfile.jvm-build
+            build-args: |
+              QLAWKUS_IMAGE_VARIANT=base
+              QLAWKUS_COMPOSITION=image
+              QLAWKUS_BASE_IMAGE=qlawkus-base:local
+            suffix: ''
+          - name: jvm
+            arch: arm64
+            runner: ubuntu-24.04-arm
             dockerfile: app/src/main/docker/Dockerfile.jvm-build
             build-args: |
               QLAWKUS_IMAGE_VARIANT=base
@@ -123,6 +136,16 @@ jobs:
               QLAWKUS_BASE_IMAGE=qlawkus-base:local
             suffix: ''
           - name: native
+            arch: amd64
+            runner: ubuntu-latest
+            dockerfile: app/src/main/docker/Dockerfile.native-build
+            build-args: |
+              QLAWKUS_COMPOSITION=image
+              QLAWKUS_BASE_IMAGE=qlawkus-base:local
+            suffix: -native
+          - name: native
+            arch: arm64
+            runner: ubuntu-24.04-arm
             dockerfile: app/src/main/docker/Dockerfile.native-build
             build-args: |
               QLAWKUS_COMPOSITION=image
@@ -156,9 +179,10 @@ jobs:
           images: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus
           flavor: |
             latest=false
+          # One tag per architecture: the manifest job joins them into the tag users pull. `latest`
+          # is created there too, so a single architecture never moves it.
           tags: |
-            type=raw,value=${{ needs.prepare.outputs.version }}${{ matrix.suffix }}
-            type=raw,value=latest${{ matrix.suffix }},enable=${{ needs.prepare.outputs.release }}
+            type=raw,value=${{ needs.prepare.outputs.version }}${{ matrix.suffix }}-${{ matrix.arch }}
           labels: |
             org.opencontainers.image.title=Qlawkus
             org.opencontainers.image.description=Qlawkus: autonomous personal engineering agent built on Quarkus
@@ -176,13 +200,14 @@ jobs:
       # No GHA layer cache: both Dockerfiles COPY the whole repository before compiling, so every commit
       # invalidates every layer that matters (a native build reuses 2 of them), while the blobs written
       # under a tag or a branch ref are unreadable from any other ref and filled the 10 GB repository quota.
-      - name: Build and push
+      # Built into the local daemon only: every check below runs before anything reaches the registry,
+      # and the push at the end of the job is what publishes this architecture.
+      - name: Build
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           build-args: ${{ matrix.build-args }}
-          push: ${{ needs.prepare.outputs.push == 'true' }}
           load: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -259,3 +284,50 @@ jobs:
           IMAGE="$(head -n1 <<< "${IMAGE}")"
           bash scripts/check-devtools-image.sh "${IMAGE}"
           bash scripts/check-devcontainer-image.sh "${IMAGE}"
+
+      - name: Push this architecture
+        if: needs.prepare.outputs.push == 'true'
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          docker push "${IMAGE}"
+
+  manifest:
+    name: Manifest ${{ matrix.name }}
+    needs: [prepare, images]
+    if: needs.prepare.outputs.push == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: jvm
+            suffix: ''
+          - name: native
+            suffix: -native
+    steps:
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The two per-architecture tags are left in the registry: they are what a `docker pull` of a
+      # pinned architecture resolves to, and the manifest above is only a list pointing at them.
+      - name: Join the architectures into one manifest
+        env:
+          REPO: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus
+          VERSION: ${{ needs.prepare.outputs.version }}${{ matrix.suffix }}
+          RELEASE: ${{ needs.prepare.outputs.release }}
+        run: |
+          docker buildx imagetools create --tag "${REPO}:${VERSION}" \
+            "${REPO}:${VERSION}-amd64" "${REPO}:${VERSION}-arm64"
+          if [[ "${RELEASE}" == "true" ]]; then
+            docker buildx imagetools create --tag "${REPO}:latest${{ matrix.suffix }}" \
+              "${REPO}:${VERSION}-amd64" "${REPO}:${VERSION}-arm64"
+          fi
+          docker buildx imagetools inspect "${REPO}:${VERSION}"
