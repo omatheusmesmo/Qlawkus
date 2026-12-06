@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressReporter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
@@ -83,6 +84,9 @@ public class MessagingOrchestrator {
 
     @Inject
     CrewCommands crewCommands;
+
+    @Inject
+    PermissionControlCards permissionControlCards;
 
     @Inject
     NotificationService notificationService;
@@ -171,6 +175,13 @@ public class MessagingOrchestrator {
         }
 
         if (PermissionCommands.isCommand(message.text())) {
+            if (PermissionCommands.isOverviewCommand(message.text()) && supportsPermissionButtons(channel)) {
+                return Uni.createFrom().item(() -> permissionControlCards.overview())
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                        .flatMap(cards -> notificationService.sendCards(channel, message.replyChatId(), cards,
+                                conversation))
+                        .replaceWith(TurnOutcome.ANSWERED);
+            }
             return Uni.createFrom()
                     .item(() -> permissionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
@@ -228,6 +239,10 @@ public class MessagingOrchestrator {
     private static String kindOf(MessagingMessage message) {
         if (!message.attachments().isEmpty()) return "attachments";
         return message.audio().isPresent() ? "voice" : "text";
+    }
+
+    private static boolean supportsPermissionButtons(String providerId) {
+        return "telegram".equals(providerId) || "discord".equals(providerId);
     }
 
     private static long lengthOf(MessagingMessage message) {

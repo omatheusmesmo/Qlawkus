@@ -185,6 +185,31 @@ class TelegramApprovalButtonsTest {
     }
 
     @Test
+    void anAllowlistedPermissionPressRunsItsCommandAndKeepsTheMatrixKeyboard() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+
+        adapter.handleCallback(press("7", "42", 900L, "qp:c:calendar:delete")).await().indefinitely();
+
+        ArgumentCaptor<MessagingMessage> processed = ArgumentCaptor.forClass(MessagingMessage.class);
+        verify(orchestrator).process(processed.capture());
+        assertEquals("/permissions cycle calendar delete", processed.getValue().text());
+        assertEquals("7", processed.getValue().userId());
+        verify(botClient).answerCallbackQuery(eq(TOKEN), any());
+        verify(botClient, never()).editMessageReplyMarkup(any(), any());
+    }
+
+    @Test
+    void aPermissionPressByANonOwnerDoesNotChangePolicyOrRemoveTheKeyboard() {
+        when(authService.isAuthorized(any())).thenReturn(false);
+
+        adapter.handleCallback(press("666", "42", 900L, "qp:p:readonly")).await().indefinitely();
+
+        verify(orchestrator, never()).process(any());
+        verify(botClient).answerCallbackQuery(eq(TOKEN), any());
+        verify(botClient, never()).editMessageReplyMarkup(any(), any());
+    }
+
+    @Test
     void aPressByANonOwnerDecidesNothingAndLeavesTheButtonsForTheOwner() {
         when(authService.isAuthorized(any())).thenReturn(false);
 

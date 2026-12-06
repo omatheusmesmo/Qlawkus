@@ -46,6 +46,7 @@ const PAGES = [
     ["setup", "/console/setup"],
     ["chat", "/console/chat"],
     ["approvals", "/console/approvals"],
+    ["permissions", "/console/permissions"],
     ["crews", "/console/crews"],
     ["activity", "/console/activity"],
     ["voice", "/console/voice"],
@@ -141,6 +142,9 @@ try {
                 continue;
             }
             await page.waitForTimeout(1500);
+            if (slug === "permissions") {
+                await page.locator(".permission-why summary").first().click();
+            }
             await page.screenshot({ path: join(outDir, `${slug}-${theme}.png`), fullPage: slug === "setup" });
             written++;
         }

@@ -90,6 +90,21 @@ class DiscordCardMessagesTest {
     }
 
     @Test
+    void matrixActionsAreSplitIntoDiscordRowsOfAtMostFiveButtons() {
+        MessageCard.Builder card = MessageCard.builder(CardKind.NOTICE, CardState.NEEDS_YOU, "Permissions");
+        for (int index = 0; index < 9; index++) {
+            card.action(new CardAction("Cell " + index, "qp:" + index, "/permissions", CardTone.NEUTRAL));
+        }
+
+        List<ComponentData> rows = DiscordCardMessages.componentsRequest(card.build(), BRAND, PLAIN, NONCE)
+                .components().get().getFirst().components().get().stream()
+                .filter(part -> part.type() == ACTION_ROW).toList();
+
+        assertEquals(2, rows.size());
+        assertEquals(List.of(5, 4), rows.stream().map(row -> row.components().get().size()).toList());
+    }
+
+    @Test
     void theTitleCarriesTheStatusMarkAndModelTextCannotFormatOrLink() {
         MessageCard card = MessageCard.builder(CardKind.NOTICE, CardState.WORKING, "Working")
                 .line(new UntrustedText("@everyone **pwn** [go](https://evil.example)"))

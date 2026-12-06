@@ -255,10 +255,14 @@ public class DiscordProviderAdapter implements MessagingProvider {
         DiscordApprovalButtons.Press question = approval.outcome() == DiscordApprovalButtons.Outcome.IGNORE
                 ? classifyQuestionButton(event.getCustomId(), channelId, userId)
                 : approval;
-        DiscordApprovalButtons.Press press = question.outcome() == DiscordApprovalButtons.Outcome.IGNORE
-                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+        DiscordApprovalButtons.Press permission = question.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordPermissionButtons.classify(event.getCustomId(), channelId, userId, authService)
                 : question;
-        return switch (press.outcome()) {
+        DiscordApprovalButtons.Press press = permission.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+                : permission;
+        DiscordApprovalButtons.Press decision = press;
+        return switch (decision.outcome()) {
             case IGNORE -> Mono.empty();
             case REJECT -> {
                 Log.warnf("Discord: approval button press rejected userId=%s reason=allowlist", userId);
@@ -266,7 +270,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
             }
             case DECIDE -> event.deferEdit()
                     .then(Mono.defer(() -> Mono.fromCompletionStage(
-                            orchestrator.process(press.command()).subscribeAsCompletionStage())))
+                            orchestrator.process(decision.command()).subscribeAsCompletionStage())))
                     .onErrorResume(failure -> {
                         Log.errorf(failure, "Discord: approval button press failed userId=%s", userId);
                         return Mono.empty();

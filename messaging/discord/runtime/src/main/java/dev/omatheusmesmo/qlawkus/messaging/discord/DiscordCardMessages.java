@@ -30,6 +30,7 @@ final class DiscordCardMessages {
     private static final int TEXT_DISPLAY = 10;
     private static final int SEPARATOR = 14;
     private static final int SEPARATOR_SPACING = 1;
+    private static final int BUTTONS_PER_ROW = 5;
     private static final AllowedMentionsData NO_MENTIONS = AllowedMentionsData.builder().parse(List.of()).build();
 
     private DiscordCardMessages() {
@@ -116,7 +117,7 @@ final class DiscordCardMessages {
         blocks.footer().ifPresent(footer -> parts.add(textDisplay(footer)));
         if (!card.actions().isEmpty()) {
             parts.add(divider());
-            parts.add(DiscordApprovalButtons.componentRow(card.actions()));
+            parts.addAll(buttonRows(card));
         }
         return ComponentData.builder()
                 .type(CONTAINER)
@@ -141,6 +142,11 @@ final class DiscordCardMessages {
     }
 
     private static List<ComponentData> buttonRows(MessageCard card) {
-        return card.actions().isEmpty() ? List.of() : List.of(DiscordApprovalButtons.componentRow(card.actions()));
+        List<ComponentData> rows = new ArrayList<>();
+        for (int start = 0; start < card.actions().size(); start += BUTTONS_PER_ROW) {
+            rows.add(DiscordApprovalButtons.componentRow(card.actions().subList(start,
+                    Math.min(start + BUTTONS_PER_ROW, card.actions().size()))));
+        }
+        return List.copyOf(rows);
     }
 }

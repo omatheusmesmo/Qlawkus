@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
@@ -40,6 +41,7 @@ class MessagingOrchestratorTest {
     private AgentService agentService;
     private MessagingAuthService authService;
     private NotificationService notificationService;
+    private PermissionControlCards permissionControlCards;
     private OwnerChatDirectory ownerChats;
     private ConversationLifecycle conversationLifecycle;
 
@@ -49,6 +51,7 @@ class MessagingOrchestratorTest {
         agentService = Mockito.mock(AgentService.class);
         authService = Mockito.mock(MessagingAuthService.class);
         notificationService = Mockito.mock(NotificationService.class);
+        permissionControlCards = Mockito.mock(PermissionControlCards.class);
         VoiceResponsePreference voicePreference = Mockito.mock(VoiceResponsePreference.class);
         conversationLifecycle = Mockito.mock(ConversationLifecycle.class);
         TtsRouter ttsRouter = Mockito.mock(TtsRouter.class);
@@ -57,6 +60,7 @@ class MessagingOrchestratorTest {
         orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
         orchestrator.authService = authService;
         orchestrator.notificationService = notificationService;
+        orchestrator.permissionControlCards = permissionControlCards;
         orchestrator.voicePreference = voicePreference;
         orchestrator.conversationLifecycle = conversationLifecycle;
         orchestrator.ttsRouter = ttsRouter;
@@ -161,6 +165,38 @@ class MessagingOrchestratorTest {
 
         verifyNoInteractions(agentService);
         verify(notificationService).send(eq("telegram"), eq("chat-1"), eq("calendar delete: allow -> ask"), any());
+    }
+
+    @Test
+    void process_permissionsOverviewOnTelegramSendsInteractiveMatrixCards() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        when(permissionControlCards.overview()).thenReturn(cards);
+        when(notificationService.sendCards(anyString(), anyString(), anyList(), any()))
+                .thenReturn(Uni.createFrom().voidItem());
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/permissions"))
+                .await().indefinitely();
+
+        verify(permissionControlCards).overview();
+        verify(notificationService).sendCards("telegram", "chat-1", cards, ConversationId.SHARED);
+        verify(notificationService, never()).send(anyString(), anyString(), anyString(), any());
+        verifyNoInteractions(agentService);
+    }
+
+    @Test
+    void process_permissionsOverviewOnSlackStaysOnTheTextCommand() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        PermissionCommands permissionCommands = Mockito.mock(PermissionCommands.class);
+        when(permissionCommands.handle(any(), any())).thenReturn("Permission matrix text");
+        orchestrator.permissionCommands = permissionCommands;
+
+        orchestrator.process(MessagingMessage.text("slack", "channel-1", "user-1", "/permissions"))
+                .await().indefinitely();
+
+        verify(permissionCommands).handle(any(), any());
+        verify(notificationService).send("slack", "channel-1", "Permission matrix text", ConversationId.SHARED);
+        verifyNoInteractions(permissionControlCards, agentService);
     }
 
     @Test

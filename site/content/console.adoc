@@ -2,9 +2,9 @@
 :page-nav-group: Platform
 :page-nav-order: 210
 :page-title: Console
-:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, crews, activity, specialists, artifacts, memory, skills, cognition, config, MCP connections and schedule, each with a screenshot.
+:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, MCP connections and schedule, each with a screenshot.
 
-The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
+The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
 
 The console never re-implements admin logic. Its read views inject the same SPIs the agent uses (`FactStore`, `SkillStore`, the live Quarkus `Scheduler`, the config-metadata index); every mutating action is driven from the page by HTMX against the existing `/api/admin/*` endpoints. So the UI and the API can never drift, and anything the console does is equally scriptable with `curl`.
 
@@ -144,6 +144,18 @@ The page sends the mode with each message, so the endpoint itself leaves out wha
 ++++
 
 `/console/approvals` is the owner's queue: tool calls the agent was not allowed to run on its own, each with the tool name, a bounded redacted preview of the arguments, its status and when it expires. A pending request has *Approve* and *Deny* buttons that drive the same two decisions as the chat commands and the REST endpoints; a decided one shows the outcome instead. The page is empty until a tool is gated (see xref:approvals.adoc[Owner Approvals] for how a tool becomes gated and what happens after a decision).
+
+=== Permissions
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/permissions-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/permissions-light.png" alt="The Permissions page with the operation matrix, preset actions, explanations and audit history" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/permissions` is the live view of the tool permission matrix. Each default or group cell button shows its current level and the level it will cycle to; *Why?* expands to show where the decision came from and how many tools it covers. The page also lists configured tool exceptions and the latest 100 permission changes. Applying one of the three presets asks for confirmation because it replaces all runtime overrides. All writes use the authenticated `/api/admin/permissions` endpoints; see xref:approvals.adoc#_tool_permissions[Tool permissions] for how the matrix is resolved and what a change does.
 
 === Crews
 

@@ -98,6 +98,20 @@ class TelegramCardRendererTest {
     }
 
     @Test
+    void keyboardSplitsMatrixAndPresetActionsIntoShortRows() {
+        MessageCard.Builder card = MessageCard.builder(CardKind.NOTICE, CardState.NEEDS_YOU, "Permissions");
+        for (int index = 0; index < 9; index++) {
+            card.action(new CardAction("Cell " + index, "qp:" + index, "/permissions", CardTone.NEUTRAL));
+        }
+
+        List<List<TelegramBotClient.InlineKeyboardButton>> rows =
+                TelegramCardRenderer.keyboard(card.build()).inlineKeyboard();
+
+        assertEquals(List.of(3, 3, 3), rows.stream().map(List::size).toList());
+        assertEquals("qp:8", rows.getLast().getLast().callbackData());
+    }
+
+    @Test
     void aCardWithoutActionsHasAnEmptyKeyboard() {
         MessageCard card = MessageCard.builder(CardKind.NOTICE, CardState.DONE, "Done").build();
 

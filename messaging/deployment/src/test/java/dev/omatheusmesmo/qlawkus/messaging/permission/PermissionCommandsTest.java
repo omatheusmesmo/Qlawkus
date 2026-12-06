@@ -37,6 +37,8 @@ class PermissionCommandsTest {
     @Test
     void onlyThePermissionsCommandIsRecognised() {
         assertTrue(PermissionCommands.isCommand("/permissions"));
+        assertTrue(PermissionCommands.isOverviewCommand("  /Permissions "));
+        assertFalse(PermissionCommands.isOverviewCommand("/permissions preset readonly"));
         assertTrue(PermissionCommands.isCommand("  /Permissions calendar delete ask "));
         assertFalse(PermissionCommands.isCommand("/permissionsx"));
         assertFalse(PermissionCommands.isCommand("show me /permissions"));
@@ -96,6 +98,21 @@ class PermissionCommandsTest {
         verify(permissions).set(eq("default"), eq("send"), eq("ask"), any(), any());
         verify(permissions).setTool(eq("deleteEvent"), eq("deny"), any(), any());
         verify(permissions).applyPreset(eq("readonly"), any(), any());
+    }
+
+    @Test
+    void cellCycleReadsItsLiveValueThroughTheService() {
+        when(permissions.cycleCell(any(), any(), any(), any()))
+                .thenReturn(new PermissionService.Outcome(PermissionService.Status.APPLIED,
+                        "calendar.delete: allow -> ask", null));
+
+        String reply = commands.handle(message("/permissions cycle calendar delete"), message -> true);
+
+        ArgumentCaptor<PermissionService.Actor> actor = ArgumentCaptor.forClass(PermissionService.Actor.class);
+        verify(permissions).cycleCell(eq("calendar"), eq("delete"), actor.capture(),
+                eq(new AgentDeliveryContext.Snapshot(null, "telegram", "7")));
+        assertFalse(actor.getValue().mayLoosen());
+        assertTrue(reply.contains("calendar.delete: allow -> ask"), reply);
     }
 
     @Test
