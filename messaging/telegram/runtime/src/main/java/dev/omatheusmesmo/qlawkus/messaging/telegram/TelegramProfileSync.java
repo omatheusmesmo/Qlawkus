@@ -29,7 +29,9 @@ public class TelegramProfileSync {
             new TelegramBotClient.BotCommand("approve", "Approve a pending request, using the id from its notice"),
             new TelegramBotClient.BotCommand("deny", "Deny a pending request, using the id from its notice"),
             new TelegramBotClient.BotCommand("verbose", "Cycle how much tool activity this chat shows"),
-            new TelegramBotClient.BotCommand("reset", "Clear this chat's context and start fresh"));
+            new TelegramBotClient.BotCommand("reset", "Clear this chat's context and start fresh"),
+            new TelegramBotClient.BotCommand("answer", "Answer a background crew worker's question"),
+            new TelegramBotClient.BotCommand("note", "Send a note to a background crew or worker"));
 
     @Inject
     TelegramConfig config;

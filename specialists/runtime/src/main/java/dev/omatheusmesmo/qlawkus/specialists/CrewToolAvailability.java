@@ -19,7 +19,7 @@ import java.util.function.Function;
 public class CrewToolAvailability implements ToolAvailability {
 
     private static final Set<String> TOOLS = Set.of("startCrew", "crewStatus", "cancelCrew", "listCrewTemplates",
-            "proposeCrewTemplate", "runCrewTemplate");
+            "proposeCrewTemplate", "runCrewTemplate", "askOwner", "noteToCrew", "cancelWorker", "retryWorker");
 
     private final SpecialistsConfig.CrewSettings settings;
     private final CrewService crews;
@@ -46,6 +46,13 @@ public class CrewToolAvailability implements ToolAvailability {
             return false;
         }
         String conversation = delivery.memoryId();
+        if ("askOwner".equals(toolName)) {
+            if (!settings.enabled() || !ConversationId.isCrew(conversation)) {
+                return false;
+            }
+            CrewGrant grant = crews.grantOf(conversation).orElse(CrewGrant.READ_ONLY);
+            return grant.allows(classOf.apply(toolName), toolName);
+        }
         if (!ConversationId.isCrew(conversation)) {
             return true;
         }

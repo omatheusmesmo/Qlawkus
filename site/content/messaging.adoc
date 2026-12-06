@@ -121,7 +121,7 @@ It also registers three commands for the approvals and the crews:
 
 * `/approve id:<request id>` and `/deny id:<request id>` - decide a pending approval request. The `id` option autocompletes with the pending requests of the conversation you are typing in, each shown as a short id, the tool name and a one-line preview (cut to Discord's 100 character limit), so you pick a request instead of copying its id. Only a user on the allowlist sees suggestions; anyone else gets an empty list. The command is turned into the plain `/approve <id>` or `/deny <id>` message from you, so the allowlist and the single-decision rule are exactly those of the typed commands and the buttons, see xref:approvals.adoc#_buttons[Owner Approvals]. The confirmation is private to you, and a user outside the allowlist is answered privately with "Not authorized." and decides nothing.
 * `/crew status` - asks the agent for the status of its crews, as an ordinary message from you. The agent answers in the channel.
-* `/note crew:<id> text:<note> worker:<name>` - sends a plain `/note <crew> [worker] <text>` message from you so the coordinator can forward it to a background crew when that tool is available (#700). The `worker` option is optional.
+* `/note crew:<id> text:<note> worker:<name>` - delivers `/note <crew> [worker] <text>` directly to the running or queued crew without calling the coordinator model. The `worker` option is optional.
 * `/reset` - clears the conversation's context, without the model, as the typed `/reset` does (see <<_conversation_context,Conversation context>>). The confirmation is private to you and the agent also says so in the channel; a user outside the allowlist is answered privately with "Not authorized." and clears nothing.
 
 If you set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID`, commands sync instantly to that guild. Without it, global sync can take up to 1 hour.
@@ -229,7 +229,7 @@ The webhook path is `/api/webhook/telegram` (the Slack and WhatsApp adapters, wh
 
 === Profile and command menu
 
-At startup the agent brings the bot's Telegram profile in line with the xref:brand.adoc[Brand Kit]: the display name from `qlawkus.brand.name`, a description that says what the bot is and that it answers only its owner, the short description from `qlawkus.brand.tagline`, and the `/` command menu, which lists `/approve`, `/deny`, `/verbose` and `/reset` with a line each. A value is written only when Telegram holds a different one, so a restart that changes nothing sends no request. A failure, such as a rejected token, is logged once with its cause and the step to take, and never stops the agent from starting.
+At startup the agent brings the bot's Telegram profile in line with the xref:brand.adoc[Brand Kit]: the display name from `qlawkus.brand.name`, a description that says what the bot is and that it answers only its owner, the short description from `qlawkus.brand.tagline`, and the `/` command menu, which lists `/approve`, `/deny`, `/verbose`, `/reset`, `/answer` and `/note` with a line each. A value is written only when Telegram holds a different one, so a restart that changes nothing sends no request. A failure, such as a rejected token, is logged once with its cause and the step to take, and never stops the agent from starting.
 
 The menu follows the commands the agent answers, so a new owner command appears there once it is answered. To keep the profile you set by hand in BotFather, set `QLAWKUS_MESSAGING_TELEGRAM_SYNC_PROFILE=false`. The profile photo is the one thing the Bot API cannot set; see xref:brand.adoc#_avatar[Brand Kit] for the BotFather step.
 
@@ -359,6 +359,13 @@ Each platform draws the card with what it has:
 * **WhatsApp.** Up to three options are reply buttons and four are a list. A press is turned into the typed command from the sender, see xref:approvals.adoc#_buttons[Owner Approvals]. If Meta refuses the buttons, the text card with its commands is sent instead. WhatsApp cannot edit a sent message, so a card is not updated while it works. When it reaches a final state (done or failed), one headline line follows.
 
 The card's own title and labels come from the code. Text the model or a tool produced, such as a worker's question or a tool preview, is untrusted and is always escaped.
+
+=== Talking to a running crew
+
+When a background worker calls `askOwner`, its question card is posted to the chat that started the crew (inside the companion crew thread on Discord) with link previews disabled and the fixed warning line against replying with passwords or secrets.
+
+* **Buttons and replies (Telegram and Discord).** When the question provides options, each option appears as a button (`qc:<question id>:<n>`). Pressing a button or replying directly to the question message (`reply_to_message` on Telegram, message reference on Discord) routes the answer by code straight to the waiting worker under the same allowlist and compare-and-set rules as approvals, removing the buttons once answered and never invoking the coordinator model. A plain non-reply message sent while a crew runs still goes to the coordinator as a normal turn.
+* **Text commands (all channels, Slack, and text-only).** `/answer <question id> <text>` answers a waiting question, and `/note <crew id> [worker] <text>` delivers an owner note to a queued or running crew without calling the coordinator model. On Slack and text-only channels, question cards display the `/answer <question id> <text>` command directly.
 
 == Addresses handled before the model
 

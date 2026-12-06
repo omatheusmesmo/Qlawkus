@@ -9,11 +9,15 @@ import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -43,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -82,6 +87,17 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final int MAX_TOOLS = 30;
     private static final int MAX_DEPTH = 4;
     private static final int MAX_APPROVAL_SUMMARY = 500;
+    private static final int MAX_QUESTION_CHARS = 500;
+    private static final int MAX_QUESTION_OPTIONS = 4;
+    private static final int MAX_OPTION_CHARS = 80;
+    private static final int MAX_NOTE_CHARS = 500;
+    private static final int MAX_MESSAGE_REFS = 256;
+    private static final String QUESTION_TIMEOUT_RETURN =
+            "the owner did not answer; continue with your best judgement and say what you assumed";
+    private static final String QUESTION_SECRET_REFUSED_RETURN =
+            "the owner's answer was refused because it looked like a secret";
+    private static final String OWNER_SECRET_REFUSED_NOTICE =
+            "Your answer was refused because it looked like a secret; never send passwords or secrets to a worker.";
     private static final String CREW_TIMEOUT_ERROR = "crew duration limit reached (qlawkus.specialists.crew.max-duration)";
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
@@ -93,12 +109,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     };
     private static final Consumer<WorkflowResultReadyEvent> NO_REPLIES = reply -> { };
     private static final Consumer<CrewLiveCardEvent> NO_LIVE = event -> { };
+    private static final Consumer<CrewQuestionPromptEvent> NO_QUESTION_PROMPTS = event -> { };
+    private static final Consumer<CrewQuestionSettledEvent> NO_QUESTION_SETTLED = event -> { };
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
-            You are a background worker in a crew, working alone on one task. Nobody is watching this turn and
-            you cannot ask questions. A tool call that has to wait for the owner's approval has NOT run: do not
-            retry it, and say in your reply what is waiting for approval. Reply with your findings only.
+            You are a background worker in a crew, working alone on one task. Only use askOwner if you are
+            genuinely blocked on an ambiguity; otherwise work from your brief. A tool call that has to wait for
+            the owner's approval has NOT run: do not retry it, and say in your reply what is waiting for approval.
+            Reply with your findings only.
             """;
 
     private String workerPromptPrefix() {
@@ -117,6 +136,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final Consumer<MessageCardReadyEvent> notices;
     private final Consumer<CrewLiveCardEvent> liveCards;
     private final Consumer<WorkflowResultReadyEvent> replies;
+    private final Consumer<CrewQuestionPromptEvent> questionPrompts;
+    private final Consumer<CrewQuestionSettledEvent> questionSettled;
     private final UnaryOperator<String> redactor;
     private final Clock clock;
     private final int concurrency;
@@ -133,17 +154,27 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final Map<String, Crew> waiting = new LinkedHashMap<>();
     private final Map<String, CrewTracing.Run> traces = new HashMap<>();
     private final Map<String, ScheduledFuture<?>> crewDeadlines = new HashMap<>();
+    private final Map<String, PendingQuestion> pendingQuestions = new HashMap<>();
+    private final Map<MessageRefKey, String> questionsByMessageRef = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<MessageRefKey, String> eldest) {
+            return size() > MAX_MESSAGE_REFS;
+        }
+    };
     private boolean stopping;
 
     @Inject
     CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, SecretRedactor redactor, Event<MessageCardReadyEvent> cards,
-            Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies, WorkloadGuards workloads,
-            AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery, ActivityLog activityLog) {
+            Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies,
+            Event<CrewQuestionPromptEvent> questionPrompts, Event<CrewQuestionSettledEvent> questionSettled,
+            WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery,
+            ActivityLog activityLog) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
-                cards::fireAsync, liveCards::fireAsync, replies::fireAsync, redactor::redact, Clock.systemUTC(),
+                cards::fireAsync, liveCards::fireAsync, replies::fireAsync, questionPrompts::fireAsync,
+                questionSettled::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
                 CrewTracing.of(tracer), originDelivery, activityLog);
     }
@@ -282,6 +313,28 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
             CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
             Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead) {
+        this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, questionPrompts,
+                questionSettled, redactor, clock, bulkhead, newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED,
+                CrewTracing.disabled(), null, ActivityLog.NOOP);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
+            CrewOriginDelivery originDelivery, ActivityLog activityLog) {
+        this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, NO_QUESTION_PROMPTS,
+                NO_QUESTION_SETTLED, redactor, clock, bulkhead, timers, meters, permitted, tracing, originDelivery,
+                activityLog);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
             CrewOriginDelivery originDelivery, ActivityLog activityLog) {
@@ -299,6 +352,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         this.notices = notices;
         this.liveCards = liveCards;
         this.replies = replies;
+        this.questionPrompts = questionPrompts;
+        this.questionSettled = questionSettled;
         this.redactor = redactor;
         this.clock = clock;
         this.concurrency = bulkhead > 0 ? Math.min(settings.concurrency(), bulkhead) : settings.concurrency();
@@ -422,7 +477,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (crewId == null || name == null) {
             return null;
         }
-        return alive.stream().filter(job -> job.crewId.equals(crewId) && job.name.equals(name)).findFirst()
+        return alive.stream()
+                .filter(job -> !job.settled && job.crewId.equals(crewId) && job.name.equals(name))
+                .findFirst()
                 .orElse(null);
     }
 
@@ -511,14 +568,17 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     /** Cancels what has not finished. A crew that is already over is returned as it is. */
     public Crew cancel(String id) {
         Crew cancelled;
+        List<CrewQuestionSettledEvent> settledQuestions;
         synchronized (this) {
             Crew crew = id == null ? null : running.getOrDefault(id, waiting.get(id));
             if (crew == null) {
                 return status(id);
             }
             var now = clock.instant();
-            List<CrewWorker> unfinished = unfinished(crew);
-            Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
+            settledQuestions = cancelPendingQuestions(id, null, now);
+            Crew current = running.getOrDefault(id, waiting.getOrDefault(id, crew));
+            List<CrewWorker> unfinished = unfinished(current);
+            Crew closed = current.update(worker -> worker.state().isFinished() ? worker
                     : worker.finished(WorkerState.CANCELLED, now, null, null));
             unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
             CrewTracing.Run trace = traceOf(id);
@@ -527,8 +587,135 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             alive.stream().filter(job -> job.crewId.equals(id)).forEach(Job::abandon);
             cancelled = conclude(closed, AgentMeters.CREW_CANCELLED);
         }
+        publishQuestionSettled(settledQuestions);
         close(cancelled, true);
         return cancelled;
+    }
+
+    /** Cancels one queued or running worker without stopping the other workers of its crew. */
+    public Crew cancelWorker(String crewId, String workerName) {
+        if (workerName == null || workerName.isBlank()) {
+            throw SpecialistProblem.invalid("Worker name must not be blank.");
+        }
+        Crew finished = null;
+        Crew current;
+        List<CrewQuestionSettledEvent> settledQuestions = List.of();
+        synchronized (this) {
+            Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
+            if (crew == null) {
+                status(crewId);
+                throw SpecialistProblem.invalid("Crew " + crewId + " has already finished.");
+            }
+            CrewWorker target = findWorker(crew, workerName);
+            if (target.state().isFinished()) {
+                throw SpecialistProblem.invalid("Worker '" + workerName + "' is already " + target.state() + ".");
+            }
+            var now = clock.instant();
+            if (waiting.containsKey(crewId)) {
+                Crew updated = crew.update(workerName, worker -> worker.finished(WorkerState.CANCELLED, now, null, null));
+                updated = resolveDependencies(updated, null, now);
+                if (updated.settled()) {
+                    finished = conclude(updated, outcomeOf(updated));
+                    current = finished;
+                } else {
+                    waiting.put(crewId, updated);
+                    saveQuietly(updated);
+                    current = updated;
+                }
+            } else {
+                settledQuestions = cancelPendingQuestions(crewId, workerName, now);
+                Job job = jobOf(crewId, workerName);
+                if (job != null) {
+                    job.cancelDeadline();
+                    finished = settle(job, WorkerState.CANCELLED, null, null);
+                    job.interrupt();
+                } else {
+                    Crew latest = running.getOrDefault(crewId, crew);
+                    Crew updated = latest.update(workerName,
+                            worker -> worker.finished(WorkerState.CANCELLED, now, null, null));
+                    meterWorker(null, WorkerState.CANCELLED, now);
+                    CrewTracing.Run trace = traceOf(crewId);
+                    trace.workerEnded(workerName, AgentMeters.WORKER_CANCELLED, false);
+                    updated = resolveDependencies(updated, trace, now);
+                    running.put(crewId, updated);
+                    if (updated.settled()) {
+                        finished = conclude(updated, outcomeOf(updated));
+                    } else {
+                        saveQuietly(updated);
+                    }
+                }
+                current = finished != null ? finished : running.getOrDefault(crewId, crew);
+            }
+        }
+        publishQuestionSettled(settledQuestions);
+        close(finished, false);
+        return current;
+    }
+
+    /** Retries a worker that ended {@code FAILED} or {@code TIMEOUT} with the same grant and an optional note. */
+    public Crew retryWorker(String crewId, String workerName, String note) {
+        if (workerName == null || workerName.isBlank()) {
+            throw SpecialistProblem.invalid("Worker name must not be blank.");
+        }
+        String cleanNote = validateOptionalNote(note);
+        synchronized (this) {
+            Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
+            boolean fromStore = false;
+            if (crew == null) {
+                crew = store.find(crewId).orElseThrow(() -> new SpecialistProblem(404, "That crew does not exist."));
+                fromStore = true;
+            }
+            CrewWorker target = findWorker(crew, workerName);
+            if (target.state() != WorkerState.FAILED && target.state() != WorkerState.TIMEOUT) {
+                throw SpecialistProblem.invalid("Worker '" + workerName + "' cannot be retried from state "
+                        + target.state() + "; only FAILED or TIMEOUT workers can be retried.");
+            }
+            if (crew.stopReason() == Crew.StopReason.BUDGET
+                    || (settings.maxTokens() > 0 && crew.tokens() >= settings.maxTokens())) {
+                throw SpecialistProblem.invalid("Crew " + crewId + " has reached its token budget.");
+            }
+            long share = workerShare(crew);
+            if (share > 0 && target.tokens() >= share) {
+                throw SpecialistProblem.invalid("Worker '" + workerName + "' has reached its token share.");
+            }
+            int totalRuns = crew.workers().stream().mapToInt(worker -> 1 + worker.retries()).sum();
+            if (totalRuns >= settings.maxWorkers()) {
+                throw SpecialistProblem.invalid("Worker retry limit reached (" + totalRuns + " of "
+                        + settings.maxWorkers() + " runs).");
+            }
+            var now = clock.instant();
+            CrewWorker baseRetried = target.retried(now);
+            CrewWorker retried = cleanNote == null ? baseRetried
+                    : baseRetried.withNote(new CrewNote(newId(), cleanNote, NoteStatus.QUEUED, now, null,
+                            Principals.OWNER));
+            Crew updated = crew.update(workerName, ignored -> retried);
+            if (!fromStore) {
+                if (running.containsKey(crewId)) {
+                    running.put(crewId, updated);
+                    saveQuietly(updated);
+                    dispatch();
+                    return running.getOrDefault(crewId, updated);
+                }
+                waiting.put(crewId, updated);
+                saveQuietly(updated);
+                return updated;
+            }
+            boolean starts = running.size() < settings.maxActive();
+            if (!starts && waiting.size() >= settings.maxQueued()) {
+                throw new SpecialistProblem(409, "Too many crews: " + running.size() + " running and " + waiting.size()
+                        + " queued. Wait for one to finish or cancel one first.");
+            }
+            Crew reopened = new Crew(updated.id(), updated.title(), updated.principal(), updated.createdAt(),
+                    updated.origin(), false, updated.workers(), updated.tokens(), null, updated.request(), null);
+            store.save(reopened);
+            if (starts) {
+                run(reopened);
+                dispatch();
+                return running.getOrDefault(reopened.id(), reopened);
+            }
+            waiting.put(reopened.id(), reopened);
+            return reopened;
+        }
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -635,6 +822,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     /** Interrupts the workers and leaves the board as it is, so the next start resumes or cancels what was unfinished. */
     synchronized void stop() {
         stopping = true;
+        for (PendingQuestion pq : new ArrayList<>(pendingQuestions.values())) {
+            pq.resolved = true;
+            if (pq.timeout != null) {
+                pq.timeout.cancel(false);
+            }
+            pq.future.complete(STOPPED);
+        }
+        pendingQuestions.clear();
         alive.forEach(Job::interrupt);
         alive.forEach(Job::cancelDeadline);
         crewDeadlines.values().forEach(deadline -> deadline.cancel(false));
@@ -664,14 +859,18 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             CrewTracing.Run trace = traceOf(crew.id());
             String prompt = CrewResultFrame.workerPrompt(workerPromptPrefix(), crew, next);
             Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace);
+            long timeoutMillis = settings.workerTimeout().toMillis();
+            job.remainingTimeoutMillis = timeoutMillis;
             trace.started(next.name());
             Crew updated = crew.update(next.name(), worker -> worker.started(now));
             running.put(crew.id(), updated);
             saveQuietly(updated);
             alive.add(job);
             executor.execute(() -> work(job));
-            job.deadline = timers.schedule(() -> expire(job), settings.workerTimeout().toMillis(),
-                    TimeUnit.MILLISECONDS);
+            if (timeoutMillis > 0) {
+                job.deadlineArmedAt = now;
+                job.deadline = timers.schedule(() -> expire(job), timeoutMillis, TimeUnit.MILLISECONDS);
+            }
         }
     }
 
@@ -833,18 +1032,22 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void expire(Job job) {
         Crew finished;
+        List<CrewQuestionSettledEvent> settledQuestions;
         synchronized (this) {
             if (job.settled || stopping) {
                 return;
             }
+            settledQuestions = cancelPendingQuestions(job.crewId, job.name, clock.instant());
             finished = settle(job, WorkerState.TIMEOUT, null, null);
             job.interrupt();
         }
+        publishQuestionSettled(settledQuestions);
         close(finished, false);
     }
 
     private void expireCrew(String crewId) {
         Crew finished;
+        List<CrewQuestionSettledEvent> settledQuestions;
         synchronized (this) {
             if (stopping) {
                 return;
@@ -854,8 +1057,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 return;
             }
             var now = clock.instant();
-            List<CrewWorker> unfinished = unfinished(crew);
-            Crew closed = crew.update(worker -> {
+            settledQuestions = cancelPendingQuestions(crewId, null, now);
+            Crew current = running.getOrDefault(crewId, crew);
+            List<CrewWorker> unfinished = unfinished(current);
+            Crew closed = current.update(worker -> {
                 if (worker.state().isFinished()) {
                     return worker;
                 }
@@ -875,6 +1080,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             alive.stream().filter(job -> job.crewId.equals(crewId)).forEach(Job::abandon);
             finished = conclude(closed, outcomeOf(closed));
         }
+        publishQuestionSettled(settledQuestions);
         close(finished, false);
     }
 
@@ -889,16 +1095,21 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             return null;
         }
         var now = clock.instant();
-        Crew updated = crew.update(job.name, worker -> worker.finished(state, now, output, error));
+        List<CrewQuestionSettledEvent> settledQuestions = cancelPendingQuestions(job.crewId, job.name, now);
+        Crew latest = running.getOrDefault(job.crewId, crew);
+        Crew updated = latest.update(job.name, worker -> worker.finished(state, now, output, error));
         meterWorker(job.startedAt, state, now);
         job.trace.workerEnded(job.name, workerOutcome(state),
                 state == WorkerState.FAILED || state == WorkerState.TIMEOUT);
         updated = resolveDependencies(updated, job.trace, now);
         running.put(job.crewId, updated);
         if (updated.settled()) {
-            return conclude(updated, outcomeOf(updated));
+            Crew concluded = conclude(updated, outcomeOf(updated));
+            publishQuestionSettledAsync(settledQuestions);
+            return concluded;
         }
         saveQuietly(updated);
+        publishQuestionSettledAsync(settledQuestions);
         Crew progressCrew = updated;
         progressCrew.workers().stream().filter(worker -> worker.name().equals(job.name)).findFirst()
                 .ifPresent(worker -> publishLive(progressCrew, CrewLiveCardEvent.Phase.PROGRESS, CardState.WORKING,
@@ -1417,6 +1628,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private int toolCalls;
         private Thread thread;
         private ScheduledFuture<?> deadline;
+        private long remainingTimeoutMillis;
+        private Instant deadlineArmedAt;
 
         private Job(String crewId, String name, String prompt, CrewOrigin origin, Instant startedAt,
                 SpecialistsConfig.Tier model, CrewTracing.Run trace) {
@@ -1476,6 +1689,613 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             settled = true;
             cancelDeadline();
             interrupt();
+        }
+    }
+
+    /** Asks the owner a question from a running crew worker and blocks until answered, refused, or timed out. */
+    public String askOwner(String conversationId, String question, List<String> options) {
+        if (!ConversationId.isCrew(conversationId)) {
+            return "Not run: askOwner is only available inside a crew worker.";
+        }
+        if (question == null || question.isBlank()) {
+            return "Error: question must not be blank.";
+        }
+        String cleanQuestion = capPlainText(question.strip(), MAX_QUESTION_CHARS);
+        List<String> cleanOptions = cleanOptions(options);
+        if (cleanOptions == null) {
+            return "Error: at most " + MAX_QUESTION_OPTIONS + " options are allowed.";
+        }
+        String crewId = ConversationId.crewId(conversationId);
+        String workerName = ConversationId.crewWorker(conversationId);
+        PendingQuestion pq;
+        CrewOrigin origin;
+        boolean hasChat;
+        Job job;
+        synchronized (this) {
+            job = jobOf(crewId, workerName);
+            if (job == null || job.settled || job.halted || stopping) {
+                return STOPPED;
+            }
+            Crew crew = running.get(crewId);
+            if (crew == null) {
+                return STOPPED;
+            }
+            CrewWorker worker = findWorkerOrNull(crew, workerName);
+            if (worker == null) {
+                return STOPPED;
+            }
+            boolean hasOpen = worker.questions().stream().anyMatch(q -> q.state() == QuestionState.PENDING)
+                    || pendingQuestions.values().stream()
+                            .anyMatch(item -> item.crewId.equals(crewId) && item.workerName.equals(workerName));
+            if (hasOpen) {
+                return "Error: another question is already waiting for an answer.";
+            }
+            if (worker.questions().size() >= settings.maxQuestions()) {
+                return "Not run: this worker already reached the limit of " + settings.maxQuestions()
+                        + " questions.";
+            }
+            pauseDeadline(job);
+            var now = clock.instant();
+            CrewQuestion created = new CrewQuestion(newId(), cleanQuestion, cleanOptions, QuestionState.PENDING, now,
+                    null, null, null, crew.origin() == null ? null : crew.origin().providerId(), null, null);
+            Crew updated = crew.update(workerName, target -> target.withQuestion(created));
+            running.put(crewId, updated);
+            saveQuietly(updated);
+            MessageCard card = CrewCards.question(updated, worker, created);
+            pq = new PendingQuestion(created.id(), crewId, workerName, cleanOptions, card);
+            pendingQuestions.put(created.id(), pq);
+            long askTimeoutMillis = Math.max(1L, settings.askTimeout().toMillis());
+            pq.timeout = timers.schedule(() -> expireQuestion(created.id()), askTimeoutMillis, TimeUnit.MILLISECONDS);
+            origin = updated.origin();
+            hasChat = origin != null && origin.hasChat();
+        }
+        if (hasChat) {
+            boolean stillPending;
+            synchronized (this) {
+                PendingQuestion current = pendingQuestions.get(pq.questionId);
+                stillPending = current != null && !current.resolved;
+            }
+            if (stillPending) {
+                try {
+                    questionPrompts.accept(new CrewQuestionPromptEvent(origin.providerId(), origin.chatId(), crewId,
+                            pq.questionId, pq.promptCard));
+                } catch (RuntimeException failure) {
+                    Log.warnf("Crew %s question prompt failed (%s)", crewId, failure.getClass().getSimpleName());
+                }
+            }
+        }
+        try {
+            return pq.future.get();
+        } catch (InterruptedException interrupted) {
+            if (!alreadyEnded(job)) {
+                Thread.currentThread().interrupt();
+            }
+            return STOPPED;
+        } catch (ExecutionException failed) {
+            return STOPPED;
+        }
+    }
+
+    /** Records the platform message reference for a delivered worker question card. */
+    public void recordQuestionMessageRef(String questionId, String providerId, String chatId, String messageRef) {
+        if (questionId == null || providerId == null || chatId == null || messageRef == null) {
+            return;
+        }
+        synchronized (this) {
+            PendingQuestion pending = pendingQuestions.get(questionId);
+            if (pending != null && !pending.resolved) {
+                MessageRefKey key = new MessageRefKey(providerId, chatId, messageRef);
+                if (pending.messageRef != null && !pending.messageRef.equals(key)) {
+                    questionsByMessageRef.remove(pending.messageRef, questionId);
+                }
+                pending.messageRef = key;
+                questionsByMessageRef.put(key, questionId);
+            }
+            updateQuestionOnBoard(questionId, question -> question.withMessageRef(providerId, chatId, messageRef));
+        }
+    }
+
+    /** Answers a waiting worker question using compare-and-set. */
+    public CrewInteraction.Outcome answerQuestion(String questionId, String answer, String actor) {
+        if (questionId == null || questionId.isBlank()) {
+            return new CrewInteraction.Outcome(false, false, "Question id must not be blank.");
+        }
+        if (answer == null || answer.isBlank()) {
+            return new CrewInteraction.Outcome(false, false, "Answer must not be blank.");
+        }
+        CrewQuestionSettledEvent settledEvent = null;
+        Crew expiredCrew = null;
+        CrewInteraction.Outcome outcome;
+        synchronized (this) {
+            PendingQuestion pq = pendingQuestions.get(questionId);
+            if (pq == null || pq.resolved) {
+                boolean exists = questionExists(questionId);
+                String message = exists
+                        ? "Question " + questionId + " is already closed."
+                        : "Question " + questionId + " was not found.";
+                return new CrewInteraction.Outcome(false, false, message);
+            }
+            pq.resolved = true;
+            pendingQuestions.remove(questionId);
+            clearMessageRef(pq);
+            if (pq.timeout != null) {
+                pq.timeout.cancel(false);
+            }
+            var now = clock.instant();
+            String stripped = answer.strip();
+            if (looksSecret(stripped, redactor)) {
+                updateQuestionInRunning(pq.crewId, pq.workerName, pq.questionId,
+                        q -> q.settled(QuestionState.REFUSED, now, null, actor));
+                expiredCrew = resumeDeadline(pq.crewId, pq.workerName);
+                pq.future.complete(QUESTION_SECRET_REFUSED_RETURN);
+                settledEvent = new CrewQuestionSettledEvent(pq.questionId,
+                        CrewCards.questionSettled(pq.promptCard, CardState.FAILED,
+                                "Answer refused (looked like a secret)."));
+                outcome = new CrewInteraction.Outcome(false, true, OWNER_SECRET_REFUSED_NOTICE);
+            } else {
+                String cleanAnswer = bounded(stripped, settings.maxResultChars());
+                updateQuestionInRunning(pq.crewId, pq.workerName, pq.questionId,
+                        q -> q.settled(QuestionState.ANSWERED, now, cleanAnswer, actor));
+                expiredCrew = resumeDeadline(pq.crewId, pq.workerName);
+                pq.future.complete("Owner's answer: " + cleanAnswer);
+                settledEvent = new CrewQuestionSettledEvent(pq.questionId,
+                        CrewCards.questionSettled(pq.promptCard, CardState.DONE, "Answered by the owner."));
+                outcome = new CrewInteraction.Outcome(true, false, "Answered question " + pq.questionId + ".");
+            }
+        }
+        if (settledEvent != null) {
+            publishQuestionSettled(List.of(settledEvent));
+        }
+        close(expiredCrew, false);
+        return outcome;
+    }
+
+    /** Answers a waiting worker question by option index using compare-and-set. */
+    public CrewInteraction.Outcome answerQuestionOption(String questionId, int optionIndex, String actor) {
+        String chosen;
+        synchronized (this) {
+            PendingQuestion pq = pendingQuestions.get(questionId);
+            if (pq == null || pq.resolved) {
+                boolean exists = questionExists(questionId);
+                String message = exists
+                        ? "Question " + questionId + " is already closed."
+                        : "Question " + questionId + " was not found.";
+                return new CrewInteraction.Outcome(false, false, message);
+            }
+            if (optionIndex < 0 || optionIndex >= pq.options.size()) {
+                return new CrewInteraction.Outcome(false, false, "Invalid option for question " + questionId + ".");
+            }
+            chosen = pq.options.get(optionIndex);
+        }
+        return answerQuestion(questionId, chosen, actor);
+    }
+
+    /** Answers a question identified by the provider message being replied to, or empty if unrelated. */
+    public Optional<CrewInteraction.Outcome> answerQuestionByMessageRef(String providerId, String chatId,
+            String messageRef, String answer, String actor) {
+        if (providerId == null || chatId == null || messageRef == null) {
+            return Optional.empty();
+        }
+        String questionId;
+        synchronized (this) {
+            questionId = findQuestionIdByMessageRef(providerId, chatId, messageRef);
+        }
+        if (questionId == null) {
+            return Optional.empty();
+        }
+        return Optional.of(answerQuestion(questionId, answer, actor));
+    }
+
+    /** Adds an owner note to a specific worker or to all active workers of a crew. */
+    public String addNote(String crewId, String workerName, String note, String actor) {
+        String clean = validateNoteText(note);
+        String who = actor == null || actor.isBlank() ? Principals.OWNER : actor;
+        synchronized (this) {
+            Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
+            if (crew == null) {
+                status(crewId);
+                throw SpecialistProblem.invalid("Crew " + crewId + " has already finished.");
+            }
+            List<CrewWorker> targets;
+            if (workerName != null && !workerName.isBlank()) {
+                CrewWorker single = findWorker(crew, workerName.strip());
+                if (single.state().isFinished()) {
+                    throw SpecialistProblem.invalid("Worker '" + single.name() + "' is already "
+                            + single.state() + ".");
+                }
+                targets = List.of(single);
+            } else {
+                targets = crew.workers().stream().filter(w -> !w.state().isFinished()).toList();
+                if (targets.isEmpty()) {
+                    throw SpecialistProblem.invalid("Crew " + crewId + " has no active workers.");
+                }
+            }
+            for (CrewWorker target : targets) {
+                if (target.notes().size() >= CrewWorker.MAX_NOTES) {
+                    throw SpecialistProblem.invalid("Worker '" + target.name() + "' already has "
+                            + CrewWorker.MAX_NOTES + " notes.");
+                }
+            }
+            var now = clock.instant();
+            Crew updated = crew;
+            for (CrewWorker target : targets) {
+                CrewNote created = new CrewNote(newId(), clean, NoteStatus.QUEUED, now, null, who);
+                updated = updated.update(target.name(), w -> w.withNote(created));
+            }
+            if (running.containsKey(crewId)) {
+                running.put(crewId, updated);
+            } else {
+                waiting.put(crewId, updated);
+            }
+            saveQuietly(updated);
+            String targetDesc = targets.size() == 1 ? "worker " + targets.getFirst().name()
+                    : targets.size() + " worker(s)";
+            return "Queued note for " + targetDesc + " in crew " + crewId + ".";
+        }
+    }
+
+    /** Handles {@code /note <crew> [worker] <text>}, matching {@code worker} against the crew's workers. */
+    public CrewInteraction.Outcome addNoteCommand(String crewId, String bodyAfterCrewId, String actor) {
+        if (crewId == null || crewId.isBlank() || bodyAfterCrewId == null || bodyAfterCrewId.isBlank()) {
+            return new CrewInteraction.Outcome(false, false, "Usage: /note <crew id> [worker] <text>.");
+        }
+        String trimmed = bodyAfterCrewId.strip();
+        String workerName = null;
+        String noteText = trimmed;
+        synchronized (this) {
+            Crew crew = running.getOrDefault(crewId, waiting.get(crewId));
+            if (crew != null) {
+                int split = firstWhitespaceIndex(trimmed);
+                if (split > 0) {
+                    String firstToken = trimmed.substring(0, split);
+                    String rest = trimmed.substring(split).stripLeading();
+                    boolean isWorker = crew.workers().stream().anyMatch(w -> w.name().equals(firstToken));
+                    if (isWorker && !rest.isBlank()) {
+                        workerName = firstToken;
+                        noteText = rest;
+                    }
+                }
+            }
+        }
+        try {
+            return new CrewInteraction.Outcome(true, false, addNote(crewId, workerName, noteText, actor));
+        } catch (SpecialistProblem failure) {
+            return new CrewInteraction.Outcome(false, false, failure.getMessage());
+        }
+    }
+
+    /** Atomically drains queued owner notes for a running worker at its next tool boundary. */
+    public List<String> drainPendingNotes(String conversationId) {
+        if (!ConversationId.isCrew(conversationId)) {
+            return List.of();
+        }
+        String crewId = ConversationId.crewId(conversationId);
+        String workerName = ConversationId.crewWorker(conversationId);
+        synchronized (this) {
+            Job job = jobOf(crewId, workerName);
+            if (job == null || job.settled || job.halted || stopping) {
+                return List.of();
+            }
+            Crew crew = running.get(crewId);
+            if (crew == null) {
+                return List.of();
+            }
+            CrewWorker worker = findWorkerOrNull(crew, workerName);
+            if (worker == null) {
+                return List.of();
+            }
+            List<String> pending = worker.notes().stream()
+                    .filter(note -> note.status() == NoteStatus.QUEUED)
+                    .map(CrewNote::text)
+                    .toList();
+            if (pending.isEmpty()) {
+                return List.of();
+            }
+            var now = clock.instant();
+            Crew updated = crew.update(workerName, target -> target.withDeliveredNotes(now));
+            running.put(crewId, updated);
+            saveQuietly(updated);
+            return pending;
+        }
+    }
+
+    private void expireQuestion(String questionId) {
+        CrewQuestionSettledEvent settledEvent;
+        Crew expiredCrew;
+        synchronized (this) {
+            PendingQuestion pq = pendingQuestions.remove(questionId);
+            if (pq == null || pq.resolved) {
+                return;
+            }
+            pq.resolved = true;
+            clearMessageRef(pq);
+            var now = clock.instant();
+            updateQuestionInRunning(pq.crewId, pq.workerName, pq.questionId,
+                    q -> q.settled(QuestionState.TIMEOUT, now, null, null));
+            expiredCrew = resumeDeadline(pq.crewId, pq.workerName);
+            pq.future.complete(QUESTION_TIMEOUT_RETURN);
+            settledEvent = new CrewQuestionSettledEvent(pq.questionId,
+                    CrewCards.questionSettled(pq.promptCard, CardState.FAILED, "Timed out without an answer."));
+        }
+        publishQuestionSettled(List.of(settledEvent));
+        close(expiredCrew, false);
+    }
+
+    private List<CrewQuestionSettledEvent> cancelPendingQuestions(String crewId, String workerName, Instant now) {
+        List<CrewQuestionSettledEvent> events = new ArrayList<>();
+        Iterator<Map.Entry<String, PendingQuestion>> iterator = pendingQuestions.entrySet().iterator();
+        while (iterator.hasNext()) {
+            PendingQuestion pq = iterator.next().getValue();
+            if (!pq.crewId.equals(crewId)) {
+                continue;
+            }
+            if (workerName != null && !pq.workerName.equals(workerName)) {
+                continue;
+            }
+            iterator.remove();
+            if (pq.resolved) {
+                continue;
+            }
+            pq.resolved = true;
+            clearMessageRef(pq);
+            if (pq.timeout != null) {
+                pq.timeout.cancel(false);
+            }
+            updateQuestionInRunning(pq.crewId, pq.workerName, pq.questionId,
+                    q -> q.settled(QuestionState.CANCELLED, now, null, null));
+            pq.future.complete(STOPPED);
+            events.add(new CrewQuestionSettledEvent(pq.questionId,
+                    CrewCards.questionSettled(pq.promptCard, CardState.FAILED, "Worker stopped before answering.")));
+        }
+        return events;
+    }
+
+    private void clearMessageRef(PendingQuestion pq) {
+        if (pq.messageRef != null) {
+            questionsByMessageRef.remove(pq.messageRef, pq.questionId);
+        }
+    }
+
+    private void publishQuestionSettled(List<CrewQuestionSettledEvent> events) {
+        for (CrewQuestionSettledEvent event : events) {
+            try {
+                questionSettled.accept(event);
+            } catch (RuntimeException failure) {
+                Log.warnf("Crew question settle notice failed (%s)", failure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void publishQuestionSettledAsync(List<CrewQuestionSettledEvent> events) {
+        if (events.isEmpty()) {
+            return;
+        }
+        try {
+            executor.execute(() -> publishQuestionSettled(events));
+        } catch (RuntimeException failure) {
+            Log.warnf("Crew question settle async publish failed (%s)", failure.getClass().getSimpleName());
+        }
+    }
+
+    private void pauseDeadline(Job job) {
+        if (job.deadline != null) {
+            job.deadline.cancel(false);
+            job.deadline = null;
+            if (job.deadlineArmedAt != null) {
+                long elapsed = Math.max(0L, Duration.between(job.deadlineArmedAt, clock.instant()).toMillis());
+                long remaining = job.remainingTimeoutMillis - elapsed;
+                job.remainingTimeoutMillis = remaining <= 0L ? 0L : remaining;
+            }
+        }
+    }
+
+    private Crew resumeDeadline(String crewId, String workerName) {
+        if (settings.workerTimeout().toMillis() <= 0) {
+            return null;
+        }
+        Job job = jobOf(crewId, workerName);
+        if (job == null || job.settled || job.halted || stopping) {
+            return null;
+        }
+        if (job.remainingTimeoutMillis <= 0L) {
+            Crew finished = settle(job, WorkerState.TIMEOUT, null, null);
+            job.interrupt();
+            return finished;
+        }
+        job.deadlineArmedAt = clock.instant();
+        job.deadline = timers.schedule(() -> expire(job), job.remainingTimeoutMillis, TimeUnit.MILLISECONDS);
+        return null;
+    }
+
+    private void updateQuestionInRunning(String crewId, String workerName, String questionId,
+            UnaryOperator<CrewQuestion> change) {
+        Crew crew = running.get(crewId);
+        if (crew == null) {
+            return;
+        }
+        Crew updated = crew.update(workerName, worker -> {
+            for (CrewQuestion existing : worker.questions()) {
+                if (existing.id().equals(questionId)) {
+                    return worker.withQuestion(change.apply(existing));
+                }
+            }
+            return worker;
+        });
+        running.put(crewId, updated);
+        saveQuietly(updated);
+    }
+
+    private void updateQuestionOnBoard(String questionId, UnaryOperator<CrewQuestion> change) {
+        for (Map.Entry<String, Crew> entry : running.entrySet()) {
+            Crew updated = updateQuestionIfPresent(entry.getValue(), questionId, change);
+            if (updated != null) {
+                running.put(entry.getKey(), updated);
+                saveQuietly(updated);
+                return;
+            }
+        }
+        for (Crew crew : store.list()) {
+            Crew updated = updateQuestionIfPresent(crew, questionId, change);
+            if (updated != null) {
+                saveQuietly(updated);
+                return;
+            }
+        }
+    }
+
+    private static Crew updateQuestionIfPresent(Crew crew, String questionId, UnaryOperator<CrewQuestion> change) {
+        for (CrewWorker worker : crew.workers()) {
+            for (CrewQuestion question : worker.questions()) {
+                if (question.id().equals(questionId)) {
+                    return crew.update(worker.name(), w -> w.withQuestion(change.apply(question)));
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean questionExists(String questionId) {
+        for (Crew crew : running.values()) {
+            if (hasQuestion(crew, questionId)) {
+                return true;
+            }
+        }
+        for (Crew crew : store.list()) {
+            if (hasQuestion(crew, questionId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasQuestion(Crew crew, String questionId) {
+        return crew.workers().stream().anyMatch(w -> w.questions().stream().anyMatch(q -> q.id().equals(questionId)));
+    }
+
+    private String findQuestionIdByMessageRef(String providerId, String chatId, String messageRef) {
+        String cached = questionsByMessageRef.get(new MessageRefKey(providerId, chatId, messageRef));
+        if (cached != null) {
+            return cached;
+        }
+        for (Crew crew : running.values()) {
+            String found = findQuestionIdInCrew(crew, providerId, chatId, messageRef);
+            if (found != null) {
+                return found;
+            }
+        }
+        for (Crew crew : store.list()) {
+            String found = findQuestionIdInCrew(crew, providerId, chatId, messageRef);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    private static String findQuestionIdInCrew(Crew crew, String providerId, String chatId, String messageRef) {
+        String closedMatch = null;
+        for (CrewWorker worker : crew.workers()) {
+            for (CrewQuestion q : worker.questions()) {
+                if (providerId.equals(q.providerId()) && chatId.equals(q.chatId())
+                        && messageRef.equals(q.messageId())) {
+                    if (q.state() == QuestionState.PENDING) {
+                        return q.id();
+                    }
+                    closedMatch = q.id();
+                }
+            }
+        }
+        return closedMatch;
+    }
+
+    private static CrewWorker findWorker(Crew crew, String workerName) {
+        CrewWorker worker = findWorkerOrNull(crew, workerName);
+        if (worker == null) {
+            throw SpecialistProblem.invalid("Worker '" + workerName + "' does not exist in crew " + crew.id() + ".");
+        }
+        return worker;
+    }
+
+    private static CrewWorker findWorkerOrNull(Crew crew, String workerName) {
+        return crew.workers().stream().filter(w -> w.name().equals(workerName)).findFirst().orElse(null);
+    }
+
+    private String validateNoteText(String note) {
+        if (note == null || note.isBlank() || note.strip().length() > MAX_NOTE_CHARS) {
+            throw SpecialistProblem.invalid("The note must be 1 to " + MAX_NOTE_CHARS + " characters.");
+        }
+        String clean = note.strip();
+        if (looksSecret(clean, redactor)) {
+            throw SpecialistProblem.invalid("Notes must not contain credentials.");
+        }
+        return clean;
+    }
+
+    private String validateOptionalNote(String note) {
+        if (note == null || note.isBlank()) {
+            return null;
+        }
+        return validateNoteText(note);
+    }
+
+    private static String capPlainText(String text, int maxChars) {
+        if (text.length() <= maxChars) {
+            return text;
+        }
+        int end = maxChars;
+        if (Character.isHighSurrogate(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(0, end);
+    }
+
+    private static List<String> cleanOptions(List<String> options) {
+        if (options == null || options.isEmpty()) {
+            return List.of();
+        }
+        List<String> cleaned = new ArrayList<>();
+        for (String option : options) {
+            if (option != null && !option.isBlank()) {
+                cleaned.add(capPlainText(option.strip(), MAX_OPTION_CHARS));
+            }
+        }
+        if (cleaned.size() > MAX_QUESTION_OPTIONS) {
+            return null;
+        }
+        return List.copyOf(cleaned);
+    }
+
+    private static int firstWhitespaceIndex(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (Character.isWhitespace(text.charAt(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private record MessageRefKey(String providerId, String chatId, String messageId) {
+    }
+
+    private static final class PendingQuestion {
+
+        private final String questionId;
+        private final String crewId;
+        private final String workerName;
+        private final List<String> options;
+        private final MessageCard promptCard;
+        private final CompletableFuture<String> future = new CompletableFuture<>();
+        private ScheduledFuture<?> timeout;
+        private MessageRefKey messageRef;
+        private boolean resolved;
+
+        private PendingQuestion(String questionId, String crewId, String workerName, List<String> options,
+                MessageCard promptCard) {
+            this.questionId = questionId;
+            this.crewId = crewId;
+            this.workerName = workerName;
+            this.options = options;
+            this.promptCard = promptCard;
         }
     }
 }

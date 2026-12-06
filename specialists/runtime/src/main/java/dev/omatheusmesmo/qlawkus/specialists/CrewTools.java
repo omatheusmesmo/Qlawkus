@@ -5,6 +5,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -92,6 +93,57 @@ public class CrewTools {
         });
     }
 
+    @ToolAccess(AccessClass.READ)
+    @Tool("Ask the owner a short clarifying question when genuinely blocked on an ambiguity. Blocks until the owner "
+            + "answers or the ask timeout expires.")
+    public String askOwner(
+            @P("Plain-text question for the owner, up to 500 characters.") String question,
+            @P(value = "Optional short answer choices (up to 4).", required = false) List<String> options) {
+        if (!insideWorker()) {
+            return "Not run: askOwner is only available inside a crew worker.";
+        }
+        return crews.askOwner(delivery.memoryId(), question, options);
+    }
+
+    @ToolAccess(AccessClass.UPDATE)
+    @Tool("Send an owner note to a running or queued crew, or to one worker in it. Never widens a worker's grant.")
+    public String noteToCrew(
+            @P("The crew id.") String id,
+            @P(value = "Optional worker name. Omit to send to all active workers.", required = false) String worker,
+            @P("The note text, up to 500 characters.") String note) {
+        if (insideWorker()) {
+            return NO_NESTING;
+        }
+        return authorized(() -> crews.addNote(id, worker, note, Principals.OWNER));
+    }
+
+    @ToolAccess(AccessClass.DELETE)
+    @Tool("Cancel one queued or running worker in a crew without stopping the other workers.")
+    public String cancelWorker(@P("The crew id.") String id, @P("The worker name.") String worker) {
+        if (insideWorker()) {
+            return NO_NESTING;
+        }
+        return authorized(() -> {
+            Crew crew = crews.cancelWorker(id, worker);
+            return describe(crew, crews.placeOf(id), crews.workerShare(crew));
+        });
+    }
+
+    @ToolAccess(AccessClass.EXECUTE)
+    @Tool("Retry one worker that ended FAILED or TIMEOUT with the same grant and an optional note.")
+    public String retryWorker(
+            @P("The crew id.") String id,
+            @P("The worker name.") String worker,
+            @P(value = "Optional note appended on retry, up to 500 characters.", required = false) String note) {
+        if (insideWorker()) {
+            return NO_NESTING;
+        }
+        return authorized(() -> {
+            Crew crew = crews.retryWorker(id, worker, note);
+            return describe(crew, crews.placeOf(id), crews.workerShare(crew));
+        });
+    }
+
     private boolean insideWorker() {
         return ConversationId.isCrew(delivery.memoryId());
     }
@@ -143,6 +195,16 @@ public class CrewTools {
                 if (approval.summary() != null && !approval.summary().isBlank()) {
                     text.append(" - ").append(approval.summary());
                 }
+            }
+            for (CrewQuestion question : worker.questions()) {
+                text.append("\n  question ").append(question.id()).append(" [").append(question.state())
+                        .append("]: ").append(question.question());
+                if (question.answer() != null && !question.answer().isBlank()) {
+                    text.append(" -> ").append(question.answer());
+                }
+            }
+            for (CrewNote note : worker.notes()) {
+                text.append("\n  note [").append(note.status().word()).append("]: ").append(note.text());
             }
             if (worker.result() != null) {
                 text.append("\n  result: ").append(worker.result());

@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -106,7 +107,8 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
     public Uni<Void> handleButtonReply(WhatsAppEvent.Message message) {
         Optional<MessagingMessage> command = Optional.ofNullable(message.interactive())
                 .flatMap(WhatsAppEvent.InteractiveReply::replyId)
-                .flatMap(payload -> ApprovalCallbacks.toCommand("whatsapp", message.from(), message.from(), payload));
+                .flatMap(payload -> ApprovalCallbacks.toCommand("whatsapp", message.from(), message.from(), payload)
+                        .or(() -> CrewQuestionCallbacks.toCommand("whatsapp", message.from(), message.from(), payload)));
         return command.map(orchestrator::process).orElseGet(() -> Uni.createFrom().voidItem());
     }
 

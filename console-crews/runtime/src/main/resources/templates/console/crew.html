@@ -5,5 +5,6 @@
     <p class="lede"><a class="crew-link" href="/console/crews">All crews</a></p>
     <h1>{crew.title}</h1>
 </header>
+<div id="crew-result" class="result">{#if notice}<div class="result-msg result-ok" role="status">{notice}</div>{/if}</div>
 {#include console/crew-live /}
 {/include}

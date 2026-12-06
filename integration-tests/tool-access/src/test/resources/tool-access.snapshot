@@ -2,9 +2,11 @@ addAchievement	CREATE	INFERRED
 analyzeCodeQuality	READ	INFERRED
 appendRows	CREATE	DECLARED
 applyPatch	DELETE	DECLARED
+askOwner	READ	DECLARED
 authorizeMcpConnection	CREATE	DECLARED
 cancelCrew	UPDATE	DECLARED
 cancelScheduledTask	DELETE	INFERRED
+cancelWorker	DELETE	DECLARED
 checkAvailability	READ	INFERRED
 checkGoogleAuthorization	READ	INFERRED
 checkSecurity	READ	INFERRED
@@ -52,6 +54,7 @@ listSpecialists	READ	INFERRED
 makeDirectory	CREATE	DECLARED
 mcpAuthorizationStatus	READ	DECLARED
 modifyEmailLabels	UPDATE	DECLARED
+noteToCrew	UPDATE	DECLARED
 proposeCrewTemplate	READ	DECLARED
 proposePermissionChange	READ	DECLARED
 publishSkill	CREATE	DECLARED
@@ -63,6 +66,7 @@ readSheet	READ	INFERRED
 registerArtifact	CREATE	DECLARED
 removeMcpConnection	DELETE	INFERRED
 replyToEmail	SEND	INFERRED
+retryWorker	EXECUTE	DECLARED
 runCommand	EXECUTE	INFERRED
 runCrewTemplate	EXECUTE	DECLARED
 runInstalledSkillScript	EXECUTE	INFERRED

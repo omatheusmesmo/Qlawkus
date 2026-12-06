@@ -1,0 +1,23 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.util.List;
+
+/** Bridges the core {@link CrewNoteDelivery} SPI to {@link CrewService}. */
+@ApplicationScoped
+public class SpecialistsCrewNoteDelivery implements CrewNoteDelivery {
+
+    private final CrewService crews;
+
+    @Inject
+    public SpecialistsCrewNoteDelivery(CrewService crews) {
+        this.crews = crews;
+    }
+
+    @Override
+    public List<String> drainPendingNotes(String conversationId) {
+        return crews.drainPendingNotes(conversationId);
+    }
+}

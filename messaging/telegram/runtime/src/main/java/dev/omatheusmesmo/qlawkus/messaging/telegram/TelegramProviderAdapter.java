@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -238,7 +239,9 @@ public class TelegramProviderAdapter implements MessagingProvider {
         Optional<MessagingMessage> command = origin == null || origin.chat() == null || press.from() == null
                 ? Optional.empty()
                 : ApprovalCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
-                        String.valueOf(press.from().id()), press.data());
+                        String.valueOf(press.from().id()), press.data())
+                        .or(() -> CrewQuestionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
+                                String.valueOf(press.from().id()), press.data()));
         if (command.isEmpty()) {
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();
@@ -393,7 +396,11 @@ public class TelegramProviderAdapter implements MessagingProvider {
         String text = msg.text() != null ? msg.text() : "";
         var attachments = mapAttachments(msg);
         if (!attachments.isEmpty() && msg.caption() != null) text = msg.caption();
-        return new MessagingMessage("telegram", chatId, userId, text, extractVoice(msg), attachments);
+        String replyToMessageId = msg.replyToMessage() == null
+                ? null
+                : String.valueOf(msg.replyToMessage().messageId());
+        return new MessagingMessage("telegram", chatId, userId, text, extractVoice(msg), attachments)
+                .withReplyTo(replyToMessageId);
     }
 
     private List<ChatAttachment> mapAttachments(TelegramUpdate.TelegramMessage message) {

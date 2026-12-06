@@ -105,7 +105,8 @@ class CrewStore {
                         WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
                         instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
                         text(worker, "error"), approvals(worker.path("approvals")),
-                        worker.path("tokens").asLong(0)));
+                        worker.path("tokens").asLong(0), questions(worker.path("questions")),
+                        notes(worker.path("notes")), worker.path("retries").asInt(0)));
             }
             JsonNode origin = node.path("origin");
             String principal = text(node, "principal");
@@ -157,6 +158,7 @@ class CrewStore {
             entry.put("result", worker.result());
             entry.put("error", worker.error());
             entry.put("tokens", worker.tokens());
+            entry.put("retries", worker.retries());
             var approvals = entry.putArray("approvals");
             for (CrewApproval approval : worker.approvals()) {
                 ObjectNode decided = approvals.addObject();
@@ -165,6 +167,32 @@ class CrewStore {
                 decided.put("status", approval.status());
                 decided.put("summary", approval.summary());
                 put(decided, "decidedAt", approval.decidedAt());
+            }
+            var questions = entry.putArray("questions");
+            for (CrewQuestion question : worker.questions()) {
+                ObjectNode q = questions.addObject();
+                q.put("id", question.id());
+                q.put("question", question.question());
+                var options = q.putArray("options");
+                question.options().forEach(options::add);
+                q.put("state", question.state().name());
+                put(q, "askedAt", question.askedAt());
+                put(q, "answeredAt", question.answeredAt());
+                q.put("answer", question.answer());
+                q.put("actor", question.actor());
+                q.put("providerId", question.providerId());
+                q.put("chatId", question.chatId());
+                q.put("messageId", question.messageId());
+            }
+            var notes = entry.putArray("notes");
+            for (CrewNote note : worker.notes()) {
+                ObjectNode n = notes.addObject();
+                n.put("id", note.id());
+                n.put("text", note.text());
+                n.put("status", note.status().name());
+                put(n, "createdAt", note.createdAt());
+                put(n, "deliveredAt", note.deliveredAt());
+                n.put("actor", note.actor());
             }
         }
         return node;
@@ -222,6 +250,35 @@ class CrewStore {
                     text(decided, "summary"), instant(decided, "decidedAt")));
         }
         return approvals;
+    }
+
+    private static List<CrewQuestion> questions(JsonNode node) {
+        List<CrewQuestion> questions = new ArrayList<>();
+        for (JsonNode item : node) {
+            List<String> options = new ArrayList<>();
+            item.path("options").forEach(option -> {
+                if (option.isString()) {
+                    options.add(option.asString());
+                }
+            });
+            String stateText = text(item, "state");
+            QuestionState state = stateText == null ? QuestionState.CANCELLED : QuestionState.valueOf(stateText);
+            questions.add(new CrewQuestion(text(item, "id"), text(item, "question"), options, state,
+                    instant(item, "askedAt"), instant(item, "answeredAt"), text(item, "answer"),
+                    text(item, "actor"), text(item, "providerId"), text(item, "chatId"), text(item, "messageId")));
+        }
+        return questions;
+    }
+
+    private static List<CrewNote> notes(JsonNode node) {
+        List<CrewNote> notes = new ArrayList<>();
+        for (JsonNode item : node) {
+            String statusText = text(item, "status");
+            NoteStatus status = statusText == null ? NoteStatus.UNDELIVERED : NoteStatus.valueOf(statusText);
+            notes.add(new CrewNote(text(item, "id"), text(item, "text"), status,
+                    instant(item, "createdAt"), instant(item, "deliveredAt"), text(item, "actor")));
+        }
+        return notes;
     }
 
     private static void put(ObjectNode node, String field, Instant value) {

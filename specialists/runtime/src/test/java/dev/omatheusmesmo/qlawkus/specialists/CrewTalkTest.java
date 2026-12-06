@@ -1,0 +1,555 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import io.smallrye.config.WithDefault;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class CrewTalkTest {
+
+    private static final String SECRET_PREFIX = "sk-ant-";
+    private static final UnaryOperator<String> SECRET_REDACTOR =
+            text -> text == null ? null : text.replaceAll("sk-ant-[A-Za-z0-9]+", "[REDACTED]");
+
+    @TempDir
+    Path state;
+
+    private final AgentDeliveryContext delivery = new AgentDeliveryContext();
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final List<CrewQuestionPromptEvent> prompts = new CopyOnWriteArrayList<>();
+    private final List<CrewQuestionSettledEvent> settledEvents = new CopyOnWriteArrayList<>();
+
+    @AfterEach
+    void tearDown() throws InterruptedException {
+        delivery.clear();
+        executor.shutdownNow();
+        assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void configDefaultsMatchSpec() throws NoSuchMethodException {
+        assertEquals("15m", SpecialistsConfig.CrewSettings.class.getMethod("askTimeout")
+                .getAnnotation(WithDefault.class).value());
+        assertEquals("3", SpecialistsConfig.CrewSettings.class.getMethod("maxQuestions")
+                .getAnnotation(WithDefault.class).value());
+    }
+
+    @Test
+    void askOwnerIsOfferedOnlyInsideACrewWorker() {
+        CrewService service = newService(settings(Duration.ofSeconds(5), Duration.ofSeconds(5), 3, 4),
+                (conversation, prompt, origin) -> "ok");
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String started = tools.startCrew("check", List.of(new CrewTask("a", "look")));
+        String crewId = crewId(started);
+        await(() -> service.status(crewId).settled());
+
+        CrewToolAvailability availability = new CrewToolAvailability(
+                settings(Duration.ofSeconds(5), Duration.ofSeconds(5), 3, 4),
+                service, delivery, tool -> AccessClass.READ);
+
+        delivery.set("telegram:42", "telegram", "42");
+        assertFalse(availability.isOffered("askOwner"));
+
+        delivery.set("qlawkus-heartbeat", null, null, true);
+        assertFalse(availability.isOffered("askOwner"));
+
+        delivery.set("qlawkus-shared", "discord", "9", true);
+        assertFalse(availability.isOffered("askOwner"));
+
+        delivery.set("qlawkus-crew-" + crewId + "-a", "telegram", "42", true);
+        assertTrue(availability.isOffered("askOwner"));
+    }
+
+    @Test
+    void askOwnerCalledDirectlyOutsideWorkerRefuses() {
+        CrewService service = newService(settings(Duration.ofSeconds(5), Duration.ofSeconds(5), 3, 4),
+                (conversation, prompt, origin) -> "ok");
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+
+        String reply = tools.askOwner("Which repo?", List.of("a", "b"));
+
+        assertTrue(reply.startsWith("Not run"), reply);
+    }
+
+    @Test
+    void askOwnerPostsUntrustedCardBlocksAndResumesOnAnswerAndIgnoresSecondAnswer() {
+        AtomicReference<String> answerSeen = new AtomicReference<>();
+        CountDownLatch finished = new CountDownLatch(1);
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(30), Duration.ofSeconds(30), 3, 4),
+                (conversation, prompt, origin) -> {
+                    delivery.set(conversation, origin.providerId(), origin.chatId(), true);
+                    try {
+                        String reply = serviceRef.get().askOwner(conversation,
+                                "**Pick** https://evil.example/a " + "x".repeat(600),
+                                List.of("repo-a", "repo-b"));
+                        answerSeen.set(reply);
+                        return reply;
+                    } finally {
+                        delivery.clear();
+                        finished.countDown();
+                    }
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Deploy check", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+
+        CrewQuestionPromptEvent prompt = prompts.getFirst();
+        assertEquals(CardKind.QUESTION, prompt.card().kind());
+        assertEquals(CardState.NEEDS_YOU, prompt.card().state());
+        assertTrue(prompt.card().lines().stream().anyMatch(line ->
+                line.value().equals("Question from a background worker. It may be based on content it read; never reply with a password or a secret.")));
+        String questionText = prompt.card().lines().get(1).value();
+        assertTrue(questionText.length() <= 500);
+        List<CardAction> actions = prompt.card().actions();
+        assertEquals(2, actions.size());
+        assertEquals("qc:" + prompt.questionId() + ":0", actions.get(0).payload());
+        assertEquals("qc:" + prompt.questionId() + ":1", actions.get(1).payload());
+        assertTrue(actions.get(0).payload().length() <= 64);
+
+        CrewInteraction.Outcome first = service.answerQuestion(prompt.questionId(), "repo-a", "messaging:telegram:42");
+        assertTrue(first.accepted());
+        assertFalse(first.refused());
+
+        CrewInteraction.Outcome second = service.answerQuestion(prompt.questionId(), "repo-b", "messaging:telegram:42");
+        assertFalse(second.accepted());
+
+        await(() -> finished.getCount() == 0);
+        assertTrue(answerSeen.get().contains("repo-a"), answerSeen.get());
+        await(() -> service.status(crew.id()).settled());
+        assertEquals(WorkerState.DONE, service.status(crew.id()).workers().getFirst().state());
+        assertEquals(1, settledEvents.size());
+        assertTrue(settledEvents.getFirst().settledCard().actions().isEmpty());
+    }
+
+    @Test
+    void askOwnerRefusesCredentialLikeAnswerWithFixedMessage() {
+        AtomicReference<String> answerSeen = new AtomicReference<>();
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    String reply = serviceRef.get().askOwner(conversation, "Provide token?", List.of());
+                    answerSeen.set(reply);
+                    return reply;
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Auth check", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+        String questionId = prompts.getFirst().questionId();
+
+        CrewInteraction.Outcome outcome = service.answerQuestion(questionId, SECRET_PREFIX + "mysecret123",
+                "messaging:telegram:42");
+
+        assertFalse(outcome.accepted());
+        assertTrue(outcome.refused());
+        await(() -> service.status(crew.id()).settled());
+        assertEquals("the owner's answer was refused because it looked like a secret", answerSeen.get());
+        CrewQuestion stored = service.status(crew.id()).workers().getFirst().questions().getFirst();
+        assertEquals(QuestionState.REFUSED, stored.state());
+        assertFalse(String.valueOf(stored.answer()).contains("mysecret123"));
+    }
+
+    @Test
+    void askOwnerTimesOutWithFallbackAndPausesWorkerTimeoutWhileWaiting() throws InterruptedException {
+        AtomicReference<String> answerSeen = new AtomicReference<>();
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CountDownLatch beforeFinish = new CountDownLatch(1);
+        CrewService service = newService(settings(Duration.ofMillis(1200), Duration.ofMillis(250), 3, 4),
+                (conversation, prompt, origin) -> {
+                    String reply = serviceRef.get().askOwner(conversation, "Which env?", List.of());
+                    answerSeen.set(reply);
+                    try {
+                        beforeFinish.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                    }
+                    return "assumed staging";
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Env check", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> service.status(crew.id()).settled() || answerSeen.get() != null);
+        assertEquals("the owner did not answer; continue with your best judgement and say what you assumed",
+                answerSeen.get());
+        assertEquals(WorkerState.RUNNING, service.status(crew.id()).workers().getFirst().state());
+        beforeFinish.countDown();
+        await(() -> service.status(crew.id()).settled());
+        assertEquals(WorkerState.DONE, service.status(crew.id()).workers().getFirst().state());
+    }
+
+    @Test
+    void askOwnerEnforcesMaxQuestionsPerWorker() {
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        AtomicReference<String> thirdResult = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 2, 4),
+                (conversation, prompt, origin) -> {
+                    serviceRef.get().askOwner(conversation, "Q1", List.of());
+                    serviceRef.get().askOwner(conversation, "Q2", List.of());
+                    String third = serviceRef.get().askOwner(conversation, "Q3", List.of());
+                    thirdResult.set(third);
+                    return "done";
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Q limit", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+        service.answerQuestion(prompts.get(0).questionId(), "a1", "owner");
+        await(() -> prompts.size() >= 2);
+        service.answerQuestion(prompts.get(1).questionId(), "a2", "owner");
+
+        await(() -> service.status(crew.id()).settled());
+        assertTrue(thirdResult.get().startsWith("Not run"), thirdResult.get());
+        assertEquals(2, service.status(crew.id()).workers().getFirst().questions().size());
+    }
+
+    @Test
+    void workerTimeoutClockPausesDuringLongWaitAndResumesAfterAnswer() throws InterruptedException {
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CountDownLatch answered = new CountDownLatch(1);
+        CrewService service = newService(settings(Duration.ofMillis(300), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    String ans = serviceRef.get().askOwner(conversation, "Confirm?", List.of());
+                    answered.countDown();
+                    return ans;
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Pause timeout", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+        Thread.sleep(450);
+        assertEquals(WorkerState.RUNNING, service.status(crew.id()).workers().getFirst().state());
+        service.answerQuestion(prompts.getFirst().questionId(), "yes", "owner");
+        await(() -> service.status(crew.id()).settled());
+        assertEquals(WorkerState.DONE, service.status(crew.id()).workers().getFirst().state());
+    }
+
+    @Test
+    void workerExpiresImmediatelyWhenResumeDeadlineSeesNoRemainingTimeout() {
+        AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-06T12:00:00Z"));
+        Clock mutableClock = new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CrewService service = new CrewService(settings(Duration.ofSeconds(5), Duration.ofSeconds(10), 3, 4),
+                new CrewStore(state.resolve("crews")), null, (conversation, prompt, origin) -> {
+                    now.set(now.get().plusSeconds(6));
+                    return serviceRef.get().askOwner(conversation, "Proceed?", List.of());
+                }, prompt -> "ok", executor, notice -> {
+                }, live -> {
+                }, reply -> {
+                }, prompts::add, settledEvents::add, SECRET_REDACTOR, mutableClock, 0);
+        serviceRef.set(service);
+
+        Crew crew = service.start("Exhausted deadline", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+
+        CrewInteraction.Outcome outcome = service.answerQuestion(prompts.getFirst().questionId(), "yes", "owner");
+        assertTrue(outcome.accepted());
+
+        await(() -> service.status(crew.id()).settled());
+        assertEquals(WorkerState.TIMEOUT, service.status(crew.id()).workers().getFirst().state());
+    }
+
+    @Test
+    void messageRefReuseRoutesToCurrentPendingQuestionAndStillRejectsSettledReply() {
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        AtomicReference<String> firstSeen = new AtomicReference<>();
+        AtomicReference<String> secondSeen = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    firstSeen.set(serviceRef.get().askOwner(conversation, "First?", List.of()));
+                    secondSeen.set(serviceRef.get().askOwner(conversation, "Second?", List.of()));
+                    return "done";
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("Reuse ref", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+        String q1 = prompts.getFirst().questionId();
+        service.recordQuestionMessageRef(q1, "telegram", "42", "shared-msg-1");
+
+        Optional<CrewInteraction.Outcome> firstOutcome = service.answerQuestionByMessageRef("telegram", "42",
+                "shared-msg-1", "ans-1", "owner");
+        assertTrue(firstOutcome.isPresent() && firstOutcome.get().accepted());
+
+        await(() -> prompts.size() >= 2);
+        Optional<CrewInteraction.Outcome> staleReply = service.answerQuestionByMessageRef("telegram", "42",
+                "shared-msg-1", "late", "owner");
+        assertTrue(staleReply.isPresent());
+        assertFalse(staleReply.get().accepted());
+        assertTrue(staleReply.get().message().contains("already closed"), staleReply.get().message());
+
+        String q2 = prompts.get(1).questionId();
+        service.recordQuestionMessageRef(q2, "telegram", "42", "shared-msg-1");
+        Optional<CrewInteraction.Outcome> secondOutcome = service.answerQuestionByMessageRef("telegram", "42",
+                "shared-msg-1", "ans-2", "owner");
+        assertTrue(secondOutcome.isPresent() && secondOutcome.get().accepted());
+
+        await(() -> service.status(crew.id()).settled());
+        assertEquals(WorkerState.DONE, service.status(crew.id()).workers().getFirst().state());
+        assertEquals("Owner's answer: ans-1", firstSeen.get());
+        assertEquals("Owner's answer: ans-2", secondSeen.get());
+
+        Optional<CrewInteraction.Outcome> settledReply = service.answerQuestionByMessageRef("telegram", "42",
+                "shared-msg-1", "after", "owner");
+        assertTrue(settledReply.isPresent());
+        assertFalse(settledReply.get().accepted());
+        assertTrue(settledReply.get().message().contains("already closed"), settledReply.get().message());
+    }
+
+    @Test
+    void noteToCrewAppendsToQueuedWorkerBriefAndMarksDelivered() {
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        AtomicReference<String> secondPrompt = new AtomicReference<>();
+        SpecialistsConfig.CrewSettings settings = CrewFixtures.settings(true, 4, 1, Duration.ofSeconds(10),
+                4000, 20);
+        CrewService service = new CrewService(settings, new CrewStore(state.resolve("crews")),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        try {
+                            releaseFirst.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException ignored) {
+                        }
+                        return "a-done";
+                    }
+                    secondPrompt.set(prompt);
+                    return "b-done";
+                }, executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String started = tools.startCrew("notes", List.of(
+                new CrewTask("a", "first"),
+                new CrewTask("b", "second")));
+        String id = crewId(started);
+
+        String noteReply = tools.noteToCrew(id, "b", "Skip archived repos.");
+        assertFalse(noteReply.startsWith("Error"), noteReply);
+        assertEquals(NoteStatus.QUEUED, service.status(id).workers().get(1).notes().getFirst().status());
+        assertTrue(tools.crewStatus(id).contains("queued"));
+
+        releaseFirst.countDown();
+        await(() -> service.status(id).settled());
+
+        assertTrue(secondPrompt.get().contains("Skip archived repos."), secondPrompt.get());
+        assertEquals(NoteStatus.DELIVERED, service.status(id).workers().get(1).notes().getFirst().status());
+        assertTrue(tools.crewStatus(id).contains("delivered"));
+    }
+
+    @Test
+    void noteToRunningWorkerWithoutFurtherToolRoundBecomesUndelivered() {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    running.countDown();
+                    try {
+                        finish.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                    }
+                    return "done without tools";
+                });
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("no-tool", List.of(new CrewTask("a", "work"))));
+
+        await(() -> running.getCount() == 0);
+        tools.noteToCrew(id, "a", "Focus on pricing.");
+        finish.countDown();
+        await(() -> service.status(id).settled());
+
+        assertEquals(NoteStatus.UNDELIVERED, service.status(id).workers().getFirst().notes().getFirst().status());
+        assertTrue(tools.crewStatus(id).contains("undelivered"));
+    }
+
+    @Test
+    void noteToRunningWorkerDrainedAtNextToolBoundaryBecomesDelivered() {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch noteSent = new CountDownLatch(1);
+        AtomicReference<List<String>> drained = new AtomicReference<>();
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    running.countDown();
+                    try {
+                        noteSent.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                    }
+                    drained.set(serviceRef.get().drainPendingNotes(conversation));
+                    return "done after tool";
+                });
+        serviceRef.set(service);
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("with-tool", List.of(new CrewTask("a", "work"))));
+
+        await(() -> running.getCount() == 0);
+        tools.noteToCrew(id, "a", "Focus on pricing.");
+        noteSent.countDown();
+        await(() -> service.status(id).settled());
+
+        assertEquals(List.of("Focus on pricing."), drained.get());
+        assertEquals(NoteStatus.DELIVERED, service.status(id).workers().getFirst().notes().getFirst().status());
+    }
+
+    @Test
+    void cancelWorkerStopsOnlyTargetWorker() {
+        CountDownLatch aRunning = new CountDownLatch(1);
+        CountDownLatch bFinish = new CountDownLatch(1);
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        aRunning.countDown();
+                        try {
+                            Thread.sleep(5000);
+                        } catch (InterruptedException ignored) {
+                        }
+                        return "late-a";
+                    }
+                    try {
+                        bFinish.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException ignored) {
+                    }
+                    return "b-ok";
+                });
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("two", List.of(
+                new CrewTask("a", "slow"),
+                new CrewTask("b", "other"))));
+
+        await(() -> aRunning.getCount() == 0);
+        String cancelResult = tools.cancelWorker(id, "a");
+        assertTrue(cancelResult.contains("CANCELLED"), cancelResult);
+        assertEquals(WorkerState.CANCELLED, service.status(id).workers().get(0).state());
+        assertEquals(WorkerState.RUNNING, service.status(id).workers().get(1).state());
+
+        bFinish.countDown();
+        await(() -> service.status(id).settled());
+        assertEquals(WorkerState.DONE, service.status(id).workers().get(1).state());
+    }
+
+    @Test
+    void retryWorkerRerunsFailedWorkerWithSameGrantAndRefusesDoneAndRespectsMaxWorkers() {
+        AtomicInteger attempts = new AtomicInteger();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 2),
+                (conversation, prompt, origin) -> {
+                    if (attempts.incrementAndGet() == 1) {
+                        throw new IllegalStateException("transient failure");
+                    }
+                    return "recovered:" + prompt.contains("Retry note");
+                });
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("retry", List.of(
+                new CrewTask("a", "do work", "write", List.of("writeNote")))));
+
+        await(() -> service.status(id).settled());
+        assertEquals(WorkerState.FAILED, service.status(id).workers().getFirst().state());
+
+        CrewGrant originalGrant = service.status(id).workers().getFirst().grant();
+        String retried = tools.retryWorker(id, "a", "Retry note: check fallback path.");
+        assertFalse(retried.startsWith("Error"), retried);
+
+        await(() -> service.status(id).settled());
+        CrewWorker afterRetry = service.status(id).workers().getFirst();
+        assertEquals(WorkerState.DONE, afterRetry.state());
+        assertEquals(originalGrant, afterRetry.grant());
+        assertTrue(afterRetry.result().contains("recovered:true"), afterRetry.result());
+
+        String refusedDone = tools.retryWorker(id, "a", null);
+        assertTrue(refusedDone.startsWith("Error"), refusedDone);
+    }
+
+    @Test
+    void retryWorkerRefusesBeyondMaxWorkersAttempts() {
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 2),
+                (conversation, prompt, origin) -> {
+                    throw new IllegalStateException("always fails");
+                });
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("cap", List.of(new CrewTask("a", "fail"))));
+        await(() -> service.status(id).settled());
+
+        String firstRetry = tools.retryWorker(id, "a", null);
+        assertFalse(firstRetry.startsWith("Error"), firstRetry);
+        await(() -> service.status(id).settled());
+
+        String secondRetry = tools.retryWorker(id, "a", null);
+        assertTrue(secondRetry.startsWith("Error"), secondRetry);
+    }
+
+    private CrewService newService(SpecialistsConfig.CrewSettings settings, CrewWorkerTurn turn) {
+        return new CrewService(settings, new CrewStore(state.resolve("crews")), null, turn, prompt -> "ok",
+                executor, notice -> {
+                }, live -> {
+                }, reply -> {
+                }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+    }
+
+    private static SpecialistsConfig.CrewSettings settings(Duration workerTimeout, Duration askTimeout,
+            int maxQuestions, int maxWorkers) {
+        return CrewFixtures.settings(true, maxWorkers, 2, workerTimeout, 4000, 20, 0, 0, 30,
+                SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 2, 2, false, 3, Duration.ofMinutes(30),
+                askTimeout, maxQuestions);
+    }
+
+    private static String crewId(String startOutput) {
+        String prefix = "Started crew ";
+        return startOutput.substring(prefix.length(), prefix.length() + 16);
+    }
+}

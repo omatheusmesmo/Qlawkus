@@ -448,6 +448,48 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++32000+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-ask-timeout]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-ask-timeout[`+++qlawkus.specialists.crew.ask-timeout+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.ask-timeout+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Longest a worker waits for the owner to answer one `askOwner` question.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_ASK_TIMEOUT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_ASK_TIMEOUT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-specialists_qlawkus-specialists[icon:question-circle[title=More information about the Duration format]]
+|`+++15M+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-questions]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-questions[`+++qlawkus.specialists.crew.max-questions+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-questions+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most `askOwner` questions one worker may ask in a single run.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_QUESTIONS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_QUESTIONS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++3+++`
+
 |===
 
 ifndef::no-duration-note[]

@@ -31,16 +31,27 @@ public record TelegramUpdate(
             TelegramVoice voice,
             String caption,
             TelegramDocument document,
-            List<TelegramPhoto> photo
+            List<TelegramPhoto> photo,
+            @JsonProperty("reply_to_message") TelegramReplyTarget replyToMessage
     ) {
         public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice) {
-            this(messageId, from, chat, text, voice, null, null, null);
+            this(messageId, from, chat, text, voice, null, null, null, null);
+        }
+
+        public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice,
+                String caption, TelegramDocument document, List<TelegramPhoto> photo) {
+            this(messageId, from, chat, text, voice, caption, document, photo, null);
         }
 
         boolean hasAttachments() {
             return document != null || photo != null && !photo.isEmpty();
         }
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TelegramReplyTarget(
+            @JsonProperty("message_id") long messageId
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramDocument(

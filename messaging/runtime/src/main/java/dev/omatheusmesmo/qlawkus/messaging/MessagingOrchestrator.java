@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
+import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressReporter;
@@ -78,6 +79,9 @@ public class MessagingOrchestrator {
 
     @Inject
     PermissionCommands permissionCommands;
+
+    @Inject
+    CrewCommands crewCommands;
 
     @Inject
     NotificationService notificationService;
@@ -171,6 +175,22 @@ public class MessagingOrchestrator {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
                     .replaceWith(TurnOutcome.ANSWERED);
+        }
+
+        if (crewCommands != null && CrewCommands.isCommand(message.text())) {
+            return Uni.createFrom()
+                    .item(() -> crewCommands.handle(message, authService::isAuthorized))
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
+        }
+
+        if (crewCommands != null && message.replyToMessageId() != null) {
+            var replyAnswer = crewCommands.tryHandleReply(message, authService::isAuthorized);
+            if (replyAnswer.isPresent()) {
+                return notificationService.send(channel, message.replyChatId(), replyAnswer.get(), conversation)
+                        .replaceWith(TurnOutcome.ANSWERED);
+            }
         }
 
         long startMs = System.currentTimeMillis();

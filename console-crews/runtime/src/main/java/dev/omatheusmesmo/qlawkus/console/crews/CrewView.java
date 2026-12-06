@@ -15,11 +15,18 @@ import java.util.List;
  * @param summary  worker counts by state
  * @param origin   where the crew was started from
  * @param workers  each worker, in board order
+ * @param notes    bounded recorded owner notes across the crew's workers
  */
 public record CrewView(String id, String title, String state, boolean active, TimeLabel started, String duration,
-        String summary, String origin, List<WorkerView> workers) {
+        String summary, String origin, List<WorkerView> workers, List<NoteView> notes) {
 
     public CrewView {
         workers = List.copyOf(workers);
+        notes = notes == null ? List.of() : List.copyOf(notes);
+    }
+
+    public CrewView(String id, String title, String state, boolean active, TimeLabel started, String duration,
+            String summary, String origin, List<WorkerView> workers) {
+        this(id, title, state, active, started, duration, summary, origin, workers, List.of());
     }
 }

@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.approval.UnattendedHolds;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.Set;
 
 /**
  * Inside a crew worker the owner's permission matrix decides, as in the owner's own turn, with one floor
@@ -17,7 +18,8 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class CrewApprovalRequirement implements ApprovalRequirement {
 
-    private static final String REFUSED_BY_THE_TOOL = "cancelCrew";
+    private static final Set<String> REFUSED_BY_THE_TOOL = Set.of("cancelCrew", "noteToCrew", "cancelWorker",
+            "retryWorker");
 
     private final UnattendedFloor floor;
     private final AgentDeliveryContext delivery;
@@ -33,7 +35,7 @@ public class CrewApprovalRequirement implements ApprovalRequirement {
     @Override
     public boolean requires(String toolName) {
         String memoryId = delivery.memoryId();
-        if (!ConversationId.isCrew(memoryId) || REFUSED_BY_THE_TOOL.equals(toolName) || !floor.mustWait(toolName)) {
+        if (!ConversationId.isCrew(memoryId) || REFUSED_BY_THE_TOOL.contains(toolName) || !floor.mustWait(toolName)) {
             return false;
         }
         UnattendedHolds.record(meters, memoryId, AgentMeters.UNATTENDED_REASON_FLOOR);

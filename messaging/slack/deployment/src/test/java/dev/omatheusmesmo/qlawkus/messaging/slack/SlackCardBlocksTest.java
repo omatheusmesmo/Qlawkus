@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SlackCardBlocksTest {
 
@@ -84,6 +85,29 @@ class SlackCardBlocksTest {
 
         assertEquals(BrandMarks.DONE + " *Crew finished*\nThree tasks &amp; one *​star*​",
                 SlackCardBlocks.fallbackText(card));
+    }
+
+    @Test
+    void questionCardShowsAnswerCommandsInPlainTextAndEscapesQuestion() {
+        String qid = "0123456789abcdef";
+        MessageCard card = MessageCard.builder(CardKind.QUESTION, CardState.NEEDS_YOU, "Worker question")
+                .line(new OwnedText("Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
+                .line(new UntrustedText("Pick <!channel> *repo*"))
+                .field("Crew", new UntrustedText("Deploy"))
+                .field("Worker", new UntrustedText("a"))
+                .footer("Question " + qid + ". Pick an option, reply to this message, or send /answer " + qid + " <text>.")
+                .action(new CardAction("api", "qc:" + qid + ":0", "/answer " + qid + " api", CardTone.NEUTRAL))
+                .action(new CardAction("web", "qc:" + qid + ":1", "/answer " + qid + " web", CardTone.NEUTRAL))
+                .build();
+
+        String rendered = JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND)).toString();
+        String fallback = SlackCardBlocks.fallbackText(card);
+
+        assertTrue(rendered.contains("/answer " + qid + " api"), rendered);
+        assertTrue(rendered.contains("/answer " + qid + " web"), rendered);
+        assertTrue(rendered.contains("&lt;!channel&gt;"), rendered);
+        assertTrue(fallback.contains("/answer " + qid + " api"), fallback);
+        assertTrue(fallback.contains("/answer " + qid + " &lt;text&gt;"), fallback);
     }
 
     private static String colourOf(CardState state) {

@@ -11,6 +11,8 @@ import dev.omatheusmesmo.qlawkus.specialists.CrewToolAvailability;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTools;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistTools;
+import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewInteraction;
+import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsScheduledCrewStarter;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -30,7 +32,8 @@ class SpecialistsProcessor {
                         CrewTools.class, CrewToolAvailability.class, CrewApprovalRequirement.class,
                         CrewTemplateStore.class, CrewTemplateService.class, CrewTemplateAction.class,
                         CrewTemplateTools.class, CrewTemplateAdminResource.class,
-                        SpecialistsScheduledCrewStarter.class)
+                        SpecialistsScheduledCrewStarter.class, SpecialistsCrewInteraction.class,
+                        SpecialistsCrewNoteDelivery.class)
                 .build();
     }
 }
