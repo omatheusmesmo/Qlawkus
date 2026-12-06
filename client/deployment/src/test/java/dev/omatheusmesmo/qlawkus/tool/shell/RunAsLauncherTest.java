@@ -58,7 +58,8 @@ class RunAsLauncherTest {
         List<String> argv = launcher().command(List.of("sh", "-c", "echo hi"));
 
         assertEquals(List.of("/usr/bin/sudo", "-n", "-u", "agentdev", "/usr/bin/env", "-i",
-                "HOME=/home/agentdev", "LANG=en_US.UTF-8", "LC_ALL=C.UTF-8", "PATH=/usr/local/bin:/usr/bin:/bin",
+                "HOME=/home/agentdev", "LANG=en_US.UTF-8", "LC_ALL=C.UTF-8",
+                "PATH=/home/agentdev/.local/share/mise/shims:/home/agentdev/.local/bin:/home/agentdev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin",
                 "SHELL=/bin/sh", "TERM=xterm", "TMPDIR=/tmp", "TZ=America/Sao_Paulo", "USER=agentdev",
                 "sh", "-c", "echo hi"), argv);
     }
@@ -93,7 +94,9 @@ class RunAsLauncherTest {
         RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
                 Map.of(), HOMES);
 
-        assertEquals("/usr/local/bin:/usr/bin:/bin", launcher.environment().get("PATH"));
+        assertEquals(
+                "/home/agentdev/.local/share/mise/shims:/home/agentdev/.local/bin:/home/agentdev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin",
+                launcher.environment().get("PATH"));
         assertEquals(Set.of("HOME", "PATH", "SHELL", "TMPDIR", "USER"), launcher.environment().keySet());
     }
 
@@ -109,7 +112,9 @@ class RunAsLauncherTest {
 
         assertFalse(environment.containsKey("LANG"));
         assertFalse(environment.containsKey("TZ"));
-        assertEquals("/usr/local/bin:/usr/bin:/bin", environment.get("PATH"));
+        assertEquals(
+                "/home/agentdev/.local/share/mise/shims:/home/agentdev/.local/bin:/home/agentdev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin",
+                environment.get("PATH"));
     }
 
     @Test
@@ -248,5 +253,45 @@ class RunAsLauncherTest {
         assertFalse(launcher.launcherFailure(0, "").isPresent());
         assertFalse(launcher.launcherFailure(1, "grep: no match\n").isPresent());
         assertFalse(RunAsLauncher.disabled().launcherFailure(1, "sudo: a password is required").isPresent());
+    }
+
+    @Test
+    void pathResolvesUserBinDirectoriesFromEachPrincipalsHomeWithoutHardcodingAgentdev() {
+        Function<String, Optional<String>> customHomes = user -> switch (user) {
+            case "alice" -> Optional.of("/srv/sandboxes/alice");
+            case "bob" -> Optional.of("/var/homes/bob/");
+            default -> Optional.empty();
+        };
+        RunAsLauncher alice = new RunAsLauncher(Optional.of("alice"), "qlawkus", RunAsLauncher.SUDO,
+                Map.of("PATH", "/usr/local/bin:/usr/bin"), customHomes);
+        RunAsLauncher bob = new RunAsLauncher(Optional.of("bob"), "qlawkus", RunAsLauncher.SUDO,
+                Map.of("PATH", "/var/homes/bob/.local/bin:/usr/bin"), customHomes);
+
+        assertEquals(
+                "/srv/sandboxes/alice/.local/share/mise/shims:/srv/sandboxes/alice/.local/bin:/srv/sandboxes/alice/.npm-global/bin:/usr/local/bin:/usr/bin",
+                alice.path());
+        assertFalse(alice.path().contains("agentdev"), alice.path());
+        assertEquals(
+                "/var/homes/bob/.local/share/mise/shims:/var/homes/bob/.local/bin:/var/homes/bob/.npm-global/bin:/usr/bin",
+                bob.path());
+    }
+
+    @Test
+    void explicitPrincipalOverloadsResolveHomeAndPathPerPrincipalAndRefusePrivilegedAccounts() {
+        Function<String, Optional<String>> customHomes = user -> Optional.of("/srv/users/" + user);
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+                Map.of("PATH", "/usr/bin:/bin"), customHomes);
+
+        Map<String, String> carolEnv = launcher.environment("carol", Map.of());
+        List<String> carolCmd = launcher.command("carol", List.of("id"), Map.of());
+
+        assertEquals("/srv/users/carol", carolEnv.get("HOME"));
+        assertEquals("carol", carolEnv.get("USER"));
+        assertEquals(
+                "/srv/users/carol/.local/share/mise/shims:/srv/users/carol/.local/bin:/srv/users/carol/.npm-global/bin:/usr/bin:/bin",
+                carolEnv.get("PATH"));
+        assertTrue(carolCmd.contains("-u") && carolCmd.contains("carol"), carolCmd.toString());
+        assertThrows(IllegalArgumentException.class, () -> launcher.path("root"));
+        assertThrows(IllegalArgumentException.class, () -> launcher.environment("qlawkus", Map.of()));
     }
 }

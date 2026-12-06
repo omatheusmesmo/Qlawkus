@@ -8,7 +8,11 @@ services:
   qlawkus:
     image: ${QLAWKUS_IMAGE_REPO:-ghcr.io/omatheusmesmo/qlawkus}:${QLAWKUS_IMAGE_TAG:-latest}
     pull_policy: always
+    volumes:
+      - agentdev_home:/home/agentdev
 
   qlawkus-native:
     image: ${QLAWKUS_IMAGE_REPO:-ghcr.io/omatheusmesmo/qlawkus}:${QLAWKUS_IMAGE_TAG:-latest}-native
     pull_policy: always
+    volumes:
+      - agentdev_home:/home/agentdev

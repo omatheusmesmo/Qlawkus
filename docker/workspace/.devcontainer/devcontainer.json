@@ -1,0 +1,15 @@
+{
+  "name": "Qlawkus Agent Workspace",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "agentdev",
+  "workspaceFolder": "/home/default/workspace"
+}

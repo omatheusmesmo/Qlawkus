@@ -3,9 +3,9 @@
 # needs only Docker (no host JDK or Maven). Build context is the repo ROOT.
 #
 # Unlike Dockerfile.jvm (which COPYs a pre-built target/quarkus-app), this is a
-# multi-stage build. The build stage is the same Red Hat UBI OpenJDK family as
-# the runtime stage, just the non-runtime variant that ships Maven - so there is
-# no Maven wrapper to download and checksum.
+# multi-stage build. The build stage compiles the reactor on ubi10/openjdk-25,
+# while the runtime stage starts from the Debian trixie devcontainer base image
+# (docker/workspace/.devcontainer) so agentdev has a full developer toolchain.
 #
 # It uses its own Dockerfile.jvm-build.dockerignore so the standard Quarkus
 # .dockerignore (tuned for the COPY-target build) stays untouched.
@@ -14,9 +14,11 @@
 # The BuildKit cache mount persists the Maven repo, so only the first build
 # downloads the full dependency tree.
 #
-# QLAWKUS_IMAGE_VARIANT picks the runtime stage: 'base' (default, lean) or
-# 'devtools', which adds git and gh for the code-review tools. Select it with
-# QLAWKUS_IMAGE_VARIANT=devtools ./run.sh prod, or --build-arg on docker build.
+# QLAWKUS_BASE_IMAGE picks the devcontainer base image built from
+# docker/workspace/.devcontainer (default: qlawkus-base:local).
+#
+# QLAWKUS_IMAGE_VARIANT is kept for compatibility ('base' or 'devtools');
+# both variants inherit the devcontainer base which already includes git and gh.
 #
 # QLAWKUS_COMPOSITION picks the composition: 'full' (default, what ./run.sh prod runs)
 # or 'image', which builds app/src/main/docker/agent-image.yml in place of agent.yml, the
@@ -26,6 +28,7 @@
 
 ARG QLAWKUS_IMAGE_VARIANT=base
 ARG QLAWKUS_COMPOSITION=full
+ARG QLAWKUS_BASE_IMAGE=qlawkus-base:local
 
 # --- Build stage: reactor build (app + its upstream modules) -----------------
 # Runs as root in this throwaway stage; the runtime image below still runs as 185.
@@ -53,27 +56,17 @@ RUN --mount=type=cache,target=/root/.m2 \
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -e -DskipTests -DskipITs install
 
-# --- Runtime base: same UBI runtime as Dockerfile.jvm ------------------------
-FROM registry.access.redhat.com/ubi10/openjdk-25-runtime:1.24 AS runtime-base
+# --- Runtime base: devcontainer base image (Debian trixie + toolchain) -------
+FROM ${QLAWKUS_BASE_IMAGE} AS runtime-base
 
-# --- Devtools: runtime base plus git and gh -----------------------------------
-# git-core (the git binary, without the perl/email extras of the 'git' package)
-# comes from the UBI repos. gh is not in UBI, so it comes from GitHub's official
-# RPM repo, which serves only the latest release: pinning a version there would
-# break the build on the next gh release, so the installed version is whatever
-# is current at build time (gh --version reports it). microdnf does not import
-# the repo's signing key on its own, so rpm --import does it first.
+# --- Devtools alias kept for QLAWKUS_IMAGE_VARIANT=devtools compatibility ----
 FROM runtime-base AS runtime-devtools
-USER root
-RUN curl -fsSL -o /etc/yum.repos.d/gh-cli.repo https://cli.github.com/packages/rpm/gh-cli.repo \
-    && rpm --import https://cli.github.com/packages/githubcli-archive-keyring.asc \
-    && microdnf install -y --nodocs --setopt=install_weak_deps=0 git-core gh \
-    && microdnf clean all
 
 # --- Runtime stage: the variant chosen by QLAWKUS_IMAGE_VARIANT ---------------
 FROM runtime-${QLAWKUS_IMAGE_VARIANT}
 
 ENV LANGUAGE='en_US:en'
+ENV HOME=/home/default
 # Where the agent's file and shell tools work: under the home volume, because the default (the working
 # directory, /deployments) is not writable by uid 185 and every agent turn would fail on the shell tool.
 ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
@@ -81,14 +74,16 @@ ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
 # state or environment (see setup-run-as.sh and the Run commands as a separate user section of the docs).
 ENV QLAWKUS_SHELL_RUN_AS=agentdev
 USER root
+WORKDIR /deployments
 COPY --from=build /code/app/src/main/docker/setup-run-as.sh /tmp/setup-run-as.sh
 COPY --from=build /code/app/src/main/docker/sudoers-qlawkus /tmp/sudoers-qlawkus
-RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus
+RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus \
+    && chown 185:0 /deployments
 
-COPY --from=build --chown=185 /code/app/target/quarkus-app/lib/ /deployments/lib/
-COPY --from=build --chown=185 /code/app/target/quarkus-app/*.jar /deployments/
-COPY --from=build --chown=185 /code/app/target/quarkus-app/app/ /deployments/app/
-COPY --from=build --chown=185 /code/app/target/quarkus-app/quarkus/ /deployments/quarkus/
+COPY --from=build --chown=185:0 /code/app/target/quarkus-app/lib/ /deployments/lib/
+COPY --from=build --chown=185:0 /code/app/target/quarkus-app/*.jar /deployments/
+COPY --from=build --chown=185:0 /code/app/target/quarkus-app/app/ /deployments/app/
+COPY --from=build --chown=185:0 /code/app/target/quarkus-app/quarkus/ /deployments/quarkus/
 
 EXPOSE 8080
 USER 185
@@ -97,4 +92,4 @@ ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
 
 # umask 0007 keeps what the agent creates in the shared workspace writable by the agentdev group and
 # closed to everyone else.
-ENTRYPOINT [ "sh", "-c", "umask 0007 && exec /opt/jboss/container/java/run/run-java.sh \"$@\"", "sh" ]
+ENTRYPOINT [ "sh", "-c", "umask 0007 && exec java ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} -jar \"${JAVA_APP_JAR}\" \"$@\"", "sh" ]

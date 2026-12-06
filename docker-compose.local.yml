@@ -4,8 +4,9 @@ services:
       context: .
       dockerfile: app/src/main/docker/Dockerfile.jvm-build
       args:
-        # base (lean) or devtools (adds git and gh for the code-review tools).
+        # base (lean) or devtools (kept for compatibility; both use the devcontainer base).
         QLAWKUS_IMAGE_VARIANT: ${QLAWKUS_IMAGE_VARIANT:-base}
+        QLAWKUS_BASE_IMAGE: ${QLAWKUS_BASE_IMAGE:-qlawkus-base:local}
     env_file:
       - path: .env
         required: false
@@ -63,6 +64,8 @@ services:
       # Mounted at HOME so the empty named volume inherits HOME's perms (uid 185 / gid 0)
       # on first init; the app then creates the workspace subdir itself.
       - workspace:/home/default
+      # Persists agentdev user-space tool installs (mise, pip --user, npm -g) and caches.
+      - agentdev_home:/home/agentdev
     ports:
       # 8742 (not 8080) so the Google OAuth callback to localhost:8742 reaches the app,
       # matching the redirect URI registered in Google Cloud Console (same as prod).
@@ -154,3 +157,5 @@ volumes:
     name: qlawkus_ollama-data
   workspace:
     name: qlawkus_workspace
+  agentdev_home:
+    name: qlawkus_agentdev_home

@@ -50,6 +50,11 @@ public class ShellTool implements ApprovalSummary {
 
     static final Set<String> DEVTOOLS_IMAGE_EXECUTABLES = Set.of("git", "gh");
 
+    static final String TOOL_PERSISTENCE_NOTE =
+            "User-space tools installed with mise, pip --user, or npm -g persist in the user home volume. "
+                    + "System packages (apt) do not persist across container rebuilds; add them to "
+                    + "docker/workspace/.devcontainer/devcontainer.json and rebuild the image.";
+
     @Inject
     ShellConfig shellConfig;
 
@@ -314,7 +319,7 @@ public class ShellTool implements ApprovalSummary {
                 : runAs.enabled() ? RunAsLauncher.SHELL : System.getenv().getOrDefault("SHELL", "sh");
         String workspace = workspaceConfinement.getWorkspacePath().toString();
 
-        return new EnvironmentResult(os, shell, workspace, cachedPathCommands);
+        return new EnvironmentResult(os, shell, workspace, cachedPathCommands, TOOL_PERSISTENCE_NOTE);
     }
 
     /**

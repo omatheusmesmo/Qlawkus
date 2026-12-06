@@ -212,4 +212,37 @@ class ShellToolRunAsTest {
         assertEquals(0, result.exitCode(), result.toString());
         assertEquals("plain", result.stdout().trim());
     }
+
+    @Test
+    void listEnvironmentDiscoversUserSpaceToolsFromResolvedPrincipalHome() throws Exception {
+        Path principalHome = Files.createDirectories(directory.resolve("principals/alice"));
+        Path miseShims = Files.createDirectories(principalHome.resolve(".local/share/mise/shims"));
+        Path localBin = Files.createDirectories(principalHome.resolve(".local/bin"));
+        Path npmBin = Files.createDirectories(principalHome.resolve(".npm-global/bin"));
+        executable(miseShims.resolve("mise-tool"));
+        executable(localBin.resolve("pip-user-tool"));
+        executable(npmBin.resolve("npm-global-tool"));
+        RunAsLauncher aliceLauncher = new RunAsLauncher(Optional.of("alice"), "qlawkus",
+                FakeSudo.working(directory, log).toString(),
+                Map.of("PATH", "/usr/bin:/bin"),
+                user -> "alice".equals(user) ? Optional.of(principalHome.toString()) : Optional.empty());
+        ShellTool tool = tool(aliceLauncher);
+
+        EnvironmentResult environment = tool.listEnvironment(true);
+
+        assertTrue(environment.availableCommands().contains("mise-tool"),
+                "mise shims must be indexed: " + environment.availableCommands());
+        assertTrue(environment.availableCommands().contains("pip-user-tool"),
+                "pip --user bin must be indexed: " + environment.availableCommands());
+        assertTrue(environment.availableCommands().contains("npm-global-tool"),
+                "npm -g bin must be indexed: " + environment.availableCommands());
+        assertTrue(tool.missingExecutable("mise-tool").isEmpty());
+        assertTrue(tool.missingExecutable("pip-user-tool").isEmpty());
+        assertTrue(tool.missingExecutable("npm-global-tool").isEmpty());
+    }
+
+    private static void executable(Path file) throws Exception {
+        Files.writeString(file, "#!/bin/sh\n");
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rwxr-xr-x"));
+    }
 }

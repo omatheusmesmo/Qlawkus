@@ -298,6 +298,18 @@ class ShellToolTest {
     }
 
     @Test
+    void listEnvironment_explainsUserSpacePersistenceAndDevcontainerRebuild() {
+        EnvironmentResult env = shellTool.listEnvironment(false);
+        String rendered = env.toString();
+
+        assertTrue(rendered.contains("mise"), rendered);
+        assertTrue(rendered.contains("pip --user"), rendered);
+        assertTrue(rendered.contains("npm -g"), rendered);
+        assertTrue(rendered.contains("docker/workspace/.devcontainer/devcontainer.json"), rendered);
+        assertTrue(rendered.contains("apt"), rendered);
+    }
+
+    @Test
     void scanPath_findsCommonCommands() {
         List<String> commands = shellTool.scanPath();
 

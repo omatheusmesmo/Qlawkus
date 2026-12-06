@@ -78,8 +78,8 @@ qlawkus_workspace volume (a container started by hand): its memory is in files, 
 would split it. Either --replace takes it over, or --storage files keeps the files under compose.
 
 Environment:
-  QLAWKUS_IMAGE_VARIANT  base (default) or devtools: the JVM image plus git and gh,
-                         which the code-review tools shell out to. local/prod only.
+  QLAWKUS_IMAGE_VARIANT  base (default) or devtools (both include the devcontainer base toolchain).
+  QLAWKUS_BASE_IMAGE     Devcontainer base image tag (default qlawkus-base:local).
   QLAWKUS_READY_TIMEOUT  Seconds to wait for readiness after up (default 300).
   QLAWKUS_IMAGE_TAG      Image tag of the image modes (default latest); --tag wins.
   QLAWKUS_IMAGE_REPO     Image repository of the image modes (default ghcr.io/omatheusmesmo/qlawkus).
@@ -439,9 +439,21 @@ native_services=(qlawkus-native postgres ollama ollama-init tts tts-init lgtm)
 export DOCKER_BUILDKIT=1
 export COMPOSE_DOCKER_CLI_BUILD=1
 
+build_base_image() {
+  local base_image="${QLAWKUS_BASE_IMAGE:-qlawkus-base:local}"
+  if command -v devcontainer >/dev/null 2>&1; then
+    devcontainer build --workspace-folder docker/workspace --image-name "$base_image"
+  elif command -v npx >/dev/null 2>&1; then
+    npx --yes @devcontainers/cli build --workspace-folder docker/workspace --image-name "$base_image"
+  else
+    die "devcontainer CLI (or npx) is required to build the base image; install @devcontainers/cli or set QLAWKUS_BASE_IMAGE"
+  fi
+}
+
 recreate_app() {
   if [ "$image_mode" = 1 ]; then preflight_hand_run; fi
   preflight_ports "$APP_PORT:$app_svc"
+  if [ "$image_mode" = 0 ]; then build_base_image; fi
   dc up -d "$build_flag" --force-recreate --no-deps "$app_svc" || start_failed $?
   after_start
 }
@@ -458,6 +470,7 @@ case "$action" in
       else
         check_postgres_volume
         preflight_ports "$APP_PORT:$app_svc" "$PG_PORT:postgres" "$GRAFANA_PORT:lgtm"
+        if [ "$image_mode" = 0 ]; then build_base_image; fi
         if [ "$app_svc" = qlawkus-native ]; then
           dc up -d "$build_flag" "${native_services[@]}" || start_failed $?
         else
@@ -468,7 +481,12 @@ case "$action" in
     fi
     ;;
   build)
-    if [ "$image_mode" = 1 ]; then dc pull "$app_svc"; else dc build "$app_svc"; fi ;;
+    if [ "$image_mode" = 1 ]; then
+      dc pull "$app_svc"
+    else
+      build_base_image
+      dc build "$app_svc"
+    fi ;;
   down)    dc down ;;
   logs)    dc logs -f "$app_svc" ;;
   restart) recreate_app ;;

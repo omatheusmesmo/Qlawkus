@@ -1,0 +1,82 @@
+= Workspace Image
+:page-nav-group: Platform
+:page-nav-order: 245
+:page-title: Workspace Image
+:page-description: Customize developer tools at runtime in the agentdev home volume or bake system packages into the dev container base image.
+
+Both the JVM and native Qlawkus container images start from a single Debian trixie (`debian:trixie-slim`) dev container defined under `docker/workspace/.devcontainer/`. Because the runtime stage shares one base definition, interactive shells, skill scripts, stdio MCP servers, and shell commands see the same developer toolchain in both image flavors.
+
+== What is in the base image
+
+`docker/workspace/.devcontainer/devcontainer.json` and `docker/workspace/.devcontainer/Dockerfile` support both `linux/amd64` and `linux/arm64` and ship:
+
+* `git`, `gh` (GitHub CLI), `curl`, `jq`, `ripgrep` (`rg`)
+* `build-essential` (`gcc`, `g++`, `make`)
+* `python3`, `python3-venv`, `python3-pip`
+* Node.js LTS (`node`, `npm`)
+* OpenJDK 25 (`java`, `javac`) and Apache Maven (`mvn`)
+* `mise` for installing additional language runtimes and CLI tools
+* Runtime libraries required for headless PDF extraction, PTY sessions, and privilege separation (`sudo`, `util-linux`, `libfreetype6`, `fontconfig`, `ca-certificates`, `zlib1g`)
+
+No secrets or tokens are baked into any layer of the base or runtime images.
+
+== User layout and volumes
+
+Two unprivileged users separate the agent's credentials and memory from commands started for the model (see xref:secrets.adoc[Secrets]):
+
+[cols="2,1,1,2,3"]
+|===
+|User |UID |GID |Home / Volume |Role
+
+|`qlawkus`
+|`185`
+|`1010`
+|`/home/default` (`qlawkus_workspace`)
+|Runs the Qlawkus JVM or native process. Keeps `~/.qlawkus` (`secrets.p12`, state, memory) `0700`.
+
+|`agentdev`
+|`1001`
+|`1010`
+|`/home/agentdev` (`qlawkus_agentdev_home`)
+|Runs model-initiated shell commands, PTY sessions, skill scripts, and stdio MCP servers via `sudo`. Has no `sudo` rights.
+|===
+
+Both users share group `qlawkus-work` (GID `1010`) on the setgid workspace (`/home/default/workspace`, mode `2770`) and on `/home/agentdev` (mode `0750`). That allows the agent process (`uid 185`) to scan `/home/agentdev/.local/share/mise/shims`, `/home/agentdev/.local/bin`, and `/home/agentdev/.npm-global/bin` when indexing available commands, while `agentdev` remains unable to read `/home/default/.qlawkus` or the agent's process environment.
+
+== Installing tools at runtime (persistent)
+
+Tools installed in user space by `agentdev` live inside `/home/agentdev`, which is persisted across container recreates by the `agentdev_home` named volume (`qlawkus_agentdev_home`) in the Compose files:
+
+* *mise runtimes and CLIs:* `mise use -g <tool>@<version>` writes installs to `/home/agentdev/.local/share/mise` and shims to `/home/agentdev/.local/share/mise/shims`.
+* *Python packages:* `pip install --user <package>` installs executables into `/home/agentdev/.local/bin` (`/etc/pip.conf` sets `break-system-packages = true` so user installs work alongside `python3 -m venv`).
+* *Node global packages:* `npm install -g <package>` uses `/etc/npmrc` (`prefix=${HOME}/.npm-global`), placing binaries in `/home/agentdev/.npm-global/bin`.
+
+`RunAsLauncher` prepends `<home>/.local/share/mise/shims`, `<home>/.local/bin`, and `<home>/.npm-global/bin` resolved from the configured principal's home directory to `PATH`. After installing a tool at runtime, call `listEnvironment` with `refresh=true` so the agent refreshes its available-commands list.
+
+== Adding system packages (`apt` and dev container features)
+
+System packages installed with `apt` inside a running container are not persisted in `/home/agentdev` and disappear when the container is recreated (and `agentdev` has no `sudo` to run `apt`). To add system packages or dev container features permanently:
+
+. Edit `docker/workspace/.devcontainer/Dockerfile` (for Debian `apt` packages) or `docker/workspace/.devcontainer/devcontainer.json` (for dev container features).
+. Rebuild the dev container base and app image:
++
+[source,bash]
+----
+./run.sh prod build     # or: ./run.sh native build, ./run.sh local build
+----
++
+Or build the base image directly with the dev container CLI:
++
+[source,bash]
+----
+npx --yes @devcontainers/cli build \
+  --workspace-folder docker/workspace \
+  --image-name qlawkus-base:local
+docker build -f app/src/main/docker/Dockerfile.jvm-build \
+  --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:local \
+  -t qlawkus:local .
+----
+
+== Verifying a built image
+
+Run `scripts/check-devcontainer-image.sh <image>` to verify that every required tool runs as `agentdev`, that `agentdev` has no `sudo` access and cannot read `/home/default/.qlawkus`, that a `mise`-installed tool survives container recreation with `/home/agentdev` mounted, and that an existing `/home/default` volume continues to boot cleanly.
