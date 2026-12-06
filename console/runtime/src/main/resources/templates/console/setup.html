@@ -58,7 +58,22 @@
         </section>
 
         <section class="step">
-            <h2 class="step-title">2. Storage <span class="pill pill-ok">{currentBackend}</span></h2>
+            <h2 class="step-title">2. GitHub identity {#if githubConfigured}<span class="pill pill-ok">configured</span>{/if}</h2>
+            <p class="muted">Connect a GitHub account so the agent can use <code>git</code> and <code>gh</code> as that account. Create a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained personal access token</a>, preferably for a dedicated bot account, and grant access only to the repositories and permissions the agent needs. Classic tokens are also accepted; the wizard checks that GitHub accepts the token but does not enforce its permissions.</p>
+            <p class="muted">Whatever this token can do, the agent can do. The token stays in the keystore. GitHub commands go through a loopback broker with a separate local capability; only the broker's GitHub process receives the PAT, never the agent's shell, command arguments, or files under its home.</p>
+            {#if !githubBrokerReady}<p class="muted">Configure <code>qlawkus.shell.run-as</code> before saving a token. It runs agent commands as a separate operating-system user, which keeps the token inaccessible to the agent.</p>{/if}
+            <p class="muted">The <code>devtools</code> image variant is required because the base image does not include <code>git</code> or <code>gh</code>.</p>
+            <form class="form" hx-post="/console/setup/github" hx-target="#github-result" hx-swap="innerHTML">
+                <label class="field"><span class="field-label">Personal access token</span><input class="input" name="token" type="password" autocomplete="off" placeholder="paste the GitHub token"></label>
+                <label class="field"><span class="field-label">Git author name (optional)</span><input class="input" name="gitName" autocomplete="off" placeholder="your GitHub name or login"></label>
+                <label class="field"><span class="field-label">Git author email (optional)</span><input class="input" name="gitEmail" type="email" autocomplete="off" placeholder="your GitHub email or private noreply address"></label>
+                <button type="submit" class="btn btn-primary">Save GitHub identity</button>
+            </form>
+            <div id="github-result" class="result"></div>
+        </section>
+
+        <section class="step">
+            <h2 class="step-title">3. Storage <span class="pill pill-ok">{currentBackend}</span></h2>
             <p class="muted">Where memory lives. Files need nothing; Postgres (with pgvector) scales and survives a rebuild. Saved to the keystore; applies on the next restart.</p>
             <form class="form" hx-post="/console/setup/storage" hx-target="#storage-result" hx-swap="innerHTML">
                 <label class="field"><span class="field-label">Backend</span>
@@ -75,7 +90,7 @@
         </section>
 
         <section class="step">
-            <h2 class="step-title">3. Capabilities</h2>
+            <h2 class="step-title">4. Capabilities</h2>
             <p class="muted">What gets compiled into the agent. Staged as a manifest; applies on rebuild + redeploy.</p>
             <form class="form" hx-post="/console/setup/capabilities" hx-target="#caps-result" hx-swap="innerHTML">
                 {#for c in capabilities}
@@ -100,7 +115,7 @@
 
         {#if phaseB}
         <section class="step">
-            <h2 class="step-title">4. After the rebuild</h2>
+            <h2 class="step-title">5. After the rebuild</h2>
             <p class="muted">Steps unlocked by capabilities that are now compiled in.</p>
             {#for step in phaseB}
                 {#if step.kind == 'GOOGLE_OAUTH'}

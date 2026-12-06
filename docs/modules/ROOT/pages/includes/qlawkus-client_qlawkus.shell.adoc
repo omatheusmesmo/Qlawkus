@@ -225,7 +225,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Secrets deliberately handed to commands, keyed by the environment variable name they appear under, for example `qlawkus.shell.secret-env."GH_TOKEN"`. Empty by default. Values resolve through normal configuration, so they can come from `.env` or from a keystore alias. A blank value is skipped, which lets a distribution wire an entry to an environment variable that may be unset. Every value is redacted from command output and from the audit log, and these properties are never shown or written by the config editor. Passing `GH_TOKEN` also configures git to authenticate to github.com through `gh`, with nothing written to disk.
+Secrets deliberately handed to commands, keyed by the environment variable name they appear under, for example `qlawkus.shell.secret-env."GH_TOKEN"`. Empty by default. Values resolve through normal configuration, so they can come from `.env` or from a keystore alias. A blank value is skipped, which lets a distribution wire an entry to an environment variable that may be unset. Every value is redacted from command output and from the audit log, and these properties are never shown or written by the config editor. `GH_TOKEN` is always withheld from shell and PTY processes. When configured, it requires run-as and is supplied only to broker-owned GitHub CLI and Git processes; the tokenless clients do not create any credential file under either user's home directory.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -238,6 +238,48 @@ endif::add-copy-button-to-env-var[]
 |Map<String,Optional<String>>
 |
 
+a| [[qlawkus-client_qlawkus-shell-git-name]] [.property-path]##link:#qlawkus-client_qlawkus-shell-git-name[`+++qlawkus.shell.git-name+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.git-name+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Git author and committer name, configured as `qlawkus.shell.git-name`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_GIT_NAME+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_GIT_NAME+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-client_qlawkus-shell-git-email]] [.property-path]##link:#qlawkus-client_qlawkus-shell-git-email[`+++qlawkus.shell.git-email+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.git-email+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Git author and committer email, configured as `qlawkus.shell.git-email`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_GIT_EMAIL+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_GIT_EMAIL+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 a| [[qlawkus-client_qlawkus-shell-run-as]] [.property-path]##link:#qlawkus-client_qlawkus-shell-run-as[`+++qlawkus.shell.run-as+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.shell.run-as+++[]
@@ -246,7 +288,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Name of the operating system user every process the agent starts for the model runs as, through `sudo -n -u <user>`: shell commands, interactive sessions, skill scripts and stdio MCP servers. Unset by default, so a local install runs commands as the agent's own user. When set, the command gets an environment built from scratch (never the agent's), cannot read the agent's files or environment, and `secret-env`, the extra `env-allowlist` names and the workspace env file are ignored with one warning that names them. A launcher that fails makes the command fail; it is never run as the agent instead. `qlawkus.workspace.restrict-to-workspace` must stay `true`, and the user must be neither `root` nor the agent's own user.
+Name of the operating system user every process the agent starts for the model runs as, through `sudo -n -u <user>`: shell commands, interactive sessions, skill scripts and stdio MCP servers. Unset by default, so a local install runs commands as the agent's own user. When set, the command gets an environment built from scratch (never the agent's), cannot read the agent's files or environment, and `secret-env`, the extra `env-allowlist` names and the workspace env file are ignored with one warning that names them. A launcher that fails makes the command fail; it is never run as the agent instead. `qlawkus.workspace.restrict-to-workspace` must stay `true`, and the user must be neither `root` nor the agent's own user. A configured GitHub token also requires run-as so shell commands cannot read it.
 
 
 ifdef::add-copy-button-to-env-var[]

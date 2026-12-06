@@ -22,6 +22,8 @@ public class SetupState {
 
     static final String LLM_API_KEY = "quarkus.langchain4j.openai.\"primary\".api-key";
     static final String LLM_BASE_URL = "quarkus.langchain4j.openai.\"primary\".base-url";
+    // thrillhousebot:allow-secret the name of the config key that holds the token, not a token
+    static final String GITHUB_TOKEN = "qlawkus.shell.secret-env.\"GH_TOKEN\"";
     private static final Set<String> PLACEHOLDERS = Set.of("", "dummy", "test-key", "changeme", "your-key");
 
     private final KeystoreSecretWriter secrets;

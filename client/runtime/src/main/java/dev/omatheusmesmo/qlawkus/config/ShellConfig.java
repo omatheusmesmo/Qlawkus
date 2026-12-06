@@ -83,10 +83,18 @@ public interface ShellConfig {
      * through normal configuration, so they can come from {@code .env} or from a keystore alias. A
      * blank value is skipped, which lets a distribution wire an entry to an environment variable
      * that may be unset. Every value is redacted from command output and from the audit log, and
-     * these properties are never shown or written by the config editor. Passing {@code GH_TOKEN} also
-     * configures git to authenticate to github.com through {@code gh}, with nothing written to disk.
+     * these properties are never shown or written by the config editor. {@code GH_TOKEN} is always
+     * withheld from shell and PTY processes. When configured, it requires run-as and is supplied
+     * only to broker-owned GitHub CLI and Git processes; the tokenless clients do not create any
+     * credential file under either user's home directory.
      */
     Map<String, Optional<String>> secretEnv();
+
+    /** Git author and committer name, configured as {@code qlawkus.shell.git-name}. */
+    Optional<String> gitName();
+
+    /** Git author and committer email, configured as {@code qlawkus.shell.git-email}. */
+    Optional<String> gitEmail();
 
     /**
      * Name of the operating system user every process the agent starts for the model runs as, through
@@ -96,7 +104,8 @@ public interface ShellConfig {
      * files or environment, and {@code secret-env}, the extra {@code env-allowlist} names and the
      * workspace env file are ignored with one warning that names them. A launcher that fails makes the
      * command fail; it is never run as the agent instead. {@code qlawkus.workspace.restrict-to-workspace}
-     * must stay {@code true}, and the user must be neither {@code root} nor the agent's own user.
+     * must stay {@code true}, and the user must be neither {@code root} nor the agent's own user. A
+     * configured GitHub token also requires run-as so shell commands cannot read it.
      */
     Optional<String> runAs();
 

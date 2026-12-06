@@ -48,6 +48,8 @@ public class RunAsStartupCheck {
 
     private final ChildEnvironment childEnvironment;
 
+    private final RunAsGitHubCredentials githubCredentials;
+
     private final AgentConfig agentConfig;
 
     private final SecretsConfig secretsConfig;
@@ -56,18 +58,21 @@ public class RunAsStartupCheck {
 
     @Inject
     public RunAsStartupCheck(RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement,
-            ChildEnvironment childEnvironment, AgentConfig agentConfig, SecretsConfig secretsConfig) {
-        this(runAs, shellConfig, confinement, childEnvironment, agentConfig, secretsConfig,
+            ChildEnvironment childEnvironment, RunAsGitHubCredentials githubCredentials, AgentConfig agentConfig,
+            SecretsConfig secretsConfig) {
+        this(runAs, shellConfig, confinement, childEnvironment, githubCredentials, agentConfig, secretsConfig,
                 Path.of(System.getProperty("user.home")));
     }
 
     RunAsStartupCheck(RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement,
-            ChildEnvironment childEnvironment, AgentConfig agentConfig, SecretsConfig secretsConfig, Path home) {
+            ChildEnvironment childEnvironment, RunAsGitHubCredentials githubCredentials, AgentConfig agentConfig,
+            SecretsConfig secretsConfig, Path home) {
         this.home = home;
         this.runAs = runAs;
         this.shellConfig = shellConfig;
         this.confinement = confinement;
         this.childEnvironment = childEnvironment;
+        this.githubCredentials = githubCredentials;
         this.agentConfig = agentConfig;
         this.secretsConfig = secretsConfig;
     }
@@ -82,6 +87,9 @@ public class RunAsStartupCheck {
      */
     public Optional<String> check() {
         if (!runAs.enabled()) {
+            githubCredentials.reconcile().ifPresent(problem -> {
+                throw new IllegalStateException("GitHub connection setup failed: " + problem);
+            });
             return Optional.empty();
         }
         if (!confinement.isRestrictToWorkspace()) {
@@ -95,6 +103,9 @@ public class RunAsStartupCheck {
                 problem -> Log.errorf("Run-as launcher is not working, every command will fail until it is fixed "
                         + "(it never falls back to the agent's user): %s", problem),
                 () -> Log.infof("Commands run as '%s' through sudo", runAs.user()));
+        githubCredentials.reconcile().ifPresent(problem -> {
+            throw new IllegalStateException("Run-as GitHub connection is unavailable: " + problem);
+        });
         Optional<String> warning = warning(ignoredKeys());
         warning.ifPresent(message -> Log.warn(message));
         return warning;
@@ -106,6 +117,7 @@ public class RunAsStartupCheck {
     List<String> ignoredKeys() {
         List<String> groups = new ArrayList<>();
         Set<String> secrets = new TreeSet<>(childEnvironment.configuredSecrets().keySet());
+        secrets.remove(ChildEnvironment.GH_TOKEN);
         if (!secrets.isEmpty()) {
             groups.add("secret-env: " + String.join(", ", secrets));
         }
@@ -131,7 +143,7 @@ public class RunAsStartupCheck {
         }
         return Optional.of("qlawkus.shell.run-as is set, so the run-as user never receives these configured keys "
                 + "(names only): " + String.join("; ", ignored)
-                + ". The GitHub credential helper wiring is not applied either.");
+                + ". GitHub operations run through the application-owned broker; the shell receives no token.");
     }
 
     List<Path> protectedDirectories() {

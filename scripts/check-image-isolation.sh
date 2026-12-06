@@ -217,6 +217,7 @@ docker run -d --name "${container}" \
   -e "LLM_KIND=openai" \
   -e "LLM_API_KEY=dummy-key" \
   -e "LLM_BASE_URL=${mock_base_url}" \
+  -e "TTS_PT_LOCAL_BASE_URL=http://127.0.0.1:8000" \
   -e "QLAWKUS_SKILLS_ROOTS=/home/default/.qlawkus/skills,/home/default/workspace/.agents/skills" \
   -e "QLAWKUS_PERMISSIONS_DEFAULT_DELETE=allow" \
   -e "QLAWKUS_STARTUP_THOUGHT_ENABLED=false" \

@@ -45,13 +45,13 @@ class ChildEnvironmentRunAsTest {
     }
 
     @Test
-    void withoutRunAsTheBuilderIsUnchanged() throws Exception {
+    void withoutRunAsStillNeverPassesTheGitHubToken() throws Exception {
         RunAsShellFixture fixture = new RunAsShellFixture(Files.createDirectories(directory.resolve("workspace")));
 
         Map<String, String> environment = fixture.childEnvironment(RunAsLauncher.disabled()).build();
 
-        assertEquals(RunAsShellFixture.CANARY_VALUE, environment.get("GH_TOKEN"));
+        assertFalse(environment.containsKey("GH_TOKEN"));
         assertEquals(RunAsShellFixture.CANARY_VALUE, environment.get("WORKSPACE_FILE_VARIABLE"));
-        assertEquals("2", environment.get("GIT_CONFIG_COUNT"));
+        assertFalse(environment.containsKey("GIT_CONFIG_COUNT"));
     }
 }

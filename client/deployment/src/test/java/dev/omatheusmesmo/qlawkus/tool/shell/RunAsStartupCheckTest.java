@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -41,6 +42,7 @@ class RunAsStartupCheckTest {
     private Path keystoreDirectory;
     private Path home;
     private RunAsShellFixture fixture;
+    private RunAsGitHubCredentials githubCredentials;
     private AgentConfig agentConfig;
     private SecretsConfig secretsConfig;
 
@@ -52,6 +54,8 @@ class RunAsStartupCheckTest {
         keystoreDirectory = Files.createDirectories(directory.resolve("agent/keys"));
         Files.setPosixFilePermissions(state, PosixFilePermissions.fromString("rwxrwxr-x"));
         fixture = new RunAsShellFixture(workspace);
+        githubCredentials = mock(RunAsGitHubCredentials.class);
+        when(githubCredentials.reconcile()).thenReturn(Optional.empty());
         when(fixture.confinement.isRestrictToWorkspace()).thenReturn(true);
         agentConfig = mock(AgentConfig.class);
         AgentConfig.State stateConfig = mock(AgentConfig.State.class);
@@ -72,7 +76,7 @@ class RunAsStartupCheckTest {
 
     private RunAsStartupCheck check(RunAsLauncher launcher) {
         return new RunAsStartupCheck(launcher, fixture.shellConfig, fixture.confinement,
-                fixture.childEnvironment(launcher), agentConfig, secretsConfig, home);
+                fixture.childEnvironment(launcher), githubCredentials, agentConfig, secretsConfig, home);
     }
 
     private RunAsLauncher working() throws Exception {
@@ -85,11 +89,12 @@ class RunAsStartupCheckTest {
 
         assertTrue(warning.isPresent());
         String text = warning.get();
-        assertTrue(text.contains("GH_TOKEN"), text);
+        assertFalse(text.contains("GH_TOKEN"), text);
         assertTrue(text.contains("QLAWKUS_TEST_SECRET"), text);
         assertTrue(text.contains("JAVA_HOME"), "an extra env-allowlist name: " + text);
         assertTrue(text.contains("WORKSPACE_FILE_VARIABLE"), "a workspace env file key: " + text);
         assertFalse(text.contains(RunAsShellFixture.CANARY_VALUE), text);
+        assertTrue(text.contains("application-owned broker"), text);
         assertFalse(text.contains("PATH,"), "the base names are not ignored keys: " + text);
         assertEquals(1, text.split("run-as is set", -1).length - 1, "one warning, not one per key");
     }
@@ -104,8 +109,9 @@ class RunAsStartupCheckTest {
     }
 
     @Test
-    void nothingRunsWhenRunAsIsOff() {
+    void localModeReconcilesGitHubCredentialsWithoutRunAsWarnings() {
         assertTrue(check(RunAsLauncher.disabled()).check().isEmpty());
+        verify(githubCredentials).reconcile();
     }
 
     @Test

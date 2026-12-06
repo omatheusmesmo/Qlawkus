@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateData;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -50,23 +52,32 @@ public class OnboardingResource {
     private static final String CONSOLE_CAPABILITY = "console";
     private static final String GOOGLE_CLIENT_ID = "qlawkus.google.auth.client-id";
     private static final String GOOGLE_CLIENT_SECRET = "qlawkus.google.auth.client-secret";
+    private static final String GITHUB_TOKEN = SetupState.GITHUB_TOKEN;
+    private static final String GIT_NAME = "qlawkus.shell.git-name";
+    private static final String GIT_EMAIL = "qlawkus.shell.git-email";
 
     private final Template setup;
     private final Template result;
     private final SetupState state;
     private final KeystoreSecretWriter secrets;
     private final CompositionAdminService composition;
+    private final GitHubIdentityLookup githubIdentity;
+    private final RunAsLauncher runAs;
 
     public OnboardingResource(@Location("console/setup.html") Template setup,
                               @Location("console/setup-result.html") Template result,
                               SetupState state,
                               KeystoreSecretWriter secrets,
-                              CompositionAdminService composition) {
+                              CompositionAdminService composition,
+                              GitHubIdentityLookup githubIdentity,
+                              RunAsLauncher runAs) {
         this.setup = setup;
         this.result = result;
         this.state = state;
         this.secrets = secrets;
         this.composition = composition;
+        this.githubIdentity = githubIdentity;
+        this.runAs = runAs;
     }
 
     @GET
@@ -83,6 +94,8 @@ public class OnboardingResource {
         }
         return setup
                 .data("llmConfigured", state.llmConfigured())
+                .data("githubConfigured", state.propertiesConfigured(GITHUB_TOKEN))
+                .data("githubBrokerReady", runAs.enabled())
                 .data("backends", backendNames())
                 .data("currentBackend", state.currentBackend())
                 .data("providers", providerNames())
@@ -187,6 +200,49 @@ public class OnboardingResource {
         }
     }
 
+    /** Validates and stores a GitHub token and the account identity Git will use after restart. */
+    @POST
+    @Path("/github")
+    public TemplateInstance saveGitHub(@RestForm String token, @RestForm String gitName,
+                                       @RestForm String gitEmail) {
+        if (!runAs.enabled()) {
+            return err("Enable qlawkus.shell.run-as before saving a GitHub token. This keeps the token out of the agent's shell.");
+        }
+        if (token == null || token.isBlank()) {
+            return err("A GitHub token is required.");
+        }
+        String submittedToken = token.strip();
+        Optional<GitHubIdentity> resolved;
+        try {
+            resolved = githubIdentity.lookup(submittedToken);
+        } catch (RuntimeException failure) {
+            resolved = Optional.empty();
+        }
+        if (resolved.isEmpty()) {
+            return err("GitHub rejected the token or could not be reached. Nothing was saved.");
+        }
+        GitHubIdentity account = resolved.get();
+        String login = account.login().strip();
+        if (login.isEmpty() || account.id() == null || account.id() <= 0) {
+            return err("GitHub rejected the token or could not be reached. Nothing was saved.");
+        }
+        String authorName = choose(gitName, account.name(), login);
+        String authorEmail = choose(gitEmail, account.email(), account.id() + "+" + login
+                + "@users.noreply.github.com");
+        if (hasLineBreak(authorName) || hasLineBreak(authorEmail)) {
+            return err("The Git author name and email must not contain line breaks.");
+        }
+        try {
+            secrets.setSecret(GIT_NAME, authorName);
+            secrets.setSecret(GIT_EMAIL, authorEmail);
+            secrets.setSecret(GITHUB_TOKEN, submittedToken);
+        } catch (RuntimeException failure) {
+            return err("Could not save the GitHub identity. The token was not returned.");
+        }
+        return ok("Authenticated as @" + login + ", commits will be authored as " + authorName
+                + " <" + authorEmail + ">.", "The connection applies after the next restart.");
+    }
+
     /**
      * Whether a Phase B step has what it needs. A messaging adapter needs its token, which the wizard
      * itself can capture. Google needs an OAuth client, which identifies the deployment rather than
@@ -209,6 +265,20 @@ public class OnboardingResource {
 
     private static List<String> providerNames() {
         return Arrays.stream(ProviderKind.values()).map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
+    }
+
+    private static String choose(String override, String accountValue, String fallback) {
+        if (override != null && !override.isBlank()) {
+            return override.strip();
+        }
+        if (accountValue != null && !accountValue.isBlank()) {
+            return accountValue.strip();
+        }
+        return fallback;
+    }
+
+    private static boolean hasLineBreak(String value) {
+        return value.chars().anyMatch(Character::isISOControl);
     }
 
     private boolean isStaged() {

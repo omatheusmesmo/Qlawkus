@@ -1,0 +1,80 @@
+package dev.omatheusmesmo.qlawkus.tool.shell;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+
+/** Prepares the tokenless shell clients and removes credentials left by the former gh login flow. */
+@ApplicationScoped
+public class RunAsGitHubCredentials {
+
+    private static final long COMMAND_TIMEOUT_SECONDS = 10;
+
+    private final RunAsLauncher runAs;
+    private final ChildEnvironment childEnvironment;
+    private final GitHubCommandBroker broker;
+
+    @Inject
+    public RunAsGitHubCredentials(RunAsLauncher runAs, ChildEnvironment childEnvironment,
+            GitHubCommandBroker broker) {
+        this.runAs = runAs;
+        this.childEnvironment = childEnvironment;
+        this.broker = broker;
+    }
+
+    /** Refuses same-user token access and prepares broker clients when run-as is active. */
+    public Optional<String> reconcile() {
+        String token = childEnvironment.configuredSecrets().get(ChildEnvironment.GH_TOKEN);
+        if (!runAs.enabled()) {
+            if (token != null && !token.isBlank()) {
+                return Optional.of("A GitHub token requires qlawkus.shell.run-as so shell commands cannot read it");
+            }
+            return Optional.empty();
+        }
+        if (!removeLegacyCredentials()) {
+            return Optional.of("Credentials from the former GitHub CLI login could not be removed from the run-as home");
+        }
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
+        return broker.configure();
+    }
+
+    private boolean removeLegacyCredentials() {
+        String cleanup = "if [ -L \"$HOME/.config\" ] || [ -L \"$HOME/.config/gh\" ]; then exit 1; fi; "
+                + "rm -f -- \"$HOME/.config/gh/hosts.yml\" \"$HOME/.config/gh/hosts.yml.lock\" "
+                + "\"$HOME/.git-credentials\"";
+        Process process = null;
+        try {
+            ProcessBuilder builder = new ProcessBuilder(runAs.command(List.of("/bin/sh", "-c", cleanup)))
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
+            Map<String, String> environment = builder.environment();
+            environment.clear();
+            environment.putAll(runAs.environment());
+            process = builder.start();
+            if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                runAs.destroyTree(process);
+                return false;
+            }
+            return process.exitValue() == 0;
+        } catch (IOException failure) {
+            if (process != null) {
+                runAs.destroyTree(process);
+            }
+            return false;
+        } catch (InterruptedException interrupted) {
+            if (process != null) {
+                runAs.destroyTree(process);
+            }
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+}
