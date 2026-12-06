@@ -2,8 +2,10 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkiverse.langchain4j.compaction.CompactionException;
+import io.quarkus.logging.Log;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
@@ -16,6 +18,10 @@ public final class ModelProblems {
     static final String NO_FALLBACK_ACTION = "Configure a secondary model to keep answering.";
     static final String CONTEXT_ACTION = "The request did not fit the model's context window: send less text or "
             + "fewer tools, or raise the window (qlawkus.model.context-window).";
+    static final String COMPACTION_OVERFLOW_REPLY =
+            "Your conversation or message is larger than the model's context window even after compacting "
+            + "earlier turns. Send a shorter message, use /reset to start a fresh conversation, or increase "
+            + "qlawkus.model.context-window.primary.";
 
     private static final List<String> CONTEXT_PHRASES = List.of("context length", "context_length",
             "context window", "maximum context", "prompt is too long", "too many tokens", "exceeds the context",
@@ -78,6 +84,28 @@ public final class ModelProblems {
         }
         String line = Problems.describe(failure);
         return root == failure ? line : line + ", caused by " + root.getClass().getSimpleName();
+    }
+
+    /** Returns the first {@link CompactionException} in {@code failure}'s cause chain, if present. */
+    public static Optional<CompactionException> compactionException(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof CompactionException compaction) {
+                return Optional.of(compaction);
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Logs the safe {@code memoryId} and token-size summary of an owner {@link CompactionException}
+     * (never message text) and returns a clear, actionable reply for the owner.
+     */
+    public static String handleOwnerCompactionOverflow(String memoryId, CompactionException compaction) {
+        Log.warnf("Compaction overflow for conversation=%s: %s", memoryId, compaction.getMessage());
+        return COMPACTION_OVERFLOW_REPLY;
     }
 
     private static boolean saysContextTooLong(String message) {

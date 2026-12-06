@@ -189,6 +189,7 @@ public class AgentMeters {
 
     public static final String MEMORY_COMPACTION = "qlawkus.memory.compaction";
     public static final String MEMORY_COMPACTION_TOKENS_SAVED = "qlawkus.memory.compaction.tokens.saved";
+    public static final String MEMORY_COMPACTION_DURATION = "qlawkus.memory.compaction.duration";
 
     private static final Map<Stage, String> TASK_FIRING_OUTCOMES = Map.of(
             Stage.QUEUED, "queued", Stage.NO_REPLY, "no_reply", Stage.EXECUTION_FAILED, "execution_failed");
@@ -610,11 +611,17 @@ public class AgentMeters {
         int saved = Math.max(0, report.tokensSaved());
         Log.infof("Compacted memory %s (profile=%s, strategy=%s, tokensSaved=%d, degraded=%s, fallback=%s)",
                 report.memoryId(), profile, strategy, saved, report.degraded(), report.fallback());
-        recordCompaction(profile, strategy, report.degraded(), report.fallback(), saved);
+        recordCompaction(profile, strategy, report.degraded(), report.fallback(), saved, report.duration());
     }
 
     /** Records one context compaction pass and the tokens saved for the given profile and strategy. */
     public void recordCompaction(String profile, String strategy, boolean degraded, boolean fallback, int tokensSaved) {
+        recordCompaction(profile, strategy, degraded, fallback, tokensSaved, null);
+    }
+
+    /** Records one context compaction pass, tokens saved, and duration for the given profile and strategy. */
+    public void recordCompaction(
+            String profile, String strategy, boolean degraded, boolean fallback, int tokensSaved, Duration took) {
         if (registry == null) {
             return;
         }
@@ -629,6 +636,9 @@ public class AgentMeters {
                 .increment();
         registry.counter(MEMORY_COMPACTION_TOKENS_SAVED, Tags.of(TAG_PROFILE, profileTag))
                 .increment(Math.max(0, tokensSaved));
+        if (took != null && !took.isNegative()) {
+            registry.timer(MEMORY_COMPACTION_DURATION, Tags.of(TAG_PROFILE, profileTag)).record(took);
+        }
     }
 
     private static String safeTag(String value) {

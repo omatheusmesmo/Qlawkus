@@ -193,4 +193,28 @@ class LlmKindConfigSourceFactoryTest {
         assertNull(config.getConfigValue("quarkus.langchain4j.openai.\"fallback\".base-url").getValue(),
                 "the Ollama fallback is native and must not be emitted as an OpenAI-compatible model");
     }
+
+    @Test
+    void ownerCompactionContextWindowFollowsProviderKindAndHonorsPrimaryOverride() {
+        SmallRyeConfig nvidiaConfig = configWith(Map.of("LLM_KIND", "nvidia"));
+        assertEquals(String.valueOf(ProviderKind.NVIDIA.contextWindow()),
+                nvidiaConfig.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+
+        SmallRyeConfig openaiConfig = configWith(Map.of("LLM_KIND", "openai"));
+        assertEquals(String.valueOf(ProviderKind.OPENAI.contextWindow()),
+                openaiConfig.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+
+        SmallRyeConfig primaryOverride = configWith(Map.of(
+                "LLM_KIND", "nvidia",
+                "qlawkus.model.context-window.primary", "65536"));
+        assertEquals("65536",
+                primaryOverride.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+
+        SmallRyeConfig explicitProfileOverride = configWith(Map.of(
+                "LLM_KIND", "nvidia",
+                "qlawkus.model.context-window.primary", "65536",
+                LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY, "48000"));
+        assertEquals("48000",
+                explicitProfileOverride.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+    }
 }

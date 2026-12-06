@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -165,5 +166,26 @@ class PgWorkingMemoryStoreTest {
     List<ChatMessage> result = store.getMessages(sessionId);
     assertEquals(2, result.size());
     assertEquals("changed", ((UserMessage) result.get(0)).singleText());
+  }
+
+  @Test
+  @Transactional
+  void updateMessages_wholeTurnRetentionTrimRewritesCleanly() {
+    String sessionId = "retention-trim-session";
+    List<ChatMessage> initial = new ArrayList<>(2100);
+    for (int i = 1; i <= 1050; i++) {
+      initial.add(new UserMessage("user-" + i));
+      initial.add(AiMessage.from("ai-" + i));
+    }
+    store.updateMessages(sessionId, initial);
+    assertEquals(2100, store.getMessages(sessionId).size());
+
+    List<ChatMessage> trimmed = new ArrayList<>(initial.subList(500, initial.size()));
+    store.updateMessages(sessionId, trimmed);
+
+    List<ChatMessage> stored = store.getMessages(sessionId);
+    assertEquals(1600, stored.size());
+    assertEquals("user-251", ((UserMessage) stored.getFirst()).singleText());
+    assertEquals("ai-1050", ((AiMessage) stored.getLast()).text());
   }
 }

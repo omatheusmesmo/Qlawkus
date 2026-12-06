@@ -2,8 +2,10 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -106,6 +109,12 @@ public class AgentStream {
             logged.close("error", FailureSummary.of(e, redactor::redact));
             streamedTools.release(conversationId);
             lifecycle.afterTurn(conversationId);
+            if (!ConversationId.isCrew(conversationId)) {
+                Optional<CompactionException> compaction = ModelProblems.compactionException(e);
+                if (compaction.isPresent()) {
+                    return compactionOverflowEvents(conversationId, compaction.get(), turn);
+                }
+            }
             throw e;
         }
         return events.onItem().transformToIterable(turn::translate)
@@ -115,7 +124,17 @@ public class AgentStream {
                             : FailureSummary.of(failure, redactor::redact));
                     streamedTools.release(conversationId);
                     lifecycle.afterTurn(conversationId);
-                });
+                })
+                .onFailure(failure -> !ConversationId.isCrew(conversationId)
+                        && ModelProblems.compactionException(failure).isPresent())
+                .recoverWithMulti(failure -> compactionOverflowEvents(
+                        conversationId, ModelProblems.compactionException(failure).orElseThrow(), turn));
+    }
+
+    private static Multi<AgentEvent> compactionOverflowEvents(
+            String conversationId, CompactionException compaction, Turn turn) {
+        String reply = ModelProblems.handleOwnerCompactionOverflow(conversationId, compaction);
+        return Multi.createFrom().items(new AgentEvent.Text(reply), turn.done().getFirst());
     }
 
     private final class Turn {

@@ -33,6 +33,9 @@ import java.util.OptionalInt;
  */
 public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
 
+    public static final String OWNER_CONTEXT_WINDOW_KEY =
+            "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window";
+
     private static final int ORDINAL = 90;
     private static final String NO_KEY_PLACEHOLDER = "no-key";
     private static final String PRIMARY_API_KEY_REFERENCE = "${quarkus.langchain4j.openai.\"primary\".api-key}";
@@ -111,6 +114,7 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         emitted.put("quarkus.langchain4j.openai.\"primary\".base-url", baseUrl);
         emitted.put("quarkus.langchain4j.openai.\"primary\".api-key", apiKey);
         emitted.put("quarkus.langchain4j.openai.\"primary\".chat-model.model-name", chatModel);
+        emitted.put(OWNER_CONTEXT_WINDOW_KEY, resolveOwnerContextWindow(context, kind));
         emitted.put("qlawkus.embedding.base-url", embBaseUrl);
         emitted.put("qlawkus.embedding.api-key", embApiKey);
         emitted.put("qlawkus.embedding.model-name", embModel);
@@ -151,6 +155,22 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         emitted.put("quarkus.langchain4j.openai.\"secondary\".chat-model.model-name",
                 enabled ? model : primaryChatModel);
         emitted.put("qlawkus.model.secondary-enabled", String.valueOf(enabled));
+    }
+
+    private static String resolveOwnerContextWindow(ConfigSourceContext context, ProviderKind kind) {
+        String primaryWindow = value(context, null, "qlawkus.model.context-window.primary");
+        if (primaryWindow != null) {
+            return primaryWindow.trim();
+        }
+        String primaryProvider = value(context, null, "quarkus.langchain4j.\"primary\".chat-model.provider");
+        if ("ollama".equalsIgnoreCase(primaryProvider)) {
+            String ollamaWindow = value(context, null,
+                    "quarkus.langchain4j.ollama.\"primary\".chat-model.model-options.num-ctx");
+            if (ollamaWindow != null) {
+                return ollamaWindow.trim();
+            }
+        }
+        return String.valueOf(kind.contextWindow());
     }
 
     /**

@@ -150,9 +150,25 @@ public class PrimaryChatGuard {
      */
     private ChatResponse onFallback(Throwable cause) {
         Tier tier = currentFallback.get();
+        if (tier == null) {
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new RuntimeException(cause);
+        }
         meters.fallback(AgentMeters.SURFACE_CHAT, tier.name());
         Log.warnf("Primary chat model failed: %s Answering with the %s tier.", ModelProblems.explain(cause), tier.name());
         return tier.serve().get();
+    }
+
+    /**
+     * Runs {@code primary} through the active workload guard (bulkhead, retries, circuit breaker)
+     * without switching to a fallback tier on failure.
+     */
+    public ChatResponse callWithoutFallback(Supplier<ChatResponse> primary) {
+        String workload = resolve(WorkloadContext.current());
+        currentFallback.remove();
+        return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, primary));
     }
 
     /**

@@ -178,10 +178,24 @@ public interface AgentConfig {
         double minScore();
 
         /**
-         * Maximum number of messages kept in the owner conversation's rolling working-memory window.
+         * Maximum number of messages kept in the owner conversation's rolling working-memory window
+         * when {@link #compaction()} is {@code off}.
          */
         @WithDefault("40")
         int maxMessages();
+
+        /**
+         * Controls whether non-crew (owner) conversations use automatic context compaction
+         * ({@code on}, default) or fall back to the fixed {@link #maxMessages()} rolling window
+         * ({@code off}).
+         */
+        @WithDefault("on")
+        Compaction compaction();
+
+        enum Compaction {
+            ON,
+            OFF
+        }
     }
 
     interface ActiveMemory {

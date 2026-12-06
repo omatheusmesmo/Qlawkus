@@ -32,15 +32,15 @@ public enum ProviderKind {
     // sendsDimensionsParam: only OpenAI's text-embedding-3-* accept the `dimensions` request param
     // (Matryoshka reduction). Native-dimension models (NVIDIA nemotron-embed, mistral-embed, ollama mxbai)
     // REJECT it, so it must not be sent for them.
-    OPENAI("https://api.openai.com/v1/", "gpt-5-mini", null, "text-embedding-3-large", 1024, null, true),
+    OPENAI("https://api.openai.com/v1/", "gpt-5-mini", null, "text-embedding-3-large", 1024, null, true, 128_000),
     NVIDIA("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
-            "nvidia/nemotron-3.5-embed-1b", 2048, "passage", false),
-    DEEPSEEK("https://api.deepseek.com", "deepseek-v4-flash", null, "deepseek-embed", 1024, null, false),
-    MISTRAL("https://api.mistral.ai/v1", "mistral-large-latest", null, "mistral-embed", 1024, null, false),
-    GROQ("https://api.groq.com/openai/v1", "qwen/qwen3.6-27b", null, null, 0, null, false),
-    XAI("https://api.x.ai/v1", "grok-4.3", null, null, 0, null, false),
-    OPENROUTER("https://openrouter.ai/api/v1", "openrouter/owl-alpha", null, null, 0, null, false);
+            "nvidia/nemotron-3.5-embed-1b", 2048, "passage", false, 131_072),
+    DEEPSEEK("https://api.deepseek.com", "deepseek-v4-flash", null, "deepseek-embed", 1024, null, false, 128_000),
+    MISTRAL("https://api.mistral.ai/v1", "mistral-large-latest", null, "mistral-embed", 1024, null, false, 128_000),
+    GROQ("https://api.groq.com/openai/v1", "qwen/qwen3.6-27b", null, null, 0, null, false, 131_072),
+    XAI("https://api.x.ai/v1", "grok-4.3", null, null, 0, null, false, 256_000),
+    OPENROUTER("https://openrouter.ai/api/v1", "openrouter/owl-alpha", null, null, 0, null, false, 128_000);
 
     private final String baseUrl;
     private final String chatModel;
@@ -49,9 +49,10 @@ public enum ProviderKind {
     private final int embeddingDimensions;
     private final String embeddingInputType;
     private final boolean sendsDimensionsParam;
+    private final int contextWindow;
 
     ProviderKind(String baseUrl, String chatModel, String secondaryChatModel, String embeddingModel,
-            int embeddingDimensions, String embeddingInputType, boolean sendsDimensionsParam) {
+            int embeddingDimensions, String embeddingInputType, boolean sendsDimensionsParam, int contextWindow) {
         this.baseUrl = baseUrl;
         this.chatModel = chatModel;
         this.secondaryChatModel = secondaryChatModel;
@@ -59,6 +60,15 @@ public enum ProviderKind {
         this.embeddingDimensions = embeddingDimensions;
         this.embeddingInputType = embeddingInputType;
         this.sendsDimensionsParam = sendsDimensionsParam;
+        this.contextWindow = contextWindow;
+    }
+
+    /**
+     * Default context window (in tokens) assumed for this provider's primary chat model when
+     * {@code qlawkus.model.context-window.primary} is unset.
+     */
+    public int contextWindow() {
+        return contextWindow;
     }
 
     /**
