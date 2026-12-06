@@ -100,7 +100,8 @@ class RunAsLauncherTest {
                 Optional.of("Matheus Cruz"), Optional.of("matheus@example.test"));
 
         Map<String, String> environment = launcher.environment();
-        assertEquals(bin + ":/usr/local/bin:/usr/bin:/bin", environment.get("PATH"));
+        assertEquals(bin + ":/home/agentdev/.local/share/mise/shims:/home/agentdev/.local/bin"
+                + ":/home/agentdev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin", environment.get("PATH"));
         assertEquals("http://127.0.0.1:8080/internal/github", environment.get("QLAWKUS_GITHUB_BROKER_URL"));
         assertEquals(brokerKeyFile.toString(), environment.get("QLAWKUS_GITHUB_BROKER_KEY_FILE"));
         assertEquals("1", environment.get("GIT_CONFIG_COUNT"));
@@ -112,7 +113,9 @@ class RunAsLauncherTest {
 
         launcher.clearGitHubWrapper();
 
-        assertEquals("/usr/local/bin:/usr/bin:/bin", launcher.environment().get("PATH"));
+        assertEquals("/home/agentdev/.local/share/mise/shims:/home/agentdev/.local/bin"
+                + ":/home/agentdev/.npm-global/bin:/usr/local/bin:/usr/bin:/bin",
+                launcher.environment().get("PATH"));
         assertFalse(launcher.environment().containsKey("QLAWKUS_GITHUB_BROKER_URL"));
         assertFalse(launcher.environment().containsKey("QLAWKUS_GITHUB_BROKER_KEY_FILE"));
         assertFalse(launcher.environment().keySet().stream().anyMatch(name -> name.startsWith("GIT_")));
