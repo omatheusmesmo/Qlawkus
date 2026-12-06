@@ -18,11 +18,19 @@ import java.util.List;
  * @param result    the worker's answer, plain text
  * @param error     the type of the error that stopped the worker, if any
  * @param approvals the owner's decisions on the worker's gated calls
+ * @param tokens    tokens spent by this worker
+ * @param share     the per-worker token share, or {@code 0} when unlimited
  */
 public record WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
-        TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals) {
+        TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,
+        long tokens, long share) {
 
     public WorkerView {
         approvals = List.copyOf(approvals);
+    }
+
+    public WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
+            TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals) {
+        this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, 0L, 0L);
     }
 }

@@ -280,6 +280,27 @@ endif::add-copy-button-to-env-var[]
 |long
 |`+++500000+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-worker-max-tokens]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-worker-max-tokens[`+++qlawkus.specialists.crew.worker-max-tokens+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.worker-max-tokens+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Tokens one worker may use on its own before stopping after its current model call while the rest of the crew keeps running. `0` derives the share by dividing `max-tokens` across all workers in the crew, including workers waiting on `after`. A positive value sets a fixed per-worker share.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_WORKER_MAX_TOKENS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_WORKER_MAX_TOKENS+++`
+endif::add-copy-button-to-env-var[]
+--
+|long
+|`+++0+++`
+
 a| [[qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-tool-calls[`+++qlawkus.specialists.crew.max-tool-calls+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.specialists.crew.max-tool-calls+++[]

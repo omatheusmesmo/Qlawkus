@@ -104,7 +104,8 @@ class CrewStore {
                         tier(worker), after(worker.path("after")), worker.path("requiresSuccess").asBoolean(false),
                         WorkerState.valueOf(text(worker, "state")), instant(worker, "queuedAt"),
                         instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
-                        text(worker, "error"), approvals(worker.path("approvals"))));
+                        text(worker, "error"), approvals(worker.path("approvals")),
+                        worker.path("tokens").asLong(0)));
             }
             JsonNode origin = node.path("origin");
             String principal = text(node, "principal");
@@ -155,6 +156,7 @@ class CrewStore {
             put(entry, "finishedAt", worker.finishedAt());
             entry.put("result", worker.result());
             entry.put("error", worker.error());
+            entry.put("tokens", worker.tokens());
             var approvals = entry.putArray("approvals");
             for (CrewApproval approval : worker.approvals()) {
                 ObjectNode decided = approvals.addObject();

@@ -23,6 +23,10 @@ public final class ModelScope {
 
         /** Records the tokens one answer reported. */
         void spent(int tokens);
+
+        /** Records the latest non-blank assistant text observed from a model answer. */
+        default void observedText(String text) {
+        }
     }
 
     /** Thrown before a model call that its turn's budget no longer admits. */
@@ -75,13 +79,19 @@ public final class ModelScope {
         }
     }
 
-    /** Reports the tokens an answer used to this thread's budget, if it has one. */
+    /** Reports the tokens an answer used and any non-blank assistant text to this thread's budget, if it has one. */
     public static void reportTokens(ChatResponse response) {
         Scope scope = CURRENT.get();
-        if (scope == null || scope.budget() == null || response == null || response.tokenUsage() == null) {
+        if (scope == null || scope.budget() == null || response == null) {
             return;
         }
-        scope.budget().spent(tokensOf(response.tokenUsage()));
+        if (response.aiMessage() != null && response.aiMessage().text() != null
+                && !response.aiMessage().text().isBlank()) {
+            scope.budget().observedText(response.aiMessage().text());
+        }
+        if (response.tokenUsage() != null) {
+            scope.budget().spent(tokensOf(response.tokenUsage()));
+        }
     }
 
     private static int tokensOf(TokenUsage usage) {

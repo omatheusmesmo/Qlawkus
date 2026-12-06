@@ -98,6 +98,15 @@ public interface SpecialistsConfig {
         long maxTokens();
 
         /**
+         * Tokens one worker may use on its own before stopping after its current model call while the rest of the
+         * crew keeps running. {@code 0} derives the share by dividing {@code max-tokens} across all workers in the
+         * crew, including workers waiting on {@code after}. A positive value sets a fixed per-worker share.
+         */
+        @WithDefault("0")
+        @Min(0)
+        long workerMaxTokens();
+
+        /**
          * Tool calls one worker may make. The call after the last one allowed is refused and the worker ends as
          * failed.
          */

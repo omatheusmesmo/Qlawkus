@@ -113,6 +113,7 @@ class CrewToolsTest {
         assertEquals("4000", defaultOf("maxResultChars"));
         assertEquals("20", defaultOf("retention"));
         assertEquals("500000", defaultOf("maxTokens"));
+        assertEquals("0", defaultOf("workerMaxTokens"));
         assertEquals("30", defaultOf("maxToolCalls"));
         assertEquals("reply", defaultOf("onFinish"));
         assertEquals("60s", defaultOf("replyTimeout"));
@@ -305,6 +306,26 @@ class CrewToolsTest {
 
         assertTrue(status.contains("model fallback"), status);
         assertFalse(status.contains("stopped"), status);
+    }
+
+    @Test
+    void theStatusShowsWorkerTokensAndShare() {
+        CrewService service = crews = new CrewService(
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 100_000, 30),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> "result text", executor,
+                notice -> {
+                }, text -> text, Clock.systemUTC());
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+
+        String started = tools.startCrew("research", List.of(
+                new CrewTask("a", "Look A."),
+                new CrewTask("b", "Look B.")));
+        String id = started.substring("Started crew ".length(), "Started crew ".length() + 16);
+        await(() -> service.status(id).settled());
+
+        String status = tools.crewStatus(id);
+        assertTrue(status.contains("tokens 0/50000"), status);
     }
 
     @Test

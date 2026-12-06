@@ -74,5 +74,20 @@ class CrewStoreTest {
         assertEquals(List.of(), loaded.workers().get(0).after());
         assertFalse(loaded.workers().get(0).requiresSuccess());
         assertEquals(Set.of(), loaded.workers().get(0).grant().memory());
+        assertEquals(0L, loaded.workers().get(0).tokens());
+    }
+
+    @Test
+    void roundTripsWorkerTokens() {
+        CrewStore store = new CrewStore(state);
+        CrewWorker worker = CrewWorker.queued("scan", "Scan files", CrewGrant.READ_ONLY,
+                SpecialistsConfig.Tier.DEFAULT, List.of(), false, T0).withTokens(12_345L);
+        Crew crew = new Crew("0123456789abcdff", "tokens", Principals.OWNER, T0,
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 12_345L, null, null, null);
+
+        store.save(crew);
+        Crew loaded = store.find("0123456789abcdff").orElseThrow();
+
+        assertEquals(12_345L, loaded.workers().get(0).tokens());
     }
 }

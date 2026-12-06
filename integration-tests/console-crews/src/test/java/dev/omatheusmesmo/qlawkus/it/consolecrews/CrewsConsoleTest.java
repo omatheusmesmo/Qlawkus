@@ -140,6 +140,38 @@ class CrewsConsoleTest {
                 .body(not(containsString("<img")));
     }
 
+    @Test
+    void aCrewShowsEachWorkersTokensUsedAndShareAndShareStopReason() throws IOException {
+        String id = "0123456789abcde1";
+        Path board = Path.of(BOARD);
+        Files.createDirectories(board);
+        Files.writeString(board.resolve(id + ".json"), """
+                {"id":"%s","title":"token check","principal":"owner","createdAt":"2020-01-01T10:00:00Z",
+                 "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
+                 "tokens":310000,
+                 "workers":[
+                   {"name":"heavy","brief":"Read lots.","grant":{"access":"READ","tools":[]},"state":"CANCELLED",
+                    "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                    "finishedAt":"2020-01-01T10:00:25Z","result":"partial findings","error":"budget",
+                    "tokens":260000,"approvals":[]},
+                   {"name":"light","brief":"Read one.","grant":{"access":"READ","tools":[]},"state":"DONE",
+                    "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                    "finishedAt":"2020-01-01T10:00:10Z","result":"done","error":null,
+                    "tokens":50000,"approvals":[]}]}
+                """.formatted(id));
+
+        console().get(PAGE + "/" + id).then().statusCode(200)
+                .body(containsString("260000 / 250000"))
+                .body(containsString("50000 / 250000"))
+                .body(containsString("Stopped: token share reached (260000 of 250000)."))
+                .body(containsString("partial findings"));
+
+        console().get(PAGE + "/" + id + "/live").then().statusCode(200)
+                .body(containsString("260000 / 250000"))
+                .body(containsString("50000 / 250000"))
+                .body(containsString("Stopped: token share reached (260000 of 250000)."));
+    }
+
     private static String awaitState(String state) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (System.nanoTime() < deadline) {

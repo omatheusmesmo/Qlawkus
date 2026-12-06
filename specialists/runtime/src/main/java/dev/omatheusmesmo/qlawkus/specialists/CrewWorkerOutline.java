@@ -46,8 +46,11 @@ final class CrewWorkerOutline {
         if (worker.state() == WorkerState.TIMEOUT) {
             return "timeout";
         }
-        if (crew.stopReason() == Crew.StopReason.BUDGET && worker.startedAt() != null) {
+        if (crew != null && crew.stopReason() == Crew.StopReason.BUDGET && worker.startedAt() != null) {
             return "budget";
+        }
+        if (stoppedByShare(worker, crew)) {
+            return "token share";
         }
         if (worker.state() == WorkerState.INTERRUPTED) {
             return "interrupted";
@@ -56,6 +59,12 @@ final class CrewWorkerOutline {
             return "cancel";
         }
         return null;
+    }
+
+    static boolean stoppedByShare(CrewWorker worker, Crew crew) {
+        return worker.state() == WorkerState.CANCELLED
+                && "budget".equals(worker.error())
+                && (crew == null || crew.stopReason() != Crew.StopReason.BUDGET);
     }
 
     static String waitedOn(CrewWorker worker, Crew crew) {
@@ -77,6 +86,10 @@ final class CrewWorkerOutline {
     }
 
     static String cardLabel(CrewWorker worker, Crew crew, boolean crewCancelled) {
+        return cardLabel(worker, crew, crewCancelled, 0L);
+    }
+
+    static String cardLabel(CrewWorker worker, Crew crew, boolean crewCancelled, long workerShare) {
         StringBuilder label = new StringBuilder(worker.name()).append(" (").append(worker.state());
         String ran = ran(worker);
         if (ran != null) {
@@ -89,6 +102,11 @@ final class CrewWorkerOutline {
         String waited = waitedOn(worker, crew);
         if (waited != null) {
             label.append(", waited on ").append(waited);
+        }
+        if (workerShare > 0) {
+            label.append(", ").append(worker.tokens()).append('/').append(workerShare).append(" tokens");
+        } else if (worker.tokens() > 0) {
+            label.append(", ").append(worker.tokens()).append(" tokens");
         }
         label.append(')');
         return label.toString();

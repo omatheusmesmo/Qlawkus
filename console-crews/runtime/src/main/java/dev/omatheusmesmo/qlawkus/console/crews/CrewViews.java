@@ -39,7 +39,12 @@ final class CrewViews {
     }
 
     static CrewView view(Crew crew, Instant now, ZoneId zone) {
-        List<WorkerView> workers = crew.workers().stream().map(worker -> worker(worker, now, zone)).toList();
+        return view(crew, now, zone, 0L);
+    }
+
+    static CrewView view(Crew crew, Instant now, ZoneId zone, long workerShare) {
+        List<WorkerView> workers = crew.workers().stream()
+                .map(worker -> worker(worker, now, zone, workerShare)).toList();
         return new CrewView(crew.id(), crew.title(), stateOf(crew), active(crew), TimeLabel.of(crew.createdAt(), zone),
                 duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()), workers);
     }
@@ -82,11 +87,12 @@ final class CrewViews {
                 duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()));
     }
 
-    private static WorkerView worker(CrewWorker worker, Instant now, ZoneId zone) {
+    private static WorkerView worker(CrewWorker worker, Instant now, ZoneId zone, long workerShare) {
         List<ApprovalLine> approvals = worker.approvals().stream().map(approval -> approval(approval, zone)).toList();
         return new WorkerView(worker.name(), worker.brief(), label(worker.state()), tone(worker.state()),
                 grant(worker.grant()), TimeLabel.of(worker.startedAt(), zone), TimeLabel.of(worker.finishedAt(), zone),
-                workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals);
+                workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals,
+                worker.tokens(), workerShare);
     }
 
     private static ApprovalLine approval(CrewApproval approval, ZoneId zone) {

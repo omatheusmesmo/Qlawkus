@@ -55,6 +55,7 @@ class CrewActivityTest {
             @Override public SpecialistsConfig.OnFinish onFinish() { return SpecialistsConfig.OnFinish.NOTICE; }
             @Override public Duration replyTimeout() { return Duration.ofSeconds(10); }
             @Override public long maxTokens() { return 0; }
+            @Override public long workerMaxTokens() { return 0; }
             @Override public int maxToolCalls() { return 30; }
             @Override public int maxDepth() { return 3; }
             @Override public Duration maxDuration() { return Duration.ofMinutes(30); }
