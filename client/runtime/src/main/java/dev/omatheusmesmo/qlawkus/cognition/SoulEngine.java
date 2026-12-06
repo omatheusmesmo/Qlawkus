@@ -19,6 +19,8 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 @ApplicationScoped
 public class SoulEngine implements SystemMessageProvider {
@@ -109,7 +111,25 @@ public class SoulEngine implements SystemMessageProvider {
         + "in audio/voice (\"responde em audio\", \"me manda por voz\", \"reply by voice\"), "
         + "call the respondWithVoice tool with the language code of your reply (e.g. \"pt\" or "
         + "\"en\"), then write your reply normally: it will be synthesized and delivered as audio. "
-        + "Never claim you cannot produce audio.";
+        + "Never claim you cannot produce audio."
+        + spokenLanguagesContext();
+  }
+
+  private String spokenLanguagesContext() {
+    var spoken = Arc.container().instance(SpokenLanguages.class);
+    if (!spoken.isAvailable()) {
+      return "";
+    }
+    return spokenLanguagesSentence(spoken.get().codes(), spoken.get().defaultCode());
+  }
+
+  static String spokenLanguagesSentence(Set<String> codes, String defaultCode) {
+    if (codes.isEmpty()) {
+      return "";
+    }
+    return " A voice exists for these language codes: " + String.join(", ", new TreeSet<>(codes))
+        + ". Pass the code of the language you are replying in; if that language is not in the list, pass "
+        + defaultCode + ".";
   }
 
   private String workspaceContext() {

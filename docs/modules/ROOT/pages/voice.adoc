@@ -131,7 +131,7 @@ The `openai` kind uses the REST Client `tts-openai-api`, the `elevenlabs` kind u
 A voice reply is requested in one of two ways, whichever happens first:
 
 * *The orchestrator detects voice intent in the incoming text.* Before the agent runs, a message matching the voice-intent pattern ("manda audio", "reply by voice", "me responde por voz", English or Portuguese) pre-arms a voice reply. This is a plain regex on the message, not a model decision, so it works even when the model ignores the tool. The language is not fixed here; it is chosen when the reply is spoken, as described below.
-* *The agent calls `respondWithVoice`.* Its system prompt tells it to do so when you ask for audio. The tool call carries the ISO 639-1 language code of the reply (e.g. `pt` or `en`), which overrides every other choice.
+* *The agent calls `respondWithVoice`.* Its system prompt tells it to do so when you ask for audio. The voice section of that prompt lists the language codes with a speech provider, so the agent asks for a language a voice exists for. The tool call carries the ISO 639-1 language code of the reply, which overrides every other choice.
 
 The language of a messaging voice reply is the first of these that is known:
 

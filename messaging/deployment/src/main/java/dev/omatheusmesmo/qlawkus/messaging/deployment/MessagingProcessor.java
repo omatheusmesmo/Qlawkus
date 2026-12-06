@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.deployment;
 
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
+import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouterSpokenLanguages;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.annotations.BuildStep;
@@ -21,6 +22,7 @@ class MessagingProcessor {
     AdditionalBeanBuildItem registerMessagingBeans(Capabilities capabilities) {
         AdditionalBeanBuildItem.Builder builder = AdditionalBeanBuildItem.builder()
                 .addBeanClass(NotificationService.class)
+                .addBeanClass(TtsRouterSpokenLanguages.class)
                 .setUnremovable();
 
         if (capabilities.isPresent(AGENT_CAPABILITY)) {
