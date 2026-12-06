@@ -155,6 +155,8 @@ same suffix, such as `0.10.0-native`) pins a release, which is what a reproducib
 deployment should use. Every push to `main` also builds and publishes `dev` and `dev-native`
 without moving `latest`, so you can test unreleased changes without compiling locally.
 
+Every tag is a multi-architecture manifest for `linux/amd64` and `linux/arm64`, so the same `docker run` works on x86_64 and on aarch64 machines such as an Orange Pi 5: Docker picks the architecture for you. Add `-amd64` or `-arm64` to a tag to pin one of them.
+
 Both images keep agent state under `/home/default` (`qlawkus_workspace`) and need no database to start. They carry the Postgres backend and the Google Workspace and Brag tools too, each database switched off until you give it a JDBC URL. Both images also inherit the full developer toolchain (`git`, `gh`, `curl`, `jq`, `rg`, `build-essential`, `python3`, Node.js LTS, JDK 25, Maven, and `mise`) from `docker/workspace/.devcontainer/` and persist `agentdev` runtime tool installs under `/home/agentdev` (`qlawkus_agentdev_home`). See xref:workspace-image.adoc[Workspace Image] to add packages or runtime tools.
 
 When running the native executable directly on Linux, install util-linux
