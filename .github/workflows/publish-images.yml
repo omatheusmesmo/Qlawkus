@@ -233,3 +233,10 @@ jobs:
           logged qlawkus-uid "instance lock on /home/default/.qlawkus" \
             || { grep -E "instance lock on" "${RUNNER_TEMP}/qlawkus-uid.log" >&2; echo "with another uid the state is not under /home/default" >&2; exit 1; }
           docker rm -f qlawkus-uid
+
+      - name: Container isolation canary
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/check-image-isolation.sh "${IMAGE}"
