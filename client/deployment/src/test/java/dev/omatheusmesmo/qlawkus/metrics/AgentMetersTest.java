@@ -198,4 +198,18 @@ class AgentMetersTest {
                 .counter()
                 .count());
     }
+
+    @Test
+    void crewWorkerTokensAreCountedWithoutTagsAndNegativeAmountsAreIgnored() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        AgentMeters meters = new AgentMeters(registry);
+
+        meters.crewWorkerTokens(120);
+        meters.crewWorkerTokens(80);
+        meters.crewWorkerTokens(-5);
+
+        var counter = registry.get(AgentMeters.CREW_WORKER_TOKENS).counter();
+        assertEquals(200.0, counter.count());
+        assertEquals(0, counter.getId().getTags().size());
+    }
 }

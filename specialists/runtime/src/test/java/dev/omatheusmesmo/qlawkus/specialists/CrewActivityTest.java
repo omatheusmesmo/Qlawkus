@@ -57,6 +57,7 @@ class CrewActivityTest {
             @Override public long maxTokens() { return 0; }
             @Override public long workerMaxTokens() { return 0; }
             @Override public int maxToolCalls() { return 30; }
+            @Override public int maxToolResultChars() { return 6000; }
             @Override public int maxDepth() { return 3; }
             @Override public Duration maxDuration() { return Duration.ofMinutes(30); }
             @Override public int contextTokens() { return 32_000; }

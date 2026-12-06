@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -42,6 +45,15 @@ class WebFetchToolTest {
     @Inject
     @QlawTool
     WebFetchTool tool;
+
+    @Inject
+    WebFetchConfig config;
+
+    @Inject
+    PageFetcher fetcher;
+
+    @Inject
+    AgentDeliveryContext delivery;
 
     @BeforeAll
     static void startServer() throws IOException {
@@ -167,7 +179,35 @@ class WebFetchToolTest {
     void anOversizedBodyIsCutAtTheByteCapAndSaysSo() {
         String output = tool.fetchUrl(base + "/big", null);
         assertTrue(output.contains("[truncated"), output);
+        assertTrue(output.contains("cut, "), output);
+        assertTrue(output.contains("characters left"), output);
         assertTrue(output.length() <= 4000, "output stays under qlawkus.web-fetch.max-chars: " + output.length());
+    }
+
+    @Test
+    void aCrewTurnAppliesCrewCapWhileNonCrewTurnsKeepToolMaxChars() {
+        ToolResultCap crewCap = toolMaxChars -> ConversationId.isCrew(delivery.snapshot().memoryId())
+                ? Math.min(toolMaxChars, 1200)
+                : toolMaxChars;
+        WebFetchTool cappedTool = new WebFetchTool(config, fetcher, crewCap);
+
+        try {
+            delivery.set("telegram:42", "telegram", "42");
+            String ownerOutput = cappedTool.fetchUrl(base + "/big", null);
+            assertTrue(ownerOutput.length() > 1200 && ownerOutput.length() <= 4000,
+                    "owner length=" + ownerOutput.length());
+            assertTrue(ownerOutput.contains("cut, "), ownerOutput);
+            assertTrue(ownerOutput.contains("characters left"), ownerOutput);
+
+            delivery.set("qlawkus-crew-0123456789abcdef-research", "telegram", "42", true);
+            String crewOutput = cappedTool.fetchUrl(base + "/big", null);
+            assertTrue(crewOutput.length() <= 1200, "crew length=" + crewOutput.length());
+            assertTrue(crewOutput.contains("cut, "), crewOutput);
+            assertTrue(crewOutput.contains("characters left"), crewOutput);
+            assertTrue(crewOutput.trim().endsWith("</web-fetch-data>"), crewOutput);
+        } finally {
+            delivery.clear();
+        }
     }
 
     @Test
