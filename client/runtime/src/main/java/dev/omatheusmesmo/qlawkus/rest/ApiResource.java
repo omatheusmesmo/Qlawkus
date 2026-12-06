@@ -16,6 +16,8 @@ import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
@@ -39,6 +41,7 @@ import jakarta.ws.rs.sse.Sse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -103,6 +106,14 @@ public class ApiResource {
         lifecycle.beforeTurn(conversation);
         try {
             return agentService.chatSync(conversation, request.message());
+        } catch (RuntimeException e) {
+            if (!ConversationId.isCrew(conversation)) {
+                Optional<CompactionException> compaction = ModelProblems.compactionException(e);
+                if (compaction.isPresent()) {
+                    return ModelProblems.handleOwnerCompactionOverflow(conversation, compaction.get());
+                }
+            }
+            throw e;
         } finally {
             lifecycle.afterTurn(conversation);
             delivery.restore(previous);
@@ -127,6 +138,7 @@ public class ApiResource {
                     .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply));
         }
         return agentStream.stream(conversation, request.message(), restOrigin(conversation))
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
     }
 

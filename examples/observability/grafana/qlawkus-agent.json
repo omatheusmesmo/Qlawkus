@@ -1937,7 +1937,7 @@
       "type": "timeseries",
       "title": "Memory compaction runs",
       "description": "Context compaction runs per profile, strategy, degraded flag, and fallback flag.",
-      "id": 48,
+      "id": 51,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1979,7 +1979,7 @@
       "type": "timeseries",
       "title": "Memory compaction tokens saved",
       "description": "Estimated tokens saved per second by context compaction.",
-      "id": 49,
+      "id": 52,
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -2056,6 +2056,108 @@
           "expr": "sum(increase(qlawkus_crew_worker_tokens_total[$__rate_interval]))",
           "legendFormat": "tokens",
           "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory compaction duration",
+      "description": "Average and maximum time spent per context compaction pass by profile, in seconds.",
+      "id": 53,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 180
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (profile) (rate(qlawkus_memory_compaction_duration_seconds_sum[$__rate_interval])) / sum by (profile) (rate(qlawkus_memory_compaction_duration_seconds_count[$__rate_interval]))",
+          "legendFormat": "avg {{profile}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (profile) (qlawkus_memory_compaction_duration_seconds_max)",
+          "legendFormat": "max {{profile}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory compaction degraded and fallback runs",
+      "description": "Degraded summarization runs and fallback token-window compaction runs per second.",
+      "id": 54,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 180
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (profile, strategy) (rate(qlawkus_memory_compaction_total{degraded=\"true\"}[$__rate_interval]))",
+          "legendFormat": "degraded {{profile}} {{strategy}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (profile, strategy) (rate(qlawkus_memory_compaction_total{fallback=\"true\"}[$__rate_interval]))",
+          "legendFormat": "fallback {{profile}} {{strategy}}",
+          "refId": "B"
         }
       ]
     }

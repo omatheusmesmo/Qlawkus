@@ -12,13 +12,14 @@ import jakarta.inject.Inject;
 
 /**
  * Routes chat memory by conversation identifier: crew worker conversations use the named {@code crew}
- * compaction profile, while all other conversations keep the configured message-window memory backed by
- * {@link WorkingMemoryStore}.
+ * compaction profile, while non-crew conversations use the {@code owner} compaction profile when
+ * enabled or fall back to the configured message-window memory backed by {@link WorkingMemoryStore}.
  */
 @ApplicationScoped
 public class RoutingChatMemoryProvider implements ChatMemoryProvider {
 
     public static final String CREW_PROFILE = "crew";
+    public static final String OWNER_PROFILE = "owner";
 
     private final CompactionProfiles compactionProfiles;
     private final ChatMemoryStore store;
@@ -38,6 +39,9 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
     public ChatMemory get(Object memoryId) {
         if (memoryId != null && ConversationId.isCrew(memoryId.toString())) {
             return compactionProfiles.provider(CREW_PROFILE).get(memoryId);
+        }
+        if (config.memory().compaction() == AgentConfig.Memory.Compaction.ON) {
+            return compactionProfiles.provider(OWNER_PROFILE).get(memoryId);
         }
         return MessageWindowChatMemory.builder()
                 .id(memoryId)

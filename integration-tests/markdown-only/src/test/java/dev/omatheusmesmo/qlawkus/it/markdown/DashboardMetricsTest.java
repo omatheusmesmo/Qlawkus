@@ -135,7 +135,8 @@ class DashboardMetricsTest {
         meters.crewWorkerTokens(100);
         meters.crewActive(this, ignored -> 0);
         meters.crewQueued(this, ignored -> 0);
-        meters.recordCompaction("crew", "pipeline", false, false, 1);
+        meters.recordCompaction("crew", "pipeline", false, false, 1, took);
+        meters.recordCompaction("owner", "pipeline", true, true, 0, took);
 
         String scrape = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
         return scrape.lines()

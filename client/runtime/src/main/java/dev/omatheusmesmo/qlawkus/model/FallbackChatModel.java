@@ -139,7 +139,7 @@ public class FallbackChatModel implements ChatModel {
      * The request fitted to the tier's window, when the tier has one. A cut is logged with the numbers only,
      * never the text, since the text is the owner's conversation and what tools read.
      */
-    private static ChatRequest fitted(ChatRequest request, String tier, OptionalInt window) {
+    static ChatRequest fitted(ChatRequest request, String tier, OptionalInt window) {
         if (window.isEmpty()) {
             return request;
         }
@@ -151,7 +151,7 @@ public class FallbackChatModel implements ChatModel {
         return fitted;
     }
 
-    private static OptionalInt ollamaNumCtx() {
+    static OptionalInt ollamaNumCtx() {
         return ConfigProvider.getConfig()
                 .getOptionalValue(OLLAMA_NUM_CTX, Integer.class)
                 .map(OptionalInt::of)

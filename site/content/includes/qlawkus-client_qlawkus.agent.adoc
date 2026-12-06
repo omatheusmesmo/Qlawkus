@@ -141,7 +141,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Maximum number of messages kept in the owner conversation's rolling working-memory window.
+Maximum number of messages kept in the owner conversation's rolling working-memory window when `compaction()` is `off`.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -153,6 +153,27 @@ endif::add-copy-button-to-env-var[]
 --
 |int
 |`+++40+++`
+
+a| [[qlawkus-client_qlawkus-agent-memory-compaction]] [.property-path]##link:#qlawkus-client_qlawkus-agent-memory-compaction[`+++qlawkus.agent.memory.compaction+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.memory.compaction+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Controls whether non-crew (owner) conversations use automatic context compaction (`on`, default) or fall back to the fixed `max-messages()` rolling window (`off`).
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_MEMORY_COMPACTION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_MEMORY_COMPACTION+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`on`, `off`
+|`+++on+++`
 
 a| [[qlawkus-client_qlawkus-agent-active-memory-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-enabled[`+++qlawkus.agent.active-memory.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]

@@ -115,7 +115,7 @@ class CrewContextCompactionTest {
     }
 
     @Test
-    void ownerTurnKeepsFullToolOutputsWithoutCompaction() {
+    void ownerTurnUsesOwnerCompactionProfileByDefault() {
         String token = "owner-window-" + UUID.randomUUID();
         String ownerId = "discord-user-" + token;
         String scenario = "scenario-" + token;
@@ -123,7 +123,7 @@ class CrewContextCompactionTest {
         int configuredMaxMessages = ConfigProvider.getConfig()
                 .getValue("qlawkus.agent.memory.max-messages", Integer.class);
         assertEquals(40, configuredMaxMessages);
-        assertFalse(chatMemoryProvider.get(ownerId) instanceof HistoryViewChatMemory);
+        assertTrue(chatMemoryProvider.get(ownerId) instanceof HistoryViewChatMemory);
 
         for (int round = 1; round <= 4; round++) {
             String url = "https://example.test/" + token + "/page-" + round;

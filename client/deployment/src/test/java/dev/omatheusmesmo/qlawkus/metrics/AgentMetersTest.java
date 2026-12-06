@@ -8,6 +8,7 @@ import io.quarkiverse.langchain4j.compaction.TokenBudget;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -197,6 +198,14 @@ class AgentMetersTest {
                 .tag("profile", "crew")
                 .counter()
                 .count());
+        assertEquals(1L, registry.get(AgentMeters.MEMORY_COMPACTION_DURATION)
+                .tag("profile", "crew")
+                .timer()
+                .count());
+        assertEquals(12.0, registry.get(AgentMeters.MEMORY_COMPACTION_DURATION)
+                .tag("profile", "crew")
+                .timer()
+                .totalTime(TimeUnit.MILLISECONDS));
     }
 
     @Test
