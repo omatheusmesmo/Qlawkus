@@ -133,6 +133,27 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-console_qlawkus-console[icon:question-circle[title=More information about the Duration format]]
 |`+++5M+++`
 
+a| [[qlawkus-console_qlawkus-console-schedule-templates-file]] [.property-path]##link:#qlawkus-console_qlawkus-console-schedule-templates-file[`+++qlawkus.console.schedule.templates-file+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.console.schedule.templates-file+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Path to an additional JSON template catalog. Unset loads only bundled catalogs.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_CONSOLE_SCHEDULE_TEMPLATES_FILE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_CONSOLE_SCHEDULE_TEMPLATES_FILE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 |===
 
 ifndef::no-duration-note[]
