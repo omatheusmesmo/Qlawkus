@@ -147,19 +147,15 @@ a few minutes. A cached Maven repo (a BuildKit cache mount) makes later builds f
 
 Releases and pushes to `main` publish two images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
 
-* `ghcr.io/omatheusmesmo/qlawkus:latest-native` is the GraalVM binary on UBI Minimal, smaller and faster to start. It includes util-linux for interactive PTY sessions. Start with this one.
-* `ghcr.io/omatheusmesmo/qlawkus:latest` runs the same agent on a regular JVM, which suits anyone who wants to attach a debugger or a Java agent.
+* `ghcr.io/omatheusmesmo/qlawkus:latest-native` is the GraalVM binary on the Debian trixie dev container base, which starts faster than the JVM image. Start with this one.
+* `ghcr.io/omatheusmesmo/qlawkus:latest` runs the same agent on a regular JVM on the same dev container base, which suits anyone who wants to attach a debugger or a Java agent.
 
 `latest` and `latest-native` follow the newest release. A version tag (for example `0.10.0`, with the
 same suffix, such as `0.10.0-native`) pins a release, which is what a reproducible
 deployment should use. Every push to `main` also builds and publishes `dev` and `dev-native`
 without moving `latest`, so you can test unreleased changes without compiling locally.
 
-Both images keep everything in files under the volume mounted at `/home/default` and
-need no database to start. They carry the Postgres backend and the Google Workspace and
-Brag tools too, each database switched off until you give it a JDBC URL. The `git` and
-`gh` binaries the code-review tools call are not in them: the devtools section below
-adds the two binaries to the JVM image built from source with `./run.sh prod`.
+Both images keep agent state under `/home/default` (`qlawkus_workspace`) and need no database to start. They carry the Postgres backend and the Google Workspace and Brag tools too, each database switched off until you give it a JDBC URL. Both images also inherit the full developer toolchain (`git`, `gh`, `curl`, `jq`, `rg`, `build-essential`, `python3`, Node.js LTS, JDK 25, Maven, and `mise`) from `docker/workspace/.devcontainer/` and persist `agentdev` runtime tool installs under `/home/agentdev` (`qlawkus_agentdev_home`). See xref:workspace-image.adoc[Workspace Image] to add packages or runtime tools.
 
 When running the native executable directly on Linux, install util-linux
 (`/usr/bin/script`) and coreutils (`/usr/bin/stty` and `/usr/bin/tty`) for PTY sessions.
@@ -221,30 +217,13 @@ To run the full Compose stack (`postgres`, `ollama`, `tts`, `searxng`, `lgtm`) w
 
 Both modes layer `docker-compose.image.yml` over `docker-compose.yml` (`--no-build`, `pull_policy: always`). Pick a tag with `--tag <tag>` (or `--tag=<tag>`) or `QLAWKUS_IMAGE_TAG` (default `latest`; `--tag` wins). Use `dev` for the latest `main` build, or pin a release version such as `0.10.0`; the native service appends `-native` automatically. Set `QLAWKUS_IMAGE_REPO` to pull from a different registry or fork. `./run.sh image build` and `./run.sh image-native build` pull the selected image without starting the stack. A container you started by hand with `docker run` on the `qlawkus_workspace` volume blocks `up` until you choose `--replace` or `--storage files`: see xref:operations.adoc#_a_container_started_by_hand[A container started by hand].
 
-Because `image` and `image-native` share the same Compose project, database, and `qlawkus_workspace` volume as `prod` and `native`, pass `--replace` when switching between the JVM and native app services on port 8742. Back up the volumes before trying a `dev` image over release data: see xref:operations.adoc#_switching_between_a_release_and_a_dev_image[Switching between a release and a dev image]. The `devtools` variant (`git` and `gh`) is still built from source with `./run.sh prod`.
+Because `image` and `image-native` share the same Compose project, database, and `qlawkus_workspace` volume as `prod` and `native`, pass `--replace` when switching between the JVM and native app services on port 8742. Back up the volumes before trying a `dev` image over release data: see xref:operations.adoc#_switching_between_a_release_and_a_dev_image[Switching between a release and a dev image].
 
-=== Devtools image (git and gh)
+=== Customizing tools and the devtools variant
 
-The code-review tools shell out to `git` and `gh` (`gh pr review`), and the base
-JVM image ships neither. Build the `devtools` variant to get both:
+Both JVM and native images now inherit `git`, `gh`, and the full developer toolchain from `docker/workspace/.devcontainer/`. `QLAWKUS_IMAGE_VARIANT=devtools` is still accepted as a compatibility alias on JVM builds, and `scripts/check-devtools-image.sh <image>` plus `scripts/check-devcontainer-image.sh <image>` verify the installed tools.
 
-[source,bash]
-----
-QLAWKUS_IMAGE_VARIANT=devtools ./run.sh prod   # or local; also settable in .env
-----
-
-It is the same image plus `git` (from the UBI repos) and `gh` (from GitHub's
-official RPM repo, at its latest release). That costs 175 MB on disk (791 MB
-for the base, 966 MB for devtools; 242 MB and 286 MB of content), which is why
-it is opt-in. `gh` still needs a GitHub token to act and a checked-out repository in the workspace. The image runs
-commands as a separate user that never receives `GH_TOKEN` (see xref:secrets.adoc[Secrets]),
-so `gh` has no credentials there until GitHub access is connected explicitly. Build tools such as Maven or npm are not included.
-
-The variant is JVM only: the native image runs on the Quarkus micro image, which
-has no package manager, so `./run.sh native` refuses it. Without the variant the
-tools do not fail silently: they answer that the binary is not on the PATH and
-point at this image. To check an image you built, run
-`scripts/check-devtools-image.sh <image>`.
+For runtime installs (`mise`, `pip --user`, `npm -g`) and adding system `apt` packages to the dev container, see xref:workspace-image.adoc[Workspace Image].
 
 TIP: `./run.sh prod logs` follows the app logs and `./run.sh prod down` stops the stack.
 

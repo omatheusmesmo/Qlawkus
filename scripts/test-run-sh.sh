@@ -63,6 +63,11 @@ cat > "$bin/curl" <<'SHIM'
 #!/usr/bin/env bash
 exit "$(cat "$FAKE_STATE/curl_exit" 2>/dev/null || echo 0)"
 SHIM
+
+cat > "$bin/devcontainer" <<'SHIM'
+#!/usr/bin/env bash
+echo "devcontainer $*" >> "$FAKE_STATE/calls"
+SHIM
 chmod +x "$bin"/*
 
 export FAKE_STATE="$state"
@@ -148,6 +153,8 @@ expect "stale resolver on the app prints the recreate hint" 1 "172.17.0.1.*run.s
 reset
 run prod up
 expect "healthy stack prints the status screen" 0 "SERVICE +STATE +URL.*http://localhost:8742" ""
+grep -q "devcontainer build --workspace-folder docker/workspace --image-name qlawkus-base:local" "$state/calls" \
+  && echo "ok   prod up builds devcontainer base first" || { echo "FAIL prod up did not build devcontainer base"; failures=$((failures + 1)); }
 
 reset
 run image-native up --tag dev
@@ -159,7 +166,7 @@ expect "--tag=dev sets QLAWKUS_IMAGE_TAG=dev" 0 "docker-compose.image.yml.*up -d
 
 reset
 run image up
-expect "image defaults to the latest tag on the jvm service" 0 "docker-compose.image.yml.*up -d --no-build.*QLAWKUS_IMAGE_TAG=latest" "--build|qlawkus-native"
+expect "image defaults to the latest tag on the jvm service" 0 "docker-compose.image.yml.*up -d --no-build.*QLAWKUS_IMAGE_TAG=latest" "--build|qlawkus-native|devcontainer build"
 
 reset
 QLAWKUS_IMAGE_TAG=0.10.0 run image-native up

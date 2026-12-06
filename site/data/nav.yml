@@ -39,6 +39,9 @@ groups:
       - path: secrets
         file: secrets.adoc
         title: Secrets
+      - path: workspace-image
+        file: workspace-image.adoc
+        title: Workspace Image
       - path: operations
         file: operations.adoc
         title: Operations

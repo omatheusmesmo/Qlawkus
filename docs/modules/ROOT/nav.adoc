@@ -22,6 +22,7 @@
 * xref:scheduler.adoc[Scheduler]
 * xref:approvals.adoc[Owner Approvals]
 * xref:secrets.adoc[Secrets]
+* xref:workspace-image.adoc[Workspace Image]
 * xref:operations.adoc[Operations]
 * xref:brand.adoc[Brand]
 

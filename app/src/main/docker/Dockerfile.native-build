@@ -5,15 +5,20 @@
 # Multi-stage build following the Quarkus Mandrel pattern
 # (https://quarkus.io/guides/building-native-image#multistage-docker). Uses its
 # own Dockerfile.native-build.dockerignore so the standard .dockerignore stays
-# untouched.
+# untouched. The runtime stage starts from the Debian trixie devcontainer base
+# image (docker/workspace/.devcontainer) so agentdev has a full developer toolchain.
 #
 # Heavy: the native compile takes several minutes and a few GB of RAM.
 # Build + run via: ./run.sh native
+#
+# QLAWKUS_BASE_IMAGE picks the devcontainer base image built from
+# docker/workspace/.devcontainer (default: qlawkus-base:local).
 #
 # QLAWKUS_COMPOSITION is 'full' (default) or 'image': see Dockerfile.jvm-build.
 ####
 
 ARG QLAWKUS_COMPOSITION=full
+ARG QLAWKUS_BASE_IMAGE=qlawkus-base:local
 
 # --- Build stage: Mandrel builder, native reactor build ----------------------
 # The Mandrel builder ships no Maven but has curl+unzip, so the mvnw wrapper works.
@@ -51,16 +56,16 @@ RUN set -eu; \
         if [ -f "$file" ]; then cp "$file" /native-app/; fi; \
     done
 
-# --- Runtime stage: Quarkus native runtime with headless PDF and PTY support ---
-FROM registry.access.redhat.com/ubi10/ubi-minimal:10.3
-RUN microdnf install -y --nodocs --setopt=install_weak_deps=0 freetype fontconfig util-linux && microdnf clean all
+# --- Runtime stage: devcontainer base image with headless PDF and PTY support -
+FROM ${QLAWKUS_BASE_IMAGE}
+USER root
 WORKDIR /work/
 ENV HOME=/home/default
 ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
 # Commands the agent runs go through sudo to the agentdev user, which cannot read the agent's secrets,
 # state or environment (see setup-run-as.sh and the Run commands as a separate user section of the docs).
 ENV QLAWKUS_SHELL_RUN_AS=agentdev
-RUN mkdir -p /home/default \
+RUN mkdir -p /home/default /work \
     && chown 185:0 /home/default /work \
     && chmod g+rwX /home/default /work
 COPY --from=build /code/app/src/main/docker/setup-run-as.sh /tmp/setup-run-as.sh

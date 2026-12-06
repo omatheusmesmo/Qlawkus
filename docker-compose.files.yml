@@ -5,6 +5,8 @@
 # URL counts as not configured, so no database is switched on.
 services:
   qlawkus:
+    volumes:
+      - agentdev_home:/home/agentdev
     environment:
       QLAWKUS_COGNITION_BACKEND: markdown
       QUARKUS_DATASOURCE_JDBC_URL: ""
@@ -18,6 +20,8 @@ services:
       QUARKUS_DATASOURCE_BRAG_PASSWORD: ""
 
   qlawkus-native:
+    volumes:
+      - agentdev_home:/home/agentdev
     environment:
       QLAWKUS_COGNITION_BACKEND: markdown
       QUARKUS_DATASOURCE_JDBC_URL: ""

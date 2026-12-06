@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -77,7 +78,15 @@ public class RunAsLauncher {
 
     private static final long LAUNCH_WAIT_SECONDS = 10;
 
+    private static final List<String> USER_BIN_SUFFIXES = List.of(
+            ".local/share/mise/shims",
+            ".local/bin",
+            ".npm-global/bin"
+    );
+
     private final Optional<String> user;
+
+    private final String agentUser;
 
     private final String sudo;
 
@@ -99,10 +108,11 @@ public class RunAsLauncher {
     public RunAsLauncher(Optional<String> user, String agentUser, String sudo, Map<String, String> agentEnvironment,
             Function<String, Optional<String>> homeOf) {
         this.user = user;
+        this.agentUser = agentUser == null ? "" : agentUser;
         this.sudo = sudo;
         this.agentEnvironment = Map.copyOf(agentEnvironment);
         this.homeOf = homeOf;
-        user.ifPresent(name -> validate(name, agentUser));
+        user.ifPresent(name -> validate(name, this.agentUser));
     }
 
     /**
@@ -121,12 +131,34 @@ public class RunAsLauncher {
     }
 
     /**
-     * The {@code PATH} the run-as user's commands get: the agent's own when it is made of plain absolute
-     * directories, otherwise a fixed default.
+     * The {@code PATH} the configured run-as user's commands get, with user-space binary directories
+     * resolved from that principal's home directory prepended before the base system {@code PATH}.
      */
     public String path() {
+        return path(user());
+    }
+
+    /**
+     * The {@code PATH} a specific principal's commands get: {@code <home>/.local/share/mise/shims},
+     * {@code <home>/.local/bin}, and {@code <home>/.npm-global/bin} resolved from {@link #home(String)},
+     * followed by the agent's {@code PATH} when it is made of plain absolute directories (otherwise a
+     * fixed default).
+     */
+    public String path(String principalUser) {
+        validate(principalUser, agentUser);
+        String userHome = normalizeHome(home(principalUser));
+        Set<String> directories = new LinkedHashSet<>();
+        for (String suffix : USER_BIN_SUFFIXES) {
+            directories.add((userHome.equals("/") ? "" : userHome) + "/" + suffix);
+        }
         String candidate = agentEnvironment.get("PATH");
-        return candidate != null && SAFE_PATH.matcher(candidate).matches() ? candidate : DEFAULT_PATH;
+        String basePath = candidate != null && SAFE_PATH.matcher(candidate).matches() ? candidate : DEFAULT_PATH;
+        for (String directory : basePath.split(":")) {
+            if (!directory.isEmpty()) {
+                directories.add(directory);
+            }
+        }
+        return String.join(":", directories);
     }
 
     /**
@@ -144,14 +176,22 @@ public class RunAsLauncher {
      * other users, so a value that is a secret is never accepted here (see {@link #launch}).
      */
     public Map<String, String> environment(Map<String, String> overrides) {
+        return environment(user(), overrides);
+    }
+
+    /**
+     * Builds the scrubbed environment for a specific principal user, resolving {@code HOME} and
+     * user-space {@code PATH} entries from that principal's home directory.
+     */
+    public Map<String, String> environment(String principalUser, Map<String, String> overrides) {
+        validate(principalUser, agentUser);
         requirePlain(overrides);
-        String name = user();
         Map<String, String> environment = new TreeMap<>();
-        environment.put("HOME", home(name));
-        environment.put("USER", name);
+        environment.put("HOME", home(principalUser));
+        environment.put("USER", principalUser);
         environment.put("SHELL", SHELL);
         environment.put("TMPDIR", TEMP_DIRECTORY);
-        environment.put("PATH", path());
+        environment.put("PATH", path(principalUser));
         for (String variable : LOCALE_NAMES) {
             safeValue(variable).ifPresent(value -> environment.put(variable, value));
         }
@@ -181,9 +221,20 @@ public class RunAsLauncher {
         if (!enabled()) {
             return List.copyOf(argv);
         }
+        return command(user(), argv, overrides);
+    }
+
+    /**
+     * Builds the launcher command line targeting an explicit principal user.
+     */
+    public List<String> command(String principalUser, List<String> argv, Map<String, String> overrides) {
+        if (!enabled()) {
+            return List.copyOf(argv);
+        }
+        validate(principalUser, agentUser);
         requireCommand(argv);
-        List<String> line = baseCommand();
-        environment(overrides).forEach((variable, value) -> line.add(variable + "=" + value));
+        List<String> line = baseCommand(principalUser);
+        environment(principalUser, overrides).forEach((variable, value) -> line.add(variable + "=" + value));
         line.addAll(argv);
         return List.copyOf(line);
     }
@@ -372,14 +423,25 @@ public class RunAsLauncher {
     }
 
     private List<String> baseCommand() {
+        return baseCommand(user());
+    }
+
+    private List<String> baseCommand(String principalUser) {
         List<String> line = new ArrayList<>();
         line.add(sudo);
         line.add("-n");
         line.add("-u");
-        line.add(user());
+        line.add(principalUser);
         line.add(ENV);
         line.add("-i");
         return line;
+    }
+
+    private static String normalizeHome(String home) {
+        if (home.length() > 1 && home.endsWith("/")) {
+            return home.substring(0, home.length() - 1);
+        }
+        return home;
     }
 
     private String home(String name) {
@@ -397,7 +459,7 @@ public class RunAsLauncher {
     }
 
     private static void validate(String name, String agentUser) {
-        if (!USER.matcher(name).matches()) {
+        if (name == null || !USER.matcher(name).matches()) {
             throw new IllegalArgumentException("qlawkus.shell.run-as '" + name + "' is not a valid user name");
         }
         if (name.equals("root")) {

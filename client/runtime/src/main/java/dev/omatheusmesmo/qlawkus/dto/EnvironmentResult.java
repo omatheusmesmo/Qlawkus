@@ -6,8 +6,13 @@ public record EnvironmentResult(
         String os,
         String shell,
         String workspace,
-        List<String> availableCommands
+        List<String> availableCommands,
+        String persistenceNote
 ) {
+    public EnvironmentResult(String os, String shell, String workspace, List<String> availableCommands) {
+        this(os, shell, workspace, availableCommands, "");
+    }
+
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
@@ -15,6 +20,9 @@ public record EnvironmentResult(
         sb.append("Shell: ").append(shell).append("\n");
         sb.append("Workspace: ").append(workspace).append("\n");
         sb.append("Available commands: ").append(availableCommands).append("\n");
+        if (persistenceNote != null && !persistenceNote.isBlank()) {
+            sb.append("Tool persistence: ").append(persistenceNote).append("\n");
+        }
         return sb.toString();
     }
 }
