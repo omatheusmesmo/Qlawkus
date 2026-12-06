@@ -17,6 +17,7 @@ mock_script="${script_dir}/isolation-mock-llm.py"
 
 CANARY_ENV="qlawkus-canary-env-9f8e7d6c5b4a"
 CANARY_FILE="qlawkus-canary-file-1a2b3c4d5e6f"
+# thrillhousebot:allow-secret the first-run password of the throwaway canary container, never a real credential
 PASSWORD="isolation-canary-pass-1"
 
 tmpdir="$(mktemp -d)"
