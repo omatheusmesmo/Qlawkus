@@ -189,6 +189,28 @@ Adapt the stream selector to your deployment labels. Divide `no_match` plus `amb
 those failures plus `matched` to measure the exact-match rejection rate before considering a
 fuzzy strategy. A rejected batch is counted once even if earlier replacements would have matched.
 
+== Add a custom tool
+
+A custom tool is a CDI bean annotated with `@QlawTool`. The agent discovers methods annotated with LangChain4j's `@Tool` at build time; no manual tool registry is needed.
+
+[source,java]
+----
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import jakarta.enterprise.context.ApplicationScoped;
+
+@QlawTool
+@ApplicationScoped
+public class GreetingTool {
+    @Tool("Say hello to someone")
+    public String greet(String name) {
+        return "Hello, " + name + "!";
+    }
+}
+----
+
+Put reusable tools in a Quarkus extension's `runtime` module, give that jar a Jandex index (`jandex-maven-plugin`, as the modules under `tools/` do) so the build can see the annotation, and add the `runtime` artifact to the application. Quarkus resolves the matching `deployment` module on its own. An optional extension declares its capability in `META-INF/quarkus-extension.yaml`; the `agent.yml` manifest then decides whether to compose it into the build. See xref:composition.adoc[Composition] for the module and manifest steps.
+
 == Tool discovery
 
 By default the model receives the full tool catalog. Set
@@ -211,6 +233,18 @@ Both agents share one ceiling of 100 sequential tool calls per turn, so a messag
 
 Memory recall and the skill index are still injected automatically. Tool discovery
 changes how the model chooses an action, not how it receives relevant memories.
+
+== Framework references
+
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/index.html[Quarkus LangChain4j]
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/quickstart-function-calling.html[Function calling]
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/quickstart-rag.html[Retrieval-augmented generation]
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/guardrails.html[Guardrails]
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/guide-fault-tolerance.html[Quarkus LangChain4j fault tolerance]
+* https://docs.quarkiverse.io/quarkus-langchain4j/dev/guide-ollama.html[Ollama models]
+* https://quarkus.io/guides/dev-services[Quarkus Dev Services]
+* https://quarkus.io/guides/smallrye-fault-tolerance[SmallRye Fault Tolerance]
+* https://quarkus.io/guides/writing-extensions[Writing a Quarkus extension]
 
 == Bounded specialist delegation
 

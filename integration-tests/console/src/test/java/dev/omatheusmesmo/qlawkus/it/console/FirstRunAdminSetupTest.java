@@ -78,6 +78,7 @@ class FirstRunAdminSetupTest {
   void theSetupPageExplainsTheTokenAndHasTheForm() {
     given().when().get(PAGE)
         .then().statusCode(200)
+        .body(containsString("href=\"/console/favicon.svg\""))
         .body(containsString("setup token"))
         .body(containsString("name=\"token\""))
         .body(containsString("name=\"password\""))
@@ -91,6 +92,12 @@ class FirstRunAdminSetupTest {
     given().redirects().follow(false)
         .when().get("/console/app.css")
         .then().statusCode(200);
+    given().redirects().follow(false)
+        .when().get("/console/favicon.svg")
+        .then().statusCode(200)
+        .contentType("image/svg+xml")
+        .body(containsString("<svg"))
+        .body(containsString("#f5821f"));
   }
 
   @Test

@@ -185,6 +185,7 @@ Self-contained, no external API key required.
 ----
 
 Exposes `http://localhost:8742`. An `ollama-init` one-shot container pulls the models on first start.
+`./run.sh local down` stops the containers but keeps their named volumes. See xref:storage.adoc#_stopping_or_resetting_a_compose_stack[Storage] before resetting data.
 
 === Production Docker (bring your own LLM + PostgreSQL)
 

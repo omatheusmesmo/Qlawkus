@@ -18,6 +18,7 @@ public class ConsoleFormSecurity {
         http.path(
                 "/console/first-run",
                 "/console/app.css",
+                "/console/favicon.svg",
                 "/console/theme.js",
                 "/console/console.js",
                 "/console/confirm.js",
