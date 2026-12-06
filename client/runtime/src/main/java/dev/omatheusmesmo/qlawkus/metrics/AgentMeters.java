@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -185,6 +186,9 @@ public class AgentMeters {
     public static final String TASK_FIRED = "qlawkus.task.fired";
     public static final String TASK_DELIVERY = "qlawkus.task.delivery";
 
+    public static final String MEMORY_COMPACTION = "qlawkus.memory.compaction";
+    public static final String MEMORY_COMPACTION_TOKENS_SAVED = "qlawkus.memory.compaction.tokens.saved";
+
     private static final Map<Stage, String> TASK_FIRING_OUTCOMES = Map.of(
             Stage.QUEUED, "queued", Stage.NO_REPLY, "no_reply", Stage.EXECUTION_FAILED, "execution_failed");
     private static final Map<Stage, String> TASK_DELIVERY_OUTCOMES = Map.of(
@@ -218,6 +222,10 @@ public class AgentMeters {
     private static final String TAG_OPERATION = "operation";
     private static final String TAG_PHASE = "phase";
     private static final String TAG_FAILED_PHASE = "failed_phase";
+    private static final String TAG_PROFILE = "profile";
+    private static final String TAG_STRATEGY = "strategy";
+    private static final String TAG_DEGRADED = "degraded";
+    private static final String TAG_FALLBACK = "fallback";
 
     private static final String HIT = "hit";
     private static final String MISS = "miss";
@@ -583,6 +591,40 @@ public class AgentMeters {
         if (firing != null) registry.counter(TASK_FIRED, TAG_OUTCOME, firing).increment();
         String delivery = TASK_DELIVERY_OUTCOMES.get(event.stage());
         if (delivery != null) registry.counter(TASK_DELIVERY, TAG_OUTCOME, delivery).increment();
+    }
+
+    void onCompaction(@Observes CompactionReport report) {
+        if (report == null) {
+            return;
+        }
+        String profile = safeTag(report.profile());
+        String strategy = safeTag(report.strategy());
+        int saved = Math.max(0, report.tokensSaved());
+        Log.infof("Compacted memory %s (profile=%s, strategy=%s, tokensSaved=%d, degraded=%s, fallback=%s)",
+                report.memoryId(), profile, strategy, saved, report.degraded(), report.fallback());
+        recordCompaction(profile, strategy, report.degraded(), report.fallback(), saved);
+    }
+
+    /** Records one context compaction pass and the tokens saved for the given profile and strategy. */
+    public void recordCompaction(String profile, String strategy, boolean degraded, boolean fallback, int tokensSaved) {
+        if (registry == null) {
+            return;
+        }
+        String profileTag = safeTag(profile);
+        String strategyTag = safeTag(strategy);
+        registry.counter(MEMORY_COMPACTION,
+                Tags.of(
+                        TAG_PROFILE, profileTag,
+                        TAG_STRATEGY, strategyTag,
+                        TAG_DEGRADED, Boolean.toString(degraded),
+                        TAG_FALLBACK, Boolean.toString(fallback)))
+                .increment();
+        registry.counter(MEMORY_COMPACTION_TOKENS_SAVED, Tags.of(TAG_PROFILE, profileTag))
+                .increment(Math.max(0, tokensSaved));
+    }
+
+    private static String safeTag(String value) {
+        return value == null || value.isBlank() ? "unknown" : value;
     }
 
     /** Publishes the seconds since the last successful redeploy, {@code NaN} before the first one. */

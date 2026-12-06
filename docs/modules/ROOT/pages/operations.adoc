@@ -543,6 +543,11 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 `qlawkus.crew.queued`
 |How background crews end. `runs` counts each crew once: `done` when every worker finished, `partial` when some did, `failed` when none did, `cancelled` when the owner or the agent cancelled it, and `abandoned` when a restart found it unfinished and closed it because nothing was left to run (every unfinished worker had been running, or `resume-on-start` is off). `duration` is its wall time, published with the p50 and p95. `workers` counts each worker once when it reaches its final state (`done`, `failed`, `timeout`, `cancelled` or `interrupted`, the last for a worker a restart found running and did not run again), and `worker.duration` times the ones that started; a worker cancelled before it ran is counted with no duration. `active` is the number of crews this process is running, at most `max-active`, and `queued` is the number waiting for one of them to finish. A crew a shutdown left unfinished is counted by the restart that closes it or, when the restart resumes it, by the run that finishes it, never by the shutdown itself.
 |`outcome` (`runs`, `duration`: `done`, `partial`, `failed`, `cancelled`, `abandoned`; `workers`, `worker.duration`: `done`, `failed`, `timeout`, `cancelled`, `interrupted`)
+
+|`qlawkus.memory.compaction` +
+`qlawkus.memory.compaction.tokens.saved`
+|How often conversation context compaction ran (including degraded or fallback passes) and how many estimated tokens it removed from the outgoing model view.
+|`profile`, `strategy`, `degraded`, `fallback` (`tokens.saved`: `profile`)
 |===
 
 A Grafana dashboard for all of these, plus the upstream turn and model meters, ships under `examples/observability/grafana/qlawkus-agent.json`. It is versioned with the code and checked against it: the build fails when a panel queries a series the agent does not publish, or when a meter is charted nowhere.

@@ -167,6 +167,11 @@ final class CrewFixtures {
             public Duration maxDuration() {
                 return maxDuration;
             }
+
+            @Override
+            public int contextTokens() {
+                return 32_000;
+            }
         };
     }
 

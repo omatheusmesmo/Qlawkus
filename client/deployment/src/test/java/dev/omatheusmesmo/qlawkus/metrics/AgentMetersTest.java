@@ -3,6 +3,11 @@ package dev.omatheusmesmo.qlawkus.metrics;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
+import io.quarkiverse.langchain4j.compaction.TokenBudget;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -158,5 +163,39 @@ class AgentMetersTest {
         assertEquals(1.0, registry.get(AgentMeters.APPROVAL_EXECUTIONS).tag(OUTCOME, "executed")
                 .counter().count());
         assertEquals(1.0, registry.get(AgentMeters.APPROVAL_NEEDS_REVIEW).counter().count());
+    }
+
+    @Test
+    void compactionReportUpdatesCompactionAndTokensSavedMeters() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        AgentMeters meters = new AgentMeters(registry);
+
+        CompactionReport report = new CompactionReport(
+                "qlawkus-crew-test",
+                "crew",
+                "pipeline",
+                Instant.now(),
+                10,
+                6,
+                20_000,
+                7_500,
+                TokenBudget.of(32_000),
+                Duration.ofMillis(12),
+                List.of("pruned 3 outputs"),
+                false,
+                true);
+        meters.onCompaction(report);
+
+        assertEquals(1.0, registry.get(AgentMeters.MEMORY_COMPACTION)
+                .tag("profile", "crew")
+                .tag("strategy", "pipeline")
+                .tag("degraded", "true")
+                .tag("fallback", "false")
+                .counter()
+                .count());
+        assertEquals(12_500.0, registry.get(AgentMeters.MEMORY_COMPACTION_TOKENS_SAVED)
+                .tag("profile", "crew")
+                .counter()
+                .count());
     }
 }

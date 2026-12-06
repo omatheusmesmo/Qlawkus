@@ -176,6 +176,12 @@ public interface AgentConfig {
          */
         @WithDefault("0.7")
         double minScore();
+
+        /**
+         * Maximum number of messages kept in the owner conversation's rolling working-memory window.
+         */
+        @WithDefault("40")
+        int maxMessages();
     }
 
     interface ActiveMemory {
