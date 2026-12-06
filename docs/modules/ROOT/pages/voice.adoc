@@ -85,7 +85,7 @@ export TTS_PT_MODEL=eleven_multilingual_v2
 export TTS_PT_VOICE=your-voice-id
 ----
 
-Each provider also accepts `kind`, `response-format` (default `mp3`), `fallback` (another provider key to try on failure) and `language` (a BCP-47 tag, read by the `riva` kind). Set them through the config property `qlawkus.messaging.tts.providers.<lang>.<field>` (env `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_<FIELD>`); the reference app also maps the short `TTS_PT_*` and `TTS_EN_*` names for Portuguese and English, and `TTS_EN_LOCAL_*` / `TTS_PT_LOCAL_*` for their local fallbacks.
+Each provider also accepts `kind`, `response-format` (default `mp3`), `fallback` (another provider key to try on failure) and `language` (a BCP-47 tag, read by the `riva` kind). Set them through the config property `qlawkus.messaging.tts.providers.<lang>.<field>` (env `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_<FIELD>`); the reference app also maps the short `TTS_PT_*` and `TTS_EN_*` names for Portuguese and English, and `TTS_EN_LOCAL_*` / `TTS_PT_LOCAL_*` for their local fallbacks. Both local fallbacks default to `http://localhost:8000`, so an image with no local speech service still boots; the fallback is only called when a provider names it.
 
 === Provider Kinds
 
