@@ -149,6 +149,14 @@ public interface SpecialistsConfig {
          */
         @WithDefault("30m")
         Duration maxDuration();
+
+        /**
+         * Assumed model context window (in tokens) used to budget crew worker context compaction via
+         * {@code quarkus.langchain4j.compaction.profiles."crew".budget.context-window}.
+         */
+        @WithDefault("32000")
+        @Min(2048)
+        int contextTokens();
     }
 
     enum OnFinish {

@@ -29,6 +29,12 @@ The result is recall that is both *reliable* (always runs) and *bounded* (only w
 
 Persona and owner profile are *stable framing* and live in the system prompt. Facts are *retrieved knowledge* and flow through the RAG augmentor - the two are kept separate on purpose.
 
+== Working memory and crew compaction
+
+Owner conversations keep a rolling window of recent messages (`qlawkus.agent.memory.max-messages`, default `40`) in `WorkingMemoryStore`, leaving tool results intact for interactive follow-ups.
+
+Background crew worker conversations (`qlawkus-crew-*`) do the opposite: they are single-task tool loops that are deleted when the worker exits, and often fetch large pages across several rounds. Crew conversations therefore compact their context view automatically once estimated tokens exceed 50% of `qlawkus.specialists.crew.context-tokens` (default `32000`, target 30%): older large tool outputs (1500+ chars) become 200-char previews while the most recent tool round stays full, repeated identical tool calls collapse, and older history drops via token window only if still over target. No extra LLM summary call runs inside crew compaction.
+
 == Where facts come from
 
 Facts are written from several sources, each tagged so producers and purges never drift:

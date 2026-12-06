@@ -59,6 +59,7 @@ class CrewActivityTest {
             @Override public int maxToolCalls() { return 30; }
             @Override public int maxDepth() { return 3; }
             @Override public Duration maxDuration() { return Duration.ofMinutes(30); }
+            @Override public int contextTokens() { return 32_000; }
         };
         ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(1);
         CrewService service = new CrewService(settings, new CrewStore(state.resolve("crews")),

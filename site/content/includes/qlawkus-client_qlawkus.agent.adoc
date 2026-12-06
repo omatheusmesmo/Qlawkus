@@ -133,6 +133,27 @@ endif::add-copy-button-to-env-var[]
 |double
 |`+++0.7+++`
 
+a| [[qlawkus-client_qlawkus-agent-memory-max-messages]] [.property-path]##link:#qlawkus-client_qlawkus-agent-memory-max-messages[`+++qlawkus.agent.memory.max-messages+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.memory.max-messages+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Maximum number of messages kept in the owner conversation's rolling working-memory window.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_MEMORY_MAX_MESSAGES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_MEMORY_MAX_MESSAGES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++40+++`
+
 a| [[qlawkus-client_qlawkus-agent-active-memory-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-enabled[`+++qlawkus.agent.active-memory.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.active-memory.enabled+++[]

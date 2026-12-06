@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
 import java.util.List;
 import java.util.Locale;
 
@@ -43,7 +44,7 @@ public final class ModelProblems {
         Integer status = Problems.httpStatus(failure);
         boolean badRequest = status != null && (status == 400 || status == 413);
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
-            if (cause instanceof ContextOverflowException) {
+            if (cause instanceof ContextOverflowException || cause instanceof CompactionException) {
                 return true;
             }
             if (badRequest && saysContextTooLong(cause.getMessage())) {
@@ -66,6 +67,9 @@ public final class ModelProblems {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof ContextOverflowException overflow) {
                 return overflow.getMessage();
+            }
+            if (cause instanceof CompactionException compaction) {
+                return compaction.getMessage();
             }
             root = cause;
             if (cause.getCause() == cause) {

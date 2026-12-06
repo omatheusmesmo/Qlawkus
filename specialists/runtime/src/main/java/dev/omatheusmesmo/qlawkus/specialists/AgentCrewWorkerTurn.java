@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import dev.langchain4j.memory.ChatMemory;
+import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -23,12 +25,18 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
     private final AgentRunner agent;
     private final AgentDeliveryContext delivery;
     private final WorkingMemoryStore memory;
+    private final ChatMemoryProvider chatMemories;
 
     @Inject
-    public AgentCrewWorkerTurn(AgentRunner agent, AgentDeliveryContext delivery, WorkingMemoryStore memory) {
+    public AgentCrewWorkerTurn(
+            AgentRunner agent,
+            AgentDeliveryContext delivery,
+            WorkingMemoryStore memory,
+            ChatMemoryProvider chatMemories) {
         this.agent = agent;
         this.delivery = delivery;
         this.memory = memory;
+        this.chatMemories = chatMemories;
     }
 
     @Override
@@ -40,7 +48,7 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
         }
         delivery.set(conversation, origin.providerId(), origin.chatId(), true);
         try {
-            memory.deleteMessages(conversation);
+            forget(conversation);
             return WorkloadContext.callAs(WorkloadContext.CREW, () -> agent.chat(conversation, prompt));
         } finally {
             clearCancellationInterrupt();
@@ -62,6 +70,14 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
 
     @Override
     public void forget(String conversation) {
+        try {
+            ChatMemory chatMemory = chatMemories.get(conversation);
+            if (chatMemory != null) {
+                chatMemory.clear();
+            }
+        } catch (RuntimeException failure) {
+            Log.warnf("Could not clear a crew worker chat memory (%s)", failure.getClass().getSimpleName());
+        }
         try {
             memory.deleteMessages(conversation);
         } catch (RuntimeException failure) {
