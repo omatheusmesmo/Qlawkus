@@ -14,6 +14,8 @@ The authenticated Schedule page at `/console/schedule` lists the same agent-sche
 
 == Templates
 
+The optional `qlawkus.console.schedule.templates-file` setting takes a file path. When omitted, no external file is loaded.
+
 Open *New from template* to choose a recurring task, edit its prompt, and set the time and weekdays in the scheduler's configured timezone. Choose a previously accepted owner chat for delivery. Templates that need a disabled tool show which tool is required.
 
 A distribution can bundle additional entries at `META-INF/qlawkus/schedule-templates.json` or set `qlawkus.console.schedule.templates-file` to a JSON file before startup. The file contains an array of entries with a unique lowercase `id`, a `title`, a `description`, a `prompt`, a `time` in `HH:mm` format, and a nonempty array of `days` (such as `["MON", "FRI"]`). The `requires` array can be empty or list `qlawkus.google.calendar` or `qlawkus.google.gmail`. Invalid or duplicate entries are skipped with a warning.

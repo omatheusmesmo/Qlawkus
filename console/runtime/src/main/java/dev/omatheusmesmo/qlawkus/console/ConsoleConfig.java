@@ -40,6 +40,14 @@ public interface ConsoleConfig {
      */
     Login login();
 
+    /** Scheduled task templates in the console. */
+    Schedule schedule();
+
+    interface Schedule {
+        /** Path to an additional JSON template catalog. Unset loads only bundled catalogs. */
+        Optional<String> templatesFile();
+    }
+
     interface Chat {
 
         /**
