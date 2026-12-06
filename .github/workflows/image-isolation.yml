@@ -38,6 +38,14 @@ jobs:
         run: .github/ci-prerequisites.sh
 
       - uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker
+
+      - name: Build devcontainer base image
+        run: |
+          npx --yes @devcontainers/cli build \
+            --workspace-folder docker/workspace \
+            --image-name qlawkus-base:local
 
       - name: Build JVM image
         uses: docker/build-push-action@v7
@@ -47,6 +55,7 @@ jobs:
           build-args: |
             QLAWKUS_IMAGE_VARIANT=base
             QLAWKUS_COMPOSITION=image
+            QLAWKUS_BASE_IMAGE=qlawkus-base:local
           push: false
           load: true
           tags: qlawkus-isolation-test:jvm
