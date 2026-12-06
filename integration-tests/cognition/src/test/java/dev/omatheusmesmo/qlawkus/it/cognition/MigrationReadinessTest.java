@@ -39,6 +39,18 @@ class MigrationReadinessTest {
                 "migrate-at-start ran, so the schema this build expects must already be applied");
     }
 
+    @Test
+    void reconcileEndpointSerializesStatsAsJson() {
+        JsonPath body = given()
+                .auth().preemptive().basic("qlawkus", "qlawkus-test")
+                .when().post("/api/admin/cognition/reconcile")
+                .then().statusCode(200)
+                .extract().jsonPath();
+
+        assertTrue(body.getLong("toPg") >= 0, "response should include the number of records copied to pg");
+        assertTrue(body.getLong("toFiles") >= 0, "response should include the number of records copied to files");
+    }
+
     private static JsonPath readiness() {
         return given().when().get("/q/health/ready").then().extract().jsonPath();
     }
