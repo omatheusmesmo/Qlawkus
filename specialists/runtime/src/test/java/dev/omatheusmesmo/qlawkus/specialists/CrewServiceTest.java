@@ -640,6 +640,132 @@ class CrewServiceTest {
     }
 
     @Test
+    void workerExceedingItsShareEndsCancelledWithBudgetErrorAndPartialResultWhileOthersFinish() {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        CrewService service = new CrewService(
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 1000, 30),
+                store(),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        ServedTier.answered(ServedTier.FALLBACK, answer(400, "Partial SECRET findings."));
+                        ModelScope.admit();
+                        ServedTier.answered(ServedTier.FALLBACK, answer(200, "   "));
+                        try {
+                            ModelScope.admit();
+                        } catch (ModelScope.BudgetExhausted exhausted) {
+                            throw new AgentInvocationException(exhausted);
+                        }
+                        return "never";
+                    }
+                    ServedTier.answered(ServedTier.FALLBACK, answer(200, "b final"));
+                    return "b final";
+                }, executor, notices::add, text -> text.replace("SECRET", "***"), Clock.systemUTC());
+        Crew[] started = new Crew[1];
+        withCrewLogs(lines, () -> {
+            started[0] = service.start("research", tasks("a", "b"), ORIGIN);
+            await(() -> service.status(started[0].id()).settled() && notices.size() == 1);
+            await(() -> lines.stream().anyMatch(line -> line.contains(" worker a ")));
+        });
+
+        Crew board = store().find(started[0].id()).orElseThrow();
+        assertNull(board.stopReason());
+        assertEquals(800L, board.tokens());
+        CrewWorker workerA = board.workers().get(0);
+        CrewWorker workerB = board.workers().get(1);
+        assertEquals(WorkerState.CANCELLED, workerA.state());
+        assertEquals("budget", workerA.error());
+        assertEquals(600L, workerA.tokens());
+        assertEquals("Partial *** findings.", workerA.result());
+        assertEquals(WorkerState.DONE, workerB.state());
+        assertNull(workerB.error());
+        assertEquals(200L, workerB.tokens());
+        assertEquals("b final", workerB.result());
+        assertTrue(lines.stream().anyMatch(line -> line.contains("stopped: token share reached (600 of 500)")),
+                lines.toString());
+        assertFalse(lines.stream().anyMatch(line -> line.contains("failed (")),
+                "share stop must not log failed, got " + lines);
+    }
+
+    @Test
+    void workerStoppingOnShareCausesRequiresSuccessDependentToCancelCleanly() {
+        CrewService service = new CrewService(
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 1000, 30),
+                store(),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        ServedTier.answered(ServedTier.FALLBACK, answer(600, "Partial work."));
+                        ModelScope.admit();
+                        return "never";
+                    }
+                    return "should not run";
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+
+        Crew started = service.start("chained", List.of(
+                new CrewTask("a", "gather"),
+                new CrewTask("b", "merge", List.of("a"), true)), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        Crew board = store().find(started.id()).orElseThrow();
+        assertNull(board.stopReason());
+        assertEquals(WorkerState.CANCELLED, board.workers().get(0).state());
+        assertEquals("budget", board.workers().get(0).error());
+        assertEquals(WorkerState.CANCELLED, board.workers().get(1).state());
+        assertEquals("cancelled: predecessor a ended as CANCELLED", board.workers().get(1).error());
+    }
+
+    @Test
+    void derivedWorkerShareDividesBudgetAcrossAllWorkersIncludingWaitingDependents() {
+        CrewService service = new CrewService(
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 100_000, 30),
+                store(),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        ServedTier.answered(ServedTier.FALLBACK, answer(26_000, "Partial A"));
+                        ModelScope.admit();
+                        return "never";
+                    }
+                    return "done " + conversation.substring(conversation.lastIndexOf('-') + 1);
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+
+        Crew started = service.start("four-workers", List.of(
+                new CrewTask("a", "task a"),
+                new CrewTask("b", "task b"),
+                new CrewTask("c", "task c"),
+                new CrewTask("d", "task d", List.of("a"), false)), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        Crew board = store().find(started.id()).orElseThrow();
+        assertEquals(25_000L, service.workerShare(board));
+        assertNull(board.stopReason());
+        assertEquals(WorkerState.CANCELLED, board.workers().get(0).state());
+        assertEquals("budget", board.workers().get(0).error());
+        assertEquals(WorkerState.DONE, board.workers().get(1).state());
+        assertEquals(WorkerState.DONE, board.workers().get(2).state());
+        assertEquals(WorkerState.DONE, board.workers().get(3).state());
+    }
+
+    @Test
+    void fixedWorkerShareAboveCrewBudgetStillStopsCrewAtCeiling() {
+        CrewService service = new CrewService(
+                settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20, 1000, 2000, 30),
+                store(),
+                (conversation, prompt, origin) -> {
+                    ServedTier.answered(ServedTier.FALLBACK, answer(600, "work"));
+                    ModelScope.admit();
+                    return "done";
+                }, executor, notices::add, text -> text, Clock.systemUTC());
+
+        Crew started = service.start("ceiling", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        Crew board = store().find(started.id()).orElseThrow();
+        assertEquals(2000L, service.workerShare(board));
+        assertEquals(Crew.StopReason.BUDGET, board.stopReason());
+        assertEquals(1200L, board.tokens());
+        assertEquals(List.of(WorkerState.DONE, WorkerState.CANCELLED), states(service, started.id()));
+    }
+
+    @Test
     void aWorkerFailureLogsAndStoresItsRootCause() {
         List<String> lines = new CopyOnWriteArrayList<>();
         CrewService service = tiered(List.of(SpecialistsConfig.Tier.DEFAULT), 0, 30,
@@ -774,7 +900,11 @@ class CrewServiceTest {
     }
 
     private static ChatResponse answer(int tokens) {
-        return ChatResponse.builder().aiMessage(AiMessage.from("ok")).tokenUsage(new TokenUsage(tokens, 0)).build();
+        return answer(tokens, "ok");
+    }
+
+    private static ChatResponse answer(int tokens, String text) {
+        return ChatResponse.builder().aiMessage(AiMessage.from(text)).tokenUsage(new TokenUsage(tokens, 0)).build();
     }
 
     @Test

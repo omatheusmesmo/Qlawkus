@@ -15,7 +15,7 @@
     {#for worker in crew.workers}
     <article class="crew-worker" data-worker="{worker.name}" data-state="{worker.state}">
         <h3 class="crew-worker-title"><span class="mono">{worker.name}</span> <span class="pill{#if worker.tone == 'ok'} pill-ok{#else if worker.tone == 'err'} pill-err{/if}">{worker.state}</span></h3>
-        <p class="muted">Grant: <span class="mono">{worker.grant}</span>{#if worker.duration}. Ran for {worker.duration}{/if}</p>
+        <p class="muted">Grant: <span class="mono">{worker.grant}</span>{#if worker.duration}. Ran for {worker.duration}{/if}. Tokens: <span class="mono">{worker.tokens}{#if worker.share > 0} / {worker.share}{/if}</span></p>
         {#if worker.started}<p class="muted">Started {#include console/time t=worker.started /}{#if worker.finished}, finished {#include console/time t=worker.finished /}{/if}</p>{/if}
         <p class="muted">Brief</p>
         <pre class="crew-result">{worker.brief}</pre>
@@ -23,7 +23,7 @@
         <p class="muted">Result</p>
         <pre class="crew-result">{worker.result}</pre>
         {/if}
-        {#if worker.error}<p class="muted">Stopped by an error: <span class="mono">{worker.error}</span></p>{/if}
+        {#if worker.error == 'budget'}<p class="muted">Stopped: token share reached{#if worker.share > 0} ({worker.tokens} of {worker.share}){/if}.</p>{#else if worker.error}<p class="muted">Stopped by an error: <span class="mono">{worker.error}</span></p>{/if}
         {#if !worker.approvals.isEmpty}
         <p class="muted">Approvals</p>
         <ul class="crew-approvals">

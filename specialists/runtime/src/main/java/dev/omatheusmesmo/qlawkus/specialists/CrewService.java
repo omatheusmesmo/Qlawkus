@@ -318,6 +318,25 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return timers;
     }
 
+    /**
+     * Tokens one worker in {@code crew} may spend on its own. Returns the configured positive share, or the
+     * crew's {@code max-tokens} divided evenly across all workers in {@code crew} (including those waiting on
+     * {@code after}), or {@code 0} when neither is set.
+     */
+    public long workerShare(Crew crew) {
+        return workerShare(crew, settings.maxTokens(), settings.workerMaxTokens());
+    }
+
+    static long workerShare(Crew crew, long maxTokens, long workerMaxTokens) {
+        if (workerMaxTokens > 0) {
+            return workerMaxTokens;
+        }
+        if (maxTokens > 0 && crew != null && !crew.workers().isEmpty()) {
+            return maxTokens / crew.workers().size();
+        }
+        return 0;
+    }
+
     /** How many workers run at once: the configured concurrency, held to the crew bulkhead when it is lower. */
     int effectiveConcurrency() {
         return concurrency;
@@ -679,7 +698,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     finished = settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null);
                 } else if (job.halted
                         || FailureChain.first(failure, ModelScope.BudgetExhausted.class).isPresent()) {
-                    finished = settle(job, WorkerState.CANCELLED, null, null);
+                    if (job.shareExceeded) {
+                        finished = settle(job, WorkerState.CANCELLED, partialResult(job.lastAssistantText), "budget");
+                    } else {
+                        finished = settle(job, WorkerState.CANCELLED, null, null);
+                    }
                 } else {
                     finished = settle(job, WorkerState.FAILED, null, ModelProblems.summarize(failure));
                 }
@@ -712,6 +735,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 if (crew != null && crew.stopReason() == Crew.StopReason.BUDGET) {
                     Log.infof("Crew %s worker %s stopped: token budget reached (%d of %d)", job.crewId, job.name,
                             crew.tokens(), settings.maxTokens());
+                } else if (job.shareExceeded && crew != null) {
+                    Log.infof("Crew %s worker %s stopped: token share reached (%d of %d)", job.crewId, job.name,
+                            worker.tokens(), workerShare(crew));
                 } else {
                     String reason = worker.error() == null || worker.error().isBlank() ? "cancelled" : worker.error();
                     Log.infof("Crew %s worker %s stopped (%s)", job.crewId, job.name, reason);
@@ -742,8 +768,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     /**
-     * Adds the tokens one model answer reported to the crew. Passing the budget stops the crew: its queued workers
-     * are cancelled here, and its running ones stop at their next model call.
+     * Adds the tokens one model answer reported to both the worker and the crew. Passing the crew budget stops
+     * the crew; otherwise passing the worker's share halts only that worker after its current call while the rest
+     * of the crew keeps running.
      */
     private void spend(Job job, int tokens) {
         Crew ended = null;
@@ -752,12 +779,25 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (crew == null) {
                 return;
             }
-            crew = crew.withTokens(crew.tokens() + tokens);
+            crew = crew.withTokens(crew.tokens() + tokens)
+                    .update(job.name, worker -> worker.withTokens(worker.tokens() + tokens));
             running.put(crew.id(), crew);
             long budget = settings.maxTokens();
             if (budget > 0 && crew.tokens() > budget && crew.stopReason() == null) {
                 ended = stopForBudget(crew);
             } else {
+                if (crew.stopReason() == null) {
+                    long share = workerShare(crew);
+                    long workerTokens = crew.workers().stream()
+                            .filter(worker -> worker.name().equals(job.name))
+                            .mapToLong(CrewWorker::tokens)
+                            .findFirst()
+                            .orElse(0L);
+                    if (share > 0 && workerTokens > share) {
+                        job.shareExceeded = true;
+                        job.halted = true;
+                    }
+                }
                 saveQuietly(crew);
             }
         }
@@ -1131,7 +1171,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private String synthesize(Crew crew, boolean cancelled) {
         MDC.put(CREW_MDC, crew.id());
         try {
-            return synthesis.run(CrewResultFrame.prompt(crew, cancelled, settings.maxTokens()));
+            return synthesis.run(CrewResultFrame.prompt(crew, cancelled, settings.maxTokens(), workerShare(crew)));
         } finally {
             MDC.remove(CREW_MDC);
         }
@@ -1142,13 +1182,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     private void notice(Crew crew) {
+        long share = workerShare(crew);
         if (!crew.origin().hasChat()) {
-            deliverToOriginConversation(crew, CrewCards.plainText(CrewCards.finished(crew, settings.maxTokens())));
+            deliverToOriginConversation(crew, CrewCards.plainText(CrewCards.finished(crew, settings.maxTokens(), share)));
             return;
         }
         try {
             notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
-                    CrewCards.finished(crew, settings.maxTokens())));
+                    CrewCards.finished(crew, settings.maxTokens(), share)));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
@@ -1160,7 +1201,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         try {
             liveCards.accept(new CrewLiveCardEvent(crew.origin().providerId(), crew.origin().chatId(), crew.id(),
-                    CrewCards.channel(crew, state), phase, threadLine));
+                    CrewCards.channel(crew, state, workerShare(crew)), phase, threadLine));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s live card was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
@@ -1174,7 +1215,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private void sendReplyCard(Crew crew, String summary) {
         try {
             notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
-                    CrewCards.finished(crew, settings.maxTokens(), summary)));
+                    CrewCards.finished(crew, settings.maxTokens(), workerShare(crew), summary)));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }
@@ -1202,6 +1243,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         } catch (SpecialistProblem failure) {
             Log.warnf("Crew %s state is only held in memory: %s", crew.id(), failure.getMessage());
         }
+    }
+
+    private String partialResult(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        String partial = bounded(text, settings.maxResultChars());
+        return partial.isBlank() ? null : partial;
     }
 
     private String bounded(String output, int limit) {
@@ -1362,6 +1411,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private final CrewTracing.Run trace;
         private boolean settled;
         private boolean halted;
+        private boolean shareExceeded;
+        private String lastAssistantText;
         private int toolCalls;
         private Thread thread;
         private ScheduledFuture<?> deadline;
@@ -1387,6 +1438,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         @Override
         public void spent(int tokens) {
             CrewService.this.spend(this, tokens);
+        }
+
+        @Override
+        public void observedText(String text) {
+            synchronized (CrewService.this) {
+                if (!settled && text != null && !text.isBlank()) {
+                    lastAssistantText = text;
+                }
+            }
         }
 
         private boolean attach() {

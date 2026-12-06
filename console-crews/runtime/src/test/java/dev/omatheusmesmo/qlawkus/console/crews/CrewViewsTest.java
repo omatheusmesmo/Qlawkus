@@ -148,6 +148,18 @@ class CrewViewsTest {
                 .anyMatch(name -> name.equals("brief") || name.equals("result") || name.equals("workers")));
     }
 
+    @Test
+    void workerViewsExposeTokensUsedAndWorkerShare() {
+        CrewWorker heavy = new CrewWorker("heavy", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.CANCELLED,
+                T0, T0, T0.plusSeconds(10), "partial", "budget", List.of(), 60_000);
+        Crew crew = crew("n".repeat(16), T0, heavy);
+
+        WorkerView view = CrewViews.view(crew, T0, ZONE, 50_000).workers().get(0);
+
+        assertEquals(60_000L, view.tokens());
+        assertEquals(50_000L, view.share());
+    }
+
     private static String origin(CrewOrigin origin) {
         return CrewViews.rows(List.of(crew("m".repeat(16), T0, origin)), T0, ZONE).get(0).origin();
     }

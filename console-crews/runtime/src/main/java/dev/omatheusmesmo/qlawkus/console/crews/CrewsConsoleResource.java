@@ -75,7 +75,8 @@ public class CrewsConsoleResource {
     }
 
     private CrewView view(String id) {
-        return CrewViews.view(read(() -> crews.status(id)), Instant.now(), tasks.zone());
+        Crew crew = read(() -> crews.status(id));
+        return CrewViews.view(crew, Instant.now(), tasks.zone(), crews.workerShare(crew));
     }
 
     private List<Crew> board() {
