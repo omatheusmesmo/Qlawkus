@@ -90,6 +90,35 @@ class RunAsLauncherTest {
     }
 
     @Test
+    void brokerClientsAndGitIdentityAreAddedWithoutPassingTheToken() {
+        RunAsLauncher launcher = launcher();
+        Path bin = stateDir.resolve("broker-bin");
+        Path hooks = stateDir.resolve("hooks");
+
+        Path brokerKeyFile = Path.of("/tmp/qlawkus-gh-auth-00000000-0000-0000-0000-000000000000/key");
+        launcher.enableGitHubWrapper(bin, hooks, "http://127.0.0.1:8080/internal/github", brokerKeyFile,
+                Optional.of("Matheus Cruz"), Optional.of("matheus@example.test"));
+
+        Map<String, String> environment = launcher.environment();
+        assertEquals(bin + ":/usr/local/bin:/usr/bin:/bin", environment.get("PATH"));
+        assertEquals("http://127.0.0.1:8080/internal/github", environment.get("QLAWKUS_GITHUB_BROKER_URL"));
+        assertEquals(brokerKeyFile.toString(), environment.get("QLAWKUS_GITHUB_BROKER_KEY_FILE"));
+        assertEquals("1", environment.get("GIT_CONFIG_COUNT"));
+        assertEquals("core.hooksPath", environment.get("GIT_CONFIG_KEY_0"));
+        assertEquals(hooks.toAbsolutePath().normalize().toString(), environment.get("GIT_CONFIG_VALUE_0"));
+        assertEquals("Matheus Cruz", environment.get("GIT_AUTHOR_NAME"));
+        assertEquals("matheus@example.test", environment.get("GIT_COMMITTER_EMAIL"));
+        assertFalse(environment.containsKey("GH_TOKEN"));
+
+        launcher.clearGitHubWrapper();
+
+        assertEquals("/usr/local/bin:/usr/bin:/bin", launcher.environment().get("PATH"));
+        assertFalse(launcher.environment().containsKey("QLAWKUS_GITHUB_BROKER_URL"));
+        assertFalse(launcher.environment().containsKey("QLAWKUS_GITHUB_BROKER_KEY_FILE"));
+        assertFalse(launcher.environment().keySet().stream().anyMatch(name -> name.startsWith("GIT_")));
+    }
+
+    @Test
     void pathFallsBackToADefaultWhenTheAgentHasNone() {
         RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
                 Map.of(), HOMES);

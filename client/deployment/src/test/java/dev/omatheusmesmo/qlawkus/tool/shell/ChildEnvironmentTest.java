@@ -97,16 +97,13 @@ class ChildEnvironmentTest {
     }
 
     @Test
-    void compose_withGhTokenSetsCommandScopeGitCredentialConfig() {
+    void compose_withGhTokenNeverPassesItOrAddsGitCredentialConfig() {
         Map<String, String> env = ChildEnvironment.compose(processEnv(), ALLOWLIST, Map.of(),
                 Map.of("GH_TOKEN", "ghp_" + "a".repeat(36)));
 
-        assertEquals("2", env.get("GIT_CONFIG_COUNT"));
-        assertEquals("credential.helper", env.get("GIT_CONFIG_KEY_0"));
-        assertEquals("", env.get("GIT_CONFIG_VALUE_0"));
-        assertEquals("credential.https://github.com.helper", env.get("GIT_CONFIG_KEY_1"));
-        assertEquals("!gh auth git-credential", env.get("GIT_CONFIG_VALUE_1"));
-        assertEquals("0", env.get("GIT_TERMINAL_PROMPT"));
+        assertFalse(env.containsKey("GH_TOKEN"));
+        assertFalse(env.containsKey("GIT_CONFIG_COUNT"));
+        assertFalse(env.containsKey("GIT_TERMINAL_PROMPT"));
     }
 
     @Test
@@ -128,10 +125,48 @@ class ChildEnvironmentTest {
     }
 
     @Test
-    void compose_workspaceEnvCannotOverrideTheGitCredentialConfigWhenGhTokenIsPassed() {
+    void compose_neverPassesGitHubTokenOrGitHubCredentialConfigToAgentCommands() {
         Map<String, String> env = ChildEnvironment.compose(processEnv(), ALLOWLIST,
-                Map.of("GIT_CONFIG_COUNT", "0"), Map.of("GH_TOKEN", "ghp_" + "b".repeat(36)));
+                Map.of("GH_TOKEN", "workspace-override"),
+                Map.of("GH_TOKEN", "ghp_" + "b".repeat(36)));
 
-        assertEquals("2", env.get("GIT_CONFIG_COUNT"));
+        assertFalse(env.containsKey("GH_TOKEN"));
+        assertFalse(env.containsKey("GIT_CONFIG_COUNT"));
+        assertFalse(env.containsKey("GIT_AUTHOR_NAME"));
+        assertFalse(env.containsKey("GIT_COMMITTER_NAME"));
+    }
+
+    @Test
+    void compose_withoutGitHubTokenDoesNotAddConfiguredGitIdentity() {
+        Map<String, String> env = ChildEnvironment.compose(processEnv(), ALLOWLIST, Map.of(), Map.of());
+
+        assertFalse(env.containsKey("GIT_AUTHOR_NAME"));
+        assertFalse(env.containsKey("GIT_AUTHOR_EMAIL"));
+        assertFalse(env.containsKey("GIT_COMMITTER_NAME"));
+        assertFalse(env.containsKey("GIT_COMMITTER_EMAIL"));
+    }
+
+    @Test
+    void compose_withGitHubTokenButNoIdentityStillDoesNotPassTheToken() {
+        Map<String, String> env = ChildEnvironment.compose(processEnv(), ALLOWLIST, Map.of(),
+                Map.of("GH_TOKEN", "ghp_" + "d".repeat(36)));
+
+        assertFalse(env.containsKey("GH_TOKEN"));
+        assertFalse(env.containsKey("GIT_CONFIG_COUNT"));
+        assertFalse(env.containsKey("GIT_AUTHOR_NAME"));
+        assertFalse(env.containsKey("GIT_AUTHOR_EMAIL"));
+        assertFalse(env.containsKey("GIT_COMMITTER_NAME"));
+        assertFalse(env.containsKey("GIT_COMMITTER_EMAIL"));
+    }
+
+    @Test
+    void compose_neverAddsGitHubIdentityFromSecretsWithoutTheBroker() {
+        Map<String, String> env = ChildEnvironment.compose(processEnv(), ALLOWLIST, Map.of(),
+                Map.of("GH_TOKEN", "ghp_" + "e".repeat(36)));
+
+        assertFalse(env.containsKey("GIT_AUTHOR_NAME"));
+        assertFalse(env.containsKey("GIT_AUTHOR_EMAIL"));
+        assertFalse(env.containsKey("GIT_COMMITTER_NAME"));
+        assertFalse(env.containsKey("GIT_COMMITTER_EMAIL"));
     }
 }

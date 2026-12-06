@@ -3,14 +3,22 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.console.onboarding.GitHubIdentity;
+import dev.omatheusmesmo.qlawkus.console.onboarding.GitHubIdentityLookup;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubCommandBroker;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 /**
  * Exercises the onboarding wizard end to end over HTTP, database-free. It proves the wizard is only
@@ -26,11 +34,43 @@ class OnboardingWizardTest {
   private static final String PASS = "qlawkus-test";
   private static final Path STAGED = Path.of("target/console/state/agent.staged.yml");
   private static final Path KEYSTORE = Path.of("target/console/secrets.p12");
+  // thrillhousebot:allow-secret a fake token that only exists in this test, never a real credential
+  private static final String GITHUB_TOKEN = "github_pat_" + "a".repeat(30);
+
+  @InjectMock
+  GitHubIdentityLookup githubIdentity;
+
+  @InjectMock
+  RunAsLauncher runAs;
+
+  @InjectMock
+  GitHubCommandBroker githubBroker;
 
   @BeforeEach
   void clearStagedAndStored() throws IOException {
+    when(runAs.enabled()).thenReturn(true);
     Files.deleteIfExists(STAGED);
     Files.deleteIfExists(KEYSTORE);
+  }
+
+  @Test
+  void githubStepRejectsTokenWhenTheShellIsolationIsOff() {
+    when(runAs.enabled()).thenReturn(false);
+    when(githubIdentity.lookup(GITHUB_TOKEN))
+        .thenReturn(Optional.of(new GitHubIdentity("octocat", 583231L, null, null)));
+
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", GITHUB_TOKEN)
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("Enable qlawkus.shell.run-as"))
+        .body(not(containsString(GITHUB_TOKEN)));
+
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(not(containsString("qlawkus.shell.secret-env")));
   }
 
   /**
@@ -47,6 +87,30 @@ class OnboardingWizardTest {
   void setupPage_requiresAuthentication() {
     ConsoleAuth.assertRequiresLogin("/console/setup");
     ConsoleAuth.assertPostRequiresLogin("/console/setup/llm");
+    ConsoleAuth.assertPostRequiresLogin("/console/setup/github");
+  }
+
+  @Test
+  void loopbackBrokerEndpointReturnsTheBrokerCommandResult() {
+    when(githubBroker.gh(Mockito.any(byte[].class)))
+        .thenReturn(new GitHubCommandBroker.CommandResult("broker ok", "", 0, false));
+
+    given().contentType("application/octet-stream")
+        .body(new byte[] {1})
+        .when().post("/internal/github/gh")
+        .then().statusCode(403);
+
+    when(githubBroker.authorized("Bearer integration-test-capability")).thenReturn(true);
+
+    given().contentType("application/octet-stream")
+        .header("Authorization", "Bearer integration-test-capability")
+        .body(new byte[] {1})
+        .when().post("/internal/github/gh")
+        .then().statusCode(200)
+        .body(containsString("broker ok"));
+
+    Mockito.verify(githubBroker).gh(Mockito.any(byte[].class));
+    Mockito.verify(githubBroker).authorized("Bearer integration-test-capability");
   }
 
   @Test
@@ -56,10 +120,114 @@ class OnboardingWizardTest {
         .then().statusCode(200)
         .body(containsString("First-run setup"))
         .body(containsString("/console/setup/llm"))
+        .body(containsString("/console/setup/github"))
+        .body(containsString("type=\"password\""))
+        .body(containsString("autocomplete=\"off\""))
+        .body(containsString("github.com/settings/personal-access-tokens/new"))
+        .body(containsString("Whatever this token can do, the agent can do"))
         .body(containsString("/console/setup/storage"))
         .body(containsString("name=\"capability\""))
         .body(containsString("Google is built in"))
         .body(containsString("/console/setup/messaging"));
+  }
+
+  @Test
+  void githubStepStoresTokenAndDerivedIdentityWithoutReturningToken() {
+    when(githubIdentity.lookup(GITHUB_TOKEN))
+        .thenReturn(Optional.of(new GitHubIdentity("octocat", 583231L, null, null)));
+
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", GITHUB_TOKEN)
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("Authenticated as @octocat"))
+        .body(containsString("octocat &lt;583231+octocat@users.noreply.github.com&gt;"))
+        .body(containsString("next restart"))
+        .body(not(containsString(GITHUB_TOKEN)));
+
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(containsString("qlawkus.shell.secret-env"))
+        .body(containsString("qlawkus.shell.git-name"))
+        .body(containsString("qlawkus.shell.git-email"))
+        .body(not(containsString(GITHUB_TOKEN)));
+  }
+
+  @Test
+  void githubStepUsesNonBlankIdentityOverrides() {
+    when(githubIdentity.lookup(GITHUB_TOKEN))
+        .thenReturn(Optional.of(new GitHubIdentity("octocat", 583231L, "Octo Cat", "octo@example.test")));
+
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", GITHUB_TOKEN)
+        .formParam("gitName", "Matheus Cruz")
+        .formParam("gitEmail", "matheus@example.test")
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("Authenticated as @octocat"))
+        .body(containsString("Matheus Cruz &lt;matheus@example.test&gt;"))
+        .body(not(containsString("Octo Cat")))
+        .body(not(containsString("octo@example.test")))
+        .body(not(containsString(GITHUB_TOKEN)));
+  }
+
+  @Test
+  void githubStepRejectsRejectedTokenWithoutStoringItOrEchoingIt() {
+    when(githubIdentity.lookup(GITHUB_TOKEN)).thenReturn(Optional.empty());
+
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", GITHUB_TOKEN)
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("GitHub rejected the token or could not be reached"))
+        .body(not(containsString(GITHUB_TOKEN)));
+
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(not(containsString("qlawkus.shell.secret-env")))
+        .body(not(containsString("qlawkus.shell.git-name")))
+        .body(not(containsString("qlawkus.shell.git-email")));
+  }
+
+  @Test
+  void githubStepRejectsBlankTokenWithoutCallingGitHubOrStoringAnything() {
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", "  ")
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("A GitHub token is required."));
+
+    Mockito.verifyNoInteractions(githubIdentity);
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(not(containsString("qlawkus.shell.secret-env")))
+        .body(not(containsString("qlawkus.shell.git-name")))
+        .body(not(containsString("qlawkus.shell.git-email")));
+  }
+
+  @Test
+  void githubStepDoesNotEchoTokenWhenLookupThrows() {
+    when(githubIdentity.lookup(GITHUB_TOKEN)).thenThrow(new IllegalStateException("request failed: " + GITHUB_TOKEN));
+
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("token", GITHUB_TOKEN)
+        .when().post("/console/setup/github")
+        .then().statusCode(200)
+        .body(containsString("GitHub rejected the token or could not be reached"))
+        .body(not(containsString(GITHUB_TOKEN)));
+
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(not(containsString("qlawkus.shell.secret-env")));
   }
 
   /**

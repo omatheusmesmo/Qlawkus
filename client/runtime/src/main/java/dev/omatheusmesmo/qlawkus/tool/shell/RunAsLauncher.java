@@ -2,8 +2,8 @@ package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import io.quarkus.logging.Log;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
  * tree are therefore killed by running {@code kill} as the run-as user through {@code sudo}, and the
  * {@code sudo} process ends because its command did.
  */
-@Singleton
+@ApplicationScoped
 public class RunAsLauncher {
 
     public static final String SUDO = "/usr/bin/sudo";
@@ -93,6 +93,18 @@ public class RunAsLauncher {
     private final Map<String, String> agentEnvironment;
 
     private final Function<String, Optional<String>> homeOf;
+
+    private volatile Path githubBinDirectory;
+
+    private volatile Path githubHooksDirectory;
+
+    private volatile String githubBrokerUrl;
+
+    private volatile Path githubBrokerKeyFile;
+
+    private volatile Optional<String> gitAuthorName = Optional.empty();
+
+    private volatile Optional<String> gitAuthorEmail = Optional.empty();
 
     @Inject
     public RunAsLauncher(ShellConfig config) {
@@ -148,6 +160,10 @@ public class RunAsLauncher {
         validate(principalUser, agentUser);
         String userHome = normalizeHome(home(principalUser));
         Set<String> directories = new LinkedHashSet<>();
+        Path bin = githubBinDirectory;
+        if (bin != null) {
+            directories.add(bin.toString());
+        }
         for (String suffix : USER_BIN_SUFFIXES) {
             directories.add((userHome.equals("/") ? "" : userHome) + "/" + suffix);
         }
@@ -159,6 +175,42 @@ public class RunAsLauncher {
             }
         }
         return String.join(":", directories);
+    }
+
+    /**
+     * Adds tokenless GitHub command clients to the run-as environment. The directory is owned by the
+     * application user and readable/executable by the run-as user; it contains no credential.
+     */
+    public void enableGitHubWrapper(Path bin, Path hooks, String brokerUrl, Path brokerKeyFile,
+            Optional<String> authorName, Optional<String> authorEmail) {
+        if (!enabled()) {
+            throw new IllegalStateException("run-as is not enabled");
+        }
+        Path absoluteBin = bin.toAbsolutePath().normalize();
+        Path absoluteHooks = hooks.toAbsolutePath().normalize();
+        if (!brokerUrl.matches("http://127\\.0\\.0\\.1:[0-9]{1,5}/internal/github")) {
+            throw new IllegalArgumentException("GitHub broker URL must use loopback HTTP");
+        }
+        Path absoluteKeyFile = brokerKeyFile.toAbsolutePath().normalize();
+        if (!absoluteKeyFile.toString().matches("/tmp/qlawkus-gh-auth-[0-9a-f-]{36}/key")) {
+            throw new IllegalArgumentException("GitHub broker key file must be in its private temporary directory");
+        }
+        githubBinDirectory = absoluteBin;
+        githubHooksDirectory = absoluteHooks;
+        githubBrokerUrl = brokerUrl;
+        githubBrokerKeyFile = absoluteKeyFile;
+        gitAuthorName = cleanIdentity(authorName);
+        gitAuthorEmail = cleanIdentity(authorEmail);
+    }
+
+    /** Removes broker clients from subsequent run-as environments. */
+    public void clearGitHubWrapper() {
+        githubBinDirectory = null;
+        githubHooksDirectory = null;
+        githubBrokerUrl = null;
+        githubBrokerKeyFile = null;
+        gitAuthorName = Optional.empty();
+        gitAuthorEmail = Optional.empty();
     }
 
     /**
@@ -192,6 +244,24 @@ public class RunAsLauncher {
         environment.put("SHELL", SHELL);
         environment.put("TMPDIR", TEMP_DIRECTORY);
         environment.put("PATH", path(principalUser));
+        String brokerUrl = githubBrokerUrl;
+        if (brokerUrl != null) {
+            environment.put("QLAWKUS_GITHUB_BROKER_URL", brokerUrl);
+        }
+        Path brokerKeyFile = githubBrokerKeyFile;
+        if (brokerKeyFile != null) {
+            environment.put("QLAWKUS_GITHUB_BROKER_KEY_FILE", brokerKeyFile.toString());
+        }
+        Path hooks = githubHooksDirectory;
+        if (hooks != null) {
+            environment.put("GIT_CONFIG_COUNT", "1");
+            environment.put("GIT_CONFIG_KEY_0", "core.hooksPath");
+            environment.put("GIT_CONFIG_VALUE_0", hooks.toString());
+            gitAuthorName.ifPresent(value -> environment.put("GIT_AUTHOR_NAME", value));
+            gitAuthorEmail.ifPresent(value -> environment.put("GIT_AUTHOR_EMAIL", value));
+            gitAuthorName.ifPresent(value -> environment.put("GIT_COMMITTER_NAME", value));
+            gitAuthorEmail.ifPresent(value -> environment.put("GIT_COMMITTER_EMAIL", value));
+        }
         for (String variable : LOCALE_NAMES) {
             safeValue(variable).ifPresent(value -> environment.put(variable, value));
         }
@@ -494,6 +564,12 @@ public class RunAsLauncher {
         if (value.indexOf('\0') >= 0) {
             throw new IllegalArgumentException("The value of " + name + " contains a NUL character");
         }
+    }
+
+    private static Optional<String> cleanIdentity(Optional<String> value) {
+        return Optional.ofNullable(value).orElseGet(Optional::empty)
+                .map(String::strip)
+                .filter(text -> !text.isEmpty());
     }
 
     private static void requirePlain(Map<String, String> overrides) {

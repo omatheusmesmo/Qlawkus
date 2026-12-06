@@ -16,10 +16,12 @@ import java.util.regex.Pattern;
  * only allowlisted process variables, then the workspace env file, then the secrets configured under
  * {@code qlawkus.shell.secret-env}. The process environment itself is never inherited.
  *
- * <p>With {@code qlawkus.shell.run-as} set none of that applies: the environment is the launcher's own
- * scrubbed one, with no pass-through variable, no workspace env file and no secret, so what the agent
- * holds cannot reach a command. {@link #configuredSecrets()} still reports what was configured, so the
- * startup check can name the keys that are being ignored.
+ * <p>{@code GH_TOKEN} is never included, regardless of its source. When run-as is enabled, the
+ * environment is the launcher's own scrubbed one, with no pass-through variable, no workspace env
+ * file and no secret. GitHub requests go through {@link GitHubCommandBroker}; its child process gets
+ * the token, while shell and PTY processes do not.
+ * {@link #configuredSecrets()} still reports what was configured, so the startup check can name the
+ * keys that are being ignored.
  */
 @ApplicationScoped
 public class ChildEnvironment {
@@ -61,17 +63,20 @@ public class ChildEnvironment {
                                        Map<String, String> workspaceEnv, Map<String, String> secrets) {
         Map<String, String> env = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : processEnv.entrySet()) {
-            if (isAllowlisted(entry.getKey(), allowlist)) {
+            if (!GH_TOKEN.equals(entry.getKey()) && isAllowlisted(entry.getKey(), allowlist)) {
                 env.put(entry.getKey(), entry.getValue());
             }
         }
-        env.putAll(workspaceEnv);
+        workspaceEnv.forEach((name, value) -> {
+            if (!GH_TOKEN.equals(name)) {
+                env.put(name, value);
+            }
+        });
 
-        boolean passesGitHubToken = false;
         for (Map.Entry<String, String> secret : secrets.entrySet()) {
             String name = secret.getKey();
             String value = secret.getValue();
-            if (value == null || value.isBlank()) {
+            if (GH_TOKEN.equals(name) || value == null || value.isBlank()) {
                 continue;
             }
             if (!VALID_NAME.matcher(name).matches()) {
@@ -79,16 +84,6 @@ public class ChildEnvironment {
                 continue;
             }
             env.put(name, value);
-            passesGitHubToken |= GH_TOKEN.equals(name);
-        }
-
-        if (passesGitHubToken) {
-            env.put("GIT_CONFIG_COUNT", "2");
-            env.put("GIT_CONFIG_KEY_0", "credential.helper");
-            env.put("GIT_CONFIG_VALUE_0", "");
-            env.put("GIT_CONFIG_KEY_1", "credential.https://github.com.helper");
-            env.put("GIT_CONFIG_VALUE_1", "!gh auth git-credential");
-            env.put("GIT_TERMINAL_PROMPT", "0");
         }
         return env;
     }

@@ -4,8 +4,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 /*
  * Regenerates the console screenshots used by site/content/console.adoc, one light and one dark image
- * per page the console sidebar serves. Not run in CI: the images are committed so the docs build stays
- * deterministic. See "Regenerating the screenshots" in site/content/console.adoc for the command.
+ * per page the docs documents, including first-run setup. Not run in CI: the images are committed so
+ * the docs build stays deterministic. See "Regenerating the screenshots" in site/content/console.adoc
+ * for the command.
  *
  * Environment:
  *   BASE_URL            running agent with the console, default http://localhost:8080
@@ -42,6 +43,7 @@ try {
 
 const PAGES = [
     ["overview", "/console"],
+    ["setup", "/console/setup"],
     ["chat", "/console/chat"],
     ["approvals", "/console/approvals"],
     ["crews", "/console/crews"],
@@ -139,7 +141,7 @@ try {
                 continue;
             }
             await page.waitForTimeout(1500);
-            await page.screenshot({ path: join(outDir, `${slug}-${theme}.png`) });
+            await page.screenshot({ path: join(outDir, `${slug}-${theme}.png`), fullPage: slug === "setup" });
             written++;
         }
         await context.close();

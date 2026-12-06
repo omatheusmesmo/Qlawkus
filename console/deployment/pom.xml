@@ -32,6 +32,10 @@
             <artifactId>quarkus-rest-qute-deployment</artifactId>
         </dependency>
         <dependency>
+            <groupId>io.quarkus</groupId>
+            <artifactId>quarkus-rest-client-jackson-deployment</artifactId>
+        </dependency>
+        <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-devui-deployment-spi</artifactId>
     </dependency>
