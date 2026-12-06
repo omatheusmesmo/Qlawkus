@@ -149,6 +149,11 @@ final class CrewFixtures {
             }
 
             @Override
+            public int maxToolResultChars() {
+                return 6000;
+            }
+
+            @Override
             public SpecialistsConfig.OnFinish onFinish() {
                 return onFinish;
             }

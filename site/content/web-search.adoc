@@ -54,7 +54,10 @@ engine availability. See https://docs.searxng.org/admin/installation-docker[the 
 == Limits and returned data
 
 The query is limited to 1000 characters. `qlawkus.web-search.max-results` defaults to 5 (clamped to 1 to 20),
-and `max-chars` defaults to 8000 (512 to 64000), including a closed data frame and truncation marker.
+and `max-chars` defaults to 8000 (512 to 64000), including a closed data frame and truncation marker
+(`"cut, N characters left"`). Inside a background crew worker, output is further capped at
+`qlawkus.specialists.crew.max-tool-result-chars` (default `6000`, clamped to at least `512`) when
+that is lower than `qlawkus.web-search.max-chars`. Non-crew turns keep `qlawkus.web-search.max-chars` unchanged.
 Titles and snippets are bounded individually; non-http(s) result links and URLs containing
 credentials are omitted. Returned pages are never fetched. Backend redirects are refused by the
 Quarkiverse HTTP transport. The endpoint comes only from operator configuration, never model input.

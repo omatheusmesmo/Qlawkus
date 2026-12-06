@@ -132,6 +132,7 @@ class DashboardMetricsTest {
         meters.unattendedHold(AgentMeters.UNATTENDED_SOURCE_HEARTBEAT, AgentMeters.UNATTENDED_REASON_FLOOR);
         meters.crewFinished(AgentMeters.CREW_DONE, took);
         meters.crewWorkerFinished(AgentMeters.WORKER_DONE, took);
+        meters.crewWorkerTokens(100);
         meters.crewActive(this, ignored -> 0);
         meters.crewQueued(this, ignored -> 0);
         meters.recordCompaction("crew", "pipeline", false, false, 1);

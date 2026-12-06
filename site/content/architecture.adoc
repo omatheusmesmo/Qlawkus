@@ -307,6 +307,8 @@ Each worker may make at most `qlawkus.specialists.crew.max-tool-calls` tool call
 
 To prevent multi-round research workers from blowing their context window or re-sending huge tool responses every round, crew worker conversations compact their own view automatically when estimated tokens pass half of the usable budget (`qlawkus.specialists.crew.context-tokens`, default `32000`, targeting 30% of usable tokens). Compaction uses a deterministic, model-free pipeline (zero extra LLM summary calls): it prunes tool outputs of 1500+ characters from earlier tool rounds to 200-character previews while keeping the latest tool round intact, collapses identical repeated tool calls into the last call, and trims the oldest remaining history with a token window only if still above target. Owner conversations stay untouched on the 40-message window, and worker history, compaction view, and archive state are cleared when the worker exits.
 
+To keep tool-loop history inside the worker's token budget, `fetchUrl` and `searchWeb` results inside a crew worker are also capped at `qlawkus.specialists.crew.max-tool-result-chars` (default `6000`, clamped to at least `512` and never above the tool's own `max-chars`). Any cut keeps the `"cut, N characters left"` marker so the worker can ask for a narrower search or read. Owner turns keep each tool's own limit unchanged.
+
 === Which one to use
 
 The agent has several ways to do work outside the current reply. This table is the rule the tool descriptions follow.

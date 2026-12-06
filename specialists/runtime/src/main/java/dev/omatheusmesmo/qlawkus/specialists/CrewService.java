@@ -782,6 +782,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             crew = crew.withTokens(crew.tokens() + tokens)
                     .update(job.name, worker -> worker.withTokens(worker.tokens() + tokens));
             running.put(crew.id(), crew);
+            meters.crewWorkerTokens(tokens);
             long budget = settings.maxTokens();
             if (budget > 0 && crew.tokens() > budget && crew.stopReason() == null) {
                 ended = stopForBudget(crew);

@@ -115,6 +115,14 @@ public interface SpecialistsConfig {
         int maxToolCalls();
 
         /**
+         * Largest result returned to a crew worker by web fetch and web search, in characters (clamped to at
+         * least 512 and never above the tool's own cap). Keeps tool-loop history inside the worker's token
+         * budget.
+         */
+        @WithDefault("6000")
+        int maxToolResultChars();
+
+        /**
          * What the chat that started a crew gets when its last worker settles. {@code reply} runs one model
          * call that writes a short summary answering the owner's request from the results, with a line for any
          * worker that failed, timed out or was cancelled, and an offer of the details; the call is offered no

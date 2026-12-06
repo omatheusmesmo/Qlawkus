@@ -322,6 +322,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++30+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-crew-max-tool-result-chars]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-tool-result-chars[`+++qlawkus.specialists.crew.max-tool-result-chars+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.crew.max-tool-result-chars+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Largest result returned to a crew worker by web fetch and web search, in characters (clamped to at least 512 and never above the tool's own cap). Keeps tool-loop history inside the worker's token budget.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_CREW_MAX_TOOL_RESULT_CHARS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_TOOL_RESULT_CHARS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++6000+++`
+
 a| [[qlawkus-specialists_qlawkus-specialists-crew-on-finish]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-on-finish[`+++qlawkus.specialists.crew.on-finish+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.specialists.crew.on-finish+++[]

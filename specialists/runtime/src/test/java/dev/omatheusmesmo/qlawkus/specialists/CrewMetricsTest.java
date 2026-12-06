@@ -6,8 +6,12 @@ import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Path;
@@ -216,6 +220,33 @@ class CrewMetricsTest {
         service.stop();
 
         assertEquals(0.0, active());
+    }
+
+    @Test
+    void workerTokensAreMeteredByDeltaWithCrewFreeTags() {
+        CrewService service = service(2, Duration.ofMinutes(1), conversation -> {
+            if (conversation.endsWith("-a")) {
+                ModelScope.reportTokens(responseWithTokens(120));
+                ModelScope.reportTokens(responseWithTokens(80));
+            } else {
+                ModelScope.reportTokens(responseWithTokens(150));
+            }
+            return "done";
+        });
+
+        Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> service.status(started.id()).settled());
+
+        Counter counter = registry.find(AgentMeters.CREW_WORKER_TOKENS).counter();
+        assertEquals(350.0, counter.count());
+        assertEquals(0, counter.getId().getTags().size());
+    }
+
+    private static ChatResponse responseWithTokens(int total) {
+        return ChatResponse.builder()
+                .aiMessage(AiMessage.from("ok"))
+                .tokenUsage(new TokenUsage(total / 2, total - (total / 2), total))
+                .build();
     }
 
     private CrewService service(int concurrency, Duration timeout, Function<String, String> worker) {

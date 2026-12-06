@@ -4,6 +4,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.net.URI;
@@ -29,11 +30,17 @@ public class WebFetchTool {
 
     private final WebFetchConfig config;
     private final PageFetcher fetcher;
+    private final ToolResultCap resultCap;
+
+    public WebFetchTool(WebFetchConfig config, PageFetcher fetcher) {
+        this(config, fetcher, ToolResultCap.NONE);
+    }
 
     @Inject
-    public WebFetchTool(WebFetchConfig config, PageFetcher fetcher) {
+    public WebFetchTool(WebFetchConfig config, PageFetcher fetcher, ToolResultCap resultCap) {
         this.config = config;
         this.fetcher = fetcher;
+        this.resultCap = resultCap == null ? ToolResultCap.NONE : resultCap;
     }
 
     @Tool("Fetch a web page or text document by URL and return its readable content, for reading a link from a "
@@ -81,7 +88,9 @@ public class WebFetchTool {
         if (!title.isBlank()) {
             preamble.append("\nTitle: ").append(title);
         }
-        return WebFetchFrame.render(page.uri().toString(), preamble.toString(), body, Math.clamp(config.maxChars(), 512, 200_000));
+        int toolMaxChars = Math.clamp(config.maxChars(), 512, 200_000);
+        int maxChars = Math.min(toolMaxChars, Math.max(512, resultCap.cap(toolMaxChars)));
+        return WebFetchFrame.render(page.uri().toString(), preamble.toString(), body, maxChars);
     }
 
     private URI parse(String url) {

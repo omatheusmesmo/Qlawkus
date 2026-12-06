@@ -145,6 +145,7 @@ public class AgentMeters {
     public static final String CREW_DURATION = "qlawkus.crew.duration";
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
     public static final String CREW_WORKER_DURATION = "qlawkus.crew.worker.duration";
+    public static final String CREW_WORKER_TOKENS = "qlawkus.crew.worker.tokens";
     public static final String CREW_ACTIVE = "qlawkus.crew.active";
     public static final String CREW_QUEUED = "qlawkus.crew.queued";
 
@@ -527,6 +528,13 @@ public class AgentMeters {
         if (registry != null) {
             registry.counter(CREW_WORKERS, TAG_OUTCOME, outcome).increment();
             registry.timer(CREW_WORKER_DURATION, TAG_OUTCOME, outcome).record(took);
+        }
+    }
+
+    /** Counts model tokens spent by crew workers, with no per-crew or per-worker tags. */
+    public void crewWorkerTokens(long tokens) {
+        if (registry != null && tokens >= 0) {
+            registry.counter(CREW_WORKER_TOKENS).increment(tokens);
         }
     }
 

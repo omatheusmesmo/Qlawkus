@@ -13,6 +13,8 @@ class WebFetchFrameTest {
         assertTrue(framed.length() <= 1500, "length " + framed.length());
         assertTrue(framed.endsWith(WebFetchFrame.CLOSE));
         assertTrue(framed.contains("[truncated"));
+        assertTrue(framed.contains("cut, "), framed);
+        assertTrue(framed.contains("characters left"), framed);
     }
 
     @Test

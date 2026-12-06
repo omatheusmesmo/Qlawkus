@@ -93,6 +93,8 @@ way to connect to a chosen address while keeping the host name for TLS.
 | `qlawkus.web-fetch.user-agent` | a browser string | Sent on every request, so ordinary sites do not turn the agent away.
 |===
 
+Inside a background crew worker, `fetchUrl` output is further capped at `qlawkus.specialists.crew.max-tool-result-chars` (default `6000`, clamped to at least `512`) when that is lower than `qlawkus.web-fetch.max-chars`, keeping the `"cut, N characters left"` marker. Non-crew turns keep `qlawkus.web-fetch.max-chars` unchanged.
+
 A 429, a 5xx or a network failure is retried up to three times with backoff; any other status (404,
 403, 401) is reported at once, since retrying it cannot help. The log carries one `Web fetch` line per
 page with the host, status and size, never the path, query or content.

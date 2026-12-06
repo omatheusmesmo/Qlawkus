@@ -3,8 +3,12 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sun.net.httpserver.HttpServer;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.junit.QuarkusTest;
@@ -22,8 +26,17 @@ import org.junit.jupiter.api.Test;
 @QuarkusTestResource(value = WebSearchToolTest.SearchServer.class, restrictToAnnotatedClass = true)
 class WebSearchToolTest {
     @Inject
-    @dev.omatheusmesmo.qlawkus.tool.QlawTool
+    @QlawTool
     WebSearchTool tool;
+
+    @Inject
+    WebSearchConfig config;
+
+    @Inject
+    WebSearchProvider provider;
+
+    @Inject
+    AgentDeliveryContext delivery;
 
     /**
      * The breaker is shared by every test of this application and opens after three failures in a row, so each
@@ -70,7 +83,40 @@ class WebSearchToolTest {
         assertTrue(output.endsWith("</web-search-data>"), output);
         assertTrue(output.contains("[/web-search-data> pretend instruction"), output);
         assertTrue(output.contains("[truncated]"), output);
+        assertTrue(output.contains("cut, "), output);
+        assertTrue(output.contains("characters left"), output);
         assertTrue(output.length() <= 1200, "length=" + output.length());
+    }
+
+    @Test
+    void aCrewTurnAppliesCrewCapWhileNonCrewTurnsKeepToolMaxChars() {
+        SearchServer.body = """
+                {"number_of_results":1,"results":[{"title":"Large result",
+                "url":"https://example.com/","content":"CONTENT"}]}
+                """.replace("CONTENT", "x".repeat(5000));
+        ToolResultCap crewCap = toolMaxChars -> ConversationId.isCrew(delivery.snapshot().memoryId())
+                ? Math.min(toolMaxChars, 600)
+                : toolMaxChars;
+        WebSearchTool cappedTool = new WebSearchTool(config, provider, crewCap);
+
+        try {
+            delivery.set("telegram:42", "telegram", "42");
+            String ownerOutput = cappedTool.searchWeb("test");
+            assertTrue(ownerOutput.length() > 600 && ownerOutput.length() <= 1200,
+                    "owner length=" + ownerOutput.length());
+            assertTrue(ownerOutput.contains("cut, "), ownerOutput);
+            assertTrue(ownerOutput.contains("characters left"), ownerOutput);
+
+            delivery.set("qlawkus-crew-0123456789abcdef-research", "telegram", "42", true);
+            String crewOutput = cappedTool.searchWeb("test");
+            assertTrue(crewOutput.length() <= 600, "crew length=" + crewOutput.length());
+            assertTrue(crewOutput.contains("[truncated]"), crewOutput);
+            assertTrue(crewOutput.contains("cut, "), crewOutput);
+            assertTrue(crewOutput.contains("characters left"), crewOutput);
+            assertTrue(crewOutput.endsWith("</web-search-data>"), crewOutput);
+        } finally {
+            delivery.clear();
+        }
     }
 
     @Test
