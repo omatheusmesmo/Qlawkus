@@ -68,6 +68,32 @@ The markdown directories default under `${user.home}/.qlawkus` and are configura
 
 In the Docker images these sit under the container `HOME` (`/home/default`), which is backed by the `qlawkus_workspace` named volume, so they persist across restarts. They live outside the agent's shell workspace (`QLAWKUS_WORKSPACE_ROOT`), so the agent mutates them only through the cognition tools, never by raw file edits.
 
+[#_stopping_or_resetting_a_compose_stack]
+== Stopping or resetting a Compose stack
+
+Stop a stack without deleting its data with `./run.sh local down`. The helper removes the containers and keeps their named volumes, so the workspace, Postgres databases and downloaded Ollama models remain available the next time you start it.
+
+To remove only the Postgres data while keeping the workspace and Ollama model cache, stop the stack first and remove its database volume:
+
+[source,bash]
+----
+./run.sh local down
+docker volume rm qlawkus_postgres
+----
+
+This deletes every database in that volume, including cognition data stored in Postgres and the Google and Brag databases. Markdown files in `qlawkus_workspace` and Ollama models remain. If you use `pgvector` or `hybrid`, do not run this when you need to keep the database-backed part of the agent's state.
+
+If a `qlawkus_pgdata` volume from PostgreSQL 17 still holds data, `./run.sh` refuses to start while `qlawkus_postgres` is missing. To start with an empty database, create it yourself with `docker volume create qlawkus_postgres`. Neither this reset nor the full wipe below removes the old volume.
+
+For a deliberate full wipe, Compose can remove the volumes declared by the local stack:
+
+[source,bash]
+----
+docker compose -f docker-compose.local.yml down -v
+----
+
+This also deletes `qlawkus_workspace`, `qlawkus_postgres`, `qlawkus_ollama-data`, `qlawkus_lgtm-data`, `qlawkus_agentdev_home` and the SearXNG volumes. The workspace and Postgres volumes are shared by the other Compose modes, so this removes their agent data and credentials too; `qlawkus_agentdev_home` holds runtime-installed tools (see xref:workspace-image.adoc[Workspace Image]). Stop every stack using them and make a backup first if you may want that data later. Ollama has to download its models again on the next start.
+
 == Back up and restore state
 
 Everything the agent knows lives in two places, and a backup is a copy of both: the files under `HOME` and, for a `pgvector` or `hybrid` build, the PostgreSQL databases. In the Compose stacks they are the named volumes `qlawkus_workspace` (mounted at `/home/default`) and `qlawkus_postgres`. A run from source keeps the files under `~/.qlawkus`.

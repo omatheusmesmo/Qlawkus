@@ -65,6 +65,7 @@ class ConsoleLoginTest {
                 .body(containsString("name=\"username\""))
                 .body(containsString("name=\"password\""))
                 .body(containsString("/console/app.css"))
+                .body(containsString("href=\"/console/favicon.svg\""))
                 .body(containsString("/console/theme.js"))
                 .body(not(containsString("<script>")));
 
@@ -93,6 +94,7 @@ class ConsoleLoginTest {
                 .cookie(COOKIE_NAME, sessionCookie.getValue())
                 .when().get("/console/memory")
                 .then().statusCode(200)
+                .body(containsString("href=\"/console/favicon.svg\""))
                 .body(containsString(USER))
                 .body(containsString("action=\"/console/logout\""))
                 .body(containsString("Sign out"));

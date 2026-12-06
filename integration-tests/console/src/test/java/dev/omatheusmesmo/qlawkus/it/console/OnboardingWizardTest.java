@@ -118,6 +118,7 @@ class OnboardingWizardTest {
     ConsoleAuth.session()
         .when().get("/console/setup")
         .then().statusCode(200)
+        .body(containsString("href=\"/console/favicon.svg\""))
         .body(containsString("First-run setup"))
         .body(containsString("/console/setup/llm"))
         .body(containsString("/console/setup/github"))

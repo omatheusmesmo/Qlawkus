@@ -12,7 +12,7 @@ status=0
 
 fail() { echo "FAIL: $*" >&2; status=1; }
 
-pages=$(grep -o 'href="/console[^"]*"' "$nav" | sed 's/href="//; s/"$//' | grep -v '\.css$' | sort -u)
+pages=$(grep -o 'href="/console[^"]*"' "$nav" | sed 's/href="//; s/"$//' | grep -vE '\.[a-z0-9]+$' | sort -u)
 [ -n "$pages" ] || fail "no console pages found in $nav"
 
 for href in $pages; do

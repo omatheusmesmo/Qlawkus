@@ -40,6 +40,9 @@ Discord and Telegram adapters with voice in and out. Slack and WhatsApp adapters
 Tools::
 Google Workspace (Gmail, Calendar, Drive, Sheets, Storage), a brag-document tool, and a sandboxed shell.
 
+Permissions::
+The owner controls which tool actions run, need approval, or stay hidden. See xref:approvals.adoc[Owner Approvals].
+
 Console::
 An optional server-rendered admin UI at `/console`: a first-run setup wizard plus memory, skills, cognition, configuration, and schedule management. No Node build, no separate frontend.
 
