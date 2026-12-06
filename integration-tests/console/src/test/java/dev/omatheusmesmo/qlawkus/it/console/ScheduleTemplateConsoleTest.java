@@ -9,16 +9,20 @@ import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -28,7 +32,26 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @QuarkusTest
+@TestProfile(ScheduleTemplateConsoleTest.CatalogProfile.class)
 class ScheduleTemplateConsoleTest {
+    public static class CatalogProfile implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("qlawkus.console.schedule.templates-file",
+                    "src/test/resources/schedule-escaping-fixture.json");
+        }
+    }
+
+    @Test
+    void escapesCustomTemplateTextInTheRenderedPage() {
+        session(ConsoleAuth.login("qlawkus", "qlawkus-test")).get("/console/schedule").then().statusCode(200)
+                .body(containsString("value=\"escaping-fixture\""))
+                .body(containsString("data-prompt=\"Review &quot;quoted&quot; &lt;notes&gt;.\""))
+                .body(containsString("data-description=\"Show &quot;quoted&quot; &lt;details&gt;.\""))
+                .body(containsString("Escaping &lt;fixture&gt;"))
+                .body(not(containsString("Escaping <fixture>")));
+    }
+
     @Inject DynamicTaskScheduler tasks;
     @Inject ScheduledTaskStore store;
     @InjectMock OwnerChatDirectory chats;

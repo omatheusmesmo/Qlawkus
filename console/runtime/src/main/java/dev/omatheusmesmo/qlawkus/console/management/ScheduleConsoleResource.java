@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.console.management;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
+import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleConfig;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
@@ -88,7 +89,8 @@ public class ScheduleConsoleResource {
                                     ConfigMetadataIndex metadata,
                                     OwnerChatDirectory ownerChats,
                                     AgentConfig agentConfig,
-                                    Instance<TaskProviderAvailability> availability) {
+                                    Instance<TaskProviderAvailability> availability,
+                                    ConsoleConfig consoleConfig) {
         this.scheduleTemplate = scheduleTemplate;
         this.scheduler = scheduler;
         this.runtimeToggleConfig = runtimeToggleConfig;
@@ -100,8 +102,7 @@ public class ScheduleConsoleResource {
         this.availability = availability;
         this.mpConfig = ConfigProvider.getConfig();
         this.templates = ScheduleTemplateCatalog.load(
-                mpConfig.getOptionalValue("qlawkus.console.schedule.templates-file", String.class)
-                        .map(java.nio.file.Path::of));
+                consoleConfig.schedule().templatesFile().map(java.nio.file.Path::of));
     }
 
     @GET

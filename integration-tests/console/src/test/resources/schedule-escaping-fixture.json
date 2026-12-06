@@ -1,0 +1,11 @@
+[
+  {
+    "id": "escaping-fixture",
+    "title": "Escaping <fixture>",
+    "description": "Show \"quoted\" <details>.",
+    "prompt": "Review \"quoted\" <notes>.",
+    "time": "09:00",
+    "days": ["MON"],
+    "requires": []
+  }
+]
