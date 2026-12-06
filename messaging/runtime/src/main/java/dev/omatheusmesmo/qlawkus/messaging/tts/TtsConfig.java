@@ -56,5 +56,11 @@ public interface TtsConfig {
 
         /** Optional provider key to try if this provider fails (e.g. a local fallback). */
         Optional<String> fallback();
+
+        /**
+         * BCP-47 language tag the {@code riva} kind sends to a Riva speech NIM, such as {@code pt-BR} or
+         * {@code en-US}. The other kinds take the language from the provider key and ignore it.
+         */
+        Optional<String> language();
     }
 }

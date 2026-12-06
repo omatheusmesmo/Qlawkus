@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressReporter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
+import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressTurn;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
@@ -247,7 +248,7 @@ public class MessagingOrchestrator {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(audio -> notificationService.sendVoice(
                         channel, message.replyChatId(), audio,
-                        voiceFilename(result.text()), result.text(), conversation))
+                        voiceFilename(result.text(), audio), result.text(), conversation))
                     .onFailure().recoverWithUni(() -> notificationService.send(
                         channel, message.replyChatId(), result.text(), conversation));
             }
@@ -272,7 +273,7 @@ public class MessagingOrchestrator {
         return settled != null ? settled : ttsConfig.defaultLanguage();
     }
 
-    private String voiceFilename(String text) {
+    private String voiceFilename(String text, byte[] audio) {
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT)
@@ -291,7 +292,7 @@ public class MessagingOrchestrator {
             }
         }
         String result = slug.toString().replaceAll("-+", "-").replaceAll("^-|-$", "");
-        return (result.isBlank() ? "resposta" : result) + ".mp3";
+        return (result.isBlank() ? "resposta" : result) + "." + VoiceAudio.extension(audio);
     }
 
     private String stripForSpeech(String text) {

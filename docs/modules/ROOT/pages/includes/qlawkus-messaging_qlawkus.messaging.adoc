@@ -385,6 +385,27 @@ endif::add-copy-button-to-env-var[]
 |string
 |
 
+a| [[qlawkus-messaging_qlawkus-messaging-tts-providers-providers-language]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-tts-providers-providers-language[`+++qlawkus.messaging.tts.providers."providers".language+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.tts.providers."providers".language+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+BCP-47 language tag the `riva` kind sends to a Riva speech NIM, such as `pt-BR` or `en-US`. The other kinds take the language from the provider key and ignore it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_TTS_PROVIDERS__PROVIDERS__LANGUAGE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_TTS_PROVIDERS__PROVIDERS__LANGUAGE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 |===
 
 ifndef::no-duration-note[]

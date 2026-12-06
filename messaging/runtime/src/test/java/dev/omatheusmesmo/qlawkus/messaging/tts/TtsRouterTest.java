@@ -107,6 +107,7 @@ class TtsRouterTest {
             @Override public String voice() { return "v"; }
             @Override public String responseFormat() { return "mp3"; }
             @Override public Optional<String> fallback() { return Optional.ofNullable(fallback); }
+            @Override public Optional<String> language() { return Optional.empty(); }
         };
     }
 
