@@ -76,7 +76,6 @@ public class GitHubCommandBroker {
     private static final Pattern SAFE_REF = Pattern.compile("[A-Za-z0-9_./@:+-]{1,240}");
     private static final Pattern SAFE_DEPTH = Pattern.compile("[0-9]{1,6}");
     private static final Pattern AUTH_DIRECTORY = Pattern.compile("/tmp/qlawkus-gh-auth-[0-9a-f-]{36}");
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     @Inject
     ChildEnvironment childEnvironment;
@@ -202,7 +201,7 @@ public class GitHubCommandBroker {
 
     private static String newBrokerCapability() {
         byte[] secret = new byte[32];
-        RANDOM.nextBytes(secret);
+        new SecureRandom().nextBytes(secret);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     }
 

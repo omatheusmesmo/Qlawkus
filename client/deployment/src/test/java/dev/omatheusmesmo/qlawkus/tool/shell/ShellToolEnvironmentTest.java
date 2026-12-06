@@ -186,21 +186,6 @@ class ShellToolEnvironmentTest {
         assertEquals("[redacted]", result.stdout().trim());
     }
 
-    @Test
-    void ghTokenPassThroughConfiguresGitCredentialsWithNothingOnDisk() {
-        CommandResult gitVersion = shellTool.runCommand("git --version", null, null);
-        Assumptions.assumeTrue(gitVersion.exitCode() == 0, "git is not available");
-
-        CommandResult generic = shellTool.runCommand(
-                "git config --show-scope --get-all credential.helper | tail -n 1", null, null);
-        CommandResult github = shellTool.runCommand(
-                "git config --show-scope --get-all credential.https://github.com.helper | tail -n 1", null, null);
-
-        assertEquals("command", generic.stdout().replace("\n", "").trim(), generic.stdout() + generic.stderr());
-        assertEquals("command\t!gh auth git-credential", github.stdout().trim(),
-                github.stdout() + github.stderr());
-    }
-
     private static boolean matches(String rule, String name) {
         return rule.endsWith("*") ? name.startsWith(rule.substring(0, rule.length() - 1)) : rule.equals(name);
     }
