@@ -38,6 +38,7 @@ import dev.omatheusmesmo.qlawkus.store.pg.JournalRepository;
 import dev.omatheusmesmo.qlawkus.store.pg.SkillEntity;
 import io.quarkus.logging.Log;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.file.Files;
@@ -91,6 +92,7 @@ public class CognitionReconciler {
   }
 
   /** Counts of records copied into each side during a reconcile/migrate pass. */
+  @RegisterForReflection
   public record Stats(long toPg, long toFiles) {
     public static final Stats EMPTY = new Stats(0, 0);
 
