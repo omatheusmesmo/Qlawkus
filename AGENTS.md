@@ -10,6 +10,10 @@ mvn -pl app -am quarkus:dev              # from the root: app/ is the only runna
 
 Changing `client/` requires re-running `mvn install -pl client/deployment -am` then restarting dev mode. Selecting only `-pl client` installs the aggregator POM, not the extension jars. Hot reload does NOT apply to extension code.
 
+## Configuration Defaults
+
+Never give a required config property an empty default (`${ENV_VAR:}`) in `app/src/main/resources/application.properties` or an extension's properties. SmallRye Config rejects an empty String for a required `String` at boot with `SRCFG00040: The config property ... is defined as the empty String ("")` and the process exits before binding its port. Use a concrete default (match a sibling provider, such as `http://localhost:8000`) or declare the mapping `Optional<String>` when absence is valid. Check sibling keys' defaults when adding an env override: the PR test matrix boots the integration-test apps, not the published `app` image, so this failure stays green there and only appears in the `publish-images` smoke boot. Before merging a config change, run that smoke locally: build the `image` composition, start the container, wait for the `setup token` line in `docker logs`, and curl `/q/health/live`.
+
 ## Worktree and Branch Cleanup
 
 After merging a PR, remove its clean feature worktree and both local and remote feature branches. Verify the merged PR and its head before deleting: rebase merges rewrite commit IDs, so use the merged PR head or patch equivalence when ancestry alone does not establish the merge. A branch already deleted remotely needs no further action.
