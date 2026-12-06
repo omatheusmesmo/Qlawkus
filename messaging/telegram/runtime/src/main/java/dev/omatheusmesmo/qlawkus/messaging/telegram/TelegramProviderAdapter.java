@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
@@ -143,7 +144,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
         }
         var form = ClientMultipartForm.create()
                 .attribute("chat_id", chatId, null)
-                .binaryFileUpload("audio", filename, Buffer.buffer(audio), "audio/mpeg");
+                .binaryFileUpload("audio", filename, Buffer.buffer(audio), VoiceAudio.mediaType(audio));
         return botClient.sendAudio(token.get(), form)
                 .onItem().invoke(response -> {
                     if (response == null || !response.ok() || response.result() == null) {

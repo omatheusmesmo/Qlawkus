@@ -85,7 +85,7 @@ export TTS_PT_MODEL=eleven_multilingual_v2
 export TTS_PT_VOICE=your-voice-id
 ----
 
-Each provider also accepts `kind`, `response-format` (default `mp3`), and `fallback` (another provider key to try on failure). Set them through the config property `qlawkus.messaging.tts.providers.<lang>.<field>` (env `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_<FIELD>`).
+Each provider also accepts `kind`, `response-format` (default `mp3`), `fallback` (another provider key to try on failure) and `language` (a BCP-47 tag, read by the `riva` kind). Set them through the config property `qlawkus.messaging.tts.providers.<lang>.<field>` (env `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_<FIELD>`); the reference app also maps the short `TTS_PT_*` and `TTS_EN_*` names for Portuguese and English, and `TTS_EN_LOCAL_*` / `TTS_PT_LOCAL_*` for their local fallbacks.
 
 === Provider Kinds
 
@@ -95,11 +95,36 @@ Each provider also accepts `kind`, `response-format` (default `mp3`), and `fallb
 
 | `openai` | OpenAI-compatible `/v1/audio/speech` | `https://api.openai.com`
 | `elevenlabs` | ElevenLabs API | `https://api.elevenlabs.io`
+| `riva` | Riva speech NIM `POST /v1/audio/synthesize` (multipart form) | `http://localhost:9000`
 |===
+
+=== NVIDIA speech NIMs (`riva` kind)
+
+Every NVIDIA text-to-speech NIM answers on the Riva HTTP API, and so does the hosted `nvidia/magpie-tts-multilingual` on its invocation URL (`https://<function-id>.invocation.api.nvcf.nvidia.com`). That API is not OpenAI-compatible: it takes a multipart form, so the `openai` kind cannot talk to it and the `riva` kind exists for it.
+
+[source,bash]
+----
+export TTS_PT_KIND=riva
+export TTS_PT_BASE_URL=https://<function-id>.invocation.api.nvcf.nvidia.com
+export TTS_PT_API_KEY=your-nvidia-key
+export TTS_PT_MODEL=nvidia/magpie-tts-multilingual   # not sent: the NIM serves one model
+export TTS_PT_VOICE=Magpie-Multilingual.PT-BR.Diego
+export TTS_PT_LANGUAGE=pt-BR                         # required: the NIM refuses a request without it
+export TTS_PT_RESPONSE_FORMAT=opus                   # wav or opus; the NIM never returns mp3
+export TTS_PT_FALLBACK=pt_local                       # a local Piper provider when the NIM is unreachable
+----
+
+* `language` is a BCP-47 tag and is required. `GET /v1/audio/list_voices` lists the locales and voices the NIM serves; the hosted Magpie speaks `en-US`, `es-US`, `fr-FR`, `de-DE`, `zh-CN`, `vi-VN`, `it-IT`, `hi-IN`, `ja-JP`, `ko-KR`, `ar-XA` and `pt-BR`, and no other language.
+* `response-format` has to be `wav` or `opus`. An Opus request carries 48 kHz, because the NIM's default rate (22050 Hz) is not a valid Opus rate and fails. The file name and media type sent to the platform follow the bytes the provider returned, so an Opus reply is delivered as `.ogg` and a WAV reply as `.wav`.
+* The NIM refuses a reply whose audio is larger than 4 MB, which a long WAV can reach, so `opus` is the safer format for a long reply.
+* The whole text goes out in one request and the NIM refuses more than 2000 normalized characters, so a longer reply is spoken by the provider's `fallback`. A local Piper provider (`en_local`, `pt_local`, ...) is the usual fallback and keeps voice working without the network.
+* Each language needs its own provider entry: `TTS_PT_*` and `TTS_EN_*` for Portuguese and English, `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_*` for any other.
+
+The hosted NVIDIA speech-to-text NIMs are a different story. `nvidia/nemotron-transcribe` exposes the OpenAI-compatible `/v1/audio/transcriptions`, so `WHISPER_BASE_URL` can point at its invocation URL once the function is enabled for the account, and it accepts only WAV, FLAC and Ogg Opus audio. The hosted `openai/whisper-large-v3` is gRPC-only, so the HTTP client cannot use it.
 
 === Timeouts and retries
 
-The `openai` kind uses the REST Client `tts-openai-api` and the `elevenlabs` kind uses `tts-elevenlabs-api`, each with 15 seconds to connect and 120 seconds to read (`quarkus.rest-client.<name>.connect-timeout` and `read-timeout`, milliseconds). A 429, a 5xx or a network failure is retried up to three times with backoff before the provider counts as failed, and only then is its `fallback` tried. Other statuses fail at once.
+The `openai` kind uses the REST Client `tts-openai-api`, the `elevenlabs` kind uses `tts-elevenlabs-api` and the `riva` kind uses `tts-riva-api`, each with 15 seconds to connect and 120 seconds to read (`quarkus.rest-client.<name>.connect-timeout` and `read-timeout`, milliseconds). A 429, a 5xx or a network failure is retried up to three times with backoff before the provider counts as failed, and only then is its `fallback` tried. Other statuses fail at once.
 
 === How it works
 
@@ -329,7 +354,7 @@ The test profile sets small frame and utterance budgets, so the command raises t
 | Voice request answered as text | Set `TTS_ENABLED=true` and configure the provider for that language
 | TTS provider not configured | Set `TTS_<LANG>_*` for the requested language, or point it at `TTS_DEFAULT_LANGUAGE`
 | Wrong language voice | The agent must pass the right language code to `respondWithVoice`. In the live session, leave the Language selector on Auto or choose the language explicitly. In messaging, set `qlawkus.reply-language.enabled=true` so the reply language is detected from the text
-| Audio format errors | Set the provider's `response-format` to `mp3`
+| Audio format errors | Set the provider's `response-format` to `mp3`. The `riva` kind is the exception: a Riva NIM returns `wav` or `opus` only
 |===
 
 See xref:config-reference.adoc[Configuration] for all voice-related environment variables.

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
+import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -10,14 +11,12 @@ import java.util.List;
  * Default speech adapter: the messaging text-to-speech router. Providers are the same
  * {@code qlawkus.messaging.tts.providers.*} entries the messaging channels use, so a self-hosted server
  * works here without a paid voice API, and the languages offered to the page are exactly the ones the
- * router has a provider for. The router's responses are mp3, which is what the messaging providers request
- * by default.
+ * router has a provider for. The media type sent to the page follows the bytes the provider returned, which
+ * are mp3 unless a provider is configured for another format.
  */
 @DefaultBean
 @ApplicationScoped
 public class TtsRouterSpeech implements VoiceSpeech {
-
-    private static final String MP3 = "audio/mpeg";
 
     private final TtsRouter router;
 
@@ -28,7 +27,8 @@ public class TtsRouterSpeech implements VoiceSpeech {
 
     @Override
     public Speech synthesize(String text, String language) {
-        return new Speech(MP3, router.synthesize(text, language));
+        byte[] audio = router.synthesize(text, language);
+        return new Speech(VoiceAudio.mediaType(audio), audio);
     }
 
     @Override

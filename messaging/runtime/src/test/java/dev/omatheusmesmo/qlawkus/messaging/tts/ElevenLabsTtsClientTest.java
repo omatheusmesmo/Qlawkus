@@ -33,6 +33,7 @@ class ElevenLabsTtsClientTest {
             @Override public String voice() { return "v"; }
             @Override public String responseFormat() { return "mp3"; }
             @Override public Optional<String> fallback() { return Optional.empty(); }
+            @Override public Optional<String> language() { return Optional.empty(); }
         };
     }
 }
