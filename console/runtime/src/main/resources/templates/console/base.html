@@ -41,6 +41,7 @@
             <a class="nav-item{#if active == 'overview'} is-active{/if}" href="/console"{#if active == 'overview'} aria-current="page"{/if}>Overview</a>
             <a class="nav-item{#if active == 'chat'} is-active{/if}" href="/console/chat"{#if active == 'chat'} aria-current="page"{/if}>Chat</a>
             <a class="nav-item{#if active == 'approvals'} is-active{/if}" href="/console/approvals"{#if active == 'approvals'} aria-current="page"{/if}>Approvals</a>
+            <a class="nav-item{#if active == 'permissions'} is-active{/if}" href="/console/permissions"{#if active == 'permissions'} aria-current="page"{/if}>Permissions</a>
             {#if inject:consoleNavigation.hasFeature('crews')}
             <a class="nav-item{#if active == 'crews'} is-active{/if}" href="/console/crews"{#if active == 'crews'} aria-current="page"{/if}>Crews</a>
             {/if}

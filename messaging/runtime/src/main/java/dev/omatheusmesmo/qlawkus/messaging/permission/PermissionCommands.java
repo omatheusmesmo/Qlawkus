@@ -27,7 +27,8 @@ public class PermissionCommands {
     private static final Pattern COMMAND = Pattern.compile("/permissions(?:\\s+.*)?", Pattern.CASE_INSENSITIVE
             | Pattern.DOTALL);
     private static final String USAGE = "Usage: /permissions, /permissions <group> <operation> <allow|ask|deny>, "
-            + "/permissions default <operation> <allow|ask|deny>, /permissions tool <name> <allow|ask|deny>, "
+            + "/permissions default <operation> <allow|ask|deny>, /permissions cycle <group> <operation>, "
+            + "/permissions tool <name> <allow|ask|deny>, "
             + "/permissions preset <readonly|ask-writes|trusted> or /permissions explain <tool>.";
 
     private final PermissionService permissions;
@@ -39,6 +40,11 @@ public class PermissionCommands {
 
     public static boolean isCommand(String text) {
         return text != null && COMMAND.matcher(text.strip()).matches();
+    }
+
+    /** The overview command is the entry point for the interactive Telegram and Discord matrix cards. */
+    public static boolean isOverviewCommand(String text) {
+        return text != null && "/permissions".equalsIgnoreCase(text.strip());
     }
 
     /**
@@ -62,6 +68,9 @@ public class PermissionCommands {
         }
         if (words.length == 3 && "preset".equals(first)) {
             return render(permissions.applyPreset(words[2], actor, origin));
+        }
+        if (words.length == 4 && "cycle".equals(first)) {
+            return render(permissions.cycleCell(words[2], words[3], actor, origin));
         }
         if (words.length == 4 && "tool".equals(first)) {
             return render(permissions.setTool(words[2], words[3], actor, origin));

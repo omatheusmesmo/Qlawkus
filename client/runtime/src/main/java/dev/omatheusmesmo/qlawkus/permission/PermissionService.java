@@ -142,6 +142,25 @@ public class PermissionService {
         return handle(prepareCell(group, operation, level), actor, origin, false);
     }
 
+    /** Advances a cell from its live value in the order allow, ask, deny, allow. */
+    public synchronized Outcome cycleCell(String group, String operation, Actor actor,
+            AgentDeliveryContext.Snapshot origin) {
+        Optional<AccessClass> parsedOperation = PermissionConfigReader.parseOperation(operation);
+        if (parsedOperation.isEmpty()) {
+            return handle(prepareCell(group, operation, null), actor, origin, false);
+        }
+        String normalizedGroup = group == null ? "" : group.strip().toLowerCase(Locale.ROOT);
+        boolean defaultRow = DEFAULT_GROUP.equals(normalizedGroup);
+        if (!defaultRow && !policy.matrix().groups().contains(normalizedGroup)) {
+            return handle(prepareCell(group, operation, PermissionLevel.ALLOW.label()), actor, origin, false);
+        }
+        AccessClass accessClass = parsedOperation.get();
+        PermissionLevel current = defaultRow ? policy.matrix().operationDefault(accessClass).level()
+                : policy.matrix().cell(normalizedGroup, accessClass).level();
+        PermissionLevel next = PermissionLevel.values()[(current.ordinal() + 1) % PermissionLevel.values().length];
+        return handle(prepareCell(normalizedGroup, operation, next.label()), actor, origin, false);
+    }
+
     /** Proposes setting one cell or operation default; never applies directly. */
     public synchronized Outcome proposeCell(String group, String operation, String level, Actor actor,
             AgentDeliveryContext.Snapshot origin) {

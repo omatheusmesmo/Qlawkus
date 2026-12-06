@@ -106,6 +106,14 @@ public class NotificationService {
                 });
     }
 
+    /** Sends several related cards in order, as used by the per-group permission keyboard. */
+    public Uni<Void> sendCards(String providerId, String chatId, List<MessageCard> cards, String conversation) {
+        return Multi.createFrom().iterable(cards)
+                .onItem().transformToUniAndConcatenate(card -> sendCardTracked(providerId, chatId, card, conversation))
+                .collect().asList()
+                .replaceWithVoid();
+    }
+
     /**
      * Shows a new state of a card sent earlier as {@code messageRef}. A failure is logged and swallowed: the
      * card keeps its last state, and the chat still gets the reply that follows the change.

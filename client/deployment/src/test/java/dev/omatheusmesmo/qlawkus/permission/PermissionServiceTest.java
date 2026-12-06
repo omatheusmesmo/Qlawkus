@@ -98,6 +98,19 @@ class PermissionServiceTest {
     }
 
     @Test
+    void cyclingAChatCellUsesItsLiveValueAndStillRequiresApprovalToLoosen() {
+        assertEquals(APPLIED, service.cycleCell("calendar", "delete", CHAT, ORIGIN).status());
+        assertEquals(ASK, levelOf("deleteEvent"));
+
+        assertEquals(APPLIED, service.cycleCell("calendar", "delete", CHAT, ORIGIN).status());
+        assertEquals(DENY, levelOf("deleteEvent"));
+
+        PermissionService.Outcome loosen = service.cycleCell("calendar", "delete", CHAT, ORIGIN);
+        assertEquals(PENDING, loosen.status());
+        assertEquals(DENY, levelOf("deleteEvent"));
+    }
+
+    @Test
     void looseningFromChatIsNotAppliedAndWaitsForTheOwner() {
         service.set("calendar", "delete", "deny", CHAT, ORIGIN);
 

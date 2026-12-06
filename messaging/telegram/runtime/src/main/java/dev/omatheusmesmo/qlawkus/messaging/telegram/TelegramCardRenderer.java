@@ -16,6 +16,7 @@ public final class TelegramCardRenderer {
 
     private static final String SPECIAL = "\\_*[]()~`>#+-=|{}.!";
     private static final String CODE_SPECIAL = "`\\";
+    private static final int BUTTONS_PER_ROW = 3;
 
     private TelegramCardRenderer() {
     }
@@ -35,10 +36,12 @@ public final class TelegramCardRenderer {
         if (card.actions().isEmpty()) {
             return new TelegramBotClient.InlineKeyboardMarkup(List.of());
         }
-        List<TelegramBotClient.InlineKeyboardButton> row = card.actions().stream()
-                .map(TelegramCardRenderer::button)
-                .toList();
-        return new TelegramBotClient.InlineKeyboardMarkup(List.of(row));
+        List<List<TelegramBotClient.InlineKeyboardButton>> rows = new ArrayList<>();
+        for (int start = 0; start < card.actions().size(); start += BUTTONS_PER_ROW) {
+            rows.add(card.actions().subList(start, Math.min(start + BUTTONS_PER_ROW, card.actions().size()))
+                    .stream().map(TelegramCardRenderer::button).toList());
+        }
+        return new TelegramBotClient.InlineKeyboardMarkup(rows);
     }
 
     static String escape(String text) {

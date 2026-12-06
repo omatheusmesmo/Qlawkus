@@ -108,7 +108,15 @@
       busy(source, false);
     }
     var target = detail.target;
-    if (!target || !xhr || !(xhr.status === 204 || xhr.status >= 400)) {
+    if (!target || !xhr) {
+      return;
+    }
+    var successful = xhr.status >= 200 && xhr.status < 300;
+    if (successful && source && source.hasAttribute("data-refresh-on-success")) {
+      window.location.reload();
+      return;
+    }
+    if (!(xhr.status === 204 || xhr.status >= 400)) {
       return;
     }
     var ok = xhr.status === 204;

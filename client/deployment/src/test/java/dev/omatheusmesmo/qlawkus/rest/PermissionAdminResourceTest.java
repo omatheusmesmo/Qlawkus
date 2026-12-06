@@ -33,6 +33,8 @@ class PermissionAdminResourceTest {
         given().when().get(BASE).then().statusCode(401);
         given().contentType(ContentType.JSON).body("{\"level\":\"ask\"}").when()
                 .put(BASE + "/cells/shell/execute").then().statusCode(401);
+        given().contentType("application/x-www-form-urlencoded").formParam("level", "ask").when()
+                .put(BASE + "/cells/shell/execute").then().statusCode(401);
         given().contentType(ContentType.JSON).body("{\"level\":\"ask\"}").when()
                 .put(BASE + "/tools/readFile").then().statusCode(401);
         given().when().post(BASE + "/presets/readonly").then().statusCode(401);
@@ -62,6 +64,15 @@ class PermissionAdminResourceTest {
                 .put(BASE + "/cells/shell/read").then().statusCode(200).body("status", equalTo("APPLIED"));
         owner().when().get(BASE).then()
                 .body("groups.find { it.group == 'shell' }.cells.read.level", equalTo("allow"));
+    }
+
+    @Test
+    void theConsoleFormEncodingUsesTheSameAuthenticatedPermissionEndpoint() {
+        owner().contentType("application/x-www-form-urlencoded").formParam("level", "ask").when()
+                .put(BASE + "/cells/shell/read").then().statusCode(200).body("status", equalTo("APPLIED"));
+
+        owner().when().get(BASE).then()
+                .body("groups.find { it.group == 'shell' }.cells.read.level", equalTo("ask"));
     }
 
     @Test

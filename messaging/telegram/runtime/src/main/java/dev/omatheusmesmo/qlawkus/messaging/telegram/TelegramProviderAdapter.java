@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -237,12 +238,17 @@ public class TelegramProviderAdapter implements MessagingProvider {
             return Uni.createFrom().voidItem();
         }
         TelegramUpdate.TelegramMessage origin = press.message();
-        Optional<MessagingMessage> command = origin == null || origin.chat() == null || press.from() == null
-                ? Optional.empty()
-                : ApprovalCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
+        boolean validOrigin = origin != null && origin.chat() != null && press.from() != null;
+        Optional<MessagingMessage> nonPermissionCommand = validOrigin
+                ? ApprovalCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
                         String.valueOf(press.from().id()), press.data())
                         .or(() -> CrewQuestionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
-                                String.valueOf(press.from().id()), press.data()));
+                                String.valueOf(press.from().id()), press.data()))
+                : Optional.empty();
+        Optional<MessagingMessage> command = nonPermissionCommand.or(() -> validOrigin
+                ? PermissionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
+                        String.valueOf(press.from().id()), press.data())
+                : Optional.empty());
         if (command.isEmpty()) {
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();
@@ -254,7 +260,11 @@ public class TelegramProviderAdapter implements MessagingProvider {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();
         }
         return orchestrator.process(message)
-                .onItem().invoke(ignored -> removeButtons(token.get(), message.chatId(), origin.messageId()))
+                .onItem().invoke(ignored -> {
+                    if (nonPermissionCommand.isPresent()) {
+                        removeButtons(token.get(), message.chatId(), origin.messageId());
+                    }
+                })
                 .onFailure().invoke(failure -> Log.errorf(failure, "Telegram: approval button press failed userId=%s",
                         message.userId()))
                 .onFailure().recoverWithNull()

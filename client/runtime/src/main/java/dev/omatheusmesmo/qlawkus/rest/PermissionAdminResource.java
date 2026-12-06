@@ -22,6 +22,7 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
 import java.util.List;
 import java.util.Map;
+import org.jboss.resteasy.reactive.RestForm;
 
 /**
  * The owner's view and control of the tool permission matrix. The authenticated admin may tighten or
@@ -51,6 +52,15 @@ public class PermissionAdminResource {
     public Response setCell(@PathParam("group") String group, @PathParam("operation") String operation,
             PermissionLevelRequest body, @Context SecurityContext security) {
         return respond(permissions.set(group, operation, level(body), actor(security), NO_ORIGIN));
+    }
+
+    /** Form-encoded variant for the server-rendered console; it reaches the same owner API path and writer. */
+    @PUT
+    @Path("cells/{group}/{operation}")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response setCell(@PathParam("group") String group, @PathParam("operation") String operation,
+            @RestForm String level, @Context SecurityContext security) {
+        return respond(permissions.set(group, operation, level, actor(security), NO_ORIGIN));
     }
 
     @PUT
