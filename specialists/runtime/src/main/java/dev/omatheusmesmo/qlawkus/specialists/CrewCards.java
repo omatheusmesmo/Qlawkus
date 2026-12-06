@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardText;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
@@ -12,6 +14,8 @@ import java.util.List;
 
 final class CrewCards {
 
+    static final String QUESTION_WARNING =
+            "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
     private static final int MAX_TITLE_CHARS = 120;
 
     private CrewCards() {
@@ -68,6 +72,38 @@ final class CrewCards {
             card.progress((int) done, crew.workers().size());
         }
         return card.footer(footer(crew, maxTokens)).build();
+    }
+
+    static MessageCard question(Crew crew, CrewWorker worker, CrewQuestion question) {
+        MessageCard.Builder card = MessageCard.builder(CardKind.QUESTION, CardState.NEEDS_YOU, "Worker question")
+                .line(new OwnedText(QUESTION_WARNING))
+                .line(new UntrustedText(question.question()))
+                .field("Crew", new UntrustedText(bounded(crew.title())))
+                .field("Worker", new UntrustedText(worker.name()));
+        String instruction = question.options().isEmpty()
+                ? ". Reply to this message or send /answer " + question.id() + " <text>."
+                : ". Pick an option, reply to this message, or send /answer " + question.id() + " <text>.";
+        card.footer("Question " + question.id() + instruction);
+        for (int i = 0; i < question.options().size(); i++) {
+            String option = question.options().get(i);
+            card.action(new CardAction(option, "qc:" + question.id() + ":" + i,
+                    "/answer " + question.id() + " " + option, CardTone.NEUTRAL));
+        }
+        return card.build();
+    }
+
+    static MessageCard questionSettled(MessageCard prompt, CardState state, String outcomeLine) {
+        MessageCard.Builder card = MessageCard.builder(prompt.kind(), state, prompt.title());
+        int keep = Math.min(prompt.lines().size(), MessageCard.MAX_LINES - 1);
+        for (int i = 0; i < keep; i++) {
+            card.line(prompt.lines().get(i));
+        }
+        card.line(new OwnedText(outcomeLine));
+        prompt.fields().forEach(field -> field.mark().ifPresentOrElse(
+                mark -> card.field(mark, field.label(), field.value()),
+                () -> card.field(field.label(), field.value())));
+        prompt.footer().ifPresent(card::footer);
+        return card.build();
     }
 
     private static void workers(MessageCard.Builder card, Crew crew, long workerShare) {

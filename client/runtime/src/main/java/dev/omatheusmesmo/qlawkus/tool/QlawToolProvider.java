@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
@@ -52,6 +53,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     @Inject
     Instance<ToolCallVeto> vetoes;
+
+    @Inject
+    Instance<CrewNoteDelivery> noteDelivery;
 
     @Inject
     AgentMeters meters;
@@ -173,9 +177,17 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         if (!names.add(spec.name())) {
             throw new IllegalStateException("Duplicate tool name: " + spec.name());
         }
-        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(executor, vetoes, delivery),
+        ToolExecutor noted = wrapNotes(executor);
+        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(noted, vetoes, delivery),
                 streamedTools);
         builder.add(spec, traced(spec.name(), new MeteredToolExecutor(spec.name(), bridged, meters, redactor), capturePayload));
+    }
+
+    private ToolExecutor wrapNotes(ToolExecutor executor) {
+        if (noteDelivery == null || noteDelivery.isUnsatisfied()) {
+            return executor;
+        }
+        return new CrewNoteToolExecutor(executor, delivery, noteDelivery.get());
     }
 
     @Override

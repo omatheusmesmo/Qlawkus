@@ -2,20 +2,26 @@ package dev.omatheusmesmo.qlawkus.console.crews;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
 import dev.omatheusmesmo.qlawkus.specialists.CrewAccess;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApproval;
 import dev.omatheusmesmo.qlawkus.specialists.CrewGrant;
+import dev.omatheusmesmo.qlawkus.specialists.CrewNote;
 import dev.omatheusmesmo.qlawkus.specialists.CrewOrigin;
+import dev.omatheusmesmo.qlawkus.specialists.CrewQuestion;
 import dev.omatheusmesmo.qlawkus.specialists.CrewWorker;
+import dev.omatheusmesmo.qlawkus.specialists.NoteStatus;
+import dev.omatheusmesmo.qlawkus.specialists.QuestionState;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsConfig.Tier;
 import dev.omatheusmesmo.qlawkus.specialists.WorkerState;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -158,6 +164,78 @@ class CrewViewsTest {
 
         assertEquals(60_000L, view.tokens());
         assertEquals(50_000L, view.share());
+    }
+
+    @Test
+    void workerViewsMapOpenAndBoundedPastQuestionsWithRawPlainText() {
+        List<CrewQuestion> questions = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            questions.add(new CrewQuestion("q" + i, "past " + i, List.of(), QuestionState.ANSWERED, T0.plusSeconds(i),
+                    T0.plusSeconds(i + 1), "ans " + i, "console:qlawkus", null, null, null));
+        }
+        questions.add(new CrewQuestion("q-timeout", "late?", List.of(), QuestionState.TIMEOUT, T0.plusSeconds(20),
+                T0.plusSeconds(25), null, null, null, null, null));
+        questions.add(new CrewQuestion("q-open", "<script>alert(1)</script> Choose?", List.of("one", "two"),
+                QuestionState.PENDING, T0.plusSeconds(30), null, null, null, null, null, null));
+
+        CrewWorker running = new CrewWorker("ask", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
+                T0, T0, null, null, null, List.of(), 0L, questions, List.of(), 0);
+        Crew crew = crew("o".repeat(16), T0, running);
+
+        WorkerView view = CrewViews.view(crew, T0, ZONE).workers().get(0);
+
+        assertNotNull(view.openQuestion());
+        assertEquals("q-open", view.openQuestion().id());
+        assertEquals("<script>alert(1)</script> Choose?", view.openQuestion().question());
+        assertEquals(List.of(new QuestionOptionView(0, "one"), new QuestionOptionView(1, "two")),
+                view.openQuestion().options());
+        assertEquals(10, view.pastQuestions().size());
+        assertEquals("Timed out", view.pastQuestions().getLast().state());
+        assertEquals("err", view.pastQuestions().getLast().tone());
+    }
+
+    @Test
+    void workerAndCrewViewsMapNotesAndPerWorkerControlFlags() {
+        CrewNote queuedNote = new CrewNote("n1", "first guidance", NoteStatus.QUEUED, T0, null, "owner");
+        CrewNote deliveredNote = new CrewNote("n2", "second guidance", NoteStatus.DELIVERED, T0.plusSeconds(2),
+                T0.plusSeconds(5), "owner");
+        CrewNote undeliveredNote = new CrewNote("n3", "missed guidance", NoteStatus.UNDELIVERED, T0.plusSeconds(3),
+                null, "owner");
+
+        CrewWorker running = new CrewWorker("run", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
+                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(queuedNote, deliveredNote), 0);
+        CrewWorker failed = new CrewWorker("fail", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.FAILED,
+                T0, T0, T0.plusSeconds(4), null, "RuntimeException", List.of(), 0L, List.of(), List.of(undeliveredNote),
+                0);
+        CrewWorker done = new CrewWorker("done", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.DONE,
+                T0, T0, T0.plusSeconds(4), "ok", null, List.of(), 0L, List.of(), List.of(), 0);
+
+        CrewView crewView = CrewViews.view(crew("p".repeat(16), T0, running, failed, done), T0, ZONE);
+
+        assertEquals(3, crewView.notes().size());
+        assertEquals("queued", crewView.notes().get(0).status());
+        assertEquals("delivered", crewView.notes().get(1).status());
+        assertEquals("undelivered", crewView.notes().get(2).status());
+
+        assertTrue(crewView.workers().get(0).cancellable());
+        assertFalse(crewView.workers().get(0).retryable());
+        assertFalse(crewView.workers().get(1).cancellable());
+        assertTrue(crewView.workers().get(1).retryable());
+        assertFalse(crewView.workers().get(2).cancellable());
+        assertFalse(crewView.workers().get(2).retryable());
+    }
+
+    @Test
+    void undatedCrewNotesSortAfterDatedNotes() {
+        CrewNote undated = new CrewNote("n1", "undated note", NoteStatus.QUEUED, null, null, "owner");
+        CrewNote dated = new CrewNote("n2", "dated note", NoteStatus.QUEUED, T0, null, "owner");
+        CrewWorker worker = new CrewWorker("run", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
+                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(undated, dated), 0);
+
+        CrewView crewView = CrewViews.view(crew("q".repeat(16), T0, worker), T0, ZONE);
+
+        assertEquals(List.of("dated note", "undated note"),
+                crewView.notes().stream().map(NoteView::text).toList());
     }
 
     private static String origin(CrewOrigin origin) {

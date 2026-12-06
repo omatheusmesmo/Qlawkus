@@ -5,14 +5,19 @@ import dev.omatheusmesmo.qlawkus.console.management.TimeLabel;
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApproval;
 import dev.omatheusmesmo.qlawkus.specialists.CrewGrant;
+import dev.omatheusmesmo.qlawkus.specialists.CrewNote;
 import dev.omatheusmesmo.qlawkus.specialists.CrewOrigin;
+import dev.omatheusmesmo.qlawkus.specialists.CrewQuestion;
 import dev.omatheusmesmo.qlawkus.specialists.CrewWorker;
+import dev.omatheusmesmo.qlawkus.specialists.NoteStatus;
+import dev.omatheusmesmo.qlawkus.specialists.QuestionState;
 import dev.omatheusmesmo.qlawkus.specialists.WorkerState;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -23,6 +28,11 @@ import java.util.Objects;
  */
 final class CrewViews {
 
+    static final String QUESTION_WARNING =
+            "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
+    private static final int MAX_PAST_QUESTIONS = 10;
+    private static final int MAX_WORKER_NOTES = 5;
+    private static final int MAX_CREW_NOTES = 10;
     private static final String APPROVAL_ANCHOR = "/console/approvals#approval-";
     private static final List<WorkerState> SUMMARY_ORDER = List.of(WorkerState.QUEUED, WorkerState.RUNNING,
             WorkerState.DONE, WorkerState.FAILED, WorkerState.TIMEOUT, WorkerState.CANCELLED, WorkerState.INTERRUPTED);
@@ -46,7 +56,8 @@ final class CrewViews {
         List<WorkerView> workers = crew.workers().stream()
                 .map(worker -> worker(worker, now, zone, workerShare)).toList();
         return new CrewView(crew.id(), crew.title(), stateOf(crew), active(crew), TimeLabel.of(crew.createdAt(), zone),
-                duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()), workers);
+                duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()), workers,
+                crewNotes(crew, zone));
     }
 
     static String duration(Duration elapsed) {
@@ -89,10 +100,90 @@ final class CrewViews {
 
     private static WorkerView worker(CrewWorker worker, Instant now, ZoneId zone, long workerShare) {
         List<ApprovalLine> approvals = worker.approvals().stream().map(approval -> approval(approval, zone)).toList();
+        QuestionView openQuestion = !finished(worker.state())
+                ? worker.questions().stream()
+                        .filter(q -> q.state() == QuestionState.PENDING)
+                        .findFirst()
+                        .map(q -> question(q, zone))
+                        .orElse(null)
+                : null;
+        List<QuestionView> settledQuestions = worker.questions().stream()
+                .filter(q -> q.state() != QuestionState.PENDING)
+                .map(q -> question(q, zone))
+                .toList();
+        List<QuestionView> pastQuestions = tail(settledQuestions, MAX_PAST_QUESTIONS);
+        List<NoteView> notes = tail(worker.notes().stream().map(n -> note(worker.name(), n, zone)).toList(),
+                MAX_WORKER_NOTES);
+        boolean cancellable = worker.state() == WorkerState.QUEUED || worker.state() == WorkerState.RUNNING;
+        boolean retryable = worker.state() == WorkerState.FAILED || worker.state() == WorkerState.TIMEOUT;
         return new WorkerView(worker.name(), worker.brief(), label(worker.state()), tone(worker.state()),
                 grant(worker.grant()), TimeLabel.of(worker.startedAt(), zone), TimeLabel.of(worker.finishedAt(), zone),
                 workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals,
-                worker.tokens(), workerShare);
+                worker.tokens(), workerShare, openQuestion, pastQuestions, notes, cancellable, retryable);
+    }
+
+    private static List<NoteView> crewNotes(Crew crew, ZoneId zone) {
+        List<NoteView> all = new ArrayList<>();
+        for (CrewWorker worker : crew.workers()) {
+            for (CrewNote note : worker.notes()) {
+                all.add(note(worker.name(), note, zone));
+            }
+        }
+        all.sort(Comparator.comparing(n -> n.created() == null ? "~" : n.created().iso()));
+        return tail(all, MAX_CREW_NOTES);
+    }
+
+    private static QuestionView question(CrewQuestion question, ZoneId zone) {
+        List<QuestionOptionView> options = new ArrayList<>();
+        for (int i = 0; i < question.options().size(); i++) {
+            options.add(new QuestionOptionView(i, question.options().get(i)));
+        }
+        return new QuestionView(question.id(), question.question(), options, questionLabel(question.state()),
+                questionTone(question.state()), orEmpty(question.answer()), TimeLabel.of(question.askedAt(), zone),
+                TimeLabel.of(question.answeredAt(), zone));
+    }
+
+    private static NoteView note(String workerName, CrewNote note, ZoneId zone) {
+        return new NoteView(note.id(), workerName, note.text(), noteStatusWord(note.status()), noteTone(note.status()),
+                TimeLabel.of(note.createdAt(), zone), TimeLabel.of(note.deliveredAt(), zone));
+    }
+
+    private static String questionLabel(QuestionState state) {
+        return switch (state) {
+            case PENDING -> "Pending";
+            case ANSWERED -> "Answered";
+            case TIMEOUT -> "Timed out";
+            case REFUSED -> "Refused";
+            case CANCELLED -> "Cancelled";
+        };
+    }
+
+    private static String questionTone(QuestionState state) {
+        return switch (state) {
+            case PENDING -> "warn";
+            case ANSWERED -> "ok";
+            case TIMEOUT, REFUSED -> "err";
+            case CANCELLED -> "";
+        };
+    }
+
+    private static String noteStatusWord(NoteStatus status) {
+        return status.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static String noteTone(NoteStatus status) {
+        return switch (status) {
+            case DELIVERED -> "ok";
+            case UNDELIVERED -> "err";
+            case QUEUED -> "";
+        };
+    }
+
+    private static <T> List<T> tail(List<T> items, int limit) {
+        if (items.size() <= limit) {
+            return items;
+        }
+        return items.subList(items.size() - limit, items.size());
     }
 
     private static ApprovalLine approval(CrewApproval approval, ZoneId zone) {

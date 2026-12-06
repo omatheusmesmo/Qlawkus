@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import discord4j.common.ReactorResources;
 import discord4j.common.util.Snowflake;
@@ -26,6 +27,7 @@ import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
 import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
+import discord4j.core.object.MessageReference;
 import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.command.ApplicationCommandInteractionOption;
 import discord4j.core.object.command.ApplicationCommandInteractionOptionValue;
@@ -250,9 +252,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
         String channelId = event.getInteraction().getChannelId().asString();
         DiscordApprovalButtons.Press approval =
                 DiscordApprovalButtons.classify(event.getCustomId(), channelId, userId, authService);
-        DiscordApprovalButtons.Press press = approval.outcome() == DiscordApprovalButtons.Outcome.IGNORE
-                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+        DiscordApprovalButtons.Press question = approval.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? classifyQuestionButton(event.getCustomId(), channelId, userId)
                 : approval;
+        DiscordApprovalButtons.Press press = question.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+                : question;
         return switch (press.outcome()) {
             case IGNORE -> Mono.empty();
             case REJECT -> {
@@ -412,8 +417,19 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 Log.warnf("Discord: /note rejected userId=%s reason=allowlist", userId);
                 yield replyPrivately(event, "Not authorized.");
             }
-            case DECIDE -> runPrivately(event, press.command(), "Sent your note to the coordinator.");
+            case DECIDE -> runPrivately(event, press.command(), "Sent your note.");
         };
+    }
+
+    private DiscordApprovalButtons.Press classifyQuestionButton(String customId, String channelId, String userId) {
+        Optional<MessagingMessage> command = CrewQuestionCallbacks.toCommand("discord", channelId, userId, customId);
+        if (command.isEmpty()) {
+            return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.IGNORE, null);
+        }
+        if (!authService.isAuthorized(command.get())) {
+            return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.REJECT, null);
+        }
+        return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.DECIDE, command.get());
     }
 
     /**
@@ -563,7 +579,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .map(attachment -> new ChatAttachment(attachment.getContentType().orElse(null),
                         (long) attachment.getSize(), () -> downloadChatAttachment(attachment.getUrl())))
                 .toList();
-        MessagingMessage mapped = new MessagingMessage("discord", chatId, userId, text, audio, attachments);
+        String replyToMessageId = msg.getMessageReference()
+                .flatMap(MessageReference::getMessageId)
+                .map(Snowflake::asString)
+                .orElse(null);
+        MessagingMessage mapped = new MessagingMessage("discord", chatId, userId, text, audio, attachments)
+                .withReplyTo(replyToMessageId);
         return crew.map(crewId -> mapped.inThread(channelId, crewThreadContext(crewId))).orElse(mapped);
     }
 

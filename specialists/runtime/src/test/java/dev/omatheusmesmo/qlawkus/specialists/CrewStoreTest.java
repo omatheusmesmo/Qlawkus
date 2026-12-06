@@ -75,6 +75,34 @@ class CrewStoreTest {
         assertFalse(loaded.workers().get(0).requiresSuccess());
         assertEquals(Set.of(), loaded.workers().get(0).grant().memory());
         assertEquals(0L, loaded.workers().get(0).tokens());
+        assertEquals(List.of(), loaded.workers().get(0).questions());
+        assertEquals(List.of(), loaded.workers().get(0).notes());
+        assertEquals(0, loaded.workers().get(0).retries());
+    }
+
+    @Test
+    void roundTripsWorkerQuestionsNotesAndRetries() {
+        CrewStore store = new CrewStore(state);
+        CrewQuestion q = new CrewQuestion("0123456789abcdef", "Which repo?", List.of("a", "b"),
+                QuestionState.ANSWERED, T0, T0.plusSeconds(5), "a", "messaging:telegram:42",
+                "telegram", "42", "55");
+        CrewNote note = new CrewNote("fedcba9876543210", "Focus on pricing.", NoteStatus.DELIVERED,
+                T0, T0.plusSeconds(2), "messaging:telegram:42");
+        CrewWorker worker = CrewWorker.queued("scan", "Scan files", CrewGrant.READ_ONLY,
+                SpecialistsConfig.Tier.DEFAULT, List.of(), false, T0)
+                .withQuestion(q)
+                .withNote(note)
+                .retried(T0.plusSeconds(10));
+        Crew crew = new Crew("0123456789abcdfa", "talk", Principals.OWNER, T0,
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 0L, null, null, null);
+
+        store.save(crew);
+        Crew loaded = store.find("0123456789abcdfa").orElseThrow();
+        CrewWorker saved = loaded.workers().getFirst();
+
+        assertEquals(1, saved.retries());
+        assertEquals(List.of(q), saved.questions());
+        assertEquals(List.of(note), saved.notes());
     }
 
     @Test

@@ -9,16 +9,20 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.path.json.JsonPath;
 import io.restassured.specification.RequestSpecification;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -49,6 +53,21 @@ class CrewsConsoleTest {
         String vector = "[" + "0.01,".repeat(1023) + "0.01]";
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(
                 "{\"data\":[{\"embedding\":" + vector + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+        owner().body("{\"message\":\"/reset\"}").post("/api/chat/sync").then().statusCode(200);
+    }
+
+    @AfterEach
+    void cancelActiveCrews() throws InterruptedException {
+        JsonPath crews = owner().get(API).then().statusCode(200).extract().jsonPath();
+        List<String> ids = crews.getList("findAll { it.workers.any { w -> w.state == 'QUEUED' || w.state == 'RUNNING' } }.id");
+        if (ids != null) {
+            for (String id : ids) {
+                owner().post(API + "/" + id + "/cancel");
+            }
+            for (String id : ids) {
+                awaitCrewSettled(id);
+            }
+        }
     }
 
     @Test
@@ -170,6 +189,329 @@ class CrewsConsoleTest {
                 .body(containsString("260000 / 250000"))
                 .body(containsString("50000 / 250000"))
                 .body(containsString("Stopped: token share reached (260000 of 250000)."));
+    }
+
+    @Test
+    void workerQuestionBoxEscapesHtmlShowsWarningAndHandlesOptionsFreeTextAndSecretRefusal() throws Exception {
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).willReturn(toolCall("owner-start", "startCrew",
+                "{\\\"title\\\":\\\"question refusal\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"ask\\\",\\\"brief\\\":\\\"Ask first.\\\"}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).withRequestBody(containing("Started crew "))
+                .willReturn(answer("Started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .willReturn(toolCall("ask-1", "askOwner",
+                        "{\\\"question\\\":\\\"<script>alert(1)</script> Pick repo?\\\",\\\"options\\\":[\\\"repo-a\\\",\\\"repo-b\\\"]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1)
+                .withRequestBody(containing(WORKER))
+                .withRequestBody(containing("refused because it looked like a secret"))
+                .willReturn(answer("Continued without secret.")));
+
+        owner().body("{\"message\":\"Run question refusal.\"}").post("/api/chat/sync").then().statusCode(200);
+        String refusedCrewId = awaitQuestionState("question refusal", "PENDING");
+        String refusedQid = firstQuestionId(refusedCrewId);
+
+        console().get(PAGE + "/" + refusedCrewId).then().statusCode(200)
+                .body(containsString(
+                        "Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
+                .body(containsString("&lt;script&gt;alert(1)&lt;/script&gt; Pick repo?"))
+                .body(not(containsString("<script>alert")))
+                .body(containsString("repo-a"))
+                .body(containsString("repo-b"))
+                .body(containsString("action=\"" + PAGE + "/" + refusedCrewId + "/questions/" + refusedQid + "/answer\""));
+
+        console().header("HX-Request", "true")
+                .formParam("answer", "sk-ant-secretvalue123456")
+                .post(PAGE + "/" + refusedCrewId + "/questions/" + refusedQid + "/answer")
+                .then().statusCode(400)
+                .body("error", containsString("secret"));
+
+        awaitCrewSettled(refusedCrewId);
+        console().get(PAGE + "/" + refusedCrewId + "/live").then().statusCode(200)
+                .body(containsString("Refused"))
+                .body(not(containsString("sk-ant-secretvalue123456")))
+                .body(not(containsString("data-worker-question")));
+
+        wiremock.resetToDefaultMappings();
+        stubTheModel();
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).willReturn(toolCall("owner-start-2", "startCrew",
+                "{\\\"title\\\":\\\"question options\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"pick\\\",\\\"brief\\\":\\\"Ask option.\\\"}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4)
+                .withRequestBody(containing("Run question options."))
+                .withRequestBody(containing("Started crew "))
+                .willReturn(answer("Started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .willReturn(toolCall("ask-2", "askOwner",
+                        "{\\\"question\\\":\\\"Which target?\\\",\\\"options\\\":[\\\"staging\\\",\\\"prod\\\"]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1)
+                .withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Owner's answer: staging"))
+                .willReturn(answer("Deployed to staging.")));
+
+        owner().body("{\"message\":\"Run question options.\"}").post("/api/chat/sync").then().statusCode(200);
+        String optionCrewId = awaitQuestionState("question options", "PENDING");
+        String optionQid = firstQuestionId(optionCrewId);
+
+        console().header("HX-Request", "true")
+                .formParam("optionIndex", "0")
+                .post(PAGE + "/" + optionCrewId + "/questions/" + optionQid + "/answer")
+                .then().statusCode(200)
+                .header("X-Crew-Notice", containsString("Answered"))
+                .body(containsString("Answered"))
+                .body(containsString("staging"));
+
+        console().header("HX-Request", "true")
+                .formParam("answer", "prod")
+                .post(PAGE + "/" + optionCrewId + "/questions/" + optionQid + "/answer")
+                .then().statusCode(409)
+                .body("error", containsString("already closed"));
+
+        awaitCrewSettled(optionCrewId);
+        console().get(PAGE + "/" + optionCrewId + "/live").then().statusCode(200)
+                .body(containsString("Deployed to staging."))
+                .body(containsString("staging"));
+
+        wiremock.resetToDefaultMappings();
+        stubTheModel();
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).willReturn(toolCall("owner-start-3", "startCrew",
+                "{\\\"title\\\":\\\"question freetext\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"free\\\",\\\"brief\\\":\\\"Ask free text.\\\"}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4)
+                .withRequestBody(containing("Run question freetext."))
+                .withRequestBody(containing("Started crew "))
+                .willReturn(answer("Started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .willReturn(toolCall("ask-3", "askOwner", "{\\\"question\\\":\\\"Which branch?\\\"}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1)
+                .withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Owner's answer: release-2"))
+                .willReturn(answer("Checked release-2.")));
+
+        owner().body("{\"message\":\"Run question freetext.\"}").post("/api/chat/sync").then().statusCode(200);
+        String freeCrewId = awaitQuestionState("question freetext", "PENDING");
+        String freeQid = firstQuestionId(freeCrewId);
+
+        console().formParam("answer", "release-2")
+                .post(PAGE + "/" + freeCrewId + "/questions/" + freeQid + "/answer")
+                .then().statusCode(200)
+                .body(containsString("Answered"))
+                .body(containsString("release-2"));
+
+        awaitCrewSettled(freeCrewId);
+        console().get(PAGE + "/" + freeCrewId + "/live").then().statusCode(200)
+                .body(containsString("Checked release-2."))
+                .body(containsString("release-2"));
+    }
+
+    @Test
+    void ownerNoteBoxesSendCrewAndWorkerNotesAndShowDeliveryStatuses() throws Exception {
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(6).willReturn(toolCall("owner-start", "startCrew",
+                "{\\\"title\\\":\\\"note check\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"first\\\",\\\"brief\\\":\\\"Do first.\\\"},{\\\"name\\\":\\\"second\\\",\\\"brief\\\":\\\"Do second.\\\",\\\"after\\\":[\\\"first\\\"]}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).withRequestBody(containing("Started crew "))
+                .willReturn(answer("Started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Do first."))
+                .willReturn(toolCall("ask-first", "askOwner", "{\\\"question\\\":\\\"Pause first?\\\"}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Owner's answer: go"))
+                .willReturn(toolCall("glob-first", "glob", "{\\\"pattern\\\":\\\"*\\\"}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Check tool output"))
+                .willReturn(answer("First finished with note.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Do second."))
+                .willReturn(answer("Second finished without tool.").withFixedDelay(1500)));
+
+        owner().body("{\"message\":\"Run note check.\"}").post("/api/chat/sync").then().statusCode(200);
+        String crewId = awaitQuestionState("note check", "PENDING");
+        String firstQid = firstQuestionId(crewId);
+
+        console().header("HX-Request", "true")
+                .formParam("note", "Focus on pricing")
+                .post(PAGE + "/" + crewId + "/notes")
+                .then().statusCode(200)
+                .body(containsString("Focus on pricing"))
+                .body(containsString("queued"));
+
+        console().header("HX-Request", "true")
+                .formParam("note", "Check tool output")
+                .post(PAGE + "/" + crewId + "/workers/first/notes")
+                .then().statusCode(200)
+                .body(containsString("Check tool output"))
+                .body(containsString("queued"));
+
+        console().formParam("answer", "go")
+                .post(PAGE + "/" + crewId + "/questions/" + firstQid + "/answer")
+                .then().statusCode(200);
+
+        awaitWorkerState(crewId, "second", "RUNNING");
+        console().header("HX-Request", "true")
+                .formParam("note", "Too late for tool")
+                .post(PAGE + "/" + crewId + "/workers/second/notes")
+                .then().statusCode(200)
+                .body(containsString("Too late for tool"))
+                .body(containsString("queued"));
+
+        awaitCrewSettled(crewId);
+        console().get(PAGE + "/" + crewId + "/live").then().statusCode(200)
+                .body(containsString("Focus on pricing"))
+                .body(containsString("Check tool output"))
+                .body(containsString("Too late for tool"))
+                .body(containsString("delivered"))
+                .body(containsString("undelivered"));
+    }
+
+    @Test
+    void perWorkerCancelStopsOnlyTargetWorkerAndRetryRerunsFailedWorkerAndRejectsDone() throws Exception {
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).willReturn(toolCall("owner-start", "startCrew",
+                "{\\\"title\\\":\\\"worker control\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"alpha\\\",\\\"brief\\\":\\\"Do alpha.\\\"},{\\\"name\\\":\\\"beta\\\",\\\"brief\\\":\\\"Do beta.\\\"}]}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).withRequestBody(containing("Started crew "))
+                .willReturn(answer("Started.")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Do alpha."))
+                .willReturn(toolCall("ask-alpha", "askOwner", "{\\\"question\\\":\\\"Hold alpha?\\\"}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Do beta."))
+                .willReturn(toolCall("ask-beta", "askOwner", "{\\\"question\\\":\\\"Hold beta?\\\"}")));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1).withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Owner's answer: continue-beta"))
+                .willReturn(answer("Beta done.")));
+
+        owner().body("{\"message\":\"Run worker control.\"}").post("/api/chat/sync").then().statusCode(200);
+        String crewId = awaitCrewTitle("worker control");
+        awaitWorkerQuestionId(crewId, "alpha", "PENDING");
+        String betaQid = awaitWorkerQuestionId(crewId, "beta", "PENDING");
+
+        console().get(PAGE + "/" + crewId + "/live").then().statusCode(200)
+                .body(containsString(PAGE + "/" + crewId + "/workers/alpha/cancel"))
+                .body(containsString(PAGE + "/" + crewId + "/workers/beta/cancel"));
+
+        console().header("HX-Request", "true")
+                .post(PAGE + "/" + crewId + "/workers/alpha/cancel")
+                .then().statusCode(200)
+                .body(containsString("Cancelled"));
+
+        JsonPath afterCancel = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
+        String alphaState = afterCancel.getString("workers.find { it.name == 'alpha' }.state");
+        String betaState = afterCancel.getString("workers.find { it.name == 'beta' }.state");
+        assertEquals("CANCELLED", alphaState);
+        assertEquals("RUNNING", betaState);
+
+        console().formParam("answer", "continue-beta")
+                .post(PAGE + "/" + crewId + "/questions/" + betaQid + "/answer")
+                .then().statusCode(200);
+        awaitCrewSettled(crewId);
+
+        String retryCrewId = "0123456789abcde2";
+        Path board = Path.of(BOARD);
+        Files.createDirectories(board);
+        Files.writeString(board.resolve(retryCrewId + ".json"), """
+                {"id":"%s","title":"retry check","principal":"owner","createdAt":"2020-01-01T10:00:00Z",
+                 "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
+                 "workers":[
+                   {"name":"broken","brief":"Retry me.","grant":{"access":"READ","tools":[]},"state":"FAILED",
+                    "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                    "finishedAt":"2020-01-01T10:00:02Z","result":null,"error":"IllegalStateException","approvals":[]},
+                   {"name":"good","brief":"Already done.","grant":{"access":"READ","tools":[]},"state":"DONE",
+                    "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                    "finishedAt":"2020-01-01T10:00:02Z","result":"ok","error":null,"approvals":[]}]}
+                """.formatted(retryCrewId));
+
+        wiremock.resetToDefaultMappings();
+        stubTheModel();
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1)
+                .withRequestBody(containing(WORKER))
+                .withRequestBody(containing("Try again carefully"))
+                .willReturn(answer("Fixed on retry.")));
+
+        console().get(PAGE + "/" + retryCrewId).then().statusCode(200)
+                .body(containsString("action=\"" + PAGE + "/" + retryCrewId + "/workers/broken/retry\""))
+                .body(not(containsString(PAGE + "/" + retryCrewId + "/workers/good/retry")));
+
+        console().header("HX-Request", "true")
+                .formParam("note", "Try again carefully")
+                .post(PAGE + "/" + retryCrewId + "/workers/good/retry")
+                .then().statusCode(400)
+                .body("error", containsString("DONE"));
+
+        console().header("HX-Request", "true")
+                .formParam("note", "Try again carefully")
+                .post(PAGE + "/" + retryCrewId + "/workers/broken/retry")
+                .then().statusCode(200);
+
+        awaitCrewSettled(retryCrewId);
+        console().get(PAGE + "/" + retryCrewId + "/live").then().statusCode(200)
+                .body(containsString("Fixed on retry."))
+                .body(containsString("Try again carefully"))
+                .body(containsString("delivered"));
+    }
+
+    private static String awaitCrewTitle(String title) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            JsonPath crews = owner().get(API).then().statusCode(200).extract().jsonPath();
+            String id = crews.getString("find { it.title == '" + title + "' }.id");
+            if (id != null) {
+                return id;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("crew did not appear: " + title);
+    }
+
+    private static String awaitQuestionState(String title, String state) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            JsonPath crews = owner().get(API).then().statusCode(200).extract().jsonPath();
+            String id = crews.getString("find { it.title == '" + title + "' && it.workers.any { w -> w.questions.any { q -> q.state == '" + state + "' } } }.id");
+            if (id != null) {
+                return id;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("question did not reach " + state + " for " + title);
+    }
+
+    private static String firstQuestionId(String crewId) {
+        JsonPath crew = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
+        return crew.getString("workers[0].questions[0].id");
+    }
+
+    private static String awaitWorkerQuestionId(String crewId, String workerName, String state)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            JsonPath crew = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
+            String qid = crew.getString("workers.find { it.name == '" + workerName + "' }.questions.find { it.state == '" + state + "' }.id");
+            if (qid != null) {
+                return qid;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("worker " + workerName + " question did not reach " + state);
+    }
+
+    private static void awaitWorkerState(String crewId, String workerName, String state) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            JsonPath crew = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
+            String current = crew.getString("workers.find { it.name == '" + workerName + "' }.state");
+            if (state.equals(current)) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("worker " + workerName + " did not reach " + state);
+    }
+
+    private static void awaitCrewSettled(String crewId) throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+        while (System.nanoTime() < deadline) {
+            JsonPath crew = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
+            Boolean active = crew.getBoolean("workers.any { it.state == 'QUEUED' || it.state == 'RUNNING' }");
+            if (Boolean.FALSE.equals(active)) {
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("crew did not settle in time: " + crewId);
     }
 
     private static String awaitState(String state) throws InterruptedException {

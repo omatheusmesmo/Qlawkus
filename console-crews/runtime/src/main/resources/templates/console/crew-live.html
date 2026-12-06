@@ -1,4 +1,4 @@
-<section class="panel crew" id="crew-live" data-crew="{crew.id}" data-state="{crew.state}"{#if crew.active} hx-get="/console/crews/{crew.id}/live" hx-trigger="every 3s [document.visibilityState=='visible'&&!document.getElementById('qk-confirm').open]" hx-swap="outerHTML"{/if}>
+<section class="panel crew" id="crew-live" data-crew="{crew.id}" data-state="{crew.state}"{#if oob} hx-swap-oob="outerHTML"{/if}{#if crew.active} hx-get="/console/crews/{crew.id}/live" hx-trigger="every 3s [document.visibilityState=='visible'&&!document.getElementById('qk-confirm').open&&!(document.activeElement&&document.activeElement.closest('#crew-live')&&document.activeElement.matches('input,textarea'))]" hx-swap="outerHTML"{/if}>
     <dl class="status-grid">
         <div><dt class="status-key">State</dt><dd class="status-val">{crew.state}</dd></div>
         <div><dt class="status-key">Started</dt><dd class="status-val">{#if crew.started}{#include console/time t=crew.started /}{/if}</dd></div>
@@ -8,8 +8,25 @@
     </dl>
     {#if crew.active}
     <div class="row-actions">
-        <button type="button" class="btn btn-danger btn-sm" data-crew-cancel data-ok="Crew cancelled." hx-post="/api/admin/crews/{crew.id}/cancel" hx-swap="none" data-confirm-action="Cancel crew" data-confirm-target="{crew.title}" data-confirm="Queued and running workers stop. Results already on the board stay there.">Cancel crew</button>
+        <button type="button" class="btn btn-danger btn-sm" data-crew-cancel data-ok="Crew cancelled." hx-post="/api/admin/crews/{crew.id}/cancel" hx-target="#crew-result" hx-swap="none" data-confirm-action="Cancel crew" data-confirm-target="{crew.title}" data-confirm="Queued and running workers stop. Results already on the board stay there.">Cancel crew</button>
     </div>
+    <form class="form" method="post" action="/console/crews/{crew.id}/notes" hx-post="/console/crews/{crew.id}/notes" hx-target="#crew-result" hx-swap="innerHTML">
+        <label class="field">
+            <span class="field-label">Note to crew</span>
+            <input class="input" type="text" name="note" maxlength="500" required placeholder="Guidance for all active workers in this crew" autocomplete="off">
+        </label>
+        <div class="actions">
+            <button type="submit" class="btn btn-secondary btn-sm">Send note to crew</button>
+        </div>
+    </form>
+    {/if}
+    {#if !crew.notes.isEmpty}
+    <p class="muted">Crew notes</p>
+    <ul class="crew-approvals">
+        {#for note in crew.notes}
+        <li><span class="mono">{note.worker}</span> <span class="pill{#if note.tone == 'ok'} pill-ok{#else if note.tone == 'err'} pill-err{/if}">{note.status}</span> {note.text}{#if note.delivered} <span class="muted">({#include console/time t=note.delivered /})</span>{#else if note.created} <span class="muted">({#include console/time t=note.created /})</span>{/if}</li>
+        {/for}
+    </ul>
     {/if}
     <h2 class="panel-title">Workers</h2>
     {#for worker in crew.workers}
@@ -17,6 +34,59 @@
         <h3 class="crew-worker-title"><span class="mono">{worker.name}</span> <span class="pill{#if worker.tone == 'ok'} pill-ok{#else if worker.tone == 'err'} pill-err{/if}">{worker.state}</span></h3>
         <p class="muted">Grant: <span class="mono">{worker.grant}</span>{#if worker.duration}. Ran for {worker.duration}{/if}. Tokens: <span class="mono">{worker.tokens}{#if worker.share > 0} / {worker.share}{/if}</span></p>
         {#if worker.started}<p class="muted">Started {#include console/time t=worker.started /}{#if worker.finished}, finished {#include console/time t=worker.finished /}{/if}</p>{/if}
+        {#if worker.cancellable}
+        <div class="row-actions">
+            <button type="button" class="btn btn-danger btn-sm" hx-post="/console/crews/{crew.id}/workers/{worker.name}/cancel" hx-target="#crew-result" hx-swap="innerHTML" data-confirm-action="Cancel worker" data-confirm-target="{worker.name}" data-confirm="This worker stops without stopping the other workers in the crew.">Cancel worker</button>
+        </div>
+        {/if}
+        {#if worker.retryable}
+        <form class="form" method="post" action="/console/crews/{crew.id}/workers/{worker.name}/retry" hx-post="/console/crews/{crew.id}/workers/{worker.name}/retry" hx-target="#crew-result" hx-swap="innerHTML">
+            <label class="field">
+                <span class="field-label">Retry note (optional)</span>
+                <input class="input input-sm" type="text" name="note" maxlength="500" placeholder="Optional guidance for this retry" autocomplete="off">
+            </label>
+            <div class="row-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Retry worker</button>
+            </div>
+        </form>
+        {/if}
+        {#if worker.openQuestion}
+        <div class="step" data-worker-question="{worker.openQuestion.id}">
+            <h4 class="step-title">Worker question <span class="pill pill-warn">Waiting on you</span></h4>
+            <p class="field-hint">Question from a background worker. It may be based on content it read; never reply with a password or a secret.</p>
+            <pre class="crew-result">{worker.openQuestion.question}</pre>
+            {#if !worker.openQuestion.options.isEmpty}
+            <div class="row-actions">
+                {#for option in worker.openQuestion.options}
+                <form method="post" action="/console/crews/{crew.id}/questions/{worker.openQuestion.id}/answer" hx-post="/console/crews/{crew.id}/questions/{worker.openQuestion.id}/answer" hx-target="#crew-result" hx-swap="innerHTML">
+                    <input type="hidden" name="optionIndex" value="{option.index}">
+                    <button type="submit" class="btn btn-secondary btn-sm">{option.label}</button>
+                </form>
+                {/for}
+            </div>
+            {/if}
+            <form class="form" method="post" action="/console/crews/{crew.id}/questions/{worker.openQuestion.id}/answer" hx-post="/console/crews/{crew.id}/questions/{worker.openQuestion.id}/answer" hx-target="#crew-result" hx-swap="innerHTML">
+                <label class="field">
+                    <span class="field-label">Your answer</span>
+                    <input class="input" type="text" name="answer" maxlength="2000" required placeholder="Reply to {worker.name}" autocomplete="off">
+                </label>
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary btn-sm">Send answer</button>
+                </div>
+            </form>
+        </div>
+        {/if}
+        {#if worker.cancellable}
+        <form class="form" method="post" action="/console/crews/{crew.id}/workers/{worker.name}/notes" hx-post="/console/crews/{crew.id}/workers/{worker.name}/notes" hx-target="#crew-result" hx-swap="innerHTML">
+            <label class="field">
+                <span class="field-label">Note to {worker.name}</span>
+                <input class="input input-sm" type="text" name="note" maxlength="500" required placeholder="Guidance for {worker.name}" autocomplete="off">
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn btn-secondary btn-sm">Send note</button>
+            </div>
+        </form>
+        {/if}
         <p class="muted">Brief</p>
         <pre class="crew-result">{worker.brief}</pre>
         {#if worker.result}
@@ -24,6 +94,22 @@
         <pre class="crew-result">{worker.result}</pre>
         {/if}
         {#if worker.error == 'budget'}<p class="muted">Stopped: token share reached{#if worker.share > 0} ({worker.tokens} of {worker.share}){/if}.</p>{#else if worker.error}<p class="muted">Stopped by an error: <span class="mono">{worker.error}</span></p>{/if}
+        {#if !worker.pastQuestions.isEmpty}
+        <p class="muted">Questions</p>
+        <ul class="crew-approvals">
+            {#for q in worker.pastQuestions}
+            <li><span class="pill{#if q.tone == 'ok'} pill-ok{#else if q.tone == 'err'} pill-err{/if}">{q.state}</span> {q.question}{#if q.answer} <span class="muted">Answer:</span> <span class="mono">{q.answer}</span>{/if}{#if q.answered} <span class="muted">({#include console/time t=q.answered /})</span>{/if}</li>
+            {/for}
+        </ul>
+        {/if}
+        {#if !worker.notes.isEmpty}
+        <p class="muted">Notes</p>
+        <ul class="crew-approvals">
+            {#for note in worker.notes}
+            <li><span class="pill{#if note.tone == 'ok'} pill-ok{#else if note.tone == 'err'} pill-err{/if}">{note.status}</span> {note.text}{#if note.delivered} <span class="muted">({#include console/time t=note.delivered /})</span>{#else if note.created} <span class="muted">({#include console/time t=note.created /})</span>{/if}</li>
+            {/for}
+        </ul>
+        {/if}
         {#if !worker.approvals.isEmpty}
         <p class="muted">Approvals</p>
         <ul class="crew-approvals">

@@ -165,6 +165,15 @@ public interface SpecialistsConfig {
         @WithDefault("32000")
         @Min(2048)
         int contextTokens();
+
+        /** Longest a worker waits for the owner to answer one {@code askOwner} question. */
+        @WithDefault("15m")
+        Duration askTimeout();
+
+        /** Most {@code askOwner} questions one worker may ask in a single run. */
+        @WithDefault("3")
+        @Min(1)
+        int maxQuestions();
     }
 
     enum OnFinish {

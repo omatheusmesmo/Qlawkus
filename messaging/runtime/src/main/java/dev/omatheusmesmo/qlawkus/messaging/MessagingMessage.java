@@ -19,7 +19,8 @@ public record MessagingMessage(
         Optional<byte[]> audio,
         List<ChatAttachment> attachments,
         String replyChatId,
-        String context
+        String context,
+        String replyToMessageId
 ) {
     public MessagingMessage {
         attachments = List.copyOf(attachments);
@@ -28,8 +29,13 @@ public record MessagingMessage(
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio,
+            List<ChatAttachment> attachments, String replyChatId, String context) {
+        this(providerId, chatId, userId, text, audio, attachments, replyChatId, context, null);
+    }
+
+    public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio,
             List<ChatAttachment> attachments) {
-        this(providerId, chatId, userId, text, audio, attachments, null, null);
+        this(providerId, chatId, userId, text, audio, attachments, null, null, null);
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio) {
@@ -46,7 +52,14 @@ public record MessagingMessage(
 
     /** This message as written in {@code threadId}, a place inside its chat, with {@code context} for the model. */
     public MessagingMessage inThread(String threadId, String context) {
-        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context);
+        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context,
+                replyToMessageId);
+    }
+
+    /** This message as a reply to {@code messageId}. */
+    public MessagingMessage withReplyTo(String messageId) {
+        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, replyChatId, context,
+                messageId);
     }
 
     /** What the model reads for {@code ownerText}: the channel's context line, then the owner's words. */

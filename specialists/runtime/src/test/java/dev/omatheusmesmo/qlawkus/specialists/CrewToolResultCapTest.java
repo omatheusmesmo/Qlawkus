@@ -77,6 +77,8 @@ class CrewToolResultCapTest {
             @Override public int maxDepth() { return base.maxDepth(); }
             @Override public Duration maxDuration() { return base.maxDuration(); }
             @Override public int contextTokens() { return base.contextTokens(); }
+            @Override public Duration askTimeout() { return base.askTimeout(); }
+            @Override public int maxQuestions() { return base.maxQuestions(); }
         };
         SpecialistsConfig config = new SpecialistsConfig() {
             @Override public List<Tier> allowedModels() { return List.of(Tier.DEFAULT, Tier.FALLBACK); }
