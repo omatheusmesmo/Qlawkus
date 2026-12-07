@@ -197,10 +197,12 @@ public class MessagingOrchestrator {
                     .replaceWith(TurnOutcome.ANSWERED);
         }
 
-        if (crewCommands != null && message.replyToMessageId() != null) {
-            var replyAnswer = crewCommands.tryHandleReply(message, authService::isAuthorized);
-            if (replyAnswer.isPresent()) {
-                return notificationService.send(channel, message.replyChatId(), replyAnswer.get(), conversation)
+        if (crewCommands != null) {
+            var crewAnswer = message.replyToMessageId() != null
+                    ? crewCommands.tryHandleReply(message, authService::isAuthorized)
+                    : crewCommands.tryHandleThreadAnswer(message, authService::isAuthorized);
+            if (crewAnswer.isPresent()) {
+                return notificationService.send(channel, message.replyChatId(), crewAnswer.get(), conversation)
                         .replaceWith(TurnOutcome.ANSWERED);
             }
         }

@@ -350,6 +350,7 @@ class DiscordProviderAdapterTest {
         assertEquals("42", mapped.chatId());
         assertEquals("777", mapped.replyChatId());
         assertTrue(mapped.context().contains("crew 7f3a"), mapped.context());
+        assertEquals("7f3a", mapped.crewId());
         assertEquals("skip archived repos", mapped.text());
     }
 

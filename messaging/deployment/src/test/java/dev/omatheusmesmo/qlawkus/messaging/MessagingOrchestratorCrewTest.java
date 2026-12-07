@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -131,6 +132,44 @@ class MessagingOrchestratorCrewTest {
 
         assertEquals(TurnOutcome.ANSWERED, outcome);
         verify(agentRunner).chat(anyString(), eq("what is the weather?"));
+    }
+
+    @Test
+    void aPlainMessageInACrewThreadAnswersThePendingQuestion() {
+        when(crewInteraction.answerOnlyPendingQuestion(CID, "use staging", "messaging:discord:42"))
+                .thenReturn(Optional.of(new CrewInteraction.Outcome(true, false, "Answered question " + QID + ".")));
+
+        assertEquals(TurnOutcome.ANSWERED, orchestrator.answer(inCrewThread("use staging")).await().indefinitely());
+
+        verifyNoInteractions(agentRunner, agentService);
+        verify(notifications).send(eq("discord"), eq("thread-3"), eq("Answered question " + QID + "."), any());
+    }
+
+    @Test
+    void aMessageInACrewThreadReachesTheCoordinatorWhenNoSingleQuestionIsWaiting() {
+        when(crewInteraction.answerOnlyPendingQuestion(anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(agentRunner.chat(anyString(), anyString())).thenReturn("the second worker timed out");
+
+        orchestrator.answer(inCrewThread("why did it fail?")).await().indefinitely();
+
+        verify(agentRunner).chat(anyString(), anyString());
+    }
+
+    @Test
+    void aReplyToSomethingElseInACrewThreadIsNotTakenAsTheAnswer() {
+        when(crewInteraction.answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(agentRunner.chat(anyString(), anyString())).thenReturn("ok");
+
+        orchestrator.answer(inCrewThread("about that line").withReplyTo("900")).await().indefinitely();
+
+        verify(crewInteraction, never()).answerOnlyPendingQuestion(anyString(), anyString(), anyString());
+        verify(agentRunner).chat(anyString(), anyString());
+    }
+
+    private static MessagingMessage inCrewThread(String text) {
+        return MessagingMessage.text("discord", "chat-9", "42", text).inCrewThread("thread-3", CID, "crew context");
     }
 
     @Test

@@ -9,7 +9,8 @@ import java.util.Optional;
  * owner's last chat and the tool-progress setting key on it. {@code replyChatId} is where the answer goes, which
  * differs when the message was written in a place inside that chat, such as a Discord thread. {@code context}
  * is a line the channel adds in front of the owner's text for the model only (say, which crew the thread is
- * about); commands are read from the owner's text alone.
+ * about); commands are read from the owner's text alone. {@code crewId} is set when that place is a crew's own, such
+ * as its thread, where a plain message can answer the crew.
  */
 public record MessagingMessage(
         String providerId,
@@ -20,22 +21,24 @@ public record MessagingMessage(
         List<ChatAttachment> attachments,
         String replyChatId,
         String context,
-        String replyToMessageId
+        String replyToMessageId,
+        String crewId
 ) {
     public MessagingMessage {
         attachments = List.copyOf(attachments);
         replyChatId = replyChatId == null ? chatId : replyChatId;
         context = context == null ? "" : context;
+        crewId = crewId == null ? "" : crewId;
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio,
             List<ChatAttachment> attachments, String replyChatId, String context) {
-        this(providerId, chatId, userId, text, audio, attachments, replyChatId, context, null);
+        this(providerId, chatId, userId, text, audio, attachments, replyChatId, context, null, null);
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio,
             List<ChatAttachment> attachments) {
-        this(providerId, chatId, userId, text, audio, attachments, null, null, null);
+        this(providerId, chatId, userId, text, audio, attachments, null, null, null, null);
     }
 
     public MessagingMessage(String providerId, String chatId, String userId, String text, Optional<byte[]> audio) {
@@ -53,13 +56,19 @@ public record MessagingMessage(
     /** This message as written in {@code threadId}, a place inside its chat, with {@code context} for the model. */
     public MessagingMessage inThread(String threadId, String context) {
         return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context,
-                replyToMessageId);
+                replyToMessageId, crewId);
+    }
+
+    /** This message as written in {@code threadId}, the place where crew {@code crewId} talks inside its chat. */
+    public MessagingMessage inCrewThread(String threadId, String crewId, String context) {
+        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context,
+                replyToMessageId, crewId);
     }
 
     /** This message as a reply to {@code messageId}. */
     public MessagingMessage withReplyTo(String messageId) {
         return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, replyChatId, context,
-                messageId);
+                messageId, crewId);
     }
 
     /** What the model reads for {@code ownerText}: the channel's context line, then the owner's words. */

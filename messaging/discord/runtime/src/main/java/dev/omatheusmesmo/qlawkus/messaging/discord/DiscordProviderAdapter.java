@@ -589,7 +589,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .orElse(null);
         MessagingMessage mapped = new MessagingMessage("discord", chatId, userId, text, audio, attachments)
                 .withReplyTo(replyToMessageId);
-        return crew.map(crewId -> mapped.inThread(channelId, crewThreadContext(crewId))).orElse(mapped);
+        return crew.map(crewId -> mapped.inCrewThread(channelId, crewId, crewThreadContext(crewId))).orElse(mapped);
     }
 
     static String crewThreadContext(String crewId) {
