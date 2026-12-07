@@ -303,6 +303,47 @@ class CrewTalkTest {
     }
 
     @Test
+    void aPlainAnswerGoesToTheOnlyPendingQuestionOfThatCrew() {
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        AtomicReference<String> seen = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> {
+                    seen.set(serviceRef.get().askOwner(conversation, "Which one?", List.of()));
+                    return "done";
+                });
+        serviceRef.set(service);
+
+        Crew crew = service.start("One question", List.of(new CrewTask("a", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> !prompts.isEmpty());
+
+        assertTrue(service.answerOnlyPendingQuestion("another-crew", "staging", "owner").isEmpty());
+        Optional<CrewInteraction.Outcome> outcome = service.answerOnlyPendingQuestion(crew.id(), "staging", "owner");
+
+        assertTrue(outcome.isPresent() && outcome.get().accepted());
+        await(() -> service.status(crew.id()).settled());
+        assertEquals("Owner's answer: staging", seen.get());
+        assertTrue(service.answerOnlyPendingQuestion(crew.id(), "late", "owner").isEmpty());
+    }
+
+    @Test
+    void aPlainAnswerIsNotGuessedBetweenTwoPendingQuestions() {
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> serviceRef.get().askOwner(conversation, "Which one?", List.of()));
+        serviceRef.set(service);
+
+        Crew crew = service.start("Two questions",
+                List.of(new CrewTask("a", "check"), new CrewTask("b", "check")),
+                new CrewOrigin("telegram:42", "telegram", "42"));
+        await(() -> prompts.size() == 2);
+
+        assertTrue(service.answerOnlyPendingQuestion(crew.id(), "staging", "owner").isEmpty());
+        prompts.forEach(prompt -> service.answerQuestion(prompt.questionId(), "staging", "owner"));
+        await(() -> service.status(crew.id()).settled());
+    }
+
+    @Test
     void messageRefReuseRoutesToCurrentPendingQuestionAndStillRejectsSettledReply() {
         AtomicReference<CrewService> serviceRef = new AtomicReference<>();
         AtomicReference<String> firstSeen = new AtomicReference<>();

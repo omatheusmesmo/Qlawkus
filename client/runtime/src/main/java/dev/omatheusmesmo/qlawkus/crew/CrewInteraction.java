@@ -28,6 +28,12 @@ public interface CrewInteraction {
     Optional<Outcome> answerQuestionByMessageRef(String providerId, String chatId, String messageRef, String answer,
             String actor);
 
+    /**
+     * Answers the question of {@code crewId} when exactly one is waiting, so a plain message written where the crew
+     * talks needs no question id. Returns empty when none is waiting, or when more than one makes it a guess.
+     */
+    Optional<Outcome> answerOnlyPendingQuestion(String crewId, String answer, String actor);
+
     /** Sends an owner note to a crew or to one worker in it from {@code /note <crew> [worker] <text>}. */
     Outcome sendNote(String crewId, String bodyAfterCrewId, String actor);
 }

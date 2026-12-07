@@ -1886,6 +1886,20 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return Optional.of(answerQuestion(questionId, answer, actor));
     }
 
+    /** Answers the question of {@code crewId} when exactly one is waiting, or empty. */
+    public Optional<CrewInteraction.Outcome> answerOnlyPendingQuestion(String crewId, String answer, String actor) {
+        List<String> waiting;
+        synchronized (this) {
+            waiting = pendingQuestions.values().stream()
+                    .filter(question -> !question.resolved && question.crewId.equals(crewId))
+                    .map(question -> question.questionId)
+                    .toList();
+        }
+        return waiting.size() == 1
+                ? Optional.of(answerQuestion(waiting.getFirst(), answer, actor))
+                : Optional.empty();
+    }
+
     /** Adds an owner note to a specific worker or to all active workers of a crew. */
     public String addNote(String crewId, String workerName, String note, String actor) {
         String clean = validateNoteText(note);

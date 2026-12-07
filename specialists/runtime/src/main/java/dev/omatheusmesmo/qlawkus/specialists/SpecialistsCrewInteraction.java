@@ -38,6 +38,11 @@ public class SpecialistsCrewInteraction implements CrewInteraction {
     }
 
     @Override
+    public Optional<Outcome> answerOnlyPendingQuestion(String crewId, String answer, String actor) {
+        return crews.answerOnlyPendingQuestion(crewId, answer, actor);
+    }
+
+    @Override
     public Outcome sendNote(String crewId, String bodyAfterCrewId, String actor) {
         return crews.addNoteCommand(crewId, bodyAfterCrewId, actor);
     }

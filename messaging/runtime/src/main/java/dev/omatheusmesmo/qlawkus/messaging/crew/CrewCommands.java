@@ -95,6 +95,27 @@ public class CrewCommands {
                 .map(CrewInteraction.Outcome::message);
     }
 
+    /**
+     * Takes a plain message written where a crew talks as the answer to its question, when exactly one is waiting.
+     * Returns empty for anything else, so the message reaches the coordinator.
+     */
+    public Optional<String> tryHandleThreadAnswer(MessagingMessage message, Predicate<MessagingMessage> authorized) {
+        if (message.crewId().isBlank() || message.audio().isPresent() || !message.attachments().isEmpty()
+                || message.text() == null || message.text().isBlank() || message.text().strip().startsWith("/")) {
+            return Optional.empty();
+        }
+        if (!authorized.test(message)) {
+            return Optional.of("Not authorized.");
+        }
+        CrewInteraction crew = resolve();
+        if (crew == null) {
+            return Optional.empty();
+        }
+        String actor = "messaging:" + message.providerId() + ":" + message.userId();
+        return crew.answerOnlyPendingQuestion(message.crewId(), message.text().strip(), actor)
+                .map(CrewInteraction.Outcome::message);
+    }
+
     private static String handleAnswer(CrewInteraction crew, String rest, String actor) {
         Matcher parts = TWO_PART.matcher(rest);
         if (!parts.matches() || !CrewQuestionCallbacks.isValidId(parts.group(1))) {
