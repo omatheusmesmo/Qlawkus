@@ -107,6 +107,14 @@ public class SetupState {
         return true;
     }
 
+    /**
+     * Whether a GitHub token is configured for the shell. A PKCS12 keystore stores aliases in lower
+     * case, so a token saved by this wizard is read back under that spelling after a restart.
+     */
+    public boolean githubConfigured() {
+        return propertiesConfigured(GITHUB_TOKEN) || propertiesConfigured(GITHUB_TOKEN.toLowerCase(Locale.ROOT));
+    }
+
     /** Whether a secret is already stored under the given alias (keystore, best-effort). */
     public boolean secretPresent(String alias) {
         try {
