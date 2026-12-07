@@ -94,7 +94,7 @@ public class OnboardingResource {
         }
         return setup
                 .data("llmConfigured", state.llmConfigured())
-                .data("githubConfigured", state.propertiesConfigured(GITHUB_TOKEN))
+                .data("githubConfigured", state.githubConfigured())
                 .data("githubBrokerReady", runAs.enabled())
                 .data("backends", backendNames())
                 .data("currentBackend", state.currentBackend())
