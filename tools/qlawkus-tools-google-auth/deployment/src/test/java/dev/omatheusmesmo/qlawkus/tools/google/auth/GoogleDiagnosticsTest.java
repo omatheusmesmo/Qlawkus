@@ -52,40 +52,39 @@ class GoogleDiagnosticsTest {
         assertEquals(DiagnosticLine.Severity.DEGRADED, dbLine.severity());
         assertEquals("datasource=on vault=db authorized=no renew=invalid_grant", dbLine.summary());
 
-        DiagnosticLine memLine = line(false, true, Optional.of(PASSPHRASE), true, true, true);
-        assertEquals(DiagnosticLine.Severity.DEGRADED, memLine.severity());
-        assertTrue(memLine.summary().contains("authorized=no"), memLine.summary());
+        DiagnosticLine keystoreLine = line(false, true, Optional.of(PASSPHRASE), true, true, true);
+        assertEquals(DiagnosticLine.Severity.DEGRADED, keystoreLine.severity());
+        assertTrue(keystoreLine.summary().contains("authorized=no"), keystoreLine.summary());
     }
 
     @Test
-    void aMissingDatasourceKeepsTheTokensInMemoryAndSaysWhy() {
-        DiagnosticLine line = line(false, true, Optional.of(PASSPHRASE), false);
+    void withoutADatabaseTheCredentialInTheKeystoreIsOk() {
+        DiagnosticLine line = line(false, false, Optional.empty(), true);
 
-        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
-        assertEquals("datasource=off vault=memory authorized=no missing=datasource", line.summary());
-        assertTrue(line.action().startsWith("Google tokens are lost on restart."));
+        assertEquals(DiagnosticLine.Severity.OK, line.severity());
+        assertEquals("datasource=off vault=keystore authorized=yes", line.summary());
+        assertNull(line.action());
     }
 
     @Test
-    void aMissingPassphraseIsNamedWithoutItsValue() {
-        DiagnosticLine line = line(true, true, Optional.empty(), false);
-
-        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
-        assertEquals("datasource=on vault=memory authorized=no missing=passphrase", line.summary());
-    }
-
-    @Test
-    void aBlankPassphraseCountsAsMissing() {
+    void aDatabaseWithoutAPassphraseUsesTheKeystoreToo() {
         DiagnosticLine line = line(true, true, Optional.of("   "), false);
 
-        assertEquals("datasource=on vault=memory authorized=no missing=passphrase", line.summary());
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("datasource=on vault=keystore authorized=no", line.summary());
+        assertTrue(line.action().startsWith("Google is not authorized"), line.action());
     }
 
     @Test
-    void aDisabledVaultIsNamedAsMissing() {
-        DiagnosticLine line = line(true, false, Optional.of(PASSPHRASE), true);
+    void anUnusableKeystoreSaysTheTokensAreLostOnRestart() {
+        CredentialVaultService vault = vault(false, false, Optional.empty(), true, false, false);
+        doReturn(false).when(vault).keptInKeystore();
 
-        assertEquals("datasource=on vault=memory authorized=yes missing=vault", line.summary());
+        DiagnosticLine line = new GoogleDiagnostics(vault.database, vault).lines().get(0);
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("datasource=off vault=memory authorized=yes", line.summary());
+        assertTrue(line.action().startsWith("Google tokens are lost on restart"), line.action());
     }
 
     @Test
@@ -114,6 +113,13 @@ class GoogleDiagnosticsTest {
 
     private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized, boolean renewalFailing, boolean reauthRequired) {
+        CredentialVaultService vault =
+                vault(datasource, vaultEnabled, passphrase, authorized, renewalFailing, reauthRequired);
+        return new GoogleDiagnostics(vault.database, vault).lines().get(0);
+    }
+
+    private static CredentialVaultService vault(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
+            boolean authorized, boolean renewalFailing, boolean reauthRequired) {
         GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
         when(database.isActive()).thenReturn(datasource);
         GoogleVaultConfig vaultConfig = mock(GoogleVaultConfig.class);
@@ -127,7 +133,8 @@ class GoogleDiagnosticsTest {
         doReturn(authorized).when(vaults).hasCredential();
         doReturn(renewalFailing).when(vaults).renewalFailing();
         doReturn(reauthRequired).when(vaults).reauthorizationRequired();
-
-        return new GoogleDiagnostics(database, vaultConfig, vaults).lines().get(0);
+        doReturn(true).when(vaults).keptInKeystore();
+        vaults.database = database;
+        return vaults;
     }
 }

@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationService;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationUrls;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleCredential;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleInvalidGrantNotifier;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleKeystoreCredential;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthCallbackResource;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthPasteResource;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthStartResource;
@@ -93,6 +94,7 @@ class GoogleAuthProcessor {
                 .addBeanClass(GoogleOAuthStateStore.class)
                 .addBeanClass(GoogleOAuthState.class)
                 .addBeanClass(GoogleCredential.class)
+                .addBeanClass(GoogleKeystoreCredential.class)
                 .setUnremovable()
                 .build();
     }

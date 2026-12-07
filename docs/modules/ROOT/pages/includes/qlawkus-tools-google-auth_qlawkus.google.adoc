@@ -15,7 +15,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether the persistent (encrypted) Google credential vault is enabled. When true and an encryption passphrase is provided, refresh tokens are persisted to postgres encrypted with AES-256. When false, or when no passphrase is provided, the service falls back to an in-memory ephemeral store that loses tokens on restart.
+Whether the Google credential is kept in the `google-auth` database. That vault is used when this is true, the database is configured and a passphrase is set; otherwise the credential is kept in the encrypted secrets keystore (`qlawkus.secrets.++*++`). Either way it survives a restart.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -36,7 +36,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Passphrase used to derive the AES-256 encryption key via Argon2id. Required when vault is enabled; ignored otherwise.
+Passphrase used to derive the AES-256 encryption key via Argon2id. Required for the database vault; ignored otherwise.
 
 
 ifdef::add-copy-button-to-env-var[]

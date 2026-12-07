@@ -8,16 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.StartupReport;
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragCleanupJob;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthState;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthStateStore;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.RefreshTokenCapturedEvent;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.agroal.DataSource;
 import io.quarkus.arc.Arc;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -44,6 +49,15 @@ class ImageWithoutDatabaseTest {
 
     @Inject
     GoogleOAuthStateStore oauthStates;
+
+    @Inject
+    Event<RefreshTokenCapturedEvent> refreshTokens;
+
+    @Inject
+    KeystoreSecretWriter keystore;
+
+    @Inject
+    StartupReport startupReport;
 
     @Test
     void bootsOnFilesWithEveryDatabaseSwitchedOff() {
@@ -81,6 +95,19 @@ class ImageWithoutDatabaseTest {
         assertEquals("memory-1", state.memoryId);
         assertEquals("chat-1", state.chatId);
         assertNull(oauthStates.consume(token), "a state token works once");
+    }
+
+    @Test
+    void theGoogleCredentialIsKeptInTheSecretsKeystoreWithoutADatabase() {
+        refreshTokens.fireAsync(new RefreshTokenCapturedEvent("image-refresh-token", "openid"))
+                .toCompletableFuture().join();
+
+        assertTrue(keystore.readSecret("qlawkus.google-credential").orElseThrow().contains("image-refresh-token"));
+        DiagnosticLine google = startupReport.collect().stream()
+                .filter(line -> "google".equals(line.subsystem()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals("datasource=off vault=keystore authorized=yes", google.summary());
     }
 
     private static boolean datasourceIsActive(String name) {

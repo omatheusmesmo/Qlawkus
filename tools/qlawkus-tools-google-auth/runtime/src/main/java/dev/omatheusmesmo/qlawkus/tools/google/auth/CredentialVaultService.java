@@ -43,6 +43,9 @@ public class CredentialVaultService {
     @Inject
     Instance<GoogleInvalidGrantNotifier> invalidGrantNotifier;
 
+    @Inject
+    GoogleKeystoreCredential keystoreCredential;
+
     private volatile Clock clock = Clock.systemUTC();
 
     public void useClock(Clock clock) {
@@ -56,6 +59,8 @@ public class CredentialVaultService {
     private volatile boolean memoryRenewalFailing;
     private volatile boolean memoryReauthorizationRequired;
     private volatile Instant memoryInvalidGrantNotifiedAt;
+    private volatile boolean restored;
+    private volatile boolean keystoreFailed;
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
     boolean useVault() {
@@ -68,12 +73,13 @@ public class CredentialVaultService {
         if (useVault()) {
             hasExistingCredential = database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
         } else {
-            hasExistingCredential = memoryStore != null && memoryStore.refreshToken() != null;
+            MemoryCredential current = local();
+            hasExistingCredential = current != null && current.refreshToken() != null;
         }
 
         if (hasExistingCredential) {
             Log.infof("CredentialVaultService: existing credential found on startup, scheduling renewal (mode: %s)",
-                    useVault() ? "vault" : "memory");
+                    mode());
             scheduleRenewal();
             if (useVault()) {
                 database.inTransaction(() -> {
@@ -90,13 +96,14 @@ public class CredentialVaultService {
         if (useVault()) {
             persistRefreshToken(event.refreshToken(), event.grantedScopes());
         } else {
-            memoryStore = new MemoryCredential(event.refreshToken(), null, null, event.grantedScopes());
+            synchronized (this) {
+                memoryStore = new MemoryCredential(event.refreshToken(), null, null, event.grantedScopes());
+                restored = true;
+            }
             memoryRenewalFailing = false;
             memoryReauthorizationRequired = false;
             memoryInvalidGrantNotifiedAt = null;
-            Log.warn("Refresh token captured in MEMORY ONLY (vault disabled or no encryption-passphrase). "
-                    + "Token will be LOST on container restart. To persist, set qlawkus.google.vault.enabled=true "
-                    + "and qlawkus.google.vault.encryption-passphrase.");
+            storeInKeystore();
         }
         scheduleRenewal();
     }
@@ -223,6 +230,7 @@ public class CredentialVaultService {
                 return credential != null && credential.reauthorizationRequired;
             });
         }
+        local();
         return memoryReauthorizationRequired;
     }
 
@@ -248,8 +256,58 @@ public class CredentialVaultService {
         renewVaultAccessToken();
     }
 
-    void renewMemoryAccessToken() {
+    /** Whether a credential held outside the database vault survives a restart. */
+    boolean keptInKeystore() {
+        local();
+        return !keystoreFailed;
+    }
+
+    private String mode() {
+        if (useVault()) {
+            return "vault";
+        }
+        return keptInKeystore() ? "keystore" : "memory";
+    }
+
+    private MemoryCredential local() {
+        if (!restored) {
+            restore();
+        }
+        return memoryStore;
+    }
+
+    private synchronized void restore() {
+        if (restored) {
+            return;
+        }
+        try {
+            keystoreCredential.load().ifPresent(stored -> {
+                memoryStore = new MemoryCredential(stored.refreshToken(), null, null, stored.grantedScopes());
+                memoryReauthorizationRequired = stored.reauthorizationRequired();
+            });
+        } catch (RuntimeException e) {
+            keystoreFailed = true;
+            Log.warnf(e, "The Google credential could not be read from the secrets keystore: %s", Problems.explain(e));
+        }
+        restored = true;
+    }
+
+    private void storeInKeystore() {
         MemoryCredential current = memoryStore;
+        try {
+            keystoreCredential.save(new GoogleKeystoreCredential.Stored(
+                    current.refreshToken(), current.grantedScopes(), memoryReauthorizationRequired));
+            keystoreFailed = false;
+            Log.info("Google refresh token stored in the secrets keystore");
+        } catch (RuntimeException e) {
+            keystoreFailed = true;
+            Log.warnf(e, "The Google credential could not be stored in the secrets keystore, so it is lost on "
+                    + "restart: %s", Problems.explain(e));
+        }
+    }
+
+    void renewMemoryAccessToken() {
+        MemoryCredential current = local();
         if (current == null || current.refreshToken() == null) {
             Log.debug("No in-memory Google credential, skipping renewal");
             return;
@@ -277,9 +335,13 @@ public class CredentialVaultService {
                     response.accessToken(),
                     clock.instant().plusSeconds(response.expiresIn()),
                     current.grantedScopes());
+            boolean storedStateChanged = memoryReauthorizationRequired || !newRefresh.equals(current.refreshToken());
             memoryRenewalFailing = false;
             memoryReauthorizationRequired = false;
             memoryInvalidGrantNotifiedAt = null;
+            if (storedStateChanged) {
+                storeInKeystore();
+            }
 
             Log.infof("In-memory Google access token renewed, expires in %ds", response.expiresIn());
         } catch (Exception e) {
@@ -294,8 +356,12 @@ public class CredentialVaultService {
         if (!INVALID_GRANT.equals(errorCode)) {
             return;
         }
+        boolean alreadyRefused = memoryReauthorizationRequired;
         memoryReauthorizationRequired = true;
         memoryStore = new MemoryCredential(current.refreshToken(), null, null, current.grantedScopes());
+        if (!alreadyRefused) {
+            storeInKeystore();
+        }
         Instant now = clock.instant();
         if (isNoticeDue(memoryInvalidGrantNotifiedAt, now) && sendInvalidGrantNotice()) {
             memoryInvalidGrantNotifiedAt = now;
@@ -342,7 +408,7 @@ public class CredentialVaultService {
     }
 
     private String getMemoryAccessToken() {
-        MemoryCredential current = memoryStore;
+        MemoryCredential current = local();
         if (current == null || memoryReauthorizationRequired) {
             return null;
         }
@@ -362,7 +428,7 @@ public class CredentialVaultService {
         if (useVault()) {
             return database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
         }
-        MemoryCredential current = memoryStore;
+        MemoryCredential current = local();
         return current != null && current.refreshToken() != null;
     }
 
@@ -378,7 +444,7 @@ public class CredentialVaultService {
                 return credential != null && decryptStored(credential.encryptedRefreshToken) != null;
             });
         }
-        MemoryCredential current = memoryStore;
+        MemoryCredential current = local();
         return current != null && current.refreshToken() != null;
     }
 
@@ -393,7 +459,7 @@ public class CredentialVaultService {
                 return credential == null ? Optional.<String>empty() : Optional.ofNullable(credential.grantedScopes);
             });
         }
-        MemoryCredential current = memoryStore;
+        MemoryCredential current = local();
         return current == null ? Optional.empty() : Optional.ofNullable(current.grantedScopes());
     }
 
@@ -402,7 +468,7 @@ public class CredentialVaultService {
             GoogleCredential credential = GoogleCredential.findByProvider("google");
             return credential != null ? decryptStored(credential.encryptedRefreshToken) : null;
         }
-        MemoryCredential current = memoryStore;
+        MemoryCredential current = local();
         return current != null ? current.refreshToken() : null;
     }
 
@@ -447,7 +513,7 @@ public class CredentialVaultService {
                 .schedule();
         renewalScheduled = true;
         Log.infof("Scheduled Google token renewal every %s (mode: %s)",
-                interval, useVault() ? "vault" : "memory");
+                interval, mode());
     }
 
     private record MemoryCredential(String refreshToken, String accessToken, Instant expiresAt,

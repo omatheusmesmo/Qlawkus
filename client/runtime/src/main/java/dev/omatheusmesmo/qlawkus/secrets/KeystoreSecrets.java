@@ -94,7 +94,7 @@ final class KeystoreSecrets {
         }
     }
 
-    static void put(Path file, char[] password, String alias, String value) {
+    static synchronized void put(Path file, char[] password, String alias, String value) {
         try {
             KeyStore keyStore = loadOrCreate(file, password);
             SecretKey secret = SecretKeyFactory.getInstance("PBE")
@@ -107,7 +107,7 @@ final class KeystoreSecrets {
         }
     }
 
-    static boolean delete(Path file, char[] password, String alias) {
+    static synchronized boolean delete(Path file, char[] password, String alias) {
         if (!Files.isRegularFile(file)) {
             return false;
         }
