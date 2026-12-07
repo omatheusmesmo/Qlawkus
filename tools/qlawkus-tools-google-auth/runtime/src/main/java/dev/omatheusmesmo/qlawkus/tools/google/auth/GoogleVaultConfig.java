@@ -12,14 +12,14 @@ import io.smallrye.config.WithDefault;
 public interface GoogleVaultConfig {
 
     /**
-     * Whether the persistent (encrypted) Google credential vault is enabled. When true and an encryption passphrase is provided, refresh tokens are persisted to postgres encrypted with AES-256. When false, or when no passphrase is provided, the service falls back to an in-memory ephemeral store that loses tokens on restart.
+     * Whether the Google credential is kept in the {@code google-auth} database. That vault is used when this is true, the database is configured and a passphrase is set; otherwise the credential is kept in the encrypted secrets keystore ({@code qlawkus.secrets.*}). Either way it survives a restart.
      */
     @WithDefault("true")
     boolean enabled();
 
     /**
      * Passphrase used to derive the AES-256 encryption key via Argon2id.
-     * Required when vault is enabled; ignored otherwise.
+     * Required for the database vault; ignored otherwise.
      */
     Optional<String> encryptionPassphrase();
 

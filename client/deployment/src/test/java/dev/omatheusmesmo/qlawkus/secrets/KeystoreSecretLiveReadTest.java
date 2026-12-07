@@ -7,7 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -31,6 +37,30 @@ class KeystoreSecretLiveReadTest {
         assertTrue(writer.deleteSecret(alias));
         assertTrue(reader.readSecret(alias).isEmpty());
         assertFalse(writer.deleteSecret(alias));
+    }
+
+    @Test
+    void writesAtTheSameTimeKeepEveryEntry() throws Exception {
+        KeystoreSecretWriter writer = new KeystoreSecretWriter(config(Optional.of("fixture-store-password")));
+        writer.setSecret("seed.alias", "fixture-value");
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> writes = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(6)) {
+            for (int index = 0; index < 6; index++) {
+                String alias = "fixture.alias." + index;
+                writes.add(executor.submit(() -> {
+                    start.await();
+                    writer.setSecret(alias, "fixture-value");
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> write : writes) {
+                write.get();
+            }
+        }
+
+        assertEquals(7, writer.aliases().size(), writer.aliases().toString());
     }
 
     @Test

@@ -21,6 +21,7 @@ public final class SecretPropertyCatalog {
             "qlawkus.admin.password-hash",
             "qlawkus.google.auth.client-secret",
             "qlawkus.google.vault.encryption-passphrase",
+            "qlawkus.google-credential",
             "qlawkus.messaging.discord.bot-token",
             "qlawkus.messaging.telegram.bot-token",
             "qlawkus.messaging.telegram.webhook-secret-token",
