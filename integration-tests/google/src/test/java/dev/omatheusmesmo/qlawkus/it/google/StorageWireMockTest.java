@@ -59,7 +59,7 @@ class StorageWireMockTest {
 
     @Test
     void uploadObject_returnsObjectMetadata() {
-        wiremock.register(WireMock.post(urlPathEqualTo("/storage/v1/b/my-bucket/o"))
+        wiremock.register(WireMock.post(urlPathEqualTo("/upload/storage/v1/b/my-bucket/o"))
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
@@ -71,9 +71,14 @@ class StorageWireMockTest {
                                 }
                                 """)));
 
-        String result = storageTool.uploadObject("my-bucket", "report.txt", "Hello from GCS");
+        String result = storageTool.uploadObject("my-bucket", "report.txt", "Olá do GCS");
 
         assertTrue(result.contains("report.txt"), "Should contain object name. Got: " + result);
+        wiremock.verifyThat(WireMock.postRequestedFor(urlPathEqualTo("/upload/storage/v1/b/my-bucket/o"))
+                .withQueryParam("uploadType", WireMock.equalTo("media"))
+                .withQueryParam("name", WireMock.equalTo("report.txt"))
+                .withHeader("Content-Type", WireMock.containing("text/plain"))
+                .withRequestBody(WireMock.equalTo("Olá do GCS")));
     }
 
     @Test

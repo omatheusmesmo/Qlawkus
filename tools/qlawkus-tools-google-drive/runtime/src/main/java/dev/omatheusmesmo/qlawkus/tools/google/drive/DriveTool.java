@@ -23,7 +23,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.util.Base64;
 import java.util.stream.Collectors;
 
 @QlawTool
@@ -75,20 +74,19 @@ public class DriveTool implements ApprovalSummary {
     }
 
     @ToolAccess(AccessClass.CREATE)
-    @Tool("Upload a text file to Google Drive. Provide file name and text content.")
+    @Tool("Upload a text file to Google Drive. Provide file name and text content. To create a Google Sheet, "
+            + "send CSV content with MIME type application/vnd.google-apps.spreadsheet; for a Google Doc, "
+            + "application/vnd.google-apps.document.")
     public String uploadFile(
             @P("File name, e.g. 'report.txt'") String fileName,
             @P("Text content of the file") String content,
             @P(value = "MIME type (defaults to text/plain)", required = false) String mimeType) {
 
-        String type = mimeType != null && !mimeType.isBlank() ? mimeType : "text/plain";
-
         try {
-            String base64Content = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(content.getBytes());
+            DriveUploadBody body = DriveUploadBody.of(fileName, content, mimeType);
 
             DriveFile uploaded = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    uploadClient.uploadSimple("media", fileName, type, base64Content));
+                    uploadClient.upload("multipart", config.fields(), body.contentType(), body.bytes()));
 
             return "File uploaded: " + uploaded.name() + " (ID: " + uploaded.id() + ")\nLink: " + uploaded.webViewLink();
         } catch (Exception e) {

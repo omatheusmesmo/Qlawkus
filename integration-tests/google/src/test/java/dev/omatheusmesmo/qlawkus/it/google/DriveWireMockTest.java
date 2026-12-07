@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
@@ -82,6 +84,38 @@ class DriveWireMockTest {
         String result = driveTool.uploadFile("notes.txt", "Hello world", null);
 
         assertTrue(result.contains("notes.txt"), "Should contain uploaded file name. Got: " + result);
+    }
+
+    @Test
+    void uploadFileSendsTheNameAndTheTextItself() {
+        stubUpload();
+
+        driveTool.uploadFile("notes.txt", "Olá mundo", null);
+
+        wiremock.verifyThat(postRequestedFor(urlPathEqualTo("/upload/drive/v3/files"))
+                .withQueryParam("uploadType", equalTo("multipart"))
+                .withHeader("Content-Type", containing("multipart/related; boundary="))
+                .withRequestBody(containing("\"name\":\"notes.txt\""))
+                .withRequestBody(containing("Content-Type: text/plain; charset=UTF-8\r\n\r\nOlá mundo\r\n--")));
+    }
+
+    @Test
+    void uploadFileTurnsCsvIntoAGoogleSheet() {
+        stubUpload();
+
+        driveTool.uploadFile("budget", "a,b\n1,2", "application/vnd.google-apps.spreadsheet");
+
+        wiremock.verifyThat(postRequestedFor(urlPathEqualTo("/upload/drive/v3/files"))
+                .withRequestBody(containing("\"mimeType\":\"application/vnd.google-apps.spreadsheet\""))
+                .withRequestBody(containing("Content-Type: text/csv; charset=UTF-8\r\n\r\na,b\n1,2")));
+    }
+
+    private void stubUpload() {
+        wiremock.register(WireMock.post(urlPathEqualTo("/upload/drive/v3/files"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"id\":\"file-2\",\"name\":\"notes.txt\"}")));
     }
 
     @Test

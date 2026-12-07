@@ -17,7 +17,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.util.Base64;
 import java.util.stream.Collectors;
 
 @QlawTool
@@ -74,11 +73,8 @@ public class StorageTool {
             @P("Text content to upload") String content) {
 
         try {
-            String base64Content = Base64.getUrlEncoder().withoutPadding()
-                    .encodeToString(content.getBytes());
-
             StorageObject uploaded = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
-                    storageClient.uploadObject(bucketName, "media", objectName, base64Content));
+                    storageClient.uploadObject(bucketName, "media", objectName, content));
 
             return "Object uploaded: " + uploaded.name() + " to bucket " + uploaded.bucket()
                     + " (" + uploaded.size() + " bytes)";
