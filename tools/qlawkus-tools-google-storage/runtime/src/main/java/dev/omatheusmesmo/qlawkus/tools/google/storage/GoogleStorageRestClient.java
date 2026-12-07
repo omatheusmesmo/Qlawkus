@@ -12,6 +12,7 @@ import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -27,7 +28,6 @@ import java.time.temporal.ChronoUnit;
  * TransientHttpException} (429, 5xx) and {@code ProcessingException} (network-level failure) are
  * retried; every other status - 401 will never pass, for instance - propagates immediately.
  */
-@Path("/storage/v1")
 @RegisterRestClient(configKey = "google-storage", baseUri = "https://storage.googleapis.com")
 @RegisterProvider(GoogleAuthHeadersFilter.class)
 @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
@@ -37,18 +37,19 @@ import java.time.temporal.ChronoUnit;
 public interface GoogleStorageRestClient {
 
     @GET
-    @Path("/b")
+    @Path("/storage/v1/b")
     StorageBucketList listBuckets(
             @QueryParam("project") String project);
 
     @GET
-    @Path("/b/{bucket}/o/{object}")
+    @Path("/storage/v1/b/{bucket}/o/{object}")
     StorageObject getObjectMetadata(
             @PathParam("bucket") String bucket,
             @PathParam("object") String objectName);
 
     @POST
-    @Path("/b/{bucket}/o")
+    @Path("/upload/storage/v1/b/{bucket}/o")
+    @Consumes("text/plain; charset=UTF-8")
     StorageObject uploadObject(
             @PathParam("bucket") String bucket,
             @QueryParam("uploadType") String uploadType,

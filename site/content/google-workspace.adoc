@@ -211,7 +211,7 @@ Because both notify the guests, they wait for the owner's approval by default (s
 |Tool |Description
 
 |`listDriveFiles` |List files with optional query filter.
-|`uploadFile` |Upload a text file (name, content, optional MIME type).
+|`uploadFile` |Upload a text file (name, content, optional MIME type). With `application/vnd.google-apps.spreadsheet` and CSV content it creates a Google Sheet; with `application/vnd.google-apps.document`, a Google Doc.
 |`downloadFile` |Download a text file by file ID.
 |`shareFile` |Share a file with a user (file ID, email, role).
 |`trashFile` |Move a file to the Drive trash. Waits for the owner's approval by default.

@@ -33,11 +33,11 @@ public interface GoogleDriveUploadClient {
 
     @POST
     @Path("/upload/drive/v3/files")
-    DriveFile uploadSimple(
+    DriveFile upload(
             @QueryParam("uploadType") String uploadType,
-            @QueryParam("name") String name,
+            @QueryParam("fields") String fields,
             @HeaderParam("Content-Type") String contentType,
-            String content);
+            byte[] body);
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {
