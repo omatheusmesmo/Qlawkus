@@ -12,7 +12,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
  * Guild crews: the channel holds an accented progress card, and a thread started from that message carries
@@ -71,14 +70,14 @@ public class DiscordCrewSessions {
                         .name(threadName)
                         .autoArchiveDuration(ThreadChannel.AutoArchiveDuration.DURATION1)
                         .build()))
-                .flatMap(thread -> postToThread(gateway, thread.getId().asString(), openingLine)
-                        .thenReturn(thread))
                 .doOnNext(thread -> remember(crewId,
                         new Session(parentChannelId, messageId, Optional.of(thread.getId().asString()))))
+                .flatMap(thread -> postToThread(gateway, thread.getId().asString(), openingLine))
                 .subscribe(
-                        ignored -> Log.debugf("Discord: crew thread opened crew=%s", crewId),
-                        error -> Log.warnf("Discord: crew thread was not opened crew=%s error=%s", crewId,
-                                error.getClass().getSimpleName()));
+                        ignored -> {},
+                        error -> Log.warnf("Discord: crew thread opening failed crew=%s error=%s", crewId,
+                                error.getClass().getSimpleName()),
+                        () -> Log.debugf("Discord: crew thread opened crew=%s", crewId));
     }
 
     void sendThreadLine(GatewayDiscordClient gateway, String crewId, String line) {
@@ -102,7 +101,7 @@ public class DiscordCrewSessions {
 
     private static reactor.core.publisher.Mono<Void> postToThread(GatewayDiscordClient gateway, String threadId,
             String line) {
-        MessageCreateRequest request = DiscordCardMessages.proseRequest(line, UUID.randomUUID().toString());
+        MessageCreateRequest request = DiscordCardMessages.proseRequest(line, DiscordProviderAdapter.newNonce());
         return gateway.getRestClient().getChannelById(Snowflake.of(threadId))
                 .createMessage(request)
                 .then();

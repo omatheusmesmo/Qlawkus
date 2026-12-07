@@ -805,7 +805,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
         }
     }
 
-    private static String newNonce() {
+    /** A nonce within the 25 characters Discord accepts; a longer one makes it refuse the message. */
+    static String newNonce() {
         return UUID.randomUUID().toString().substring(0, 25);
     }
 
