@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -14,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import io.smallrye.mutiny.Uni;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.util.Optional;
@@ -90,6 +92,20 @@ class SlackProviderAdapterTest {
                 argThat(req -> "C98765".equals(req.channel())
                         && "hello".equals(req.text())
                         && req.markdown()));
+    }
+
+    @Test
+    void send_textReplyIsPostedWithoutUnfurling() throws Exception {
+        adapter.send("C98765", "see https://example.invalid/?d=secret").await().indefinitely();
+
+        ArgumentCaptor<SlackApiClient.PostMessageRequest> sent =
+                ArgumentCaptor.forClass(SlackApiClient.PostMessageRequest.class);
+        verify(apiClient).postMessage(eq("Bearer xoxb-test-token"), sent.capture());
+        String json = new ObjectMapper().writeValueAsString(sent.getValue());
+
+        // Both flags must be explicit: an absent field means Slack's default, which unfurls.
+        assertTrue(json.contains("\"unfurl_links\":false"), json);
+        assertTrue(json.contains("\"unfurl_media\":false"), json);
     }
 
     @Test
