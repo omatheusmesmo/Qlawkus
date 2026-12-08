@@ -60,11 +60,22 @@ public interface SlackApiClient {
             ChatUpdateRequest request
     );
 
+    /**
+     * A plain text post. Slack unfurls links and media by fetching them from its own servers on
+     * delivery, so a URL carrying private data would leak it; both flags are always sent as
+     * {@code false}, because an absent field means Slack's default, which unfurls.
+     */
     record PostMessageRequest(
             String channel,
             String text,
-            @JsonProperty("mrkdwn") boolean markdown
-    ) {}
+            @JsonProperty("mrkdwn") boolean markdown,
+            @JsonProperty("unfurl_links") boolean unfurlLinks,
+            @JsonProperty("unfurl_media") boolean unfurlMedia
+    ) {
+        public PostMessageRequest(String channel, String text, boolean markdown) {
+            this(channel, text, markdown, false, false);
+        }
+    }
 
     record CardMessageRequest(
             String channel,
