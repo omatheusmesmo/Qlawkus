@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -164,14 +165,20 @@ class GitHubCommandBrokerTest {
     }
 
     @Test
-    void cloneWrapperDecodesTheBrokerBundleAndSetsTheGithubOrigin() throws Exception {
+    void cloneWrapperUnpacksTheShallowBrokerBundleAndSetsTheGithubOrigin() throws Exception {
         Path source = Files.createDirectories(directory.resolve("source"));
         run(source, List.of("/usr/bin/git", "init", "-b", "main", "."));
-        run(source, List.of("/usr/bin/git", "-c", "user.name=Qlawkus Test", "-c", "user.email=test@example.test",
-                "commit", "--allow-empty", "-m", "broker clone fixture"));
+        for (String message : List.of("older commit", "broker clone fixture")) {
+            run(source, List.of("/usr/bin/git", "-c", "user.name=Qlawkus Test", "-c", "user.email=test@example.test",
+                    "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", message));
+        }
+        Path brokerRepository = directory.resolve("broker.git");
+        run(directory, List.of("/usr/bin/git", "clone", "--bare", "--depth=1", "--single-branch", "--no-tags",
+                source.toUri().toString(), brokerRepository.toString()));
         Path bundle = directory.resolve("source.bundle");
-        run(source, List.of("/usr/bin/git", "bundle", "create", bundle.toString(), "--all"));
+        run(brokerRepository, List.of("/usr/bin/git", "bundle", "create", bundle.toString(), "--all"));
         byte[] response = Base64.getEncoder().encode(Files.readAllBytes(bundle));
+        String boundary = String.join(",", GitHubCommandBroker.shallowBoundary(brokerRepository));
 
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String capability = "a".repeat(43);
@@ -181,6 +188,7 @@ class GitHubCommandBrokerTest {
             exchange.getResponseHeaders().add("X-Qlawkus-Exit-Code", "0");
             exchange.getResponseHeaders().add("X-Qlawkus-Stderr", "");
             exchange.getResponseHeaders().add("X-Qlawkus-Git-Bundle", "true");
+            exchange.getResponseHeaders().add("X-Qlawkus-Git-Shallow", boundary);
             exchange.sendResponseHeaders(200, response.length);
             try (var output = exchange.getResponseBody()) {
                 output.write(response);
@@ -188,26 +196,54 @@ class GitHubCommandBrokerTest {
         });
         server.start();
         try {
-            Path client = directory.resolve("git");
-            Files.writeString(client, GitHubCommandBroker.clientScript("git"));
-            Files.setPosixFilePermissions(client, PosixFilePermissions.fromString("rwx------"));
-            Path workspace = Files.createDirectories(directory.resolve("workspace"));
+            Path helper = directory.resolve("git-bundle-client");
+            Files.writeString(helper, GitHubCommandBroker.gitBundleClientScript());
+            Files.setPosixFilePermissions(helper, PosixFilePermissions.fromString("rwx------"));
+            String quotedHelper = "'" + helper + "'";
+            String localGit = "exec /usr/bin/git \"$@\"";
+            Map<String, String> clients = Map.of(
+                    "inline", GitHubCommandBroker.clientScript("git"),
+                    "run-as-command-user", GitHubCommandBroker.clientScript("git", localGit, GitHubCommandBroker
+                            .bundleFallbackLine("'" + System.getProperty("user.name") + "'", quotedHelper, "/bin/false")),
+                    "run-as-other-user", GitHubCommandBroker.clientScript("git", localGit, GitHubCommandBroker
+                            .bundleFallbackLine("'another-user'", "/bin/false", quotedHelper)));
             int port = server.getAddress().getPort();
             Path keyFile = directory.resolve("broker-key");
             Files.writeString(keyFile, capability);
             String cloneUrl = "https://github.com/owner/sample.git";
-            ProcessBuilder builder = new ProcessBuilder(client.toString(), "clone", cloneUrl, "sample")
-                    .directory(workspace.toFile()).redirectErrorStream(true);
-            builder.environment().put("QLAWKUS_GITHUB_BROKER_URL", "http://127.0.0.1:" + port + "/internal/github");
-            builder.environment().put("QLAWKUS_GITHUB_BROKER_KEY_FILE", keyFile.toString());
-            builder.environment().put("TMPDIR", directory.toString());
-            Process process = builder.start();
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            List<List<String>> forms = List.of(
+                    List.of("clone", cloneUrl, "sample"),
+                    List.of("clone", "--depth", "1", cloneUrl, "sample"),
+                    List.of("clone", "--depth=1", "--branch", "main", cloneUrl, "sample"),
+                    List.of("clone", "--depth", "1", cloneUrl));
+            for (var entry : clients.entrySet()) {
+                Path client = directory.resolve("git-" + entry.getKey());
+                Files.writeString(client, entry.getValue());
+                Files.setPosixFilePermissions(client, PosixFilePermissions.fromString("rwx------"));
+                for (int i = 0; i < forms.size(); i++) {
+                    String scenario = entry.getKey() + " " + forms.get(i);
+                    Path workspace = Files.createDirectories(directory.resolve(entry.getKey() + "-" + i));
+                    List<String> command = new ArrayList<>(
+                            List.of("/bin/sh", "-c", "umask 007; exec \"$@\"", "sh", client.toString()));
+                    command.addAll(forms.get(i));
+                    ProcessBuilder builder = new ProcessBuilder(command)
+                            .directory(workspace.toFile()).redirectErrorStream(true);
+                    builder.environment().put("QLAWKUS_GITHUB_BROKER_URL",
+                            "http://127.0.0.1:" + port + "/internal/github");
+                    builder.environment().put("QLAWKUS_GITHUB_BROKER_KEY_FILE", keyFile.toString());
+                    builder.environment().put("TMPDIR", directory.toString());
+                    Process process = builder.start();
+                    String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
-            assertEquals(0, process.waitFor(), output);
-            assertEquals(cloneUrl, outputOf(workspace, List.of("/usr/bin/git", "-C", "sample", "remote", "get-url", "origin")));
-            assertEquals("broker clone fixture", outputOf(workspace,
-                    List.of("/usr/bin/git", "-C", "sample", "log", "-1", "--format=%s")));
+                    assertEquals(0, process.waitFor(), scenario + " " + output);
+                    assertEquals(cloneUrl, outputOf(workspace,
+                            List.of("/usr/bin/git", "-C", "sample", "remote", "get-url", "origin")), scenario);
+                    assertEquals("broker clone fixture", outputOf(workspace,
+                            List.of("/usr/bin/git", "-C", "sample", "log", "--format=%s")), scenario);
+                    assertTrue(Files.getPosixFilePermissions(workspace.resolve("sample/.git/config"))
+                            .contains(PosixFilePermission.GROUP_READ), scenario + ": the clone follows the caller's umask");
+                }
+            }
         } finally {
             server.stop(0);
         }
