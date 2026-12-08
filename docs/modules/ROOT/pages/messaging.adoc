@@ -253,6 +253,10 @@ While a turn runs, the owner's message carries a reaction, so the owner sees tha
 
 When the turn fails, the owner gets the failure notice and the reaction is removed, so 👌 marks only the messages that were answered. A message from someone outside the allowlist loses its reaction too. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, so the brand marks Discord reacts with are not available here, and Qlawkus uses only the three above.
 
+=== Link previews
+
+Every message and edit the bot sends, including the agent's replies and the tool progress message, goes out with link previews turned off. Telegram builds a preview by fetching each URL in a message from its own servers as soon as the message is delivered, without any tool call, so a reply containing a link such as `https://example.invalid/?d=<private data>` would hand that data to the link's owner even if nobody opens it. With previews off, a link is only fetched when someone taps it.
+
 == Documents and images
 
 In the console chat, the paperclip button next to the message box opens the file chooser. The chosen files appear above the message box with their size and a button to remove each one, and a file that is too large, empty or not a PDF, PNG or JPEG is refused as soon as it is chosen, with the reason. You can also send a file to the bot in Discord or Telegram. Add a question in the chat message or caption. With a file alone, Qlawkus describes its contents. Each file can contain up to 2 MiB. The console and Discord accept up to three files per message. Telegram analyzes each document or photo message separately. Webhook delivery of those updates requires the shared secret described above.
