@@ -7,6 +7,8 @@ import io.smallrye.config.PropertiesConfigSource;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
@@ -35,21 +37,32 @@ public final class NamedDatasourceConfigSource {
      */
     public static Iterable<ConfigSource> sources(ConfigSourceContext plainContext, String datasource) {
         ConfigSourceContext context = KeystoreSecretConfigSourceFactory.withStoredSecrets(plainContext);
-        ConfigValue url = context.getValue("quarkus.datasource." + datasource + ".jdbc.url");
-        boolean configured = url != null && url.getValue() != null && !url.getValue().isBlank();
+        Optional<String> url = configuredUrl(context, datasource);
+        boolean configured = url.isPresent();
         if (!configured && devServicesMayProvide(context, datasource)) {
             return List.of();
         }
         String active = String.valueOf(configured);
         String key = mapKey(datasource);
         Map<String, String> values = new HashMap<>();
-        if (configured) {
-            values.put("quarkus.datasource." + key + ".jdbc.url", url.getValue().trim());
-        }
+        url.ifPresent(value -> values.put("quarkus.datasource." + key + ".jdbc.url", value));
         values.put("quarkus.datasource." + key + ".active", active);
         values.put("quarkus.hibernate-orm." + key + ".active", active);
         values.put("quarkus.flyway." + key + ".active", active);
         return List.of(new PropertiesConfigSource(values, "qlawkus-datasource-" + datasource, ORDINAL));
+    }
+
+    /**
+     * The URL under either spelling of the datasource name.
+     * A lookup by name matches exactly: the environment answers to the unquoted form, while the keystore and a
+     * properties file hold the quoted one Quarkus documents for a name such as {@code google-auth}.
+     */
+    private static Optional<String> configuredUrl(ConfigSourceContext context, String datasource) {
+        return Stream.of(datasource, "\"" + datasource + "\"")
+                .map(name -> context.getValue("quarkus.datasource." + name + ".jdbc.url"))
+                .filter(url -> url != null && url.getValue() != null && !url.getValue().isBlank())
+                .map(url -> url.getValue().trim())
+                .findFirst();
     }
 
     /**

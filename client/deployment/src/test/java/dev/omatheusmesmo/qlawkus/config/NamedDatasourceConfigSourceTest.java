@@ -95,6 +95,25 @@ class NamedDatasourceConfigSourceTest {
     }
 
     @Test
+    void aQuotedUrlStoredInTheKeystoreSwitchesTheDatabaseOn() {
+        SmallRyeConfig config = configWithStoredSecret("google-auth",
+                "quarkus.datasource.\"google-auth\".jdbc.url", "jdbc:postgresql://db:5432/qlawkus_google_auth");
+
+        assertEquals("true", config.getConfigValue("quarkus.datasource.\"google-auth\".active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.\"google-auth\".active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.flyway.\"google-auth\".active").getValue());
+    }
+
+    @Test
+    void aPlainNameAlsoAcceptsTheQuotedSpelling() {
+        SmallRyeConfig config = configWithStoredSecret("brag",
+                "quarkus.datasource.\"brag\".jdbc.url", "jdbc:postgresql://db:5432/qlawkus_brag");
+
+        assertEquals("true", config.getConfigValue("quarkus.datasource.brag.active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.brag.active").getValue());
+    }
+
+    @Test
     void theSourceNamesTheDatabaseOnlyInTheFormTheOperatorSets() {
         SmallRyeConfig config = config("prod", Map.of(ENV, "jdbc:postgresql://db:5432/qlawkus_brag"));
 
@@ -106,6 +125,19 @@ class NamedDatasourceConfigSourceTest {
         }
 
         assertEquals(List.of(), quoted, "a quoted map key next to the unquoted URL makes SRCFG01009 ambiguous");
+    }
+
+    private SmallRyeConfig configWithStoredSecret(String datasource, String name, String value) {
+        Path keystore = directory.resolve("secrets.p12");
+        new KeystoreSecretWriter(secretsConfig(keystore)).setSecret(name, value);
+        return new SmallRyeConfigBuilder()
+                .withProfile("prod")
+                .withSources(new KeystoreSecretConfigSourceFactory())
+                .withSources((ConfigSourceFactory) context -> NamedDatasourceConfigSource.sources(context, datasource))
+                .withSources(new PropertiesConfigSource(Map.of(
+                        "qlawkus.secrets.keystore-path", keystore.toString(),
+                        "qlawkus.secrets.keystore-password", PASSWORD), "application", 250))
+                .build();
     }
 
     private SmallRyeConfig config(String profile, Map<String, String> application) {
