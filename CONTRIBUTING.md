@@ -2,66 +2,73 @@
 
 Thanks for your interest in Qlawkus. It is a multi-module Quarkus project: a set of extensions (`client`, `tools/*`, `messaging/*`) plus a deployable distribution (`app`). This guide is for human contributors; `AGENTS.md` has the deeper build/architecture detail used by automated agents, and the documentation site (`site/`, source under `site/content`) is the user-facing reference.
 
+## Finding something to work on
+
+- [Good first issues](https://github.com/omatheusmesmo/Qlawkus/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and self contained, name the files to change and the test to run, and need no LLM API key.
+- [Help wanted](https://github.com/omatheusmesmo/Qlawkus/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) issues are larger pieces that are ready to be picked up.
+- The [roadmap](https://github.com/omatheusmesmo/Qlawkus/issues/861) shows how the open issues are ordered by release.
+
+Comment on an issue before you start, so two people do not work on the same one.
+
 ## Prerequisites
 
 - JDK 25 and Maven
-- Docker (for Dev Services in dev mode, and for the container run modes)
-- An `NVIDIA_AI_API_KEY` only if you want to run against a real LLM (dev mode and local Docker use Ollama)
+- Docker (for Dev Services in dev mode and in some tests, and for the container run modes)
+- A model provider key (`LLM_API_KEY`) only to run against a hosted model. Dev mode uses Ollama, and tests that need a real model skip themselves without a key.
 
 ## Versions
 
-| What | Version |
-|------|---------|
-| Java | 25 |
-| Quarkus platform | 3.33.2 |
-| quarkus-langchain4j (Quarkiverse extension + BOM) | 1.11.2 |
-| Upstream `dev.langchain4j` (transitive, BOM-managed) | 1.16.2 (beta modules `langchain4j-skills`/`-pgvector`/`-agentic`: 1.16.2-beta26) |
-
-The Quarkiverse **extension** version (`1.11.2`) and the upstream **library** version (`1.16.2`) are **different namespaces** - they are not the same number by coincidence; they track separately. The platform and extension versions are set in the root `pom.xml` (`quarkus.platform.version`, `quarkus-langchain4j.version`); the upstream `dev.langchain4j:*` versions are managed transitively by `quarkus-langchain4j-bom`, so add those dependencies **without** a `<version>`. Verify with `mvn dependency:tree -pl client/runtime -Dincludes='dev.langchain4j'`.
+The Java release, the Quarkus platform and the quarkus-langchain4j extension are set in the root `pom.xml` (`maven.compiler.release`, `quarkus.platform.version`, `quarkus-langchain4j.version`). The upstream `dev.langchain4j:*` versions are managed by `quarkus-langchain4j-bom`, so add those dependencies **without** a `<version>`.
 
 ## Project layout
 
 | Module | Role |
 |--------|------|
-| `client/` | Core extension: agent, cognition/memory, REST, sandboxed shell. Not runnable alone. |
-| `tools/*` | Optional tool extensions (Google Workspace, brag). |
-| `messaging/*` | Messaging extension + Discord/Telegram/Slack/WhatsApp adapters. |
-| `app/` | The deployable distribution that wires extensions together. The only module you run. |
-| `integration-tests/*` | Per-feature integration tests. |
-| `docs/` + `site/` | Config-reference generation and the Roq documentation site. |
+| `client/` | Core extension: agent, memory and skills, REST, tools. Not runnable alone, and free of any database. |
+| `cognition-pgvector/` | Optional Postgres and pgvector storage. |
+| `console*/` | The web console and its optional pages. |
+| `messaging/` | Messaging core and the Discord, Telegram, Slack and WhatsApp adapters. |
+| `tools/*` | Optional tool extensions (Google Workspace, MCP client, web fetch, skill hub, brag and others). |
+| `app/` | The reference distribution: wiring and configuration only. The only module you run. |
+| `integration-tests/*` | Per feature integration tests. |
+| `docs/` and `site/` | Configuration reference generation and the documentation site. |
+
+`AGENTS.md` lists the remaining modules and what each one is for.
 
 ## Build and run
 
-`client/`, `tools/`, and `messaging/` are Quarkus **extensions**, so live reload only applies to `app/`. After changing an extension, reinstall it and restart:
+From the repository root:
 
 ```bash
-mvn install -pl client -am -DskipTests   # rebuild the changed extension(s)
-cd app && mvn quarkus:dev                # http://localhost:8080
+mvn install -pl client/deployment -am -DskipTests   # build the core extension
+mvn -pl app -am quarkus:dev                         # http://localhost:8080/console, qlawkus / dev
 ```
 
-Full build: `mvn clean install`. To run the containerized stack instead, `./run.sh <local|prod|native>` builds the whole reactor in-container (no host JDK/Maven needed) and starts it; see `./run.sh --help` or the site for details.
+Live reload does not apply to extension code. After changing an extension, reinstall its deployment module (`mvn install -pl <module>/deployment -am -DskipTests`) and restart dev mode.
+
+Full build: `mvn clean install`. To run the containerized stack instead, `./run.sh <local|prod|native>` builds in a container (no host JDK or Maven needed) and starts it; see `./run.sh --help`.
 
 ## Testing
 
 ```bash
 # All tests in a module
-mvn test -pl client/deployment
+mvn test -pl client/deployment -am
 
 # A single test class (the failIfNoSpecifiedTests flag avoids errors in sibling modules)
 mvn test -pl client/deployment -am -Dtest=UserProfileTest -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
-- `*Test` = `@QuarkusTest` (in-JVM, Dev Services / WireMock).
-- `*IT` = `@QuarkusIntegrationTest` (packaged + native artifact over HTTP).
-- LLM-dependent tests are gated on `QlawkusTestUtils#usesLLM` and auto-skip without a real `NVIDIA_AI_API_KEY`.
+- `*Test` runs in the JVM (`@QuarkusTest` or plain JUnit, with Dev Services and WireMock where needed).
+- `*IT` is a `@QuarkusIntegrationTest` against the packaged artifact, skipped unless you ask for it.
+- Tests that need a real model are annotated `@EnabledIf("dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils#usesLLM")` and are skipped unless `LLM_API_KEY` holds a real key, so you can run the suite without one.
 
-Please add meaningful tests (business logic, edge cases, integration points), not trivial ones.
+Write the test first and see it fail. Test behaviour, edge cases and integration points, not trivia.
 
 ## Conventions
 
-- **Configuration**: prefer typed config (`@ConfigMapping` interfaces) with a JavaDoc comment on each method. The JavaDoc becomes the description in the generated configuration reference, so well-documented config is documented config.
-- **Adding a tool**: annotate a CDI bean with `@QlawTool` + `@ApplicationScoped`; `@Tool` methods are auto-discovered at build time. New tool modules must also be added to `app/pom.xml`.
-- **Declaring a capability**: an optional extension that the `agent.yml` manifest should be able to compose in or out must announce its capability name in its `src/main/resources/META-INF/quarkus-extension.yaml`:
+- **Configuration**: typed `@ConfigMapping` interfaces with a JavaDoc comment on each method. The JavaDoc becomes the description in the generated configuration reference.
+- **Adding a tool**: annotate a CDI bean with `@QlawTool` and `@ApplicationScoped`; `@Tool` methods are discovered at build time. A new tool module must also be added to `app/pom.xml`.
+- **Declaring a capability**: an optional extension that the `agent.yml` manifest can compose in or out names its capability in `src/main/resources/META-INF/quarkus-extension.yaml`:
 
   ```yaml
   metadata:
@@ -69,10 +76,8 @@ Please add meaningful tests (business logic, edge cases, integration points), no
       capability: "messaging.discord"
   ```
 
-  The `qlawkus-maven-plugin` reads that key to map the capability to the module's Maven coordinates. Omit it and the module is treated as always-present skeleton, so the manifest can never toggle it. Namespace names where natural, and reuse the same name across modules that should move as a unit (e.g. the Google modules all declare `google-workspace`).
-- **Code style**: constructor injection for required dependencies; DTOs at API boundaries; self-documenting code over comments.
-- **Commits**: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, ...), small and atomic.
-- **Branches/merges**: feature branches; integrate by **rebase** (no merge commits).
+  Without that key the module is always present and the manifest cannot toggle it. Modules that should move together share a name (the Google modules all declare `google-workspace`).
+- **Code style**: constructor injection for required dependencies, DTOs at API boundaries, imports instead of fully qualified names, and self documenting code instead of inline comments.
 
 ## Working on the extensions
 
@@ -109,24 +114,27 @@ Resource collections:
 
 ## Documentation
 
-There is **one source of truth and one generated mirror**:
+A change ships its documentation in the same commit. There is **one source of truth and one generated mirror**:
 
-- `site/content/*.adoc` - the hand-written pages (Roq site): `index`, `architecture`, `config-reference`, `quickstart`, `messaging`, `voice`, `google-workspace`. **Edit these.**
-- `site/content/includes/*.adoc` - the per-module configuration reference, **generated** from the `@ConfigMapping` JavaDoc by `quarkus-config-doc-maven-plugin` (configured in `docs/pom.xml`). Do not edit by hand; they are overwritten on every build.
-- `docs/modules/ROOT/pages/*` - the Antora copy. It is a **generated mirror** of `site/content/` (the `sync-site-to-antora` execution in `docs/pom.xml` copies the whole directory at the `verify` phase). **Never edit `docs/` directly** - your change is overwritten by the next build.
+- `site/content/*.adoc` holds the hand written pages. **Edit these.**
+- `site/content/includes/*.adoc` is the configuration reference, generated from the `@ConfigMapping` JavaDoc. Do not edit it.
+- `docs/modules/ROOT/pages/*` is the Antora mirror of `site/content/`. Do not edit it.
 
-So the rule is: edit only `site/content/`, then build to regenerate the includes and the Antora mirror.
+After editing, regenerate and check:
 
 ```bash
 mvn install -DskipTests                  # build the extensions so config metadata is available
-mvn -f docs/pom.xml verify -DskipTests   # generate site/content/includes/ AND mirror site/content -> docs/
+mvn -f docs/pom.xml verify -DskipTests   # generate the includes and navigation, mirror site/ to docs/
+scripts/check-docs-drift.sh              # run after committing: nothing generated may differ
 cd site && mvn quarkus:dev               # preview at http://localhost:8080
 ```
 
-`config-reference.adoc` is itself hand-written: each module's generated table is surfaced with an `include::includes/<artifact>[_<prefix>].adoc[]` directive. A `@ConfigMapping(prefix = "qlawkus.foo")` interface produces a separate `qlawkus-client_qlawkus.foo.adoc` file, so **adding a new config root means adding a matching `include::` line** under the relevant section, or it will not appear on the site.
-
-If you change configuration, run the commands above so the includes regenerate and the Antora mirror stays in sync.
+`config-reference.adoc` is hand written, so a **new** `qlawkus.*` config root also needs its `include::` line there, or it will not appear on the site.
 
 ## Submitting changes
 
-Open a pull request with a clear description of the change and its motivation. Keep PRs focused. CI builds the project and runs the test matrix.
+- One focused change per pull request, as a single commit.
+- The commit subject follows Conventional Commits (`fix:`, `feat:`, `docs:`, ...).
+- The **pull request title is plain**, without that prefix, because the release changelog is built from titles. CI checks it.
+- Say what changes and why, and link the issue.
+- Pull requests are merged by rebase.
