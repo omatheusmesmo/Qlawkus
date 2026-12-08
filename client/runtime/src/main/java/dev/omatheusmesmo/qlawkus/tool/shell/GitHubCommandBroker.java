@@ -40,7 +40,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +51,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Runs authenticated GitHub CLI and remote Git operations as the application user. The only
@@ -78,6 +81,21 @@ public class GitHubCommandBroker {
     static final int MAX_REQUEST_BYTES = 64 * 1024;
     private static final int MAX_ARGUMENTS = 128;
     private static final int MAX_ARGUMENT_CHARS = 8192;
+    private static final int MAX_SHALLOW_COMMITS = 512;
+    /**
+     * Gives {@code git clone} the shallow boundary through its template directory, which it copies
+     * into the new repository before checking that the bundle holds every object it needs.
+     */
+    private static final String SEED_SHALLOW_TEMPLATE = "case \"$shallow\" in\n"
+            + "  '') ;;\n"
+            + "  *[!0-9a-f,]*) echo 'GitHub broker response is invalid' >&2; exit 1 ;;\n"
+            + "  *) mkdir \"$tmp/template\" && printf '%s\\n' \"$shallow\" | tr ',' '\\n' > \"$tmp/template/shallow\" || exit 1\n"
+            + "     set -- \"$@\" \"--template=$tmp/template\" ;;\n"
+            + "esac\n";
+    private static final Pattern OBJECT_ID = Pattern.compile("[0-9a-f]{40}(?:[0-9a-f]{24})?");
+    private static final String HAVE_REFS = "refs/qlawkus-have/";
+    private static final byte[] EMPTY_PACK = HexFormat.of()
+            .parseHex("5041434b0000000200000000029d08823bd8a8eab510ad6ac75c823cfd3ed31e");
     private static final int MAX_STDOUT_BYTES = 48 * 1024 * 1024;
     private static final int MAX_STDERR_BYTES = 4096;
     private static final int MAX_BUNDLE_BYTES = 32 * 1024 * 1024;
@@ -112,14 +130,14 @@ public class GitHubCommandBroker {
     @Inject
     SecretRedactor redactor;
 
-    private volatile Path privateConfigDirectory;
+    volatile Path privateConfigDirectory;
     private volatile Path clientDirectory;
     private volatile Path emptyTemplateDirectory;
     private volatile Path agentCapabilityDirectory;
-    private volatile String brokerCapability;
+    volatile String brokerCapability;
     private volatile byte[] brokerCapabilityDigest;
-    private volatile String ghExecutable;
-    private volatile String gitExecutable;
+    volatile String ghExecutable;
+    volatile String gitExecutable;
 
     /** Creates tokenless shell clients and a private gh configuration directory at startup. */
     public synchronized Optional<String> configure() {
@@ -249,8 +267,26 @@ public class GitHubCommandBroker {
     private String runAsBundleFallback(Path helper) {
         String asAgent = runAs.shellLine(runAsCommand(List.of(helper.toString())));
         String agentUser = runAs.shellLine(List.of(runAs.user()));
-        return "if [ \"$(/usr/bin/id -un)\" = " + agentUser + " ]; then exec " + runAs.shellLine(List.of(helper.toString()))
-                + " \"$@\"; fi; unset GH_TOKEN; exec " + asAgent + " \"$@\"";
+        return bundleFallbackLine(agentUser, runAs.shellLine(List.of(helper.toString())), asAgent);
+    }
+
+    static String bundleFallbackLine(String agentUser, String direct, String asAgent) {
+        return "{ if [ \"$(/usr/bin/id -un)\" = " + agentUser + " ]; then exec " + direct
+                + " \"$@\"; fi; unset GH_TOKEN; exec " + asAgent + " \"$@\"; }";
+    }
+
+    /** The commits where a shallow clone cut the history, which a Git bundle does not carry. */
+    static List<String> shallowBoundary(Path gitDirectory) throws IOException {
+        Path shallow = gitDirectory.resolve("shallow");
+        if (!Files.isRegularFile(shallow, LinkOption.NOFOLLOW_LINKS)) {
+            return List.of();
+        }
+        try (Stream<String> lines = Files.lines(shallow, StandardCharsets.US_ASCII)) {
+            return lines.map(String::strip)
+                    .filter(line -> OBJECT_ID.matcher(line).matches())
+                    .limit(MAX_SHALLOW_COMMITS)
+                    .toList();
+        }
     }
 
     private List<String> runAsCommand(List<String> command) {
@@ -591,24 +627,31 @@ public class GitHubCommandBroker {
         if (operation.equals("fetch") || operation.equals("pull")) {
             enforceRemoteSize(remote, token);
         }
-        Path temporaryGitDirectory = createBareRepository(remote,
-                operation.equals("push") ? repositoryInfo(cwd).orElseThrow().gitDirectory() : null);
+        Path temporaryGitDirectory = createBareRepository(remote);
         try {
             if (operation.equals("ls-remote")) {
-                List<String> refs = args.size() > 1 ? args.subList(2, args.size()) : List.of();
-                List<String> command = tempGitCommand(temporaryGitDirectory,
-                        append(List.of("ls-remote", "origin"), refs));
+                List<String> command = tempGitCommand(temporaryGitDirectory, lsRemoteArguments(args));
                 return execute(command, temporaryGitDirectory, gitEnvironment(token));
             }
             if (operation.equals("push")) {
+                Path source = repositoryInfo(cwd).orElseThrow().gitDirectory();
+                copyPushRefs(source, temporaryGitDirectory);
+                borrowObjects(source, temporaryGitDirectory);
                 List<String> pushArgs = pushArguments(args, temporaryGitDirectory);
                 return execute(tempGitCommand(temporaryGitDirectory, pushArgs), temporaryGitDirectory,
                         gitEnvironment(token));
             }
             if (operation.equals("fetch") || operation.equals("pull")) {
-                List<String> fetch = new ArrayList<>(List.of("fetch", "--depth=" + fetchDepth(args), "origin"));
+                Optional<RepositoryInfo> repository = repositoryInfo(cwd);
+                if (repository.isPresent()) {
+                    Path source = repository.get().gitDirectory();
+                    borrowObjects(source, temporaryGitDirectory);
+                    declareHaves(source, temporaryGitDirectory);
+                }
+                List<String> fetch = new ArrayList<>(List.of("fetch", "origin"));
                 if (operation.equals("pull")) {
                     String branch = pullBranch(args, cwd);
+                    fetch.add(1, "--no-tags");
                     fetch.add("+refs/heads/" + branch + ":refs/heads/" + branch);
                 } else {
                     List<String> requestedRefs = fetchRefspecs(args);
@@ -624,7 +667,7 @@ public class GitHubCommandBroker {
                 if (fetched.exitCode() != 0) {
                     return fetched;
                 }
-                return bundleResult(temporaryGitDirectory, fetched.stderr());
+                return updateBundle(temporaryGitDirectory, fetched.stderr());
             }
             return CommandResult.rejected("This Git operation is not available through the broker");
         } finally {
@@ -656,17 +699,21 @@ public class GitHubCommandBroker {
         }
     }
 
-    private static String fetchDepth(List<String> args) {
-        for (int i = 1; i < args.size(); i++) {
-            String arg = args.get(i);
-            if (arg.equals("--depth") && i + 1 < args.size()) {
-                return args.get(i + 1);
-            }
-            if (arg.startsWith("--depth=")) {
-                return arg.substring("--depth=".length());
+    static List<String> lsRemoteArguments(List<String> args) {
+        List<String> options = new ArrayList<>();
+        List<String> patterns = new ArrayList<>();
+        for (String arg : args.subList(1, args.size())) {
+            if (arg.startsWith("-")) {
+                options.add(arg);
+            } else if (!arg.equals("origin") && !isGitHubUrl(arg)) {
+                patterns.add(arg);
             }
         }
-        return "1";
+        List<String> result = new ArrayList<>(List.of("ls-remote"));
+        result.addAll(options);
+        result.add("origin");
+        result.addAll(patterns);
+        return result;
     }
 
     static List<String> fetchRefspecs(List<String> args) {
@@ -697,6 +744,8 @@ public class GitHubCommandBroker {
             }
             if (destination.isEmpty()) {
                 destination = "refs/remotes/qlawkus-broker/fetch-" + result.size();
+            } else if (destination.startsWith("refs/remotes/origin/")) {
+                destination = "refs/heads/" + destination.substring("refs/remotes/origin/".length());
             }
             result.add("+" + source + ":" + destination);
         }
@@ -714,10 +763,58 @@ public class GitHubCommandBroker {
             return CommandResult.rejected("The Git bundle is larger than the broker limit");
         }
         return new CommandResult(Base64.getEncoder().encodeToString(Files.readAllBytes(bundle)), stderr,
-                0, false, true);
+                0, false, true, shallowBoundary(gitDirectory));
     }
 
-    private Path createBareRepository(String remote, Path sourceGitDirectory) throws IOException {
+    /**
+     * Bundles what the workspace is missing but lists every fetched ref. {@code git bundle} drops a ref
+     * whose commit the receiver already has, which would leave that remote branch where it was.
+     */
+    private CommandResult updateBundle(Path gitDirectory, String stderr) throws IOException {
+        List<String> missing = List.of("--branches", "--tags", "--remotes", "--not", "--glob=" + HAVE_REFS + "*");
+        CommandResult refs = execute(tempGitCommand(gitDirectory, List.of("for-each-ref",
+                "--format=%(objectname) %(refname)", "refs/heads", "refs/tags", "refs/remotes")),
+                gitDirectory, safeGitEnvironment());
+        CommandResult unseen = execute(tempGitCommand(gitDirectory,
+                append(List.of("rev-list", "--objects", "--max-count=1"), missing)),
+                gitDirectory, safeGitEnvironment());
+        if (refs.exitCode() != 0 || refs.stdout().isBlank() || unseen.exitCode() != 0) {
+            return CommandResult.rejected("Git refs could not be returned to the workspace");
+        }
+        List<String> prerequisites = List.of();
+        byte[] pack = EMPTY_PACK;
+        if (!unseen.stdout().isBlank()) {
+            Path file = gitDirectory.resolve("remote.bundle");
+            CommandResult bundled = execute(tempGitCommand(gitDirectory,
+                    append(List.of("bundle", "create", file.toString()), missing)),
+                    gitDirectory, safeGitEnvironment());
+            if (bundled.exitCode() != 0) {
+                return CommandResult.rejected("Git refs could not be returned to the workspace");
+            }
+            if (Files.size(file) > MAX_BUNDLE_BYTES) {
+                return CommandResult.rejected("The Git bundle is larger than the broker limit");
+            }
+            byte[] bytes = Files.readAllBytes(file);
+            int end = 0;
+            while (end + 1 < bytes.length && !(bytes[end] == '\n' && bytes[end + 1] == '\n')) {
+                end++;
+            }
+            prerequisites = new String(bytes, 0, end, StandardCharsets.UTF_8).lines()
+                    .filter(line -> line.startsWith("-"))
+                    .toList();
+            pack = Arrays.copyOfRange(bytes, end + 2, bytes.length);
+        }
+        StringBuilder header = new StringBuilder("# v2 git bundle\n");
+        prerequisites.forEach(line -> header.append(line).append('\n'));
+        header.append(refs.stdout().strip()).append("\n\n");
+        ByteArrayOutputStream bundle = new ByteArrayOutputStream();
+        bundle.writeBytes(header.toString().getBytes(StandardCharsets.UTF_8));
+        bundle.writeBytes(pack);
+        return new CommandResult(Base64.getEncoder().encodeToString(bundle.toByteArray()), stderr,
+                0, false, true, List.of());
+    }
+
+    private Path createBareRepository(String remote) throws IOException {
         Path directory = Files.createTempDirectory(privateConfigDirectory, "git-operation-");
         try {
             Files.createDirectories(directory.resolve("objects/info"));
@@ -728,24 +825,64 @@ public class GitHubCommandBroker {
                     + "\trepositoryformatversion = 0\n\tbare = true\n"
                     + "[remote \"origin\"]\n\turl = " + remote + "\n"
                     + "\tfetch = +refs/heads/*:refs/heads/*\n", StandardCharsets.UTF_8);
-            if (sourceGitDirectory != null) {
-                copyPushRefs(sourceGitDirectory, directory);
-                Path objects = sourceGitDirectory.resolve("objects");
-                if (Files.isSymbolicLink(objects) || !Files.isDirectory(objects)) {
-                    throw new IllegalArgumentException("The repository object store is not a regular workspace directory");
-                }
-                Path workspace = confinement.getWorkspacePath().toRealPath();
-                Path realObjects = objects.toRealPath();
-                if (!realObjects.startsWith(workspace)) {
-                    throw new IllegalArgumentException("The repository object store must remain inside the workspace");
-                }
-                validateObjectAlternates(realObjects, workspace, new HashSet<>());
-                Files.writeString(directory.resolve("objects/info/alternates"), realObjects + "\n", StandardCharsets.UTF_8);
-            }
             return directory;
         } catch (IOException | RuntimeException failure) {
             removeTree(directory);
             throw failure;
+        }
+    }
+
+    private void borrowObjects(Path sourceGitDirectory, Path targetGitDirectory) throws IOException {
+        Path objects = sourceGitDirectory.resolve("objects");
+        if (Files.isSymbolicLink(objects) || !Files.isDirectory(objects)) {
+            throw new IllegalArgumentException("The repository object store is not a regular workspace directory");
+        }
+        Path workspace = confinement.getWorkspacePath().toRealPath();
+        Path realObjects = objects.toRealPath();
+        if (!realObjects.startsWith(workspace)) {
+            throw new IllegalArgumentException("The repository object store must remain inside the workspace");
+        }
+        validateObjectAlternates(realObjects, workspace, new HashSet<>());
+        Files.writeString(targetGitDirectory.resolve("objects/info/alternates"), realObjects + "\n",
+                StandardCharsets.UTF_8);
+    }
+
+    /** Offers the workspace's tips to the negotiation, so the remote sends only what is missing. */
+    private void declareHaves(Path sourceGitDirectory, Path targetGitDirectory) throws IOException {
+        Map<String, String> refs = new LinkedHashMap<>();
+        Path packedRefs = sourceGitDirectory.resolve("packed-refs");
+        if (Files.isRegularFile(packedRefs, LinkOption.NOFOLLOW_LINKS)) {
+            readSmallFile(packedRefs, MAX_PACKED_REFS_BYTES).lines()
+                    .map(line -> line.strip().split("\\s+", 2))
+                    .filter(fields -> fields.length == 2)
+                    .forEach(fields -> refs.put(fields[1], fields[0]));
+        }
+        Path loose = sourceGitDirectory.resolve("refs");
+        if (Files.isDirectory(loose, LinkOption.NOFOLLOW_LINKS)
+                && loose.toRealPath().startsWith(confinement.getWorkspacePath().toRealPath())) {
+            try (var paths = Files.walk(loose)) {
+                for (Path path : paths.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                        .limit(MAX_PUSH_REFS).toList()) {
+                    refs.put("refs/" + loose.relativize(path), readSmallFile(path, MAX_GIT_METADATA_FILE_BYTES).strip());
+                }
+            }
+        }
+        Path head = sourceGitDirectory.resolve("HEAD");
+        if (Files.isRegularFile(head, LinkOption.NOFOLLOW_LINKS)) {
+            refs.put("HEAD", readSmallFile(head, MAX_GIT_METADATA_FILE_BYTES).strip());
+        }
+        List<String> tips = refs.values().stream()
+                .filter(value -> OBJECT_ID.matcher(value).matches())
+                .distinct()
+                .limit(MAX_PUSH_REFS)
+                .toList();
+        Path haves = Files.createDirectories(targetGitDirectory.resolve(HAVE_REFS));
+        for (int i = 0; i < tips.size(); i++) {
+            Files.writeString(haves.resolve(Integer.toString(i)), tips.get(i) + "\n", StandardCharsets.UTF_8);
+        }
+        List<String> boundary = shallowBoundary(sourceGitDirectory);
+        if (!boundary.isEmpty()) {
+            Files.write(targetGitDirectory.resolve("shallow"), boundary, StandardCharsets.US_ASCII);
         }
     }
 
@@ -1564,11 +1701,12 @@ public class GitHubCommandBroker {
                 + "cat > \"$tmp/remote.bundle\" || exit 1\n"
                 + "case \"$operation\" in\n"
                 + "  clone)\n"
-                + "    remote=$1; destination=$2; branch=$3; quiet=$4; verbose=$5\n"
+                + "    remote=$1; destination=$2; branch=$3; quiet=$4; verbose=$5; shallow=${6-}\n"
                 + "    set -- clone\n"
                 + "    [ -n \"$branch\" ] && set -- \"$@\" --branch \"$branch\"\n"
                 + "    [ -n \"$quiet\" ] && set -- \"$@\" --quiet\n"
                 + "    [ -n \"$verbose\" ] && set -- \"$@\" --verbose\n"
+                + SEED_SHALLOW_TEMPLATE
                 + "    set -- \"$@\" \"$tmp/remote.bundle\" \"$destination\"\n"
                 + "    /usr/bin/git \"$@\" || exit $?\n"
                 + "    /usr/bin/git -C \"$destination\" remote set-url origin \"$remote\"\n"
@@ -1606,6 +1744,7 @@ public class GitHubCommandBroker {
                 + "    case \"$1\" in\n"
                 + "      clone) shift ;;\n"
                 + "      --branch|-b) branch=$2; shift 2 ;;\n"
+                + "      --depth) shift 2 ;;\n"
                 + "      --quiet) quiet=1; shift ;;\n"
                 + "      --verbose) verbose=1; shift ;;\n"
                 + "      -*) shift ;;\n"
@@ -1616,18 +1755,21 @@ public class GitHubCommandBroker {
                 + "  destination=${destination%.git}\n"
                 + "  bundle=$(awk 'tolower($1)==\"x-qlawkus-git-bundle:\" {gsub(\"\\\\r\", \"\", $2); value=$2} END {print value}' \"$tmp/headers\")\n"
                 + "  [ \"$bundle\" = true ] || { cat \"$tmp/body\" >&2; exit 1; }\n"
+                + "  umask \"$caller_umask\"\n"
+                + "  shallow=$(awk 'tolower($1)==\"x-qlawkus-git-shallow:\" {gsub(\"\\\\r\", \"\", $2); value=$2} END {print value}' \"$tmp/headers\")\n"
                 + (bundleFallback == null
                         ? "  unset GH_TOKEN\n"
                                 + "  set -- clone\n"
                                 + "  [ -n \"$branch\" ] && set -- \"$@\" --branch \"$branch\"\n"
                                 + "  [ -n \"$quiet\" ] && set -- \"$@\" --quiet\n"
                                 + "  [ -n \"$verbose\" ] && set -- \"$@\" --verbose\n"
+                                + SEED_SHALLOW_TEMPLATE
                                 + "  set -- \"$@\" \"$tmp/remote.bundle\" \"$destination\"\n"
                                 + "  base64 -d \"$tmp/body\" > \"$tmp/remote.bundle\" || exit 1\n"
                                 + "  /usr/bin/git \"$@\" || exit $?\n"
                                 + "  /usr/bin/git -C \"$destination\" remote set-url origin \"$remote\" || exit $?\n"
                         : "  unset GH_TOKEN\n"
-                                + "  set -- clone \"$remote\" \"$destination\" \"$branch\" \"$quiet\" \"$verbose\"\n"
+                                + "  set -- clone \"$remote\" \"$destination\" \"$branch\" \"$quiet\" \"$verbose\" \"$shallow\"\n"
                                 + "  base64 -d \"$tmp/body\" | " + bundleFallback + "\n"
                                 + "  exit $?\n")
                 + "  exit 0\n"
@@ -1635,6 +1777,7 @@ public class GitHubCommandBroker {
         String after = tool.equals("git") ? "if [ \"${fetch-}\" = 1 ]; then\n"
                 + "  bundle=$(awk 'tolower($1)==\"x-qlawkus-git-bundle:\" {gsub(\"\\\\r\", \"\", $2); value=$2} END {print value}' \"$tmp/headers\")\n"
                 + "  [ \"$bundle\" = true ] || { cat \"$tmp/body\" >&2; exit 1; }\n"
+                + "  umask \"$caller_umask\"\n"
                 + (bundleFallback == null
                         ? "  base64 -d \"$tmp/body\" > \"$tmp/remote.bundle\" || exit 1\n"
                                 + "  unset GH_TOKEN\n"
@@ -1655,6 +1798,7 @@ public class GitHubCommandBroker {
                 + "  broker_key=$(cat \"$key_file\") || exit 1\n"
                 + "fi\n"
                 + "[ \"${#broker_key}\" -eq 43 ] || { echo 'GitHub broker authorization is invalid' >&2; exit 1; }\n"
+                + "caller_umask=$(umask)\n"
                 + "umask 077\n"
                 + "tmp=$(mktemp -d) || exit 1\n"
                 + "trap 'rm -rf \"$tmp\"' EXIT HUP INT TERM\n"
@@ -1743,13 +1887,14 @@ public class GitHubCommandBroker {
     public record Request(String workingDirectory, List<String> arguments) {
     }
 
-    public record CommandResult(String stdout, String stderr, int exitCode, boolean rejected, boolean gitBundle) {
+    public record CommandResult(String stdout, String stderr, int exitCode, boolean rejected, boolean gitBundle,
+            List<String> shallow) {
         public CommandResult(String stdout, String stderr, int exitCode, boolean rejected) {
-            this(stdout, stderr, exitCode, rejected, false);
+            this(stdout, stderr, exitCode, rejected, false, List.of());
         }
 
         static CommandResult rejected(String message) {
-            return new CommandResult("", message + System.lineSeparator(), 1, true, false);
+            return new CommandResult("", message + System.lineSeparator(), 1, true, false, List.of());
         }
     }
 }

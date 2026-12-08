@@ -83,6 +83,9 @@ public class GitHubCommandResource {
         if (result.gitBundle()) {
             response.header("X-Qlawkus-Git-Bundle", "true");
         }
+        if (!result.shallow().isEmpty()) {
+            response.header("X-Qlawkus-Git-Shallow", String.join(",", result.shallow()));
+        }
         return response.build();
     }
 
