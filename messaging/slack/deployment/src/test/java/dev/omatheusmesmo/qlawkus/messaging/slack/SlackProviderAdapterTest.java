@@ -103,7 +103,6 @@ class SlackProviderAdapterTest {
         verify(apiClient).postMessage(eq("Bearer xoxb-test-token"), sent.capture());
         String json = new ObjectMapper().writeValueAsString(sent.getValue());
 
-        // Both flags must be explicit: an absent field means Slack's default, which unfurls.
         assertTrue(json.contains("\"unfurl_links\":false"), json);
         assertTrue(json.contains("\"unfurl_media\":false"), json);
     }
