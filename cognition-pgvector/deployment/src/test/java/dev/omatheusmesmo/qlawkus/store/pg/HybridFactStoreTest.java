@@ -3,15 +3,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import dev.langchain4j.data.embedding.Embedding;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.output.Response;
-import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
-import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -22,8 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.output.Response;
+import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
+import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Unit test for the hybrid fact backend: every write must land in the {@code .md} files (the source
@@ -32,163 +34,162 @@ import org.junit.jupiter.api.io.TempDir;
  * database), so the file/mirror logic is exercised without Postgres.
  */
 class HybridFactStoreTest {
-private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
+    @TempDir
+    Path tempDir;
 
-  @TempDir
-  Path tempDir;
-
-  private static Map<String, Object> source(MemorySource source) {
-    return Map.of("source", source.value());
-  }
-
-  private HybridFactStore store(FakeRepo repo) {
-    return new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
-        new InMemoryEmbeddingStore<>(), repo, new RecordingWriteProbe(), JSON);
-  }
-
-  private long markdownFileCount() throws IOException {
-    try (Stream<Path> files = Files.list(tempDir)) {
-      return files.filter(p -> p.getFileName().toString().endsWith(".md")).count();
-    }
-  }
-
-  @Test
-  void storeWritesFileAndMirrorsToVectorStore() throws IOException {
-    HybridFactStore store = store(new FakeRepo());
-
-    store.store("user prefers dark theme", source(MemorySource.REMEMBER_TOOL));
-
-    assertEquals(1, markdownFileCount());
-    assertEquals(List.of("user prefers dark theme"),
-        store.search("user prefers dark theme", 1, 0.0));
-  }
-
-  @Test
-  void storeDeduplicatesViaRepository() throws IOException {
-    FakeRepo repo = new FakeRepo();
-    repo.exists = true;
-    HybridFactStore store = store(repo);
-
-    store.store("already known", source(MemorySource.REMEMBER_TOOL));
-
-    assertEquals(0, markdownFileCount());
-  }
-
-  @Test
-  void purgeAllDeletesFilesAndDelegatesToRepository() throws IOException {
-    FakeRepo repo = new FakeRepo();
-    HybridFactStore store = store(repo);
-    store.store("one", source(MemorySource.REMEMBER_TOOL));
-    store.store("two", source(MemorySource.REMEMBER_TOOL));
-
-    long purged = store.purgeAll();
-
-    assertEquals(2, purged);
-    assertEquals(1, repo.deleteAllCalls);
-    assertEquals(0, markdownFileCount());
-  }
-
-  @Test
-  void purgeBySourceDeletesMatchingFilesAndDelegates() throws IOException {
-    FakeRepo repo = new FakeRepo();
-    HybridFactStore store = store(repo);
-    store.store("curated", source(MemorySource.REMEMBER_TOOL));
-    store.store("transcript line", source(MemorySource.TRANSCRIPT));
-
-    store.purgeBySource(MemorySource.TRANSCRIPT.value());
-
-    assertEquals(MemorySource.TRANSCRIPT.value(), repo.deletedSource);
-    assertEquals(1, markdownFileCount());
-  }
-
-  /** Fake repository: in-memory flags, no EntityManager, overrides only what the store calls. */
-  private static final class FakeRepo extends EmbeddingRepository {
-
-    boolean exists = false;
-    int deleteAllCalls = 0;
-    String deletedSource = null;
-
-    @Override
-    public boolean existsByContentHash(String hash) {
-      return exists;
+    private static Map<String, Object> source(MemorySource source) {
+        return Map.of("source", source.value());
     }
 
-    @Override
-    public long deleteAll() {
-      deleteAllCalls++;
-      return 2;
+    private HybridFactStore store(FakeRepo repo) {
+        return new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
+                new InMemoryEmbeddingStore<>(), repo, new RecordingWriteProbe(), JSON);
     }
 
-    @Override
-    public long deleteBySource(String source) {
-      deletedSource = source;
-      return 1;
-    }
-
-    @Override
-    public List<String> listSources() {
-      return List.of();
-    }
-  }
-
-  /** Deterministic, offline embedding model: same text always yields the same vector. */
-  private static final class FakeEmbeddingModel implements EmbeddingModel {
-
-    @Override
-    public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-      List<Embedding> embeddings = new ArrayList<>();
-      for (TextSegment segment : segments) {
-        Random random = new Random(segment.text().hashCode());
-        float[] vector = new float[32];
-        for (int i = 0; i < vector.length; i++) {
-          vector[i] = random.nextFloat() * 2 - 1;
+    private long markdownFileCount() throws IOException {
+        try (Stream<Path> files = Files.list(tempDir)) {
+            return files.filter(p -> p.getFileName().toString().endsWith(".md")).count();
         }
-        embeddings.add(Embedding.from(vector));
-      }
-      return Response.from(embeddings);
     }
 
-    @Override
-    public int dimension() {
-      return 32;
+    @Test
+    void storeWritesFileAndMirrorsToVectorStore() throws IOException {
+        HybridFactStore store = store(new FakeRepo());
+
+        store.store("user prefers dark theme", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(1, markdownFileCount());
+        assertEquals(List.of("user prefers dark theme"),
+                store.search("user prefers dark theme", 1, 0.0));
     }
-  }
 
-  @Test
-  void verifyWritableAsksAboutTheMirrorTable() {
-    RecordingWriteProbe probe = new RecordingWriteProbe();
+    @Test
+    void storeDeduplicatesViaRepository() throws IOException {
+        FakeRepo repo = new FakeRepo();
+        repo.exists = true;
+        HybridFactStore store = store(repo);
 
-    new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
-        new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON).verifyWritable();
+        store.store("already known", source(MemorySource.REMEMBER_TOOL));
 
-    assertEquals(List.of(PgWriteProbe.Table.EMBEDDINGS), probe.probed,
-        "hybrid writes both sides, so readiness must ask about the table as well as the files");
-  }
-
-  @Test
-  void aRootThatCannotBeWrittenFailsTheProbe() throws IOException {
-    RecordingWriteProbe probe = new RecordingWriteProbe();
-    HybridFactStore store = new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
-        new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON);
-    Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("r-x------"));
-    try {
-      assumeFalse(Files.isWritable(tempDir), "running as root, which ignores directory permissions");
-      assertThrows(UncheckedIOException.class, store::verifyWritable,
-          "the files are the source of truth, so a read-only root must fail even if pg is fine");
-    } finally {
-      Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("rwx------"));
+        assertEquals(0, markdownFileCount());
     }
-  }
 
-  @Test
-  void aTableThatCannotBeWrittenFailsTheProbe() {
-    RecordingWriteProbe probe = new RecordingWriteProbe("no INSERT privilege");
+    @Test
+    void purgeAllDeletesFilesAndDelegatesToRepository() throws IOException {
+        FakeRepo repo = new FakeRepo();
+        HybridFactStore store = store(repo);
+        store.store("one", source(MemorySource.REMEMBER_TOOL));
+        store.store("two", source(MemorySource.REMEMBER_TOOL));
 
-    IllegalStateException refused = assertThrows(IllegalStateException.class,
+        long purged = store.purgeAll();
+
+        assertEquals(2, purged);
+        assertEquals(1, repo.deleteAllCalls);
+        assertEquals(0, markdownFileCount());
+    }
+
+    @Test
+    void purgeBySourceDeletesMatchingFilesAndDelegates() throws IOException {
+        FakeRepo repo = new FakeRepo();
+        HybridFactStore store = store(repo);
+        store.store("curated", source(MemorySource.REMEMBER_TOOL));
+        store.store("transcript line", source(MemorySource.TRANSCRIPT));
+
+        store.purgeBySource(MemorySource.TRANSCRIPT.value());
+
+        assertEquals(MemorySource.TRANSCRIPT.value(), repo.deletedSource);
+        assertEquals(1, markdownFileCount());
+    }
+
+    /** Fake repository: in-memory flags, no EntityManager, overrides only what the store calls. */
+    private static final class FakeRepo extends EmbeddingRepository {
+
+        boolean exists = false;
+        int deleteAllCalls = 0;
+        String deletedSource = null;
+
+        @Override
+        public boolean existsByContentHash(String hash) {
+            return exists;
+        }
+
+        @Override
+        public long deleteAll() {
+            deleteAllCalls++;
+            return 2;
+        }
+
+        @Override
+        public long deleteBySource(String source) {
+            deletedSource = source;
+            return 1;
+        }
+
+        @Override
+        public List<String> listSources() {
+            return List.of();
+        }
+    }
+
+    /** Deterministic, offline embedding model: same text always yields the same vector. */
+    private static final class FakeEmbeddingModel implements EmbeddingModel {
+
+        @Override
+        public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+            List<Embedding> embeddings = new ArrayList<>();
+            for (TextSegment segment : segments) {
+                Random random = new Random(segment.text().hashCode());
+                float[] vector = new float[32];
+                for (int i = 0; i < vector.length; i++) {
+                    vector[i] = random.nextFloat() * 2 - 1;
+                }
+                embeddings.add(Embedding.from(vector));
+            }
+            return Response.from(embeddings);
+        }
+
+        @Override
+        public int dimension() {
+            return 32;
+        }
+    }
+
+    @Test
+    void verifyWritableAsksAboutTheMirrorTable() {
+        RecordingWriteProbe probe = new RecordingWriteProbe();
+
         new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
-        new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON)::verifyWritable);
+                new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON).verifyWritable();
 
-    assertEquals("no INSERT privilege", refused.getMessage());
-  }
+        assertEquals(List.of(PgWriteProbe.Table.EMBEDDINGS), probe.probed,
+                "hybrid writes both sides, so readiness must ask about the table as well as the files");
+    }
+
+    @Test
+    void aRootThatCannotBeWrittenFailsTheProbe() throws IOException {
+        RecordingWriteProbe probe = new RecordingWriteProbe();
+        HybridFactStore store = new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
+                new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON);
+        Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("r-x------"));
+        try {
+            assumeFalse(Files.isWritable(tempDir), "running as root, which ignores directory permissions");
+            assertThrows(UncheckedIOException.class, store::verifyWritable,
+                    "the files are the source of truth, so a read-only root must fail even if pg is fine");
+        } finally {
+            Files.setPosixFilePermissions(tempDir, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    @Test
+    void aTableThatCannotBeWrittenFailsTheProbe() {
+        RecordingWriteProbe probe = new RecordingWriteProbe("no INSERT privilege");
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class,
+                new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(),
+                        new InMemoryEmbeddingStore<>(), new FakeRepo(), probe, JSON)::verifyWritable);
+
+        assertEquals("no INSERT privilege", refused.getMessage());
+    }
 }

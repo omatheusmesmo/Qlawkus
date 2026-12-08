@@ -1,7 +1,13 @@
 package dev.omatheusmesmo.qlawkus.audit;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.model.chat.listener.ChatModelErrorContext;
 import dev.langchain4j.model.chat.listener.ChatModelListener;
@@ -10,27 +16,28 @@ import dev.langchain4j.model.chat.listener.ChatModelResponseContext;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Provider calls include retries, fallbacks and direct decision calls outside an AI Service. */
 @ApplicationScoped
 public class ChatAttemptHistory implements ChatModelListener {
     private static final Object KEY = new Object();
 
-    private record Attempt(String id, UUID runId, String traceId, String workload, String provider, long start) {}
+    private record Attempt(String id, UUID runId, String traceId, String workload, String provider, long start) {
+    }
 
-    @Inject DebugHistoryConfig config;
-    @Inject PgDebugJournal journal;
-    @Inject ObjectMapper json;
+    @Inject
+    DebugHistoryConfig config;
+    @Inject
+    PgDebugJournal journal;
+    @Inject
+    ObjectMapper json;
 
     @Override
     public void onRequest(ChatModelRequestContext context) {
-        if (!config.enabled()) return;
+        if (!config.enabled())
+            return;
         var attempt = new Attempt(UUID.randomUUID().toString(), TaskAudit.currentRun(), DebugHistoryRecorder.traceId(),
                 WorkloadContext.current(), String.valueOf(context.modelProvider()), System.nanoTime());
         context.attributes().put(KEY, attempt);
@@ -42,7 +49,8 @@ public class ChatAttemptHistory implements ChatModelListener {
     @Override
     public void onResponse(ChatModelResponseContext context) {
         var attempt = take(context.attributes());
-        if (attempt == null) return;
+        if (attempt == null)
+            return;
         var detail = detail(attempt);
         detail.put("durationMs", elapsed(attempt));
         DebugHistoryRecorder.usage(context.chatResponse(), detail);
@@ -52,7 +60,8 @@ public class ChatAttemptHistory implements ChatModelListener {
     @Override
     public void onError(ChatModelErrorContext context) {
         var attempt = take(context.attributes());
-        if (attempt == null) return;
+        if (attempt == null)
+            return;
         var detail = detail(attempt);
         detail.put("durationMs", elapsed(attempt));
         Throwable error = context.error();

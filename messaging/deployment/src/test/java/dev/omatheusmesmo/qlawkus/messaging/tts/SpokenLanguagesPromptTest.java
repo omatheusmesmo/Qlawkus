@@ -3,11 +3,13 @@ package dev.omatheusmesmo.qlawkus.messaging.tts;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
-import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+
+import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
+import io.quarkus.test.QuarkusExtensionTest;
 
 class SpokenLanguagesPromptTest {
 

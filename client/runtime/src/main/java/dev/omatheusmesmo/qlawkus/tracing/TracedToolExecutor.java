@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tracing;
 
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
@@ -9,15 +13,13 @@ import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
-import java.util.function.Function;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * Gives one tool call its own span, so a ReAct turn reads as a flame graph: how many tools ran, in
  * which order, and which one stalled.
  *
- * <p>Upstream {@code ToolSpanWrapper} already does this for the tools declared on the AI service, but
+ * <p>
+ * Upstream {@code ToolSpanWrapper} already does this for the tools declared on the AI service, but
  * only around its own {@code QuarkusToolExecutor}. The {@code @QlawTool} extension tools are built on
  * {@code DefaultToolExecutor} by {@code QlawToolProvider}, so without this decorator they would be
  * the one part of the loop missing from the trace. The span name and attributes copy upstream's,
@@ -25,7 +27,8 @@ import java.util.function.Supplier;
  * finds them all. Arguments and result are opt-in through the same upstream properties, since either
  * can carry what the owner said.
  *
- * <p>The span is made current while the tool runs, so an HTTP call the tool makes nests under it.
+ * <p>
+ * The span is made current while the tool runs, so an HTTP call the tool makes nests under it.
  * Both interface methods are overridden for the reason given on {@code MeteredToolExecutor}.
  */
 public class TracedToolExecutor implements ToolExecutor {

@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * Turns {@link PermissionsConfig} into the configuration layer of the policy. A misspelt operation or

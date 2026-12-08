@@ -9,20 +9,23 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import io.quarkus.scheduler.Scheduler;
-import io.quarkus.test.InjectMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Optional;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import io.quarkus.scheduler.Scheduler;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class RoutinesDisabledByDefaultTest {

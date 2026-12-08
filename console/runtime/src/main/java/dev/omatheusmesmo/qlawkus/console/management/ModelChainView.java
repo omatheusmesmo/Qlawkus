@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.model.ModelChainStatus;
-import io.quarkus.qute.TemplateData;
-
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.model.ModelChainStatus;
+import io.quarkus.qute.TemplateData;
 
 /** The model chain as the Model card renders it: plain strings and flags, nothing to resolve by reflection. */
 @TemplateData

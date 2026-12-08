@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.OptionalInt;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -8,10 +14,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkiverse.langchain4j.ModelName;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.OptionalInt;
-import java.util.Set;
 
 /**
  * Dedicated {@code ChatModel} used by context-compaction summarization ({@code summary.model-name}).

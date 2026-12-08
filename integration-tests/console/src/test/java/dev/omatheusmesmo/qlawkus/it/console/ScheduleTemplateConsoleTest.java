@@ -1,5 +1,26 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
@@ -12,24 +33,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
-import jakarta.inject.Inject;
-import java.time.DayOfWeek;
-import java.time.Instant;
-import java.time.LocalTime;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @QuarkusTest
 @TestProfile(ScheduleTemplateConsoleTest.CatalogProfile.class)
@@ -52,11 +55,16 @@ class ScheduleTemplateConsoleTest {
                 .body(not(containsString("Escaping <fixture>")));
     }
 
-    @Inject DynamicTaskScheduler tasks;
-    @Inject ScheduledTaskStore store;
-    @InjectMock OwnerChatDirectory chats;
-    @InjectMock AgentRunner agent;
-    @InjectMock ConversationLifecycle lifecycle;
+    @Inject
+    DynamicTaskScheduler tasks;
+    @Inject
+    ScheduledTaskStore store;
+    @InjectMock
+    OwnerChatDirectory chats;
+    @InjectMock
+    AgentRunner agent;
+    @InjectMock
+    ConversationLifecycle lifecycle;
 
     @Test
     void createsAndFiresTheEditedTaskForTheSelectedChat() {

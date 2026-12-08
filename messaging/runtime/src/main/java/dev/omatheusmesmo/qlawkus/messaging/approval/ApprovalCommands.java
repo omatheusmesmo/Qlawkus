@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.Locale;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+
 /**
  * The {@code /approve <id>} and {@code /deny <id>} commands. They are handled before the model sees the
  * message, so the model has no path to them: the text it writes is never parsed as a decision.
  *
- * <p>The sender must pass the same allowlist as every other message. The decision is attributed to the
+ * <p>
+ * The sender must pass the same allowlist as every other message. The decision is attributed to the
  * sender, so the record says which chat account made it.
  */
 @ApplicationScoped

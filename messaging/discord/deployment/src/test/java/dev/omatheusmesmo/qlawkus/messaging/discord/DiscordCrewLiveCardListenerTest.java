@@ -8,16 +8,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class DiscordCrewLiveCardListenerTest {
 

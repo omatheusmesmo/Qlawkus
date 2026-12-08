@@ -1,13 +1,16 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
-import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
+import java.net.URI;
+import java.util.Optional;
+
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Response;
-import java.net.URI;
-import java.util.Optional;
+
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
+
+import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
 
 /**
  * While no admin password exists, nothing can authenticate, so a browser opening the console would meet a

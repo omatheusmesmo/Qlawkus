@@ -6,20 +6,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedContextProbe;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.UUID;
-import java.util.regex.Pattern;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * Pins that a REST turn, synchronous or streamed, runs its tools with the conversation it belongs to
@@ -106,7 +110,7 @@ class RestDeliveryContextTest {
         delivery.clear();
 
         agentStream.stream(conversation, "probe the delivery " + token,
-                        new AgentDeliveryContext.Snapshot(conversation, "rest", null))
+                new AgentDeliveryContext.Snapshot(conversation, "rest", null))
                 .collect().asList().await().indefinitely();
 
         assertFalse(delivery.hasDeliveryInfo());

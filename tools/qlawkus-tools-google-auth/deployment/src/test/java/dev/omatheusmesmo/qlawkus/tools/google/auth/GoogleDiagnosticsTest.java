@@ -9,9 +9,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 
 class GoogleDiagnosticsTest {
 
@@ -89,9 +91,9 @@ class GoogleDiagnosticsTest {
 
     @Test
     void thePassphraseNeverAppearsInAnyLine() {
-        for (boolean datasource : new boolean[] {true, false}) {
-            for (boolean enabled : new boolean[] {true, false}) {
-                for (boolean authorized : new boolean[] {true, false}) {
+        for (boolean datasource : new boolean[] { true, false }) {
+            for (boolean enabled : new boolean[] { true, false }) {
+                for (boolean authorized : new boolean[] { true, false }) {
                     DiagnosticLine line = line(datasource, enabled, Optional.of(PASSPHRASE), authorized);
 
                     assertFalse(line.summary().contains(PASSPHRASE), line.summary());
@@ -113,8 +115,7 @@ class GoogleDiagnosticsTest {
 
     private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized, boolean renewalFailing, boolean reauthRequired) {
-        CredentialVaultService vault =
-                vault(datasource, vaultEnabled, passphrase, authorized, renewalFailing, reauthRequired);
+        CredentialVaultService vault = vault(datasource, vaultEnabled, passphrase, authorized, renewalFailing, reauthRequired);
         return new GoogleDiagnostics(vault.database, vault).lines().get(0);
     }
 

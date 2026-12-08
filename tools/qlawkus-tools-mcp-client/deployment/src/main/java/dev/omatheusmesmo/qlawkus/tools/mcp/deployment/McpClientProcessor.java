@@ -18,18 +18,24 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 /** The optional capability contributes runtime tools; upstream owns MCP protocol/native wiring. */
 class McpClientProcessor {
-  @BuildStep FeatureBuildItem feature() { return new FeatureBuildItem("qlawkus-mcp-client"); }
+    @BuildStep
+    FeatureBuildItem feature() {
+        return new FeatureBuildItem("qlawkus-mcp-client");
+    }
 
-  @BuildStep AdditionalBeanBuildItem beans() {
-    return AdditionalBeanBuildItem.builder().setUnremovable()
-        .addBeanClasses(McpRegistry.class, McpToolContributor.class, McpToolAccessProvider.class,
-            McpManagementTool.class, McpAdminResource.class,
-            McpOAuthService.class, McpOAuthResource.class, McpOAuthTool.class).build();
-  }
+    @BuildStep
+    AdditionalBeanBuildItem beans() {
+        return AdditionalBeanBuildItem.builder().setUnremovable()
+                .addBeanClasses(McpRegistry.class, McpToolContributor.class, McpToolAccessProvider.class,
+                        McpManagementTool.class, McpAdminResource.class,
+                        McpOAuthService.class, McpOAuthResource.class, McpOAuthTool.class)
+                .build();
+    }
 
-  @BuildStep ReflectiveClassBuildItem metadata() {
-    return ReflectiveClassBuildItem.builder(McpConnection.class, McpConnectionStatus.class, McpOAuth.class,
-        McpOAuthService.LoginStart.class, McpOAuthService.AuthStatus.class, McpOAuthService.DisconnectStatus.class)
-        .constructors().methods().fields().build();
-  }
+    @BuildStep
+    ReflectiveClassBuildItem metadata() {
+        return ReflectiveClassBuildItem.builder(McpConnection.class, McpConnectionStatus.class, McpOAuth.class,
+                McpOAuthService.LoginStart.class, McpOAuthService.AuthStatus.class, McpOAuthService.DisconnectStatus.class)
+                .constructors().methods().fields().build();
+    }
 }

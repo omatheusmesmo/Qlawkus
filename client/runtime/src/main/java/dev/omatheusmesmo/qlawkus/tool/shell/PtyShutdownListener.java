@@ -10,10 +10,12 @@ import io.quarkus.runtime.shutdown.ShutdownListener;
  * processes behind. Without this the container exits while its shells are still running and the
  * kernel reparents them, which shows up as processes that outlive the pod that started them.
  *
- * <p>This runs in the {@code shutdown} phase rather than {@code preShutdown}: closing a session
+ * <p>
+ * This runs in the {@code shutdown} phase rather than {@code preShutdown}: closing a session
  * kills its process, so it belongs with releasing resources, not with refusing new work.
  *
- * <p>The listener is registered as a build item, which means the instance is created during
+ * <p>
+ * The listener is registered as a build item, which means the instance is created during
  * augmentation - before any container exists. It therefore holds no bean reference and resolves
  * {@link PtySessionManager} from Arc at shutdown time.
  */

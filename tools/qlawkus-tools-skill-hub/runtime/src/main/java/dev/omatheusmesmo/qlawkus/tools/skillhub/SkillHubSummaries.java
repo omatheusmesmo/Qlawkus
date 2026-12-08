@@ -15,7 +15,8 @@ final class SkillHubSummaries {
                     "Install a skill from pasted text", "Install", "Don't install"))
             .tool("installSkillsFromSource", args -> new ApprovalEffect("Approve installing skills?",
                     "Install the skills " + ApprovalText.quoted(args, "skills", "some skills") + " from "
-                            + ApprovalText.quoted(args, "source", "a source"), "Install", "Don't install"))
+                            + ApprovalText.quoted(args, "source", "a source"),
+                    "Install", "Don't install"))
             .tool("updateSkill", args -> new ApprovalEffect("Approve updating a skill?",
                     "Update the skill " + ApprovalText.quoted(args, "name", "a skill") + " from its source",
                     "Update", "Don't update"))

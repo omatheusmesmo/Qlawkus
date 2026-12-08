@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.health;
 
+import java.time.Instant;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.health.HealthCheck;
+import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
+import org.eclipse.microprofile.health.Readiness;
+
 import dev.omatheusmesmo.qlawkus.model.ModelFallbackConfig;
 import dev.omatheusmesmo.qlawkus.model.PermanentFailures;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.health.HealthCheck;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
-import org.eclipse.microprofile.health.Readiness;
-
-import java.time.Instant;
 
 /**
  * Reports whether the agent still has a model it can reach, read from the two circuit breakers the
@@ -21,22 +23,26 @@ import java.time.Instant;
  * probe runs every few seconds, and an inference just to answer it would bill the owner for being
  * monitored.
  *
- * <p>Either circuit alone being open is not unreadiness. The primary failing while the secondary or the
+ * <p>
+ * Either circuit alone being open is not unreadiness. The primary failing while the secondary or the
  * Ollama fallback serves is degraded, not unable - taking the pod out of rotation there would turn a
  * provider incident into an outage. The check goes down only when a circuit is open <em>and</em> no
  * fallback is configured, which is the state where a request on that surface has nowhere left to go.
  *
- * <p>A breaker never sees a permanent answer (a retired model, a revoked key, a wrong model name):
+ * <p>
+ * A breaker never sees a permanent answer (a retired model, a revoked key, a wrong model name):
  * retrying it cannot help and falling back would hide it, so the guards skip both and the breaker
  * stays CLOSED while every turn fails. That case is read from {@link PermanentFailures} instead: a run
  * of consecutive permanent failures on either surface reports DOWN, naming the status, regardless of
  * the fallback, since a permanent failure never reaches it.
  *
- * <p>Because a breaker only opens after real failures, this reports UP on a fresh pod that has never
+ * <p>
+ * Because a breaker only opens after real failures, this reports UP on a fresh pod that has never
  * called anything. Startup reachability is a different question and is deliberately not answered
  * here.
  *
- * <p>State is read through {@code CircuitBreakerMaintenance.currentState(name)}, a read-only lookup:
+ * <p>
+ * State is read through {@code CircuitBreakerMaintenance.currentState(name)}, a read-only lookup:
  * nothing here can promote a state as a side effect of being polled.
  */
 @Readiness
@@ -64,8 +70,8 @@ public class ModelReadinessCheck implements HealthCheck {
         CircuitBreakerState chat = stateOf(WorkloadGuards.CHAT, WorkloadContext.INTERACTIVE);
         CircuitBreakerState embedding = stateOf(WorkloadGuards.EMBEDDING, WorkloadContext.INTERACTIVE);
         boolean fallbackEnabled = config.fallbackEnabled();
-        boolean circuitBlocked =
-                (chat == CircuitBreakerState.OPEN || embedding == CircuitBreakerState.OPEN) && !fallbackEnabled;
+        boolean circuitBlocked = (chat == CircuitBreakerState.OPEN || embedding == CircuitBreakerState.OPEN)
+                && !fallbackEnabled;
 
         HealthCheckResponseBuilder response = HealthCheckResponse.named(NAME)
                 .withData("chatCircuit", chat.name())

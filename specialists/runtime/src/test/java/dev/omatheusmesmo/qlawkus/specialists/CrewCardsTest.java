@@ -3,12 +3,14 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import java.time.Instant;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class CrewCardsTest {
 

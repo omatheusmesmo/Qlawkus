@@ -3,13 +3,15 @@ package dev.omatheusmesmo.qlawkus.cognition;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class RecalledMemoryTest {
 

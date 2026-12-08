@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.websearch;
 
+import java.time.Duration;
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
-import java.util.Optional;
 
 /** Configuration for the optional, key-free web search capability. */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)

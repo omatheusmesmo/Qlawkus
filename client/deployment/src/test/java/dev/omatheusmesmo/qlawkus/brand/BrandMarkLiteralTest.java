@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -22,7 +23,8 @@ class BrandMarkLiteralTest {
     private static final List<String> MARKS = List.of(
             BrandMarks.WORKING, BrandMarks.DONE, BrandMarks.NEEDS_YOU, BrandMarks.FAILED, BrandMarks.WAITING);
     private static final List<Path> ADAPTER_ROOTS = List.of(Path.of("../../messaging"), Path.of("../../console"));
-    private static final String MAIN_JAVA = File.separator + "src" + File.separator + "main" + File.separator + "java" + File.separator;
+    private static final String MAIN_JAVA = File.separator + "src" + File.separator + "main" + File.separator + "java"
+            + File.separator;
 
     @Test
     void onlyBrandMarksWritesAMarkLiteral() throws IOException {

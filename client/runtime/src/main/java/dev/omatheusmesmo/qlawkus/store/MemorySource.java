@@ -6,18 +6,18 @@ package dev.omatheusmesmo.qlawkus.store;
  */
 public enum MemorySource {
 
-  REMEMBER_TOOL("remember-tool"),
-  SEMANTIC_EXTRACTOR("semantic-extractor"),
-  EPISODIC_CONSOLIDATOR("episodic-consolidator"),
-  TRANSCRIPT("transcript");
+    REMEMBER_TOOL("remember-tool"),
+    SEMANTIC_EXTRACTOR("semantic-extractor"),
+    EPISODIC_CONSOLIDATOR("episodic-consolidator"),
+    TRANSCRIPT("transcript");
 
-  private final String value;
+    private final String value;
 
-  MemorySource(String value) {
-    this.value = value;
-  }
+    MemorySource(String value) {
+        this.value = value;
+    }
 
-  public String value() {
-    return value;
-  }
+    public String value() {
+        return value;
+    }
 }

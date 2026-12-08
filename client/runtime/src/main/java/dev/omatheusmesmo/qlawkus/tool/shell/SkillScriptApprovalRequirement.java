@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
 import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
 
 /**
  * Puts the skill script tools behind the owner's approval where they must be. Every run of an installed

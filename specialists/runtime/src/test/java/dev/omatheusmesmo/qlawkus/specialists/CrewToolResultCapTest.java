@@ -2,14 +2,16 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
-import java.util.List;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 
 class CrewToolResultCapTest {
 
@@ -59,32 +61,126 @@ class CrewToolResultCapTest {
         SpecialistsConfig.CrewSettings base = CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(1),
                 4000, 20);
         SpecialistsConfig.CrewSettings crewSettings = new SpecialistsConfig.CrewSettings() {
-            @Override public boolean enabled() { return base.enabled(); }
-            @Override public int maxWorkers() { return base.maxWorkers(); }
-            @Override public int maxActive() { return base.maxActive(); }
-            @Override public int maxQueued() { return base.maxQueued(); }
-            @Override public int concurrency() { return base.concurrency(); }
-            @Override public boolean resumeOnStart() { return base.resumeOnStart(); }
-            @Override public Duration workerTimeout() { return base.workerTimeout(); }
-            @Override public int maxResultChars() { return base.maxResultChars(); }
-            @Override public int retention() { return base.retention(); }
-            @Override public long maxTokens() { return base.maxTokens(); }
-            @Override public long workerMaxTokens() { return base.workerMaxTokens(); }
-            @Override public int maxToolCalls() { return base.maxToolCalls(); }
-            @Override public int maxToolResultChars() { return maxToolResultChars; }
-            @Override public SpecialistsConfig.OnFinish onFinish() { return base.onFinish(); }
-            @Override public Duration replyTimeout() { return base.replyTimeout(); }
-            @Override public int maxDepth() { return base.maxDepth(); }
-            @Override public Duration maxDuration() { return base.maxDuration(); }
-            @Override public int contextTokens() { return base.contextTokens(); }
-            @Override public Duration askTimeout() { return base.askTimeout(); }
-            @Override public int maxQuestions() { return base.maxQuestions(); }
+            @Override
+            public boolean enabled() {
+                return base.enabled();
+            }
+
+            @Override
+            public int maxWorkers() {
+                return base.maxWorkers();
+            }
+
+            @Override
+            public int maxActive() {
+                return base.maxActive();
+            }
+
+            @Override
+            public int maxQueued() {
+                return base.maxQueued();
+            }
+
+            @Override
+            public int concurrency() {
+                return base.concurrency();
+            }
+
+            @Override
+            public boolean resumeOnStart() {
+                return base.resumeOnStart();
+            }
+
+            @Override
+            public Duration workerTimeout() {
+                return base.workerTimeout();
+            }
+
+            @Override
+            public int maxResultChars() {
+                return base.maxResultChars();
+            }
+
+            @Override
+            public int retention() {
+                return base.retention();
+            }
+
+            @Override
+            public long maxTokens() {
+                return base.maxTokens();
+            }
+
+            @Override
+            public long workerMaxTokens() {
+                return base.workerMaxTokens();
+            }
+
+            @Override
+            public int maxToolCalls() {
+                return base.maxToolCalls();
+            }
+
+            @Override
+            public int maxToolResultChars() {
+                return maxToolResultChars;
+            }
+
+            @Override
+            public SpecialistsConfig.OnFinish onFinish() {
+                return base.onFinish();
+            }
+
+            @Override
+            public Duration replyTimeout() {
+                return base.replyTimeout();
+            }
+
+            @Override
+            public int maxDepth() {
+                return base.maxDepth();
+            }
+
+            @Override
+            public Duration maxDuration() {
+                return base.maxDuration();
+            }
+
+            @Override
+            public int contextTokens() {
+                return base.contextTokens();
+            }
+
+            @Override
+            public Duration askTimeout() {
+                return base.askTimeout();
+            }
+
+            @Override
+            public int maxQuestions() {
+                return base.maxQuestions();
+            }
         };
         SpecialistsConfig config = new SpecialistsConfig() {
-            @Override public List<Tier> allowedModels() { return List.of(Tier.DEFAULT, Tier.FALLBACK); }
-            @Override public int timeoutSeconds() { return 45; }
-            @Override public int maxOutputTokens() { return 256; }
-            @Override public CrewSettings crew() { return crewSettings; }
+            @Override
+            public List<Tier> allowedModels() {
+                return List.of(Tier.DEFAULT, Tier.FALLBACK);
+            }
+
+            @Override
+            public int timeoutSeconds() {
+                return 45;
+            }
+
+            @Override
+            public int maxOutputTokens() {
+                return 256;
+            }
+
+            @Override
+            public CrewSettings crew() {
+                return crewSettings;
+            }
         };
         return new CrewToolResultCap(config, delivery);
     }

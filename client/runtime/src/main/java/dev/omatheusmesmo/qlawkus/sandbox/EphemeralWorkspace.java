@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.sandbox;
 
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -16,13 +13,19 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.quarkus.logging.Log;
+
 /**
  * Provisions disposable working directories under the system temp dir for one-shot
  * sandboxed operations (e.g. running a PR's tests, applying a patch, code-review
  * scratch space). Each handle is unique, owner-only (POSIX {@code 0700}), and is
  * recursively deleted by {@link Handle#close()}.
  *
- * <p>Typical usage:
+ * <p>
+ * Typical usage:
+ *
  * <pre>{@code
  * try (EphemeralWorkspace.Handle ws = ephemeralWorkspace.create()) {
  *     // ws.path() points at /tmp/claw-<uuid>/

@@ -12,7 +12,8 @@ final class McpSummaries {
                 String id = ApprovalText.text(args.path("connection"), "id");
                 return new ApprovalEffect("Approve changing an MCP connection?",
                         id.isEmpty() ? "Save an MCP connection"
-                                : "Save the MCP connection \"" + ApprovalText.clip(id) + "\"", "Save",
+                                : "Save the MCP connection \"" + ApprovalText.clip(id) + "\"",
+                        "Save",
                         "Don't save");
             })
             .tool("removeMcpConnection", args -> new ApprovalEffect("Approve removing an MCP connection?",

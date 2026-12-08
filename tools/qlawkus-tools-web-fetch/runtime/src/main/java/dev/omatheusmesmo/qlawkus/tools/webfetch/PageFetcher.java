@@ -1,19 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.netty.channel.ConnectTimeoutException;
-import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import io.vertx.core.Vertx;
-import io.vertx.core.buffer.Buffer;
-import io.vertx.core.http.HttpClient;
-import io.vertx.core.http.HttpClientOptions;
-import io.vertx.core.http.HttpClientRequest;
-import io.vertx.core.http.HttpClientResponse;
-import io.vertx.core.http.HttpMethod;
-import io.vertx.core.http.RequestOptions;
-import io.vertx.core.net.SocketAddress;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.ByteArrayOutputStream;
 import java.net.InetAddress;
 import java.net.URI;
@@ -29,21 +15,40 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.faulttolerance.Retry;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.netty.channel.ConnectTimeoutException;
+import io.smallrye.faulttolerance.api.ExponentialBackoff;
+import io.vertx.core.Vertx;
+import io.vertx.core.buffer.Buffer;
+import io.vertx.core.http.HttpClient;
+import io.vertx.core.http.HttpClientOptions;
+import io.vertx.core.http.HttpClientRequest;
+import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpMethod;
+import io.vertx.core.http.RequestOptions;
+import io.vertx.core.net.SocketAddress;
 
 /**
  * Fetches one page for the agent. Hand-written on the Vert.x HTTP client rather than Quarkus REST Client
  * because the URL is the model's, not configuration: each hop of a redirect chain must pass
  * {@link FetchPolicy} before a connection is opened, which a REST Client interface cannot express.
  *
- * <p>The connection is pinned. {@link FetchPolicy#resolve} validates the addresses a host resolves to,
+ * <p>
+ * The connection is pinned. {@link FetchPolicy#resolve} validates the addresses a host resolves to,
  * and the request connects to one of those through {@code RequestOptions.setServer}, while the URL's own
  * host still supplies the {@code Host} header and the TLS server name and certificate check. Nothing is
  * resolved a second time, so a name that answers differently the second time (DNS rebinding) cannot lead
  * the connection to an address the policy never saw. The JDK client cannot do this: it offers no way to
  * connect to an address of the caller's choosing while keeping the host name for TLS.
  *
- * <p>The client never follows redirects and never decodes a compressed body (it sends no
+ * <p>
+ * The client never follows redirects and never decodes a compressed body (it sends no
  * {@code Accept-Encoding}), so the hop limit, the policy and the byte cap are all enforced by this class.
  * {@code @Retry} covers one HTTP call, not the whole redirect chain, and only a
  * {@link TransientHttpException} (429, 5xx or a network failure) is retried. A timeout is permanent: it
@@ -108,9 +113,7 @@ public class PageFetcher {
         }
     }
 
-    @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
-            jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-            retryOn = TransientHttpException.class)
+    @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = TransientHttpException.class)
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
     Exchange exchange(URI uri, InetAddress pinned) {
         CompletableFuture<Exchange> result = new CompletableFuture<>();

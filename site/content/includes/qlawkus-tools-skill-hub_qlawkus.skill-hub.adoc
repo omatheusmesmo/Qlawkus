@@ -204,7 +204,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Directory where `publishSkill` writes the rendered SKILL.md (under `<dir>/<name>/SKILL.md`). In a container, mount this to a host path that is a git working copy; the owner reviews and pushes from the host. The hub never runs `git`.
+Directory where `publishSkill` writes each rendered skill, as `<name>/SKILL.md` inside it. In a container, mount this to a host path that is a git working copy; the owner reviews and pushes from the host. The hub never runs `git`.
 
 
 ifdef::add-copy-button-to-env-var[]

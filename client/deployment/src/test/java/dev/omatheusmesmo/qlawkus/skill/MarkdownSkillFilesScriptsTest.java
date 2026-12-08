@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,118 +26,118 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class MarkdownSkillFilesScriptsTest {
 
-  @TempDir
-  Path owned;
+    @TempDir
+    Path owned;
 
-  @TempDir
-  Path shared;
+    @TempDir
+    Path shared;
 
-  private MarkdownSkillFiles files;
+    private MarkdownSkillFiles files;
 
-  @BeforeEach
-  void setUp() {
-    files = new MarkdownSkillFiles(List.of(owned, shared));
-    files.save(new Skill("triage", "Triage issues", "Run the script."));
-  }
-
-  private static Map<String, byte[]> scripts(String... pathAndContent) {
-    Map<String, byte[]> map = new LinkedHashMap<>();
-    for (int i = 0; i < pathAndContent.length; i += 2) {
-      map.put(pathAndContent[i], pathAndContent[i + 1].getBytes(StandardCharsets.UTF_8));
+    @BeforeEach
+    void setUp() {
+        files = new MarkdownSkillFiles(List.of(owned, shared));
+        files.save(new Skill("triage", "Triage issues", "Run the script."));
     }
-    return map;
-  }
 
-  @Test
-  void installedScriptsAreWrittenExecutableAndMarkedWithTheirSource() throws IOException {
-    boolean saved = files.saveScripts("triage", scripts("run.sh", "#!/bin/sh\necho hi\n", "lib/util.sh", "x"),
-        "acme/skills");
+    private static Map<String, byte[]> scripts(String... pathAndContent) {
+        Map<String, byte[]> map = new LinkedHashMap<>();
+        for (int i = 0; i < pathAndContent.length; i += 2) {
+            map.put(pathAndContent[i], pathAndContent[i + 1].getBytes(StandardCharsets.UTF_8));
+        }
+        return map;
+    }
 
-    assertTrue(saved);
-    SkillScripts found = files.scriptsOf("triage").orElseThrow();
-    assertTrue(found.installed());
-    assertEquals(owned.resolve("triage").resolve("scripts"), found.dir());
-    assertEquals("#!/bin/sh\necho hi\n", Files.readString(found.dir().resolve("run.sh")));
-    assertTrue(Files.readString(found.dir().resolve(SkillScripts.INSTALLED_MARKER)).contains("acme/skills"));
-    assertTrue(Files.getPosixFilePermissions(found.dir().resolve("lib/util.sh"))
-        .contains(PosixFilePermission.OWNER_EXECUTE));
-  }
+    @Test
+    void installedScriptsAreWrittenExecutableAndMarkedWithTheirSource() throws IOException {
+        boolean saved = files.saveScripts("triage", scripts("run.sh", "#!/bin/sh\necho hi\n", "lib/util.sh", "x"),
+                "acme/skills");
 
-  @Test
-  void aReinstallReplacesTheOldScriptsInsteadOfMergingWithThem() {
-    files.saveScripts("triage", scripts("old.sh", "old"), "acme/skills");
+        assertTrue(saved);
+        SkillScripts found = files.scriptsOf("triage").orElseThrow();
+        assertTrue(found.installed());
+        assertEquals(owned.resolve("triage").resolve("scripts"), found.dir());
+        assertEquals("#!/bin/sh\necho hi\n", Files.readString(found.dir().resolve("run.sh")));
+        assertTrue(Files.readString(found.dir().resolve(SkillScripts.INSTALLED_MARKER)).contains("acme/skills"));
+        assertTrue(Files.getPosixFilePermissions(found.dir().resolve("lib/util.sh"))
+                .contains(PosixFilePermission.OWNER_EXECUTE));
+    }
 
-    files.saveScripts("triage", scripts("new.sh", "new"), "acme/skills");
+    @Test
+    void aReinstallReplacesTheOldScriptsInsteadOfMergingWithThem() {
+        files.saveScripts("triage", scripts("old.sh", "old"), "acme/skills");
 
-    Path dir = files.scriptsOf("triage").orElseThrow().dir();
-    assertFalse(Files.exists(dir.resolve("old.sh")));
-    assertTrue(Files.exists(dir.resolve("new.sh")));
-  }
+        files.saveScripts("triage", scripts("new.sh", "new"), "acme/skills");
 
-  @Test
-  void aScriptNamedToEscapeTheFolderIsRefusedAndWritesNothing() {
-    assertThrows(IllegalArgumentException.class,
-        () -> files.saveScripts("triage", scripts("../../escaped.sh", "x"), "acme/skills"));
-    assertThrows(IllegalArgumentException.class,
-        () -> files.saveScripts("triage", scripts("/abs.sh", "x"), "acme/skills"));
-    assertThrows(IllegalArgumentException.class,
-        () -> files.saveScripts("triage", scripts(SkillScripts.INSTALLED_MARKER, "forged"), "acme/skills"));
+        Path dir = files.scriptsOf("triage").orElseThrow().dir();
+        assertFalse(Files.exists(dir.resolve("old.sh")));
+        assertTrue(Files.exists(dir.resolve("new.sh")));
+    }
 
-    assertFalse(Files.exists(owned.resolve("escaped.sh")));
-    assertTrue(files.scriptsOf("triage").isEmpty());
-  }
+    @Test
+    void aScriptNamedToEscapeTheFolderIsRefusedAndWritesNothing() {
+        assertThrows(IllegalArgumentException.class,
+                () -> files.saveScripts("triage", scripts("../../escaped.sh", "x"), "acme/skills"));
+        assertThrows(IllegalArgumentException.class,
+                () -> files.saveScripts("triage", scripts("/abs.sh", "x"), "acme/skills"));
+        assertThrows(IllegalArgumentException.class,
+                () -> files.saveScripts("triage", scripts(SkillScripts.INSTALLED_MARKER, "forged"), "acme/skills"));
 
-  @Test
-  void scriptsTheOwnerPlacedByHandAreNotMarkedAsInstalled() throws IOException {
-    Path dir = Files.createDirectories(owned.resolve("triage").resolve("scripts"));
-    Files.writeString(dir.resolve("mine.sh"), "#!/bin/sh\n");
+        assertFalse(Files.exists(owned.resolve("escaped.sh")));
+        assertTrue(files.scriptsOf("triage").isEmpty());
+    }
 
-    SkillScripts found = files.scriptsOf("triage").orElseThrow();
+    @Test
+    void scriptsTheOwnerPlacedByHandAreNotMarkedAsInstalled() throws IOException {
+        Path dir = Files.createDirectories(owned.resolve("triage").resolve("scripts"));
+        Files.writeString(dir.resolve("mine.sh"), "#!/bin/sh\n");
 
-    assertFalse(found.installed());
-  }
+        SkillScripts found = files.scriptsOf("triage").orElseThrow();
 
-  @Test
-  void aSkillWithoutAScriptsFolderHasNoScripts() {
-    assertEquals(Optional.empty(), files.scriptsOf("triage"));
-    assertEquals(Optional.empty(), files.scriptsOf("unknown"));
-  }
+        assertFalse(found.installed());
+    }
 
-  @Test
-  void theAgentRewritingTheSkillMdCannotWashTheInstalledMarkerAway() {
-    files.saveScripts("triage", scripts("run.sh", "x"), "acme/skills");
+    @Test
+    void aSkillWithoutAScriptsFolderHasNoScripts() {
+        assertEquals(Optional.empty(), files.scriptsOf("triage"));
+        assertEquals(Optional.empty(), files.scriptsOf("unknown"));
+    }
 
-    files.save(new Skill("triage", "Triage issues", "A different body."));
+    @Test
+    void theAgentRewritingTheSkillMdCannotWashTheInstalledMarkerAway() {
+        files.saveScripts("triage", scripts("run.sh", "x"), "acme/skills");
 
-    assertTrue(files.scriptsOf("triage").orElseThrow().installed());
-  }
+        files.save(new Skill("triage", "Triage issues", "A different body."));
 
-  @Test
-  void deletingTheSkillAlsoDeletesItsScripts() {
-    files.saveScripts("triage", scripts("run.sh", "x"), "acme/skills");
+        assertTrue(files.scriptsOf("triage").orElseThrow().installed());
+    }
 
-    assertTrue(files.delete("triage"));
+    @Test
+    void deletingTheSkillAlsoDeletesItsScripts() {
+        files.saveScripts("triage", scripts("run.sh", "x"), "acme/skills");
 
-    assertFalse(Files.exists(owned.resolve("triage")));
-  }
+        assertTrue(files.delete("triage"));
 
-  @Test
-  void aScriptsFolderThatIsASymlinkIsNotFollowed() throws IOException {
-    Path outside = Files.createDirectories(shared.resolve("elsewhere"));
-    Files.writeString(outside.resolve("x.sh"), "x");
-    Files.createSymbolicLink(owned.resolve("triage").resolve("scripts"), outside);
+        assertFalse(Files.exists(owned.resolve("triage")));
+    }
 
-    assertTrue(files.scriptsOf("triage").isEmpty());
-  }
+    @Test
+    void aScriptsFolderThatIsASymlinkIsNotFollowed() throws IOException {
+        Path outside = Files.createDirectories(shared.resolve("elsewhere"));
+        Files.writeString(outside.resolve("x.sh"), "x");
+        Files.createSymbolicLink(owned.resolve("triage").resolve("scripts"), outside);
 
-  @Test
-  void aWriteThatFailsHalfwayStillLeavesTheScriptsMarkedAsInstalled() {
-    Map<String, byte[]> scripts = new LinkedHashMap<>();
-    scripts.put("run", "#!/bin/sh".getBytes(StandardCharsets.UTF_8));
-    scripts.put("run/inner.sh", "x".getBytes(StandardCharsets.UTF_8));
+        assertTrue(files.scriptsOf("triage").isEmpty());
+    }
 
-    assertThrows(RuntimeException.class, () -> files.saveScripts("triage", scripts, "https://example.com/s.zip"));
+    @Test
+    void aWriteThatFailsHalfwayStillLeavesTheScriptsMarkedAsInstalled() {
+        Map<String, byte[]> scripts = new LinkedHashMap<>();
+        scripts.put("run", "#!/bin/sh".getBytes(StandardCharsets.UTF_8));
+        scripts.put("run/inner.sh", "x".getBytes(StandardCharsets.UTF_8));
 
-    assertTrue(files.scriptsOf("triage").orElseThrow().installed());
-  }
+        assertThrows(RuntimeException.class, () -> files.saveScripts("triage", scripts, "https://example.com/s.zip"));
+
+        assertTrue(files.scriptsOf("triage").orElseThrow().installed());
+    }
 }

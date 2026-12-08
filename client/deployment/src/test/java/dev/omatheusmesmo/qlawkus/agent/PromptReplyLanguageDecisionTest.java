@@ -3,13 +3,13 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import dev.omatheusmesmo.qlawkus.config.ReplyLanguageConfig;
-import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
+import tools.jackson.databind.json.JsonMapper;
 
 class PromptReplyLanguageDecisionTest {
     @Test

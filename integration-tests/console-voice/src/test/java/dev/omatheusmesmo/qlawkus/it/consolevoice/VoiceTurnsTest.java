@@ -7,28 +7,32 @@ import static dev.omatheusmesmo.qlawkus.it.consolevoice.VoiceTestSupport.USER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.agent.AgentStream;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.common.http.TestHTTPResource;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.websockets.next.BasicWebSocketConnector;
-import jakarta.inject.Inject;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
-import java.time.Duration;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.websockets.next.BasicWebSocketConnector;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Turn ordering and interruption on the live socket, driven by fake speech adapters: a spoken utterance
@@ -156,7 +160,8 @@ class VoiceTurnsTest {
             JsonNode messages = json.readTree(request.getBodyAsString()).path("messages");
             boolean ordinary = false;
             for (JsonNode message : messages) {
-                if ("user".equals(message.path("role").asString()) && regularMessage.equals(message.path("content").asString())) ordinary = true;
+                if ("user".equals(message.path("role").asString()) && regularMessage.equals(message.path("content").asString()))
+                    ordinary = true;
             }
             if (ordinary) {
                 ordinaryRequestSeen = true;

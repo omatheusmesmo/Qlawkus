@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tool.quarantine;
 
+import java.time.Duration;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
 
 /**
  * Runtime configuration for the tool quarantine: a tool that fails in a row is taken out of the

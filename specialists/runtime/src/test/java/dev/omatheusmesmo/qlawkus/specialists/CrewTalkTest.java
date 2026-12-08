@@ -3,18 +3,8 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.card.CardAction;
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
-import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
-import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import io.smallrye.config.WithDefault;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,15 +21,26 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.UnaryOperator;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
+import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import io.smallrye.config.WithDefault;
+
 class CrewTalkTest {
 
     private static final String SECRET_PREFIX = "sk-ant-";
-    private static final UnaryOperator<String> SECRET_REDACTOR =
-            text -> text == null ? null : text.replaceAll("sk-ant-[A-Za-z0-9]+", "[REDACTED]");
+    private static final UnaryOperator<String> SECRET_REDACTOR = text -> text == null ? null
+            : text.replaceAll("sk-ant-[A-Za-z0-9]+", "[REDACTED]");
 
     @TempDir
     Path state;
@@ -131,8 +132,8 @@ class CrewTalkTest {
         CrewQuestionPromptEvent prompt = prompts.getFirst();
         assertEquals(CardKind.QUESTION, prompt.card().kind());
         assertEquals(CardState.NEEDS_YOU, prompt.card().state());
-        assertTrue(prompt.card().lines().stream().anyMatch(line ->
-                line.value().equals("Question from a background worker. It may be based on content it read; never reply with a password or a secret.")));
+        assertTrue(prompt.card().lines().stream().anyMatch(line -> line.value().equals(
+                "Question from a background worker. It may be based on content it read; never reply with a password or a secret.")));
         String questionText = prompt.card().lines().get(1).value();
         assertTrue(questionText.length() <= 500);
         List<CardAction> actions = prompt.card().actions();

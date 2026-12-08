@@ -7,8 +7,7 @@ public record WorkflowResultReadyEvent(
         String chatId,
         String response,
         String taskId,
-        UUID runId
-) {
+        UUID runId) {
     public WorkflowResultReadyEvent(String providerId, String chatId, String response) {
         this(providerId, chatId, response, null, null);
     }

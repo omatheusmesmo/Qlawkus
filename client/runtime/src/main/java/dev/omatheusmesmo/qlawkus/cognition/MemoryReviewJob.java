@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
@@ -9,8 +12,6 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Background self-review of long-term memory (inspired by Hermes' self-improvement loop). The
@@ -22,45 +23,44 @@ import jakarta.inject.Inject;
  */
 @ApplicationScoped
 public class MemoryReviewJob {
-  @Inject
-  AgentMeters meters;
+    @Inject
+    AgentMeters meters;
 
+    @Inject
+    FactStore factStore;
 
-  @Inject
-  FactStore factStore;
+    @Inject
+    DuplicateJudges judges;
 
-  @Inject
-  DuplicateJudges judges;
+    @Inject
+    MemoryReviewConfig config;
 
-  @Inject
-  MemoryReviewConfig config;
+    @Inject
+    ActivityLog activityLog;
 
-  @Inject
-  ActivityLog activityLog;
-
-  @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
-  void review() {
-    WorkloadContext.runAs(WorkloadContext.BATCH,
-        () -> meters.timeJob("memory-review", this::reviewNow));
-  }
-
-  public long reviewNow() {
-    double similarityThreshold = config.similarityThreshold();
-    double maxCosineDistance = 1.0 - similarityThreshold;
-    long startedNanos = System.nanoTime();
-    JobLog.Run run = JobLog.start("memory-review");
-    String outcome = "failed";
-    try {
-      long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
-      run.count("removed", removed).count("threshold", similarityThreshold);
-      run.finish();
-      outcome = "ok";
-      return removed;
-    } catch (RuntimeException e) {
-      run.fail(e);
-      throw e;
-    } finally {
-      ActivityRecorder.recordJob(activityLog, "memory-review", outcome, startedNanos);
+    @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
+    void review() {
+        WorkloadContext.runAs(WorkloadContext.BATCH,
+                () -> meters.timeJob("memory-review", this::reviewNow));
     }
-  }
+
+    public long reviewNow() {
+        double similarityThreshold = config.similarityThreshold();
+        double maxCosineDistance = 1.0 - similarityThreshold;
+        long startedNanos = System.nanoTime();
+        JobLog.Run run = JobLog.start("memory-review");
+        String outcome = "failed";
+        try {
+            long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
+            run.count("removed", removed).count("threshold", similarityThreshold);
+            run.finish();
+            outcome = "ok";
+            return removed;
+        } catch (RuntimeException e) {
+            run.fail(e);
+            throw e;
+        } finally {
+            ActivityRecorder.recordJob(activityLog, "memory-review", outcome, startedNanos);
+        }
+    }
 }

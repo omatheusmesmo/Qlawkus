@@ -8,6 +8,6 @@ import jakarta.validation.constraints.NotBlank;
  * the {@code value} is the secret itself and is never echoed back or logged.
  */
 public record SetSecretRequest(
-    @NotBlank String alias,
-    @NotBlank String value
-) {}
+        @NotBlank String alias,
+        @NotBlank String value) {
+}

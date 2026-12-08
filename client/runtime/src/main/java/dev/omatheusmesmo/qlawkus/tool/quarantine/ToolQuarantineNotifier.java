@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.tool.quarantine;
 
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 
 /**
  * Counts a quarantine and tells the owner in the chat they wrote from last, so a tool that quietly

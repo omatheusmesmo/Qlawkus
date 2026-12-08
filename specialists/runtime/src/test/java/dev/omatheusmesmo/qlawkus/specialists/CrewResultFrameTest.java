@@ -3,10 +3,12 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.Principals;
 import java.time.Instant;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.agent.Principals;
 
 class CrewResultFrameTest {
 

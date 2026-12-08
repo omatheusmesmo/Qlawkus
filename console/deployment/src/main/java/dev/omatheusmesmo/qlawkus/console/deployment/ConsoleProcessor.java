@@ -1,6 +1,10 @@
 package dev.omatheusmesmo.qlawkus.console.deployment;
 
-import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
+import java.util.List;
+
+import org.jboss.jandex.AnnotationInstance;
+import org.jboss.jandex.ClassInfo;
+import org.jboss.jandex.DotName;
 
 import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
 import dev.omatheusmesmo.qlawkus.console.ConsoleNavigation;
@@ -36,19 +40,17 @@ import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.qute.TemplateData;
 import io.quarkus.qute.deployment.TemplateDataBuildItem;
 import io.quarkus.vertx.http.runtime.VertxHttpBuildTimeConfig;
-import java.util.List;
-import org.jboss.jandex.AnnotationInstance;
-import org.jboss.jandex.ClassInfo;
-import org.jboss.jandex.DotName;
 
 /**
  * Build steps for the optional {@code qlawkus-console} extension: the server-rendered admin UI.
  *
- * <p>The console's beans live in this extension's runtime jar, which is not a CDI bean archive by
+ * <p>
+ * The console's beans live in this extension's runtime jar, which is not a CDI bean archive by
  * default, so they are registered explicitly here. {@link ConsoleResource} is the JAX-RS endpoint
  * and {@link ConsoleStatus} the data it renders; both are made unremovable so ArC keeps them even
  * though nothing else in the app references them directly.

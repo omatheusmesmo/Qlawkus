@@ -8,8 +8,7 @@ public record SlackEvent(
         String type,
         String challenge,
         @JsonProperty("team_id") String teamId,
-        @JsonProperty("event") InnerEvent event
-) {
+        @JsonProperty("event") InnerEvent event) {
     public static final String TYPE_URL_VERIFICATION = "url_verification";
     public static final String TYPE_EVENT_CALLBACK = "event_callback";
 
@@ -19,6 +18,6 @@ public record SlackEvent(
             String user,
             String text,
             String channel,
-            @JsonProperty("channel_type") String channelType
-    ) {}
+            @JsonProperty("channel_type") String channelType) {
+    }
 }

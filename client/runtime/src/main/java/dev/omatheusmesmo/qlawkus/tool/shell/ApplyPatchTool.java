@@ -1,18 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.config.FileConfig;
-import dev.omatheusmesmo.qlawkus.dto.FileEdit;
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -21,6 +8,20 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.config.FileConfig;
+import dev.omatheusmesmo.qlawkus.dto.FileEdit;
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import io.quarkus.logging.Log;
 
 /**
  * Multi-file workspace patch in one call. Paths stay confined to the workspace; each changed file
@@ -112,7 +113,8 @@ public class ApplyPatchTool {
             throw new StructuredPatchParser.StructuredPatchException("Move File refused: " + move.from() + " not found.");
         }
         if (Files.exists(destination)) {
-            throw new StructuredPatchParser.StructuredPatchException("Move File refused: destination " + move.to() + " exists.");
+            throw new StructuredPatchParser.StructuredPatchException(
+                    "Move File refused: destination " + move.to() + " exists.");
         }
         try {
             Files.createDirectories(destination.getParent());
@@ -157,7 +159,8 @@ public class ApplyPatchTool {
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
             Log.infof("PATCH_WRITE | path=%s | size=%d", workspaceRelative(target), content.length());
         } catch (IOException e) {
-            throw new StructuredPatchParser.StructuredPatchException("Could not write " + target.getFileName() + ": " + e.getMessage());
+            throw new StructuredPatchParser.StructuredPatchException(
+                    "Could not write " + target.getFileName() + ": " + e.getMessage());
         }
     }
 
@@ -165,7 +168,8 @@ public class ApplyPatchTool {
         try {
             return Files.readString(target, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new StructuredPatchParser.StructuredPatchException("Could not read " + target.getFileName() + ": " + e.getMessage());
+            throw new StructuredPatchParser.StructuredPatchException(
+                    "Could not read " + target.getFileName() + ": " + e.getMessage());
         }
     }
 

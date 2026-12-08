@@ -1,16 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /** Without the database vault the credential goes to the encrypted secrets keystore. */
 @QuarkusTest

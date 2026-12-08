@@ -1,25 +1,27 @@
 package dev.omatheusmesmo.qlawkus.console;
 
-import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
-import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
-import java.util.List;
+import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
+import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.Authenticated;
 
 /**
  * Serves the Qlawkus admin console: a server-rendered landing frame and a live status fragment
  * that HTMX polls. The whole resource sits behind {@link Authenticated}, reusing the app's
  * configured mechanism (Basic + Argon2id admin), so the console carries no auth of its own.
  *
- * <p>This is the C0 scaffold: the frame and the live-refresh loop, ready for the management
+ * <p>
+ * This is the C0 scaffold: the frame and the live-refresh loop, ready for the management
  * screens (memory, skills, config, scheduling) to slot in.
  */
 @Path("/console")
@@ -34,11 +36,11 @@ public class ConsoleResource {
     private final Instance<ReadinessSource> readiness;
 
     public ConsoleResource(@Location("console/index.html") Template index,
-                           @Location("console/status.html") Template status,
-                           ConsoleStatus consoleStatus,
-                           SetupState setupState,
-                           ConsoleConfig config,
-                           Instance<ReadinessSource> readiness) {
+            @Location("console/status.html") Template status,
+            ConsoleStatus consoleStatus,
+            SetupState setupState,
+            ConsoleConfig config,
+            Instance<ReadinessSource> readiness) {
         this.index = index;
         this.status = status;
         this.consoleStatus = consoleStatus;

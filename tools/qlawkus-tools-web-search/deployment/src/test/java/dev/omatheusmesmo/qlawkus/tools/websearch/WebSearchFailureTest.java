@@ -2,6 +2,14 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -9,11 +17,6 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /** Each failing backend answer names its cause and action in the WARN line and reaches the model as a failure. */
 @QuarkusTest

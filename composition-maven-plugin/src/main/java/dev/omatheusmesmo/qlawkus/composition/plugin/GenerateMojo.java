@@ -12,9 +12,6 @@ import java.util.List;
 
 import javax.xml.stream.XMLStreamException;
 
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
-import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader;
 import org.apache.maven.plugin.AbstractMojo;
@@ -25,24 +22,29 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.xml.pull.XmlPullParserException;
 
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
+import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
+
 /**
  * Generates the application pom dependency block from {@code agent.yml}, before the build. Runs as a
  * separate step (not a {@code @BuildStep}): Quarkus resolves dependencies before augmentation, so
  * the only place a manifest can decide the dependencies is ahead of the build. Invoke with
  * {@code mvn qlawkus:generate}.
  *
- * <p>The step reads the manifest, resolves the selected capabilities against the catalog, and
+ * <p>
+ * The step reads the manifest, resolves the selected capabilities against the catalog, and
  * reconciles the pom's dependency block in place - adding selected capabilities, removing deselected
  * ones, and leaving the rest of the pom (the skeleton) untouched. It is idempotent: a pom already in
  * sync is not rewritten.
  *
- * <p>The default binding is {@code generate-sources}, so an {@code <execution>} in the app pom lets
+ * <p>
+ * The default binding is {@code generate-sources}, so an {@code <execution>} in the app pom lets
  * {@code quarkus:dev} regenerate the pom whenever {@code agent.yml} (which lives under
  * {@code src/main/resources}, already watched by dev mode) changes; Quarkus then sees the pom change
  * and restarts with the new capability set.
  */
-@Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES,
-        requiresProject = true, threadSafe = true)
+@Mojo(name = "generate", defaultPhase = LifecyclePhase.GENERATE_SOURCES, requiresProject = true, threadSafe = true)
 public class GenerateMojo extends AbstractMojo {
 
     /**
@@ -129,8 +131,7 @@ public class GenerateMojo extends AbstractMojo {
                     + " metadata.qlawkus.capability on the providing module. Set"
                     + " -Dqlawkus.composition.fail-on-unknown-capability=false to downgrade to a warning.");
         }
-        resolution.unknownExcept().forEach(name ->
-                getLog().warn("except '" + name + "' matches no known capability"));
+        resolution.unknownExcept().forEach(name -> getLog().warn("except '" + name + "' matches no known capability"));
     }
 
     private CapabilityCatalog effectiveCatalog() {

@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class SoulLanguagePolicyTest {
@@ -28,6 +30,8 @@ class SoulLanguagePolicyTest {
             assertFalse(prompt.contains("Answer in the language of the owner's current request"));
             assertTrue(prompt.contains("Write the entire reply in Portuguese (pt)"));
             assertTrue(prompt.indexOf("## Required language for this reply") > prompt.indexOf("## Spoken conversation"));
-        } finally { turn.close("ok"); }
+        } finally {
+            turn.close("ok");
+        }
     }
 }

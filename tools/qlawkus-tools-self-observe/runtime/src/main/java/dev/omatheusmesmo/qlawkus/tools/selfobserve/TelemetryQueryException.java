@@ -7,7 +7,7 @@ package dev.omatheusmesmo.qlawkus.tools.selfobserve;
  */
 public class TelemetryQueryException extends RuntimeException {
 
-  public TelemetryQueryException(String message) {
-    super(message);
-  }
+    public TelemetryQueryException(String message) {
+        super(message);
+    }
 }

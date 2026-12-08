@@ -2,14 +2,16 @@ package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.DefaultToolExecutor;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
 
 /**
  * Runs {@link SkillHubTool#installSkill} through langchain4j's {@link DefaultToolExecutor}, the same

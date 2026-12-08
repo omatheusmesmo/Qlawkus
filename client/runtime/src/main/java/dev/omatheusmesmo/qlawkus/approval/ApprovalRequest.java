@@ -1,16 +1,19 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
 import java.util.regex.Pattern;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One gated tool call, persisted before anything runs. {@code arguments} is the canonical JSON the
  * approved call executes, and {@code bindingHash} is computed over the tool name and those arguments,
  * so a change to either after the owner was asked is detected before execution.
  *
- * <p>The record holds no credential: a call whose arguments look like one is refused before a
+ * <p>
+ * The record holds no credential: a call whose arguments look like one is refused before a
  * request is created.
  */
 @RegisterForReflection
@@ -28,8 +31,7 @@ public record ApprovalRequest(
         Instant expiresAt,
         Instant decidedAt,
         String decidedBy,
-        String resultSummary
-) {
+        String resultSummary) {
 
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
 

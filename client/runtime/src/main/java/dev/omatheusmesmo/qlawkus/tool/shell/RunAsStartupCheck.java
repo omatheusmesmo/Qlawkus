@@ -1,14 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -22,13 +13,24 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+
 /**
  * Startup checks for {@code qlawkus.shell.run-as}. It refuses to start a configuration the boundary
  * cannot hold under (the file tools unconfined, the agent's state readable by other users or inside the
  * workspace), tells the owner once which configured keys the run-as user will never receive, and probes
  * the launcher so a missing {@code sudo} rule shows at boot rather than on the first command.
  *
- * <p>Nothing here is a value: the warning names keys only.
+ * <p>
+ * Nothing here is a value: the warning names keys only.
  */
 @ApplicationScoped
 public class RunAsStartupCheck {

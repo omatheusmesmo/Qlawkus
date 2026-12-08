@@ -7,7 +7,8 @@ import java.util.List;
  * enumerates every known capability without the generator depending on the capability modules
  * themselves, so a deselected capability never has to be on the classpath.
  *
- * <p>The default implementation, {@link ReactorCatalog}, sources this from the Quarkus extension
+ * <p>
+ * The default implementation, {@link ReactorCatalog}, sources this from the Quarkus extension
  * metadata ({@code quarkus-extension.yaml}) of the reactor's Qlawkus extensions. Keeping this an
  * interface leaves room for other resolution strategies (e.g. reading published artifacts for a
  * consumer outside this monorepo) without touching the generator, which consumes only the interface.

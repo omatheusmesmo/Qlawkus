@@ -1,30 +1,31 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.StreamingChatModel;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.chat.response.CompleteToolCall;
 import dev.langchain4j.model.chat.response.PartialResponse;
 import dev.langchain4j.model.chat.response.PartialResponseContext;
 import dev.langchain4j.model.chat.response.PartialThinking;
 import dev.langchain4j.model.chat.response.PartialThinkingContext;
 import dev.langchain4j.model.chat.response.PartialToolCall;
 import dev.langchain4j.model.chat.response.PartialToolCallContext;
-import dev.langchain4j.model.chat.response.CompleteToolCall;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
-import dev.langchain4j.model.chat.Capability;
-import io.quarkus.logging.Log;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkiverse.langchain4j.ModelName;
-import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Alternative;
-import jakarta.inject.Inject;
-
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicBoolean;
+import io.quarkus.logging.Log;
 
 /**
  * The streaming counterpart of {@link FallbackChatModel}, and the one that carries the traffic: the
@@ -32,7 +33,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * here. Shares {@link PrimaryChatGuard} with {@link FallbackChatModel} - same completions endpoint,
  * so a primary outage detected on either transport opens the one breaker for both.
  *
- * <p>{@code StreamingChatModel.doChat} is callback-based, not blocking, so each attempt is bridged
+ * <p>
+ * {@code StreamingChatModel.doChat} is callback-based, not blocking, so each attempt is bridged
  * through a {@link CompletableFuture} that {@link #runBridged} resolves from the handler callbacks -
  * that is what lets a callback API sit underneath a guard built around a blocking {@code Supplier}.
  * Partial tokens are forwarded to the real downstream handler as they arrive, live, not buffered
@@ -41,13 +43,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * tokens already visible to the user, so {@link #runBridged} resolves the future normally instead of
  * exceptionally in that case - the guard sees a completed attempt, not a failure, and stops.
  *
- * <p>The tiers match {@link FallbackChatModel}: primary, then the same-provider secondary behind its
+ * <p>
+ * The tiers match {@link FallbackChatModel}: primary, then the same-provider secondary behind its
  * own {@link SecondaryChatGuard} when enabled, then the Ollama fallback.
  *
- * <p>With the fallback disabled the call is bridged the same way, with no retry or fallback around
+ * <p>
+ * With the fallback disabled the call is bridged the same way, with no retry or fallback around
  * it, so the primary's outcome still reaches readiness (see {@link PermanentFailures}).
  *
- * <p>Delegates are called through {@code chat()} rather than {@code doChat()} for the same reason
+ * <p>
+ * Delegates are called through {@code chat()} rather than {@code doChat()} for the same reason
  * given on {@link FallbackChatModel}: {@code chat()} is what wraps the call in the model's
  * {@code listeners()}, and going straight to {@code doChat()} silently drops every meter, cost
  * estimate and span quarkus-langchain4j attaches there.

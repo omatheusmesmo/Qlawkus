@@ -5,10 +5,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 
+import java.util.UUID;
+
 import com.github.tomakehurst.wiremock.client.ScenarioMappingBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import java.util.UUID;
 
 /**
  * Stubs the chat model a real {@code chatSync} turn talks to, so tool calls happen for real on the
@@ -70,7 +71,8 @@ final class ModelStubs {
     }
 
     private static String openAiEmbedding() {
-        return "{\"data\":[{\"embedding\":" + vector(1024) + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
+        return "{\"data\":[{\"embedding\":" + vector(1024)
+                + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
     }
 
     private static String vector(int size) {

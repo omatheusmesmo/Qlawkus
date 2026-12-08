@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import io.smallrye.mutiny.Uni;
-
-import java.util.Optional;
 
 public interface MessagingProvider {
 
@@ -45,7 +45,7 @@ public interface MessagingProvider {
      * or empty when the platform does not report one.
      */
     default Uni<Optional<String>> sendCard(String chatId, MessageCard card) {
-        return send(chatId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+        return send(chatId, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String> empty());
     }
 
     /**

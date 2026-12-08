@@ -7,13 +7,15 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
 import jakarta.enterprise.inject.Instance;
+
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationInfoService;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
 
 /**
  * A readiness poll must not run Flyway's {@code info()} once the schema is current: Flyway logs its
@@ -44,7 +46,7 @@ class MigrationReadinessCheckTest {
         MigrationInfoService infos = mock(MigrationInfoService.class);
         MigrationInfo next = mock(MigrationInfo.class);
         when(flyway.info()).thenReturn(infos);
-        when(infos.pending()).thenReturn(new MigrationInfo[] {next});
+        when(infos.pending()).thenReturn(new MigrationInfo[] { next });
         when(next.getDescription()).thenReturn("add column");
         MigrationReadinessCheck check = check(flyway);
 

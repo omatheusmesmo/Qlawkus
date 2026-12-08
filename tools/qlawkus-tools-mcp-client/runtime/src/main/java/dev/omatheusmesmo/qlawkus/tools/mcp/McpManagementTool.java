@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import java.util.Optional;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import com.fasterxml.jackson.databind.JsonNode;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The agent manages the same persistent registry exposed by the admin API. In {@code hitl} mode the
@@ -50,8 +53,8 @@ public class McpManagementTool implements ApprovalSummary {
             + "vault alias references in that connection's own namespace; never put tokens or passwords in URLs or command "
             + "arguments. You cannot move an existing credentialed connection to another endpoint or command; the owner "
             + "does that in the console.")
-    public String configureMcpConnection(@P("Connection definition, including its stable id, transport, enabled flag and credential references")
-            McpConnection connection,
+    public String configureMcpConnection(
+            @P("Connection definition, including its stable id, transport, enabled flag and credential references") McpConnection connection,
             @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
         try {
             McpConnectionValidator.validate(connection);

@@ -1,19 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import com.pty4j.PtyProcess;
-import com.pty4j.PtyProcessBuilder;
-import com.pty4j.WinSize;
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
-import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.ImageMode;
-import io.quarkus.scheduler.Scheduled;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +15,23 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.pty4j.PtyProcess;
+import com.pty4j.PtyProcessBuilder;
+import com.pty4j.WinSize;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
+import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.ImageMode;
+import io.quarkus.scheduler.Scheduled;
+
 @ApplicationScoped
 public class PtySessionManager {
 
@@ -38,7 +41,6 @@ public class PtySessionManager {
 
     @Inject
     AgentMeters meters;
-
 
     @Inject
     public ShellConfig shellConfig;
@@ -114,11 +116,16 @@ public class PtySessionManager {
             this.defaultCols = pty.defaultCols();
             this.defaultRows = pty.defaultRows();
         }
-        if (this.maxSessions <= 0) this.maxSessions = 10;
-        if (this.idleTimeoutMinutes <= 0) this.idleTimeoutMinutes = 30;
-        if (this.bufferLines <= 0) this.bufferLines = 50000;
-        if (this.defaultCols <= 0) this.defaultCols = 120;
-        if (this.defaultRows <= 0) this.defaultRows = 40;
+        if (this.maxSessions <= 0)
+            this.maxSessions = 10;
+        if (this.idleTimeoutMinutes <= 0)
+            this.idleTimeoutMinutes = 30;
+        if (this.bufferLines <= 0)
+            this.bufferLines = 50000;
+        if (this.defaultCols <= 0)
+            this.defaultCols = 120;
+        if (this.defaultRows <= 0)
+            this.defaultRows = 40;
         detectedDefaultShell = detectDefaultShell();
         if (!"auto".equals(defaultShellConfig)) {
             detectedDefaultShell = defaultShellConfig;
@@ -147,7 +154,8 @@ public class PtySessionManager {
         File dir = resolveDir(workdir);
 
         Map<String, String> env = new HashMap<>(runAs.enabled()
-                ? runAs.environment() : childEnvironment.build());
+                ? runAs.environment()
+                : childEnvironment.build());
         env.put(TERM_NAME, TERM_VALUE);
 
         RollingBuffer buffer = new RollingBuffer(bufferLines);
@@ -258,8 +266,7 @@ public class PtySessionManager {
                     secretRedactor.redact(session.getCommand()),
                     session.getStatus(),
                     session.getLastActivity().toEpochMilli(),
-                    session.getPromptPatternStrings()
-            ));
+                    session.getPromptPatternStrings()));
         }
         return result;
     }

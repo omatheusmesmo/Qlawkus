@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
-import java.util.Optional;
-import java.util.function.UnaryOperator;
 
 /**
  * Builds the card a held request is offered as. It asks the tool's {@link ApprovalSummary} (or the owner
@@ -101,7 +103,7 @@ final class ApprovalCardFactory {
         if (hold.isPresent()) {
             return switch (hold.get().reason()) {
                 case AgentMeters.UNATTENDED_REASON_FLOOR ->
-                        "Held because nobody is watching, so deleting and sending wait for you.";
+                    "Held because nobody is watching, so deleting and sending wait for you.";
                 case AgentMeters.UNATTENDED_REASON_READ_ONLY -> "Held because that conversation may only read.";
                 case AgentMeters.UNATTENDED_REASON_UNCLASSIFIED -> "Held because the tool is not classified.";
                 default -> "Held because nobody is watching.";

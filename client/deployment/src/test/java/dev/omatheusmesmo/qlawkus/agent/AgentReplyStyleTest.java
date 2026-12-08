@@ -9,8 +9,11 @@ class AgentReplyStyleTest {
     void ordinaryTurnsHaveNoSpeechInstructions() {
         assertEquals("", AgentReplyStyle.DEFAULT.systemContext());
         AgentTurn turn = AgentTurn.open("style-text", "rest", true);
-        try { assertEquals(AgentReplyStyle.DEFAULT, turn.replyStyle()); }
-        finally { turn.close("ok"); }
+        try {
+            assertEquals(AgentReplyStyle.DEFAULT, turn.replyStyle());
+        } finally {
+            turn.close("ok");
+        }
     }
 
     @Test
@@ -19,7 +22,9 @@ class AgentReplyStyleTest {
         try (var ignored = turn.bind()) {
             assertTrue(AgentTurn.current().replyStyle().systemContext().contains("Spoken conversation"));
             assertTrue(AgentTurn.current().replyStyle().systemContext().contains("Write the entire reply in Portuguese (pt)"));
-        } finally { turn.close("ok"); }
+        } finally {
+            turn.close("ok");
+        }
         assertNull(AgentTurn.current());
         assertEquals("", AgentReplyStyle.DEFAULT.systemContext());
     }

@@ -1,14 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /** Prepares the tokenless shell clients and removes credentials left by the former gh login flow. */
 @ApplicationScoped

@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -10,8 +13,6 @@ import io.quarkus.arc.Arc;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * A worker as a real agent turn, built like the heartbeat's: its own conversation, emptied before and

@@ -1,5 +1,17 @@
 package dev.omatheusmesmo.qlawkus.health;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.health.HealthCheck;
+import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
+import org.eclipse.microprofile.health.Readiness;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
@@ -10,20 +22,12 @@ import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.health.HealthCheck;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
-import org.eclipse.microprofile.health.Readiness;
 
 /**
  * Reports whether the agent can run a turn, and which stores it would run one without.
  *
- * <p>The agent is single-instance, so DOWN does not move traffic to another replica: it means nobody
+ * <p>
+ * The agent is single-instance, so DOWN does not move traffic to another replica: it means nobody
  * answers. Only what a turn cannot do without is therefore blocking. {@code SoulEngine} reads the
  * persona, the owner profile and the skill index to build every system message, and every turn
  * appends to working memory. Writing facts, journals, skills, the persona and the profile happens in
@@ -35,7 +39,8 @@ import org.eclipse.microprofile.health.Readiness;
  * An instance that is already DOWN skips the write probes: they could not change the verdict, and
  * against a database that hangs rather than refuses, each one would wait out a connection timeout.
  *
- * <p>Each probe goes through a store SPI rather than inspecting a directory or a table, which is what
+ * <p>
+ * Each probe goes through a store SPI rather than inspecting a directory or a table, which is what
  * makes the check correct for every backend without a single conditional: markdown creates and
  * deletes a probe file, pgvector asks the server whether the session could write, hybrid does both.
  * A check written against one backend's storage would report a false failure on the others, and the

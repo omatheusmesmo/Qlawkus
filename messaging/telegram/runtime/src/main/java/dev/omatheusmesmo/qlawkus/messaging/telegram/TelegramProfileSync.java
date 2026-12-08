@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
-import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 
 /**
  * Brings the bot's Telegram profile in line with the brand at startup: the name, the description, the short
@@ -113,7 +116,8 @@ public class TelegramProfileSync {
     private boolean writeCommandsIfDifferent(String token) {
         TelegramBotClient.BotCommandsResponse response = botClient.getMyCommands(token);
         List<TelegramBotClient.BotCommand> stored = response == null || response.result() == null
-                ? List.of() : response.result();
+                ? List.of()
+                : response.result();
         if (COMMANDS.equals(stored)) {
             return false;
         }

@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.UserMessage;
+import dev.omatheusmesmo.qlawkus.cognition.ActiveMemoryAugmentor;
 import dev.omatheusmesmo.qlawkus.cognition.ClearContextTool;
+import dev.omatheusmesmo.qlawkus.cognition.ManageSkillTool;
 import dev.omatheusmesmo.qlawkus.cognition.RememberFactTool;
 import dev.omatheusmesmo.qlawkus.cognition.RespondWithVoiceTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchTranscriptsTool;
-import dev.omatheusmesmo.qlawkus.cognition.ActiveMemoryAugmentor;
-import dev.omatheusmesmo.qlawkus.cognition.ManageSkillTool;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.cognition.UpdateSelfStateTool;
 import dev.omatheusmesmo.qlawkus.cognition.UpdateUserProfileTool;
@@ -18,7 +20,6 @@ import dev.omatheusmesmo.qlawkus.tool.QlawToolSearchStrategySupplier;
 import io.quarkiverse.langchain4j.RegisterAiService;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.smallrye.mutiny.Multi;
-import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Never annotate {@code chat()}/{@code chatSync()} with {@code @Retry}, {@code @CircuitBreaker} or
@@ -30,16 +31,11 @@ import jakarta.enterprise.context.ApplicationScoped;
  * {@code ChatModel}/{@code StreamingChatModel} instead, where a retry only replays the one failed
  * model call - see {@link dev.omatheusmesmo.qlawkus.model.PrimaryChatGuard}.
  */
-@RegisterAiService(
-    systemMessageProviderSupplier = SoulEngine.class,
-    tools = {UpdateSelfStateTool.class, UpdateUserProfileTool.class, SearchMemoriesTool.class,
-            SearchTranscriptsTool.class, RememberFactTool.class, RespondWithVoiceTool.class,
-            ClearContextTool.class, ViewSkillTool.class, ManageSkillTool.class},
-    toolProviderSupplier = QlawToolProviderSupplier.class,
-    toolSearchStrategySupplier = QlawToolSearchStrategySupplier.class,
-    retrievalAugmentor = ActiveMemoryAugmentor.class,
-    maxSequentialToolInvocations = AgentToolLimits.MAX_SEQUENTIAL_TOOL_INVOCATIONS
-)
+@RegisterAiService(systemMessageProviderSupplier = SoulEngine.class, tools = { UpdateSelfStateTool.class,
+        UpdateUserProfileTool.class, SearchMemoriesTool.class,
+        SearchTranscriptsTool.class, RememberFactTool.class, RespondWithVoiceTool.class,
+        ClearContextTool.class, ViewSkillTool.class,
+        ManageSkillTool.class }, toolProviderSupplier = QlawToolProviderSupplier.class, toolSearchStrategySupplier = QlawToolSearchStrategySupplier.class, retrievalAugmentor = ActiveMemoryAugmentor.class, maxSequentialToolInvocations = AgentToolLimits.MAX_SEQUENTIAL_TOOL_INVOCATIONS)
 @ApplicationScoped
 @Logged
 public interface AgentService {

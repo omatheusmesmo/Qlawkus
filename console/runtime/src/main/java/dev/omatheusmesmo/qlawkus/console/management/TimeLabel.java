@@ -1,20 +1,20 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import io.quarkus.qute.TemplateData;
-
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+
+import io.quarkus.qute.TemplateData;
 
 /**
  * An instant as the console renders it through {@code console/time.html}: the ISO value for the
  * {@code datetime} attribute, the exact reading in the zone the page names (also the text a browser without
  * script shows), and that zone's id.
  *
- * @param iso   ISO-8601 instant
+ * @param iso ISO-8601 instant
  * @param local reading in the page's zone, {@code uuuu-MM-dd HH:mm:ss}
- * @param zone  id of the zone {@code local} is in
+ * @param zone id of the zone {@code local} is in
  */
 @TemplateData
 public record TimeLabel(String iso, String local, String zone) {

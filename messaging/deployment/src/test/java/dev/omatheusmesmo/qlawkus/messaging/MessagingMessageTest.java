@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class MessagingMessageTest {
 
@@ -21,7 +21,7 @@ class MessagingMessageTest {
 
     @Test
     void fullConstructor_withAudio_presentsPayload() {
-        byte[] audio = new byte[]{1, 2, 3};
+        byte[] audio = new byte[] { 1, 2, 3 };
         MessagingMessage msg = new MessagingMessage("telegram", "chat-1", "user-1", null, Optional.of(audio));
 
         assertTrue(msg.audio().isPresent());

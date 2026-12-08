@@ -47,6 +47,11 @@ jobs:
             m2-${{ runner.os }}-build-
             m2-${{ runner.os }}-
 
+      - name: Check formatting
+        run: >-
+          ./mvnw -B -ntp net.revelc.code.formatter:formatter-maven-plugin:validate
+          net.revelc.code:impsort-maven-plugin:check
+
       - name: Build with Maven
         run: ./mvnw -B clean install -DskipTests -Dno-format -ntp
 

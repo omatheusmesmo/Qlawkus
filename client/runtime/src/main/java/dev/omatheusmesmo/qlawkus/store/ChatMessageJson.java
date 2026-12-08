@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.store;
 
+import java.io.UncheckedIOException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageSerializer;
 import dev.langchain4j.data.message.ChatMessageType;
-import java.io.UncheckedIOException;
 
 /** JSON shared by the working-memory backends. */
 public final class ChatMessageJson {

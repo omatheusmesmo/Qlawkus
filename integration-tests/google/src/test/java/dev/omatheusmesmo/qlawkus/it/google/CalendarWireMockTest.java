@@ -1,20 +1,7 @@
 package dev.omatheusmesmo.qlawkus.it.google;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.lang.reflect.Method;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -30,6 +17,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Method;
+import java.util.List;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -466,7 +470,8 @@ class CalendarWireMockTest {
         String result = calendarTool.deleteEvent("evt-delete", "standup");
 
         assertTrue(result.contains("deleted") && result.contains("Standup"), "Got: " + result);
-        wiremock.verifyThat(1, deleteRequestedFor(urlEqualTo("/calendar/v3/calendars/primary/events/evt-delete?sendUpdates=all")));
+        wiremock.verifyThat(1,
+                deleteRequestedFor(urlEqualTo("/calendar/v3/calendars/primary/events/evt-delete?sendUpdates=all")));
     }
 
     @Test
@@ -603,7 +608,8 @@ class CalendarWireMockTest {
                 "2026-12-01T09:00:00-03:00", "2026-12-01T09:30:00-03:00", null, null, null, null, null,
                 List.of("FREQ=WEEKLY;BYDAY=MO"));
 
-        assertTrue(result.contains("Recurrence line 'FREQ=WEEKLY;BYDAY=MO' must start with RRULE:, EXRULE:, RDATE: or EXDATE:."),
+        assertTrue(
+                result.contains("Recurrence line 'FREQ=WEEKLY;BYDAY=MO' must start with RRULE:, EXRULE:, RDATE: or EXDATE:."),
                 "Got: " + result);
         wiremock.verifyThat(0, postRequestedFor(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
                 .withRequestBody(equalToJson("{\"summary\":\"Bad Prefix Series\"}", true, true)));

@@ -1,8 +1,24 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.dataformat.yaml.YAMLMapper;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import jakarta.inject.Singleton;
+
+import org.jboss.jandex.AnnotationInstance;
+import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.DotName;
+
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
 import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
@@ -11,8 +27,8 @@ import dev.omatheusmesmo.qlawkus.devui.DevUiRecorder;
 import dev.omatheusmesmo.qlawkus.devui.QlawkusDevUIJsonRPCService;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.processor.DotNames;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.arc.processor.DotNames;
 import io.quarkus.bootstrap.BootstrapConstants;
 import io.quarkus.bootstrap.workspace.SourceDir;
 import io.quarkus.bootstrap.workspace.WorkspaceModule;
@@ -29,29 +45,17 @@ import io.quarkus.devui.spi.page.CardPageBuildItem;
 import io.quarkus.devui.spi.page.Page;
 import io.quarkus.maven.dependency.DependencyFlags;
 import io.quarkus.maven.dependency.ResolvedDependency;
-import jakarta.inject.Singleton;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import org.jboss.jandex.AnnotationInstance;
-import org.jboss.jandex.AnnotationTarget;
-import org.jboss.jandex.DotName;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
  * Contributes the Qlawkus card to the Dev UI. Every build step here runs under
  * {@link IsLocalDevelopment}, so a production build produces no pages, registers no JSON-RPC service
  * and never wires {@link QlawkusDevUIJsonRPCService} as a bean.
  *
- * <p>Two kinds of data reach the pages. What the build already knows - which capabilities the
+ * <p>
+ * Two kinds of data reach the pages. What the build already knows - which capabilities the
  * manifest selected, which {@code @QlawTool} classes the Jandex scan found - is passed as build-time
  * data, since re-deriving it at runtime would risk disagreeing with the build that actually happened.
  * Everything that can change while the agent runs (the persona, facts, skills) is fetched over
@@ -168,8 +172,7 @@ class QlawkusDevUIProcessor {
      * so the page lists exactly what was wired.
      */
     private static List<Map<String, Object>> discoverTools(CombinedIndexBuildItem combinedIndex) {
-        Collection<AnnotationInstance> annotations =
-                combinedIndex.getIndex().getAnnotations(CLAW_TOOL_ANNOTATION);
+        Collection<AnnotationInstance> annotations = combinedIndex.getIndex().getAnnotations(CLAW_TOOL_ANNOTATION);
 
         List<Map<String, Object>> tools = new ArrayList<>();
         for (AnnotationInstance annotation : annotations) {
@@ -201,7 +204,8 @@ class QlawkusDevUIProcessor {
      * the classpath. The two can disagree - a capability can be selected but absent, since a manifest
      * expresses intent and only the pom decides dependencies - and showing both is the point.
      *
-     * <p>The set of capabilities worth showing is derived, never hard-coded: everything the build
+     * <p>
+     * The set of capabilities worth showing is derived, never hard-coded: everything the build
      * resolved, plus every name the manifest mentions by exception. A hard-coded roster would drift
      * the moment a module declares a new capability.
      */

@@ -2,8 +2,9 @@ package dev.omatheusmesmo.qlawkus.it.argon2auth;
 
 import static io.restassured.RestAssured.given;
 
-import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Exercises the Argon2id admin auth against an {@code @Authenticated} endpoint. Run in JVM by this
@@ -15,28 +16,28 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class Argon2NativeAuthTest {
 
-  private static final String USER = "qlawkus";
-  private static final String PASSWORD = "argon2-native-pw";
-  private static final String ADMIN = "/api/admin/memory";
+    private static final String USER = "qlawkus";
+    private static final String PASSWORD = "argon2-native-pw";
+    private static final String ADMIN = "/api/admin/memory";
 
-  @Test
-  void argon2CredentialAuthenticates() {
-    given().auth().preemptive().basic(USER, PASSWORD)
-        .when().get(ADMIN)
-        .then().statusCode(200);
-  }
+    @Test
+    void argon2CredentialAuthenticates() {
+        given().auth().preemptive().basic(USER, PASSWORD)
+                .when().get(ADMIN)
+                .then().statusCode(200);
+    }
 
-  @Test
-  void wrongPasswordIsRejected() {
-    given().auth().preemptive().basic(USER, "not-the-password")
-        .when().get(ADMIN)
-        .then().statusCode(401);
-  }
+    @Test
+    void wrongPasswordIsRejected() {
+        given().auth().preemptive().basic(USER, "not-the-password")
+                .when().get(ADMIN)
+                .then().statusCode(401);
+    }
 
-  @Test
-  void unauthenticatedIsRejected() {
-    given()
-        .when().get(ADMIN)
-        .then().statusCode(401);
-  }
+    @Test
+    void unauthenticatedIsRejected() {
+        given()
+                .when().get(ADMIN)
+                .then().statusCode(401);
+    }
 }

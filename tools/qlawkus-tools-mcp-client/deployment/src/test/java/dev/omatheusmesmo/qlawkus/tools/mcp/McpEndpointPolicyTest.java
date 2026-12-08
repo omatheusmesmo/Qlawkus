@@ -3,27 +3,31 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
 
 class McpEndpointPolicyTest {
     private static final Map<String, String[]> DNS = Map.of(
-            "localhost", new String[] {"127.0.0.1"},
-            "internal.example", new String[] {"10.1.1.1"},
-            "mixed.example", new String[] {"93.184.216.34", "192.168.0.9"},
-            "mcp.example", new String[] {"93.184.216.34"});
+            "localhost", new String[] { "127.0.0.1" },
+            "internal.example", new String[] { "10.1.1.1" },
+            "mixed.example", new String[] { "93.184.216.34", "192.168.0.9" },
+            "mcp.example", new String[] { "93.184.216.34" });
 
     private static McpEndpointPolicy policy(boolean allowPrivate) {
         return new McpEndpointPolicy(allowPrivate, host -> {
             String[] addresses = DNS.get(host);
-            if (addresses == null) throw new UnknownHostException(host);
+            if (addresses == null)
+                throw new UnknownHostException(host);
             InetAddress[] result = new InetAddress[addresses.length];
-            for (int i = 0; i < addresses.length; i++) result[i] = InetAddress.getByName(addresses[i]);
+            for (int i = 0; i < addresses.length; i++)
+                result[i] = InetAddress.getByName(addresses[i]);
             return result;
         });
     }

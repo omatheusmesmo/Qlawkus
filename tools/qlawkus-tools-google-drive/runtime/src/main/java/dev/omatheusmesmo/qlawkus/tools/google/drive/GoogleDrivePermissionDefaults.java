@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.permission.PermissionDefaults;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
 
 /**
  * Suggests {@code ask} for the {@code delete} cell of the {@code drive} group while

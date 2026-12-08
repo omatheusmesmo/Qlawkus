@@ -15,7 +15,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Duration;
+import java.time.Instant;
+
+import jakarta.enterprise.event.Event;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -24,12 +32,6 @@ import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
-import jakarta.enterprise.event.Event;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.time.Duration;
-import java.time.Instant;
-import org.junit.jupiter.api.Test;
 
 /**
  * Pins how a task is registered with the scheduler, which the real-scheduler test cannot observe
@@ -48,7 +50,8 @@ class DynamicTaskSchedulerRegistrationTest {
         when(trigger.getNextFireTime()).thenReturn(Instant.now().plus(Duration.ofDays(1)));
         doReturn(definition).when(scheduler).newJob(anyString());
         when(definition.schedule()).thenReturn(trigger);
-        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class), delivery(), event(), event(), config(),
+        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class),
+                delivery(), event(), event(), config(),
                 store(), mock(TaskAudit.class));
 
         String id = tasks.create("telegram:42", new TaskDestination("telegram", "42"), "stand up", CRON).task().id();
@@ -68,7 +71,8 @@ class DynamicTaskSchedulerRegistrationTest {
         doReturn(definition).when(scheduler).newJob(anyString());
         when(definition.schedule()).thenThrow(new IllegalArgumentException("bad cron"));
         ScheduledTaskStore store = store();
-        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class), delivery(), event(), event(), config(),
+        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class),
+                delivery(), event(), event(), config(),
                 store, mock(TaskAudit.class));
 
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
@@ -89,7 +93,8 @@ class DynamicTaskSchedulerRegistrationTest {
         when(definition.schedule()).thenReturn(trigger);
         ScheduledTaskStore store = store();
         doThrow(new UncheckedIOException(new IOException("disk full"))).when(store).save(any());
-        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class), delivery(), event(), event(), config(),
+        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class),
+                delivery(), event(), event(), config(),
                 store, mock(TaskAudit.class));
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
@@ -109,7 +114,8 @@ class DynamicTaskSchedulerRegistrationTest {
         doReturn(definition).when(scheduler).newJob(anyString());
         when(definition.schedule()).thenReturn(trigger);
         ScheduledTaskStore store = store();
-        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class), delivery(), event(), event(), config(),
+        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class),
+                delivery(), event(), event(), config(),
                 store, mock(TaskAudit.class));
         String id = tasks.create("telegram:42", new TaskDestination("telegram", "42"), "stand up", CRON).task().id();
         doThrow(new UncheckedIOException(new IOException("read only"))).when(store).delete(id);

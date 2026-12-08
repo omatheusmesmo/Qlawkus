@@ -1,24 +1,27 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkiverse.langchain4j.compaction.CompactionReport;
 import io.quarkiverse.langchain4j.compaction.TokenBudget;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Pins the embedding meters to the operation that can actually fail.
  *
- * <p>The reason these exist: the first cut recorded the fan-out from inside {@code FactChunker},
+ * <p>
+ * The reason these exist: the first cut recorded the fan-out from inside {@code FactChunker},
  * which runs <em>before</em> anything is embedded and therefore had no outcome to report. It passed
  * a hardcoded success, so {@code qlawkus.embedding.facts{outcome="failure"}} was a series that could
  * never appear - and a failed embed is precisely the condition the metric was justified by, since it
@@ -33,7 +36,7 @@ class AgentMetersTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         AgentMeters meters = new AgentMeters(registry);
 
-        for (Stage stage : new Stage[] {Stage.STARTED, Stage.EXECUTION_FAILED, Stage.FAILURE_NOTICE_SENT}) {
+        for (Stage stage : new Stage[] { Stage.STARTED, Stage.EXECUTION_FAILED, Stage.FAILURE_NOTICE_SENT }) {
             meters.taskTransition(new TaskAuditEvent("task", null, "telegram", stage, null, null, null, null, null));
         }
 

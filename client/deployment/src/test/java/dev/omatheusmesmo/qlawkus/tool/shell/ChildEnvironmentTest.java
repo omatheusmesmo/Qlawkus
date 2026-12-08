@@ -1,19 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 class ChildEnvironmentTest {
 
-    private static final List<String> ALLOWLIST =
-            List.of("PATH", "HOME", "USER", "LANG", "LC_*", "TZ", "TERM", "SHELL", "JAVA_HOME", "TMPDIR");
+    private static final List<String> ALLOWLIST = List.of("PATH", "HOME", "USER", "LANG", "LC_*", "TZ", "TERM", "SHELL",
+            "JAVA_HOME", "TMPDIR");
 
     private static Map<String, String> processEnv() {
         Map<String, String> env = new LinkedHashMap<>();

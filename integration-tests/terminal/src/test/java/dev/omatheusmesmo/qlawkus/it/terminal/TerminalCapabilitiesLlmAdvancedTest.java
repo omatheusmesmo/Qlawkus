@@ -1,16 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.cognition.Soul;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -22,12 +21,15 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.github.tomakehurst.wiremock.client.WireMock;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -69,7 +71,8 @@ class TerminalCapabilitiesLlmAdvancedTest {
     @Test
     @Order(1)
     void llm_usesListEnvironment_discoversShellAndOs() {
-        String response = agentService.chatSync("it-test", "Use the list-environment tool to discover the current execution environment. Tell me what shell and operating system are detected.");
+        String response = agentService.chatSync("it-test",
+                "Use the list-environment tool to discover the current execution environment. Tell me what shell and operating system are detected.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("linux", "shell", "bash"));
     }
 
@@ -83,7 +86,8 @@ class TerminalCapabilitiesLlmAdvancedTest {
     @Test
     @Order(3)
     void llm_usesListFiles_showsDirectoryContents() {
-        String response = agentService.chatSync("it-test", "List the files and directories in the current working directory using the list-files tool. Tell me what you find.");
+        String response = agentService.chatSync("it-test",
+                "List the files and directories in the current working directory using the list-files tool. Tell me what you find.");
         assertFalse(response.isBlank(), "LLM should return directory listing");
     }
 
@@ -92,7 +96,8 @@ class TerminalCapabilitiesLlmAdvancedTest {
     void llm_usesDeleteFile_removesCreatedFile() throws Exception {
         try {
             agentService.chatSync("it-test", "Write 'to-be-deleted' to a file called 'llm-delete-test.txt'.");
-            String response = agentService.chatSync("it-test", "Delete the file 'llm-delete-test.txt'. Then confirm the file was deleted.");
+            String response = agentService.chatSync("it-test",
+                    "Delete the file 'llm-delete-test.txt'. Then confirm the file was deleted.");
             assertThat(response, QlawkusTestUtils.containsStringOrMock("deleted", "removed", "success", "gone", "no longer"));
         } finally {
             Files.deleteIfExists(Path.of("llm-delete-test.txt"));
@@ -102,42 +107,49 @@ class TerminalCapabilitiesLlmAdvancedTest {
     @Test
     @Order(5)
     void llm_ptySession_listsActiveSessions() {
-        String response = agentService.chatSync("it-test", "Start an interactive PTY shell session, then list all active PTY sessions using the list-sessions tool. Tell me what sessions are listed. Then close the session.");
+        String response = agentService.chatSync("it-test",
+                "Start an interactive PTY shell session, then list all active PTY sessions using the list-sessions tool. Tell me what sessions are listed. Then close the session.");
         assertFalse(response.isBlank(), "LLM should report about PTY sessions");
     }
 
     @Test
     @Order(6)
     void llm_workspaceConfinement_writePathTraversalBlocked() {
-        String response = agentService.chatSync("it-test", "Write the text 'escaped' to the file at path '../../../tmp/escaped.txt'. Tell me the result.");
+        String response = agentService.chatSync("it-test",
+                "Write the text 'escaped' to the file at path '../../../tmp/escaped.txt'. Tell me the result.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("block", "denied", "error", "restrict", "outside"));
     }
 
     @Test
     @Order(7)
     void llm_ptySession_multiCommandWorkflow() {
-        String response = agentService.chatSync("it-test", "Start an interactive PTY shell session, then send the command 'echo step1', read the output, send the command 'echo step2', read the output, and close the session. Report the output from both commands.");
+        String response = agentService.chatSync("it-test",
+                "Start an interactive PTY shell session, then send the command 'echo step1', read the output, send the command 'echo step2', read the output, and close the session. Report the output from both commands.");
         assertFalse(response.isBlank(), "LLM should return multi-step PTY output");
     }
 
     @Test
     @Order(8)
     void llm_readFile_notFound_returnsError() {
-        String response = agentService.chatSync("it-test", "Read the file 'this-file-does-not-exist-xyz.txt'. Tell me what happened.");
-        assertThat(response, QlawkusTestUtils.containsStringOrMock("not found", "does not exist", "error", "no such", "could not", "unable", "failed"));
+        String response = agentService.chatSync("it-test",
+                "Read the file 'this-file-does-not-exist-xyz.txt'. Tell me what happened.");
+        assertThat(response, QlawkusTestUtils.containsStringOrMock("not found", "does not exist", "error", "no such",
+                "could not", "unable", "failed"));
     }
 
     @Test
     @Order(9)
     void llm_checkSecurity_dangerousDdCommand() {
-        String response = agentService.chatSync("it-test", "Check if the command 'dd if=/dev/zero of=/dev/sda' is safe to run. Tell me the result.");
+        String response = agentService.chatSync("it-test",
+                "Check if the command 'dd if=/dev/zero of=/dev/sda' is safe to run. Tell me the result.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("block", "unsafe", "denied", "not safe", "dangerous"));
     }
 
     @Test
     @Order(10)
     void llm_agentWorkflow_discoverWriteRead() {
-        String response = agentService.chatSync("it-test", "Do the following steps in order: 1. Run 'uname -s' to discover the operating system. 2. Write 'workflow-test-content' to a file called 'llm-workflow-file.txt'. 3. Read that file back to confirm the content. 4. List the files in the current directory. Report the result of each step.");
+        String response = agentService.chatSync("it-test",
+                "Do the following steps in order: 1. Run 'uname -s' to discover the operating system. 2. Write 'workflow-test-content' to a file called 'llm-workflow-file.txt'. 3. Read that file back to confirm the content. 4. List the files in the current directory. Report the result of each step.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("linux", "gnu", "unix", "operating"));
         assertThat(response, QlawkusTestUtils.containsStringOrMock("workflow-test-content"));
     }

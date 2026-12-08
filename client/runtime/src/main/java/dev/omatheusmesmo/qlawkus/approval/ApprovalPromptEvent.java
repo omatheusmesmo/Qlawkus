@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * The owner prompt for a request that is waiting for a decision, as its approval card. A channel that can show

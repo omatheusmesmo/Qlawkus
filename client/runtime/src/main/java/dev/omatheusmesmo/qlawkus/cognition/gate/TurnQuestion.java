@@ -8,12 +8,12 @@ package dev.omatheusmesmo.qlawkus.cognition.gate;
  */
 public record TurnQuestion(String id, String text) {
 
-  public TurnQuestion {
-    if (id == null || id.isBlank()) {
-      throw new IllegalArgumentException("question id must not be blank");
+    public TurnQuestion {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("question id must not be blank");
+        }
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("question text must not be blank");
+        }
     }
-    if (text == null || text.isBlank()) {
-      throw new IllegalArgumentException("question text must not be blank");
-    }
-  }
 }

@@ -2,21 +2,22 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.service.tool.ToolExecutionResult;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.langchain4j.service.tool.ToolProviderResult;
-import io.quarkus.test.junit.QuarkusTest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutionResult;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.langchain4j.service.tool.ToolProviderResult;
+import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Exercises released upstream transports against loopback HTTP and a genuine child process. */
 @QuarkusTest
@@ -44,8 +45,9 @@ public class McpRegistryContractTest {
 
     @Test
     void unavailableBootstrapServerDoesNotPreventInitializationOrOtherDiscovery() throws Exception {
-        try (var server = new FakeMcpHttpServer(); var fixture = fixture(
-                "qlawkus.mcp.servers.unavailable.url", "http://127.0.0.1:1/mcp")) {
+        try (var server = new FakeMcpHttpServer();
+                var fixture = fixture(
+                        "qlawkus.mcp.servers.unavailable.url", "http://127.0.0.1:1/mcp")) {
             assertEquals("unavailable", fixture.registry.list().getFirst().id());
             fixture.registry.put(http("working", server));
             assertEquals("echo:available", body(invoke(fixture.tools(), "mcp_working_echo", "available").resultText()));
@@ -90,7 +92,8 @@ public class McpRegistryContractTest {
             }
             try (var restarted = fixture()) {
                 assertEquals(List.of("docs"), restarted.registry.list().stream().map(McpConnection::id).toList());
-                assertEquals("echo:after restart", body(invoke(restarted.tools(), "mcp_docs_echo", "after restart").resultText()));
+                assertEquals("echo:after restart",
+                        body(invoke(restarted.tools(), "mcp_docs_echo", "after restart").resultText()));
                 assertTrue(restarted.registry.remove("docs"));
                 assertTrue(restarted.tools().tools().isEmpty());
                 assertFalse(restarted.registry.remove("docs"));
@@ -140,7 +143,8 @@ public class McpRegistryContractTest {
             assertThrows(McpRegistryException.class, () -> fixture.registry.put(http("docs", server)));
             assertTrue(server.requests.isEmpty(), "a refused endpoint must never be contacted");
             assertTrue(fixture.registry.list().isEmpty());
-            var disabled = new McpConnection("docs", McpTransport.HTTP, false, server.url(), List.of(), Map.of(), Map.of(), null);
+            var disabled = new McpConnection("docs", McpTransport.HTTP, false, server.url(), List.of(), Map.of(), Map.of(),
+                    null);
             assertEquals(McpConnectionState.DISABLED, fixture.registry.put(disabled).state());
             assertThrows(McpRegistryException.class, () -> fixture.registry.put(http("docs", server)),
                     "enabling must pass the same policy");
@@ -151,7 +155,8 @@ public class McpRegistryContractTest {
     @Test
     void aBootstrapEndpointThatThePolicyForbidsStaysUnavailableWithoutBeingContacted() throws Exception {
         try (var server = new FakeMcpHttpServer();
-                var fixture = fixture("qlawkus.mcp.allow-private-endpoints", "false", "qlawkus.mcp.servers.local.url", server.url())) {
+                var fixture = fixture("qlawkus.mcp.allow-private-endpoints", "false", "qlawkus.mcp.servers.local.url",
+                        server.url())) {
             assertEquals(McpConnectionState.UNAVAILABLE, fixture.registry.test("local").state());
             assertTrue(fixture.tools().tools().isEmpty());
             assertTrue(server.requests.isEmpty());
@@ -175,7 +180,8 @@ public class McpRegistryContractTest {
     @Test
     void canDisableAndEnableAConnectionAtRuntime() throws Exception {
         try (var server = new FakeMcpHttpServer(); var fixture = fixture()) {
-            var disabled = new McpConnection("docs", McpTransport.HTTP, false, server.url(), List.of(), Map.of(), Map.of(), null);
+            var disabled = new McpConnection("docs", McpTransport.HTTP, false, server.url(), List.of(), Map.of(), Map.of(),
+                    null);
             assertEquals(McpConnectionState.DISABLED, fixture.registry.put(disabled).state());
             assertTrue(fixture.tools().tools().isEmpty());
             assertTrue(server.requests.isEmpty(), "disabled connections must not initialize a client");
@@ -239,7 +245,8 @@ public class McpRegistryContractTest {
 
     @Test
     void timeoutsAndRemoteErrorsDoNotBreakUnrelatedConnections() throws Exception {
-        try (var slow = new FakeMcpHttpServer(); var good = new FakeMcpHttpServer();
+        try (var slow = new FakeMcpHttpServer();
+                var good = new FakeMcpHttpServer();
                 var fixture = fixture("qlawkus.mcp.call-timeout", "150ms")) {
             fixture.registry.put(http("slow", slow));
             fixture.registry.put(http("good", good));
@@ -271,7 +278,8 @@ public class McpRegistryContractTest {
 
     @Test
     void aggregateToolLimitBoundsTheCombinedCatalog() throws Exception {
-        try (var first = new FakeMcpHttpServer(); var second = new FakeMcpHttpServer();
+        try (var first = new FakeMcpHttpServer();
+                var second = new FakeMcpHttpServer();
                 var fixture = fixture("qlawkus.mcp.max-tools", "5")) {
             fixture.registry.put(http("first", first));
             fixture.registry.put(http("second", second));
@@ -305,7 +313,8 @@ public class McpRegistryContractTest {
                     Map.of(), Map.of(), FakeMcpProtocol.LEGACY));
             long first = Long.parseLong(body(invoke(fixture.tools(), "mcp_local_pid", "").resultText()));
             ProcessHandle.of(first).orElseThrow().destroyForcibly();
-            Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ProcessHandle.of(first).map(ProcessHandle::isAlive).orElse(false));
+            Awaitility.await().atMost(Duration.ofSeconds(5))
+                    .until(() -> !ProcessHandle.of(first).map(ProcessHandle::isAlive).orElse(false));
             assertTrue(invoke(fixture.tools(), "mcp_local_pid", "").isError(), "a dead server cannot answer");
             Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
                 var result = invoke(fixture.tools(), "mcp_local_pid", "");

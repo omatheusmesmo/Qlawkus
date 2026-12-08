@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.crew;
 
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Edits a worker question card in place once it is answered, refused, timed out, or cancelled, removing its

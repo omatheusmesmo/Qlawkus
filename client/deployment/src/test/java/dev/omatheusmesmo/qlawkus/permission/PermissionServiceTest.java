@@ -13,6 +13,20 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
@@ -23,23 +37,10 @@ import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class PermissionServiceTest {
 
-    private static final AgentDeliveryContext.Snapshot ORIGIN =
-            new AgentDeliveryContext.Snapshot(null, "telegram", "42");
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot(null, "telegram", "42");
     private static final PermissionService.Actor CHAT = PermissionService.Actor.chat("telegram", "42");
     private static final PermissionService.Actor ADMIN = PermissionService.Actor.admin("admin-api:qlawkus");
 
@@ -437,8 +438,8 @@ class PermissionServiceTest {
         PermissionStateFile file = new PermissionStateFile(root.resolve("dynamic-permissions"));
         PermissionPolicy dynamicPolicy = new PermissionPolicy(
                 PermissionState.empty().withDefault(AccessClass.DELETE, DENY),
-                List.of(), REGISTRY, List.<DynamicToolAccessProvider>of(tool ->
-                        "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()),
+                List.of(), REGISTRY,
+                List.<DynamicToolAccessProvider> of(tool -> "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()),
                 file);
         PermissionService dynamicService = new PermissionService(dynamicPolicy, file,
                 new PermissionAuditLog(root.resolve("dynamic-permissions"), 5), gate,

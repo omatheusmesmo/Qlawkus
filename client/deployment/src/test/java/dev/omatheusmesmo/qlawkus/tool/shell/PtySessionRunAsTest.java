@@ -1,13 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,13 +16,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
 /**
  * Interactive sessions go through the run-as launcher when it is enabled: the command line, the scrubbed
@@ -121,7 +122,8 @@ class PtySessionRunAsTest {
         sessionId = manager.startSession("sleep 300 & echo grandchild=$!; wait", null, null);
         await().atMost(10, TimeUnit.SECONDS).until(() -> output(sessionId).contains("grandchild="));
         String shown = output(sessionId);
-        long grandchild = Long.parseLong(shown.substring(shown.indexOf("grandchild=") + 11).lines().findFirst().orElseThrow().trim());
+        long grandchild = Long
+                .parseLong(shown.substring(shown.indexOf("grandchild=") + 11).lines().findFirst().orElseThrow().trim());
 
         manager.closeSession(sessionId);
         sessionId = null;

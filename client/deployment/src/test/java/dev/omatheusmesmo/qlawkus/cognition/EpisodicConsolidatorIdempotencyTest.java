@@ -1,5 +1,24 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -9,24 +28,6 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
-
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * The consolidator writes the journal and embeds it as two steps, and the guard that skips an
@@ -103,7 +104,7 @@ class EpisodicConsolidatorIdempotencyTest {
     @Test
     void aDayWithoutAJournalIsConsolidatedNormally() {
         when(episodicStore.existsForDate(DATE)).thenReturn(false);
-        when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage>of(UserMessage.from("hi")));
+        when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage> of(UserMessage.from("hi")));
         when(chatModel.chat(anyString())).thenReturn(SUMMARY);
 
         job.consolidateDate(DATE);

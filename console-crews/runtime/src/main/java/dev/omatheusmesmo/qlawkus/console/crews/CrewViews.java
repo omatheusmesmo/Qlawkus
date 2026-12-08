@@ -1,5 +1,14 @@
 package dev.omatheusmesmo.qlawkus.console.crews;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.console.management.TimeLabel;
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
@@ -13,14 +22,6 @@ import dev.omatheusmesmo.qlawkus.specialists.NoteStatus;
 import dev.omatheusmesmo.qlawkus.specialists.QuestionState;
 import dev.omatheusmesmo.qlawkus.specialists.WorkerState;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
 
 /**
  * Turns crews from the board into the rows and views the Crews pages render. It holds no state and does no
@@ -28,8 +29,7 @@ import java.util.Objects;
  */
 final class CrewViews {
 
-    static final String QUESTION_WARNING =
-            "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
+    static final String QUESTION_WARNING = "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
     private static final int MAX_PAST_QUESTIONS = 10;
     private static final int MAX_WORKER_NOTES = 5;
     private static final int MAX_CREW_NOTES = 10;
@@ -218,8 +218,9 @@ final class CrewViews {
     }
 
     private static Duration crewDuration(Crew crew, Instant now) {
-        Instant end = active(crew) ? now : crew.workers().stream().map(CrewWorker::finishedAt).filter(Objects::nonNull)
-                .max(Instant::compareTo).orElse(now);
+        Instant end = active(crew) ? now
+                : crew.workers().stream().map(CrewWorker::finishedAt).filter(Objects::nonNull)
+                        .max(Instant::compareTo).orElse(now);
         return Duration.between(crew.createdAt(), end);
     }
 

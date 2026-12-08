@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
+import jakarta.inject.Inject;
+
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.websockets.next.OnBinaryMessage;
@@ -8,7 +10,6 @@ import io.quarkus.websockets.next.OnOpen;
 import io.quarkus.websockets.next.OnTextMessage;
 import io.quarkus.websockets.next.WebSocket;
 import io.quarkus.websockets.next.WebSocketConnection;
-import jakarta.inject.Inject;
 
 /**
  * The live voice socket. It sits behind the same Basic credentials as the rest of the console, and the

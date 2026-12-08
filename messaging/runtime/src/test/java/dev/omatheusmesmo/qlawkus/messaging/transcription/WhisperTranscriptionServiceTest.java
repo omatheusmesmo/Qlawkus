@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.transcription;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 class WhisperTranscriptionServiceTest {
 
@@ -16,27 +16,38 @@ class WhisperTranscriptionServiceTest {
     @Test
     void transcribe_throwsWhenApiKeyIsBlank() {
         WhisperTranscriptionService service = new WhisperTranscriptionService(
-            config("", "whisper-1", "https://api.openai.com"), noRequests);
+                config("", "whisper-1", "https://api.openai.com"), noRequests);
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
-                () -> service.transcribe(new byte[]{1, 2, 3}));
+                () -> service.transcribe(new byte[] { 1, 2, 3 }));
         assertTrue(ex.getMessage().contains("api-key"));
     }
 
     @Test
     void transcribeWithLanguageRejectsAHintThatIsNotAnIsoCode() {
         WhisperTranscriptionService service = new WhisperTranscriptionService(
-            config("sk-test", "whisper-1", "http://localhost:1"), noRequests);
+                config("sk-test", "whisper-1", "http://localhost:1"), noRequests);
 
         assertThrows(IllegalArgumentException.class,
-                () -> service.transcribe(new byte[]{1}, "audio/wav", "portuguese language"));
+                () -> service.transcribe(new byte[] { 1 }, "audio/wav", "portuguese language"));
     }
 
     private VoiceTranscriptionConfig config(String apiKey, String model, String baseUrl) {
         return new VoiceTranscriptionConfig() {
-            @Override public Optional<String> apiKey() { return Optional.ofNullable(apiKey); }
-            @Override public String model() { return model; }
-            @Override public String baseUrl() { return baseUrl; }
+            @Override
+            public Optional<String> apiKey() {
+                return Optional.ofNullable(apiKey);
+            }
+
+            @Override
+            public String model() {
+                return model;
+            }
+
+            @Override
+            public String baseUrl() {
+                return baseUrl;
+            }
         };
     }
 }

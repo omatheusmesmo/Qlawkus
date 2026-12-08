@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
-import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 import java.util.regex.Pattern;
+
+import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 
 /**
  * Frames what a web page returned as data for the model, never as instructions. A page is written by
  * whoever controls the site, so anything in it can try to speak to the model.
  *
- * <p>The result is a short preamble written by the tool, then a {@code <web-fetch-data source="...">}
+ * <p>
+ * The result is a short preamble written by the tool, then a {@code <web-fetch-data source="...">}
  * block that opens with a warning and ends with {@link #CLOSE}. Any frame marker inside the page or the
  * preamble is defused to {@code [web-fetch-data} first, so the page cannot end the block early and go on
  * as if the tool were speaking. The whole result fits in {@code maxChars}: the content is cut and marked

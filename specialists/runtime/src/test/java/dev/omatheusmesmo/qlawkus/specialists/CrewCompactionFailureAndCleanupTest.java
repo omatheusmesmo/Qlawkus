@@ -5,12 +5,6 @@ import static dev.omatheusmesmo.qlawkus.specialists.CrewFixtures.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.memory.ChatMemory;
-import dev.langchain4j.memory.chat.ChatMemoryProvider;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,9 +15,17 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.memory.ChatMemory;
+import dev.langchain4j.memory.chat.ChatMemoryProvider;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
 
 class CrewCompactionFailureAndCleanupTest {
 
@@ -79,8 +81,7 @@ class CrewCompactionFailureAndCleanupTest {
 
     @Test
     void compactionExceptionSettlesWorkerFailedWithClearReason() {
-        String message =
-                "Conversation 'qlawkus-crew-x-a' (profile 'crew') exceeds usable context window (30976): 41200 tokens";
+        String message = "Conversation 'qlawkus-crew-x-a' (profile 'crew') exceeds usable context window (30976): 41200 tokens";
         CrewService service = new CrewService(
                 settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20),
                 new CrewStore(state.resolve("crews")),

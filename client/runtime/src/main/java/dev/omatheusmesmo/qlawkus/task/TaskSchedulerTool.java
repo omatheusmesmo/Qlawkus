@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.task;
 
+import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -7,15 +18,6 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 @QlawTool
 @ApplicationScoped
@@ -84,26 +86,19 @@ public class TaskSchedulerTool {
     public String scheduleTask(
             @P(value = "What to do when the task runs, as a complete self-contained instruction. It runs later without "
                     + "this conversation in view, so include every detail it needs. It must not ask the owner "
-                    + "questions. Omit it (do not send an empty string) when crewTemplate is used.", required = false)
-            String task,
+                    + "questions. Omit it (do not send an empty string) when crewTemplate is used.", required = false) String task,
             @P(value = "Quartz cron for a recurring task or one fixed date, in the agent's timezone. Examples: "
                     + "\"0 0/5 * * * ? *\" every 5 minutes, \"0 0 9 ? * MON-FRI *\" weekdays at nine. Omit it (do not "
-                    + "send an empty string or 0) when inMinutes is used.", required = false)
-            String cron,
+                    + "send an empty string or 0) when inMinutes is used.", required = false) String cron,
             @P(value = "Whole minutes from now for a one-time task, such as 20 for \"in 20 minutes\". Omit it (do not "
-                    + "send an empty string or 0) when cron is used.", required = false)
-            String inMinutes,
+                    + "send an empty string or 0) when cron is used.", required = false) String inMinutes,
             @P(value = "Messaging provider name, telegram or discord, to deliver to the owner's most recent chat on it. "
                     + "Omit it (do not send an empty string) to deliver to this chat, or to the owner's most recent chat "
                     + "on any provider when this conversation is not a chat. Set it only when the owner names a provider; "
-                    + "never guess one.", required = false)
-            String providerId,
+                    + "never guess one.", required = false) String providerId,
             @P(value = "Confirmed crew template id from listCrewTemplates to start directly at the scheduled time. "
-                    + "Omit it (do not send an empty string) when task is used.", required = false)
-            String crewTemplate,
-            @P(value = "Placeholder values keyed by placeholder name when crewTemplate is used. Omit when task is used.",
-                    required = false)
-            Map<String, String> values) {
+                    + "Omit it (do not send an empty string) when task is used.", required = false) String crewTemplate,
+            @P(value = "Placeholder values keyed by placeholder name when crewTemplate is used. Omit when task is used.", required = false) Map<String, String> values) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return CREW_REFUSAL;
         }
@@ -190,8 +185,7 @@ public class TaskSchedulerTool {
             + "printed it; never make one up. Cancelling also removes a task marked missed or invalid. Tell the owner "
             + "the task is cancelled.")
     public String cancelScheduledTask(
-            @P("The task id, such as qlawkus-task-..., copied from listScheduledTasks or scheduleTask; never invent one.")
-            String taskId) {
+            @P("The task id, such as qlawkus-task-..., copied from listScheduledTasks or scheduleTask; never invent one.") String taskId) {
         try {
             if (scheduler.cancel(taskId)) {
                 return "Cancelled task " + taskId + ".";

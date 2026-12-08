@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -16,6 +16,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
@@ -28,12 +36,6 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 
 class TelegramApprovalButtonsTest {
 
@@ -68,8 +70,8 @@ class TelegramApprovalButtonsTest {
         Optional<String> ref = adapter.sendCard("42", approval()).await().indefinitely();
 
         assertEquals(Optional.of("55"), ref);
-        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
-                ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent = ArgumentCaptor
+                .forClass(TelegramBotClient.SendMessageRequest.class);
         verify(botClient).sendMessage(eq(TOKEN), sent.capture());
         TelegramBotClient.SendMessageRequest request = sent.getValue();
         assertEquals("42", request.chatId());
@@ -90,8 +92,8 @@ class TelegramApprovalButtonsTest {
 
         adapter.sendCard("42", notice).await().indefinitely();
 
-        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
-                ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent = ArgumentCaptor
+                .forClass(TelegramBotClient.SendMessageRequest.class);
         verify(botClient).sendMessage(eq(TOKEN), sent.capture());
         assertNull(sent.getValue().replyMarkup());
         assertEquals("MarkdownV2", sent.getValue().parseMode());
@@ -104,8 +106,8 @@ class TelegramApprovalButtonsTest {
 
         adapter.sendCard("42", approval()).await().indefinitely();
 
-        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
-                ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent = ArgumentCaptor
+                .forClass(TelegramBotClient.SendMessageRequest.class);
         verify(botClient, times(2)).sendMessage(eq(TOKEN), sent.capture());
         TelegramBotClient.SendMessageRequest text = sent.getAllValues().get(1);
         assertNull(text.replyMarkup());
@@ -119,14 +121,14 @@ class TelegramApprovalButtonsTest {
         adapter.updateCard("42", "55", approval()).await().indefinitely();
 
         InOrder order = inOrder(botClient);
-        ArgumentCaptor<TelegramBotClient.EditMessageTextRequest> text =
-                ArgumentCaptor.forClass(TelegramBotClient.EditMessageTextRequest.class);
+        ArgumentCaptor<TelegramBotClient.EditMessageTextRequest> text = ArgumentCaptor
+                .forClass(TelegramBotClient.EditMessageTextRequest.class);
         order.verify(botClient).editMessageText(eq(TOKEN), text.capture());
         assertEquals(55L, text.getValue().messageId());
         assertEquals("MarkdownV2", text.getValue().parseMode());
         assertEquals("\u25C6 *Approval needed*\nRun the build\\.", text.getValue().text());
-        ArgumentCaptor<TelegramBotClient.EditMessageReplyMarkupRequest> markup =
-                ArgumentCaptor.forClass(TelegramBotClient.EditMessageReplyMarkupRequest.class);
+        ArgumentCaptor<TelegramBotClient.EditMessageReplyMarkupRequest> markup = ArgumentCaptor
+                .forClass(TelegramBotClient.EditMessageReplyMarkupRequest.class);
         order.verify(botClient).editMessageReplyMarkup(eq(TOKEN), markup.capture());
         assertEquals(55L, markup.getValue().messageId());
         assertEquals(ApprovalCards.approvePayload(ID),
@@ -166,8 +168,8 @@ class TelegramApprovalButtonsTest {
         assertEquals("7", processed.getValue().userId());
         assertEquals("42", processed.getValue().chatId());
         verify(botClient).answerCallbackQuery(eq(TOKEN), any());
-        ArgumentCaptor<TelegramBotClient.EditMessageReplyMarkupRequest> edit =
-                ArgumentCaptor.forClass(TelegramBotClient.EditMessageReplyMarkupRequest.class);
+        ArgumentCaptor<TelegramBotClient.EditMessageReplyMarkupRequest> edit = ArgumentCaptor
+                .forClass(TelegramBotClient.EditMessageReplyMarkupRequest.class);
         verify(botClient).editMessageReplyMarkup(eq(TOKEN), edit.capture());
         assertEquals(900L, edit.getValue().messageId());
         assertTrue(edit.getValue().replyMarkup().inlineKeyboard().isEmpty());
@@ -217,8 +219,8 @@ class TelegramApprovalButtonsTest {
 
         verify(orchestrator, never()).process(any());
         verify(botClient, never()).editMessageReplyMarkup(any(), any());
-        ArgumentCaptor<TelegramBotClient.AnswerCallbackQueryRequest> answer =
-                ArgumentCaptor.forClass(TelegramBotClient.AnswerCallbackQueryRequest.class);
+        ArgumentCaptor<TelegramBotClient.AnswerCallbackQueryRequest> answer = ArgumentCaptor
+                .forClass(TelegramBotClient.AnswerCallbackQueryRequest.class);
         verify(botClient).answerCallbackQuery(eq(TOKEN), answer.capture());
         assertEquals("cb-1", answer.getValue().callbackQueryId());
     }

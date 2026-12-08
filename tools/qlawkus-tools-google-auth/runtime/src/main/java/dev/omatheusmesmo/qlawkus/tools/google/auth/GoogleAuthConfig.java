@@ -1,9 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
+import java.util.Optional;
+
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-
-import java.util.Optional;
 
 @ConfigMapping(prefix = "qlawkus.google.auth")
 public interface GoogleAuthConfig {
@@ -50,7 +50,7 @@ public interface GoogleAuthConfig {
         return value.filter(v -> !v.isBlank())
                 .orElseThrow(() -> new IllegalStateException(
                         "Google is not authorized: " + property + " is not configured. Set it (or the "
-                        + "matching GOOGLE_* environment variable) and restart."));
+                                + "matching GOOGLE_* environment variable) and restart."));
     }
 
     /**
@@ -61,7 +61,9 @@ public interface GoogleAuthConfig {
     Optional<String> scopes();
 
     /**
-     * Redirect URI registered in the Google Cloud Console OAuth client. For the loopback flow (Desktop app type), this is typically http://localhost:8080/api/google/oauth/callback. Must exactly match one of the URIs configured in the OAuth client.
+     * Redirect URI registered in the Google Cloud Console OAuth client. For the loopback flow (Desktop app type), this is
+     * typically http://localhost:8080/api/google/oauth/callback. Must exactly match one of the URIs configured in the OAuth
+     * client.
      */
     @WithDefault("http://localhost:8080/api/google/oauth/callback")
     String redirectUri();

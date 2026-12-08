@@ -3,6 +3,10 @@ package dev.omatheusmesmo.qlawkus.messaging.telegram;
 import static java.util.stream.Collectors.joining;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -12,8 +16,6 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class TelegramCardRendererTest {
 
@@ -104,8 +106,7 @@ class TelegramCardRendererTest {
             card.action(new CardAction("Cell " + index, "qp:" + index, "/permissions", CardTone.NEUTRAL));
         }
 
-        List<List<TelegramBotClient.InlineKeyboardButton>> rows =
-                TelegramCardRenderer.keyboard(card.build()).inlineKeyboard();
+        List<List<TelegramBotClient.InlineKeyboardButton>> rows = TelegramCardRenderer.keyboard(card.build()).inlineKeyboard();
 
         assertEquals(List.of(3, 3, 3), rows.stream().map(List::size).toList());
         assertEquals("qp:8", rows.getLast().getLast().callbackData());

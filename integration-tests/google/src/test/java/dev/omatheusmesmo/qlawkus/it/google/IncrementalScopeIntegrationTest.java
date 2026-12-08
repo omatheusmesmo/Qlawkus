@@ -5,15 +5,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationService;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
-import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -24,8 +15,21 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationService;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Verifies that an {@code insufficient_scope} 403 response from Google produces an error naming
@@ -66,7 +70,8 @@ class IncrementalScopeIntegrationTest {
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
-                        .withBody("{\"access_token\":\"refreshed-token\",\"refresh_token\":\"merged-rt\",\"token_type\":\"Bearer\",\"expires_in\":3600}")));
+                        .withBody(
+                                "{\"access_token\":\"refreshed-token\",\"refresh_token\":\"merged-rt\",\"token_type\":\"Bearer\",\"expires_in\":3600}")));
     }
 
     @Test

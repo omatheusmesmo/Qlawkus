@@ -1,5 +1,19 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+import java.util.logging.Level;
+
+import jakarta.enterprise.inject.Instance;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.langchain4j.exception.HttpException;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
@@ -17,19 +31,7 @@ import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionServi
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import dev.langchain4j.exception.HttpException;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.inject.Instance;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
-import java.util.List;
-import java.util.logging.Level;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class MessagingOrchestratorLogTest {
 
@@ -56,7 +58,7 @@ class MessagingOrchestratorLogTest {
         orchestrator.transcriptionService = transcriptionService;
         orchestrator.voicePreference = voicePreference;
         orchestrator.conversationLifecycle = conversationLifecycle;
-orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
+        orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         orchestrator.ttsRouter = Mockito.mock(TtsRouter.class);
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
@@ -182,7 +184,7 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         when(agentService.chatSync(any(), any())).thenReturn("ok");
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
-            orchestrator.process(MessagingMessage.audio("telegram", "chat-in-3", "user-3", new byte[] {1, 2, 3}))
+            orchestrator.process(MessagingMessage.audio("telegram", "chat-in-3", "user-3", new byte[] { 1, 2, 3 }))
                     .await().indefinitely();
 
             List<MessagingLogCapture.Line> transcribed = logs.containing("Voice transcribed");

@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.service.tool.search.ToolSearchStrategy;
 import dev.langchain4j.service.tool.search.vector.VectorToolSearchStrategy;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import io.quarkiverse.langchain4j.RegisterAiService;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class QlawToolSearchStrategySupplierTest {
 

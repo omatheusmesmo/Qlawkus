@@ -1,25 +1,28 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
+
 import dev.langchain4j.exception.NonRetriableException;
 import dev.langchain4j.exception.UnsupportedFeatureException;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.CircuitStates;
+import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import io.quarkus.logging.Log;
 import io.smallrye.faulttolerance.api.TypedGuard;
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.List;
-import java.util.function.Supplier;
-import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 
 /**
  * The retry + circuit breaker + fallback pipeline shared by {@link FallbackChatModel} and {@link
@@ -29,14 +32,16 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
  * so the two callers cannot each build their own guard and still share breaker state; they share
  * this single {@code @ApplicationScoped} instance instead.
  *
- * <p>The fallback destination differs per caller (a plain blocking call for {@link
+ * <p>
+ * The fallback destination differs per caller (a plain blocking call for {@link
  * FallbackChatModel}, a bridged streaming call for {@link FallbackStreamingChatModel}) and per call
  * (the in-flight request and handler), so it cannot be baked into the guard at construction time.
  * {@link #call} carries it through a {@link ThreadLocal}, safe because {@code TypedGuard} invokes
  * every attempt - including the fallback handler - on the calling thread; nothing here is offloaded
  * to another executor.
  *
- * <p>This is also why {@link dev.omatheusmesmo.qlawkus.agent.AgentService} carries no fault-tolerance
+ * <p>
+ * This is also why {@link dev.omatheusmesmo.qlawkus.agent.AgentService} carries no fault-tolerance
  * annotations of its own: protecting one model call here, rather than the whole tool-calling turn at
  * the AI service level, is what keeps a retry from replaying a tool call that already succeeded (see
  * the javadoc on {@code AgentService}).
@@ -45,8 +50,8 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
 @Startup
 public class PrimaryChatGuard {
 
-    static final List<Class<? extends Throwable>> NON_RETRYABLE =
-            List.of(NonRetriableException.class, UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class);
+    static final List<Class<? extends Throwable>> NON_RETRYABLE = List.of(NonRetriableException.class,
+            UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class);
 
     /**
      * {@code abortOn} also covers an already-open circuit: retrying into a breaker that just rejected

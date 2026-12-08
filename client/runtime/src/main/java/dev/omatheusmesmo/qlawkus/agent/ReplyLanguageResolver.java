@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import io.quarkus.logging.Log;
 
 /** One language policy for all channels. The bounded cache contains codes only, never utterances. */
 @ApplicationScoped
@@ -31,7 +33,9 @@ public class ReplyLanguageResolver {
             return requested;
         }
         String previous;
-        synchronized (stable) { previous = stable.get(conversation); }
+        synchronized (stable) {
+            previous = stable.get(conversation);
+        }
         String selected = null;
         try {
             selected = normalize(decision.decide(message, normalize(recognizerHint), previous, choices, fallback));
@@ -40,21 +44,27 @@ public class ReplyLanguageResolver {
         }
         if (selected == null || !choices.isEmpty() && !choices.contains(selected)) {
             selected = normalize(recognizerHint);
-            if (selected == null) selected = normalize(fallback);
-            if (selected != null && !choices.isEmpty() && !choices.contains(selected)) selected = null;
+            if (selected == null)
+                selected = normalize(fallback);
+            if (selected != null && !choices.isEmpty() && !choices.contains(selected))
+                selected = null;
         }
         // An unknown decision never forces a stale language onto a new, differently worded request.
-        if (selected != null) remember(conversation, selected);
+        if (selected != null)
+            remember(conversation, selected);
         return new AgentReplyStyle(requested.format(), selected);
     }
 
     public void forget(String conversation) {
-        synchronized (stable) { stable.remove(conversation); }
+        synchronized (stable) {
+            stable.remove(conversation);
+        }
     }
 
     /** The language of a finished reply, classified without changing the conversation's settled language. */
     public String detectReplyLanguage(String conversation, String replyText) {
-        if (replyText == null || replyText.isBlank()) return null;
+        if (replyText == null || replyText.isBlank())
+            return null;
         String previous = settledLanguage(conversation);
         try {
             return normalize(decision.decide(replyText, null, previous, List.of(), null));
@@ -65,23 +75,30 @@ public class ReplyLanguageResolver {
     }
 
     public String settledLanguage(String conversation) {
-        synchronized (stable) { return stable.get(conversation); }
+        synchronized (stable) {
+            return stable.get(conversation);
+        }
     }
 
     private void remember(String conversation, String language) {
-        if (conversation == null) return;
+        if (conversation == null)
+            return;
         synchronized (stable) {
             stable.put(conversation, language);
-            if (stable.size() > MAX_CONVERSATIONS) stable.remove(stable.keySet().iterator().next());
+            if (stable.size() > MAX_CONVERSATIONS)
+                stable.remove(stable.keySet().iterator().next());
         }
     }
 
     private static String normalize(String code) {
-        if (code == null || code.length() > 35) return null;
+        if (code == null || code.length() > 35)
+            return null;
         String normalized = code.trim().toLowerCase(Locale.ROOT);
-        if (!normalized.matches("[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*")) return null;
+        if (!normalized.matches("[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*"))
+            return null;
         int separator = normalized.indexOf('-');
-        if (separator < 0) separator = normalized.indexOf('_');
+        if (separator < 0)
+            separator = normalized.indexOf('_');
         return separator < 0 ? normalized : normalized.substring(0, separator);
     }
 }

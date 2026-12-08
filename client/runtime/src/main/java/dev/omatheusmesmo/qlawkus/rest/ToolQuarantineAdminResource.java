@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.dto.QuarantinedToolView;
-import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -11,8 +11,10 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.dto.QuarantinedToolView;
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import io.quarkus.security.Authenticated;
 
 /**
  * The owner's view of the tools the agent has been stripped of for failing in a row, and the way to

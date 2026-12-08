@@ -2,13 +2,15 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.langchain4j.web.search.WebSearchInformationResult;
-import dev.langchain4j.web.search.WebSearchResults;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.web.search.WebSearchInformationResult;
+import dev.langchain4j.web.search.WebSearchResults;
 
 class WebSearchGateTest {
     @Test
@@ -41,7 +43,8 @@ class WebSearchGateTest {
 
     @Test
     void validatesTrustedEndpointWithoutEchoingCredentials() {
-        for (String url : List.of("file:///etc", "http://user:secret@host/", "http://host/?q=1", "http://host/#f", "http://", "invalid")) {
+        for (String url : List.of("file:///etc", "http://user:secret@host/", "http://host/?q=1", "http://host/#f", "http://",
+                "invalid")) {
             var error = assertThrows(IllegalArgumentException.class,
                     () -> WebSearchEngineProducer.validateBaseUrl(url));
             assertFalse(error.getMessage().contains("secret"));
@@ -59,8 +62,16 @@ class WebSearchGateTest {
     }
 
     private record TestConfig(boolean enabled, Optional<String> baseUrl) implements WebSearchConfig {
-        public Duration timeout() { return Duration.ofSeconds(1); }
-        public int maxResults() { return 5; }
-        public int maxChars() { return 8000; }
+        public Duration timeout() {
+            return Duration.ofSeconds(1);
+        }
+
+        public int maxResults() {
+            return 5;
+        }
+
+        public int maxChars() {
+            return 8000;
+        }
     }
 }

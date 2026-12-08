@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
-import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * One row of the permission matrix, with a cell for each operation keyed by its lower-case name.

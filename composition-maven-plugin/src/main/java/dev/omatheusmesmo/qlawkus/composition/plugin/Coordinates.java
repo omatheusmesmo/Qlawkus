@@ -5,7 +5,8 @@ package dev.omatheusmesmo.qlawkus.composition.plugin;
  * so the resolution core stays a pure, unit-testable unit; the mojo maps these onto the devtools
  * coordinate types when it edits the pom.
  *
- * <p>{@code version} is nullable, and which case applies is the catalog's call rather than the
+ * <p>
+ * {@code version} is nullable, and which case applies is the catalog's call rather than the
  * composer's. A published Quarkus extension is BOM-managed, so it is added with no version exactly as
  * {@code quarkus extension add} does. A capability that resolves to a module of this same reactor has
  * no BOM to manage it, so the catalog supplies one - and supplies the {@code ${project.version}}

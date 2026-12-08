@@ -1,5 +1,10 @@
 package dev.omatheusmesmo.qlawkus.composition.plugin;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,11 +16,6 @@ import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GenerateMojoTest {
 
@@ -130,8 +130,7 @@ class GenerateMojoTest {
                     - messaging.discrod
                 """);
 
-        MojoExecutionException error =
-                assertThrows(MojoExecutionException.class, () -> mojoFor(pom, manifest).execute());
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, () -> mojoFor(pom, manifest).execute());
         assertTrue(error.getMessage().contains("messaging.discrod"), "names the offending entry");
         assertEquals(SKELETON_POM, Files.readString(pom), "pom is left untouched when validation fails");
     }
@@ -208,8 +207,7 @@ class GenerateMojoTest {
         GenerateMojo mojo = mojoFor(pom, manifest);
         mojo.setFailOnPomDrift(true);
 
-        MojoExecutionException error =
-                assertThrows(MojoExecutionException.class, mojo::execute);
+        MojoExecutionException error = assertThrows(MojoExecutionException.class, mojo::execute);
         assertTrue(error.getMessage().contains("would add"));
         assertTrue(error.getMessage().contains("qlawkus-messaging-discord"));
         assertTrue(error.getMessage().contains("would remove"));

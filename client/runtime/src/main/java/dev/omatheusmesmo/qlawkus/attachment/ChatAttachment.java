@@ -24,7 +24,8 @@ public record ChatAttachment(String mediaType, Long size, Supplier<byte[]> conte
     }
 
     public byte[] read() {
-        if (size != null) checkSize(size);
+        if (size != null)
+            checkSize(size);
         try {
             byte[] bytes = content.get();
             checkSize(bytes.length);

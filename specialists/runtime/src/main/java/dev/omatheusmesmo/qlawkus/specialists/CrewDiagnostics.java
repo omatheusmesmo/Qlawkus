@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
 
 @ApplicationScoped
 public class CrewDiagnostics implements DiagnosticsContributor {

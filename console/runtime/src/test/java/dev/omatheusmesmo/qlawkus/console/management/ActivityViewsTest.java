@@ -5,14 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
 import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ActivityViewsTest {
 

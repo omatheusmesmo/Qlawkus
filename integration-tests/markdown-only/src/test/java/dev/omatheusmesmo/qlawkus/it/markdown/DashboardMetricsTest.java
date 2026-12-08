@@ -1,16 +1,9 @@
 package dev.omatheusmesmo.qlawkus.it.markdown;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -22,18 +15,29 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 
-import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Keeps the versioned Grafana dashboard honest against the metrics the agent really publishes. A
  * dashboard is a contract like a metric name is: a panel querying a series that was renamed does not
  * fail, it just goes quiet, and nobody notices until the day it was needed.
  *
- * <p>Two directions are checked. Every series a panel queries must appear in a real scrape, so a
+ * <p>
+ * Two directions are checked. Every series a panel queries must appear in a real scrape, so a
  * renamed meter or a wrong suffix breaks the build instead of a panel. And every Qlawkus meter must
  * be charted somewhere, so a new one cannot ship without the integrator seeing it. The scrape is
  * taken after one real turn, for the upstream meters, and after calling each {@link AgentMeters}
@@ -114,8 +118,9 @@ class DashboardMetricsTest {
         agentService.chat("dashboard-metrics", "Say exactly: pong")
                 .collect().asList().await().atMost(Duration.ofSeconds(30));
         Duration took = Duration.ofMillis(1);
-        meters.retrieval(1, new double[] {0.8}, took);
-        meters.embedFact(2, () -> { });
+        meters.retrieval(1, new double[] { 0.8 }, took);
+        meters.embedFact(2, () -> {
+        });
         meters.job("dashboard-probe", took, 1, true);
         meters.heartbeat("observed", took, true);
         meters.fallback(AgentMeters.SURFACE_CHAT, AgentMeters.TIER_SECONDARY);

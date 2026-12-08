@@ -1,26 +1,5 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
-import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
-import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
-import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import io.quarkus.logging.Log;
-import io.quarkus.virtual.threads.VirtualThreads;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -45,6 +24,28 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import io.quarkus.logging.Log;
+import io.quarkus.virtual.threads.VirtualThreads;
 
 @ApplicationScoped
 public class HeartbeatService {
@@ -382,8 +383,9 @@ public class HeartbeatService {
             var settings = new HeartbeatSettings(config.enabled(), interval,
                     config.prompt().orElse(HeartbeatConfig.DEFAULT_PROMPT), config.provider().orElse(null));
             validateSettings(settings);
-            String bound = settings.provider() == null ? null : knownTarget(settings.provider()).map(TaskDestination::chatId)
-                    .orElse(null);
+            String bound = settings.provider() == null ? null
+                    : knownTarget(settings.provider()).map(TaskDestination::chatId)
+                            .orElse(null);
             return new HeartbeatState(settings, bound, 0, settings.enabled() ? nextScheduled(now, settings) : null,
                     today(now), 0, 0, null, Map.of());
         } catch (IOException | RuntimeException failure) {
@@ -445,7 +447,8 @@ public class HeartbeatService {
     private static boolean failedRun(Outcome outcome) {
         return switch (outcome) {
             case TIMEOUT, DECISION_FAILED, OBSERVATION_FAILED, TURN_FAILED, DELIVERY_FAILED, DESTINATION_UNAVAILABLE,
-                    STORAGE_UNAVAILABLE -> true;
+                    STORAGE_UNAVAILABLE ->
+                true;
             default -> false;
         };
     }
@@ -473,7 +476,8 @@ public class HeartbeatService {
 
     private static HeartbeatRun interrupt(HeartbeatRun active, Instant now) {
         return active != null && active.outcome() == Outcome.RUNNING
-                ? new HeartbeatRun(active.startedAt(), now, Outcome.INTERRUPTED, active.tokens(), null, null) : active;
+                ? new HeartbeatRun(active.startedAt(), now, Outcome.INTERRUPTED, active.tokens(), null, null)
+                : active;
     }
 
     private static RunResult failed(Outcome outcome) {

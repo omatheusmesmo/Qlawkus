@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
-import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -13,8 +11,12 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
 
 class StoredOwnerChatDirectoryTest {
 

@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.console;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 
 /** Optional pages follow installed capabilities without importing their extensions. */
 @Named("consoleFeatures")

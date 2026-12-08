@@ -10,6 +10,7 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 
 class UtteranceBufferTest {
@@ -40,7 +41,7 @@ class UtteranceBufferTest {
     @Test
     void takingTheUtteranceWrapsItAsAWavFileAndEmptiesTheBuffer() {
         UtteranceBuffer buffer = new UtteranceBuffer(16_000, 1_000, Duration.ofMinutes(1));
-        byte[] pcm = {1, 0, 2, 0};
+        byte[] pcm = { 1, 0, 2, 0 };
         buffer.append(pcm);
 
         byte[] wav = buffer.take();

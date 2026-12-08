@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import io.smallrye.mutiny.Uni;
 
 class TelegramPollerTest {
 

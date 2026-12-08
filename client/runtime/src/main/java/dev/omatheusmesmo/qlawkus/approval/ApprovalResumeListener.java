@@ -1,5 +1,14 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.util.List;
+import java.util.Objects;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -8,20 +17,14 @@ import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.enterprise.inject.Instance;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Resumes the conversation a decided request came from, so the agent can tell the owner what happened
  * or carry on. It runs for owner decisions only: an expiry or a boot-time review is reported to the chat
  * without a model turn, so nothing spends tokens while the owner is away.
  *
- * <p>The turn runs on the interactive workload, since the owner is waiting for it, and its reply goes to
+ * <p>
+ * The turn runs on the interactive workload, since the owner is waiting for it, and its reply goes to
  * the chat the request came from through the same event as every other agent reply.
  */
 @ApplicationScoped

@@ -5,15 +5,18 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.net.URL;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.net.URL;
-import org.junit.jupiter.api.Test;
 
 /**
  * The owner's approval queue in the console. Renders the pending requests with the same admin endpoints the
@@ -22,93 +25,93 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class ApprovalsConsoleTest {
 
-  private static final String USER = "qlawkus";
-  private static final String PASS = "qlawkus-test";
+    private static final String USER = "qlawkus";
+    private static final String PASS = "qlawkus-test";
 
-  @Inject
-  ApprovalService approvals;
+    @Inject
+    ApprovalService approvals;
 
-  @TestHTTPResource
-  URL base;
+    @TestHTTPResource
+    URL base;
 
-  @Test
-  void approvalsPage_requiresAuthentication() {
-    ConsoleAuth.assertRequiresLogin("/console/approvals");
-  }
+    @Test
+    void approvalsPage_requiresAuthentication() {
+        ConsoleAuth.assertRequiresLogin("/console/approvals");
+    }
 
-  @Test
-  void approvalsPage_listsAPendingRequestWithApproveAndDenyControls() {
-    approvals.requestApproval("sendEmail", "{\"to\":\"console-owner@example.com\"}", "console-test",
-        new AgentDeliveryContext.Snapshot(null, null, null));
-    String id = approvals.list().stream()
-        .filter(request -> request.preview().contains("console-owner@example.com"))
-        .findFirst()
-        .map(ApprovalRequest::id)
-        .orElseThrow();
+    @Test
+    void approvalsPage_listsAPendingRequestWithApproveAndDenyControls() {
+        approvals.requestApproval("sendEmail", "{\"to\":\"console-owner@example.com\"}", "console-test",
+                new AgentDeliveryContext.Snapshot(null, null, null));
+        String id = approvals.list().stream()
+                .filter(request -> request.preview().contains("console-owner@example.com"))
+                .findFirst()
+                .map(ApprovalRequest::id)
+                .orElseThrow();
 
-    ConsoleAuth.session()
-        .when().get("/console/approvals")
-        .then().statusCode(200)
-        .body(containsString("<h1>Approvals</h1>"))
-        .body(containsString("console-owner@example.com"))
-        .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\""))
-        .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/deny\""));
-  }
+        ConsoleAuth.session()
+                .when().get("/console/approvals")
+                .then().statusCode(200)
+                .body(containsString("<h1>Approvals</h1>"))
+                .body(containsString("console-owner@example.com"))
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\""))
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/deny\""));
+    }
 
-  @Test
-  void sharedNav_linksTheApprovalsPage() {
-    ConsoleAuth.session()
-        .when().get("/console/skills")
-        .then().statusCode(200)
-        .body(containsString("href=\"/console/approvals\""))
-        .body(not(containsString("undefined")));
-  }
+    @Test
+    void sharedNav_linksTheApprovalsPage() {
+        ConsoleAuth.session()
+                .when().get("/console/skills")
+                .then().statusCode(200)
+                .body(containsString("href=\"/console/approvals\""))
+                .body(not(containsString("undefined")));
+    }
 
-  @Test
-  void aCrossSiteDecisionFromAnotherPageIsRefusedAndDecidesNothing() {
-    String id = pendingId("cross-site-owner@example.com");
+    @Test
+    void aCrossSiteDecisionFromAnotherPageIsRefusedAndDecidesNothing() {
+        String id = pendingId("cross-site-owner@example.com");
 
-    given().auth().preemptive().basic(USER, PASS)
-        .header("Origin", "https://evil.example")
-        .header("Sec-Fetch-Site", "cross-site")
-        .when().post("/api/admin/approvals/" + id + "/approve")
-        .then().statusCode(403);
+        given().auth().preemptive().basic(USER, PASS)
+                .header("Origin", "https://evil.example")
+                .header("Sec-Fetch-Site", "cross-site")
+                .when().post("/api/admin/approvals/" + id + "/approve")
+                .then().statusCode(403);
 
-    assertEquals(ApprovalStatus.PENDING, approvals.find(id).orElseThrow().status());
-  }
+        assertEquals(ApprovalStatus.PENDING, approvals.find(id).orElseThrow().status());
+    }
 
-  @Test
-  void theConsolesOwnHtmxDecisionIsAccepted() {
-    String id = pendingId("htmx-owner@example.com");
+    @Test
+    void theConsolesOwnHtmxDecisionIsAccepted() {
+        String id = pendingId("htmx-owner@example.com");
 
-    given().auth().preemptive().basic(USER, PASS)
-        .header("Origin", base.getProtocol() + "://" + base.getAuthority())
-        .header("Sec-Fetch-Site", "same-origin")
-        .header("HX-Request", "true")
-        .when().post("/api/admin/approvals/" + id + "/deny")
-        .then().statusCode(204);
+        given().auth().preemptive().basic(USER, PASS)
+                .header("Origin", base.getProtocol() + "://" + base.getAuthority())
+                .header("Sec-Fetch-Site", "same-origin")
+                .header("HX-Request", "true")
+                .when().post("/api/admin/approvals/" + id + "/deny")
+                .then().statusCode(204);
 
-    assertEquals(ApprovalStatus.DENIED, approvals.find(id).orElseThrow().status());
-  }
+        assertEquals(ApprovalStatus.DENIED, approvals.find(id).orElseThrow().status());
+    }
 
-  @Test
-  void aScriptWithNoOriginIsAccepted() {
-    String id = pendingId("script-owner@example.com");
+    @Test
+    void aScriptWithNoOriginIsAccepted() {
+        String id = pendingId("script-owner@example.com");
 
-    given().auth().preemptive().basic(USER, PASS)
-        .when().post("/api/admin/approvals/" + id + "/deny")
-        .then().statusCode(204);
+        given().auth().preemptive().basic(USER, PASS)
+                .when().post("/api/admin/approvals/" + id + "/deny")
+                .then().statusCode(204);
 
-    assertEquals(ApprovalStatus.DENIED, approvals.find(id).orElseThrow().status());
-  }
+        assertEquals(ApprovalStatus.DENIED, approvals.find(id).orElseThrow().status());
+    }
 
-  private String pendingId(String recipient) {
-    approvals.requestApproval("sendEmail", "{\"to\":\"" + recipient + "\"}", "console-test",
-        new AgentDeliveryContext.Snapshot(null, null, null));
-    return approvals.list().stream()
-        .filter(request -> request.preview().contains(recipient))
-        .findFirst()
-        .map(ApprovalRequest::id)
-        .orElseThrow();
-  }
+    private String pendingId(String recipient) {
+        approvals.requestApproval("sendEmail", "{\"to\":\"" + recipient + "\"}", "console-test",
+                new AgentDeliveryContext.Snapshot(null, null, null));
+        return approvals.list().stream()
+                .filter(request -> request.preview().contains(recipient))
+                .findFirst()
+                .map(ApprovalRequest::id)
+                .orElseThrow();
+    }
 }

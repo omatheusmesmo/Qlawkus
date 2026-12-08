@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 
 /** Bridges the core {@link CrewNoteDelivery} SPI to {@link CrewService}. */
 @ApplicationScoped

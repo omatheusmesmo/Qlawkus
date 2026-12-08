@@ -1,22 +1,24 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-import java.util.UUID;
 
 @ApplicationScoped
 public class WorkflowResultDeliveryListener {
@@ -24,7 +26,8 @@ public class WorkflowResultDeliveryListener {
     @Inject
     NotificationService notificationService;
 
-    @Inject TaskAudit audit;
+    @Inject
+    TaskAudit audit;
 
     @Inject
     CompositeCardDeliveryTarget deliveryTarget;
@@ -81,7 +84,8 @@ public class WorkflowResultDeliveryListener {
             var report = notificationService.sendCardTracked(destination.providerId(), destination.chatId(), notice, null)
                     .await().indefinitely();
             Stage stage = report.status() == NotificationService.DeliveryStatus.SENT
-                    ? Stage.FAILURE_NOTICE_SENT : Stage.FAILURE_NOTICE_FAILED;
+                    ? Stage.FAILURE_NOTICE_SENT
+                    : Stage.FAILURE_NOTICE_FAILED;
             record(taskId, runId, destination.providerId(), stage, report);
         } catch (RuntimeException failure) {
             String errorType = MessagingLog.exceptionName(failure);
@@ -92,7 +96,7 @@ public class WorkflowResultDeliveryListener {
     }
 
     private void record(String taskId, UUID runId, String provider, Stage stage,
-                        NotificationService.DeliveryReport report) {
+            NotificationService.DeliveryReport report) {
         if (runId != null) {
             audit.record(new TaskAuditEvent(taskId, runId, provider, stage, null, report.errorType(),
                     report.httpStatus(), report.acceptedParts(), report.totalParts()));

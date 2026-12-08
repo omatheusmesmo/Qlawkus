@@ -1,7 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Uni;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Optional;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -11,16 +18,11 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Uni;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.Optional;
 
 @Path("/api/webhook/whatsapp")
 public class WhatsAppWebhookResource {
@@ -85,7 +87,8 @@ public class WhatsAppWebhookResource {
                 .flatMap(c -> c.value().messages().stream())
                 .forEach(message -> handle(message)
                         .subscribe().with(
-                                r -> {},
+                                r -> {
+                                },
                                 err -> Log.errorf(err, "WhatsApp processing error msgId=%s", message.id())));
 
         return Uni.createFrom().item(Response.ok().build());

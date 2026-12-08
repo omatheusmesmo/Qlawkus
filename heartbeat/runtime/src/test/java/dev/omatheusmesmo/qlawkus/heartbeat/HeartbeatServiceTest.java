@@ -1,18 +1,6 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -30,7 +18,19 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import tools.jackson.databind.json.JsonMapper;
 
 class HeartbeatServiceTest {
 
@@ -271,7 +271,8 @@ class HeartbeatServiceTest {
         int dailyRuns = 24;
         HeartbeatUnattended unattended = HeartbeatUnattended.MATRIX;
         Executor executor = Runnable::run;
-        Runnable beforeTurn = () -> {};
+        Runnable beforeTurn = () -> {
+        };
 
         HeartbeatService service() {
             return new HeartbeatService(new TestConfig(dailyRuns, unattended), state, chats, () -> delivery, observed::get,
@@ -281,7 +282,8 @@ class HeartbeatServiceTest {
                         destinations.add(destination);
                         beforeTurn.run();
                         return reply.get().get();
-                    }, clock, executor, new AgentMeters(meters), ignored -> {});
+                    }, clock, executor, new AgentMeters(meters), ignored -> {
+                    });
         }
 
         void minute(HeartbeatService service) {
@@ -291,22 +293,49 @@ class HeartbeatServiceTest {
     }
 
     private record TestConfig(int maximumDailyRuns, HeartbeatUnattended unattended) implements HeartbeatConfig {
-        public int minimumIntervalMinutes() { return 1; }
-        public int deadlineSeconds() { return 15; }
-        public int ackMaxChars() { return 300; }
-        public boolean enabled() { return true; }
-        public int intervalMinutes() { return 30; }
-        public Optional<String> prompt() { return Optional.empty(); }
-        public Optional<String> provider() { return Optional.empty(); }
+        public int minimumIntervalMinutes() {
+            return 1;
+        }
+
+        public int deadlineSeconds() {
+            return 15;
+        }
+
+        public int ackMaxChars() {
+            return 300;
+        }
+
+        public boolean enabled() {
+            return true;
+        }
+
+        public int intervalMinutes() {
+            return 30;
+        }
+
+        public Optional<String> prompt() {
+            return Optional.empty();
+        }
+
+        public Optional<String> provider() {
+            return Optional.empty();
+        }
     }
 
     private static final class TestChats implements OwnerChatDirectory {
         private OwnerChat chat = new OwnerChat("discord", "fixture-owner-chat", Instant.EPOCH);
-        public void remember(String provider, String chatId) { chat = new OwnerChat(provider, chatId, Instant.EPOCH); }
+
+        public void remember(String provider, String chatId) {
+            chat = new OwnerChat(provider, chatId, Instant.EPOCH);
+        }
+
         public Optional<OwnerChat> lastChat(String provider) {
             return chat.providerId().equals(provider) ? Optional.of(chat) : Optional.empty();
         }
-        public Optional<OwnerChat> mostRecent() { return Optional.of(chat); }
+
+        public Optional<OwnerChat> mostRecent() {
+            return Optional.of(chat);
+        }
     }
 
     private static final class TestDelivery implements OwnerNoticeDelivery {
@@ -314,7 +343,11 @@ class HeartbeatServiceTest {
         TaskDestination target;
         MessageCard lastNotice;
         boolean fail;
-        public boolean isAvailable(String provider) { return provider.equals("discord"); }
+
+        public boolean isAvailable(String provider) {
+            return provider.equals("discord");
+        }
+
         public void send(TaskDestination destination, MessageCard notice, Duration remaining) {
             target = destination;
             sends.incrementAndGet();
@@ -327,9 +360,21 @@ class HeartbeatServiceTest {
 
     private static final class MutableClock extends Clock {
         volatile Instant now = Instant.parse("2026-11-23T12:00:00Z");
-        public ZoneId getZone() { return ZoneOffset.UTC; }
-        public Clock withZone(ZoneId zone) { return this; }
-        public Instant instant() { return now; }
-        void advance(Duration step) { now = now.plus(step); }
+
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        public Instant instant() {
+            return now;
+        }
+
+        void advance(Duration step) {
+            now = now.plus(step);
+        }
     }
 }

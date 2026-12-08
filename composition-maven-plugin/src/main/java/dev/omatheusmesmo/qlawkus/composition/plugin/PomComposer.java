@@ -15,7 +15,8 @@ import org.apache.maven.model.Model;
  * removed if present, and every other dependency (quarkus-arc, the BOM-managed runtime, etc.) is left
  * untouched - that is the "skeleton" the generator preserves.
  *
- * <p>Added dependencies carry no {@code <version>}: capability extensions are expected to be managed
+ * <p>
+ * Added dependencies carry no {@code <version>}: capability extensions are expected to be managed
  * by the platform/BOM in the pom skeleton, exactly as {@code quarkus extension add} does.
  */
 public final class PomComposer {
@@ -79,7 +80,7 @@ public final class PomComposer {
 
     private static boolean removeDeselected(Model model, Set<String> managed, Set<String> selected) {
         boolean changed = false;
-        for (Iterator<Dependency> it = model.getDependencies().iterator(); it.hasNext(); ) {
+        for (Iterator<Dependency> it = model.getDependencies().iterator(); it.hasNext();) {
             Dependency dependency = it.next();
             String dependencyKey = key(dependency.getGroupId(), dependency.getArtifactId());
             if (managed.contains(dependencyKey) && !selected.contains(dependencyKey)) {

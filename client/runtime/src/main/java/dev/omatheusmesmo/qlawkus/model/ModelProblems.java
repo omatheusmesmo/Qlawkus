@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
-import io.quarkus.logging.Log;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
+import io.quarkus.logging.Log;
 
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
@@ -18,8 +19,7 @@ public final class ModelProblems {
     static final String NO_FALLBACK_ACTION = "Configure a secondary model to keep answering.";
     static final String CONTEXT_ACTION = "The request did not fit the model's context window: send less text or "
             + "fewer tools, or raise the window (qlawkus.model.context-window).";
-    static final String COMPACTION_OVERFLOW_REPLY =
-            "Your conversation or message is larger than the model's context window even after compacting "
+    static final String COMPACTION_OVERFLOW_REPLY = "Your conversation or message is larger than the model's context window even after compacting "
             + "earlier turns. Send a shorter message, use /reset to start a fresh conversation, or increase "
             + "qlawkus.model.context-window.primary.";
 

@@ -1,31 +1,34 @@
 package dev.omatheusmesmo.qlawkus.tools.google.sheets;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.AppendValuesResponse;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesResponse;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @QlawTool
 @ApplicationScoped
@@ -50,8 +53,8 @@ public class SheetsTool implements ApprovalSummary {
             @P("Cell range in A1 notation, e.g. 'Sheet1!A1:D10'") String range) {
 
         try {
-            SheetValues result = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
-                    sheetsClient.getValues(spreadsheetId, range));
+            SheetValues result = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL,
+                    () -> sheetsClient.getValues(spreadsheetId, range));
 
             if (result.values() == null || result.values().isEmpty()) {
                 return "No data found in range " + range + ".";
@@ -82,8 +85,8 @@ public class SheetsTool implements ApprovalSummary {
             List<List<String>> rows = parseValues(values);
             UpdateValuesRequest request = new UpdateValuesRequest(rows);
 
-            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
-                    sheetsClient.updateValues(spreadsheetId, range, config.valueInputOption(), request));
+            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL,
+                    () -> sheetsClient.updateValues(spreadsheetId, range, config.valueInputOption(), request));
 
             return String.format("Updated %d cells across %d rows, %d columns.",
                     response.updatedCells(), response.updatedRows(), response.updatedColumns());
@@ -103,8 +106,8 @@ public class SheetsTool implements ApprovalSummary {
         try {
             UpdateValuesRequest request = new UpdateValuesRequest(parseValues(rows));
 
-            AppendValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
-                    sheetsClient.appendValues(spreadsheetId, range, config.valueInputOption(), INSERT_ROWS, request));
+            AppendValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL,
+                    () -> sheetsClient.appendValues(spreadsheetId, range, config.valueInputOption(), INSERT_ROWS, request));
 
             return String.format("Appended %d row(s) to %s.",
                     response.updates().updatedRows(), response.updates().updatedRange());
@@ -124,8 +127,8 @@ public class SheetsTool implements ApprovalSummary {
             UpdateValuesRequest request = new UpdateValuesRequest(
                     Collections.singletonList(Collections.singletonList(value)));
 
-            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
-                    sheetsClient.updateValues(spreadsheetId, cell, config.valueInputOption(), request));
+            UpdateValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL,
+                    () -> sheetsClient.updateValues(spreadsheetId, cell, config.valueInputOption(), request));
 
             return String.format("Cell %s updated. %d cell changed.", cell, response.updatedCells());
         } catch (Exception e) {

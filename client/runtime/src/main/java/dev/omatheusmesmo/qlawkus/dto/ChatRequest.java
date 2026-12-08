@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import jakarta.validation.constraints.NotBlank;
+
+import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 
 /**
  * A chat message. {@code toolProgress} is optional: it picks how much tool activity the streamed
@@ -9,15 +10,14 @@ import jakarta.validation.constraints.NotBlank;
  * {@code preview}.
  */
 public record ChatRequest(
-  @NotBlank String message,
-  ToolProgress toolProgress
-) {
+        @NotBlank String message,
+        ToolProgress toolProgress) {
 
-  public ChatRequest(String message) {
-    this(message, null);
-  }
+    public ChatRequest(String message) {
+        this(message, null);
+    }
 
-  public ToolProgress effectiveToolProgress() {
-    return toolProgress == null ? ToolProgress.DEFAULT : toolProgress;
-  }
+    public ToolProgress effectiveToolProgress() {
+        return toolProgress == null ? ToolProgress.DEFAULT : toolProgress;
+    }
 }

@@ -1,32 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
-import java.util.Optional;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.agent.Logged;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventAttendee;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventList;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventPatch;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.ConferenceData;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.WebApplicationException;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.time.Duration;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -40,10 +15,38 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventAttendee;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventList;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEventPatch;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.ConferenceData;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
+import io.quarkus.logging.Log;
 
 @QlawTool
 @ApplicationScoped
@@ -114,8 +117,8 @@ public class CalendarTool implements ApprovalSummary {
             String pageToken = null;
             do {
                 String token = pageToken;
-                CalendarEventList page = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                        calendarClient.listEvents(
+                CalendarEventList page = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                        () -> calendarClient.listEvents(
                                 config.calendarId(),
                                 timeMin,
                                 timeMax,
@@ -215,11 +218,12 @@ public class CalendarTool implements ApprovalSummary {
         Integer conferenceDataVersion = wantsMeet ? CONFERENCE_DATA_VERSION : null;
 
         CalendarEvent event = new CalendarEvent(
-                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData, recurrenceRules, null);
+                null, summary, description, location, startDto, endDto, null, attendees, null, null, conferenceData,
+                recurrenceRules, null);
 
         try {
-            CalendarEvent created = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                    calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
+            CalendarEvent created = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                    () -> calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
             String reply = "Event created: " + formatEvent(created);
             if (recurrenceRules != null) {
                 reply += " | Repeats: " + String.join("; ", recurrenceRules);
@@ -301,8 +305,8 @@ public class CalendarTool implements ApprovalSummary {
             if (refusal != null) {
                 return refusal;
             }
-            CalendarEvent updated = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                    calendarClient.patchEvent(config.calendarId(), eventId, NOTIFY_GUESTS, patch));
+            CalendarEvent updated = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                    () -> calendarClient.patchEvent(config.calendarId(), eventId, NOTIFY_GUESTS, patch));
             return "Event updated (changed: " + String.join(", ", changed) + "): " + formatEvent(updated);
         } catch (Exception e) {
             Log.errorf(e, "Failed to update Google Calendar event %s: %s", eventId, Problems.describe(e));
@@ -319,8 +323,8 @@ public class CalendarTool implements ApprovalSummary {
             @P("The event's current title exactly as listEvents shows it") String currentTitle) {
 
         try {
-            CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                    calendarClient.getEvent(config.calendarId(), eventId));
+            CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                    () -> calendarClient.getEvent(config.calendarId(), eventId));
             String refusal = refusalFor(existing, eventId, currentTitle, false);
             if (refusal != null) {
                 return refusal;
@@ -350,8 +354,8 @@ public class CalendarTool implements ApprovalSummary {
                 List.of(new FreeBusyRequest.FreeBusyItem(config.calendarId())));
 
         try {
-            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                    calendarClient.queryFreeBusy(request));
+            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                    () -> calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
 
             if (calendar == null || calendar.busy().isEmpty()) {
@@ -386,8 +390,8 @@ public class CalendarTool implements ApprovalSummary {
                 List.of(new FreeBusyRequest.FreeBusyItem(config.calendarId())));
 
         try {
-            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                    calendarClient.queryFreeBusy(request));
+            FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                    () -> calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
 
             List<OffsetDateTime> boundaries = new ArrayList<>();
@@ -418,11 +422,11 @@ public class CalendarTool implements ApprovalSummary {
             }
 
             if (focusSlots.isEmpty()) {
-            return "No focus time slots of " + config.focusTimeHours() + "h+ available on " + parsedDate
-                    + " within working hours (" + config.workDayStart() + ":00-" + config.workDayEnd() + ":00).";
-        }
+                return "No focus time slots of " + config.focusTimeHours() + "h+ available on " + parsedDate
+                        + " within working hours (" + config.workDayStart() + ":00-" + config.workDayEnd() + ":00).";
+            }
 
-        return "Focus time slots on " + parsedDate + ":\n" + String.join("\n", focusSlots);
+            return "Focus time slots on " + parsedDate + ":\n" + String.join("\n", focusSlots);
         } catch (Exception e) {
             Log.errorf(e, "Failed to suggest focus time: %s", Problems.describe(e));
             return diagnoseFailure("suggest focus time", e);
@@ -430,8 +434,8 @@ public class CalendarTool implements ApprovalSummary {
     }
 
     private String refusalFor(String eventId, String currentTitle, boolean moves) throws Exception {
-        CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
-                calendarClient.getEvent(config.calendarId(), eventId));
+        CalendarEvent existing = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
+                () -> calendarClient.getEvent(config.calendarId(), eventId));
         return refusalFor(existing, eventId, currentTitle, moves);
     }
 
@@ -523,10 +527,11 @@ public class CalendarTool implements ApprovalSummary {
      * start as given.
      */
     private static int daysToFirstMatch(List<String> lines, LocalDate start) {
-        String rule = lines == null ? null : lines.stream()
-                .filter(line -> startsWithIgnoringCase(line, RRULE_PREFIX))
-                .findFirst()
-                .orElse(null);
+        String rule = lines == null ? null
+                : lines.stream()
+                        .filter(line -> startsWithIgnoringCase(line, RRULE_PREFIX))
+                        .findFirst()
+                        .orElse(null);
         if (rule == null) {
             return 0;
         }

@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.transaction.Transactional;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+
+import jakarta.transaction.Transactional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class SoulTest {

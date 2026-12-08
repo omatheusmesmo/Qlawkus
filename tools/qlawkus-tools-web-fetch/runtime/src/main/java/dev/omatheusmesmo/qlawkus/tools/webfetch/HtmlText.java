@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.util.ArrayDeque;
 import java.util.Deque;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -92,7 +93,8 @@ final class HtmlText {
             switch (tag) {
                 case "h1", "h2", "h3", "h4", "h5", "h6" -> heading(element, tag.charAt(1) - '0');
                 case "p", "div", "section", "article", "main", "header", "blockquote", "table", "figure",
-                        "figcaption", "dl", "tbody", "thead", "details", "summary", "address" -> block(element);
+                        "figcaption", "dl", "tbody", "thead", "details", "summary", "address" ->
+                    block(element);
                 case "br" -> newline();
                 case "hr" -> blank();
                 case "ul", "ol" -> list(element, "ol".equals(tag));
@@ -134,7 +136,7 @@ final class HtmlText {
 
         private void list(Element element, boolean ordered) {
             newline();
-            int[] counter = {0, ordered ? 1 : 0};
+            int[] counter = { 0, ordered ? 1 : 0 };
             lists.push(counter);
             for (Element child : element.children()) {
                 if ("li".equals(child.normalName())) {

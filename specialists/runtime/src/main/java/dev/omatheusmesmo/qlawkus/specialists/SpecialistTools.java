@@ -1,20 +1,22 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
@@ -43,8 +45,7 @@ public class SpecialistTools {
     public String createSpecialist(
             @P("A short stable id, such as release-review.") String id,
             @P("Specific instructions for analyzing the material supplied to this specialist.") String instructions,
-            @P(value = "Choose a permitted tier from listSpecialists. Omit for the default, which follows the agent's normal model chain.", required = false)
-            String model) {
+            @P(value = "Choose a permitted tier from listSpecialists. Omit for the default, which follows the agent's normal model chain.", required = false) String model) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return NOT_IN_A_CREW;
         }

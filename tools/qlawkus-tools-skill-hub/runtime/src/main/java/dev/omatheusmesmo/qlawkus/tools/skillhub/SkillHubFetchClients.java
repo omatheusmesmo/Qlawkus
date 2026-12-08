@@ -1,14 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
-import jakarta.ws.rs.ProcessingException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+
+import jakarta.ws.rs.ProcessingException;
+import jakarta.ws.rs.core.Response;
 
 /**
  * Stand-in fetch client for unit tests that construct {@link HttpSkillHub} without CDI.

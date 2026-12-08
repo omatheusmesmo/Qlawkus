@@ -14,7 +14,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
@@ -28,18 +44,6 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.UUID;
-import java.util.regex.Pattern;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 @QuarkusTest
 @TestProfile(ArtifactsConsoleTest.Profile.class)
@@ -139,10 +143,11 @@ class ArtifactsConsoleTest {
                 """.formatted(relative))));
         wiremock.register(post(urlEqualTo(CHAT)).atPriority(1)
                 .withRequestBody(matchingJsonPath("$.messages[?(@.role == 'tool')]"))
-                .willReturn(okJson("""
-                        {"id":"final-turn","object":"chat.completion","created":1,"model":"test",
-                         "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Report ready."}}]}
-                        """)));
+                .willReturn(
+                        okJson("""
+                                {"id":"final-turn","object":"chat.completion","created":1,"model":"test",
+                                 "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Report ready."}}]}
+                                """)));
 
         owner().contentType("application/json").body("{\"message\":\"Register a generated report.\"}")
                 .post("/api/chat/sync").then().statusCode(200).body(containsString("Report ready."));

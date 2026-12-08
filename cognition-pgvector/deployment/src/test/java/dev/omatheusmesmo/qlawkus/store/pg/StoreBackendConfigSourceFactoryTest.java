@@ -2,17 +2,19 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Locks how the one published image picks its store at boot: an explicit {@code qlawkus.cognition.backend}
@@ -86,16 +88,16 @@ class StoreBackendConfigSourceFactoryTest {
     }
 
     /**
-   * Quarkus defaults these to inactive when no URL was known at build time, which is the case in the
-   * published image, so choosing Postgres has to turn them on explicitly.
-   */
-  private void assertSwitchedOn(SmallRyeConfig config) {
-    assertEquals("true", config.getConfigValue("quarkus.datasource.active").getValue());
-    assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.active").getValue());
-    assertEquals("true", config.getConfigValue("quarkus.flyway.active").getValue());
-  }
+     * Quarkus defaults these to inactive when no URL was known at build time, which is the case in the
+     * published image, so choosing Postgres has to turn them on explicitly.
+     */
+    private void assertSwitchedOn(SmallRyeConfig config) {
+        assertEquals("true", config.getConfigValue("quarkus.datasource.active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.hibernate-orm.active").getValue());
+        assertEquals("true", config.getConfigValue("quarkus.flyway.active").getValue());
+    }
 
-  private void assertSwitchedOff(SmallRyeConfig config) {
+    private void assertSwitchedOff(SmallRyeConfig config) {
         assertEquals("false", config.getConfigValue("quarkus.datasource.active").getValue());
         assertEquals("false", config.getConfigValue("quarkus.hibernate-orm.active").getValue());
         assertEquals("false", config.getConfigValue("quarkus.flyway.active").getValue());

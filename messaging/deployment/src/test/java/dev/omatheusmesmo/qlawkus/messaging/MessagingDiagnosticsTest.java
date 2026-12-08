@@ -7,11 +7,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import java.util.List;
 import java.util.Optional;
+
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 
 class MessagingDiagnosticsTest {
 

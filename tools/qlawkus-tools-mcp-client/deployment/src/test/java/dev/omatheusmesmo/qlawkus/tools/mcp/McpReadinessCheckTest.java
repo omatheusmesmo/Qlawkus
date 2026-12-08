@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
-import io.quarkus.test.junit.QuarkusTest;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * The readiness check reports what the registry already knows. It never opens a connection, never goes
@@ -90,7 +92,8 @@ class McpReadinessCheckTest {
     @Test
     void aConnectionWaitingForTheOwnersSignInIsDegradedByName() throws Exception {
         var oauth = new McpOAuth(McpOAuthGrant.AUTHORIZATION_CODE, "https://mcp.example/token",
-                "https://mcp.example/authorize", null, "client", null, List.of(), "https://agent.example/api/admin/mcp/oauth/callback",
+                "https://mcp.example/authorize", null, "client", null, List.of(),
+                "https://agent.example/api/admin/mcp/oauth/callback",
                 null);
         try (var fixture = new McpFixture(root)) {
             fixture.registry.put(new McpConnection("sso", McpTransport.HTTP, true, "https://mcp.example/mcp",

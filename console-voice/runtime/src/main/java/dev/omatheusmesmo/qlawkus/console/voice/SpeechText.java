@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.console.voice;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension;
 import org.commonmark.ext.gfm.tables.TableBlock;
 import org.commonmark.ext.gfm.tables.TablesExtension;
@@ -44,12 +45,16 @@ final class SpeechText {
         pending.append(chunk, 0, count);
         received += count;
         truncated |= count < chunk.length();
-        if (count == 0) return "";
-        if (chunk.indexOf('\n') < 0) return "";
+        if (count == 0)
+            return "";
+        if (chunk.indexOf('\n') < 0)
+            return "";
         Matcher boundaries = BLANK_LINE.matcher(pending);
         int end = 0;
-        while (boundaries.find()) end = boundaries.end();
-        if (end == 0) return "";
+        while (boundaries.find())
+            end = boundaries.end();
+        if (end == 0)
+            return "";
 
         Node document = MARKDOWN.parse(pending.substring(0, end));
         Node last = document.getLastChild();
@@ -87,14 +92,17 @@ final class SpeechText {
             int point = text.codePointAt(offset);
             offset += Character.charCount(point);
             int after = offset < text.length() ? text.codePointAt(offset) : -1;
-            if (decorative(point)) continue;
+            if (decorative(point))
+                continue;
             if ((point >= '0' && point <= '9' || point == '#' || point == '*')
                     && (after == 0x20e3 || after == 0xfe0f && offset + 1 < text.length()
-                    && text.codePointAt(offset + 1) == 0x20e3)) continue;
+                            && text.codePointAt(offset + 1) == 0x20e3))
+                continue;
             if (Character.isWhitespace(point) || Character.isSpaceChar(point)) {
                 space = !clean.isEmpty();
             } else {
-                if (space) clean.append(' ');
+                if (space)
+                    clean.append(' ');
                 clean.appendCodePoint(point);
                 space = false;
             }
@@ -112,18 +120,61 @@ final class SpeechText {
     private static final class PlainSpeech extends AbstractVisitor {
         private final StringBuilder text = new StringBuilder();
 
-        @Override public void visit(Text node) { text.append(node.getLiteral()); }
-        @Override public void visit(Code node) { text.append(node.getLiteral()); }
-        @Override public void visit(SoftLineBreak node) { text.append(' '); }
-        @Override public void visit(HardLineBreak node) { text.append(' '); }
-        @Override public void visit(Paragraph node) { block(node, node.getParent() instanceof ListItem); }
-        @Override public void visit(Heading node) { block(node, true); }
-        @Override public void visit(FencedCodeBlock node) { }
-        @Override public void visit(IndentedCodeBlock node) { }
-        @Override public void visit(HtmlBlock node) { }
-        @Override public void visit(HtmlInline node) { }
-        @Override public void visit(Image node) { }
-        @Override public void visit(CustomBlock node) { if (!(node instanceof TableBlock)) visitChildren(node); }
+        @Override
+        public void visit(Text node) {
+            text.append(node.getLiteral());
+        }
+
+        @Override
+        public void visit(Code node) {
+            text.append(node.getLiteral());
+        }
+
+        @Override
+        public void visit(SoftLineBreak node) {
+            text.append(' ');
+        }
+
+        @Override
+        public void visit(HardLineBreak node) {
+            text.append(' ');
+        }
+
+        @Override
+        public void visit(Paragraph node) {
+            block(node, node.getParent() instanceof ListItem);
+        }
+
+        @Override
+        public void visit(Heading node) {
+            block(node, true);
+        }
+
+        @Override
+        public void visit(FencedCodeBlock node) {
+        }
+
+        @Override
+        public void visit(IndentedCodeBlock node) {
+        }
+
+        @Override
+        public void visit(HtmlBlock node) {
+        }
+
+        @Override
+        public void visit(HtmlInline node) {
+        }
+
+        @Override
+        public void visit(Image node) {
+        }
+
+        @Override
+        public void visit(CustomBlock node) {
+            if (!(node instanceof TableBlock))
+                visitChildren(node);
+        }
 
         private void block(Node node, boolean pause) {
             int start = text.length();

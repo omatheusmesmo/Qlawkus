@@ -12,6 +12,20 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -28,17 +42,6 @@ import dev.omatheusmesmo.qlawkus.agent.SpecialistEvaluation.Worker;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class BoundedSpecialistDelegationTest {
@@ -57,9 +60,11 @@ class BoundedSpecialistDelegationTest {
             var prototype = new SpecialistEvaluation(calls);
             var report = prototype.evaluate(prototype.newRun(
                     new Source("Facts snapshot", checkingModel("Facts snapshot", "The build succeeded.", bothModels), approved),
-                    new Source("Questions snapshot", checkingModel("Questions snapshot", "Who reviews the release?", bothModels), null),
+                    new Source("Questions snapshot",
+                            checkingModel("Questions snapshot", "Who reviews the release?", bothModels), null),
                     Duration.ofSeconds(5)));
-            assertEquals(List.of(COMPLETE, COMPLETE), report.results().stream().map(SpecialistEvaluation.Result::status).toList());
+            assertEquals(List.of(COMPLETE, COMPLETE),
+                    report.results().stream().map(SpecialistEvaluation.Result::status).toList());
             assertEquals(List.of(approved), report.artifacts());
             assertEquals(46, report.results().stream().mapToInt(SpecialistEvaluation.Result::reportedTokens).sum());
             assertTrue(report.results().stream().allMatch(result -> result.activities().contains("read snapshot")));

@@ -1,5 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.permission;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -11,13 +20,6 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
 
 /** Builds one interactive matrix card per group for Telegram and Discord. */
 @ApplicationScoped
@@ -61,9 +63,10 @@ public class PermissionControlCards {
             }
         }
         if (presets) {
-            PermissionPresets.names().forEach(name -> PermissionCallbacks.presetPayload(name).ifPresent(payload ->
-                    card.action(new CardAction("Preset: " + name, payload, "/permissions preset " + name,
-                            CardTone.NEUTRAL))));
+            PermissionPresets.names()
+                    .forEach(name -> PermissionCallbacks.presetPayload(name).ifPresent(
+                            payload -> card.action(new CardAction("Preset: " + name, payload, "/permissions preset " + name,
+                                    CardTone.NEUTRAL))));
         }
         return card.footer("The button reads the current policy when pressed.").build();
     }

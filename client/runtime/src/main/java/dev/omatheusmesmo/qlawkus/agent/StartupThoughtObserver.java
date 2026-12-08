@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.time.Duration;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.cognition.Soul;
 import dev.omatheusmesmo.qlawkus.config.StartupConfig;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-
-import java.time.Duration;
 
 @ApplicationScoped
 public class StartupThoughtObserver {
@@ -50,8 +51,7 @@ public class StartupThoughtObserver {
         try {
             String thought = agentService.chat(
                     ConversationId.SYSTEM,
-                    "You just initialized. Briefly reflect on your current state in one sentence."
-            )
+                    "You just initialized. Briefly reflect on your current state in one sentence.")
                     .collect()
                     .in(StringBuilder::new, StringBuilder::append)
                     .await()

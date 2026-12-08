@@ -13,21 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.quarkus.test.QuarkusExtensionTest;
+
 class ElevenLabsWireTest {
 
     private static final String URL = "/v1/text-to-speech/voice123?output_format=mp3_44100_128";
-    private static final byte[] AUDIO = {(byte) 0xFF, (byte) 0xFB, 0x42};
+    private static final byte[] AUDIO = { (byte) 0xFF, (byte) 0xFB, 0x42 };
 
     static final int PORT = startServer();
 
@@ -115,7 +118,7 @@ class ElevenLabsWireTest {
 
     @Test
     void aTransientFailureIsRetriedUntilTheRequestSucceeds() {
-        for (int status : new int[] {503, 429}) {
+        for (int status : new int[] { 503, 429 }) {
             WIREMOCK.resetMappings();
             WIREMOCK.resetRequests();
             WIREMOCK.resetScenarios();
@@ -144,7 +147,7 @@ class ElevenLabsWireTest {
 
     @Test
     void permanentStatusesAreNotRetried() {
-        for (int status : new int[] {401, 403, 404}) {
+        for (int status : new int[] { 401, 403, 404 }) {
             WIREMOCK.resetRequests();
             reply(URL, status);
 

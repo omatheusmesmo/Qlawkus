@@ -29,8 +29,7 @@ public class GoogleOAuthCallbackResource {
             @QueryParam("error") String error,
             @QueryParam("error_description") String errorDescription) {
 
-        GoogleAuthorizationService.Outcome outcome =
-                authorization.complete(code, state, error, errorDescription, "callback");
+        GoogleAuthorizationService.Outcome outcome = authorization.complete(code, state, error, errorDescription, "callback");
         String body = outcome.authorized()
                 ? "You can close this tab and return to the chat. I'll retry your request automatically."
                 : outcome.message();
@@ -54,7 +53,8 @@ public class GoogleOAuthCallbackResource {
     }
 
     private String escape(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         return s.replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;")

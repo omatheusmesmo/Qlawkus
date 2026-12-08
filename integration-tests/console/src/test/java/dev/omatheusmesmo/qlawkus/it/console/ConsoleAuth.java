@@ -3,10 +3,11 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.endsWith;
 
-import io.restassured.RestAssured;
-import io.restassured.specification.RequestSpecification;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import io.restassured.RestAssured;
+import io.restassured.specification.RequestSpecification;
 
 /**
  * Form-login session helper for console integration tests. Caches one session cookie per running

@@ -1,5 +1,18 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
@@ -9,10 +22,9 @@ import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
@@ -27,16 +39,6 @@ import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
 import io.opentelemetry.api.trace.Tracer;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.lang.reflect.Method;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @ApplicationScoped
 public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
@@ -93,11 +95,13 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     /**
      * The chain for each {@code @QlawTool} tool is
      * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}. The veto refuses every
-     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits under the bridge
+     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits
+     * under the bridge
      * because it reads the delivery values the bridge restores on the streaming path, and under the
      * meters so a gated call is still counted and traced as the call the model made, even though it does
      * not run. Tools an external contributor supplies go through the same gate and quarantine, and an approved
-     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so that a call the owner
+     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so
+     * that a call the owner
      * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor

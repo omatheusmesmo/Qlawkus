@@ -1,9 +1,7 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.routine.Routine;
-import dev.omatheusmesmo.qlawkus.routine.RoutineOutcome;
-import dev.omatheusmesmo.qlawkus.routine.RoutineRunner;
-import io.quarkus.security.Authenticated;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -11,7 +9,11 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.routine.Routine;
+import dev.omatheusmesmo.qlawkus.routine.RoutineOutcome;
+import dev.omatheusmesmo.qlawkus.routine.RoutineRunner;
+import io.quarkus.security.Authenticated;
 
 /**
  * Lets the owner run a routine now to see what it says, whether or not it is switched on. The report

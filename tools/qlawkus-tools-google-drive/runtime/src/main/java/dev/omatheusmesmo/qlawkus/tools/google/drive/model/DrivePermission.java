@@ -7,6 +7,5 @@ public record DrivePermission(
         String id,
         String type,
         String role,
-        String emailAddress
-) {
+        String emailAddress) {
 }

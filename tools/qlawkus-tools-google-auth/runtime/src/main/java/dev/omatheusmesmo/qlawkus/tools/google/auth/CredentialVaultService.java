@@ -1,22 +1,24 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
-import io.quarkus.scheduler.Scheduler;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
+import io.quarkus.scheduler.Scheduler;
 
 @ApplicationScoped
 public class CredentialVaultService {
@@ -456,7 +458,7 @@ public class CredentialVaultService {
         if (useVault()) {
             return database.inTransaction(() -> {
                 GoogleCredential credential = GoogleCredential.findByProvider("google");
-                return credential == null ? Optional.<String>empty() : Optional.ofNullable(credential.grantedScopes);
+                return credential == null ? Optional.<String> empty() : Optional.ofNullable(credential.grantedScopes);
             });
         }
         MemoryCredential current = local();
@@ -517,6 +519,6 @@ public class CredentialVaultService {
     }
 
     private record MemoryCredential(String refreshToken, String accessToken, Instant expiresAt,
-                                    String grantedScopes) {
+            String grantedScopes) {
     }
 }

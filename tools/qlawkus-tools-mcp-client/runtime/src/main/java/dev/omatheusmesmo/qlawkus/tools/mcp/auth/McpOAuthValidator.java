@@ -1,23 +1,27 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
+import java.net.URI;
+
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpEndpointSecurity;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpTransport;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpEndpointSecurity;
-import java.net.URI;
 
 /** Checks operator/agent-supplied metadata before network or vault access. */
 public final class McpOAuthValidator {
-    private McpOAuthValidator() {}
+    private McpOAuthValidator() {
+    }
 
     public static void validate(McpConnection connection) {
         McpOAuth oauth = connection.oauth();
-        if (oauth == null) return;
+        if (oauth == null)
+            return;
         require(connection.transport() == McpTransport.HTTP, "OAuth requires an HTTP MCP connection");
         endpoint(connection.url());
         require(oauth.grant() != null, "OAuth grant is required");
         endpoint(oauth.tokenEndpoint());
-        if (oauth.revocationEndpoint() != null) endpoint(oauth.revocationEndpoint());
+        if (oauth.revocationEndpoint() != null)
+            endpoint(oauth.revocationEndpoint());
         require(oauth.clientId() != null && !oauth.clientId().isBlank() && oauth.clientId().length() <= 512
                 && oauth.clientId().chars().noneMatch(Character::isISOControl), "Invalid OAuth client id");
         require(oauth.clientSecretRef() == null || oauth.clientSecretRef()
@@ -29,7 +33,8 @@ public final class McpOAuthValidator {
                 "Invalid OAuth scopes");
         require(connection.headerSecretRefs().keySet().stream().noneMatch(name -> name.equalsIgnoreCase("Authorization")),
                 "OAuth cannot be combined with an Authorization header reference");
-        if (oauth.resource() != null) endpoint(oauth.resource());
+        if (oauth.resource() != null)
+            endpoint(oauth.resource());
         if (oauth.grant() == McpOAuthGrant.AUTHORIZATION_CODE) {
             endpoint(oauth.authorizationEndpoint());
             URI callback = endpoint(oauth.redirectUri());
@@ -50,7 +55,7 @@ public final class McpOAuthValidator {
             require(uri.getHost() != null && uri.getUserInfo() == null && uri.getRawQuery() == null
                     && uri.getRawFragment() == null && uri.getPort() != 0 && uri.getPort() <= 65535
                     && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme())
-                    && McpEndpointSecurity.isLoopback(uri.getHost())),
+                            && McpEndpointSecurity.isLoopback(uri.getHost())),
                     "OAuth endpoints require HTTPS except on loopback");
             return uri;
         } catch (RuntimeException failure) {
@@ -59,6 +64,7 @@ public final class McpOAuthValidator {
     }
 
     private static void require(boolean condition, String message) {
-        if (!condition) throw new McpRegistryException(message);
+        if (!condition)
+            throw new McpRegistryException(message);
     }
 }

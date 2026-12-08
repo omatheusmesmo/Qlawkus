@@ -1,32 +1,21 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import jakarta.annotation.PreDestroy;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.jgit.errors.ConfigInvalidException;
-import org.eclipse.jgit.lib.Config;
-
-import java.io.ByteArrayOutputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.StringReader;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
-import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
-import java.nio.file.Files;
 import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
@@ -35,6 +24,9 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -49,6 +41,16 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.jgit.errors.ConfigInvalidException;
+import org.eclipse.jgit.lib.Config;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 
 /**
  * Runs authenticated GitHub CLI and remote Git operations as the application user. The only
@@ -366,8 +368,10 @@ public class GitHubCommandBroker {
         ProcessHandle handle = process.toHandle();
         process.getOutputStream().close();
         Process active = process;
-        CompletableFuture<byte[]> out = CompletableFuture.supplyAsync(() -> readLimited(active.getInputStream(), MAX_STDOUT_BYTES));
-        CompletableFuture<byte[]> err = CompletableFuture.supplyAsync(() -> readLimited(active.getErrorStream(), MAX_STDERR_BYTES));
+        CompletableFuture<byte[]> out = CompletableFuture
+                .supplyAsync(() -> readLimited(active.getInputStream(), MAX_STDOUT_BYTES));
+        CompletableFuture<byte[]> err = CompletableFuture
+                .supplyAsync(() -> readLimited(active.getErrorStream(), MAX_STDERR_BYTES));
         try {
             if (!process.waitFor(COMMAND_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
                 handle.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -569,8 +573,8 @@ public class GitHubCommandBroker {
             }
         }
 
-        String remote = requestedRemote(args, cwd).orElseThrow(() ->
-                new IllegalArgumentException("The GitHub remote could not be resolved"));
+        String remote = requestedRemote(args, cwd)
+                .orElseThrow(() -> new IllegalArgumentException("The GitHub remote could not be resolved"));
         if (operation.equals("fetch") || operation.equals("pull")) {
             enforceRemoteSize(remote, token);
         }
@@ -929,7 +933,8 @@ public class GitHubCommandBroker {
             } else if (arg.equals("--help") || arg.equals("--version")) {
                 commandIndex++;
             } else if (arg.startsWith("-")) {
-                throw new IllegalArgumentException("This top-level gh option is not available through the protected connection");
+                throw new IllegalArgumentException(
+                        "This top-level gh option is not available through the protected connection");
             } else {
                 break;
             }
@@ -1053,7 +1058,7 @@ public class GitHubCommandBroker {
             return List.of();
         }
         List<Path> staged = new ArrayList<>();
-        long[] totalBytes = {0};
+        long[] totalBytes = { 0 };
         try {
             for (int i = 1; i < args.size(); i++) {
                 String arg = args.get(i);
@@ -1114,7 +1119,8 @@ public class GitHubCommandBroker {
         staged.add(stagedFile);
         Files.setPosixFilePermissions(stagedFile, PosixFilePermissions.fromString("rw-------"));
         long copied = 0;
-        try (input; InputStream sourceBytes = Channels.newInputStream(input);
+        try (input;
+                InputStream sourceBytes = Channels.newInputStream(input);
                 OutputStream target = Files.newOutputStream(stagedFile, StandardOpenOption.WRITE,
                         StandardOpenOption.TRUNCATE_EXISTING)) {
             byte[] buffer = new byte[8192];
@@ -1189,8 +1195,8 @@ public class GitHubCommandBroker {
             return;
         }
         if (!subcommand.equals("ls-remote") || args.stream().noneMatch(GitHubCommandBroker::isGitHubUrl)) {
-            repositoryInfo(cwd).orElseThrow(() ->
-                    new IllegalArgumentException("The GitHub broker requires a repository inside the workspace"));
+            repositoryInfo(cwd).orElseThrow(
+                    () -> new IllegalArgumentException("The GitHub broker requires a repository inside the workspace"));
         }
         requestedRemote(args, cwd);
         boolean remoteSeen = false;
@@ -1406,8 +1412,8 @@ public class GitHubCommandBroker {
             }
             return explicit;
         }
-        RepositoryInfo repository = repositoryInfo(cwd).orElseThrow(() ->
-                new IllegalArgumentException("The GitHub broker requires a repository inside the workspace"));
+        RepositoryInfo repository = repositoryInfo(cwd).orElseThrow(
+                () -> new IllegalArgumentException("The GitHub broker requires a repository inside the workspace"));
         try {
             String head = Files.readString(repository.gitDirectory().resolve("HEAD"), StandardCharsets.UTF_8).strip();
             if (!head.startsWith("ref: refs/heads/")) {

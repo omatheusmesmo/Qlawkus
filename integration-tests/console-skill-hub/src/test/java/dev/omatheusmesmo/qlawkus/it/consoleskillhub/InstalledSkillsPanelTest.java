@@ -7,13 +7,16 @@ import static dev.omatheusmesmo.qlawkus.it.consoleskillhub.PanelSupport.stubSkil
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * The installed-skills list: a link-installed skill shows its recorded source and install time and offers
@@ -23,51 +26,51 @@ import org.junit.jupiter.api.Test;
 @ConnectWireMock
 class InstalledSkillsPanelTest {
 
-  @Inject
-  SkillHubConfig config;
+    @Inject
+    SkillHubConfig config;
 
-  WireMock wiremock;
+    WireMock wiremock;
 
-  @BeforeEach
-  void resetSources() {
-    wiremock.resetToDefaultMappings();
-  }
+    @BeforeEach
+    void resetSources() {
+        wiremock.resetToDefaultMappings();
+    }
 
-  @Test
-  void aLinkInstalledSkillShowsItsSourceAndOffersUpdateAndUninstall() {
-    stubSkill(wiremock, "/panel/linked/SKILL.md", skillMd("linked-panel", "Linked from a URL"));
-    String source = config.baseUrl() + "/panel/linked/SKILL.md";
-    postJson("install", "{\"source\":\"" + source + "\"}").then().statusCode(200);
+    @Test
+    void aLinkInstalledSkillShowsItsSourceAndOffersUpdateAndUninstall() {
+        stubSkill(wiremock, "/panel/linked/SKILL.md", skillMd("linked-panel", "Linked from a URL"));
+        String source = config.baseUrl() + "/panel/linked/SKILL.md";
+        postJson("install", "{\"source\":\"" + source + "\"}").then().statusCode(200);
 
-    PanelSupport.consoleSession()
-        .when().get("/console/skills/install")
-        .then().statusCode(200)
-        .body(containsString("linked-panel"))
-        .body(containsString(source))
-        .body(containsString("hx-post=\"/api/admin/skills/install/update/linked-panel\""))
-        .body(containsString("hx-delete=\"/api/admin/skills/linked-panel\""));
-  }
+        PanelSupport.consoleSession()
+                .when().get("/console/skills/install")
+                .then().statusCode(200)
+                .body(containsString("linked-panel"))
+                .body(containsString(source))
+                .body(containsString("hx-post=\"/api/admin/skills/install/update/linked-panel\""))
+                .body(containsString("hx-delete=\"/api/admin/skills/linked-panel\""));
+    }
 
-  @Test
-  void aPastedSkillHasNoSourceAndNoUpdateAction() {
-    postText("install/text", skillMd("pasted-panel", "Pasted by hand")).then().statusCode(200);
+    @Test
+    void aPastedSkillHasNoSourceAndNoUpdateAction() {
+        postText("install/text", skillMd("pasted-panel", "Pasted by hand")).then().statusCode(200);
 
-    PanelSupport.consoleSession()
-        .when().get("/console/skills/install")
-        .then().statusCode(200)
-        .body(containsString("pasted-panel"))
-        .body(containsString("pasted or written by the agent"))
-        .body(not(containsString("hx-post=\"/api/admin/skills/install/update/pasted-panel\"")));
-  }
+        PanelSupport.consoleSession()
+                .when().get("/console/skills/install")
+                .then().statusCode(200)
+                .body(containsString("pasted-panel"))
+                .body(containsString("pasted or written by the agent"))
+                .body(not(containsString("hx-post=\"/api/admin/skills/install/update/pasted-panel\"")));
+    }
 
-  @Test
-  void skillTextIsEscapedNeverRenderedAsMarkup() {
-    postText("install/text", skillMd("markup-panel", "<img src=x onerror=alert(1)>")).then().statusCode(200);
+    @Test
+    void skillTextIsEscapedNeverRenderedAsMarkup() {
+        postText("install/text", skillMd("markup-panel", "<img src=x onerror=alert(1)>")).then().statusCode(200);
 
-    PanelSupport.consoleSession()
-        .when().get("/console/skills/install")
-        .then().statusCode(200)
-        .body(containsString("&lt;img src=x onerror=alert(1)&gt;"))
-        .body(not(containsString("<img src=x onerror=alert(1)>")));
-  }
+        PanelSupport.consoleSession()
+                .when().get("/console/skills/install")
+                .then().statusCode(200)
+                .body(containsString("&lt;img src=x onerror=alert(1)&gt;"))
+                .body(not(containsString("<img src=x onerror=alert(1)>")));
+    }
 }

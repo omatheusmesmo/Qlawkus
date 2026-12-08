@@ -1,17 +1,20 @@
 package dev.omatheusmesmo.qlawkus.it.consolevoice;
 
-import dev.omatheusmesmo.qlawkus.console.voice.VoiceSpeech;
-import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Alternative;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+
+import dev.omatheusmesmo.qlawkus.console.voice.VoiceSpeech;
+
 /**
  * Fake speech adapter. The audio it returns is the sentence itself, so a test can tell which sentence a
- * segment carries. It offers English, Portuguese and Spanish, as a distribution with those providers would. A sentence starting with "Slow" blocks until {@link #slowGate} opens, which lets a test
+ * segment carries. It offers English, Portuguese and Spanish, as a distribution with those providers would. A sentence starting
+ * with "Slow" blocks until {@link #slowGate} opens, which lets a test
  * hold the worker mid-synthesis and interrupt around it.
  */
 @Alternative

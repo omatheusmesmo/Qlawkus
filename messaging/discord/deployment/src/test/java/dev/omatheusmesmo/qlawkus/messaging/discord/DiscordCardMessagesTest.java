@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
@@ -15,15 +25,6 @@ import discord4j.discordjson.json.ComponentData;
 import discord4j.discordjson.json.EmbedData;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.discordjson.json.MessageEditRequest;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.function.UnaryOperator;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DiscordCardMessagesTest {
 
@@ -55,7 +56,8 @@ class DiscordCardMessagesTest {
 
     @Test
     void aCardIsAContainerWithItsAccentTextSeparatorAndApprovalButtonsAndNoContent() {
-        MessageCreateRequest request = DiscordCardMessages.componentsRequest(approval(CardState.NEEDS_YOU), BRAND, PLAIN, NONCE);
+        MessageCreateRequest request = DiscordCardMessages.componentsRequest(approval(CardState.NEEDS_YOU), BRAND, PLAIN,
+                NONCE);
 
         assertEquals(COMPONENTS_V2, request.flags().get());
         assertTrue(request.content().isAbsent());

@@ -4,21 +4,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * The completion of an authorization from a pasted address, the path that works from any browser.
@@ -30,8 +34,7 @@ class GoogleAuthorizationServiceTest {
 
     private static final String CALLBACK = "http://localhost:8742/api/google/oauth/callback";
     private static final String PLANTED_CODE = "4/0AQSTgQE-planted-authorization-code";
-    private static final String TOKENS =
-            "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"token_type\":\"Bearer\",\"expires_in\":3600}";
+    private static final String TOKENS = "{\"access_token\":\"at\",\"refresh_token\":\"rt\",\"token_type\":\"Bearer\",\"expires_in\":3600}";
 
     WireMock wiremock;
 
@@ -90,8 +93,8 @@ class GoogleAuthorizationServiceTest {
     void aValidAddressExchangesTheCodeWithTheVerifierThatMatchesTheChallenge() throws Exception {
         ConsentQuery consent = consent();
 
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(address("the-code", consent.get("state")), "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(address("the-code", consent.get("state")),
+                "console");
 
         assertTrue(outcome.authorized(), outcome.message());
         assertEquals(1, exchanges().size());
@@ -127,8 +130,7 @@ class GoogleAuthorizationServiceTest {
 
     @Test
     void anUnknownStateIsRefusedWithoutAnExchange() {
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(address("code-1", "never-issued"), "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(address("code-1", "never-issued"), "console");
 
         assertEquals(GoogleAuthorizationService.Status.INVALID_STATE, outcome.status());
         assertEquals(0, exchanges().size());
@@ -138,8 +140,8 @@ class GoogleAuthorizationServiceTest {
     void anAddressOnAnotherPathIsRefusedWithoutAnExchangeAndWithoutConsumingTheState() {
         String state = consent().get("state");
 
-        GoogleAuthorizationService.Outcome wrong =
-                service.completeFromAddress("http://localhost:8742/somewhere/else?code=c&state=" + state, "console");
+        GoogleAuthorizationService.Outcome wrong = service
+                .completeFromAddress("http://localhost:8742/somewhere/else?code=c&state=" + state, "console");
 
         assertEquals(GoogleAuthorizationService.Status.WRONG_PATH, wrong.status());
         assertTrue(wrong.message().contains("/api/google/oauth/callback"), wrong.message());
@@ -160,8 +162,7 @@ class GoogleAuthorizationServiceTest {
     void aMissingCodeIsRefusedWithoutAnExchangeAndTheStateStaysUsable() {
         String state = consent().get("state");
 
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(CALLBACK + "?state=" + state, "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(CALLBACK + "?state=" + state, "console");
 
         assertEquals(GoogleAuthorizationService.Status.MISSING_CODE_OR_STATE, outcome.status());
         assertEquals(0, exchanges().size());
@@ -170,8 +171,7 @@ class GoogleAuthorizationServiceTest {
 
     @Test
     void aMissingStateIsRefusedWithoutAnExchange() {
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(CALLBACK + "?code=" + PLANTED_CODE, "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(CALLBACK + "?code=" + PLANTED_CODE, "console");
 
         assertEquals(GoogleAuthorizationService.Status.MISSING_CODE_OR_STATE, outcome.status());
         assertEquals(0, exchanges().size());
@@ -194,8 +194,7 @@ class GoogleAuthorizationServiceTest {
                         .withBody("{\"error\":\"invalid_grant\",\"error_description\":\"Bad Request\"}")));
         String state = consent().get("state");
 
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(address(PLANTED_CODE, state), "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(address(PLANTED_CODE, state), "console");
 
         assertEquals(GoogleAuthorizationService.Status.EXCHANGE_FAILED, outcome.status());
         assertEquals(GoogleAuthorizationService.Status.INVALID_STATE,
@@ -235,8 +234,8 @@ class GoogleAuthorizationServiceTest {
         String legacyToken = "legacy-state-without-verifier";
         persistLegacyState(legacyToken);
 
-        GoogleAuthorizationService.Outcome outcome =
-                service.completeFromAddress(address("legacy-code", legacyToken), "console");
+        GoogleAuthorizationService.Outcome outcome = service.completeFromAddress(address("legacy-code", legacyToken),
+                "console");
 
         assertTrue(outcome.authorized(), outcome.message());
         assertEquals(1, exchanges().size());

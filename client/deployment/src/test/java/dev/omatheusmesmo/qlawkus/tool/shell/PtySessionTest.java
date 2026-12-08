@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 class PtySessionTest {
 
@@ -67,7 +67,7 @@ class PtySessionTest {
     @Test
     void checkPrompt_multiplePatterns_matchesAny() {
         PtySession session = createSessionWithPrompts(
-            List.of(Pattern.compile("[#$>] "), Pattern.compile(">>> ")));
+                List.of(Pattern.compile("[#$>] "), Pattern.compile(">>> ")));
 
         session.checkPrompt(">>> import os");
         assertTrue(session.isPromptDetected(), "Should match Python pattern");
@@ -99,7 +99,7 @@ class PtySessionTest {
         session.touchActivity();
         Instant after = session.getLastActivity();
         assertTrue(after.isAfter(before) || after.equals(before),
-            "touchActivity should update lastActivity");
+                "touchActivity should update lastActivity");
     }
 
     @Test

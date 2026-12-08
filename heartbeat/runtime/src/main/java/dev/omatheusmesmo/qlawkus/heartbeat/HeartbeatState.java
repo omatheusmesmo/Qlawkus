@@ -1,14 +1,14 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
-
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
+
 @RegisterForReflection
 record HeartbeatState(HeartbeatSettings settings, String boundChat, long revision, Instant nextRun, LocalDate day,
-                      int usedRuns, int failures, HeartbeatRun lastRun, Map<String, String> notices) {
+        int usedRuns, int failures, HeartbeatRun lastRun, Map<String, String> notices) {
 
     HeartbeatState {
         if (settings == null || day == null || usedRuns < 0 || failures < 0 || revision < 0) {

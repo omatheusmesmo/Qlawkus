@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.console;
 
-import org.jboss.logging.Logger;
-
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URLEncoder;
@@ -9,10 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
+import org.jboss.logging.Logger;
+
 /**
  * Builds the overview's Observability links from the configured Grafana base URL.
  *
- * <p>Prometheus, Tempo and Loki are only reached through Grafana (the bundled stack publishes nothing
+ * <p>
+ * Prometheus, Tempo and Loki are only reached through Grafana (the bundled stack publishes nothing
  * else), so every link is a Grafana page: the Qlawkus dashboard and Explore on the three datasources
  * the {@code grafana/otel-lgtm} image provisions under the uids {@code prometheus}, {@code tempo} and
  * {@code loki}. A value that is not a plain http(s) URL yields no links rather than an unsafe href,

@@ -3,17 +3,20 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.smallrye.mutiny.Multi;
-import jakarta.enterprise.event.Event;
-import jakarta.interceptor.InvocationContext;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.enterprise.event.Event;
+import jakarta.interceptor.InvocationContext;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.smallrye.mutiny.Multi;
 
 class ReplyLanguageEntryPointsTest {
     @Test
@@ -23,12 +26,13 @@ class ReplyLanguageEntryPointsTest {
         runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
         runner.agent = mock(QlawkusAgent.class);
         runner.soulEngine = mock(SoulEngine.class);
-        when(runner.soulEngine.getSystemMessage("messaging")).thenAnswer(ignored ->
-                Optional.of(AgentTurn.current().replyStyle().systemContext()));
+        when(runner.soulEngine.getSystemMessage("messaging"))
+                .thenAnswer(ignored -> Optional.of(AgentTurn.current().replyStyle().systemContext()));
         when(runner.agent.chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"), eq("como você está?")))
                 .thenReturn("Bem.");
         assertEquals("Bem.", runner.chat("messaging", "como você está?"));
-        verify(runner.agent).chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"), eq("como você está?"));
+        verify(runner.agent).chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"),
+                eq("como você está?"));
     }
 
     @Test
@@ -56,7 +60,7 @@ class ReplyLanguageEntryPointsTest {
         interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
-        when(invocation.getParameters()).thenReturn(new Object[] {"rest-sync", "olá"});
+        when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "olá" });
         when(invocation.proceed()).thenAnswer(ignored -> AgentTurn.current().replyStyle().language());
         assertEquals("pt", interceptor.logInvocation(invocation));
     }
@@ -65,7 +69,8 @@ class ReplyLanguageEntryPointsTest {
     void streamingAndAlreadyPreparedVoiceDoNotClassifyATurnTwiceEvenWhenUnknown() {
         AtomicInteger decisions = new AtomicInteger();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
-            decisions.incrementAndGet(); return null;
+            decisions.incrementAndGet();
+            return null;
         });
         AgentService agent = mock(AgentService.class);
         when(agent.chatEvents(anyString(), anyString())).thenReturn(Multi.createFrom().empty());
@@ -89,8 +94,8 @@ class ReplyLanguageEntryPointsTest {
         runner.agent = mock(QlawkusAgent.class);
         runner.soulEngine = mock(SoulEngine.class);
         when(runner.soulEngine.getSystemMessage("messaging")).thenReturn(Optional.empty());
-        when(runner.agent.chat(anyString(), anyString(), anyString())).thenAnswer(ignored ->
-                AgentTurn.forConversation("messaging").flatMap(AgentTurn::request).orElse("none"));
+        when(runner.agent.chat(anyString(), anyString(), anyString()))
+                .thenAnswer(ignored -> AgentTurn.forConversation("messaging").flatMap(AgentTurn::request).orElse("none"));
         assertEquals("check the release", runner.chat("messaging", "check the release"));
         assertTrue(AgentTurn.forConversation("messaging").isEmpty());
 
@@ -98,9 +103,9 @@ class ReplyLanguageEntryPointsTest {
         interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
-        when(invocation.getParameters()).thenReturn(new Object[] {"rest-sync", "check the release"});
-        when(invocation.proceed()).thenAnswer(ignored ->
-                AgentTurn.forConversation("rest-sync").flatMap(AgentTurn::request).orElse("none"));
+        when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "check the release" });
+        when(invocation.proceed())
+                .thenAnswer(ignored -> AgentTurn.forConversation("rest-sync").flatMap(AgentTurn::request).orElse("none"));
         assertEquals("check the release", interceptor.logInvocation(invocation));
 
         AgentService agent = mock(AgentService.class);

@@ -1,23 +1,25 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.request.ChatRequestParameters;
-import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.chat.Capability;
-import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.quarkiverse.langchain4j.ModelName;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.ConfigProvider;
 
-import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.Set;
+import dev.langchain4j.model.chat.Capability;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.quarkiverse.langchain4j.ModelName;
+import io.quarkus.logging.Log;
 
 /**
  * Wraps the primary model with retries, a circuit breaker and a switch through the fallback tiers, all
@@ -26,7 +28,8 @@ import java.util.Set;
  * Ollama fallback. The secondary runs behind its own {@link SecondaryChatGuard}, so an open secondary
  * breaker goes straight to Ollama.
  *
- * <p>Both delegates are called through {@code chat()} rather than {@code doChat()}. That distinction
+ * <p>
+ * Both delegates are called through {@code chat()} rather than {@code doChat()}. That distinction
  * decides whether the platform can see the agent at all: {@code chat()} is the entry point whose
  * default implementation wraps the call in the model's {@code listeners()}, and {@code doChat()} is
  * the raw call underneath it. Reaching for {@code doChat()} skips every {@link

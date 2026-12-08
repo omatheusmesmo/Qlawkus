@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -15,13 +10,20 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import io.quarkus.logging.Log;
+
 /**
  * Builds the Google consent URL, and is the single place that knows how. Two entry points need it -
  * the {@code startGoogleAuthorization} tool (chat) and {@code /api/google/oauth/start} (browser) -
  * and both must issue a state token bound to the same redirect URI and scopes, or the callback
  * rejects the round trip. Keeping the construction here is what stops the two from drifting.
  *
- * <p>Every URL carries a PKCE S256 challenge (the matching verifier stays in {@link GoogleOAuthStateStore})
+ * <p>
+ * Every URL carries a PKCE S256 challenge (the matching verifier stays in {@link GoogleOAuthStateStore})
  * and asks for offline access explicitly. {@code prompt=consent} is added only when Google would
  * otherwise skip the refresh token: none is stored, re-authorization is required, the stored grant
  * was made for other scopes (or does not record them), or the previous attempt came back without one.

@@ -4,10 +4,11 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
-import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * This distribution has the console and the skill hub and nothing else optional: no health checks, no
@@ -27,7 +28,7 @@ class OverviewMinimalDistributionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"upcoming", "redeploy", "memory", "model"})
+    @ValueSource(strings = { "upcoming", "redeploy", "memory", "model" })
     void everyCardThatDoesNotNeedAnOptionalCapabilityAnswers(String card) {
         assertThat(get("/console/overview/" + card), not(containsString("data-card-error")));
     }

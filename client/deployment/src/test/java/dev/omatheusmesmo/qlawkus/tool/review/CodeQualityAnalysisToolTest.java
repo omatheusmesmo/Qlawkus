@@ -1,16 +1,16 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import dev.omatheusmesmo.qlawkus.store.FactStore;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 
 class CodeQualityAnalysisToolTest {
 

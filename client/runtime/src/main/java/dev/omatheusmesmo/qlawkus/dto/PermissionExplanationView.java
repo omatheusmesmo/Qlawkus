@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
-import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 
 /**
  * The API view of why a tool is decided the way it is.

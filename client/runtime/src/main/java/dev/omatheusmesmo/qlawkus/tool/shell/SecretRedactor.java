@@ -1,13 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * Masks credentials in anything a command produced before it reaches the model, working memory,
@@ -23,8 +23,8 @@ public class SecretRedactor {
 
     static final int MIN_SECRET_LENGTH = 8;
 
-    private static final Pattern GITHUB_TOKEN =
-            Pattern.compile("\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\\b");
+    private static final Pattern GITHUB_TOKEN = Pattern
+            .compile("\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{22,})\\b");
 
     private static final Pattern PROVIDER_KEY = Pattern.compile(
             "\\b(?:nvapi-[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9]{16,}|xox[abprs]-[A-Za-z0-9-]{10,})");
@@ -40,8 +40,7 @@ public class SecretRedactor {
             "(?i)\\b(authorization|proxy-authorization|x-api-key|api-key|apikey|x-auth-token|x-telegram-bot-api-secret-token)\\b(\\s*[:=]\\s*)"
                     + "(?:(?:Bearer|Basic|Token)\\s+)?[^\\s,;&\"']+");
 
-    private static final Pattern TELEGRAM_WEBHOOK_JSON =
-            Pattern.compile("(\"secret_token\"\\s*:\\s*\")[A-Za-z0-9_-]+(\")");
+    private static final Pattern TELEGRAM_WEBHOOK_JSON = Pattern.compile("(\"secret_token\"\\s*:\\s*\")[A-Za-z0-9_-]+(\")");
 
     private static final Pattern BEARER = Pattern.compile("(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{8,}");
 

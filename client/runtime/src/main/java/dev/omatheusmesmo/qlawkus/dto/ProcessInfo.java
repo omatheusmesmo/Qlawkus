@@ -4,8 +4,7 @@ public record ProcessInfo(
         long pid,
         String command,
         long startedAtMs,
-        String status
-) {
+        String status) {
     @Override
     public String toString() {
         return "PID %d | %s | started %dms ago | %s".formatted(pid, command, System.currentTimeMillis() - startedAtMs, status);

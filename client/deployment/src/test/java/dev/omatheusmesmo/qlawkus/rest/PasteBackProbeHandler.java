@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandler;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandler;
 
 /**
  * A stand-in for an extension's handler: it owns messages that start with {@link #PREFIX} and replies

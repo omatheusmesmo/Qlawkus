@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 
 /**
  * The build's account of how every tool was classified, one tab separated line per tool, so a change

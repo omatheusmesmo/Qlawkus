@@ -5,7 +5,8 @@ package dev.omatheusmesmo.qlawkus.agent;
  * the model, the chat history and the logs must never receive (an authorization code in a pasted
  * address, for instance) and replies itself, so the text has no path to a provider.
  *
- * <p>An extension contributes one as a CDI bean; every chat entry point asks {@link PreModelHandlers}
+ * <p>
+ * An extension contributes one as a CDI bean; every chat entry point asks {@link PreModelHandlers}
  * first. {@link #claims} must be cheap, side-effect free and never log the text; {@link #handle} runs
  * on a worker thread and may block.
  */

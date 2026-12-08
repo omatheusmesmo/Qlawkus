@@ -15,23 +15,23 @@ import java.util.function.BiPredicate;
  */
 final class NearDuplicatePurge {
 
-  private NearDuplicatePurge() {
-  }
-
-  static long run(EmbeddingRepository repository, double maxCosineDistance, BiPredicate<String, String> sameFact) {
-    return repository.deleteFacts(doomed(repository, maxCosineDistance, sameFact));
-  }
-
-  /** The fact keys the judge confirmed as duplicates, for a caller that has more to remove than table rows. */
-  static Set<String> doomed(EmbeddingRepository repository, double maxCosineDistance,
-      BiPredicate<String, String> sameFact) {
-    Set<String> doomed = new LinkedHashSet<>();
-    for (EmbeddingRepository.NearPair pair : repository.nearDuplicatePairs(maxCosineDistance)) {
-      if (!doomed.contains(pair.keptFact()) && !doomed.contains(pair.candidateFact())
-          && sameFact.test(pair.keptText(), pair.candidateText())) {
-        doomed.add(pair.candidateFact());
-      }
+    private NearDuplicatePurge() {
     }
-    return doomed;
-  }
+
+    static long run(EmbeddingRepository repository, double maxCosineDistance, BiPredicate<String, String> sameFact) {
+        return repository.deleteFacts(doomed(repository, maxCosineDistance, sameFact));
+    }
+
+    /** The fact keys the judge confirmed as duplicates, for a caller that has more to remove than table rows. */
+    static Set<String> doomed(EmbeddingRepository repository, double maxCosineDistance,
+            BiPredicate<String, String> sameFact) {
+        Set<String> doomed = new LinkedHashSet<>();
+        for (EmbeddingRepository.NearPair pair : repository.nearDuplicatePairs(maxCosineDistance)) {
+            if (!doomed.contains(pair.keptFact()) && !doomed.contains(pair.candidateFact())
+                    && sameFact.test(pair.keptText(), pair.candidateText())) {
+                doomed.add(pair.candidateFact());
+            }
+        }
+        return doomed;
+    }
 }

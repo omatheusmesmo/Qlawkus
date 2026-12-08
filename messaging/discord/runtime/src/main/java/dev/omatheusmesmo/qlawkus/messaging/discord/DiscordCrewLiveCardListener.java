@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.time.Duration;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-
-import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Draws live crew cards on Discord: a kumquat-accented card in the channel and a thread for worker updates in
@@ -24,6 +25,7 @@ public class DiscordCrewLiveCardListener {
     private final DiscordProviderAdapter adapter;
     private final DiscordCrewSessions sessions;
     private final DiscordPresence presence;
+
     @Inject
     DiscordCrewLiveCardListener(DiscordProviderAdapter adapter, DiscordCrewSessions sessions,
             DiscordPresence presence) {
@@ -61,26 +63,26 @@ public class DiscordCrewLiveCardListener {
             sessions.remember(event.crewId(),
                     new DiscordCrewSessions.Session(event.chatId(), ref, Optional.empty()));
             if (adapter.isGuildChannel(event.chatId())) {
-                event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
-                        sessions.attachThread(gateway, event.chatId(), ref, crewTitle(event), event.crewId(), line)));
+                event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway -> sessions
+                        .attachThread(gateway, event.chatId(), ref, crewTitle(event), event.crewId(), line)));
             }
         });
         trackProgress(event);
     }
 
     private void progress(CrewLiveCardEvent event) {
-        sessions.cardMessageId(event.crewId()).ifPresent(messageRef ->
-                adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
-        event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
-                sessions.sendThreadLine(gateway, event.crewId(), line)));
+        sessions.cardMessageId(event.crewId())
+                .ifPresent(messageRef -> adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
+        event.threadLine().ifPresent(line -> adapter.connectedGateway()
+                .ifPresent(gateway -> sessions.sendThreadLine(gateway, event.crewId(), line)));
         trackProgress(event);
     }
 
     private void settled(CrewLiveCardEvent event) {
-        sessions.cardMessageId(event.crewId()).ifPresent(messageRef ->
-                adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
-        event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
-                sessions.sendThreadLine(gateway, event.crewId(), line)));
+        sessions.cardMessageId(event.crewId())
+                .ifPresent(messageRef -> adapter.updateCard(event.chatId(), messageRef, card(event)).await().atMost(CARD_WAIT));
+        event.threadLine().ifPresent(line -> adapter.connectedGateway()
+                .ifPresent(gateway -> sessions.sendThreadLine(gateway, event.crewId(), line)));
         adapter.connectedGateway().ifPresent(gateway -> sessions.archive(gateway, event.crewId()));
         presence.crewSettled(event.crewId());
     }
@@ -90,8 +92,8 @@ public class DiscordCrewLiveCardListener {
     }
 
     private void trackProgress(CrewLiveCardEvent event) {
-        event.channelCard().progress().ifPresent(progress ->
-                presence.crewProgress(event.crewId(), progress.done(), progress.total()));
+        event.channelCard().progress()
+                .ifPresent(progress -> presence.crewProgress(event.crewId(), progress.done(), progress.total()));
     }
 
     private static String crewTitle(CrewLiveCardEvent event) {

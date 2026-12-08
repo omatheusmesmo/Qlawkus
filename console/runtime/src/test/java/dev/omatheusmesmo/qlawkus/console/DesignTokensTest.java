@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -34,14 +35,14 @@ class DesignTokensTest {
     private static final double MINIMUM_CONTRAST = 4.5;
 
     private static final List<String[]> TEXT_PAIRS = List.of(
-            new String[] {"--text", "--bg"}, new String[] {"--text", "--surface"},
-            new String[] {"--muted", "--bg"}, new String[] {"--muted", "--surface"},
-            new String[] {"--faint", "--bg"}, new String[] {"--faint", "--surface"},
-            new String[] {"--accent-ink", "--bg"}, new String[] {"--accent-ink", "--surface"},
-            new String[] {"--danger", "--surface"}, new String[] {"--up", "--surface"},
-            new String[] {"--speak", "--surface"}, new String[] {"--warn-ink", "--surface"},
-            new String[] {"--note", "--surface"}, new String[] {"--code-text", "--code-bg"},
-            new String[] {"#ffffff", "--accent-strong"}, new String[] {"#ffffff", "--accent-strong-hover"});
+            new String[] { "--text", "--bg" }, new String[] { "--text", "--surface" },
+            new String[] { "--muted", "--bg" }, new String[] { "--muted", "--surface" },
+            new String[] { "--faint", "--bg" }, new String[] { "--faint", "--surface" },
+            new String[] { "--accent-ink", "--bg" }, new String[] { "--accent-ink", "--surface" },
+            new String[] { "--danger", "--surface" }, new String[] { "--up", "--surface" },
+            new String[] { "--speak", "--surface" }, new String[] { "--warn-ink", "--surface" },
+            new String[] { "--note", "--surface" }, new String[] { "--code-text", "--code-bg" },
+            new String[] { "#ffffff", "--accent-strong" }, new String[] { "#ffffff", "--accent-strong-hover" });
 
     @Test
     void theConsoleAndTheSiteCarryTheSameTokenBlock() throws IOException {
@@ -130,8 +131,8 @@ class DesignTokensTest {
     private static int[] color(Map<String, String> tokens, String reference) {
         String value = reference.startsWith("#") ? reference : tokens.get(reference);
         assertTrue(value != null && HEX.matcher(value).matches(), reference + " is not a hex colour: " + value);
-        return new int[] {Integer.parseInt(value.substring(1, 3), 16), Integer.parseInt(value.substring(3, 5), 16),
-                Integer.parseInt(value.substring(5, 7), 16)};
+        return new int[] { Integer.parseInt(value.substring(1, 3), 16), Integer.parseInt(value.substring(3, 5), 16),
+                Integer.parseInt(value.substring(5, 7), 16) };
     }
 
     private static double contrast(int[] first, int[] second) {

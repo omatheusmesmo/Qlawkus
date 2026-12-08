@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.config;
 
-import dev.omatheusmesmo.qlawkus.composition.RuntimeToggles;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigPropertyMetadata;
-import io.quarkus.runtime.annotations.ConfigPhase;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -14,13 +7,22 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.composition.RuntimeToggles;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigPropertyMetadata;
+import io.quarkus.runtime.annotations.ConfigPhase;
+
 /**
  * Writes {@code RUN_TIME} properties into the runtime-toggle external override file
  * ({@code qlawkus.runtime.override-path}), the write-side counterpart of
  * {@code RuntimeToggleConfigSourceFactory}. A write here takes effect on the next restart, since
  * config sources are read once at startup - there is no live-apply within a running process.
  *
- * <p>Read-modify-write on the whole file: every call reads the current override map, patches one key,
+ * <p>
+ * Read-modify-write on the whole file: every call reads the current override map, patches one key,
  * and rewrites the file, so unrelated toggles already present are preserved.
  */
 @ApplicationScoped

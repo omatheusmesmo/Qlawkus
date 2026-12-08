@@ -5,15 +5,12 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Base64;
+
+import jakarta.inject.Inject;
+
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -22,12 +19,18 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+
 @QuarkusTest
 @ConnectWireMock
 class ChatAttachmentTest {
     private static final String MODEL_ENDPOINT = "/v1/chat/completions";
-    static final String PNG =
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jErkAAAAASUVORK5CYII=";
+    static final String PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jErkAAAAASUVORK5CYII=";
 
     WireMock wiremock;
 
@@ -79,7 +82,7 @@ class ChatAttachmentTest {
     @Test
     void anUploadAcceptsEveryToolProgressModeAndRejectsAnUnknownOne() {
         byte[] bytes = Base64.getDecoder().decode(PNG);
-        for (String mode : new String[] {"off", "STATUS", "preview", "verbose"}) {
+        for (String mode : new String[] { "off", "STATUS", "preview", "verbose" }) {
             given().auth().preemptive().basic("qlawkus", "qlawkus-test")
                     .header("X-Qlawkus-Attachments", "1")
                     .multiPart("toolProgress", mode)

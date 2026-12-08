@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /** Small test server protocol; the code under test remains the released upstream MCP transport. */
 final class FakeMcpProtocol {

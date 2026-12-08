@@ -5,12 +5,14 @@ import java.util.function.Supplier;
 /**
  * Which workload the current thread is doing work for.
  *
- * <p>A CDI qualifier would be the obvious way to pick a workload at the injection point, but a
+ * <p>
+ * A CDI qualifier would be the obvious way to pick a workload at the injection point, but a
  * qualifier member has to be known when beans are wired, which would fix the set of workloads at
  * build time and defeat the point of declaring them in configuration. A thread-scoped marker keeps
  * the set open: a caller names any configured workload, and the guard for it is resolved on the spot.
  *
- * <p>This is safe for the same reason the per-call fallback bridge in {@link PrimaryChatGuard} is:
+ * <p>
+ * This is safe for the same reason the per-call fallback bridge in {@link PrimaryChatGuard} is:
  * SmallRye runs a synchronous guarded action, and its fallback handler, on the calling thread. Work
  * that hops threads must therefore set the marker on the thread that actually calls the model, which
  * is why {@link #runAs} wraps the call rather than the job's whole lifecycle.

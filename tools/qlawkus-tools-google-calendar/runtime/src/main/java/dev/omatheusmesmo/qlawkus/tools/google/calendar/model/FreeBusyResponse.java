@@ -1,9 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record FreeBusyResponse(

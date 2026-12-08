@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.langchain4j.service.tool.ToolExecutor;
 import java.util.Optional;
+
+import dev.langchain4j.service.tool.ToolExecutor;
 
 /**
  * Looks up the executor of a tool without the approval gate in front of it. Only the approval service

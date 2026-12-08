@@ -1,5 +1,17 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiPredicate;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -13,139 +25,130 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Typed;
-import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.BiPredicate;
-import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
 
 /**
- * Postgres/pgvector-backed {@link FactStore}, active when {@code qlawkus.cognition.backend=pgvector}. Chosen at boot by {@link CognitionStoreSelector}.
+ * Postgres/pgvector-backed {@link FactStore}, active when {@code qlawkus.cognition.backend=pgvector}. Chosen at boot by
+ * {@link CognitionStoreSelector}.
  */
 @ApplicationScoped
 @Typed(PgFactStore.class)
 public class PgFactStore implements FactStore {
 
-  @Inject
-  PgWriteProbe writeProbe;
+    @Inject
+    PgWriteProbe writeProbe;
 
-  @Inject
-  EmbeddingModel embeddingModel;
+    @Inject
+    EmbeddingModel embeddingModel;
 
-  @Inject
-  EmbeddingStore<TextSegment> embeddingStore;
+    @Inject
+    EmbeddingStore<TextSegment> embeddingStore;
 
-  @Inject
-  EmbeddingRepository embeddingRepository;
+    @Inject
+    EmbeddingRepository embeddingRepository;
 
-  @Inject
-  AgentConfig agentConfig;
+    @Inject
+    AgentConfig agentConfig;
 
-  @Inject
-  AgentMeters meters;
+    @Inject
+    AgentMeters meters;
 
-  private FactChunker chunker;
+    private FactChunker chunker;
 
-  @PostConstruct
-  void init() {
-    chunker = new FactChunker(agentConfig.facts().chunkMaxChars(),
-        agentConfig.facts().chunkOverlapChars());
-  }
-
-  @Override
-  public void store(String content, Map<String, Object> metadata) {
-    String factHash = FactChunker.factHash(content);
-    if (embeddingRepository.existsByContentHash(factHash)) {
-      Log.debugf("Fact already exists, skipping: %s", factHash);
-      return;
+    @PostConstruct
+    void init() {
+        chunker = new FactChunker(agentConfig.facts().chunkMaxChars(),
+                agentConfig.facts().chunkOverlapChars());
     }
-    List<FactChunker.Chunk> chunks = chunker.chunk(content, stringify(metadata));
-    meters.embedFact(chunks.size(), () -> {
-      for (FactChunker.Chunk chunk : chunks) {
-        Metadata segmentMetadata = new Metadata();
-        chunk.metadata().forEach(segmentMetadata::put);
-        Embedding embedding = embeddingModel.embed(chunk.text()).content();
-        embeddingStore.add(embedding, TextSegment.from(chunk.text(), segmentMetadata));
-      }
-    });
-  }
 
-  private static Map<String, String> stringify(Map<String, Object> metadata) {
-    Map<String, String> out = new LinkedHashMap<>();
-    metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
-    return out;
-  }
+    @Override
+    public void store(String content, Map<String, Object> metadata) {
+        String factHash = FactChunker.factHash(content);
+        if (embeddingRepository.existsByContentHash(factHash)) {
+            Log.debugf("Fact already exists, skipping: %s", factHash);
+            return;
+        }
+        List<FactChunker.Chunk> chunks = chunker.chunk(content, stringify(metadata));
+        meters.embedFact(chunks.size(), () -> {
+            for (FactChunker.Chunk chunk : chunks) {
+                Metadata segmentMetadata = new Metadata();
+                chunk.metadata().forEach(segmentMetadata::put);
+                Embedding embedding = embeddingModel.embed(chunk.text()).content();
+                embeddingStore.add(embedding, TextSegment.from(chunk.text(), segmentMetadata));
+            }
+        });
+    }
 
-  @Override
-  public EmbeddingStore<TextSegment> embeddingStore() {
-    return embeddingStore;
-  }
+    private static Map<String, String> stringify(Map<String, Object> metadata) {
+        Map<String, String> out = new LinkedHashMap<>();
+        metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
+        return out;
+    }
 
-  @Override
-  public List<String> search(String query, int maxResults, double minScore) {
-    Embedding queryEmbedding = embeddingModel.embed(query).content();
-    EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
-      EmbeddingSearchRequest.builder()
-        .queryEmbedding(queryEmbedding)
-        .maxResults(maxResults)
-        .minScore(minScore)
-        .build()
-    );
+    @Override
+    public EmbeddingStore<TextSegment> embeddingStore() {
+        return embeddingStore;
+    }
+
+    @Override
+    public List<String> search(String query, int maxResults, double minScore) {
+        Embedding queryEmbedding = embeddingModel.embed(query).content();
+        EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
+                EmbeddingSearchRequest.builder()
+                        .queryEmbedding(queryEmbedding)
+                        .maxResults(maxResults)
+                        .minScore(minScore)
+                        .build());
 
         return results.matches().stream()
                 .map(EmbeddingMatch::embedded)
                 .map(TextSegment::text)
                 .toList();
-  }
+    }
 
-  @Override
-  public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
-    Embedding queryEmbedding = embeddingModel.embed(query).content();
-    EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
-        EmbeddingSearchRequest.builder()
-            .queryEmbedding(queryEmbedding)
-            .maxResults(maxResults)
-            .minScore(minScore)
-            .filter(metadataKey("source").isEqualTo(source))
-            .build());
+    @Override
+    public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
+        Embedding queryEmbedding = embeddingModel.embed(query).content();
+        EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
+                EmbeddingSearchRequest.builder()
+                        .queryEmbedding(queryEmbedding)
+                        .maxResults(maxResults)
+                        .minScore(minScore)
+                        .filter(metadataKey("source").isEqualTo(source))
+                        .build());
 
-    return results.matches().stream()
-        .map(EmbeddingMatch::embedded)
-        .map(TextSegment::text)
-        .toList();
-  }
+        return results.matches().stream()
+                .map(EmbeddingMatch::embedded)
+                .map(TextSegment::text)
+                .toList();
+    }
 
-  @Override
-  public List<String> listSources() {
-    return embeddingRepository.listSources();
-  }
+    @Override
+    public List<String> listSources() {
+        return embeddingRepository.listSources();
+    }
 
-  @Override
-  public List<String> listFactTexts(int limit) {
-    return embeddingRepository.listFactTexts(limit);
-  }
+    @Override
+    public List<String> listFactTexts(int limit) {
+        return embeddingRepository.listFactTexts(limit);
+    }
 
-  @Override
-  public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
-    return NearDuplicatePurge.run(embeddingRepository, maxCosineDistance, sameFact);
-  }
+    @Override
+    public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
+        return NearDuplicatePurge.run(embeddingRepository, maxCosineDistance, sameFact);
+    }
 
-  @Override
-  public long purgeBySource(String source) {
-    return embeddingRepository.deleteBySource(source);
-  }
+    @Override
+    public long purgeBySource(String source) {
+        return embeddingRepository.deleteBySource(source);
+    }
 
-  @Override
-  public long purgeAll() {
-    return embeddingRepository.deleteAll();
-  }
+    @Override
+    public long purgeAll() {
+        return embeddingRepository.deleteAll();
+    }
 
-  @Override
-  public void verifyWritable() {
-    writeProbe.verify(PgWriteProbe.Table.EMBEDDINGS);
-  }
+    @Override
+    public void verifyWritable() {
+        writeProbe.verify(PgWriteProbe.Table.EMBEDDINGS);
+    }
 }

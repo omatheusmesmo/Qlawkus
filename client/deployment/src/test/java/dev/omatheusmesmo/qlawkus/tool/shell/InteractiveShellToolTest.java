@@ -1,19 +1,21 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import java.util.regex.Pattern;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
 import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-
-import java.util.List;
-import java.util.regex.Pattern;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @QuarkusTest
 class InteractiveShellToolTest {
@@ -34,7 +36,7 @@ class InteractiveShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void startSession_returnsSessionId() {
-        String sessionId =         interactiveShellTool.startSession("bash", null, null);
+        String sessionId = interactiveShellTool.startSession("bash", null, null);
 
         assertNotNull(sessionId, "Session ID should not be null");
         assertFalse(sessionId.isEmpty(), "Session ID should not be empty");
@@ -45,7 +47,7 @@ class InteractiveShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void sendInput_andReadSession_returnsOutput() throws Exception {
-        String sessionId =         interactiveShellTool.startSession("bash", null, null);
+        String sessionId = interactiveShellTool.startSession("bash", null, null);
 
         interactiveShellTool.sendInput(sessionId, "echo pty_test_output");
         Thread.sleep(1000);
@@ -62,7 +64,7 @@ class InteractiveShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void readSession_withOffset_returnsOnlyNewLines() throws Exception {
-        String sessionId =         interactiveShellTool.startSession("bash", null, null);
+        String sessionId = interactiveShellTool.startSession("bash", null, null);
 
         interactiveShellTool.sendInput(sessionId, "echo line1");
         Thread.sleep(800);
@@ -82,7 +84,7 @@ class InteractiveShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void closeSession_terminatesProcess() {
-        String sessionId =         interactiveShellTool.startSession("bash", null, null);
+        String sessionId = interactiveShellTool.startSession("bash", null, null);
 
         String result = interactiveShellTool.closeSession(sessionId);
         assertTrue(result.contains("closed"), "Close result should mention 'closed'");
@@ -95,7 +97,7 @@ class InteractiveShellToolTest {
     @Test
     @DisabledOnOs(OS.WINDOWS)
     void listSessions_showsActiveSession() {
-        String sessionId =         interactiveShellTool.startSession("bash", null, null);
+        String sessionId = interactiveShellTool.startSession("bash", null, null);
 
         List<SessionInfo> sessions = interactiveShellTool.listSessions();
         assertTrue(sessions.stream().anyMatch(s -> s.sessionId().equals(sessionId)),
@@ -161,7 +163,8 @@ class InteractiveShellToolTest {
         String resolved = sessionManager.resolveCommand("bash");
         if (!ShellTool.IS_WINDOWS && sessionManager.cleanProfile) {
             assertTrue(resolved.contains("--norc"), "Bare 'bash' should get --norc with clean-profile=true, got: " + resolved);
-            assertTrue(resolved.contains("--noprofile"), "Bare 'bash' should get --noprofile with clean-profile=true, got: " + resolved);
+            assertTrue(resolved.contains("--noprofile"),
+                    "Bare 'bash' should get --noprofile with clean-profile=true, got: " + resolved);
         }
     }
 
@@ -196,7 +199,7 @@ class InteractiveShellToolTest {
 
         SessionOutput output = interactiveShellTool.readSession(sessionId, 0);
         assertTrue(output.lines().stream().anyMatch(l -> l.contains(workspace) || l.trim().equals(workspace)),
-            "Session should run in specified workdir, got: " + output.lines());
+                "Session should run in specified workdir, got: " + output.lines());
 
         interactiveShellTool.closeSession(sessionId);
     }
@@ -228,7 +231,8 @@ class InteractiveShellToolTest {
 
     @Test
     void resolveCommand_zsh_appliesCleanProfile() {
-        if (ShellTool.IS_WINDOWS) return;
+        if (ShellTool.IS_WINDOWS)
+            return;
         String resolved = sessionManager.resolveCommand("zsh");
         if (sessionManager.cleanProfile) {
             assertTrue(resolved.contains("--norc"), "zsh should get --norc with clean-profile, got: " + resolved);
@@ -238,7 +242,8 @@ class InteractiveShellToolTest {
 
     @Test
     void resolveCommand_dash_appliesCleanProfile() {
-        if (ShellTool.IS_WINDOWS) return;
+        if (ShellTool.IS_WINDOWS)
+            return;
         String resolved = sessionManager.resolveCommand("dash");
         if (sessionManager.cleanProfile) {
             assertTrue(resolved.contains("--norc"), "dash should get --norc with clean-profile, got: " + resolved);
@@ -247,7 +252,8 @@ class InteractiveShellToolTest {
 
     @Test
     void resolveCommand_fish_noCleanProfile() {
-        if (ShellTool.IS_WINDOWS) return;
+        if (ShellTool.IS_WINDOWS)
+            return;
         String resolved = sessionManager.resolveCommand("fish");
         if (sessionManager.cleanProfile) {
             assertFalse(resolved.contains("--norc"), "fish should NOT get --norc, got: " + resolved);
@@ -258,7 +264,8 @@ class InteractiveShellToolTest {
     void listSessions_afterClose_doesNotShowClosedSession() {
         List<SessionInfo> before = interactiveShellTool.listSessions();
         String sessionId = interactiveShellTool.startSession("bash", null, null);
-        if (sessionId.startsWith("ERROR")) return;
+        if (sessionId.startsWith("ERROR"))
+            return;
 
         List<SessionInfo> during = interactiveShellTool.listSessions();
         assertTrue(during.size() >= before.size(), "Should have at least as many sessions after opening one");
@@ -266,7 +273,7 @@ class InteractiveShellToolTest {
         interactiveShellTool.closeSession(sessionId);
         List<SessionInfo> after = interactiveShellTool.listSessions();
         assertTrue(after.stream().noneMatch(s -> s.sessionId().equals(sessionId)),
-            "Closed session should not appear in list");
+                "Closed session should not appear in list");
     }
 
     @Test
@@ -278,7 +285,8 @@ class InteractiveShellToolTest {
     @Test
     void ptySessionManager_idleTimeout_configHasDefault() {
         ShellConfig.PtyConfig pty = shellConfig.pty();
-        assertTrue(pty.idleTimeoutMinutes() > 0, "PtyConfig.idleTimeoutMinutes should default to 30, got: " + pty.idleTimeoutMinutes());
+        assertTrue(pty.idleTimeoutMinutes() > 0,
+                "PtyConfig.idleTimeoutMinutes should default to 30, got: " + pty.idleTimeoutMinutes());
     }
 
     @Test

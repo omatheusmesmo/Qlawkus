@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -19,7 +21,6 @@ import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
-import org.junit.jupiter.api.Test;
 
 class NvidiaDuplicateJudgeTest {
 
@@ -55,7 +56,8 @@ class NvidiaDuplicateJudgeTest {
 
     @Test
     void disabledTrustsTheDistanceLikeTheReviewDidBeforeAJudgeExisted() {
-        assertTrue(judge(false, new ChatModel() {}).sameFact("a", "b"));
+        assertTrue(judge(false, new ChatModel() {
+        }).sameFact("a", "b"));
     }
 
     @Test

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.annotations.Recorder;
 import java.util.LinkedHashSet;
 import java.util.List;
+
+import io.quarkus.runtime.RuntimeValue;
+import io.quarkus.runtime.annotations.Recorder;
 
 /**
  * Bridges the build-time Google Workspace scope discovery to the runtime {@link GoogleScopes} bean.

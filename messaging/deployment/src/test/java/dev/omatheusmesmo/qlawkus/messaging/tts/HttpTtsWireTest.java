@@ -1,7 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -13,21 +13,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.quarkus.test.QuarkusExtensionTest;
+
 class HttpTtsWireTest {
 
     private static final String PATH = "/v1/audio/speech";
-    private static final byte[] AUDIO = {(byte) 0xFF, (byte) 0xFB, 0x10, 0x20};
+    private static final byte[] AUDIO = { (byte) 0xFF, (byte) 0xFB, 0x10, 0x20 };
 
     static final int PORT = startServer();
 
@@ -103,7 +106,7 @@ class HttpTtsWireTest {
 
     @Test
     void aTransientFailureIsRetriedUntilTheRequestSucceeds() {
-        for (int status : new int[] {503, 429}) {
+        for (int status : new int[] { 503, 429 }) {
             WIREMOCK.resetMappings();
             WIREMOCK.resetRequests();
             WIREMOCK.resetScenarios();
@@ -132,7 +135,7 @@ class HttpTtsWireTest {
 
     @Test
     void permanentStatusesAreNotRetried() {
-        for (int status : new int[] {401, 403, 404}) {
+        for (int status : new int[] { 401, 403, 404 }) {
             WIREMOCK.resetRequests();
             reply(status);
 

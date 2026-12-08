@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.config.FileConfig;
-import dev.omatheusmesmo.qlawkus.dto.FileEdit;
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -29,6 +18,18 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.config.FileConfig;
+import dev.omatheusmesmo.qlawkus.dto.FileEdit;
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.logging.Log;
 
 /** Local file editing; no shell, subprocess, database or network capability is required. */
 @QlawTool
@@ -114,7 +115,8 @@ public class FileEditTool {
                     return FileResult.ok("Exact text matched; no file bytes changed.");
                 }
                 String name = target.startsWith(confinement.getWorkspacePath())
-                        ? confinement.getWorkspacePath().relativize(target).toString() : target.getFileName().toString();
+                        ? confinement.getWorkspacePath().relativize(target).toString()
+                        : target.getFileName().toString();
                 String summary = "Applied " + batch.size() + " edits (" + replacements + " replacements).\n";
                 int maxDiff = Math.clamp(config.edit().maxDiffChars(), 512, 64000);
                 String response = summary + FileEditDiff.render(name, original, edited.content(), maxDiff - summary.length());
@@ -246,6 +248,7 @@ public class FileEditTool {
     }
 
     private static ExactFileEdits.Rejected changed() {
-        return new ExactFileEdits.Rejected("file_changed", "File changed during editing. Re-read it and retry; no edits were written.");
+        return new ExactFileEdits.Rejected("file_changed",
+                "File changed during editing. Re-read it and retry; no edits were written.");
     }
 }

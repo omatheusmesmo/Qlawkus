@@ -1,11 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
-import io.quarkus.security.Authenticated;
-import io.quarkus.security.identity.SecurityIdentity;
-import io.smallrye.common.annotation.Blocking;
+import java.net.URI;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -16,9 +13,15 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URI;
-import java.util.Map;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
+import io.quarkus.security.Authenticated;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.smallrye.common.annotation.Blocking;
 
 /** External resource consent reuses the console's owner authentication, not a second console login. */
 @Path("/api/admin/mcp")
@@ -26,9 +29,12 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 @Blocking
 @Produces(MediaType.APPLICATION_JSON)
 public class McpOAuthResource {
-    @Inject McpRegistry registry;
-    @Inject McpOAuthService oauth;
-    @Inject SecurityIdentity identity;
+    @Inject
+    McpRegistry registry;
+    @Inject
+    McpOAuthService oauth;
+    @Inject
+    SecurityIdentity identity;
 
     @POST
     @Path("/connections/{id}/auth/begin")

@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 
-import java.util.Optional;
-
 /**
  * Provider profile selector for the OpenAI-compatible primary model, in the spirit of {@code db-kind}.
  *
- * <p>This is intentionally thin: it only adds what quarkus-langchain4j does NOT already provide. Setting
+ * <p>
+ * This is intentionally thin: it only adds what quarkus-langchain4j does NOT already provide. Setting
  * {@code qlawkus.openai.kind} resolves the base URL plus opinionated default chat/embedding models for
  * that provider. To override any individual value, use the native quarkus-langchain4j keys
  * ({@code quarkus.langchain4j.openai."primary".*}) or the friendly bootstrap aliases

@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.card;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Renders a {@link MessageCard} as the text a platform shows when it cannot draw the card natively. The mark
@@ -31,8 +32,8 @@ public final class CardTextRenderer {
         card.lines().forEach(line -> lines.add(dialect.escape(line.value())));
         card.fields().forEach(field -> lines.add(markPrefix(field)
                 + dialect.escape(field.label() + ": " + field.value().value())));
-        card.progress().ifPresent(progress ->
-                lines.add(dialect.escape(BrandMarks.progress(progress.done(), progress.total()))));
+        card.progress()
+                .ifPresent(progress -> lines.add(dialect.escape(BrandMarks.progress(progress.done(), progress.total()))));
         card.footer().ifPresent(footer -> lines.add(dialect.escape(footer)));
         List<String> commands = card.actions().stream().map(CardAction::command).filter(command -> !command.isEmpty())
                 .toList();

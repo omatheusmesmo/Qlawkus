@@ -1,19 +1,21 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import io.smallrye.config.PropertiesConfigSource;
-import io.smallrye.config.SmallRyeConfig;
-import io.smallrye.config.SmallRyeConfigBuilder;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import org.junit.jupiter.api.Test;
+
+import io.smallrye.config.PropertiesConfigSource;
+import io.smallrye.config.SmallRyeConfig;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 /**
  * Locks the provider-kind base-url resolution precedence.
  *
- * <p>The factory emits config at ordinal 90 and must only honor a value that an out-ranking source
+ * <p>
+ * The factory emits config at ordinal 90 and must only honor a value that an out-ranking source
  * (ordinal &gt; 90: env, application.properties) sets. The regression this guards: the native key
  * {@code quarkus.langchain4j.openai."primary".base-url} resolves to the openai extension's
  * {@code @WithDefault} ({@code https://api.openai.com/v1/}) at the lowest ordinal during bootstrap;

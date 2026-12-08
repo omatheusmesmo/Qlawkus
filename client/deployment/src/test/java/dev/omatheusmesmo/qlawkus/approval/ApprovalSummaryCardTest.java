@@ -4,13 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -20,10 +13,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 
 /**
  * What the approval service puts on the card: the summary a tool's bean gave it, redacted and bounded, and
@@ -32,8 +35,8 @@ import org.junit.jupiter.api.io.TempDir;
 class ApprovalSummaryCardTest {
 
     private static final String ARGS = "{\"to\":\"ana@example.com\",\"subject\":\"hi\"}";
-    private static final AgentDeliveryContext.Snapshot ORIGIN =
-            new AgentDeliveryContext.Snapshot("telegram:42", "telegram", "42");
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot("telegram:42", "telegram",
+            "42");
     private static final int BOUND = ApprovalService.SUMMARY_MAX_CHARS;
 
     @TempDir
@@ -61,7 +64,7 @@ class ApprovalSummaryCardTest {
             public void decided(ApprovalRequest request) {
             }
         };
-        ApprovedToolExecutors tools = name -> Optional.<ToolExecutor>empty();
+        ApprovedToolExecutors tools = name -> Optional.<ToolExecutor> empty();
         ApprovalConfig config = new ApprovalConfig() {
             @Override
             public Optional<List<String>> tools() {

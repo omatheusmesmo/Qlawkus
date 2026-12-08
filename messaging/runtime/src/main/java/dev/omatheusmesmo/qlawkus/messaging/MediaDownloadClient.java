@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
-import io.quarkus.rest.client.reactive.ClientExceptionMapper;
-import io.quarkus.rest.client.reactive.Url;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
+import io.quarkus.rest.client.reactive.ClientExceptionMapper;
+import io.quarkus.rest.client.reactive.Url;
 
 /**
  * Per-call media fetch. The configured base URL is only a mandatory default; each download

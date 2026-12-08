@@ -1,11 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.transcription;
 
-import io.vertx.core.buffer.Buffer;
+import java.util.Locale;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Locale;
+
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
+
+import io.vertx.core.buffer.Buffer;
 
 @ApplicationScoped
 public class WhisperTranscriptionService implements VoiceTranscriptionService {
@@ -57,8 +60,7 @@ public class WhisperTranscriptionService implements VoiceTranscriptionService {
             form.attribute("language", language, null);
         }
 
-        WhisperApiClient.TranscriptionResponse parsed =
-                client.transcribe(config.baseUrl(), "Bearer " + apiKey, form);
+        WhisperApiClient.TranscriptionResponse parsed = client.transcribe(config.baseUrl(), "Bearer " + apiKey, form);
         String detected = VERBOSE_JSON.equals(responseFormat)
                 ? WhisperLanguages.isoCode(parsed.language()).orElse(null)
                 : null;

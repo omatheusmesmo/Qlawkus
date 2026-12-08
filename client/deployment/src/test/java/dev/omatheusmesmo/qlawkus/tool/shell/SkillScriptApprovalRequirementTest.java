@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
-import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
+import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 
 class SkillScriptApprovalRequirementTest {
 

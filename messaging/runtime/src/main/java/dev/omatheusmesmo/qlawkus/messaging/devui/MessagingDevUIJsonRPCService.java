@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.devui;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingConfig;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
-import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingConfig;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
+import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 
 /**
  * Backs the messaging card. A provider can be on the classpath yet inactive - the registry filters

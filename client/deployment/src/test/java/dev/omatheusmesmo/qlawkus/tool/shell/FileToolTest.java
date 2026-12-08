@@ -1,19 +1,21 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.FileEntry;
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.FileEntry;
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class FileToolTest {
@@ -115,7 +117,7 @@ class FileToolTest {
     void listFiles_blankOrNullPathListsTheWorkspace() {
         fileTool.writeFile("filetool-blank-test/a.txt", "aaa");
 
-        for (String path : new String[] {null, "", "  "}) {
+        for (String path : new String[] { null, "", "  " }) {
             List<FileEntry> entries = fileTool.listFiles(path);
             assertTrue(entries.stream().anyMatch(e -> e.name().equals("filetool-blank-test")),
                     "'" + path + "' must list the workspace root: " + entries);
@@ -201,7 +203,7 @@ class FileToolTest {
     @Test
     void isBinary_detectsBinaryContent(@TempDir Path tempDir) throws IOException {
         Path binaryFile = tempDir.resolve("test.bin");
-        byte[] binaryBytes = new byte[]{0x00, 0x01, 0x02, (byte) 0xFF, (byte) 0xFE};
+        byte[] binaryBytes = new byte[] { 0x00, 0x01, 0x02, (byte) 0xFF, (byte) 0xFE };
         Files.write(binaryFile, binaryBytes);
         assertTrue(FileTool.isBinary(binaryFile), "File with 0xFF byte should be detected as binary");
     }
@@ -218,11 +220,11 @@ class FileToolTest {
         String binaryPath = "filetool-binary-test.bin";
         Path resolved = workspaceConfinement.getWorkspacePath().resolve(binaryPath);
         try {
-            Files.write(resolved, new byte[]{0x00, 0x01, 0x02, (byte) 0xFF, (byte) 0xFE});
+            Files.write(resolved, new byte[] { 0x00, 0x01, 0x02, (byte) 0xFF, (byte) 0xFE });
             FileResult result = fileTool.readFile(binaryPath);
             assertFalse(result.success(), "Binary file read should fail");
             assertTrue(result.error().contains("Binary") || result.error().contains("binary"),
-                "Error should mention binary, got: " + result.error());
+                    "Error should mention binary, got: " + result.error());
         } finally {
             cleanup(binaryPath);
         }
@@ -257,7 +259,7 @@ class FileToolTest {
 
             FileResult readResult = fileTool.readFile(path);
             assertTrue(readResult.content().contains("updated content"),
-                "File should have updated content, got: " + readResult.content());
+                    "File should have updated content, got: " + readResult.content());
         } finally {
             cleanup(path);
         }
@@ -319,12 +321,16 @@ class FileToolTest {
                 try (var stream = Files.walk(resolved)) {
                     stream.sorted(java.util.Comparator.reverseOrder())
                             .forEach(p -> {
-                                try { Files.deleteIfExists(p); } catch (IOException ignored) {}
+                                try {
+                                    Files.deleteIfExists(p);
+                                } catch (IOException ignored) {
+                                }
                             });
                 }
             } else {
                 Files.deleteIfExists(resolved);
             }
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 }

@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Multi;
+import java.util.Set;
+
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
-import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Multi;
 
 /**
  * Opens an {@link AgentTurn} around the two {@link AgentService} entry points that take a conversation
@@ -38,7 +40,8 @@ class AgentLogInterceptor {
         if (!TURN_METHODS.contains(context.getMethod().getName())) {
             return context.proceed();
         }
-        if (AgentTurn.current() != null) return context.proceed();
+        if (AgentTurn.current() != null)
+            return context.proceed();
         String conversation = (String) context.getParameters()[0];
         String message = (String) context.getParameters()[1];
         boolean streamed = !"chatSync".equals(context.getMethod().getName());

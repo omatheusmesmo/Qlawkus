@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.TreeSet;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 
 @ApplicationScoped
 public class TaskDestinationResolver {
@@ -54,9 +56,11 @@ public class TaskDestinationResolver {
         }
         if (verified.size() > 1) {
             if (provider == null && verified.stream().map(TaskDestination::providerId).distinct().count() > 1) {
-                throw new Problem("AMBIGUOUS_DESTINATION", "more than one messaging provider is available; ask which provider to use");
+                throw new Problem("AMBIGUOUS_DESTINATION",
+                        "more than one messaging provider is available; ask which provider to use");
             }
-            throw new Problem("AMBIGUOUS_DESTINATION", "more than one chat is known; ask the owner to write from the chat that should receive the reminder");
+            throw new Problem("AMBIGUOUS_DESTINATION",
+                    "more than one chat is known; ask the owner to write from the chat that should receive the reminder");
         }
         if (!older.isEmpty()) {
             throw new Problem("UNCONFIRMED_DESTINATION", "an older schedule has no verified chat of origin; "

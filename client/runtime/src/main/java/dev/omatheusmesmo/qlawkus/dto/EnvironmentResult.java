@@ -7,8 +7,7 @@ public record EnvironmentResult(
         String shell,
         String workspace,
         List<String> availableCommands,
-        String persistenceNote
-) {
+        String persistenceNote) {
     public EnvironmentResult(String os, String shell, String workspace, List<String> availableCommands) {
         this(os, shell, workspace, availableCommands, "");
     }

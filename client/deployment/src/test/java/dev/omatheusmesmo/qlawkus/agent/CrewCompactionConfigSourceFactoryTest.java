@@ -2,12 +2,14 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.smallrye.config.ConfigSourceContext;
-import io.smallrye.config.ConfigValue;
 import java.util.Iterator;
 import java.util.List;
+
 import org.eclipse.microprofile.config.spi.ConfigSource;
 import org.junit.jupiter.api.Test;
+
+import io.smallrye.config.ConfigSourceContext;
+import io.smallrye.config.ConfigValue;
 
 class CrewCompactionConfigSourceFactoryTest {
 
@@ -67,7 +69,7 @@ class CrewCompactionConfigSourceFactoryTest {
 
         @Override
         public Iterator<String> iterateNames() {
-            return List.<String>of().iterator();
+            return List.<String> of().iterator();
         }
     }
 }

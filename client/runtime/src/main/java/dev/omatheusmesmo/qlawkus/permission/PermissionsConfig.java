@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import java.util.Map;
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 import io.smallrye.config.WithName;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * The starting point of the tool permission policy. Every tool has an access class (read, create,

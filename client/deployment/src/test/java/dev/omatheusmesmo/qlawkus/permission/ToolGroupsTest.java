@@ -2,10 +2,10 @@ package dev.omatheusmesmo.qlawkus.permission;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
 
 class ToolGroupsTest {
 
@@ -28,7 +28,7 @@ class ToolGroupsTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"''", "no-package#method"})
+    @CsvSource({ "''", "no-package#method" })
     void anOriginWithoutAPackageFallsIntoTheExternalGroup(String origin) {
         assertEquals(ToolGroups.EXTERNAL, ToolGroups.fromOrigin(origin));
     }

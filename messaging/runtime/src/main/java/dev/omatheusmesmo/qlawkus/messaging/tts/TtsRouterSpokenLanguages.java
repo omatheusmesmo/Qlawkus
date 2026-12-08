@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import dev.omatheusmesmo.qlawkus.cognition.SpokenLanguages;
+import java.util.Set;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.cognition.SpokenLanguages;
 
 /**
  * Publishes the languages the configured text-to-speech providers cover, so the system prompt can

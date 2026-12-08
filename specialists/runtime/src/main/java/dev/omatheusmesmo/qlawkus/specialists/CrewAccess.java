@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.Locale;
 import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * The most a crew worker may be offered, from the least to the most. Send and delete are in none of them:

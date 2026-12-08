@@ -6,9 +6,26 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.LogRecord;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -35,19 +52,6 @@ import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.vertx.core.Context;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.logging.LogRecord;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -144,7 +148,8 @@ class OwnerContextCompactionTest {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/embed")).willReturn(WireMock.okJson(
                 "{\"model\":\"x\",\"embeddings\":[" + vector(768) + "],\"total_duration\":0}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(
-                "{\"data\":[{\"embedding\":" + vector(1024) + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+                "{\"data\":[{\"embedding\":" + vector(1024)
+                        + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).atPriority(10)
                 .withRequestBody(WireMock.containing("LANGUAGE_DECISION"))
                 .willReturn(WireMock.okJson(textReply(PRIMARY_MODEL, "en"))));
@@ -169,7 +174,8 @@ class OwnerContextCompactionTest {
         assertEquals("owner-reply-" + token, reply);
 
         List<ChatMessage> stored = workingMemoryStore.getMessages(ownerId);
-        assertEquals(63, stored.size(), "System message plus 60 seeded messages and the new turn must remain in WorkingMemoryStore");
+        assertEquals(63, stored.size(),
+                "System message plus 60 seeded messages and the new turn must remain in WorkingMemoryStore");
 
         List<LoggedRequest> primaryRequests = findModelRequests(PRIMARY_MODEL, token);
         assertEquals(1, primaryRequests.size());
@@ -379,7 +385,7 @@ class OwnerContextCompactionTest {
             assertFalse(runnerReply.contains("OWNER_OVERFLOW_SECRET_"),
                     "Owner error reply must never echo message text");
             assertTrue(runnerReply.toLowerCase().contains("context window")
-                            || runnerReply.toLowerCase().contains("/reset"),
+                    || runnerReply.toLowerCase().contains("/reset"),
                     "Owner overflow reply should be clear and helpful: " + runnerReply);
 
             List<AgentEvent> streamEvents = agentStream.stream(overflowId, secretText)

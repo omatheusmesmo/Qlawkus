@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -11,15 +22,6 @@ import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.quarkus.arc.Arc;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
-import java.util.concurrent.atomic.AtomicReference;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 class AgentHeartbeatTurnTest {
@@ -45,7 +47,8 @@ class AgentHeartbeatTurnTest {
         Mockito.when(agent.chat(Mockito.eq(ConversationId.HEARTBEAT), Mockito.anyString())).thenAnswer(call -> {
             seen.set(String.join("|", WorkloadContext.current(), delivery.memoryId(), delivery.providerId(),
                     delivery.chatId(), String.valueOf(Arc.container().requestContext().isActive()),
-                    String.valueOf(approvals.requires("cancelScheduledTask")), String.valueOf(approvals.requires("scheduleTask")),
+                    String.valueOf(approvals.requires("cancelScheduledTask")),
+                    String.valueOf(approvals.requires("scheduleTask")),
                     String.valueOf(approvals.requires("heartbeatStatus")),
                     String.valueOf(delivery.unattended())));
             return "HEARTBEAT_OK";

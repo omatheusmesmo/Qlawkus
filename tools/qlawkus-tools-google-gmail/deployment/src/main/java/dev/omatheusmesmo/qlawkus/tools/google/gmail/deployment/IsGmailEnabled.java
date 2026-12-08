@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tools.google.gmail.deployment;
 
-import org.eclipse.microprofile.config.ConfigProvider;
-
 import java.util.function.BooleanSupplier;
+
+import org.eclipse.microprofile.config.ConfigProvider;
 
 public class IsGmailEnabled implements BooleanSupplier {
 

@@ -13,12 +13,14 @@ import java.util.Optional;
  * The keystore password of a deployment that configures none: a random value kept in an owner-only file
  * beside the keystore, so a container with one volume needs no environment file to use the secret store.
  *
- * <p>This is a convenience, not a substitute for a configured {@code qlawkus.secrets.keystore-password}:
+ * <p>
+ * This is a convenience, not a substitute for a configured {@code qlawkus.secrets.keystore-password}:
  * the file sits on the same volume as the keystore, so it protects against the keystore being copied
  * alone, not against whoever can read the whole volume. A configured password always wins and no file is
  * created for it. Reading never creates the file; only the first write does.
  *
- * <p>The file appears complete or not at all: the password is written to an owner-only temporary file
+ * <p>
+ * The file appears complete or not at all: the password is written to an owner-only temporary file
  * beside it and then published by a hard link, which fails when the file already exists, so concurrent
  * first writers agree on one password and a crash never leaves an empty file behind.
  */

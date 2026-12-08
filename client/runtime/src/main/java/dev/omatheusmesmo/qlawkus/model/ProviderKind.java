@@ -6,13 +6,15 @@ import java.util.Optional;
  * Built-in profiles for OpenAI-compatible LLM providers, selected via {@code qlawkus.llm.kind}
  * (and optionally {@code qlawkus.llm.embedding.kind}), in the spirit of {@code quarkus.datasource.db-kind}.
  *
- * <p>Each kind is pure data: a base URL plus opinionated, current defaults for the chat and embedding
+ * <p>
+ * Each kind is pure data: a base URL plus opinionated, current defaults for the chat and embedding
  * models. Every field is overridable through the {@code LLM_*} environment variables, so these defaults
  * only fill the blanks. All kinds map onto the single {@code quarkus-langchain4j-openai} extension;
  * Ollama is intentionally absent as a kind (it has its own provider namespace); it is the local last
  * resort behind the primary and, for a kind with a {@link #secondaryChatModel()}, the secondary.
  *
- * <p>Chat model names move fast and are meant to be refreshed here periodically; they are always
+ * <p>
+ * Chat model names move fast and are meant to be refreshed here periodically; they are always
  * overridable via {@code LLM_CHAT_MODEL} (and {@code LLM_SECONDARY_CHAT_MODEL} for the secondary).
  * The NVIDIA default is {@code nvidia/nemotron-3-ultra-550b-a55b}, with
  * {@code nvidia/nemotron-3.5-lightning-30b-a3b} as the secondary tier on the same endpoint and key, ahead
@@ -21,7 +23,8 @@ import java.util.Optional;
  * and sustains about 40 requests a minute; Lightning answers in 5 to 6 seconds and sustained 40 a minute
  * with no throttling. {@code minimaxai/minimax-m3.1-flash} was faster but throttled after about 10 a
  * minute, too few for a tier that takes every turn while the primary is failing. Embedding
- * model/dimension/input-type are stable per provider, but not forever: NVIDIA retired {@code nv-embedqa-e5-v5} on 2026-08-25, and its successor
+ * model/dimension/input-type are stable per provider, but not forever: NVIDIA retired {@code nv-embedqa-e5-v5} on 2026-08-25,
+ * and its successor
  * {@code nemotron-3-embed-1b} only produced 2048 dimensions and was itself retired on 2026-11-23 (#527),
  * replaced here by {@code nemotron-3.5-embed-1b}, also 2048. A dimension or model change re-embeds what
  * was stored: the pgvector column is re-sized and cleared at the next boot ({@code R__embedding_dimension})

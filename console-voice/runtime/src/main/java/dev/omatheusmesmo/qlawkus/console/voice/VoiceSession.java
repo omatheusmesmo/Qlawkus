@@ -1,24 +1,11 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
-import dev.omatheusmesmo.qlawkus.agent.AgentStream;
-import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
-import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
-import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
-import io.quarkus.logging.Log;
-import io.quarkus.websockets.next.WebSocketConnection;
-import io.smallrye.mutiny.subscription.Cancellable;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadFactory;
@@ -27,13 +14,28 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
+import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
+import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
+import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
+import io.quarkus.logging.Log;
+import io.quarkus.websockets.next.WebSocketConnection;
+import io.smallrye.mutiny.subscription.Cancellable;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
 /**
  * One live voice connection. The browser sends PCM frames bracketed by {@code start} and
  * {@code utterance-end}, or a typed message; each finished utterance becomes a turn: transcribe it, run it
  * through the agent's streamed turn on the shared conversation, cut the reply into sentences and speak them
  * in order, each in the language the session chose for it.
  *
- * <p>Everything this session sends, and every step of a turn, runs on one worker thread, so the browser
+ * <p>
+ * Everything this session sends, and every step of a turn, runs on one worker thread, so the browser
  * receives text, audio and the closing events in the order they were produced. A new utterance, a typed
  * message or an {@code interrupt} supersedes the active turn: its agent subscription is cancelled, its
  * pending sentences are skipped when they reach the front of the queue, and any event it still emits is
@@ -288,7 +290,8 @@ final class VoiceSession {
         if (services.replyLanguageCheck().enabledFor(replyStyle.language())) {
             turn.draft = new StringBuilder();
         }
-        if (!current(turn)) return;
+        if (!current(turn))
+            return;
         Cancellable subscription = services.agent().streamPrepared(services.conversationId(), text, replyStyle)
                 .subscribe().with(
                         event -> submit(() -> onAgentEvent(turn, event)),
@@ -325,9 +328,11 @@ final class VoiceSession {
             } catch (RuntimeException unavailable) {
                 Log.infof("Voice turn %d reply language check unavailable language=%s error=%s",
                         turn.id, turn.replyLanguage, unavailable.getClass().getSimpleName());
-                if (current(turn)) sendRaw(event("notice", turn.id).put("code", "reply-language-unverified"));
+                if (current(turn))
+                    sendRaw(event("notice", turn.id).put("code", "reply-language-unverified"));
             }
-            if (!current(turn)) return;
+            if (!current(turn))
+                return;
             if (!draft.equals(checked)) {
                 Log.infof("Voice turn %d reply translated language=%s", turn.id, turn.replyLanguage);
             }
@@ -384,7 +389,8 @@ final class VoiceSession {
     }
 
     private void publishProse(Turn turn, String text) {
-        if (text.isBlank()) return;
+        if (text.isBlank())
+            return;
         sendRaw(event("text", turn.id).put("chunk", turn.hasText ? " " + text : text));
         turn.hasText = true;
         for (String sentence : turn.splitter.accept(text + " ")) {

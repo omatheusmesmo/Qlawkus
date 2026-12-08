@@ -6,7 +6,7 @@ package dev.omatheusmesmo.qlawkus.dto;
  * which property values the next rebuild should bake in, alongside the composition manifest.
  *
  * @param active the overrides currently baked into this running app ({@code qlawkus/config-overrides.properties}
- *               on the classpath), or {@code null} when none are present
+ *        on the classpath), or {@code null} when none are present
  * @param staged the overrides staged for the next rebuild, or {@code null} when none is pending
  * @param stagedAt ISO-8601 instant the staged overrides were written, or {@code null} when none
  */

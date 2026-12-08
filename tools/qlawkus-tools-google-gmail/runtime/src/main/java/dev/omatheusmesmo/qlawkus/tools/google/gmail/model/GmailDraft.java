@@ -4,6 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record GmailDraft(
-    String id,
-    GmailMessage message) {
+        String id,
+        GmailMessage message) {
 }

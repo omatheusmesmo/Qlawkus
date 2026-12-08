@@ -5,6 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.RecordComponent;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
 import dev.omatheusmesmo.qlawkus.specialists.CrewAccess;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApproval;
@@ -17,14 +27,6 @@ import dev.omatheusmesmo.qlawkus.specialists.NoteStatus;
 import dev.omatheusmesmo.qlawkus.specialists.QuestionState;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsConfig.Tier;
 import dev.omatheusmesmo.qlawkus.specialists.WorkerState;
-import java.lang.reflect.RecordComponent;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class CrewViewsTest {
 
@@ -109,7 +111,8 @@ class CrewViewsTest {
     @Test
     void anApprovalLinksToItsRowOnTheApprovalsPage() {
         CrewApproval approval = new CrewApproval("req-7", "scheduleTask", "APPROVED", "scheduled", T0);
-        CrewWorker worker = new CrewWorker("one", "brief", READ, Tier.DEFAULT, WorkerState.DONE, T0, T0, T0.plusSeconds(1), null, null,
+        CrewWorker worker = new CrewWorker("one", "brief", READ, Tier.DEFAULT, WorkerState.DONE, T0, T0, T0.plusSeconds(1),
+                null, null,
                 List.of(approval));
         Crew crew = crew("k".repeat(16), T0, worker);
 
@@ -140,7 +143,8 @@ class CrewViewsTest {
     @Test
     void resultsAreKeptAsTextForTheTemplateToEscape() {
         String result = "<img src=\"https://example.invalid/pixel.png\"> ![p](https://example.invalid/p.png)";
-        CrewWorker worker = new CrewWorker("one", "brief", READ, Tier.DEFAULT, WorkerState.DONE, T0, T0, T0.plusSeconds(1), result,
+        CrewWorker worker = new CrewWorker("one", "brief", READ, Tier.DEFAULT, WorkerState.DONE, T0, T0, T0.plusSeconds(1),
+                result,
                 null, List.of());
         Crew crew = crew("l".repeat(16), T0, worker);
 
@@ -247,10 +251,12 @@ class CrewViewsTest {
     }
 
     private static Crew crew(String id, Instant createdAt, CrewOrigin origin) {
-        return new Crew(id, "title", "owner", createdAt, origin, false, List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null, null, null);
+        return new Crew(id, "title", "owner", createdAt, origin, false,
+                List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null, null, null);
     }
 
     private static CrewWorker worker(String name, WorkerState state, Instant started, Instant finished) {
-        return new CrewWorker(name, "brief of " + name, READ, Tier.DEFAULT, state, T0, started, finished, null, null, List.of());
+        return new CrewWorker(name, "brief of " + name, READ, Tier.DEFAULT, state, T0, started, finished, null, null,
+                List.of());
     }
 }

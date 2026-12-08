@@ -1,15 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardText;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.UnaryOperator;
 
 /**
  * Breaks a {@link MessageCard} into the three Discord Components V2 text blocks of a card: a header (the mark,
@@ -27,8 +27,8 @@ final class DiscordCardLayout {
     static Blocks blocks(MessageCard card, UnaryOperator<String> marks) {
         StringBuilder header = new StringBuilder(CardTextRenderer.mark(card.state()))
                 .append(" **").append(escape(card.title())).append("**");
-        card.progress().ifPresent(progress ->
-                header.append('\n').append(escape(BrandMarks.progress(progress.done(), progress.total()))));
+        card.progress().ifPresent(
+                progress -> header.append('\n').append(escape(BrandMarks.progress(progress.done(), progress.total()))));
         List<String> body = new ArrayList<>();
         card.lines().forEach(line -> body.add(escape(line)));
         card.fields().forEach(field -> body.add(fieldLine(field)));

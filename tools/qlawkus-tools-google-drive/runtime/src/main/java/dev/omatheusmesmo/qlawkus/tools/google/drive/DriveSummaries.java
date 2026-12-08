@@ -12,7 +12,8 @@ final class DriveSummaries {
                     "Move a Drive file to the trash", "Trash", "Keep"))
             .tool("shareFile", args -> new ApprovalEffect("Approve sharing a Drive file?",
                     "Share a Drive file with " + ApprovalText.plain(args, "email", "someone") + " as "
-                            + ApprovalText.plain(args, "role", "reader"), "Share", "Don't share"))
+                            + ApprovalText.plain(args, "role", "reader"),
+                    "Share", "Don't share"))
             .build();
 
     private DriveSummaries() {

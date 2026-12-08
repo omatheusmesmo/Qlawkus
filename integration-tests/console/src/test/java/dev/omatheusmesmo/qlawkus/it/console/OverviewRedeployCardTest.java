@@ -5,8 +5,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
-import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class OverviewRedeployCardTest {
@@ -30,10 +31,10 @@ class OverviewRedeployCardTest {
     @Test
     void aFailedRunNamesThePhaseThatFailedAndEscapesTheMessage() {
         report("""
-            {"startedAt":"2026-10-01T12:00:00Z","outcome":"failure","failedPhase":"restart",
-             "phases":{"fetch":120,"build":61500,"restart":2300},
-             "message":"rollout <b>timed out</b>"}
-            """);
+                {"startedAt":"2026-10-01T12:00:00Z","outcome":"failure","failedPhase":"restart",
+                 "phases":{"fetch":120,"build":61500,"restart":2300},
+                 "message":"rollout <b>timed out</b>"}
+                """);
 
         String card = get("/console/overview/redeploy");
 
@@ -46,9 +47,9 @@ class OverviewRedeployCardTest {
     @Test
     void aSuccessfulRunSaysSoWithoutAFailedPhase() {
         report("""
-            {"startedAt":"2026-10-02T12:00:00Z","outcome":"success",
-             "phases":{"fetch":100,"build":42000,"restart":1500}}
-            """);
+                {"startedAt":"2026-10-02T12:00:00Z","outcome":"success",
+                 "phases":{"fetch":100,"build":42000,"restart":1500}}
+                """);
 
         String card = get("/console/overview/redeploy");
 
@@ -60,9 +61,9 @@ class OverviewRedeployCardTest {
     @Test
     void theCardReportsTheTotalTimeOfTheRun() {
         report("""
-            {"startedAt":"2026-10-03T12:00:00Z","outcome":"success",
-             "phases":{"fetch":1000,"build":60000,"restart":2000}}
-            """);
+                {"startedAt":"2026-10-03T12:00:00Z","outcome":"success",
+                 "phases":{"fetch":1000,"build":60000,"restart":2000}}
+                """);
 
         assertThat(get("/console/overview/redeploy"), containsString("63.0 s"));
     }

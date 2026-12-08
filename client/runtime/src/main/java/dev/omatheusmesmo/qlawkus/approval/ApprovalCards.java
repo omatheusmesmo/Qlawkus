@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.time.Duration;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -7,8 +10,6 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import java.time.Duration;
-import java.util.Optional;
 
 /**
  * The owner prompt for a request that waits for a decision, and the payloads of its two decision buttons.

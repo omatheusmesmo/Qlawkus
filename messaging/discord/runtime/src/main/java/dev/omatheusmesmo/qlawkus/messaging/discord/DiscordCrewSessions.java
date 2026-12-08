@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.entity.channel.ThreadChannel;
@@ -7,11 +13,6 @@ import discord4j.core.spec.StartThreadFromMessageSpec;
 import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.discordjson.json.MessageCreateRequest;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Guild crews: the channel holds an accented progress card, and a thread started from that message carries
@@ -74,29 +75,29 @@ public class DiscordCrewSessions {
                         new Session(parentChannelId, messageId, Optional.of(thread.getId().asString()))))
                 .flatMap(thread -> postToThread(gateway, thread.getId().asString(), openingLine))
                 .subscribe(
-                        ignored -> {},
+                        ignored -> {
+                        },
                         error -> Log.warnf("Discord: crew thread opening failed crew=%s error=%s", crewId,
                                 error.getClass().getSimpleName()),
                         () -> Log.debugf("Discord: crew thread opened crew=%s", crewId));
     }
 
     void sendThreadLine(GatewayDiscordClient gateway, String crewId, String line) {
-        session(crewId).flatMap(Session::threadId).ifPresent(threadId ->
-                postToThread(gateway, threadId, line).subscribe(
-                        ignored -> {},
-                        error -> Log.warnf("Discord: crew thread line failed crew=%s error=%s", crewId,
-                                error.getClass().getSimpleName())));
+        session(crewId).flatMap(Session::threadId).ifPresent(threadId -> postToThread(gateway, threadId, line).subscribe(
+                ignored -> {
+                },
+                error -> Log.warnf("Discord: crew thread line failed crew=%s error=%s", crewId,
+                        error.getClass().getSimpleName())));
     }
 
     void archive(GatewayDiscordClient gateway, String crewId) {
-        session(crewId).flatMap(Session::threadId).ifPresent(threadId ->
-                gateway.getChannelById(Snowflake.of(threadId))
-                        .ofType(ThreadChannel.class)
-                        .flatMap(thread -> thread.edit(ThreadChannelEditSpec.builder().archived(true).build()))
-                        .subscribe(
-                                ignored -> Log.debugf("Discord: crew thread archived crew=%s", crewId),
-                                error -> Log.warnf("Discord: crew thread archive failed crew=%s error=%s", crewId,
-                                        error.getClass().getSimpleName())));
+        session(crewId).flatMap(Session::threadId).ifPresent(threadId -> gateway.getChannelById(Snowflake.of(threadId))
+                .ofType(ThreadChannel.class)
+                .flatMap(thread -> thread.edit(ThreadChannelEditSpec.builder().archived(true).build()))
+                .subscribe(
+                        ignored -> Log.debugf("Discord: crew thread archived crew=%s", crewId),
+                        error -> Log.warnf("Discord: crew thread archive failed crew=%s error=%s", crewId,
+                                error.getClass().getSimpleName())));
     }
 
     private static reactor.core.publisher.Mono<Void> postToThread(GatewayDiscordClient gateway, String threadId,

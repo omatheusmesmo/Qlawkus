@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import io.quarkus.logging.Log;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+
+import io.quarkus.logging.Log;
 
 /**
  * The start and end lines of a background job, in one shape for all of them: the job's name as its
@@ -11,7 +12,8 @@ import java.util.concurrent.TimeUnit;
  * logs one warning naming the exception class, never its message, because a message can carry the
  * data the job was working on.
  *
- * <p>Each job opens a {@link Run} inside its own body rather than around the scheduler callback, so a
+ * <p>
+ * Each job opens a {@link Run} inside its own body rather than around the scheduler callback, so a
  * manual trigger through the admin API reads the same as a scheduled run.
  */
 public final class JobLog {

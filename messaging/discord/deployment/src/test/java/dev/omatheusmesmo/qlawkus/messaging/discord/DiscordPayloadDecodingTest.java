@@ -8,7 +8,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.InputStream;
 import java.time.Duration;
 
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import discord4j.common.JacksonResources;
 import discord4j.discordjson.json.GatewayData;
 import discord4j.discordjson.json.gateway.GuildCreate;
@@ -17,9 +22,6 @@ import discord4j.discordjson.json.gateway.MessageCreate;
 import discord4j.discordjson.json.gateway.Ready;
 import discord4j.gateway.payload.JacksonPayloadReader;
 import io.netty.buffer.Unpooled;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class DiscordPayloadDecodingTest {
 
@@ -54,7 +56,7 @@ class DiscordPayloadDecodingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"plain", "attachment", "bot", "reply"})
+    @ValueSource(strings = { "plain", "attachment", "bot", "reply" })
     void readsMessageCreate(String variant) throws Exception {
         var message = event("message-" + variant, MessageCreate.class).message();
         assertFalse(message.content().isBlank());
@@ -64,7 +66,7 @@ class DiscordPayloadDecodingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ask", "verbose", "status", "help"})
+    @ValueSource(strings = { "ask", "verbose", "status", "help" })
     void readsQlawkusInteraction(String subcommand) throws Exception {
         var command = event("interaction-" + subcommand, InteractionCreate.class).interaction().data().get();
         assertEquals("qlawkus", command.name().get());

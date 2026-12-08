@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.ops;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.RestAssured;
-import org.junit.jupiter.api.Test;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
-import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.RestAssured;
 
 @QuarkusTest
 class OpsDashboardTest {

@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.quarkus.test.junit.QuarkusTest;
 import java.net.InetAddress;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * The name check passes (the stub resolver reports a public address for {@code localhost}) while the HTTP
@@ -27,7 +29,7 @@ class McpConnectGuardTest {
 
     private McpFixture fixture(boolean allowPrivate) throws Exception {
         McpEndpointPolicy policy = new McpEndpointPolicy(allowPrivate,
-                host -> new InetAddress[] {InetAddress.getByName("93.184.216.34")});
+                host -> new InetAddress[] { InetAddress.getByName("93.184.216.34") });
         return new McpFixture(root, policy,
                 "qlawkus.mcp.allow-private-endpoints", String.valueOf(allowPrivate));
     }
@@ -38,7 +40,7 @@ class McpConnectGuardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
+    @ValueSource(booleans = { false, true })
     void aConnectionThatLandsOnAPrivateAddressIsClosedBeforeAnyRequestIsSent(boolean eventStream) throws Exception {
         try (var server = new FakeMcpHttpServer(); var fixture = fixture(false)) {
             server.eventStreamReplies = eventStream;
@@ -51,7 +53,7 @@ class McpConnectGuardTest {
     void aHostThatResolvesToAPrivateAddressIsRefusedBeforeAnyRequestIsSent() throws Exception {
         try (var server = new FakeMcpHttpServer()) {
             McpEndpointPolicy policy = new McpEndpointPolicy(false,
-                    host -> new InetAddress[] {InetAddress.getByName("10.0.0.5")});
+                    host -> new InetAddress[] { InetAddress.getByName("10.0.0.5") });
             try (var fixture = new McpFixture(root, policy, "qlawkus.mcp.allow-private-endpoints", "false")) {
                 assertThrows(McpRegistryException.class, () -> fixture.registry.put(connection(server)));
                 assertTrue(server.requests.isEmpty(), "no MCP request may reach a private address");
@@ -60,7 +62,7 @@ class McpConnectGuardTest {
     }
 
     @ParameterizedTest
-    @ValueSource(booleans = {false, true})
+    @ValueSource(booleans = { false, true })
     void theOptInKeepsLoopbackServersUsable(boolean eventStream) throws Exception {
         try (var server = new FakeMcpHttpServer(); var fixture = fixture(true)) {
             server.eventStreamReplies = eventStream;

@@ -16,18 +16,18 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
  */
 class SkillHubProcessor {
 
-  private static final String FEATURE = "qlawkus-skill-hub";
+    private static final String FEATURE = "qlawkus-skill-hub";
 
-  @BuildStep
-  FeatureBuildItem feature() {
-    return new FeatureBuildItem(FEATURE);
-  }
+    @BuildStep
+    FeatureBuildItem feature() {
+        return new FeatureBuildItem(FEATURE);
+    }
 
-  @BuildStep
-  ReflectiveClassBuildItem registerSkillRefForReflection() {
-    return ReflectiveClassBuildItem.builder(SkillRef.class.getName())
-        .methods()
-        .fields()
-        .build();
-  }
+    @BuildStep
+    ReflectiveClassBuildItem registerSkillRefForReflection() {
+        return ReflectiveClassBuildItem.builder(SkillRef.class.getName())
+                .methods()
+                .fields()
+                .build();
+    }
 }

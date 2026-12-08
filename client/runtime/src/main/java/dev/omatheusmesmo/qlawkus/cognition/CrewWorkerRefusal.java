@@ -11,26 +11,26 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
  */
 final class CrewWorkerRefusal {
 
-  static final String MESSAGE = "Not run: a crew worker cannot change memory, the owner profile, the persona "
-      + "or skills. Report what you would have saved in your result.";
+    static final String MESSAGE = "Not run: a crew worker cannot change memory, the owner profile, the persona "
+            + "or skills. Report what you would have saved in your result.";
 
-  private CrewWorkerRefusal() {
-  }
+    private CrewWorkerRefusal() {
+    }
 
-  /**
-   * The answer a memory tool gives a worker that was not given {@code slice}. It tells the worker to go on
-   * without it rather than retry, since no other call would get it.
-   */
-  static String notShared(MemorySlice slice) {
-    return "Not run: the owner's " + slice.word() + " were not shared with this crew worker. Do the task from "
-        + "your brief and say in your result what you could not check.";
-  }
+    /**
+     * The answer a memory tool gives a worker that was not given {@code slice}. It tells the worker to go on
+     * without it rather than retry, since no other call would get it.
+     */
+    static String notShared(MemorySlice slice) {
+        return "Not run: the owner's " + slice.word() + " were not shared with this crew worker. Do the task from "
+                + "your brief and say in your result what you could not check.";
+    }
 
-  static boolean deniesMemory(AgentDeliveryContext delivery, WorkerMemoryPolicy policy, MemorySlice slice) {
-    return applies(delivery) && !policy.allows(delivery.memoryId(), slice);
-  }
+    static boolean deniesMemory(AgentDeliveryContext delivery, WorkerMemoryPolicy policy, MemorySlice slice) {
+        return applies(delivery) && !policy.allows(delivery.memoryId(), slice);
+    }
 
-  static boolean applies(AgentDeliveryContext delivery) {
-    return delivery != null && ConversationId.isCrew(delivery.memoryId());
-  }
+    static boolean applies(AgentDeliveryContext delivery) {
+        return delivery != null && ConversationId.isCrew(delivery.memoryId());
+    }
 }

@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.google;
 
-import dev.omatheusmesmo.qlawkus.tools.google.auth.AesEncryptor;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleCredential;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleVaultConfig;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+
+import dev.omatheusmesmo.qlawkus.tools.google.auth.AesEncryptor;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleCredential;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleVaultConfig;
 
 @ApplicationScoped
 public class GoogleCredentialFixture {

@@ -9,13 +9,13 @@ import java.util.List;
  * lists the files of the skill's {@code scripts/} folder the source holds, empty when it has none.
  */
 public record SkillCandidate(String name, String source, String location, String content,
-    List<SkillScript> scripts) {
+        List<SkillScript> scripts) {
 
-  public SkillCandidate {
-    scripts = scripts == null ? List.of() : List.copyOf(scripts);
-  }
+    public SkillCandidate {
+        scripts = scripts == null ? List.of() : List.copyOf(scripts);
+    }
 
-  public SkillCandidate(String name, String source, String location, String content) {
-    this(name, source, location, content, List.of());
-  }
+    public SkillCandidate(String name, String source, String location, String content) {
+        this(name, source, location, content, List.of());
+    }
 }

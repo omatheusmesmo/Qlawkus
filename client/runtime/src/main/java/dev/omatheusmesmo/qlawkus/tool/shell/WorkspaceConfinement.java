@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,6 +8,14 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class WorkspaceConfinement {
@@ -267,7 +268,8 @@ public class WorkspaceConfinement {
         if (home != null) {
             Path homePath = Path.of(home).toAbsolutePath().normalize();
             if (homePath.equals(workspace)) {
-                throw new IllegalStateException("Workspace root cannot be the user home directory '" + home + "'. Use a subdirectory instead.");
+                throw new IllegalStateException(
+                        "Workspace root cannot be the user home directory '" + home + "'. Use a subdirectory instead.");
             }
         }
     }
@@ -322,7 +324,8 @@ public class WorkspaceConfinement {
                 Files.createDirectories(workspace);
                 Log.infof("WorkspaceConfinement: created workspace directory %s", workspace);
             } catch (IOException e) {
-                throw new IllegalStateException("Failed to create workspace directory '" + workspace + "': " + e.getMessage(), e);
+                throw new IllegalStateException("Failed to create workspace directory '" + workspace + "': " + e.getMessage(),
+                        e);
             }
         }
         if (!Files.isDirectory(workspace)) {

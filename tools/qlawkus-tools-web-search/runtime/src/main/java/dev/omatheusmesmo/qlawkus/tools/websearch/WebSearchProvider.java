@@ -1,13 +1,16 @@
 package dev.omatheusmesmo.qlawkus.tools.websearch;
 
+import java.time.temporal.ChronoUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
+
 import dev.langchain4j.web.search.WebSearchEngine;
 import dev.langchain4j.web.search.WebSearchRequest;
 import dev.langchain4j.web.search.WebSearchResults;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.temporal.ChronoUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 
 /**
  * Guards the search engine with a MicroProfile Fault Tolerance circuit breaker: after three failures in a row the
@@ -28,8 +31,7 @@ public class WebSearchProvider {
         this.engine = engine;
     }
 
-    @CircuitBreaker(requestVolumeThreshold = FAILURES_BEFORE_PAUSE, failureRatio = 1.0, delay = PAUSE_SECONDS,
-            delayUnit = ChronoUnit.SECONDS, successThreshold = 1, skipOn = WebSearchUnconfiguredException.class)
+    @CircuitBreaker(requestVolumeThreshold = FAILURES_BEFORE_PAUSE, failureRatio = 1.0, delay = PAUSE_SECONDS, delayUnit = ChronoUnit.SECONDS, successThreshold = 1, skipOn = WebSearchUnconfiguredException.class)
     public WebSearchResults search(WebSearchRequest request) {
         pauseAnnounced.set(false);
         return engine.search(request);

@@ -1,21 +1,22 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
-import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import io.smallrye.mutiny.Uni;
 
 /**
  * End-to-end chunking across providers (#86): a long reply must be split within
@@ -43,8 +44,15 @@ class NotificationServiceChunkingTest {
         service.chunkingService = new ChunkingService();
 
         MessageFormatter passThrough = new MessageFormatter() {
-            @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
-            @Override public String format(String text) { return text == null ? "" : text; }
+            @Override
+            public MessagingFormat format() {
+                return MessagingFormat.PLAIN_TEXT;
+            }
+
+            @Override
+            public String format(String text) {
+                return text == null ? "" : text;
+            }
         };
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
     }
@@ -89,8 +97,15 @@ class NotificationServiceChunkingTest {
             this.id = id;
         }
 
-        @Override public String providerId() { return id; }
-        @Override public MessagingFormat supportedFormat() { return MessagingFormat.PLAIN_TEXT; }
+        @Override
+        public String providerId() {
+            return id;
+        }
+
+        @Override
+        public MessagingFormat supportedFormat() {
+            return MessagingFormat.PLAIN_TEXT;
+        }
 
         @Override
         public Uni<MessagingResponse> receive(MessagingMessage message) {

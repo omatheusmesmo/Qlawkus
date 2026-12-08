@@ -1,15 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -17,6 +7,19 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.logging.Log;
 
 /**
  * Wraps a Google API call with automatic access-token refresh on 401, and a single refresh+retry
@@ -48,7 +51,8 @@ public class GoogleApiExecutor {
 
     public <T> T executeWithAuthRetry(Collection<String> requiredScopes, GoogleApiCall<T> call) throws Exception {
         if (vaultInstance.isUnsatisfied()) {
-            Log.info("Google call skipped: this build has no credential vault. Rebuild with qlawkus.google.vault.enabled=true.");
+            Log.info(
+                    "Google call skipped: this build has no credential vault. Rebuild with qlawkus.google.vault.enabled=true.");
             throw GoogleNotConnectedException.vaultMissing();
         }
         if (!vaultInstance.get().hasCredential()) {

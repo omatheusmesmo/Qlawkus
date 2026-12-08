@@ -5,7 +5,13 @@ package dev.omatheusmesmo.qlawkus.specialists;
  * a restart found running: it may have partly run, so it is never run again.
  */
 public enum WorkerState {
-    QUEUED, RUNNING, DONE, FAILED, TIMEOUT, CANCELLED, INTERRUPTED;
+    QUEUED,
+    RUNNING,
+    DONE,
+    FAILED,
+    TIMEOUT,
+    CANCELLED,
+    INTERRUPTED;
 
     boolean isFinished() {
         return this != QUEUED && this != RUNNING;

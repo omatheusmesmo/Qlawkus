@@ -11,16 +11,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import jakarta.enterprise.event.Event;
-import jakarta.enterprise.inject.Instance;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -29,10 +19,23 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 
 /**
  * Runs the whole path from a decision to the resumed turn without a container: the service decides, its
@@ -43,8 +46,8 @@ class ApprovalResumeListenerTest {
 
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
     private static final String ARGS = "{\"to\":\"ana@example.com\"}";
-    private static final AgentDeliveryContext.Snapshot ORIGIN =
-            new AgentDeliveryContext.Snapshot("telegram:42", "telegram", "42");
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot("telegram:42", "telegram",
+            "42");
 
     @TempDir
     Path root;
@@ -263,7 +266,8 @@ class ApprovalResumeListenerTest {
         });
         ApprovalService created = new ApprovalService(store, new FixedConfig(), tools, notifier, text -> text,
                 Runnable::run, new AgentDeliveryContext(), AgentMeters.disabled(), Clock.fixed(START,
-                        ZoneOffset.UTC), List.of(), tool -> PermissionLevel.ALLOW);
+                        ZoneOffset.UTC),
+                List.of(), tool -> PermissionLevel.ALLOW);
         created.recover();
         listener.approvals = created;
         return created;

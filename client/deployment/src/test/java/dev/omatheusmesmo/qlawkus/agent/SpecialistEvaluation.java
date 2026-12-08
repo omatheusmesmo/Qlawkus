@@ -1,15 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.langchain4j.agentic.AgenticServices;
-import dev.langchain4j.agentic.UntypedAgent;
-import dev.langchain4j.agentic.planner.AgenticService;
-import dev.langchain4j.data.message.SystemMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.langchain4j.model.chat.request.ChatRequest;
-import dev.langchain4j.model.chat.request.ChatRequestParameters;
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
-import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -26,6 +16,17 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import dev.langchain4j.agentic.AgenticServices;
+import dev.langchain4j.agentic.UntypedAgent;
+import dev.langchain4j.agentic.planner.AgenticService;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 
 public final class SpecialistEvaluation {
 
@@ -89,11 +90,13 @@ public final class SpecialistEvaluation {
     }
 
     enum Pattern {
-        SEQUENCE, PARALLEL
+        SEQUENCE,
+        PARALLEL
     }
 
     enum Role {
-        FACTS, QUESTIONS
+        FACTS,
+        QUESTIONS
     }
 
     record Worker(String name, Role role, String instructions) {
@@ -122,7 +125,13 @@ public final class SpecialistEvaluation {
     }
 
     enum Status {
-        COMPLETE, BUSY, CANCELLED, TIMEOUT, SNAPSHOT_LIMIT, TOKEN_LIMIT, FAILED
+        COMPLETE,
+        BUSY,
+        CANCELLED,
+        TIMEOUT,
+        SNAPSHOT_LIMIT,
+        TOKEN_LIMIT,
+        FAILED
     }
 
     public record Result(String specialist, Status status, String evidence, int reportedTokens, List<String> activities) {

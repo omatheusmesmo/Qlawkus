@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import tools.jackson.core.JacksonException;
+import java.time.Instant;
+
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import java.time.Instant;
 
 /**
  * Maps a stored owner chat field by field through Jackson's tree model, so no type is found by

@@ -1,24 +1,26 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
-import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
-import io.smallrye.mutiny.Uni;
-import jakarta.ws.rs.WebApplicationException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.net.ConnectException;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import jakarta.ws.rs.WebApplicationException;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
+import io.smallrye.mutiny.Uni;
 
 class NotificationServiceLogTest {
 
-    private static final byte[] AUDIO = new byte[] {1, 2, 3};
+    private static final byte[] AUDIO = new byte[] { 1, 2, 3 };
 
     private NotificationService service;
     private ProviderRegistry providerRegistry;
@@ -38,8 +40,15 @@ class NotificationServiceLogTest {
         service.chunkingService = chunkingService;
 
         MessageFormatter passThrough = new MessageFormatter() {
-            @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
-            @Override public String format(String text) { return text == null ? "" : text; }
+            @Override
+            public MessagingFormat format() {
+                return MessagingFormat.PLAIN_TEXT;
+            }
+
+            @Override
+            public String format(String text) {
+                return text == null ? "" : text;
+            }
         };
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));

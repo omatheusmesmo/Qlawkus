@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.console;
 
-import io.quarkus.arc.Arc;
-import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+
 import org.eclipse.microprofile.config.ConfigProvider;
+
+import io.quarkus.arc.Arc;
+import io.quarkus.security.identity.SecurityIdentity;
 
 /**
  * What the console's navigation shows, read by the shared layout. It holds no state of its own: a feature is

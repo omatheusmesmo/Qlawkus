@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import java.util.Optional;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 
 /**
  * The Google credential kept in the encrypted secrets keystore, for an installation without the database

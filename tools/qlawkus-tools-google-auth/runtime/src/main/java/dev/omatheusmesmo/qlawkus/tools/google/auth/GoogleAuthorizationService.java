@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.agent.OAuthCallbackCompletedEvent;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
+
 import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import dev.omatheusmesmo.qlawkus.agent.OAuthCallbackCompletedEvent;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.logging.Log;
 
 /**
  * Completes a Google authorization: validates the state like the callback always did, exchanges the code
@@ -16,7 +18,8 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
  * browser callback, the console's paste field and the chat's paste-back all end up, so the three cannot
  * validate differently.
  *
- * <p>The authorization code is a credential until it is exchanged. Nothing here logs it, puts it in an
+ * <p>
+ * The authorization code is a credential until it is exchanged. Nothing here logs it, puts it in an
  * {@link Outcome} or returns it; the only trace of an attempt is a line with {@code code=present|missing}
  * and {@code state=valid|invalid|unchecked}.
  */
@@ -25,8 +28,7 @@ public class GoogleAuthorizationService {
 
     private static final int MAX_REPORTED_ERROR = 120;
     private static final String UNKNOWN_CODE = "unknown";
-    private static final String CODE_REJECTED_ACTION =
-            "The authorization code expired or was already used: start authorization again.";
+    private static final String CODE_REJECTED_ACTION = "The authorization code expired or was already used: start authorization again.";
 
     /** How an attempt ended. Everything except {@link #AUTHORIZED} stores nothing. */
     public enum Status {
@@ -107,7 +109,7 @@ public class GoogleAuthorizationService {
         if (!address.isCallbackOf(redirectPath)) {
             return refused(via, Status.WRONG_PATH, address.code() != null, "unchecked",
                     "That address is not the Google callback. It must end on " + redirectPath
-                    + ": copy the address of the page your browser showed after you approved access.");
+                            + ": copy the address of the page your browser showed after you approved access.");
         }
         return complete(address.code(), address.state(), address.error(), address.errorDescription(), via);
     }
@@ -125,7 +127,7 @@ public class GoogleAuthorizationService {
         if (!codePresent || state == null || state.isBlank()) {
             return refused(via, Status.MISSING_CODE_OR_STATE, codePresent, "unchecked",
                     "The address has no authorization code or no state. Copy the whole address, "
-                    + "including everything after the question mark.");
+                            + "including everything after the question mark.");
         }
         GoogleOAuthState issued = stateStore.consume(state);
         if (issued == null) {
@@ -148,7 +150,7 @@ public class GoogleAuthorizationService {
         } catch (WebApplicationException rejected) {
             return refused(via, Status.EXCHANGE_FAILED, true, "valid",
                     "Google rejected the code (HTTP " + rejected.getResponse().getStatus()
-                    + "). Please start the authorization again.");
+                            + "). Please start the authorization again.");
         } catch (RuntimeException e) {
             Log.errorf("GoogleAuthorization: token exchange failed: %s", explainExchange(e));
             return refused(via, Status.FAILED, true, "valid",
@@ -163,8 +165,8 @@ public class GoogleAuthorizationService {
             urls.requireConsentNextTime();
             return refused(via, Status.NO_REFRESH_TOKEN, true, "valid",
                     "Google did not return a refresh token. Start the authorization again and approve the "
-                    + "permissions when asked; if it repeats, remove this app under your Google account's "
-                    + "third-party access first.");
+                            + "permissions when asked; if it repeats, remove this app under your Google account's "
+                            + "third-party access first.");
         }
         String grantedScopes = resolveGrantedScopes(response, issued);
         refreshTokenEvent.fireAsync(new RefreshTokenCapturedEvent(response.refreshToken(), grantedScopes));

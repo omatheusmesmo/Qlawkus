@@ -1,34 +1,36 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import java.util.Optional;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.agent.tool.P;
-import dev.omatheusmesmo.qlawkus.config.FileConfig;
-import dev.omatheusmesmo.qlawkus.dto.FileEntry;
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.config.FileConfig;
+import dev.omatheusmesmo.qlawkus.dto.FileEntry;
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import io.quarkus.logging.Log;
 
 @QlawTool
 public class FileTool implements ApprovalSummary {
@@ -94,7 +96,8 @@ public class FileTool implements ApprovalSummary {
         }
 
         if (isBinary(resolved, resolveCharset())) {
-            return FileResult.fail("Binary file detected. Use ShellTool.runCommand('xxd " + path + "') to inspect binary content.");
+            return FileResult
+                    .fail("Binary file detected. Use ShellTool.runCommand('xxd " + path + "') to inspect binary content.");
         }
 
         try {
@@ -147,7 +150,8 @@ public class FileTool implements ApprovalSummary {
         if (Files.exists(resolved)) {
             try {
                 if (Files.size(resolved) > maxWriteSize) {
-                    return FileResult.fail("File exceeds " + (maxWriteSize / MB) + "MB write limit (" + (Files.size(resolved) / MB) + "MB). Refusing to overwrite.");
+                    return FileResult.fail("File exceeds " + (maxWriteSize / MB) + "MB write limit ("
+                            + (Files.size(resolved) / MB) + "MB). Refusing to overwrite.");
                 }
             } catch (IOException e) {
                 return FileResult.fail("Failed to check file size: " + e.getMessage());
@@ -197,8 +201,7 @@ public class FileTool implements ApprovalSummary {
                             p.getFileName().toString(),
                             attrs.isDirectory() ? "directory" : "file",
                             attrs.size(),
-                            attrs.lastModifiedTime().toMillis()
-                    ));
+                            attrs.lastModifiedTime().toMillis()));
                 } catch (IOException e) {
                     entries.add(new FileEntry(p.getFileName().toString(), "unknown", 0, 0));
                 }
@@ -257,7 +260,8 @@ public class FileTool implements ApprovalSummary {
         }
 
         if (Files.isDirectory(resolved)) {
-            return FileResult.fail("Path is a directory. Use ShellTool.runCommand('rmdir " + path + "') to remove directories.");
+            return FileResult
+                    .fail("Path is a directory. Use ShellTool.runCommand('rmdir " + path + "') to remove directories.");
         }
 
         try {

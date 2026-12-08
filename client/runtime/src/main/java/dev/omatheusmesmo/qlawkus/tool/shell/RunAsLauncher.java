@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +18,12 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import io.quarkus.logging.Log;
+
 /**
  * The one place that decides how a process the agent starts for the model is launched. When
  * {@code qlawkus.shell.run-as} is set, every such process (shell commands and their probe,
@@ -32,11 +33,13 @@ import java.util.stream.Collectors;
  * the ones this class names. Nothing of the agent's own environment is ever read into the command line,
  * and the environment of the {@code sudo} process itself is built from the same scrubbed map.
  *
- * <p>The launcher never falls back: it either returns a command line that goes through {@code sudo}, or
+ * <p>
+ * The launcher never falls back: it either returns a command line that goes through {@code sudo}, or
  * it throws {@link LauncherException}, or {@code sudo} itself fails when the command runs. The caller
  * never runs the command as the agent instead.
  *
- * <p>Ending a process tree is part of the same contract. The processes belong to another user, so the
+ * <p>
+ * Ending a process tree is part of the same contract. The processes belong to another user, so the
  * agent cannot signal them and cannot even signal {@code sudo}, which runs as root. The members of the
  * tree are therefore killed by running {@code kill} as the run-as user through {@code sudo}, and the
  * {@code sudo} process ends because its command did.
@@ -81,8 +84,7 @@ public class RunAsLauncher {
     private static final List<String> USER_BIN_SUFFIXES = List.of(
             ".local/share/mise/shims",
             ".local/bin",
-            ".npm-global/bin"
-    );
+            ".npm-global/bin");
 
     private final Optional<String> user;
 

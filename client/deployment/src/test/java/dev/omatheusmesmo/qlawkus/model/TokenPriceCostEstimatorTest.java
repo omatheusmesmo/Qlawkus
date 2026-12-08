@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.model.chat.listener.ChatModelResponseContext;
-import dev.omatheusmesmo.qlawkus.config.CostConfig;
-import io.quarkiverse.langchain4j.cost.CostEstimator;
-import java.math.BigDecimal;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.model.chat.listener.ChatModelResponseContext;
+import dev.omatheusmesmo.qlawkus.config.CostConfig;
+import io.quarkiverse.langchain4j.cost.CostEstimator;
 
 /**
  * Pins the arithmetic behind {@code gen_ai.client.estimated_cost}. A cost series is read as fact once

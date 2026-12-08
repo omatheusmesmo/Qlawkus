@@ -1,20 +1,21 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
-
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 
 class CodeReviewToolTest {
 
@@ -100,7 +101,8 @@ class CodeReviewToolTest {
 
     @Test
     void runLocalTests_gitMissing_returnsTheMissingExecutableResultWithoutRunning() {
-        CommandResult missing = new CommandResult("", "'git' is not on the PATH", ShellTool.MISSING_EXECUTABLE_EXIT_CODE, 0L, false);
+        CommandResult missing = new CommandResult("", "'git' is not on the PATH", ShellTool.MISSING_EXECUTABLE_EXIT_CODE, 0L,
+                false);
         when(shellTool.missingExecutable("git")).thenReturn(Optional.of(missing));
 
         CommandResult result = codeReviewTool.runLocalTests("git status");

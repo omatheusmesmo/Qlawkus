@@ -1,24 +1,29 @@
 package dev.omatheusmesmo.qlawkus.it.markdown;
 
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins what quarkus-langchain4j contributes from the presence of Micrometer alone, so the claim that
  * the agent's model telemetry needs no instrumentation is checked rather than trusted. If an upgrade
  * renames or drops one of these meters, this fails instead of a dashboard quietly going blank.
  *
- * <p>The turn runs against the WireMock stubs this module already uses, so the assertions describe
+ * <p>
+ * The turn runs against the WireMock stubs this module already uses, so the assertions describe
  * the metric surface without depending on a real provider.
  */
 @QuarkusTest
@@ -69,7 +74,7 @@ class TelemetryTest {
         assertTrue(metrics.contains("gen_ai_client_token_usage"),
                 "token usage must be reported; scrape was:\n" + metrics);
         assertTrue(metrics.contains("gen_ai_token_type=\"input\"")
-                        && metrics.contains("gen_ai_token_type=\"output\""),
+                && metrics.contains("gen_ai_token_type=\"output\""),
                 "input and output must be separable, since only one of them grows with the prompt");
     }
 

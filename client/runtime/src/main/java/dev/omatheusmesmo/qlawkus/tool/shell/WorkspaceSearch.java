@@ -1,24 +1,25 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
+
 import org.eclipse.jgit.ignore.IgnoreNode;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 
 /** One bounded, read-only search session shared by glob and grep. It never follows symbolic links. */
 final class WorkspaceSearch {
@@ -71,7 +72,8 @@ final class WorkspaceSearch {
         }
         boolean directory = Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS);
         if (!directory && (!allowFile || !Files.isRegularFile(root, LinkOption.NOFOLLOW_LINKS))) {
-            throw new IllegalArgumentException(allowFile ? "Search path must be a regular file or directory" : "Search path must be a directory");
+            throw new IllegalArgumentException(
+                    allowFile ? "Search path must be a regular file or directory" : "Search path must be a directory");
         }
         Path boundary = root.startsWith(workspace) ? workspace : directory ? root : root.getParent();
         List<IgnoreFile> inherited = new ArrayList<>();
@@ -110,7 +112,8 @@ final class WorkspaceSearch {
         }
         try {
             BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            if (attrs.isSymbolicLink() || path.getFileName() != null && path.getFileName().toString().equals(".git") || !allowed(path.toRealPath())) {
+            if (attrs.isSymbolicLink() || path.getFileName() != null && path.getFileName().toString().equals(".git")
+                    || !allowed(path.toRealPath())) {
                 return;
             }
             if (ignored(path, attrs.isDirectory(), inherited)) {
@@ -318,9 +321,15 @@ final class WorkspaceSearch {
         return path.toString().replace(java.io.File.separatorChar, '/');
     }
 
-    record Scan(Path root, List<Path> files) {}
-    private record IgnoreFile(Path directory, IgnoreNode node) {}
-    private static final class UnsafeIgnoreRules extends IOException {}
+    record Scan(Path root, List<Path> files) {
+    }
+
+    private record IgnoreFile(Path directory, IgnoreNode node) {
+    }
+
+    private static final class UnsafeIgnoreRules extends IOException {
+    }
+
     static final class OutsideWorkspaceException extends IllegalArgumentException {
         OutsideWorkspaceException(String message) {
             super(message);

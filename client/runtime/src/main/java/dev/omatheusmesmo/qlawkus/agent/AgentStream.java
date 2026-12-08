@@ -1,17 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
-import dev.omatheusmesmo.qlawkus.model.ModelProblems;
-import dev.omatheusmesmo.qlawkus.model.ServedTier;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
-import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Multi;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
@@ -22,16 +10,32 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
+import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Multi;
+
 /**
  * Streams an agent turn as typed {@link AgentEvent}s: the reply text plus the start and end of every
  * tool call and a closing summary.
  *
- * <p>It is built on the AI service's own event stream rather than on {@code QlawToolProvider}'s
+ * <p>
+ * It is built on the AI service's own event stream rather than on {@code QlawToolProvider}'s
  * executor decorators because those only see the {@code @QlawTool} extension tools, while the tools
  * declared on {@code @RegisterAiService(tools = ...)} run through the framework's executors. The
  * stream reports both kinds from one place, with the conversation known.
  *
- * <p>Tool results never enter an event. Each tool event is also fired as a {@link ToolActivityEvent}
+ * <p>
+ * Tool results never enter an event. Each tool event is also fired as a {@link ToolActivityEvent}
  * so a channel that only needs to observe, not consume, can do so.
  */
 @ApplicationScoped

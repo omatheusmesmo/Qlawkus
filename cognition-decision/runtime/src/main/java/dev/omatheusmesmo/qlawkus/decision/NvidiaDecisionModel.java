@@ -6,6 +6,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.Config;
+
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -22,9 +27,6 @@ import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
 import io.smallrye.common.annotation.Identifier;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.Config;
 
 /** A text yes/no DecisionModel backed by NVIDIA NIM chat-completion token probabilities. */
 @ApplicationScoped
@@ -68,7 +70,8 @@ public class NvidiaDecisionModel implements DecisionModel {
             prompt.append("\nNo when: ").append(question.noWhen());
         }
         prompt.append("\n\nExchange:\n").append(input.text());
-        var classifier = chat.orElseThrow(() -> new IllegalStateException("The NVIDIA decision model is disabled or its key is missing"));
+        var classifier = chat
+                .orElseThrow(() -> new IllegalStateException("The NVIDIA decision model is disabled or its key is missing"));
         var response = classifier.chat(ChatRequest.builder().messages(CLASSIFIER, UserMessage.from(prompt.toString())).build());
         return DecisionResponse.builder().answer(id, YesNoAnswer.from(yesProbability(response.metadata())))
                 .tokenUsage(response.tokenUsage()).build();

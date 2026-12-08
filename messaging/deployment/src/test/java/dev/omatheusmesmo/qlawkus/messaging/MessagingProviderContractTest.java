@@ -1,18 +1,23 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import io.smallrye.mutiny.Uni;
+import static org.junit.jupiter.api.Assertions.*;
+
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import io.smallrye.mutiny.Uni;
 
 class MessagingProviderContractTest {
 
     private static final class StubProvider implements MessagingProvider {
         @Override
-        public String providerId() { return "stub"; }
+        public String providerId() {
+            return "stub";
+        }
 
         @Override
-        public MessagingFormat supportedFormat() { return MessagingFormat.PLAIN_TEXT; }
+        public MessagingFormat supportedFormat() {
+            return MessagingFormat.PLAIN_TEXT;
+        }
 
         @Override
         public Uni<MessagingResponse> receive(MessagingMessage message) {
@@ -47,8 +52,7 @@ class MessagingProviderContractTest {
 
     @Test
     void send_completesWithoutError() {
-        assertDoesNotThrow(() ->
-                new StubProvider().send("chat-1", "ping").await().indefinitely());
+        assertDoesNotThrow(() -> new StubProvider().send("chat-1", "ping").await().indefinitely());
     }
 
     @Test
