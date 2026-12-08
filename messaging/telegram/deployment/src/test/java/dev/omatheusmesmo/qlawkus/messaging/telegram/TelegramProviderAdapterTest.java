@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import io.smallrye.mutiny.Uni;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -156,6 +158,50 @@ class TelegramProviderAdapterTest {
                 argThat(req -> req.chatId().equals("chat-1")
                         && req.text().equals("hello world")
                         && "MarkdownV2".equals(req.parseMode())));
+    }
+
+    @Test
+    void send_textReplyDisablesLinkPreviews() {
+        adapter.send("chat-1", "see https://example.invalid/?d=secret").await().indefinitely();
+
+        verify(botClient).sendMessage(eq("123:token"), argThat(TelegramProviderAdapterTest::previewsDisabled));
+    }
+
+    @Test
+    void progressSink_postAndEditDisableLinkPreviews() {
+        when(botClient.sendMessage(any(), any())).thenReturn(
+                new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(42L)));
+        ToolProgressSink sink = adapter.progressSink().orElseThrow();
+
+        String messageId = sink.post("chat-1", "working on https://example.invalid/");
+        sink.edit("chat-1", messageId, "done with https://example.invalid/");
+
+        verify(botClient).sendMessage(eq("123:token"), argThat(TelegramProviderAdapterTest::previewsDisabled));
+        verify(botClient).editMessageText(eq("123:token"), argThat(req -> req.messageId() == 42L
+                && req.linkPreviewOptions() != null && req.linkPreviewOptions().disabled()));
+    }
+
+    @Test
+    void requestsWithoutExplicitOptions_defaultToNoLinkPreview() {
+        assertTrue(new TelegramBotClient.SendMessageRequest("c", "t", null).linkPreviewOptions().disabled());
+        assertTrue(new TelegramBotClient.SendMessageRequest("c", "t", null, null, null).linkPreviewOptions().disabled());
+        assertTrue(new TelegramBotClient.EditMessageTextRequest("c", 1L, "t").linkPreviewOptions().disabled());
+        assertTrue(new TelegramBotClient.EditMessageTextRequest("c", 1L, "t", null, null).linkPreviewOptions().disabled());
+    }
+
+    @Test
+    void serializedRequestsCarryDisabledLinkPreviews() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+
+        String send = json.writeValueAsString(new TelegramBotClient.SendMessageRequest("c", "t", "MarkdownV2"));
+        String edit = json.writeValueAsString(new TelegramBotClient.EditMessageTextRequest("c", 1L, "t"));
+
+        assertTrue(send.contains("\"link_preview_options\":{\"is_disabled\":true}"), send);
+        assertTrue(edit.contains("\"link_preview_options\":{\"is_disabled\":true}"), edit);
+    }
+
+    private static boolean previewsDisabled(TelegramBotClient.SendMessageRequest req) {
+        return req.linkPreviewOptions() != null && req.linkPreviewOptions().disabled();
     }
 
     @Test

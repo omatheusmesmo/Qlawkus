@@ -161,6 +161,15 @@ public interface TelegramBotClient {
             @JsonProperty("reply_markup") InlineKeyboardMarkup replyMarkup,
             @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions
     ) {
+        /**
+         * Telegram fetches a preview of every URL in a message from its own servers, so a link
+         * carrying private data would leak it on delivery. Previews are off unless a caller
+         * passes explicit options.
+         */
+        public SendMessageRequest {
+            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.DISABLED : linkPreviewOptions;
+        }
+
         public SendMessageRequest(String chatId, String text, String parseMode) {
             this(chatId, text, parseMode, null, null);
         }
@@ -171,7 +180,9 @@ public interface TelegramBotClient {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record LinkPreviewOptions(@JsonProperty("is_disabled") boolean disabled) {}
+    record LinkPreviewOptions(@JsonProperty("is_disabled") boolean disabled) {
+        static final LinkPreviewOptions DISABLED = new LinkPreviewOptions(true);
+    }
 
     record InlineKeyboardMarkup(@JsonProperty("inline_keyboard") List<List<InlineKeyboardButton>> inlineKeyboard) {}
 
@@ -194,6 +205,11 @@ public interface TelegramBotClient {
             @JsonProperty("parse_mode") String parseMode,
             @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions
     ) {
+        /** Previews are off unless a caller passes explicit options; see {@link SendMessageRequest}. */
+        public EditMessageTextRequest {
+            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.DISABLED : linkPreviewOptions;
+        }
+
         public EditMessageTextRequest(String chatId, long messageId, String text) {
             this(chatId, messageId, text, null, null);
         }
