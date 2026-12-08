@@ -24,6 +24,10 @@ Preserve active worktrees, open PR branches, uncommitted changes, and ignored fi
 
 This repository is public. Never put personal data from a real instance into an issue, pull request, comment, review reply, commit message or test fixture: names, email addresses, phone numbers, home directory paths, chat, server, channel or user ids, calendar event, file or spreadsheet titles, message or stored fact text, tokens, or ids taken from a real request, event or fact. Write a placeholder (`<eventId>`, `/home/<user>`) or an obviously invented value ("Example meeting") instead, and read logs and screenshots line by line before attaching them. Do this before posting: GitHub keeps the earlier text of an edited issue or comment in its history.
 
+## Reuse before writing
+
+Before writing plumbing (a protocol, parser, file format, client, store, scheduler or UI widget), look for a maintained Quarkus extension, LangChain4j module or library that already solves it, and use it. In the issue or pull request, name what you considered, with its license (compatible with Apache 2.0), its last release and whether it works in a native image. Hand written code needs a stated reason why none of them fits.
+
 ## Detail by area
 
 Read the page before changing the area. Each one holds implementation rationale and traps; the user-facing page in `site/content/` is the source of truth for behavior and configuration, so do not copy it here.
