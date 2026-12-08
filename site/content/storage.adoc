@@ -39,6 +39,12 @@ The backend is selected when the application boots, with `qlawkus.cognition.back
 
 Whichever backend is active, fact retrieval is the same query-relevant top-K RAG path - the choice is about how embeddings are persisted (rebuilt in-process each boot versus stored durably in Postgres), never the recall model. Journal text is always embedded through the fact store (`source=episodic-consolidator`), so journals stay searchable regardless of where the journal record itself lives.
 
+=== Re-embedding after a model change
+
+When the embedding model or its dimension changes, the Postgres backends clear the vectors that no longer match and rebuild them from the stored text after boot. A row without a vector is not retrieved until it is rebuilt. A temporary failure of the provider (a timeout, a `5xx`, a rate limit) stops the run, and the next boot resumes it.
+
+A provider can also refuse a particular text, for example through content screening. The other rows are still rebuilt, and one warning names the ids of the refused ones, never their text. They stay without a vector and are tried again at the next boot. If the provider refuses even a fixed test sentence, the run stops: check the embedding model.
+
 === Large facts are chunked
 
 Embedding models cap the tokens they accept per input (the default NVIDIA model tops out at 512), so a long fact - a full transcript message, a daily journal - would fail to embed whole. Before embedding, the fact store therefore splits any oversized fact into overlapping segments: one fact becomes several embedding rows that share a single identity (`factHash`), while the `.md` file stays one fact. Retrieval, dedup and reconcile all key on that identity, so a chunked fact still mirrors and round-trips between files and pgvector as a single fact. The segment size is configurable with `qlawkus.agent.facts.chunk-max-chars` (default `1200`, roughly 400 tokens) and `qlawkus.agent.facts.chunk-overlap-chars` (default `120`); the budget is deliberately conservative in characters to leave headroom against the model's token count.
