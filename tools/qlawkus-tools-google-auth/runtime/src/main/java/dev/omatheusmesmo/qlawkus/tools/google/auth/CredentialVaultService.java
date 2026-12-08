@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduler;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -372,11 +373,21 @@ public class CredentialVaultService {
         return lastNotifiedAt == null || !now.isBefore(lastNotifiedAt.plus(NOTICE_COOLDOWN));
     }
 
+    /**
+     * Sends the notice outside the credential transaction: it reads the owner's chat from another
+     * datasource, which cannot join this one, and a failed notice must not undo the recorded refusal.
+     */
     private boolean sendInvalidGrantNotice() {
         if (invalidGrantNotifier == null || invalidGrantNotifier.isUnsatisfied()) {
             return false;
         }
-        return invalidGrantNotifier.get().notifyOwner();
+        try {
+            return QuarkusTransaction.suspendingExisting().call(() -> invalidGrantNotifier.get().notifyOwner());
+        } catch (RuntimeException failure) {
+            Log.warnf("The Google re-authorization notice could not be sent: error=%s",
+                    failure.getClass().getSimpleName());
+            return false;
+        }
     }
 
     @Transactional
