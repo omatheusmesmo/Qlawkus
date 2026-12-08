@@ -33,6 +33,8 @@ class InteractiveShellToolTest {
         HttpClient http = client();
         String command = """
                 test -t 0 && test -t 1 && test -t 2 || exit 17
+                tries=0
+                while [ "$(stty size </dev/tty)" = "0 0" ] && [ "$tries" -lt 100 ]; do sleep 0.05; tries=$((tries + 1)); done
                 printf 'ready:%s\\n' "$(stty size </dev/tty)"
                 while IFS= read -r line; do
                   printf 'received:%s:%s\\n' "$line" "$(stty size)"
