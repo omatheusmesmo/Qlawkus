@@ -66,6 +66,7 @@ FROM runtime-base AS runtime-devtools
 FROM runtime-${QLAWKUS_IMAGE_VARIANT}
 
 ENV LANGUAGE='en_US:en'
+ENV LANG=C.UTF-8
 ENV HOME=/home/default
 # Where the agent's file and shell tools work: under the home volume, because the default (the working
 # directory, /deployments) is not writable by uid 185 and every agent turn would fail on the shell tool.
