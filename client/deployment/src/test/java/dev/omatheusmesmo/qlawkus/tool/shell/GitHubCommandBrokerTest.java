@@ -15,6 +15,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -209,6 +211,58 @@ class GitHubCommandBrokerTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void networkCommandsGivenADirectoryStillGoThroughTheBroker() throws Exception {
+        Path workspace = Files.createDirectories(directory.resolve("workspace")).toRealPath();
+        Path repository = Files.createDirectories(workspace.resolve("nested/sample"));
+        run(repository, List.of("/usr/bin/git", "init", "-b", "main", "."));
+        List<List<String>> received = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/internal/github/git", exchange -> {
+            String payload = new String(Base64.getDecoder().decode(exchange.getRequestBody().readAllBytes()),
+                    StandardCharsets.UTF_8);
+            received.add(List.of(payload.split("\0")));
+            exchange.getResponseHeaders().add("X-Qlawkus-Exit-Code", "0");
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        try {
+            Path client = directory.resolve("git");
+            Files.writeString(client, GitHubCommandBroker.clientScript("git"));
+            Files.setPosixFilePermissions(client, PosixFilePermissions.fromString("rwx------"));
+            Path keyFile = directory.resolve("broker-key");
+            Files.writeString(keyFile, "a".repeat(43));
+            Map<String, String> environment = Map.of(
+                    "QLAWKUS_GITHUB_BROKER_URL",
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/internal/github",
+                    "QLAWKUS_GITHUB_BROKER_KEY_FILE", keyFile.toString(), "TMPDIR", directory.toString());
+
+            client(client, workspace, environment, "-C", "nested/sample", "push", "origin", "topic");
+            client(client, workspace, environment, "-C", "nested", "-C", "sample", "ls-remote", "origin");
+            String local = client(client, workspace, environment, "-C", "nested/sample", "symbolic-ref", "HEAD");
+
+            assertEquals(List.of(List.of(repository.toString(), "push", "origin", "topic"),
+                    List.of(repository.toString(), "ls-remote", "origin")), received);
+            assertEquals("refs/heads/main", local);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static String client(Path client, Path workingDirectory, Map<String, String> environment,
+            String... arguments) throws Exception {
+        List<String> command = new ArrayList<>(List.of(client.toString()));
+        command.addAll(List.of(arguments));
+        ProcessBuilder builder = new ProcessBuilder(command).directory(workingDirectory.toFile())
+                .redirectErrorStream(true);
+        builder.environment().putAll(environment);
+        Process process = builder.start();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        assertEquals(0, process.waitFor(), output);
+        return output;
     }
 
     @Test

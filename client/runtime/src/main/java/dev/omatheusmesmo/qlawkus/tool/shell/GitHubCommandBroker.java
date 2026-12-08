@@ -58,6 +58,23 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class GitHubCommandBroker {
 
+    /**
+     * Lets {@code git -C <directory> push} and the other network commands reach the broker: they are
+     * recognised by the first argument, so the wrapper enters the directory and drops the option first.
+     * Every other command is passed to git untouched.
+     */
+    private static final String CHANGE_DIRECTORY_FOR_NETWORK_COMMANDS = "subcommand() {\n"
+            + "  while [ \"${1-}\" = -C ] && [ $# -ge 2 ]; do shift 2; done\n"
+            + "  printf '%s' \"${1-}\"\n"
+            + "}\n"
+            + "case \"$(subcommand \"$@\")\" in\n"
+            + "  clone|push|ls-remote|fetch|pull)\n"
+            + "    while [ \"${1-}\" = -C ] && [ $# -ge 2 ]; do\n"
+            + "      if [ -n \"$2\" ]; then CDPATH= cd -P -- \"$2\" || exit 128; fi\n"
+            + "      shift 2\n"
+            + "    done ;;\n"
+            + "esac\n";
+
     static final int MAX_REQUEST_BYTES = 64 * 1024;
     private static final int MAX_ARGUMENTS = 128;
     private static final int MAX_ARGUMENT_CHARS = 8192;
@@ -1575,7 +1592,8 @@ public class GitHubCommandBroker {
 
     static String clientScript(String tool, String gitFallback, String bundleFallback) {
         String route = tool.equals("gh") ? "/gh" : "/git";
-        String dispatch = tool.equals("git") ? "case \"${1-}\" in\n"
+        String dispatch = tool.equals("git") ? CHANGE_DIRECTORY_FOR_NETWORK_COMMANDS
+                + "case \"${1-}\" in\n"
                 + "  clone) clone=1 ;;\n"
                 + "  push|ls-remote) ;;\n"
                 + "  fetch) fetch=1 ;;\n"
