@@ -129,17 +129,24 @@ done
 cd .. && docker compose start qlawkus
 ----
 
-*Restore* onto a stopped agent. Recreate the volume empty, unpack the files, and load each dump into the matching database:
+*Restore* onto a stopped agent. Recreate the volume empty, unpack the files, then drop and recreate each database before loading its dump. Loading a dump over the existing database is not enough: tables added after the backup survive it, and the next upgrade fails when its migration tries to create them again. Because the steps delete data, the block first checks that every backup file is there, and it stops at the first failure, leaving the agent stopped:
 
 [source,bash]
 ----
 docker compose stop qlawkus
-docker run --rm -v qlawkus_workspace:/data -v "$PWD/backup":/in alpine \
-  sh -c 'rm -rf /data/* /data/.[!.]* ; tar xzf /in/workspace.tgz -C /data'
-for db in qlawkus qlawkus_google_auth qlawkus_brag; do
-  docker compose exec -T postgres pg_restore -U qlawkus -d "$db" --clean --if-exists < "backup/$db.dump"
-done
-docker compose start qlawkus
+(
+  set -e
+  tar tzf backup/workspace.tgz > /dev/null
+  for db in qlawkus qlawkus_google_auth qlawkus_brag; do test -s "backup/$db.dump"; done
+  docker run --rm -v qlawkus_workspace:/data -v "$PWD/backup":/in alpine \
+    sh -c 'rm -rf /data/* /data/.[!.]* ; tar xzf /in/workspace.tgz -C /data'
+  for db in qlawkus qlawkus_google_auth qlawkus_brag; do
+    docker compose exec -T postgres dropdb -U qlawkus --force "$db"
+    docker compose exec -T postgres createdb -U qlawkus "$db"
+    docker compose exec -T postgres pg_restore -U qlawkus -d "$db" --exit-on-error < "backup/$db.dump"
+  done
+  docker compose start qlawkus
+)
 ----
 
 Then open the console Overview: Health reads `UP` once the stores are readable, and the Memory page shows the facts and journals back. If the user, password or database name differ from the defaults, use the `POSTGRES_USER` and `POSTGRES_DB` values from your `.env`.
