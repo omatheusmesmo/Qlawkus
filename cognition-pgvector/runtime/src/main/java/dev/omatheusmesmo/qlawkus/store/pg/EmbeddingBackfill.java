@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 import jakarta.enterprise.inject.Instance;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -34,12 +35,19 @@ import javax.sql.DataSource;
  *
  * <p>It is re-runnable by construction: it only ever selects rows that still lack a vector, so a run
  * cut short by a failure or a shutdown resumes where it stopped at the next boot.
+ *
+ * <p>A provider can refuse one text for good (content screening) and reject the whole batch with it.
+ * Such a batch is embedded one row at a time, the refused rows are left out for the rest of the run and
+ * the others go on. A fixed text is tried first: when that is rejected too, the model is the problem and
+ * the run stops instead of asking once per stored row.
  */
 @ApplicationScoped
 public class EmbeddingBackfill {
 
   static final String JOB = "embedding-backfill";
   private static final int BATCH = 32;
+  private static final int NAMED_REFUSALS = 10;
+  private static final String PROBE = "Qlawkus embedding check";
 
   @Inject
   Instance<DataSource> dataSources;
@@ -71,31 +79,72 @@ public class EmbeddingBackfill {
         + ". The rest is rebuilt at the next boot; check the embedding model and the database.";
   }
 
-  /** Re-embeds every row without a vector, in batches; returns how many it rebuilt. */
+  static String refusedMessage(List<UUID> refused) {
+    String ids = refused.stream().limit(NAMED_REFUSALS).map(UUID::toString).collect(Collectors.joining(", "));
+    String more = refused.size() > NAMED_REFUSALS ? " and " + (refused.size() - NAMED_REFUSALS) + " more" : "";
+    return "The embedding provider rejected the input of " + refused.size() + " stored rows, which stay without a vector"
+        + " and are tried again at the next boot. Row ids: " + ids + more + ".";
+  }
+
+  /** Re-embeds every row without a vector that the provider accepts; returns how many it rebuilt. */
   public long reembedMissing() {
     long rebuilt = 0;
-    for (List<Row> rows = missing(); !rows.isEmpty(); rows = missing()) {
-      List<Embedding> vectors = embeddingModel.embedAll(
-          rows.stream().map(row -> TextSegment.from(row.text())).toList()).content();
-      write(rows, vectors);
-      rebuilt += rows.size();
+    List<UUID> refused = new ArrayList<>();
+    for (List<Row> rows = missing(refused); !rows.isEmpty(); rows = missing(refused)) {
+      try {
+        rebuilt += embed(rows);
+      } catch (InvalidRequestException rejected) {
+        requireAcceptingModel(rejected);
+        rebuilt += embedOneByOne(rows, refused);
+      }
     }
     if (rebuilt > 0) {
       Log.infof("Re-embedded %d stored vectors for the current embedding model", rebuilt);
     }
+    if (!refused.isEmpty()) {
+      Log.warn(refusedMessage(refused));
+    }
     return rebuilt;
   }
 
-  private List<Row> missing() {
+  private int embed(List<Row> rows) {
+    write(rows, embeddingModel.embedAll(rows.stream().map(row -> TextSegment.from(row.text())).toList()).content());
+    return rows.size();
+  }
+
+  private void requireAcceptingModel(InvalidRequestException rejected) {
+    try {
+      embeddingModel.embedAll(List.of(TextSegment.from(PROBE)));
+    } catch (InvalidRequestException probeRejected) {
+      throw rejected;
+    }
+  }
+
+  private long embedOneByOne(List<Row> rows, List<UUID> refused) {
+    long rebuilt = 0;
+    for (Row row : rows) {
+      try {
+        rebuilt += embed(List.of(row));
+      } catch (InvalidRequestException rejected) {
+        refused.add(row.id());
+      }
+    }
+    return rebuilt;
+  }
+
+  private List<Row> missing(List<UUID> refused) {
     try (Connection connection = dataSources.get().getConnection();
         PreparedStatement statement = connection.prepareStatement(
-            "SELECT embedding_id, text FROM embeddings WHERE embedding IS NULL LIMIT " + BATCH);
-        ResultSet result = statement.executeQuery()) {
-      List<Row> rows = new ArrayList<>();
-      while (result.next()) {
-        rows.add(new Row(result.getObject(1, UUID.class), result.getString(2)));
+            "SELECT embedding_id, text FROM embeddings WHERE embedding IS NULL AND embedding_id <> ALL (?) LIMIT "
+                + BATCH)) {
+      statement.setArray(1, connection.createArrayOf("uuid", refused.toArray()));
+      try (ResultSet result = statement.executeQuery()) {
+        List<Row> rows = new ArrayList<>();
+        while (result.next()) {
+          rows.add(new Row(result.getObject(1, UUID.class), result.getString(2)));
+        }
+        return rows;
       }
-      return rows;
     } catch (SQLException e) {
       throw new IllegalStateException("Could not read the vectors left to re-embed", e);
     }

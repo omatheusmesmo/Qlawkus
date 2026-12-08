@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.ChatMessage;
@@ -309,9 +310,14 @@ public class CognitionReconciler {
   }
 
   static String skippedFactMessage(String factId, RuntimeException failure) {
-    return "Skipping fact " + factId + ": it failed to mirror into pgvector (" + Problems.describe(failure)
-        + "). The reconcile carries on; retry it with POST /api/admin/cognition/reconcile once the embedding model"
-        + " and the database are reachable.";
+    String skipped = "Skipping fact " + factId + ": it failed to mirror into pgvector (" + Problems.describe(failure)
+        + "). The reconcile carries on; ";
+    if (failure instanceof InvalidRequestException) {
+      return skipped + "the embedding provider rejected the request, so retrying does not help while the text and the"
+          + " model are the same. If every fact is skipped, check the embedding model.";
+    }
+    return skipped + "retry it with POST /api/admin/cognition/reconcile once the embedding model and the database are"
+        + " reachable.";
   }
 
   private List<Path> skillRoots() {

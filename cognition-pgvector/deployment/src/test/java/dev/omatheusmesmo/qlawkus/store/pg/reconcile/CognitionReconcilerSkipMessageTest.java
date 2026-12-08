@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.InvalidRequestException;
 import org.junit.jupiter.api.Test;
 
 class CognitionReconcilerSkipMessageTest {
@@ -14,6 +16,15 @@ class CognitionReconcilerSkipMessageTest {
         assertTrue(message.startsWith(
                 "Skipping fact fact-1: it failed to mirror into pgvector (IllegalStateException)."), message);
         assertTrue(message.contains("POST /api/admin/cognition/reconcile"), message);
+    }
+
+    @Test
+    void aRejectedInputIsNotReportedAsSomethingToRetry() {
+        String message = CognitionReconciler.skippedFactMessage("fact-1",
+                new InvalidRequestException(new HttpException(422, "input rejected")));
+
+        assertTrue(message.contains("the embedding provider rejected the request"), message);
+        assertFalse(message.contains("reachable"), message);
     }
 
     @Test
