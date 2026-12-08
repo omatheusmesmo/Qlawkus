@@ -23,7 +23,8 @@ import io.smallrye.config.PropertiesConfigSource;
  * factory reads the keystore named by the {@code qlawkus.secrets.*} convention and republishes every
  * entry at {@code qlawkus.secrets.keystore-ordinal} (default 350, below only system properties).
  *
- * <p>Each keystore alias is the configuration property it supplies; the secret value is the entry's
+ * <p>
+ * Each keystore alias is the configuration property it supplies; the secret value is the entry's
  * encoded bytes read as UTF-8 (how {@code keytool -importpass} stores it). The keystore is resolved
  * on the filesystem first, then the classpath. Resolution is lenient: an absent keystore contributes
  * nothing, so a fresh install still boots on its {@code .env}.
@@ -73,7 +74,8 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     }
 
     private record StoredSecretsContext(ConfigSourceContext delegate, Map<String, String> secrets, int ordinal)
-            implements ConfigSourceContext {
+            implements
+                ConfigSourceContext {
 
         @Override
         public ConfigValue getValue(String name) {

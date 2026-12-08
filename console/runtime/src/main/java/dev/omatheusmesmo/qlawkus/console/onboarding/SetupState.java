@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import org.eclipse.microprofile.config.ConfigProvider;
+
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
 import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.ConfigProvider;
-
-import java.io.InputStream;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * Answers "is this agent configured, and which onboarding steps remain?" by inference from the live

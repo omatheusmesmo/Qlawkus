@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Optional;
 
 /**
  * Carries a loosening that a chat sender asked for until the owner decides it. The approval service

@@ -9,18 +9,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.arc.Arc;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.UUID;
-import java.util.regex.Pattern;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * Pins that a tool call on the streaming path runs with the caller's context: the delivery values,
@@ -53,12 +57,12 @@ class StreamedToolContextTest {
     void stubEmbeddingsAndUnrelatedTurns() {
         wiremock.resetMappings();
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/embed"))
-            .willReturn(WireMock.okJson(embedJson())));
+                .willReturn(WireMock.okJson(embedJson())));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings"))
-            .willReturn(WireMock.okJson(openAiEmbeddingJson())));
+                .willReturn(WireMock.okJson(openAiEmbeddingJson())));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).atPriority(10)
-            .willReturn(WireMock.aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("unrelated"))));
+                .willReturn(WireMock.aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("unrelated"))));
         StreamedContextProbe.SEEN.clear();
         marker = "probe-" + UUID.randomUUID();
     }
@@ -125,13 +129,13 @@ class StreamedToolContextTest {
         Arc.container().requestContext().activate();
 
         List<AgentEvent> events = stream.stream(conversation(), "send audio " + marker)
-            .collect().asList().await().indefinitely();
+                .collect().asList().await().indefinitely();
 
         AgentEvent.ToolEnd end = events.stream()
-            .filter(AgentEvent.ToolEnd.class::isInstance)
-            .map(AgentEvent.ToolEnd.class::cast)
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("the model's tool call produced no tool-end: " + events));
+                .filter(AgentEvent.ToolEnd.class::isInstance)
+                .map(AgentEvent.ToolEnd.class::cast)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("the model's tool call produced no tool-end: " + events));
         assertEquals("respondWithVoice", end.name());
         assertTrue(end.ok(), "the tool must not fail with ContextNotActiveException on the stream: " + events);
         assertTrue(voice.isRequested());
@@ -151,7 +155,7 @@ class StreamedToolContextTest {
         assertEquals(CHAT_ID, observed.chatId());
         assertTrue(observed.requestActive(), "a tool still gets a request context to use @RequestScoped beans");
         assertFalse(Arc.container().requestContext().isActive(),
-            "the context the tool used is not left active on the caller");
+                "the context the tool used is not left active on the caller");
     }
 
     @Test
@@ -172,33 +176,33 @@ class StreamedToolContextTest {
 
     private void stubToolTurn(String toolName, String argumentsJson) {
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(2)
-            .withRequestBody(containing(marker))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(toolCallNdjson(toolName, argumentsJson))));
+                .withRequestBody(containing(marker))
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(toolCallNdjson(toolName, argumentsJson))));
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(1)
-            .withRequestBody(containing(marker))
-            .withRequestBody(matching("(?s).*" + Pattern.quote(marker) + ".*\"role\"\\s*:\\s*\"tool\".*"))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("All done."))));
+                .withRequestBody(containing(marker))
+                .withRequestBody(matching("(?s).*" + Pattern.quote(marker) + ".*\"role\"\\s*:\\s*\"tool\".*"))
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("All done."))));
     }
 
     private static String toolCallNdjson(String toolName, String argumentsJson) {
         String ts = "2026-04-25T00:00:00Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
-            + argumentsJson + "}}]},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
+                + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
+                + argumentsJson + "}}]},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
     }
 
     private static String textNdjson(String text) {
         String ts = "2026-04-25T00:00:01Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"" + text + "\"},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
+                + "\"content\":\"" + text + "\"},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
     }
 
     private static String embedJson() {
@@ -207,7 +211,7 @@ class StreamedToolContextTest {
 
     private static String openAiEmbeddingJson() {
         return "{\"data\":[{\"embedding\":" + vector(1024)
-            + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
+                + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
     }
 
     private static String vector(int size) {

@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.List;
+import java.util.Set;
+
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.runtime.annotations.RegisterForReflection;
-import java.util.List;
-import java.util.Set;
 
 /**
  * What the orchestrator allowed one worker: an access ceiling, when the list is not empty the only tools it may

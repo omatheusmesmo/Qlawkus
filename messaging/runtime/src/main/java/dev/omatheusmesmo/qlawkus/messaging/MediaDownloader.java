@@ -1,19 +1,21 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
-import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import java.net.URI;
+import java.time.temporal.ChronoUnit;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
+
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.net.URI;
-import java.time.temporal.ChronoUnit;
+import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
+import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 
 /**
  * Provider-agnostic downloader for inbound media (voice notes, attachments).
@@ -30,9 +32,7 @@ public class MediaDownloader {
         this.client = client;
     }
 
-    @Retry(maxRetries = 2, delay = 500, delayUnit = ChronoUnit.MILLIS,
-            jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-            retryOn = TransientHttpException.class)
+    @Retry(maxRetries = 2, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = TransientHttpException.class)
     @Timeout(value = 40, unit = ChronoUnit.SECONDS)
     public byte[] download(String url) {
         Response response = open(url);

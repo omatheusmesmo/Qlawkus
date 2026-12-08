@@ -4,6 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.http.client.HttpMethod;
 import dev.langchain4j.http.client.HttpRequest;
@@ -14,17 +27,6 @@ import dev.langchain4j.http.client.sse.HttpStreamingEvent;
 import dev.langchain4j.http.client.sse.ServerSentEvent;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Flow;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /** The streaming contract the upstream MCP transport relies on, against a real loopback server. */
 class McpHttpClientTest {
@@ -41,7 +43,8 @@ class McpHttpClientTest {
             switch (request.path()) {
                 case "/events" -> {
                     StringBuilder body = new StringBuilder();
-                    for (int i = 0; i < 200; i++) body.append("event: message\ndata: ").append(i).append("\n\n");
+                    for (int i = 0; i < 200; i++)
+                        body.append("event: message\ndata: ").append(i).append("\n\n");
                     request.response().putHeader("Content-Type", "text/event-stream")
                             .putHeader("Mcp-Session-Id", "abc").end(body.toString());
                 }

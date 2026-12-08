@@ -1,6 +1,22 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import tools.jackson.databind.ObjectMapper;
+import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiPredicate;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -17,19 +33,7 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.BiPredicate;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Markdown-backed {@link FactStore}, active when {@code qlawkus.cognition.backend=markdown}. Facts
@@ -39,7 +43,8 @@ import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metad
  * embedding store is read by {@code ActiveMemoryAugmentor}, so recall stays on the RAG seam exactly
  * like the pgvector backend - retrieved, not dumped.
  *
- * <p>A fact whose content exceeds the embedding model's token limit is split into overlapping
+ * <p>
+ * A fact whose content exceeds the embedding model's token limit is split into overlapping
  * segments by {@link FactChunker}; each segment is embedded under the entry id
  * {@code <factHash>#<chunkIndex>}, so one {@code .md} file maps to N in-memory vectors. This keeps
  * {@code load()} from crashing on an oversized fact (it is a {@code @PostConstruct}) and mirrors the
@@ -49,272 +54,273 @@ import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metad
 @DefaultBean
 public class MarkdownFactStore implements FactStore {
 
-  private final MarkdownFactFiles files;
-  private final EmbeddingModel embeddingModel;
-  private final FactChunker chunker;
-  private final AgentMeters meters;
-  private final InMemoryEmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
+    private final MarkdownFactFiles files;
+    private final EmbeddingModel embeddingModel;
+    private final FactChunker chunker;
+    private final AgentMeters meters;
+    private final InMemoryEmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
 
-  @Inject
-  public MarkdownFactStore(AgentConfig config, EmbeddingModel embeddingModel, AgentMeters meters,
-      @ConfigProperty(name = "qlawkus.embedding.model-name") Optional<String> embeddingModelName,
-      ObjectMapper json) {
-    this(config.facts().root(), embeddingModel,
-        new FactChunker(config.facts().chunkMaxChars(), config.facts().chunkOverlapChars()), meters,
-        embeddingModelName.orElse(null), json);
-  }
+    @Inject
+    public MarkdownFactStore(AgentConfig config, EmbeddingModel embeddingModel, AgentMeters meters,
+            @ConfigProperty(name = "qlawkus.embedding.model-name") Optional<String> embeddingModelName,
+            ObjectMapper json) {
+        this(config.facts().root(), embeddingModel,
+                new FactChunker(config.facts().chunkMaxChars(), config.facts().chunkOverlapChars()), meters,
+                embeddingModelName.orElse(null), json);
+    }
 
-  public MarkdownFactStore(String root, EmbeddingModel embeddingModel, String embeddingModelName,
-      ObjectMapper json) {
-    this(root, embeddingModel, new FactChunker(1200, 120), AgentMeters.disabled(), embeddingModelName, json);
-  }
+    public MarkdownFactStore(String root, EmbeddingModel embeddingModel, String embeddingModelName,
+            ObjectMapper json) {
+        this(root, embeddingModel, new FactChunker(1200, 120), AgentMeters.disabled(), embeddingModelName, json);
+    }
 
-  public MarkdownFactStore(String root, EmbeddingModel embeddingModel, ObjectMapper json) {
-    this(root, embeddingModel, new FactChunker(1200, 120), json);
-  }
+    public MarkdownFactStore(String root, EmbeddingModel embeddingModel, ObjectMapper json) {
+        this(root, embeddingModel, new FactChunker(1200, 120), json);
+    }
 
-  public MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
-      ObjectMapper json) {
-    this(root, embeddingModel, chunker, AgentMeters.disabled(), json);
-  }
+    public MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
+            ObjectMapper json) {
+        this(root, embeddingModel, chunker, AgentMeters.disabled(), json);
+    }
 
-  public MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
-      AgentMeters meters, ObjectMapper json) {
-    this(root, embeddingModel, chunker, meters, null, json);
-  }
+    public MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
+            AgentMeters meters, ObjectMapper json) {
+        this(root, embeddingModel, chunker, meters, null, json);
+    }
 
-  private MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
-      AgentMeters meters, String embeddingModelName, ObjectMapper json) {
-    this.files = new MarkdownFactFiles(Path.of(root), embeddingModelName, json);
-    this.embeddingModel = embeddingModel;
-    this.chunker = chunker;
-    this.meters = meters;
-  }
+    private MarkdownFactStore(String root, EmbeddingModel embeddingModel, FactChunker chunker,
+            AgentMeters meters, String embeddingModelName, ObjectMapper json) {
+        this.files = new MarkdownFactFiles(Path.of(root), embeddingModelName, json);
+        this.embeddingModel = embeddingModel;
+        this.chunker = chunker;
+        this.meters = meters;
+    }
 
-  /**
-   * Rebuilds the in-process embedding index from the {@code .md} files, re-embedding only segments
-   * absent from the JSON cache. Runs automatically as the CDI {@code @PostConstruct}; also callable
-   * directly when the store is constructed outside the container (tests).
-   *
-   * <p>A fact whose embedding fails is skipped whole, with a warning, instead of failing the load: a
-   * {@code @PostConstruct} that throws leaves every caller of the fact store failing, and an embedding
-   * model change re-embeds every fact here at once. The skipped fact was never cached, so the next
-   * boot retries it.
-   */
-  @PostConstruct
-  public void load() {
-    Map<String, float[]> cache = files.loadCache();
-    Map<String, float[]> refreshed = new LinkedHashMap<>();
-    boolean changed = false;
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
-      try {
-        for (FactChunker.Chunk chunk : chunker.chunk(fact.content(), fact.metadata())) {
-          float[] vector = cache.get(entryId(fact.id(), chunk));
-          if (vector != null) {
-            embedded.add(Map.entry(chunk, Embedding.from(vector)));
-          } else {
-            embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
-            changed = true;
-          }
+    /**
+     * Rebuilds the in-process embedding index from the {@code .md} files, re-embedding only segments
+     * absent from the JSON cache. Runs automatically as the CDI {@code @PostConstruct}; also callable
+     * directly when the store is constructed outside the container (tests).
+     *
+     * <p>
+     * A fact whose embedding fails is skipped whole, with a warning, instead of failing the load: a
+     * {@code @PostConstruct} that throws leaves every caller of the fact store failing, and an embedding
+     * model change re-embeds every fact here at once. The skipped fact was never cached, so the next
+     * boot retries it.
+     */
+    @PostConstruct
+    public void load() {
+        Map<String, float[]> cache = files.loadCache();
+        Map<String, float[]> refreshed = new LinkedHashMap<>();
+        boolean changed = false;
+        for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+            List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
+            try {
+                for (FactChunker.Chunk chunk : chunker.chunk(fact.content(), fact.metadata())) {
+                    float[] vector = cache.get(entryId(fact.id(), chunk));
+                    if (vector != null) {
+                        embedded.add(Map.entry(chunk, Embedding.from(vector)));
+                    } else {
+                        embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
+                        changed = true;
+                    }
+                }
+            } catch (RuntimeException e) {
+                Log.warnf(e, "Could not embed fact %s; it is not retrievable until the next boot", fact.id());
+                continue;
+            }
+            for (Map.Entry<FactChunker.Chunk, Embedding> entry : embedded) {
+                FactChunker.Chunk chunk = entry.getKey();
+                String entryId = entryId(fact.id(), chunk);
+                refreshed.put(entryId, entry.getValue().vector());
+                store.add(entryId, entry.getValue(), segment(chunk.text(), chunk.metadata()));
+            }
         }
-      } catch (RuntimeException e) {
-        Log.warnf(e, "Could not embed fact %s; it is not retrievable until the next boot", fact.id());
-        continue;
-      }
-      for (Map.Entry<FactChunker.Chunk, Embedding> entry : embedded) {
-        FactChunker.Chunk chunk = entry.getKey();
-        String entryId = entryId(fact.id(), chunk);
-        refreshed.put(entryId, entry.getValue().vector());
-        store.add(entryId, entry.getValue(), segment(chunk.text(), chunk.metadata()));
-      }
-    }
-    if (changed || refreshed.size() != cache.size()) {
-      files.saveCache(refreshed);
-    }
-    Log.infof("Markdown fact store loaded %d segments", refreshed.size());
-  }
-
-  @Override
-  public void store(String content, Map<String, Object> metadata) {
-    String id = FactChunker.factHash(content);
-    if (files.exists(id)) {
-      Log.debugf("Fact already exists, skipping: %s", id);
-      return;
-    }
-    Map<String, String> stringMetadata = stringify(metadata);
-    files.write(id, content, stringMetadata);
-    Map<String, float[]> cache = files.loadCache();
-    List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
-    meters.embedFact(chunks.size(), () -> {
-      for (FactChunker.Chunk chunk : chunks) {
-        String entryId = entryId(id, chunk);
-        Embedding embedding = embeddingModel.embed(chunk.text()).content();
-        store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
-        cache.put(entryId, embedding.vector());
-      }
-    });
-    files.saveCache(cache);
-  }
-
-  @Override
-  public List<String> search(String query, int maxResults, double minScore) {
-    return texts(EmbeddingSearchRequest.builder()
-        .queryEmbedding(embeddingModel.embed(query).content())
-        .maxResults(maxResults)
-        .minScore(minScore)
-        .build());
-  }
-
-  @Override
-  public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
-    return texts(EmbeddingSearchRequest.builder()
-        .queryEmbedding(embeddingModel.embed(query).content())
-        .maxResults(maxResults)
-        .minScore(minScore)
-        .filter(metadataKey("source").isEqualTo(source))
-        .build());
-  }
-
-  @Override
-  public List<String> listSources() {
-    return files.listSources();
-  }
-
-  @Override
-  public List<String> listFactTexts(int limit) {
-    List<String> texts = new ArrayList<>();
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      String source = fact.metadata().get("source");
-      if (MemorySource.REMEMBER_TOOL.value().equals(source)
-          || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source)) {
-        texts.add(fact.content());
-        if (texts.size() >= limit) {
-          break;
+        if (changed || refreshed.size() != cache.size()) {
+            files.saveCache(refreshed);
         }
-      }
+        Log.infof("Markdown fact store loaded %d segments", refreshed.size());
     }
-    return texts;
-  }
 
-  @Override
-  public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
-    List<MarkdownFactFiles.FactRecord> facts = files.loadAll();
-    Map<String, float[]> cache = files.loadCache();
-    List<String> toRemove = new ArrayList<>();
-    for (int i = 0; i < facts.size(); i++) {
-      String idA = facts.get(i).id();
-      if (toRemove.contains(idA)) {
-        continue;
-      }
-      float[] a = cache.get(entryId(idA, 0));
-      if (a == null) {
-        continue;
-      }
-      for (int j = i + 1; j < facts.size(); j++) {
-        String idB = facts.get(j).id();
-        if (toRemove.contains(idB)) {
-          continue;
+    @Override
+    public void store(String content, Map<String, Object> metadata) {
+        String id = FactChunker.factHash(content);
+        if (files.exists(id)) {
+            Log.debugf("Fact already exists, skipping: %s", id);
+            return;
         }
-        float[] b = cache.get(entryId(idB, 0));
-        if (b != null && cosineDistance(a, b) < maxCosineDistance
-            && sameFact.test(facts.get(i).content(), facts.get(j).content())) {
-          toRemove.add(idB);
+        Map<String, String> stringMetadata = stringify(metadata);
+        files.write(id, content, stringMetadata);
+        Map<String, float[]> cache = files.loadCache();
+        List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
+        meters.embedFact(chunks.size(), () -> {
+            for (FactChunker.Chunk chunk : chunks) {
+                String entryId = entryId(id, chunk);
+                Embedding embedding = embeddingModel.embed(chunk.text()).content();
+                store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
+                cache.put(entryId, embedding.vector());
+            }
+        });
+        files.saveCache(cache);
+    }
+
+    @Override
+    public List<String> search(String query, int maxResults, double minScore) {
+        return texts(EmbeddingSearchRequest.builder()
+                .queryEmbedding(embeddingModel.embed(query).content())
+                .maxResults(maxResults)
+                .minScore(minScore)
+                .build());
+    }
+
+    @Override
+    public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
+        return texts(EmbeddingSearchRequest.builder()
+                .queryEmbedding(embeddingModel.embed(query).content())
+                .maxResults(maxResults)
+                .minScore(minScore)
+                .filter(metadataKey("source").isEqualTo(source))
+                .build());
+    }
+
+    @Override
+    public List<String> listSources() {
+        return files.listSources();
+    }
+
+    @Override
+    public List<String> listFactTexts(int limit) {
+        List<String> texts = new ArrayList<>();
+        for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+            String source = fact.metadata().get("source");
+            if (MemorySource.REMEMBER_TOOL.value().equals(source)
+                    || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source)) {
+                texts.add(fact.content());
+                if (texts.size() >= limit) {
+                    break;
+                }
+            }
         }
-      }
+        return texts;
     }
-    removeFacts(toRemove);
-    return toRemove.size();
-  }
 
-  private static double cosineDistance(float[] a, float[] b) {
-    double dot = 0;
-    double normA = 0;
-    double normB = 0;
-    int len = Math.min(a.length, b.length);
-    for (int i = 0; i < len; i++) {
-      dot += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
+    @Override
+    public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
+        List<MarkdownFactFiles.FactRecord> facts = files.loadAll();
+        Map<String, float[]> cache = files.loadCache();
+        List<String> toRemove = new ArrayList<>();
+        for (int i = 0; i < facts.size(); i++) {
+            String idA = facts.get(i).id();
+            if (toRemove.contains(idA)) {
+                continue;
+            }
+            float[] a = cache.get(entryId(idA, 0));
+            if (a == null) {
+                continue;
+            }
+            for (int j = i + 1; j < facts.size(); j++) {
+                String idB = facts.get(j).id();
+                if (toRemove.contains(idB)) {
+                    continue;
+                }
+                float[] b = cache.get(entryId(idB, 0));
+                if (b != null && cosineDistance(a, b) < maxCosineDistance
+                        && sameFact.test(facts.get(i).content(), facts.get(j).content())) {
+                    toRemove.add(idB);
+                }
+            }
+        }
+        removeFacts(toRemove);
+        return toRemove.size();
     }
-    if (normA == 0 || normB == 0) {
-      return 1.0;
+
+    private static double cosineDistance(float[] a, float[] b) {
+        double dot = 0;
+        double normA = 0;
+        double normB = 0;
+        int len = Math.min(a.length, b.length);
+        for (int i = 0; i < len; i++) {
+            dot += a[i] * b[i];
+            normA += a[i] * a[i];
+            normB += b[i] * b[i];
+        }
+        if (normA == 0 || normB == 0) {
+            return 1.0;
+        }
+        return 1.0 - (dot / (Math.sqrt(normA) * Math.sqrt(normB)));
     }
-    return 1.0 - (dot / (Math.sqrt(normA) * Math.sqrt(normB)));
-  }
 
-  @Override
-  public long purgeBySource(String source) {
-    List<String> ids = new ArrayList<>();
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      if (source.equals(fact.metadata().get("source"))) {
-        ids.add(fact.id());
-      }
+    @Override
+    public long purgeBySource(String source) {
+        List<String> ids = new ArrayList<>();
+        for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+            if (source.equals(fact.metadata().get("source"))) {
+                ids.add(fact.id());
+            }
+        }
+        removeFacts(ids);
+        return ids.size();
     }
-    removeFacts(ids);
-    return ids.size();
-  }
 
-  @Override
-  public long purgeAll() {
-    List<MarkdownFactFiles.FactRecord> all = files.loadAll();
-    all.forEach(fact -> files.delete(fact.id()));
-    store.removeAll();
-    files.saveCache(new LinkedHashMap<>());
-    return all.size();
-  }
-
-  /** The in-process index rebuilt from the {@code .md} files; no database is involved. */
-  @Override
-  public EmbeddingStore<TextSegment> embeddingStore() {
-    return store;
-  }
-
-  /** Deletes the {@code .md} files and drops every segment (all {@code <id>#*} entries) they own. */
-  private void removeFacts(Collection<String> factIds) {
-    if (factIds.isEmpty()) {
-      return;
+    @Override
+    public long purgeAll() {
+        List<MarkdownFactFiles.FactRecord> all = files.loadAll();
+        all.forEach(fact -> files.delete(fact.id()));
+        store.removeAll();
+        files.saveCache(new LinkedHashMap<>());
+        return all.size();
     }
-    factIds.forEach(files::delete);
-    Map<String, float[]> cache = files.loadCache();
-    List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
-    store.removeAll(entryIds);
-    entryIds.forEach(cache::remove);
-    files.saveCache(cache);
-  }
 
-  private static boolean belongsTo(String entryId, Collection<String> factIds) {
-    int hash = entryId.indexOf('#');
-    return factIds.contains(hash < 0 ? entryId : entryId.substring(0, hash));
-  }
+    /** The in-process index rebuilt from the {@code .md} files; no database is involved. */
+    @Override
+    public EmbeddingStore<TextSegment> embeddingStore() {
+        return store;
+    }
 
-  private static String entryId(String factId, FactChunker.Chunk chunk) {
-    return factId + "#" + chunk.metadata().get(FactChunker.CHUNK_INDEX);
-  }
+    /** Deletes the {@code .md} files and drops every segment (all {@code <id>#*} entries) they own. */
+    private void removeFacts(Collection<String> factIds) {
+        if (factIds.isEmpty()) {
+            return;
+        }
+        factIds.forEach(files::delete);
+        Map<String, float[]> cache = files.loadCache();
+        List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
+        store.removeAll(entryIds);
+        entryIds.forEach(cache::remove);
+        files.saveCache(cache);
+    }
 
-  private static String entryId(String factId, int chunkIndex) {
-    return factId + "#" + chunkIndex;
-  }
+    private static boolean belongsTo(String entryId, Collection<String> factIds) {
+        int hash = entryId.indexOf('#');
+        return factIds.contains(hash < 0 ? entryId : entryId.substring(0, hash));
+    }
 
-  private List<String> texts(EmbeddingSearchRequest request) {
-    EmbeddingSearchResult<TextSegment> result = store.search(request);
-    return result.matches().stream().map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
-  }
+    private static String entryId(String factId, FactChunker.Chunk chunk) {
+        return factId + "#" + chunk.metadata().get(FactChunker.CHUNK_INDEX);
+    }
 
-  private static TextSegment segment(String content, Map<String, String> metadata) {
-    Metadata segmentMetadata = new Metadata();
-    metadata.forEach(segmentMetadata::put);
-    return TextSegment.from(content, segmentMetadata);
-  }
+    private static String entryId(String factId, int chunkIndex) {
+        return factId + "#" + chunkIndex;
+    }
 
-  private static Map<String, String> stringify(Map<String, Object> metadata) {
-    Map<String, String> out = new LinkedHashMap<>();
-    metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
-    return out;
-  }
+    private List<String> texts(EmbeddingSearchRequest request) {
+        EmbeddingSearchResult<TextSegment> result = store.search(request);
+        return result.matches().stream().map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
+    }
 
-  @Override
-  public void verifyWritable() {
-    files.verifyWritable();
-  }
+    private static TextSegment segment(String content, Map<String, String> metadata) {
+        Metadata segmentMetadata = new Metadata();
+        metadata.forEach(segmentMetadata::put);
+        return TextSegment.from(content, segmentMetadata);
+    }
+
+    private static Map<String, String> stringify(Map<String, Object> metadata) {
+        Map<String, String> out = new LinkedHashMap<>();
+        metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
+        return out;
+    }
+
+    @Override
+    public void verifyWritable() {
+        files.verifyWritable();
+    }
 }

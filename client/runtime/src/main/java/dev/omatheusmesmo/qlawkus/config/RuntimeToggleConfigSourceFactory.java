@@ -25,7 +25,8 @@ import io.smallrye.config.PropertiesConfigSource;
  * secrets outrank env so a stored secret wins, toggles yield to env so a deploy-time {@code -D} or
  * environment variable always wins over a persisted toggle.
  *
- * <p>Lenient by design: a missing or malformed manifest, or a missing override file, contributes
+ * <p>
+ * Lenient by design: a missing or malformed manifest, or a missing override file, contributes
  * nothing and never stops boot. The toggle keys are used verbatim as configuration property names
  * (see {@link RuntimeToggles}).
  */

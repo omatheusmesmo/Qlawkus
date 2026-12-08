@@ -60,7 +60,6 @@ class GoogleGmailProcessor {
                 GmailMessage.GmailMessageBody.class.getName(),
                 GmailMessage.GmailMessagePartHeader.class.getName(),
                 GmailSendRequest.class.getName(),
-        GmailModifyRequest.class.getName()
-        ).methods().fields().build();
+                GmailModifyRequest.class.getName()).methods().fields().build();
     }
 }

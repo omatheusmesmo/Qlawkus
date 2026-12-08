@@ -1,5 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import java.text.Normalizer;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
@@ -12,40 +21,31 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.model.ModelProblems;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
+import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
-import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressReporter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressTurn;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
+import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-
-import java.text.Normalizer;
-import java.time.Duration;
-import java.util.Locale;
-import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class MessagingOrchestrator {
 
-    private static final String EMOJI_REGEX =
-            "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2190}-\\x{21FF}"
+    private static final String EMOJI_REGEX = "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2190}-\\x{21FF}"
             + "\\x{2B00}-\\x{2BFF}\\x{FE00}-\\x{FE0F}\\x{1F1E6}-\\x{1F1FF}"
             + "\\x{200D}\\x{2122}\\x{2139}\\x{20E3}]";
 
@@ -239,7 +239,8 @@ public class MessagingOrchestrator {
     }
 
     private static String kindOf(MessagingMessage message) {
-        if (!message.attachments().isEmpty()) return "attachments";
+        if (!message.attachments().isEmpty())
+            return "attachments";
         return message.audio().isPresent() ? "voice" : "text";
     }
 
@@ -260,14 +261,14 @@ public class MessagingOrchestrator {
                         "Voice requested but TTS is disabled (qlawkus.messaging.tts.enabled=false), replying with text");
             } else {
                 return Uni.createFrom()
-                    .item(() -> MessagingLog.within(channel, conversation,
-                            () -> synthesizeReply(result, conversation)))
-                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(audio -> notificationService.sendVoice(
-                        channel, message.replyChatId(), audio,
-                        voiceFilename(result.text(), audio), result.text(), conversation))
-                    .onFailure().recoverWithUni(() -> notificationService.send(
-                        channel, message.replyChatId(), result.text(), conversation));
+                        .item(() -> MessagingLog.within(channel, conversation,
+                                () -> synthesizeReply(result, conversation)))
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                        .flatMap(audio -> notificationService.sendVoice(
+                                channel, message.replyChatId(), audio,
+                                voiceFilename(result.text(), audio), result.text(), conversation))
+                        .onFailure().recoverWithUni(() -> notificationService.send(
+                                channel, message.replyChatId(), result.text(), conversation));
             }
         }
         return notificationService.send(channel, message.replyChatId(), result.text(), conversation);
@@ -367,7 +368,8 @@ public class MessagingOrchestrator {
 
     private AgentResult runAgentWithContext(String conversationId, String text, MessagingMessage message) {
         ManagedContext requestContext = Arc.container() != null
-                ? Arc.container().requestContext() : null;
+                ? Arc.container().requestContext()
+                : null;
         boolean activated = false;
         if (requestContext != null && !requestContext.isActive()) {
             requestContext.activate();
@@ -375,7 +377,8 @@ public class MessagingOrchestrator {
         }
         if (detectVoiceIntent(text) && ttsRouter.enabled()) {
             voicePreference.request(null);
-            Log.info("MessagingOrchestrator: auto-detected voice intent from user message, language follows the reply (LLM may override)");
+            Log.info(
+                    "MessagingOrchestrator: auto-detected voice intent from user message, language follows the reply (LLM may override)");
         }
         try {
             conversationLifecycle.beforeTurn(conversationId);
@@ -433,12 +436,11 @@ public class MessagingOrchestrator {
     }
 
     private static final Pattern VOICE_INTENT_PATTERN = Pattern.compile(
-        "(?i)\\b(?:audio|voice|áudio|voz)\\b"
-        + "|voice\\s*(?:message|note|reply|response)"
-        + "|(?:mensagem|nota|resposta)\\s*(?:de|por)?\\s*(?:voz|áudio)"
-        + "|\\b(?:send|give|reply|respond|record|speak).{0,10}(?:audio|voice)\\b"
-        + "|\\b(?:manda|envia|grava|fala|responde|responda|enviar|mandar|gravar|falar).{0,10}(?:áudio|audio|voz|voice)\\b"
-    );
+            "(?i)\\b(?:audio|voice|áudio|voz)\\b"
+                    + "|voice\\s*(?:message|note|reply|response)"
+                    + "|(?:mensagem|nota|resposta)\\s*(?:de|por)?\\s*(?:voz|áudio)"
+                    + "|\\b(?:send|give|reply|respond|record|speak).{0,10}(?:audio|voice)\\b"
+                    + "|\\b(?:manda|envia|grava|fala|responde|responda|enviar|mandar|gravar|falar).{0,10}(?:áudio|audio|voz|voice)\\b");
 
     private boolean detectVoiceIntent(String text) {
         return text != null && VOICE_INTENT_PATTERN.matcher(text).find();

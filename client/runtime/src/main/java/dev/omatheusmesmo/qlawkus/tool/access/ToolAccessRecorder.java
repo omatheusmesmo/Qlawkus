@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tool.access;
 
-import io.quarkus.runtime.RuntimeValue;
-import io.quarkus.runtime.annotations.Recorder;
 import java.util.ArrayList;
 import java.util.List;
+
+import io.quarkus.runtime.RuntimeValue;
+import io.quarkus.runtime.annotations.Recorder;
 
 /**
  * Bridges the build-time classification to runtime: the build step records a call to {@link #create}

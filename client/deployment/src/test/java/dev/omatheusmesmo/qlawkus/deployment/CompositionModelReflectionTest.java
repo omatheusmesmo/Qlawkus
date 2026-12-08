@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URL;
@@ -13,13 +17,10 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 /**
  * Jackson 3 reads record components and enum creators reflectively, which a native image only allows

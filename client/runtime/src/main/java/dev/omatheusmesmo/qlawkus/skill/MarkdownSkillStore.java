@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.skill;
 
-import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
-import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+import io.quarkus.arc.DefaultBean;
 
 /**
  * Default {@link SkillStore}: SKILL.md files on disk, no database. This is the Hermes/OpenClaw
@@ -19,72 +21,72 @@ import java.util.Optional;
 @DefaultBean
 public class MarkdownSkillStore implements SkillStore {
 
-  private final MarkdownSkillFiles files;
-  private final BundledSkills bundled;
+    private final MarkdownSkillFiles files;
+    private final BundledSkills bundled;
 
-  @Inject
-  public MarkdownSkillStore(SkillsConfig config, BundledSkills bundled) {
-    this.files = new MarkdownSkillFiles(config.roots().stream().map(Path::of).toList());
-    this.bundled = bundled;
-  }
+    @Inject
+    public MarkdownSkillStore(SkillsConfig config, BundledSkills bundled) {
+        this.files = new MarkdownSkillFiles(config.roots().stream().map(Path::of).toList());
+        this.bundled = bundled;
+    }
 
-  @Override
-  public List<SkillSummary> index() {
-    return bundled.mergedIndex(files.index());
-  }
+    @Override
+    public List<SkillSummary> index() {
+        return bundled.mergedIndex(files.index());
+    }
 
-  @Override
-  public Optional<Skill> get(String name) {
-    return files.get(name).or(() -> bundled.get(name));
-  }
+    @Override
+    public Optional<Skill> get(String name) {
+        return files.get(name).or(() -> bundled.get(name));
+    }
 
-  @Override
-  public Skill save(Skill skill) {
-    return files.save(skill);
-  }
+    @Override
+    public Skill save(Skill skill) {
+        return files.save(skill);
+    }
 
-  @Override
-  public boolean delete(String name) {
-    return files.delete(name);
-  }
+    @Override
+    public boolean delete(String name) {
+        return files.delete(name);
+    }
 
-  @Override
-  public void recordUse(String name) {
-    files.recordUse(name);
-  }
+    @Override
+    public void recordUse(String name) {
+        files.recordUse(name);
+    }
 
-  @Override
-  public boolean setPinned(String name, boolean pinned) {
-    return files.setPinned(name, pinned);
-  }
+    @Override
+    public boolean setPinned(String name, boolean pinned) {
+        return files.setPinned(name, pinned);
+    }
 
-  @Override
-  public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
-    return files.sweepLifecycle(staleAfterDays, archiveAfterDays);
-  }
+    @Override
+    public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
+        return files.sweepLifecycle(staleAfterDays, archiveAfterDays);
+    }
 
-  @Override
-  public void recordOrigin(String name, SkillOrigin origin) {
-    files.recordOrigin(name, origin);
-  }
+    @Override
+    public void recordOrigin(String name, SkillOrigin origin) {
+        files.recordOrigin(name, origin);
+    }
 
-  @Override
-  public Optional<SkillOrigin> originOf(String name) {
-    return files.originOf(name);
-  }
+    @Override
+    public Optional<SkillOrigin> originOf(String name) {
+        return files.originOf(name);
+    }
 
-  @Override
-  public Optional<SkillScripts> scriptsOf(String name) {
-    return files.scriptsOf(name);
-  }
+    @Override
+    public Optional<SkillScripts> scriptsOf(String name) {
+        return files.scriptsOf(name);
+    }
 
-  @Override
-  public boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
-    return files.saveScripts(name, scripts, source);
-  }
+    @Override
+    public boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
+        return files.saveScripts(name, scripts, source);
+    }
 
-  @Override
-  public void verifyWritable() {
-    files.verifyWritable();
-  }
+    @Override
+    public void verifyWritable() {
+        files.verifyWritable();
+    }
 }

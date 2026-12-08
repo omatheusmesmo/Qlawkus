@@ -1,7 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,10 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.when;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
 /**
  * Builds the shell collaborators by hand around a launcher, with an agent that has a secret

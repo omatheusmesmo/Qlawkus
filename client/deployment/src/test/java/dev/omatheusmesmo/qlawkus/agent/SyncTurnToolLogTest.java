@@ -3,15 +3,19 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Pins that a synchronous turn, the path the messaging channels take, lists every tool it ran in its
@@ -71,7 +75,8 @@ class SyncTurnToolLogTest {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/embed")).willReturn(WireMock.okJson(
                 "{\"model\":\"x\",\"embeddings\":[" + vector(768) + "],\"total_duration\":0}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(
-                "{\"data\":[{\"embedding\":" + vector(1024) + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+                "{\"data\":[{\"embedding\":" + vector(1024)
+                        + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).atPriority(10).willReturn(WireMock.okJson(text)));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).atPriority(2)
                 .withRequestBody(WireMock.containing(token)).willReturn(WireMock.okJson(toolCall)));

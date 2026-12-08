@@ -1,23 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpConfig;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpEndpointPolicy;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
-import io.quarkus.oidc.client.OidcClient;
-import io.quarkus.oidc.client.OidcClients;
-import io.quarkus.oidc.client.OidcClientException;
-import io.quarkus.oidc.client.Tokens;
-import io.quarkus.oidc.client.runtime.OidcClientConfig;
-import io.quarkus.oidc.common.runtime.OidcCommonUtils;
-import io.quarkus.oidc.common.runtime.OidcConstants;
-import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -32,6 +14,26 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpConfig;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpEndpointPolicy;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
+import io.quarkus.oidc.client.OidcClient;
+import io.quarkus.oidc.client.OidcClientException;
+import io.quarkus.oidc.client.OidcClients;
+import io.quarkus.oidc.client.Tokens;
+import io.quarkus.oidc.client.runtime.OidcClientConfig;
+import io.quarkus.oidc.common.runtime.OidcCommonUtils;
+import io.quarkus.oidc.common.runtime.OidcConstants;
+import io.quarkus.oidc.common.runtime.config.OidcClientCommonConfig;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Authorizes an external MCP resource independently of the console's own login. Quarkus owns token
@@ -56,12 +58,14 @@ public class McpOAuthService {
         this.json = json;
         this.timeout = config.discoveryTimeout();
         this.endpoints = new McpEndpointPolicy(config.allowPrivateEndpoints());
-        for (int i = 0; i < tokenLocks.length; i++) tokenLocks[i] = new Object();
+        for (int i = 0; i < tokenLocks.length; i++)
+            tokenLocks[i] = new Object();
     }
 
     /** Does not contact the authorization server. */
     public boolean isAuthorized(McpConnection connection) {
-        if (connection.oauth() == null) return true;
+        if (connection.oauth() == null)
+            return true;
         try {
             McpOAuthValidator.validate(connection);
             if (connection.oauth().grant() == McpOAuthGrant.CLIENT_CREDENTIALS) {
@@ -75,7 +79,8 @@ public class McpOAuthService {
     }
 
     public AuthStatus status(McpConnection connection) {
-        if (connection.oauth() == null) return new AuthStatus("NONE", true, false);
+        if (connection.oauth() == null)
+            return new AuthStatus("NONE", true, false);
         boolean authorized = isAuthorized(connection);
         Bundle bundle = readQuietly(connection);
         return new AuthStatus(authorized ? "READY" : "AUTH_REQUIRED", authorized,
@@ -102,9 +107,12 @@ public class McpOAuthService {
             parameters.put(OidcConstants.CODE_FLOW_STATE, state);
             parameters.put(OidcConstants.PKCE_CODE_CHALLENGE, OidcCommonUtils.base64UrlEncode(digest(verifier)));
             parameters.put(OidcConstants.PKCE_CODE_CHALLENGE_METHOD, OidcConstants.PKCE_CODE_CHALLENGE_S256);
-            if (!oauth.scopes().isEmpty()) parameters.put(OidcConstants.TOKEN_SCOPE, String.join(" ", oauth.scopes()));
-            if (oauth.resource() != null) parameters.put("resource", oauth.resource());
-            String query = parameters.entrySet().stream().map(entry -> OidcCommonUtils.urlEncode(entry.getKey()) + "=" + OidcCommonUtils.urlEncode(entry.getValue()))
+            if (!oauth.scopes().isEmpty())
+                parameters.put(OidcConstants.TOKEN_SCOPE, String.join(" ", oauth.scopes()));
+            if (oauth.resource() != null)
+                parameters.put("resource", oauth.resource());
+            String query = parameters.entrySet().stream()
+                    .map(entry -> OidcCommonUtils.urlEncode(entry.getKey()) + "=" + OidcCommonUtils.urlEncode(entry.getValue()))
                     .collect(Collectors.joining("&"));
             return new LoginStart(oauth.authorizationEndpoint() + "?" + query, expires);
         }
@@ -143,11 +151,13 @@ public class McpOAuthService {
 
     /** For the transport only. Renewal uses upstream OidcClient, never a model-visible tool. */
     public String authorizationHeader(McpConnection connection) {
-        if (connection.oauth() == null) return null;
+        if (connection.oauth() == null)
+            return null;
         synchronized (lock(connection.id())) {
             try {
                 Bundle bundle = read(connection);
-                if (bundle != null && bundle.expiresAt > now() + 5) return "Bearer " + bundle.accessToken;
+                if (bundle != null && bundle.expiresAt > now() + 5)
+                    return "Bearer " + bundle.accessToken;
                 McpOAuth oauth = connection.oauth();
                 require(bundle != null && bundle.refreshToken != null
                         || oauth.grant() == McpOAuthGrant.CLIENT_CREDENTIALS, "MCP OAuth authorization is required");
@@ -160,7 +170,10 @@ public class McpOAuthService {
                 }
             } catch (Exception failure) {
                 if (connection.oauth().grant() == McpOAuthGrant.AUTHORIZATION_CODE && invalidGrant(failure)) {
-                    try { vault.deleteSecret(alias(connection)); } catch (RuntimeException ignored) { }
+                    try {
+                        vault.deleteSecret(alias(connection));
+                    } catch (RuntimeException ignored) {
+                    }
                 }
                 throw new McpRegistryException("MCP OAuth authorization is required or could not be renewed");
             }
@@ -176,7 +189,8 @@ public class McpOAuthService {
                 revoked = Boolean.TRUE.equals(client.revokeAccessToken(previous.accessToken).await().atMost(timeout));
                 if (previous.refreshToken != null) {
                     revoked &= Boolean.TRUE.equals(client.revokeAccessToken(previous.refreshToken,
-                            Map.of(OidcConstants.REVOCATION_TOKEN_TYPE_HINT, OidcConstants.REFRESH_TOKEN_GRANT)).await().atMost(timeout));
+                            Map.of(OidcConstants.REVOCATION_TOKEN_TYPE_HINT, OidcConstants.REFRESH_TOKEN_GRANT)).await()
+                            .atMost(timeout));
                 }
             } catch (Exception ignored) {
                 revoked = false;
@@ -201,16 +215,20 @@ public class McpOAuthService {
 
     /** Internal redaction input; never expose these values to a tool, endpoint or log. */
     public List<String> secretsForRedaction(McpConnection connection) {
-        if (connection.oauth() == null) return List.of();
+        if (connection.oauth() == null)
+            return List.of();
         List<String> secrets = new ArrayList<>();
         Bundle bundle = readQuietly(connection);
         if (bundle != null) {
             secrets.add(bundle.accessToken);
-            if (bundle.refreshToken != null) secrets.add(bundle.refreshToken);
+            if (bundle.refreshToken != null)
+                secrets.add(bundle.refreshToken);
         }
         if (connection.oauth().clientSecretRef() != null) {
-            try { vault.readSecret(connection.oauth().clientSecretRef()).ifPresent(secrets::add); }
-            catch (RuntimeException ignored) { }
+            try {
+                vault.readSecret(connection.oauth().clientSecretRef()).ifPresent(secrets::add);
+            } catch (RuntimeException ignored) {
+            }
         }
         return List.copyOf(secrets);
     }
@@ -227,8 +245,10 @@ public class McpOAuthService {
                 .clientId(oauth.clientId()).scopes(oauth.scopes()).earlyTokensAcquisition(false)
                 .connectionTimeout(timeout).connectionRetryCount(1).accessTokenExpiresIn(Duration.ofMinutes(1))
                 .grant(oauth.grant() == McpOAuthGrant.CLIENT_CREDENTIALS
-                        ? OidcClientConfig.Grant.Type.CLIENT : OidcClientConfig.Grant.Type.CODE);
-        if (oauth.revocationEndpoint() != null) builder.revokePath(oauth.revocationEndpoint());
+                        ? OidcClientConfig.Grant.Type.CLIENT
+                        : OidcClientConfig.Grant.Type.CODE);
+        if (oauth.revocationEndpoint() != null)
+            builder.revokePath(oauth.revocationEndpoint());
         if (oauth.clientSecretRef() != null) {
             String secret = vault.readSecret(oauth.clientSecretRef())
                     .orElseThrow(() -> new McpRegistryException("OAuth client secret is unavailable"));
@@ -243,7 +263,8 @@ public class McpOAuthService {
 
     private Map<String, String> grantParameters(McpConnection connection) {
         Map<String, String> parameters = new HashMap<>();
-        if (connection.oauth().resource() != null) parameters.put("resource", connection.oauth().resource());
+        if (connection.oauth().resource() != null)
+            parameters.put("resource", connection.oauth().resource());
         return parameters;
     }
 
@@ -254,28 +275,38 @@ public class McpOAuthService {
      */
     private boolean invalidGrant(Throwable failure) {
         for (int i = 0; failure != null && i < 4; i++, failure = failure.getCause()) {
-            if (failure instanceof OidcClientException && failure.getMessage() != null && failure.getMessage().length() <= 32768) {
+            if (failure instanceof OidcClientException && failure.getMessage() != null
+                    && failure.getMessage().length() <= 32768) {
                 try {
                     String code = json.readTree(failure.getMessage()).path("error").asString();
-                    if (code.equals("invalid_grant") || code.equals("invalid_token")) return true;
-                } catch (Exception ignored) { }
+                    if (code.equals("invalid_grant") || code.equals("invalid_token"))
+                        return true;
+                } catch (Exception ignored) {
+                }
             }
         }
         return false;
     }
 
     private Bundle readQuietly(McpConnection connection) {
-        try { return read(connection); } catch (RuntimeException failure) { return null; }
+        try {
+            return read(connection);
+        } catch (RuntimeException failure) {
+            return null;
+        }
     }
 
     private Bundle read(McpConnection connection) {
-        if (connection.oauth() == null) return null;
+        if (connection.oauth() == null)
+            return null;
         String value = vault.readSecret(alias(connection)).orElse(null);
-        if (value == null) return null;
+        if (value == null)
+            return null;
         try {
             require(value.length() <= 32768, "Invalid OAuth token bundle");
             JsonNode node = json.readTree(value);
-            if (!fingerprint(connection).equals(node.path("connection_hash").asString())) return null;
+            if (!fingerprint(connection).equals(node.path("connection_hash").asString()))
+                return null;
             String access = token(node.path("access_token").asString(null));
             String refresh = node.path("refresh_token").isTextual() ? token(node.path("refresh_token").asString()) : null;
             return new Bundle(access, refresh, node.path("expires_at").asLong(0));
@@ -293,7 +324,8 @@ public class McpOAuthService {
         ObjectNode node = json.createObjectNode();
         node.put("connection_hash", fingerprint(connection));
         node.put("access_token", access);
-        if (refresh != null) node.put("refresh_token", refresh);
+        if (refresh != null)
+            node.put("refresh_token", refresh);
         node.put("expires_at", expires);
         vault.setSecret(alias(connection), node.toString());
         return new Bundle(access, refresh, expires);
@@ -301,7 +333,8 @@ public class McpOAuthService {
 
     private String fingerprint(McpConnection connection) {
         try {
-            return HexFormat.of().formatHex(digest(json.writeValueAsString(List.of(connection.id(), connection.url(), connection.oauth()))));
+            return HexFormat.of()
+                    .formatHex(digest(json.writeValueAsString(List.of(connection.id(), connection.url(), connection.oauth()))));
         } catch (Exception failure) {
             throw new McpRegistryException("Invalid OAuth connection metadata");
         }
@@ -314,19 +347,49 @@ public class McpOAuthService {
         return value;
     }
 
-    private Object lock(String id) { return tokenLocks[(id.hashCode() & Integer.MAX_VALUE) % tokenLocks.length]; }
-    private static String alias(McpConnection connection) { return "qlawkus.mcp.servers." + connection.id() + ".oauth.tokens"; }
-    private static long now() { return Instant.now().getEpochSecond(); }
-    private static String random() { byte[] bytes = new byte[32]; new SecureRandom().nextBytes(bytes); return OidcCommonUtils.base64UrlEncode(bytes); }
-    private static byte[] digest(String text) {
-        try { return MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)); }
-        catch (Exception failure) { throw new McpRegistryException("OAuth digest is unavailable"); }
+    private Object lock(String id) {
+        return tokenLocks[(id.hashCode() & Integer.MAX_VALUE) % tokenLocks.length];
     }
-    private static void require(boolean condition, String message) { if (!condition) throw new McpRegistryException(message); }
 
-    private record Pending(String connectionId, String fingerprint, String owner, String verifier, Instant expiresAt) {}
-    private record Bundle(String accessToken, String refreshToken, long expiresAt) {}
-    public record LoginStart(String authorizationUrl, Instant expiresAt) {}
-    public record AuthStatus(String state, boolean authorized, boolean refreshAvailable) {}
-    public record DisconnectStatus(boolean disconnected, boolean remoteRevoked) {}
+    private static String alias(McpConnection connection) {
+        return "qlawkus.mcp.servers." + connection.id() + ".oauth.tokens";
+    }
+
+    private static long now() {
+        return Instant.now().getEpochSecond();
+    }
+
+    private static String random() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return OidcCommonUtils.base64UrlEncode(bytes);
+    }
+
+    private static byte[] digest(String text) {
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception failure) {
+            throw new McpRegistryException("OAuth digest is unavailable");
+        }
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition)
+            throw new McpRegistryException(message);
+    }
+
+    private record Pending(String connectionId, String fingerprint, String owner, String verifier, Instant expiresAt) {
+    }
+
+    private record Bundle(String accessToken, String refreshToken, long expiresAt) {
+    }
+
+    public record LoginStart(String authorizationUrl, Instant expiresAt) {
+    }
+
+    public record AuthStatus(String state, boolean authorized, boolean refreshAvailable) {
+    }
+
+    public record DisconnectStatus(boolean disconnected, boolean remoteRevoked) {
+    }
 }

@@ -5,7 +5,10 @@ import java.util.Locale;
 /** Presentation guidance for one turn, independent of the channel that requested it. */
 public record AgentReplyStyle(Format format, String language) {
 
-    public enum Format { TEXT, SPEECH }
+    public enum Format {
+        TEXT,
+        SPEECH
+    }
 
     public static final AgentReplyStyle DEFAULT = new AgentReplyStyle(Format.TEXT, null);
 
@@ -21,7 +24,8 @@ public record AgentReplyStyle(Format format, String language) {
 
     public String systemContext() {
         String languageContext = language == null ? "" : languageContext();
-        if (format != Format.SPEECH) return languageContext;
+        if (format != Format.SPEECH)
+            return languageContext;
         return "\n\n## Spoken conversation\n\n"
                 + "Use plain text in short, conversational sentences. The same words are displayed and "
                 + "spoken aloud. Use words such as first and next when order matters. Explain code and "

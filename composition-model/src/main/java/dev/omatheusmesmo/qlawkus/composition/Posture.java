@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.composition;
 
+import java.util.Locale;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-
-import java.util.Locale;
 
 /**
  * The default posture of every capability in the {@code build-time} section of {@code agent.yml}.
  *
- * <p>{@link #ENABLED} means "all capabilities on, list the ones to turn off"; {@link #DISABLED}
+ * <p>
+ * {@link #ENABLED} means "all capabilities on, list the ones to turn off"; {@link #DISABLED}
  * means "all off, list the ones to turn on". The {@code except} list always carries the opposite
  * effect of the posture (policy + exceptions).
  */

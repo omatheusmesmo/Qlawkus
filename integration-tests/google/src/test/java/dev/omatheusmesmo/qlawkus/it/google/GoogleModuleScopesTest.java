@@ -3,17 +3,20 @@ package dev.omatheusmesmo.qlawkus.it.google;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationUrls;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthorizationUrls;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
 
 /**
  * Verifies that a build with only Calendar and Gmail enabled requests only OIDC, Calendar, and

@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+
+import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.Authenticated;
 
 /** The browser uses the optional extension's admin API; this module has no MCP dependency. */
 @Path("/console/mcp")

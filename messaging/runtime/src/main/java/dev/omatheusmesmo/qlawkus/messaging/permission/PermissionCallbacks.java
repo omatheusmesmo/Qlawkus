@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging.permission;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /** Turns an inline permission control into the same allowlisted text command the owner can type. */
 public final class PermissionCallbacks {

@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
 
 @ApplicationScoped
 public class GoogleDiagnostics implements DiagnosticsContributor {
@@ -12,8 +14,7 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
     private static final String LOST_ACTION = "Google tokens are lost on restart: the secrets keystore could not be "
             + "read or written (see the log).";
 
-    private static final String AUTHORIZE_ACTION =
-            "Google is not authorized: authorize it from the console or with startGoogleAuthorization.";
+    private static final String AUTHORIZE_ACTION = "Google is not authorized: authorize it from the console or with startGoogleAuthorization.";
 
     private static final String RENEW_ACTION = "Google refused to renew the stored credential (the last renewal error "
             + "is in the log). Authorize Google again from the console or with startGoogleAuthorization.";

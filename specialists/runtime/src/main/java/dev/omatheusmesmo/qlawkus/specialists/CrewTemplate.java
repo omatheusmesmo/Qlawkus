@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;

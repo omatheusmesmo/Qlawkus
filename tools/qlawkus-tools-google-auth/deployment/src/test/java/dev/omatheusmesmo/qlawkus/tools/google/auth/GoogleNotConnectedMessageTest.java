@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import jakarta.enterprise.inject.Instance;
-import jakarta.ws.rs.WebApplicationException;
-import org.junit.jupiter.api.Test;
-
-import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +7,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.WebApplicationException;
+
+import org.junit.jupiter.api.Test;
 
 /**
  * Asking the owner to authorize only helps when a token can be kept. A build without the credential vault

@@ -1,15 +1,18 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.net.URI;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import java.net.URI;
-import java.util.regex.Pattern;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /** Sets the webhook when an operator supplies a URL. Existing manual registrations can omit it. */
 @ApplicationScoped
@@ -27,7 +30,8 @@ public class TelegramWebhookRegistration {
     void start(@Observes StartupEvent ignored) {
         var secret = config.webhookSecretToken();
         if (secret.isPresent() && !SECRET_TOKEN.matcher(secret.get()).matches()) {
-            throw new IllegalStateException("Telegram webhook secret must contain 1 to 256 letters, digits, underscores or hyphens.");
+            throw new IllegalStateException(
+                    "Telegram webhook secret must contain 1 to 256 letters, digits, underscores or hyphens.");
         }
         var url = config.webhookUrl();
         if (!"webhook".equalsIgnoreCase(config.mode()) || url.isEmpty()) {

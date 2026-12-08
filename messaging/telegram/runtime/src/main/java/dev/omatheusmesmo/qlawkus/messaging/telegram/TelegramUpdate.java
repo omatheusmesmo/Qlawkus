@@ -1,15 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record TelegramUpdate(
         @JsonProperty("update_id") long updateId,
         TelegramMessage message,
-        @JsonProperty("callback_query") TelegramCallbackQuery callbackQuery
-) {
+        @JsonProperty("callback_query") TelegramCallbackQuery callbackQuery) {
     public TelegramUpdate(long updateId, TelegramMessage message) {
         this(updateId, message, null);
     }
@@ -19,8 +19,8 @@ public record TelegramUpdate(
             String id,
             TelegramUser from,
             TelegramMessage message,
-            String data
-    ) {}
+            String data) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramMessage(
@@ -32,8 +32,7 @@ public record TelegramUpdate(
             String caption,
             TelegramDocument document,
             List<TelegramPhoto> photo,
-            @JsonProperty("reply_to_message") TelegramReplyTarget replyToMessage
-    ) {
+            @JsonProperty("reply_to_message") TelegramReplyTarget replyToMessage) {
         public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice) {
             this(messageId, from, chat, text, voice, null, null, null, null);
         }
@@ -50,38 +49,38 @@ public record TelegramUpdate(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramReplyTarget(
-            @JsonProperty("message_id") long messageId
-    ) {}
+            @JsonProperty("message_id") long messageId) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramDocument(
             @JsonProperty("file_id") String fileId,
             @JsonProperty("mime_type") String mimeType,
-            @JsonProperty("file_size") Long size
-    ) {}
+            @JsonProperty("file_size") Long size) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramPhoto(
             @JsonProperty("file_id") String fileId,
-            @JsonProperty("file_size") Long size
-    ) {}
+            @JsonProperty("file_size") Long size) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramUser(
             long id,
             @JsonProperty("first_name") String firstName,
-            String username
-    ) {}
+            String username) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramChat(
             long id,
-            String type
-    ) {}
+            String type) {
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TelegramVoice(
             @JsonProperty("file_id") String fileId,
-            int duration
-    ) {}
+            int duration) {
+    }
 }

@@ -2,6 +2,10 @@ package dev.omatheusmesmo.qlawkus.langfuse.deployment;
 
 import java.util.Optional;
 
+import jakarta.inject.Singleton;
+
+import org.jboss.jandex.ClassType;
+
 import dev.omatheusmesmo.qlawkus.langfuse.LangfuseExportRecorder;
 import io.opentelemetry.sdk.trace.SpanProcessor;
 import io.quarkiverse.langfuse.deployment.config.LangfuseBuildTimeConfig;
@@ -15,8 +19,6 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.runtime.configuration.ConfigurationException;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import io.quarkus.vertx.core.deployment.CoreVertxBuildItem;
-import jakarta.inject.Singleton;
-import org.jboss.jandex.ClassType;
 
 class LangfuseExportProcessor {
 

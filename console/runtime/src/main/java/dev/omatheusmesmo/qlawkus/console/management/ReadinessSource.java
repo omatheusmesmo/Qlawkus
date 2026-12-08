@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 
-import java.util.List;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 
 /**
  * Reads every {@code @Readiness} check the app has for the Health card. The health API is reached only

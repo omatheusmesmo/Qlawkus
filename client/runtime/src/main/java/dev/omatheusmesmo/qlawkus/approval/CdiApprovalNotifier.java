@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.util.Locale;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
-import java.util.Locale;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Delivers approval notices through CDI events. A request waiting for the owner becomes an

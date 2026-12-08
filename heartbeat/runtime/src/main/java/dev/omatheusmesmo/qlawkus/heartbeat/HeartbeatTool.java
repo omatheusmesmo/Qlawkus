@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -9,8 +10,8 @@ import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
@@ -22,7 +23,8 @@ public class HeartbeatTool {
     private final AdminAuthConfig auth;
 
     @Inject
-    HeartbeatTool(HeartbeatService service, AgentDeliveryContext delivery, OwnerChatDirectory ownerChats, AdminAuthConfig auth) {
+    HeartbeatTool(HeartbeatService service, AgentDeliveryContext delivery, OwnerChatDirectory ownerChats,
+            AdminAuthConfig auth) {
         this.service = service;
         this.delivery = delivery;
         this.ownerChats = ownerChats;

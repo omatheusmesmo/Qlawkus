@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
+import java.util.Map;
+import java.util.Optional;
+
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.Map;
-import java.util.Optional;
+
 import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 
 /**

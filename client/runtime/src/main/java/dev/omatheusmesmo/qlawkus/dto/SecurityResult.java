@@ -4,8 +4,7 @@ public record SecurityResult(
         boolean blocked,
         String reason,
         String pattern,
-        String command
-) {
+        String command) {
     @Override
     public String toString() {
         if (!blocked) {

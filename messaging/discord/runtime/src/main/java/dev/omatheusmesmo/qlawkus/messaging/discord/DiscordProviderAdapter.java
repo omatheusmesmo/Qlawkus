@@ -1,18 +1,33 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureChain;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -28,18 +43,18 @@ import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
 import discord4j.core.object.MessageReference;
-import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.command.ApplicationCommandInteractionOption;
 import discord4j.core.object.command.ApplicationCommandInteractionOptionValue;
+import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.User;
-import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.object.entity.channel.GuildChannel;
-import discord4j.core.spec.MessageCreateFields;
-import discord4j.core.spec.MessageCreateSpec;
+import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.spec.InteractionApplicationCommandCallbackSpec;
 import discord4j.core.spec.InteractionCallbackSpec;
 import discord4j.core.spec.InteractionReplyEditSpec;
+import discord4j.core.spec.MessageCreateFields;
+import discord4j.core.spec.MessageCreateSpec;
 import discord4j.core.spec.MessageEditSpec;
 import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 import discord4j.discordjson.json.MessageCreateRequest;
@@ -54,25 +69,11 @@ import discord4j.rest.response.ResponseFunction;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.netty.resources.ConnectionProvider;
 import reactor.util.retry.Retry;
-
-import java.net.URI;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 @ApplicationScoped
 public class DiscordProviderAdapter implements MessagingProvider {
@@ -102,7 +103,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private static final Retry LOGIN_RETRY = Retry.backoff(Long.MAX_VALUE, Duration.ofSeconds(1))
             .maxBackoff(Duration.ofMinutes(1))
             .doBeforeRetry(signal -> Log.warnf("Discord: Gateway login attempt %d failed, retrying: %s",
-                    signal.totalRetries() + 1, DeliveryProblems.explain("discord", signal.failure(), failureOf(signal.failure()))));
+                    signal.totalRetries() + 1,
+                    DeliveryProblems.explain("discord", signal.failure(), failureOf(signal.failure()))));
 
     private final DiscordConfig config;
     private final MediaDownloader mediaDownloader;
@@ -179,7 +181,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     private synchronized void gatewayConnected(GatewayDiscordClient gateway) {
         if (stopping) {
-            gateway.logout().subscribe(ignored -> {},
+            gateway.logout().subscribe(ignored -> {
+            },
                     error -> Log.warnf(error, "Discord: late Gateway logout failed"));
             return;
         }
@@ -215,13 +218,13 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     private void postStartupGreeting(GatewayDiscordClient gateway) {
-        config.startupChannelId().ifPresent(channelId ->
-                gateway.getChannelById(Snowflake.of(channelId))
-                        .ofType(MessageChannel.class)
-                        .flatMap(channel -> channel.createMessage(config.startupGreeting()))
-                        .subscribe(
-                                m -> Log.infof("Discord: startup greeting posted to channel=%s", channelId),
-                                err -> Log.errorf(err, "Discord: failed to post startup greeting channel=%s: %s", channelId, DeliveryProblems.explain("discord", err, failureOf(err)))));
+        config.startupChannelId().ifPresent(channelId -> gateway.getChannelById(Snowflake.of(channelId))
+                .ofType(MessageChannel.class)
+                .flatMap(channel -> channel.createMessage(config.startupGreeting()))
+                .subscribe(
+                        m -> Log.infof("Discord: startup greeting posted to channel=%s", channelId),
+                        err -> Log.errorf(err, "Discord: failed to post startup greeting channel=%s: %s", channelId,
+                                DeliveryProblems.explain("discord", err, failureOf(err)))));
     }
 
     private void setupListeners(GatewayDiscordClient gateway) {
@@ -236,22 +239,25 @@ public class DiscordProviderAdapter implements MessagingProvider {
                         err -> Log.errorf(err, "Discord: slash command listener error"));
 
         gateway.on(ChatInputAutoCompleteEvent.class, this::handleAutoComplete)
-                .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: autocomplete listener error"));
+                .subscribe(__ -> {
+                }, err -> Log.errorf(err, "Discord: autocomplete listener error"));
 
         gateway.on(ButtonInteractionEvent.class, this::handleApprovalButton)
-                .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: button listener error"));
+                .subscribe(__ -> {
+                }, err -> Log.errorf(err, "Discord: button listener error"));
     }
 
     /**
      * Handles a pressed Approve, Deny, Status or Cancel crew button. The press becomes the typed command or the
-     * fixed crew turn from the user who pressed it and goes through the orchestrator, which applies the allowlist again; a press by anyone
+     * fixed crew turn from the user who pressed it and goes through the orchestrator, which applies the allowlist again; a
+     * press by anyone
      * else is answered privately and leaves the buttons in place for the owner.
      */
     Mono<Void> handleApprovalButton(ButtonInteractionEvent event) {
         String userId = event.getInteraction().getUser().getId().asString();
         String channelId = event.getInteraction().getChannelId().asString();
-        DiscordApprovalButtons.Press approval =
-                DiscordApprovalButtons.classify(event.getCustomId(), channelId, userId, authService);
+        DiscordApprovalButtons.Press approval = DiscordApprovalButtons.classify(event.getCustomId(), channelId, userId,
+                authService);
         DiscordApprovalButtons.Press question = approval.outcome() == DiscordApprovalButtons.Outcome.IGNORE
                 ? classifyQuestionButton(event.getCustomId(), channelId, userId)
                 : approval;
@@ -306,7 +312,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 send(msg.getChannelId().asString(),
                         "⚠️ I could not process your audio (the download from Discord failed). Could you send it again?")
                         .subscribe().with(
-                                ignored -> {},
+                                ignored -> {
+                                },
                                 err -> Log.errorf(err, "Discord: failed to notify audio download error"));
             }
             return;
@@ -318,7 +325,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .ofType(MessageChannel.class)
                 .flatMapMany(channel -> channel.typeUntil(Mono.fromCompletionStage(processingStage)))
                 .subscribe(
-                        __ -> {},
+                        __ -> {
+                        },
                         err -> Log.errorf(err, "Discord: typing indicator failed userId=%s", mapped.userId()));
     }
 
@@ -342,14 +350,19 @@ public class DiscordProviderAdapter implements MessagingProvider {
         switch (event.getCommandName()) {
             case "qlawkus" -> handleQlawkusCommand(event);
             case "approve", "deny" -> handleDecisionCommand(event, event.getCommandName())
-                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: %s command failed", event.getCommandName()));
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: %s command failed", event.getCommandName()));
             case "crew" -> handleCrewCommand(event)
-                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: crew command failed"));
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: crew command failed"));
             case "note" -> handleNoteCommand(event)
-                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: note command failed"));
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: note command failed"));
             case "reset" -> handleResetCommand(event)
-                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: reset command failed"));
-            default -> { }
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: reset command failed"));
+            default -> {
+            }
         }
     }
 
@@ -539,7 +552,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
         orchestrator.process(mapped)
                 .onTermination().invoke(presence::turnFinished)
                 .subscribe().with(
-                        r -> {},
+                        r -> {
+                        },
                         err -> Log.errorf(err, "Discord: ask command failed userId=%s", userId));
     }
 
@@ -551,7 +565,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .then(Mono.fromCallable(() -> orchestrator.cycleToolProgress(mapped))
                         .subscribeOn(Schedulers.boundedElastic()))
                 .flatMap(event::editReply)
-                .subscribe(__ -> {}, error -> Log.warnf("Discord verbose command failed: error=%s",
+                .subscribe(__ -> {
+                }, error -> Log.warnf("Discord verbose command failed: error=%s",
                         error.getClass().getSimpleName()));
     }
 
@@ -607,7 +622,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null
                 || (uri.getPort() != -1 && uri.getPort() != 443)
                 || !("cdn.discordapp.com".equalsIgnoreCase(uri.getHost())
-                    || "media.discordapp.net".equalsIgnoreCase(uri.getHost()))
+                        || "media.discordapp.net".equalsIgnoreCase(uri.getHost()))
                 || !uri.getPath().startsWith("/attachments/")) {
             throw new AttachmentRejected("Discord attachment URL is outside its media hosts.");
         }
@@ -698,9 +713,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
      */
     @Override
     public Uni<Optional<String>> updateCard(String chatId, String messageRef, MessageCard card) {
-        return Uni.createFrom().deferred(() -> editMessage(chatId, messageRef, DiscordCardMessages.componentsEdit(card, brand, appEmojis::decorate)))
+        return Uni.createFrom()
+                .deferred(() -> editMessage(chatId, messageRef,
+                        DiscordCardMessages.componentsEdit(card, brand, appEmojis::decorate)))
                 .onFailure(DiscordProviderAdapter::isRefusal)
-                .recoverWithUni(refused -> editMessage(chatId, messageRef, DiscordCardMessages.embedEdit(card, brand, appEmojis::decorate)))
+                .recoverWithUni(refused -> editMessage(chatId, messageRef,
+                        DiscordCardMessages.embedEdit(card, brand, appEmojis::decorate)))
                 .map(DiscordProviderAdapter::messageRef)
                 .onFailure().recoverWithUni(failure -> {
                     MessagingLog.warn(providerId(), chatId,
@@ -712,7 +730,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     private Uni<Optional<String>> sendCardText(String channelId, MessageCard card) {
         return postRequest(channelId, DiscordCardMessages.textRequest(
-                appEmojis.decorate(CardTextRenderer.render(card, supportedFormat())), newNonce())).map(DiscordProviderAdapter::messageRef);
+                appEmojis.decorate(CardTextRenderer.render(card, supportedFormat())), newNonce()))
+                .map(DiscordProviderAdapter::messageRef);
     }
 
     private Uni<MessageData> postRequest(String channelId, MessageCreateRequest request) {

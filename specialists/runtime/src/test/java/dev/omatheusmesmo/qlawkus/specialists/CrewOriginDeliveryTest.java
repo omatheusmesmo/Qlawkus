@@ -2,12 +2,6 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,8 +13,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 
 class CrewOriginDeliveryTest {
 
@@ -36,7 +38,9 @@ class CrewOriginDeliveryTest {
         CrewSynthesisTurn synthesis = prompt -> "Summary from the crew.";
         CrewService service = new CrewService(
                 CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, SpecialistsConfig.OnFinish.REPLY),
-                new CrewStore(state.resolve("crews")), null, turn, synthesis, EXECUTOR, card -> { }, live -> { },
+                new CrewStore(state.resolve("crews")), null, turn, synthesis, EXECUTOR, card -> {
+                }, live -> {
+                },
                 replies::add,
                 text -> text, Clock.systemUTC(), 0, Executors.newSingleThreadScheduledExecutor(), AgentMeters.disabled(),
                 List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK), CrewTracing.disabled(),

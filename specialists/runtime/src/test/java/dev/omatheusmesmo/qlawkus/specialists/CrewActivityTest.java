@@ -4,12 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
-import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
-import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
-import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,8 +13,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 
 class CrewActivityTest {
 
@@ -43,31 +45,111 @@ class CrewActivityTest {
             }
         };
         SpecialistsConfig.CrewSettings settings = new SpecialistsConfig.CrewSettings() {
-            @Override public boolean enabled() { return true; }
-            @Override public int maxWorkers() { return 4; }
-            @Override public int concurrency() { return 2; }
-            @Override public Duration workerTimeout() { return Duration.ofMinutes(1); }
-            @Override public int maxResultChars() { return 4000; }
-            @Override public int retention() { return 20; }
-            @Override public int maxActive() { return 1; }
-            @Override public int maxQueued() { return 3; }
-            @Override public boolean resumeOnStart() { return true; }
-            @Override public SpecialistsConfig.OnFinish onFinish() { return SpecialistsConfig.OnFinish.NOTICE; }
-            @Override public Duration replyTimeout() { return Duration.ofSeconds(10); }
-            @Override public long maxTokens() { return 0; }
-            @Override public long workerMaxTokens() { return 0; }
-            @Override public int maxToolCalls() { return 30; }
-            @Override public int maxToolResultChars() { return 6000; }
-            @Override public int maxDepth() { return 3; }
-            @Override public Duration maxDuration() { return Duration.ofMinutes(30); }
-            @Override public int contextTokens() { return 32_000; }
-            @Override public Duration askTimeout() { return Duration.ofMinutes(15); }
-            @Override public int maxQuestions() { return 3; }
+            @Override
+            public boolean enabled() {
+                return true;
+            }
+
+            @Override
+            public int maxWorkers() {
+                return 4;
+            }
+
+            @Override
+            public int concurrency() {
+                return 2;
+            }
+
+            @Override
+            public Duration workerTimeout() {
+                return Duration.ofMinutes(1);
+            }
+
+            @Override
+            public int maxResultChars() {
+                return 4000;
+            }
+
+            @Override
+            public int retention() {
+                return 20;
+            }
+
+            @Override
+            public int maxActive() {
+                return 1;
+            }
+
+            @Override
+            public int maxQueued() {
+                return 3;
+            }
+
+            @Override
+            public boolean resumeOnStart() {
+                return true;
+            }
+
+            @Override
+            public SpecialistsConfig.OnFinish onFinish() {
+                return SpecialistsConfig.OnFinish.NOTICE;
+            }
+
+            @Override
+            public Duration replyTimeout() {
+                return Duration.ofSeconds(10);
+            }
+
+            @Override
+            public long maxTokens() {
+                return 0;
+            }
+
+            @Override
+            public long workerMaxTokens() {
+                return 0;
+            }
+
+            @Override
+            public int maxToolCalls() {
+                return 30;
+            }
+
+            @Override
+            public int maxToolResultChars() {
+                return 6000;
+            }
+
+            @Override
+            public int maxDepth() {
+                return 3;
+            }
+
+            @Override
+            public Duration maxDuration() {
+                return Duration.ofMinutes(30);
+            }
+
+            @Override
+            public int contextTokens() {
+                return 32_000;
+            }
+
+            @Override
+            public Duration askTimeout() {
+                return Duration.ofMinutes(15);
+            }
+
+            @Override
+            public int maxQuestions() {
+                return 3;
+            }
         };
         ScheduledThreadPoolExecutor timers = new ScheduledThreadPoolExecutor(1);
         CrewService service = new CrewService(settings, new CrewStore(state.resolve("crews")),
                 (conversation, prompt, origin) -> "worker findings", prompt -> "summary",
-                Executors.newVirtualThreadPerTaskExecutor(), notice -> finishedNotice.countDown(), reply -> {},
+                Executors.newVirtualThreadPerTaskExecutor(), notice -> finishedNotice.countDown(), reply -> {
+                },
                 text -> text, Clock.systemUTC(), 0, timers, AgentMeters.disabled(),
                 List.of(SpecialistsConfig.Tier.DEFAULT), CrewTracing.disabled(), activityLog);
         try {

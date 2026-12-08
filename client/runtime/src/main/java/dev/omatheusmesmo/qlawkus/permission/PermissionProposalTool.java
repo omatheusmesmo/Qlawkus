@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import java.util.Locale;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Locale;
 
 /**
  * Model-facing tool for proposing tool-permission changes in natural language. It only submits a
@@ -38,13 +40,10 @@ public class PermissionProposalTool {
             @P("Kind of change: 'cell', 'tool', 'preset', or 'reset'.") String kind,
             @P(value = "For kind 'cell': tool group name (such as 'calendar', 'drive', 'gmail', 'shell') or 'default' "
                     + "for the operation default row.", required = false) String group,
-            @P(value = "For kind 'cell': operation access class: read, create, update, delete, send, or execute.",
-                    required = false) String operation,
-            @P(value = "For kind 'tool': exact tool name (such as 'deleteEvent' or 'runCommand').",
-                    required = false) String tool,
+            @P(value = "For kind 'cell': operation access class: read, create, update, delete, send, or execute.", required = false) String operation,
+            @P(value = "For kind 'tool': exact tool name (such as 'deleteEvent' or 'runCommand').", required = false) String tool,
             @P(value = "For kind 'cell' or 'tool': proposed level: allow, ask, or deny.", required = false) String level,
-            @P(value = "For kind 'preset': preset name: readonly, ask-writes, or trusted.",
-                    required = false) String preset) {
+            @P(value = "For kind 'preset': preset name: readonly, ask-writes, or trusted.", required = false) String preset) {
         String normalizedKind = clean(kind);
         if (normalizedKind == null) {
             return rejected("missing 'kind'; use cell, tool, preset, or reset");

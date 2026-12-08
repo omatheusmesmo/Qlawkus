@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.nio.file.Path;
-import java.time.LocalDate;
-import java.util.List;
 
 /**
  * Markdown-backed {@link EpisodicStore}, active when {@code qlawkus.cognition.backend=markdown}.
@@ -22,50 +24,50 @@ import java.util.List;
 @DefaultBean
 public class MarkdownEpisodicStore implements EpisodicStore {
 
-  private final MarkdownEpisodicFiles files;
+    private final MarkdownEpisodicFiles files;
 
-  @Inject
-  public MarkdownEpisodicStore(AgentConfig config) {
-    this(config.episodic().root());
-  }
-
-  public MarkdownEpisodicStore(String root) {
-    this.files = new MarkdownEpisodicFiles(Path.of(root));
-  }
-
-  @Override
-  public boolean existsForDate(LocalDate date) {
-    return files.exists(date);
-  }
-
-  @Override
-  public void storeEpisode(LocalDate date, String summary, int messageCount) {
-    if (files.exists(date)) {
-      Log.debugf("Journal already exists for %s, skipping", date);
-      return;
+    @Inject
+    public MarkdownEpisodicStore(AgentConfig config) {
+        this(config.episodic().root());
     }
-    files.write(date, summary, messageCount);
-  }
 
-  @Override
-  public List<JournalSummary> listJournals() {
-    return files.loadAll().stream()
-        .map(j -> new JournalSummary(null, j.date(), j.summary(), j.messageCount(), j.createdAt()))
-        .toList();
-  }
+    public MarkdownEpisodicStore(String root) {
+        this.files = new MarkdownEpisodicFiles(Path.of(root));
+    }
 
-  @Override
-  public long count() {
-    return files.count();
-  }
+    @Override
+    public boolean existsForDate(LocalDate date) {
+        return files.exists(date);
+    }
 
-  @Override
-  public long purgeAll() {
-    return files.deleteAll();
-  }
+    @Override
+    public void storeEpisode(LocalDate date, String summary, int messageCount) {
+        if (files.exists(date)) {
+            Log.debugf("Journal already exists for %s, skipping", date);
+            return;
+        }
+        files.write(date, summary, messageCount);
+    }
 
-  @Override
-  public void verifyWritable() {
-    files.verifyWritable();
-  }
+    @Override
+    public List<JournalSummary> listJournals() {
+        return files.loadAll().stream()
+                .map(j -> new JournalSummary(null, j.date(), j.summary(), j.messageCount(), j.createdAt()))
+                .toList();
+    }
+
+    @Override
+    public long count() {
+        return files.count();
+    }
+
+    @Override
+    public long purgeAll() {
+        return files.deleteAll();
+    }
+
+    @Override
+    public void verifyWritable() {
+        files.verifyWritable();
+    }
 }

@@ -1,5 +1,22 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
+import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.eclipse.microprofile.config.ConfigValue;
+
 import dev.omatheusmesmo.qlawkus.compose.ConfigOverridesAdminService;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleConfig;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleWriter;
@@ -13,21 +30,6 @@ import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.security.Authenticated;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.ConfigProvider;
-import org.eclipse.microprofile.config.ConfigValue;
-
-import java.io.IOException;
-import java.io.StringReader;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Properties;
-import java.util.Set;
 
 /**
  * The full configuration editor page: one section per documented config root, rendered from
@@ -53,10 +55,10 @@ public class ConfigConsoleResource {
     private final Config mpConfig;
 
     public ConfigConsoleResource(@Location("console/config.html") Template configTemplate,
-                                 ConfigMetadataIndex metadataIndex,
-                                 ConfigOverridesAdminService configOverridesAdminService,
-                                 RuntimeToggleConfig runtimeToggleConfig,
-                                 RuntimeToggleWriter runtimeToggleWriter) {
+            ConfigMetadataIndex metadataIndex,
+            ConfigOverridesAdminService configOverridesAdminService,
+            RuntimeToggleConfig runtimeToggleConfig,
+            RuntimeToggleWriter runtimeToggleWriter) {
         this.configTemplate = configTemplate;
         this.metadataIndex = metadataIndex;
         this.configOverridesAdminService = configOverridesAdminService;
@@ -86,7 +88,7 @@ public class ConfigConsoleResource {
     }
 
     private ConfigPropertyView toView(ConfigPropertyMetadata metadata, Set<String> pendingRuntime,
-                                      Set<String> pendingBuild) {
+            Set<String> pendingBuild) {
         ConfigValue value = mpConfig.getConfigValue(metadata.property());
         boolean liveEditable = metadata.phase() == ConfigPhase.RUN_TIME;
         String shadowWarning = liveEditable ? shadowWarning(value) : null;
@@ -108,7 +110,7 @@ public class ConfigConsoleResource {
     }
 
     private static String pendingLabel(String property, boolean liveEditable, Set<String> pendingRuntime,
-                                       Set<String> pendingBuild) {
+            Set<String> pendingBuild) {
         if (liveEditable) {
             return pendingRuntime.contains(property) ? PENDING_RESTART : null;
         }

@@ -1,12 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.quarkus.rest.client.reactive.ClientExceptionMapper;
-import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import org.eclipse.microprofile.faulttolerance.Retry;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
@@ -14,10 +10,17 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+
+import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
-import java.time.temporal.ChronoUnit;
-import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.quarkus.rest.client.reactive.ClientExceptionMapper;
+import io.smallrye.faulttolerance.api.ExponentialBackoff;
 
 /**
  * {@code @Retry} covers one API call, not one message send - a caller that calls this client once
@@ -27,9 +30,8 @@ import java.util.List;
  */
 @RegisterRestClient(configKey = "slack-api")
 @Path("/api")
-@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
-        jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-        retryOn = {TransientHttpException.class, jakarta.ws.rs.ProcessingException.class})
+@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = {
+        TransientHttpException.class, jakarta.ws.rs.ProcessingException.class })
 @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
 public interface SlackApiClient {
 
@@ -39,8 +41,7 @@ public interface SlackApiClient {
     @Produces(MediaType.APPLICATION_JSON)
     void postMessage(
             @HeaderParam("Authorization") String authorization,
-            PostMessageRequest request
-    );
+            PostMessageRequest request);
 
     @POST
     @Path("/chat.postMessage")
@@ -48,8 +49,7 @@ public interface SlackApiClient {
     @Produces(MediaType.APPLICATION_JSON)
     ApiResponse postCard(
             @HeaderParam("Authorization") String authorization,
-            CardMessageRequest request
-    );
+            CardMessageRequest request);
 
     @POST
     @Path("/chat.update")
@@ -57,35 +57,36 @@ public interface SlackApiClient {
     @Produces(MediaType.APPLICATION_JSON)
     ApiResponse updateCard(
             @HeaderParam("Authorization") String authorization,
-            ChatUpdateRequest request
-    );
+            ChatUpdateRequest request);
 
     record PostMessageRequest(
             String channel,
             String text,
-            @JsonProperty("mrkdwn") boolean markdown
-    ) {}
+            @JsonProperty("mrkdwn") boolean markdown) {
+    }
 
     record CardMessageRequest(
             String channel,
             String text,
             List<Attachment> attachments,
             @JsonProperty("unfurl_links") boolean unfurlLinks,
-            @JsonProperty("unfurl_media") boolean unfurlMedia
-    ) {}
+            @JsonProperty("unfurl_media") boolean unfurlMedia) {
+    }
 
     record ChatUpdateRequest(
             String channel,
             String ts,
             String text,
-            List<Attachment> attachments
-    ) {}
+            List<Attachment> attachments) {
+    }
 
-    record Attachment(String color, List<SlackBlock> blocks) {}
+    record Attachment(String color, List<SlackBlock> blocks) {
+    }
 
     /** Slack answers 200 with {@code ok: false} for a refused request, so the adapter checks it. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ApiResponse(boolean ok, String ts, String error) {}
+    record ApiResponse(boolean ok, String ts, String error) {
+    }
 
     @ClientExceptionMapper
     static RuntimeException toException(Response response) {

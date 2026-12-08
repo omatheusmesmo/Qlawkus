@@ -1,11 +1,30 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.eclipse.microprofile.config.ConfigValue;
+import org.jboss.resteasy.reactive.RestForm;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
-import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleConfig;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -17,23 +36,6 @@ import io.quarkus.qute.TemplateInstance;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
 import io.quarkus.security.Authenticated;
-import jakarta.enterprise.inject.Instance;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.ConfigProvider;
-import org.eclipse.microprofile.config.ConfigValue;
-import org.jboss.resteasy.reactive.RestForm;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
  * The scheduling page: one row per background job. The effective cron and the previous/next fire
@@ -42,11 +44,13 @@ import java.util.stream.Collectors;
  * The registry below is static by necessity: nothing in the framework links a job to the config
  * property holding its cron, so that mapping cannot be derived from the config metadata index.
  *
- * <p>Cron is always {@code RUN_TIME} (the only phase {@code @Scheduled} can read), so editing it is
+ * <p>
+ * Cron is always {@code RUN_TIME} (the only phase {@code @Scheduled} can read), so editing it is
  * driven from the page by HTMX against the same {@code /api/admin/runtime-toggles} endpoint the
  * config editor uses; triggering a job now hits its existing {@code /api/admin/*} endpoint.
  *
- * <p>The last redeploy run sits next to the jobs, read-only: it is reported by the external redeploy
+ * <p>
+ * The last redeploy run sits next to the jobs, read-only: it is reported by the external redeploy
  * loop, so the page has nothing to trigger for it.
  */
 @Path("/console/schedule")
@@ -66,8 +70,7 @@ public class ScheduleConsoleResource {
             new JobDescriptor("skill-curation", "Skill curation (dedup skills)",
                     "qlawkus.skills.curation.cron", "/api/admin/skills/curate"),
             new JobDescriptor("skill-lifecycle", "Skill lifecycle (stale/archive sweep)",
-                    "qlawkus.skills.lifecycle.cron", "/api/admin/skills/lifecycle")
-    );
+                    "qlawkus.skills.lifecycle.cron", "/api/admin/skills/lifecycle"));
 
     private final Template scheduleTemplate;
     private final Scheduler scheduler;
@@ -82,15 +85,15 @@ public class ScheduleConsoleResource {
     private final List<ScheduleTemplateCatalog.Entry> templates;
 
     public ScheduleConsoleResource(@Location("console/schedule.html") Template scheduleTemplate,
-                                    Scheduler scheduler,
-                                    RuntimeToggleConfig runtimeToggleConfig,
-                                    RedeployHistoryService redeploys,
-                                    DynamicTaskScheduler tasks,
-                                    ConfigMetadataIndex metadata,
-                                    OwnerChatDirectory ownerChats,
-                                    AgentConfig agentConfig,
-                                    Instance<TaskProviderAvailability> availability,
-                                    ConsoleConfig consoleConfig) {
+            Scheduler scheduler,
+            RuntimeToggleConfig runtimeToggleConfig,
+            RedeployHistoryService redeploys,
+            DynamicTaskScheduler tasks,
+            ConfigMetadataIndex metadata,
+            OwnerChatDirectory ownerChats,
+            AgentConfig agentConfig,
+            Instance<TaskProviderAvailability> availability,
+            ConsoleConfig consoleConfig) {
         this.scheduleTemplate = scheduleTemplate;
         this.scheduler = scheduler;
         this.runtimeToggleConfig = runtimeToggleConfig;
@@ -121,7 +124,8 @@ public class ScheduleConsoleResource {
                         .map(chat -> Map.of("id", destinationId(chat), "provider", chat.providerId(), "chat", chat.chatId()))
                         .toList())
                 .data("taskTemplates", templates.stream().map(this::templateView).toList())
-                .data("heartbeatAvailable", metadata.roots().stream().anyMatch(root -> root.prefix().equals("qlawkus.heartbeat")));
+                .data("heartbeatAvailable",
+                        metadata.roots().stream().anyMatch(root -> root.prefix().equals("qlawkus.heartbeat")));
     }
 
     @POST

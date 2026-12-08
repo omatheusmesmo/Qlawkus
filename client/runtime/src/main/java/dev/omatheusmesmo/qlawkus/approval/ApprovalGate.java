@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 
 /**
  * The entry point the tool chain calls instead of running a gated tool. It records the request and

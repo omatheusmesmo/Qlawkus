@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import java.util.List;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 
 /**
  * One owner message from a channel. {@code chatId} is the chat the message belongs to: the allowlist, the
@@ -22,8 +23,7 @@ public record MessagingMessage(
         String replyChatId,
         String context,
         String replyToMessageId,
-        String crewId
-) {
+        String crewId) {
     public MessagingMessage {
         attachments = List.copyOf(attachments);
         replyChatId = replyChatId == null ? chatId : replyChatId;

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.UnaryOperator;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One crew on the board, started by {@code principal}. {@code notified} records that its completion notice

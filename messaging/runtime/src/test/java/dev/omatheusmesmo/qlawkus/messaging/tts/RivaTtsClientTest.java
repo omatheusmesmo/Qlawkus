@@ -8,12 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Optional;
+
 import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
 import org.junit.jupiter.api.Test;
 
 class RivaTtsClientTest {
 
-    private static final byte[] AUDIO = {1, 2, 3};
+    private static final byte[] AUDIO = { 1, 2, 3 };
 
     private String baseUrl;
     private String authorization;
@@ -68,14 +69,45 @@ class RivaTtsClientTest {
 
     private TtsConfig.TtsProvider provider(String language, String responseFormat, String apiKey) {
         return new TtsConfig.TtsProvider() {
-            @Override public String kind() { return "riva"; }
-            @Override public String baseUrl() { return "https://nim.example"; }
-            @Override public Optional<String> apiKey() { return Optional.ofNullable(apiKey); }
-            @Override public String model() { return "nvidia/magpie-tts-multilingual"; }
-            @Override public String voice() { return "Magpie-Multilingual.PT-BR.Diego"; }
-            @Override public String responseFormat() { return responseFormat; }
-            @Override public Optional<String> fallback() { return Optional.empty(); }
-            @Override public Optional<String> language() { return Optional.ofNullable(language); }
+            @Override
+            public String kind() {
+                return "riva";
+            }
+
+            @Override
+            public String baseUrl() {
+                return "https://nim.example";
+            }
+
+            @Override
+            public Optional<String> apiKey() {
+                return Optional.ofNullable(apiKey);
+            }
+
+            @Override
+            public String model() {
+                return "nvidia/magpie-tts-multilingual";
+            }
+
+            @Override
+            public String voice() {
+                return "Magpie-Multilingual.PT-BR.Diego";
+            }
+
+            @Override
+            public String responseFormat() {
+                return responseFormat;
+            }
+
+            @Override
+            public Optional<String> fallback() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> language() {
+                return Optional.ofNullable(language);
+            }
         };
     }
 }

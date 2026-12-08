@@ -3,6 +3,14 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionMatrix;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
@@ -10,12 +18,6 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 class McpPermissionHintsTest {
 
@@ -90,7 +92,8 @@ class McpPermissionHintsTest {
 
     @Test
     void refreshingAConnectionReplacesStaleHintsAndPreservesThemWhenRefreshFails() throws Exception {
-        try (var server = new FakeMcpHttpServer(); var broken = new FakeMcpHttpServer();
+        try (var server = new FakeMcpHttpServer();
+                var broken = new FakeMcpHttpServer();
                 var fixture = new McpFixture(root)) {
             server.protocol.customTools = List.of(
                     new FakeMcpProtocol.ToolSpec("search", "search", true, false),

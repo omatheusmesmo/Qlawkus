@@ -3,9 +3,10 @@ package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.InvalidRequestException;
-import org.junit.jupiter.api.Test;
 
 class CognitionReconcilerSkipMessageTest {
 

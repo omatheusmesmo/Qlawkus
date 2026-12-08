@@ -53,7 +53,6 @@ class GoogleSheetsProcessor {
                 GoogleSheetsRestClient.class.getName(),
                 SheetValues.class.getName(),
                 UpdateValuesRequest.class.getName(),
-                UpdateValuesResponse.class.getName()
-        ).methods().fields().build();
+                UpdateValuesResponse.class.getName()).methods().fields().build();
     }
 }

@@ -1,28 +1,14 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.invocation.InvocationContext;
-import dev.langchain4j.service.tool.ToolExecutionResult;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
-import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkus.arc.Arc;
-import io.quarkus.arc.ManagedContext;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.Startup;
-import io.quarkus.scheduler.Scheduled;
-import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Any;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.APPROVED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.DENIED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTING;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXPIRED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.FAILED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.NEEDS_REVIEW;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.PENDING;
+
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
@@ -33,20 +19,37 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.UnaryOperator;
 
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.APPROVED;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.DENIED;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTED;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTING;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXPIRED;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.FAILED;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.NEEDS_REVIEW;
-import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.PENDING;
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Any;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.invocation.InvocationContext;
+import dev.langchain4j.service.tool.ToolExecutionResult;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.ManagedContext;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.Startup;
+import io.quarkus.scheduler.Scheduled;
+import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 
 /**
  * Owns the lifecycle of gated tool calls: records them, decides them on the owner's word, runs an
  * approved call exactly once, and reports what happened.
  *
- * <p>The safety rests on three rules. A request is only ever moved by a compare-and-set from the status
+ * <p>
+ * The safety rests on three rules. A request is only ever moved by a compare-and-set from the status
  * the caller read, so a second callback finds the request already decided and does nothing. An approval
  * recomputes the binding hash from the stored arguments before it runs, so arguments changed after the
  * owner was asked are refused. And a request interrupted mid-execution is marked {@code NEEDS_REVIEW}
@@ -291,12 +294,12 @@ public class ApprovalService implements ApprovalGate {
             }
             store.transition(request.id(), request.status(), interrupted -> interrupted.settle(NEEDS_REVIEW,
                     REVIEW_SUMMARY)).ifPresent(review -> {
-                meters.approvalNeedsReview();
-                Log.warnf("Approval request %s was interrupted while %s; marked needs-review and not replayed",
-                        review.id(), request.status());
-                notifier.changed(review);
-                notifier.notifyOrigin(review, reviewNotice(review));
-            });
+                        meters.approvalNeedsReview();
+                        Log.warnf("Approval request %s was interrupted while %s; marked needs-review and not replayed",
+                                review.id(), request.status());
+                        notifier.changed(review);
+                        notifier.notifyOrigin(review, reviewNotice(review));
+                    });
         }
     }
 

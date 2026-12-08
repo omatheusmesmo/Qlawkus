@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.config.metadata;
 
-import jakarta.inject.Inject;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.secrets.SecretPropertyCatalog;
-import io.quarkus.runtime.annotations.ConfigPhase;
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -21,6 +14,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.secrets.SecretPropertyCatalog;
+import io.quarkus.runtime.annotations.ConfigPhase;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
 /**
  * Reads the {@code quarkus-config-doc} metadata bundled in every extension's runtime jar
  * ({@code META-INF/quarkus-config-doc/quarkus-config-model.json} +
@@ -31,7 +32,8 @@ import java.util.Set;
  * {@code META-INF/services} discovery), so it automatically reflects whichever optional extensions are
  * actually on the classpath - no central catalog to keep in sync.
  *
- * <p>Scope is {@code qlawkus.*} in full, plus {@code quarkus.*} properties named in the curated
+ * <p>
+ * Scope is {@code qlawkus.*} in full, plus {@code quarkus.*} properties named in the curated
  * allowlist resource ({@link #ALLOWLIST_LOCATION}) - the framework's own config surface is mostly
  * internal tuning the agent operator does not touch day to day. Properties listed in
  * {@link SecretPropertyCatalog} are excluded regardless of scope: a secret is never a candidate for
@@ -117,7 +119,7 @@ public class ConfigMetadataIndex {
     }
 
     private static ConfigPropertyMetadata parseProperty(JsonNode item, String property, String prefix,
-                                                          Map<String, String> javadoc) {
+            Map<String, String> javadoc) {
         String env = item.path("path").path("environmentVariable").asString(null);
         ConfigPhase phase = parsePhase(item.path("phase").asString(null));
         String type = item.path("type").asString(null);
@@ -151,8 +153,8 @@ public class ConfigMetadataIndex {
         Map<String, String> merged = new LinkedHashMap<>();
         for (JsonNode doc : loadJsonDocs(loader, JAVADOC_LOCATION)) {
             JsonNode elements = doc.path("elements");
-            elements.properties().forEach(entry ->
-                    merged.put(entry.getKey(), entry.getValue().path("description").asString(null)));
+            elements.properties()
+                    .forEach(entry -> merged.put(entry.getKey(), entry.getValue().path("description").asString(null)));
         }
         return merged;
     }

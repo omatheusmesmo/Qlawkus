@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 
 @QlawTool
 @ApplicationScoped

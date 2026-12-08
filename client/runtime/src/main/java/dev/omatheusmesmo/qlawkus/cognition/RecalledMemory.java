@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.List;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
-import java.util.List;
 
 /**
  * The block active memory adds to the owner's message for one turn, and its removal before that turn is stored.
  *
- * <p>quarkus-langchain4j stores the augmented user message, not the one the owner wrote, so without the cut every
+ * <p>
+ * quarkus-langchain4j stores the augmented user message, not the one the owner wrote, so without the cut every
  * message in the window would carry the memories recalled for it and resend them on every later turn, including
  * facts the curation has since corrected or deleted. During a turn the memory buffers its messages (the default
  * deferred flush), so the model still sees what was recalled on each call of that turn; the stores apply
@@ -16,35 +18,34 @@ import java.util.List;
  */
 public final class RecalledMemory {
 
-  private static final String SEPARATOR =
-      "\n\nRelevant things you remember (each item is a stored memory, with its source):\n";
+    private static final String SEPARATOR = "\n\nRelevant things you remember (each item is a stored memory, with its source):\n";
 
-  private RecalledMemory() {
-  }
-
-  /** The prompt template of the active memory content injector. */
-  public static String template() {
-    return "{{userMessage}}" + SEPARATOR + "{{contents}}";
-  }
-
-  /** {@code messages} with the recalled block cut from each user message that carries one. */
-  public static List<ChatMessage> withoutRecall(List<ChatMessage> messages) {
-    return messages.stream().map(RecalledMemory::withoutRecall).toList();
-  }
-
-  private static ChatMessage withoutRecall(ChatMessage message) {
-    if (!(message instanceof UserMessage user) || !user.hasSingleText()) {
-      return message;
+    private RecalledMemory() {
     }
-    String text = user.singleText();
-    int recalled = text.indexOf(SEPARATOR);
-    if (recalled < 0) {
-      return message;
+
+    /** The prompt template of the active memory content injector. */
+    public static String template() {
+        return "{{userMessage}}" + SEPARATOR + "{{contents}}";
     }
-    return UserMessage.builder()
-        .name(user.name())
-        .addContent(TextContent.from(text.substring(0, recalled)))
-        .attributes(user.attributes())
-        .build();
-  }
+
+    /** {@code messages} with the recalled block cut from each user message that carries one. */
+    public static List<ChatMessage> withoutRecall(List<ChatMessage> messages) {
+        return messages.stream().map(RecalledMemory::withoutRecall).toList();
+    }
+
+    private static ChatMessage withoutRecall(ChatMessage message) {
+        if (!(message instanceof UserMessage user) || !user.hasSingleText()) {
+            return message;
+        }
+        String text = user.singleText();
+        int recalled = text.indexOf(SEPARATOR);
+        if (recalled < 0) {
+            return message;
+        }
+        return UserMessage.builder()
+                .name(user.name())
+                .addContent(TextContent.from(text.substring(0, recalled)))
+                .attributes(user.attributes())
+                .build();
+    }
 }

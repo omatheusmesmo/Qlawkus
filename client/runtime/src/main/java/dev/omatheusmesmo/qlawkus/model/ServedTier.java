@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.model.chat.response.ChatResponse;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 
+import dev.langchain4j.model.chat.response.ChatResponse;
+
 /**
  * Records which tier of the chat chain produced a reply: the primary, the same-provider secondary, or
  * the Ollama fallback. The guards already know this at the moment they accept an answer; this class
  * carries that fact to the turn log, which runs somewhere else.
  *
- * <p>A blocking call answers on the thread that made it, so the last answer on that thread is the
+ * <p>
+ * A blocking call answers on the thread that made it, so the last answer on that thread is the
  * tier of the reply. A streamed call answers on the provider's callback thread, where that is no
  * longer true, so the answer is kept against the response object, which the stream hands on to the
  * AI service unchanged.
@@ -29,8 +31,7 @@ public final class ServedTier {
 
     private static final ThreadLocal<String> LAST = new ThreadLocal<>();
     private static volatile Last lastInteractive;
-    private static final Map<ChatResponse, String> BY_RESPONSE =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ChatResponse, String> BY_RESPONSE = Collections.synchronizedMap(new WeakHashMap<>());
 
     private ServedTier() {
     }

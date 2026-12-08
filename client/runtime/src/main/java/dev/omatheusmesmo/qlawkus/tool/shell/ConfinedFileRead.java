@@ -37,7 +37,8 @@ public final class ConfinedFileRead {
                 current = current.newDirectoryStream(relative.getName(i), LinkOption.NOFOLLOW_LINKS);
                 directories.add(current);
             }
-            channel = current.newByteChannel(relative.getFileName(), Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS));
+            channel = current.newByteChannel(relative.getFileName(),
+                    Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS));
             return Channels.newInputStream(channel);
         } finally {
             IOException failure = null;

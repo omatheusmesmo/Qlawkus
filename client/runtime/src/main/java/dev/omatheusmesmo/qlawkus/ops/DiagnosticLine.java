@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.ops;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.Objects;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One line of the startup report: a subsystem, its state as {@code key=value} pairs separated by spaces, and

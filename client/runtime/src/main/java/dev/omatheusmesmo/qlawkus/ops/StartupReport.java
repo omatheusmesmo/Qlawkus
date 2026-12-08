@@ -2,20 +2,22 @@ package dev.omatheusmesmo.qlawkus.ops;
 
 import static dev.omatheusmesmo.qlawkus.ops.DiagnosticLine.Severity.DEGRADED;
 
-import io.quarkus.arc.ClientProxy;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.interceptor.Interceptor;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
 
 @ApplicationScoped
 public class StartupReport {
@@ -49,7 +51,7 @@ public class StartupReport {
 
     public static String block(List<DiagnosticLine> lines) {
         return Stream.concat(Stream.of("Qlawkus ready"),
-                        lines.stream().map(line -> "  %-16s %s".formatted(line.subsystem(), line.summary())))
+                lines.stream().map(line -> "  %-16s %s".formatted(line.subsystem(), line.summary())))
                 .collect(Collectors.joining("\n"));
     }
 

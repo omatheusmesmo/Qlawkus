@@ -1,11 +1,9 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
-import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
-import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tool.shell.InteractiveShellTool;
-import dev.omatheusmesmo.qlawkus.tool.shell.PtySessionManager;
-import io.quarkus.security.Authenticated;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -14,9 +12,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
-import java.io.IOException;
-import java.util.List;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
+import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.shell.InteractiveShellTool;
+import dev.omatheusmesmo.qlawkus.tool.shell.PtySessionManager;
+import io.quarkus.security.Authenticated;
 
 @Path("/api/test/pty")
 @Authenticated

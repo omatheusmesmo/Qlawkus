@@ -3,19 +3,21 @@ package dev.omatheusmesmo.qlawkus.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import io.smallrye.config.ConfigSourceFactory;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Locks how a tool's own database is switched on at boot. The published image carries the Brag and
@@ -31,8 +33,7 @@ class NamedDatasourceConfigSourceTest {
     @TempDir
     Path directory;
 
-    private final ConfigSourceFactory factory =
-            context -> NamedDatasourceConfigSource.sources(context, "brag");
+    private final ConfigSourceFactory factory = context -> NamedDatasourceConfigSource.sources(context, "brag");
 
     @Test
     void withoutAUrlInProdTheWholeDatabaseStaysOff() {

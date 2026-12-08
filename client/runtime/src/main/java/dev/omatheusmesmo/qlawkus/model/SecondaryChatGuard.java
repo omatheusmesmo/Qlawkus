@@ -1,17 +1,18 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.smallrye.faulttolerance.api.TypedGuard;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
-import java.time.temporal.ChronoUnit;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * The guard of the secondary chat tier: the same-provider model tried after the primary gives up and
@@ -21,11 +22,13 @@ import java.util.function.Supplier;
  * already spent the primary's retry budget, and a further long retry loop would only delay the switch to
  * the local model.
  *
- * <p>Like {@link PrimaryChatGuard} it runs every attempt on the calling thread and passes the next tier
+ * <p>
+ * Like {@link PrimaryChatGuard} it runs every attempt on the calling thread and passes the next tier
  * through a {@link ThreadLocal}. Its fallback is always the Ollama tier, so a secondary failure is never
  * an answer by itself.
  *
- * <p>Unlike the primary, a permanent answer (a retired model, a key no longer entitled to it) is not
+ * <p>
+ * Unlike the primary, a permanent answer (a retired model, a key no longer entitled to it) is not
  * retried but still falls through and still counts towards the breaker. The primary surfaces such an
  * error because it means the deployment is misconfigured; here the primary has already failed, so
  * surfacing the secondary's error would turn a degraded reply into none at all, on every turn of the

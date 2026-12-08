@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
@@ -9,15 +12,14 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Measures a chat request against a model's context window and makes it fit. The count is an estimate, not
  * the provider's tokenizer: three characters per token, which overcounts English prose and is close for
  * JSON and code, plus a few tokens per message, so a request it passes leaves room rather than none.
  *
- * <p>Only tool results are cut, the longest first, keeping the start and the end of each with a marker that
+ * <p>
+ * Only tool results are cut, the longest first, keeping the start and the end of each with a marker that
  * tells the model text was removed. The instructions, the owner's words, the model's own messages and the
  * tool definitions are never touched: a request whose fixed part does not fit is refused.
  */

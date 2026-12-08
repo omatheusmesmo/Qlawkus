@@ -5,13 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
-import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import java.util.logging.LogRecord;
+
 import org.jboss.logmanager.MDC;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 
 class AgentTurnLogTest {
 

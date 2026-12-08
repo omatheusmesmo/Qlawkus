@@ -1,27 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
-import discord4j.common.util.Snowflake;
-import discord4j.core.GatewayDiscordClient;
-import discord4j.core.object.emoji.Emoji;
-import discord4j.discordjson.json.ApplicationEmojiCreateRequest;
-import discord4j.discordjson.json.ApplicationEmojiDataList;
-import discord4j.discordjson.json.EmojiData;
-import discord4j.rest.RestClient;
-import discord4j.rest.service.EmojiService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
-import reactor.core.publisher.Mono;
-
-import java.io.IOException;
-import java.util.Base64;
-import java.util.List;
-import java.util.Optional;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,6 +10,29 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
+import discord4j.common.util.Snowflake;
+import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.emoji.Emoji;
+import discord4j.discordjson.json.ApplicationEmojiCreateRequest;
+import discord4j.discordjson.json.ApplicationEmojiDataList;
+import discord4j.discordjson.json.EmojiData;
+import discord4j.rest.RestClient;
+import discord4j.rest.service.EmojiService;
+import reactor.core.publisher.Mono;
 
 class DiscordAppEmojisTest {
 
@@ -129,7 +130,7 @@ class DiscordAppEmojisTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "   ", "not-a-number"})
+    @ValueSource(strings = { "", "   ", "not-a-number" })
     void noUsableApplicationIdSkipsTheSyncWithoutCallingDiscord(String applicationId) {
         appEmojis.sync(gateway, applicationId);
 

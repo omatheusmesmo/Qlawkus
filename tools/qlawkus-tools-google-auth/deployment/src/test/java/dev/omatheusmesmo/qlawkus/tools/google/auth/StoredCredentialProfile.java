@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -10,8 +8,11 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.util.Map;
+
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 /**
  * Boots over a keystore that an earlier run left behind with a Google credential in it, the state a

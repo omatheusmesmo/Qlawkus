@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Random;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
 
 /**
  * A static random generator is initialised at image build time in native mode and fails the build

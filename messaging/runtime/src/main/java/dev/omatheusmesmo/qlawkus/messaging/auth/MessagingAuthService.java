@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.auth;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import io.smallrye.config.Converters;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.spi.Converter;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import io.smallrye.config.Converters;
 
 @ApplicationScoped
 public class MessagingAuthService {
@@ -18,8 +20,7 @@ public class MessagingAuthService {
     MessagingAuthConfig config;
 
     public static final String WILDCARD = "*";
-    private static final Converter<List<String>> IDS =
-            Converters.newCollectionConverter(value -> value, ArrayList::new);
+    private static final Converter<List<String>> IDS = Converters.newCollectionConverter(value -> value, ArrayList::new);
 
     public boolean isAuthorized(MessagingMessage message) {
         List<String> allowed = listedIds(config.allowedUsers(), message.providerId());
@@ -35,7 +36,7 @@ public class MessagingAuthService {
         }
         String raw = allowedUsers.getOrDefault(providerId, Optional.empty()).orElse("");
         List<String> ids = IDS.convert(raw);
-        return (ids == null ? List.<String>of() : ids).stream()
+        return (ids == null ? List.<String> of() : ids).stream()
                 .filter(id -> id != null && !id.isBlank())
                 .toList();
     }

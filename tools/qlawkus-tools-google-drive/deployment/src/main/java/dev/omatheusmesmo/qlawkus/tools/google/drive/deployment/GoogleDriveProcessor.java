@@ -2,10 +2,10 @@ package dev.omatheusmesmo.qlawkus.tools.google.drive.deployment;
 
 import dev.omatheusmesmo.qlawkus.tools.google.auth.deployment.GoogleScopeBuildItem;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.DriveTool;
-import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDrivePermissionDefaults;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveConfig;
-import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveRestClient;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveDownloadClient;
+import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDrivePermissionDefaults;
+import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveRestClient;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveScopes;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.GoogleDriveUploadClient;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFile;
@@ -64,7 +64,6 @@ class GoogleDriveProcessor {
                 DriveFile.class.getName(),
                 DrivePermission.class.getName(),
                 DrivePermissionRequest.class.getName(),
-                DriveTrashRequest.class.getName()
-        ).methods().fields().build();
+                DriveTrashRequest.class.getName()).methods().fields().build();
     }
 }

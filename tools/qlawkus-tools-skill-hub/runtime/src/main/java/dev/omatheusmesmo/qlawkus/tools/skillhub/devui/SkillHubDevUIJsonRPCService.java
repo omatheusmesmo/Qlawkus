@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub.devui;
 
-import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHub;
-import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillRef;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHub;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillRef;
 
 /**
  * Backs the Skill Hub card, letting a developer search the remote registry and install a skill
  * without going through the agent. Installing writes to the owned skill root, so the skill enters
  * the injected index on the next turn - the same path the {@code installSkill} tool takes.
  *
- * <p>The Dev UI deliberately bypasses the hub's {@code approval-mode} preview: that gate exists to
+ * <p>
+ * The Dev UI deliberately bypasses the hub's {@code approval-mode} preview: that gate exists to
  * stop the model installing something unattended, and a developer clicking Install in their own dev
  * console has already given the approval the gate asks for.
  */

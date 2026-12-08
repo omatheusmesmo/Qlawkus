@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import tools.jackson.databind.JsonNode;
-import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpServer;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import io.vertx.core.Vertx;
+import io.vertx.core.http.HttpServer;
+import tools.jackson.databind.JsonNode;
 
 /** Real loopback JSON-RPC server, supporting both released MCP protocol variants. */
 final class FakeMcpHttpServer implements AutoCloseable {

@@ -1,19 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
-import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.test.junit.QuarkusTest;
-import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
-import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,8 +18,22 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.*;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
+import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class ShellToolTest {
@@ -690,11 +692,14 @@ class ShellToolTest {
     @Test
     void outputCapture_truncatesAtMaxBytes() {
         java.io.ByteArrayInputStream input = new java.io.ByteArrayInputStream(
-                "line1\nline2\nline3\n".repeat(100000).getBytes(java.nio.charset.StandardCharsets.UTF_8)
-        );
+                "line1\nline2\nline3\n".repeat(100000).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         OutputCapture capture = new OutputCapture(input, 500, 10000);
         capture.start();
-        try { capture.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        try {
+            capture.join(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         assertTrue(capture.isTruncated(), "Output should be truncated at maxBytes=500");
     }
 
@@ -705,11 +710,14 @@ class ShellToolTest {
             sb.append("line").append(i).append("\n");
         }
         java.io.ByteArrayInputStream input = new java.io.ByteArrayInputStream(
-                sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)
-        );
+                sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
         OutputCapture capture = new OutputCapture(input, 1_048_576, 10);
         capture.start();
-        try { capture.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        try {
+            capture.join(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         String output = capture.getOutput();
         assertTrue(capture.isTruncated(), "Output should be truncated at maxLines=10");
         long lineCount = output.lines().count();
@@ -719,11 +727,14 @@ class ShellToolTest {
     @Test
     void outputCapture_noTruncationUnderLimits() {
         java.io.ByteArrayInputStream input = new java.io.ByteArrayInputStream(
-            "hello\n".getBytes(java.nio.charset.StandardCharsets.UTF_8)
-        );
+                "hello\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         OutputCapture capture = new OutputCapture(input, 1_048_576, 5000);
         capture.start();
-        try { capture.join(5000); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        try {
+            capture.join(5000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         assertFalse(capture.isTruncated(), "Small output should not be truncated");
         assertEquals("hello\n", capture.getOutput());
     }
@@ -750,7 +761,7 @@ class ShellToolTest {
         if (!env.isEmpty()) {
             String firstKey = env.keySet().iterator().next();
             assertTrue(result.stdout().contains(firstKey),
-                "Process environment should contain workspace env var " + firstKey + ", got: " + result.stdout());
+                    "Process environment should contain workspace env var " + firstKey + ", got: " + result.stdout());
         }
     }
 
@@ -969,7 +980,7 @@ class ShellToolTest {
         assertEquals(0, statusResult.exitCode(), "git status should succeed: " + statusResult);
 
         CommandResult writeFileResult = shellTool.runCommand(
-            "echo 'hello git' > git-workflow-test-dir/test.txt", null, 10);
+                "echo 'hello git' > git-workflow-test-dir/test.txt", null, 10);
         assertEquals(0, writeFileResult.exitCode(), "Creating a file should succeed");
 
         CommandResult diffResult = shellTool.runCommand("git -C git-workflow-test-dir diff", null, 10);

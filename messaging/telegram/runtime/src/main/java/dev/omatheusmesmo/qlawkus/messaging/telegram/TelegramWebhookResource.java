@@ -1,9 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Uni;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -12,8 +11,11 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 
 @Path("/api/webhook/telegram")
 public class TelegramWebhookResource {
@@ -56,7 +58,8 @@ public class TelegramWebhookResource {
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .flatMap(adapter::receiveUpdate)
                 .subscribe().with(
-                        r -> {},
+                        r -> {
+                        },
                         err -> Log.errorf(err, "Telegram processing error updateId=%d", update.updateId()));
 
         return Uni.createFrom().item(Response.ok().build());
@@ -72,7 +75,8 @@ public class TelegramWebhookResource {
         }
         adapter.handleCallback(update)
                 .subscribe().with(
-                        r -> {},
+                        r -> {
+                        },
                         err -> Log.errorf(err, "Telegram callback processing error updateId=%d", update.updateId()));
         return Uni.createFrom().item(Response.ok().build());
     }

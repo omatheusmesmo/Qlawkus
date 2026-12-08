@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -9,13 +17,6 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WhatsAppCardMessagesTest {
 
@@ -41,7 +42,8 @@ class WhatsAppCardMessagesTest {
     void fourOptionsAreAListWithOneRowPerOption() {
         WhatsAppApiClient.Interactive interactive = WhatsAppCardMessages.interactive(
                 card(approve(), deny(), action("Later", "qa:later:" + ID, CardTone.NEUTRAL),
-                        action("Never", "qa:never:" + ID, CardTone.NEUTRAL))).orElseThrow();
+                        action("Never", "qa:never:" + ID, CardTone.NEUTRAL)))
+                .orElseThrow();
 
         assertEquals("list", interactive.type());
         assertNull(interactive.action().buttons());

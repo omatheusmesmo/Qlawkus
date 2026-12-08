@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,14 +21,16 @@ class FetchPolicyTest {
             "http://192.168.1.1/", "http://172.16.0.1/", "http://172.31.255.255/", "http://169.254.169.254/latest/meta-data/",
             "http://100.64.0.1/", "http://0.0.0.0/", "http://[::1]/", "http://[fc00::1]/", "http://[fe80::1]/",
             "http://[::ffff:127.0.0.1]/", "http://[::ffff:10.0.0.1]/", "http://2130706433/",
-            "http://224.0.0.1/", "http://[64:ff9b::7f00:1]/", "http://[2002:7f00:1::]/", "http://192.0.0.8/", "http://198.18.0.1/", "http://240.0.0.1/"})
+            "http://224.0.0.1/", "http://[64:ff9b::7f00:1]/", "http://[2002:7f00:1::]/", "http://192.0.0.8/",
+            "http://198.18.0.1/", "http://240.0.0.1/" })
     void refusesEveryNonPublicAddress(String url) {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class, () -> policy.check(URI.create(url)));
         assertTrue(refusal.getMessage().contains("private") || refusal.getMessage().contains("loopback"), refusal.getMessage());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"ftp://93.184.216.34/file", "file:///etc/passwd", "gopher://93.184.216.34/", "jar:http://93.184.216.34/a!/"})
+    @ValueSource(strings = { "ftp://93.184.216.34/file", "file:///etc/passwd", "gopher://93.184.216.34/",
+            "jar:http://93.184.216.34/a!/" })
     void refusesSchemesOtherThanHttpAndHttps(String url) {
         assertThrows(IllegalArgumentException.class, () -> policy.check(URI.create(url)));
     }
@@ -45,7 +48,8 @@ class FetchPolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://blocked.example/", "https://BLOCKED.example/", "https://www.blocked.example/a", "https://deep.sub.blocked.example/"})
+    @ValueSource(strings = { "https://blocked.example/", "https://BLOCKED.example/", "https://www.blocked.example/a",
+            "https://deep.sub.blocked.example/" })
     void refusesBlockedDomainsAndTheirSubdomains(String url) {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class, () -> policy.check(URI.create(url)));
         assertTrue(refusal.getMessage().contains("blocked"), refusal.getMessage());
@@ -74,7 +78,8 @@ class FetchPolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"https://93.184.216.34/", "http://93.184.216.34:8080/a?b=c", "https://[2606:2800:220:1:248:1893:25c8:1946]/"})
+    @ValueSource(strings = { "https://93.184.216.34/", "http://93.184.216.34:8080/a?b=c",
+            "https://[2606:2800:220:1:248:1893:25c8:1946]/" })
     void allowsPublicHttpAndHttpsAddresses(String url) {
         assertDoesNotThrow(() -> policy.check(URI.create(url)));
     }

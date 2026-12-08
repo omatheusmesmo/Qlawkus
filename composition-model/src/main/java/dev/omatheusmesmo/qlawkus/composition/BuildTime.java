@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.composition;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * The {@code build-time} section of {@code agent.yml}: which capabilities the pom generator should

@@ -1,38 +1,40 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
+
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
-import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
+import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.smallrye.mutiny.subscription.Cancellable;
 import io.vertx.core.buffer.Buffer;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
-
-import java.net.URI;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
 
 @ApplicationScoped
 public class TelegramProviderAdapter implements MessagingProvider {
@@ -41,8 +43,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
     static final String WRITING_REACTION = "\u270D";
     static final String DONE_REACTION = "\uD83D\uDC4C";
     private static final String MARKDOWN_V2 = "MarkdownV2";
-    private static final TelegramBotClient.LinkPreviewOptions NO_LINK_PREVIEW =
-            new TelegramBotClient.LinkPreviewOptions(true);
+    private static final TelegramBotClient.LinkPreviewOptions NO_LINK_PREVIEW = new TelegramBotClient.LinkPreviewOptions(true);
 
     @Inject
     TelegramConfig config;
@@ -86,13 +87,16 @@ public class TelegramProviderAdapter implements MessagingProvider {
     private Cancellable startTypingIndicator(String chatId) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
-            return () -> { };
+            return () -> {
+            };
         }
         sendChatAction(token.get(), chatId);
         return Multi.createFrom().ticks().every(Duration.ofSeconds(4))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().invoke(tick -> sendChatAction(token.get(), chatId))
-                .subscribe().with(ignored -> { }, error -> { });
+                .subscribe().with(ignored -> {
+                }, error -> {
+                });
     }
 
     private void sendChatAction(String token, String chatId) {
@@ -220,7 +224,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
                                     CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT), null, null,
                                     NO_LINK_PREVIEW));
                     return response == null || response.result() == null
-                            ? Optional.<String>empty()
+                            ? Optional.<String> empty()
                             : Optional.of(String.valueOf(response.result().messageId()));
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
@@ -379,8 +383,8 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
         @Override
         public String post(String chatId, String text) {
-            TelegramBotClient.SendMessageResponse response =
-                    botClient.sendMessage(token, new TelegramBotClient.SendMessageRequest(chatId, text, null));
+            TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token,
+                    new TelegramBotClient.SendMessageRequest(chatId, text, null));
             if (response == null || response.result() == null) {
                 throw new IllegalStateException("Telegram sendMessage returned no message");
             }
@@ -406,7 +410,8 @@ public class TelegramProviderAdapter implements MessagingProvider {
         String chatId = String.valueOf(msg.chat().id());
         String text = msg.text() != null ? msg.text() : "";
         var attachments = mapAttachments(msg);
-        if (!attachments.isEmpty() && msg.caption() != null) text = msg.caption();
+        if (!attachments.isEmpty() && msg.caption() != null)
+            text = msg.caption();
         String replyToMessageId = msg.replyToMessage() == null
                 ? null
                 : String.valueOf(msg.replyToMessage().messageId());
@@ -419,7 +424,8 @@ public class TelegramProviderAdapter implements MessagingProvider {
             var document = message.document();
             return List.of(new ChatAttachment(document.mimeType(), document.size(), () -> fetchAttachment(document.fileId())));
         }
-        if (message.photo() == null || message.photo().isEmpty()) return List.of();
+        if (message.photo() == null || message.photo().isEmpty())
+            return List.of();
         // Telegram lists the available renditions in size order. Keep the largest that could fit.
         for (var photo : message.photo().reversed()) {
             if (photo.size() == null || photo.size() <= ChatAttachment.MAX_BYTES) {

@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
+import java.util.List;
+import java.util.stream.Collectors;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+
 import org.eclipse.microprofile.config.Config;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
 
 @ApplicationScoped
 public class MessagingDiagnostics implements DiagnosticsContributor {

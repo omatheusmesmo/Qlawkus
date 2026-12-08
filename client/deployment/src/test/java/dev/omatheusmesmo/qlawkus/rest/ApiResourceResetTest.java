@@ -1,11 +1,17 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.hamcrest.Matchers.containsString;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
@@ -13,9 +19,6 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * {@code /reset} on the REST chat (and so the console) clears the conversation itself, on both paths, and never
@@ -89,8 +92,8 @@ class ApiResourceResetTest {
     }
 
     private void assertNoModelRequestCarriedTheCommand() {
-        wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))).forEach(request ->
-                assertFalse(request.getBodyAsString().toLowerCase().contains("/reset"),
+        wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat")))
+                .forEach(request -> assertFalse(request.getBodyAsString().toLowerCase().contains("/reset"),
                         "the model received the /reset command"));
     }
 

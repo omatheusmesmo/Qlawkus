@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
 import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
 
 /**
  * Default speech adapter: the messaging text-to-speech router. Providers are the same

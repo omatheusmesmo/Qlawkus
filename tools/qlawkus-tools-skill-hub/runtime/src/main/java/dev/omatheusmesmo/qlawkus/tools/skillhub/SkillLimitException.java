@@ -7,9 +7,9 @@ package dev.omatheusmesmo.qlawkus.tools.skillhub;
  */
 final class SkillLimitException extends IllegalArgumentException {
 
-  private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 1L;
 
-  SkillLimitException(String message) {
-    super(message);
-  }
+    SkillLimitException(String message) {
+        super(message);
+    }
 }

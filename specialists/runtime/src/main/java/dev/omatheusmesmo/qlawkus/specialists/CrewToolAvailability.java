@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.Set;
+import java.util.function.Function;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
 import dev.omatheusmesmo.qlawkus.tool.ToolAvailability;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * Keeps the crew tools away from the model while crews are turned off, and offers a crew worker only the

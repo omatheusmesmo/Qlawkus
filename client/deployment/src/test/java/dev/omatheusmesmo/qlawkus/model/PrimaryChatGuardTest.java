@@ -1,5 +1,18 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+import java.util.logging.LogRecord;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.NonRetriableException;
@@ -8,24 +21,14 @@ import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
-import java.util.logging.LogRecord;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Exercises the retry + circuit breaker + fallback pipeline directly against plain suppliers, without
  * a real {@code ChatModel} or network stub - the policy under test lives entirely in this class, and
  * {@link FallbackChatModel}/{@link FallbackStreamingChatModel} are thin callers of it.
  *
- * <p>{@link PrimaryChatGuard} is {@code @ApplicationScoped} and {@code @Startup}: one instance, one
+ * <p>
+ * {@link PrimaryChatGuard} is {@code @ApplicationScoped} and {@code @Startup}: one instance, one
  * registered circuit breaker, shared by every test method in this class (and by any other test class
  * that boots the same app). The breaker is reset before each test so failures from one test cannot
  * leave the next one starting HALF_OPEN or OPEN.

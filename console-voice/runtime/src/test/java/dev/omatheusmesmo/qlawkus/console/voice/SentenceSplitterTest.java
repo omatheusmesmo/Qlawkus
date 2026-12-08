@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class SentenceSplitterTest {
@@ -48,7 +49,7 @@ class SentenceSplitterTest {
         assertFalse(out.isEmpty(), "a run longer than the limit is emitted");
         assertTrue(out.stream().allMatch(part -> part.length() <= 20), "no piece exceeds the limit: " + out);
         assertEquals("alpha beta gamma delta epsilon zeta", String.join(" ", out)
-            + " " + splitter.flush().orElse("").trim());
+                + " " + splitter.flush().orElse("").trim());
     }
 
     @Test

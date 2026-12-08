@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
-import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -20,13 +9,28 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
+import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+
 /**
  * Runs a script that ships in a skill's {@code scripts/} folder. The script runs through
  * {@link ShellTool#runCommand}, so the command filter, the child environment (which withholds the
  * agent's secrets), output redaction and caps, the process limit and the audit log all apply as they do
  * to any shell command.
  *
- * <p>Two tools exist because the owner's approval is decided per tool name: scripts of the agent's own
+ * <p>
+ * Two tools exist because the owner's approval is decided per tool name: scripts of the agent's own
  * skills run at once, scripts a Skill Hub install wrote wait for the owner on every call. Each tool
  * refuses the other kind, so the approval cannot be skipped by picking the other name.
  */

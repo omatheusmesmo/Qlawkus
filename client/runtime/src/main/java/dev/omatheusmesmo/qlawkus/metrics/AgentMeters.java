@@ -1,5 +1,18 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.function.LongSupplier;
+import java.util.function.ToDoubleFunction;
+import java.util.function.ToLongFunction;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -11,29 +24,19 @@ import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import io.quarkiverse.langchain4j.compaction.CompactionReport;
 import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-
-import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import java.util.function.LongSupplier;
-import java.util.function.ToDoubleFunction;
-import java.util.function.ToLongFunction;
 
 /**
  * The one place every Qlawkus metric name is written down, and the only thing in the agent that
  * touches a {@link MeterRegistry} directly.
  *
- * <p>A metric name is a public contract: it becomes a time series, then a dashboard panel, then an
+ * <p>
+ * A metric name is a public contract: it becomes a time series, then a dashboard panel, then an
  * alert. Renaming one later breaks history silently, so the names live here as constants rather than
  * as string literals spread across call sites, the same single-source discipline that governs
  * {@code MemorySource} and {@code CompositionPaths}.
  *
- * <p>Telemetry is composable, so the registry may legitimately be absent: {@code micrometer-core} is
+ * <p>
+ * Telemetry is composable, so the registry may legitimately be absent: {@code micrometer-core} is
  * an always-present API, while the registry and exporter ship in the optional
  * {@code qlawkus-observability} extension. When no registry bean is resolvable every method here is
  * a no-op, which is what lets a locked-down distribution omit telemetry at module level instead of
@@ -102,7 +105,10 @@ public class AgentMeters {
     /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a gated call was refused before any request existed. */
     public static final String APPROVAL_REFUSED = "refused";
 
-    /** The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a conversation asked again for a call that is still pending in it. */
+    /**
+     * The {@code outcome} tag of {@link #APPROVAL_REQUESTS} when a conversation asked again for a call that is still pending in
+     * it.
+     */
     public static final String APPROVAL_REUSED = "reused";
 
     /** The {@code outcome} tag of {@link #APPROVAL_DECISIONS} for an owner approval. */
@@ -135,7 +141,9 @@ public class AgentMeters {
     /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a delete or a send held by the unattended floor. */
     public static final String UNATTENDED_REASON_FLOOR = "floor";
 
-    /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a non-read held because the heartbeat is in read-only mode. */
+    /**
+     * The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a non-read held because the heartbeat is in read-only mode.
+     */
     public static final String UNATTENDED_REASON_READ_ONLY = "read_only";
 
     /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a tool the build did not classify, held in read-only mode. */
@@ -307,12 +315,14 @@ public class AgentMeters {
     /**
      * Runs the embedding of one fact, already split into {@code segments}, and records its outcome.
      *
-     * <p>The outcome is the point. Chunking cannot fail in any way worth measuring, but embedding
+     * <p>
+     * The outcome is the point. Chunking cannot fail in any way worth measuring, but embedding
      * can, and a fact that never embeds is the failure that orphans a markdown file and aborts the
      * whole reconcile on the next boot. Measuring at chunk time instead would report a success
      * before anything had been sent to the model.
      *
-     * <p>A thrown exception is recorded as a failure and rethrown unchanged: telemetry observes the
+     * <p>
+     * A thrown exception is recorded as a failure and rethrown unchanged: telemetry observes the
      * embed, it never swallows what it did.
      */
     public void embedFact(int segments, Runnable embed) {
@@ -363,7 +373,8 @@ public class AgentMeters {
      * number of items processed. Wrapping at the call site rather than intercepting keeps this honest
      * for scheduled methods, which Quarkus invokes directly on the bean.
      *
-     * <p>A thrown exception is recorded as a failed run and rethrown unchanged: telemetry observes
+     * <p>
+     * A thrown exception is recorded as a failed run and rethrown unchanged: telemetry observes
      * the job, it never swallows what the job did.
      */
     public long timeJob(String job, LongSupplier work) {
@@ -595,11 +606,14 @@ public class AgentMeters {
     }
 
     void taskTransition(@Observes TaskAuditEvent event) {
-        if (registry == null) return;
+        if (registry == null)
+            return;
         String firing = TASK_FIRING_OUTCOMES.get(event.stage());
-        if (firing != null) registry.counter(TASK_FIRED, TAG_OUTCOME, firing).increment();
+        if (firing != null)
+            registry.counter(TASK_FIRED, TAG_OUTCOME, firing).increment();
         String delivery = TASK_DELIVERY_OUTCOMES.get(event.stage());
-        if (delivery != null) registry.counter(TASK_DELIVERY, TAG_OUTCOME, delivery).increment();
+        if (delivery != null)
+            registry.counter(TASK_DELIVERY, TAG_OUTCOME, delivery).increment();
     }
 
     void onCompaction(@Observes CompactionReport report) {

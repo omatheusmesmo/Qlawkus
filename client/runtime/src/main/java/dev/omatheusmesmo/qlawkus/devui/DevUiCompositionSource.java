@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.devui;
 
-import dev.omatheusmesmo.qlawkus.composition.BuildTime;
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
-import dev.omatheusmesmo.qlawkus.composition.Posture;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.composition.BuildTime;
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
+import dev.omatheusmesmo.qlawkus.composition.Posture;
 
 /**
  * Read/write access to the application's own {@code agent.yml}, pointing at the file under
@@ -17,7 +18,8 @@ import java.util.List;
  * pom generator and reloads, while an edit to the build output would be silently discarded on the
  * next build.
  *
- * <p>Only ever constructed by the Dev UI build step, which runs in local dev mode. The path is null
+ * <p>
+ * Only ever constructed by the Dev UI build step, which runs in local dev mode. The path is null
  * when the application has no workspace module (a built artifact rather than a source checkout), and
  * every mutating call then refuses rather than guessing a location.
  */
@@ -90,7 +92,8 @@ public class DevUiCompositionSource {
      * hand-authored file whose header usually explains the composition policy - silently deleting
      * that on the first toggle would be a poor trade for a one-line edit.
      *
-     * <p>Only the leading comment block survives; comments further down, interleaved with the
+     * <p>
+     * Only the leading comment block survives; comments further down, interleaved with the
      * entries, are still lost. Preserving those would mean editing the YAML as text rather than as a
      * model, which trades a rare convenience for a parser this code deliberately does not own.
      */

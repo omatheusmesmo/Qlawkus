@@ -5,26 +5,30 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
-import io.quarkus.scheduler.Scheduler;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
+
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
+import io.quarkus.scheduler.Scheduler;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
 
 /**
  * Boots the agent over a state root that already holds records from an earlier run, which is the
  * redeploy case the restore exists for. The restorer is an eager startup bean, so these assertions
  * observe what boot itself did, not a call made by the test.
  *
- * <p>The profile seeds the directory once, before the application starts, and the ids are literal
+ * <p>
+ * The profile seeds the directory once, before the application starts, and the ids are literal
  * constants: a profile and its test can be loaded by different classloaders, so generated values would
  * differ between the seeded records and the test's view of them.
  */

@@ -1,13 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Builds the payloads for a card WhatsApp draws natively: up to three options as reply buttons, four as a

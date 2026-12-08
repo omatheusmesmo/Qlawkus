@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.omatheusmesmo.qlawkus.config.CostConfig;
-import io.quarkiverse.langchain4j.cost.CostEstimator;
+import java.math.BigDecimal;
+import java.math.MathContext;
+
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.math.BigDecimal;
-import java.math.MathContext;
+
+import dev.omatheusmesmo.qlawkus.config.CostConfig;
+import io.quarkiverse.langchain4j.cost.CostEstimator;
 
 /**
  * Prices the token counts quarkus-langchain4j already reports, which is what turns on the
@@ -14,15 +16,18 @@ import java.math.MathContext;
  * spends without anyone watching, so cost per job and per channel is a number the owner wants before
  * the invoice rather than after.
  *
- * <p>A distribution whose billing is not a flat per-token rate - tiered pricing, a committed-spend
+ * <p>
+ * A distribution whose billing is not a flat per-token rate - tiered pricing, a committed-spend
  * contract, a self-hosted model that costs nothing per call - declares its own {@link CostEstimator}
  * at the default priority, and it is consulted first.
  *
- * <p>Reports nothing unless {@code qlawkus.cost.enabled} is set. An estimate is indistinguishable
+ * <p>
+ * Reports nothing unless {@code qlawkus.cost.enabled} is set. An estimate is indistinguishable
  * from a measurement once it reaches a dashboard, and a price left at its default would be a
  * confident zero.
  *
- * <p>The priority sits below an unannotated bean (0) so a consuming application's own estimator is
+ * <p>
+ * The priority sits below an unannotated bean (0) so a consuming application's own estimator is
  * consulted first, and above the provider built-ins, which sit at {@link Integer#MIN_VALUE} for that
  * same reason. Ordering is the whole selection mechanism here: {@code CostEstimatorService} injects
  * {@code @All List<CostEstimator>} and takes the first one whose {@code supports} returns true, so

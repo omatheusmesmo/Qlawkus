@@ -6,7 +6,7 @@ package dev.omatheusmesmo.qlawkus.skill;
  * the prompt compact) but remain loadable on demand. Using a skill revives it to {@code ACTIVE}.
  */
 public enum SkillState {
-  ACTIVE,
-  STALE,
-  ARCHIVED
+    ACTIVE,
+    STALE,
+    ARCHIVED
 }

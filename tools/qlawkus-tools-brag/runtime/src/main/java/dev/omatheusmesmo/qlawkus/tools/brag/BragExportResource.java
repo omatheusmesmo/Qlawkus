@@ -1,16 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.MediaType;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.security.Authenticated;
 
 @Path("/api/brag")
 @Authenticated

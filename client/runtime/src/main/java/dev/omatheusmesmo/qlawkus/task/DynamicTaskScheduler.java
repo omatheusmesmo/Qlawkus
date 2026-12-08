@@ -1,5 +1,28 @@
 package dev.omatheusmesmo.qlawkus.task;
 
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
 import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
@@ -19,40 +42,21 @@ import io.quarkus.logging.Log;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.time.DateTimeException;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 /**
  * Tasks the agent schedules at the owner's request, kept apart from the application's own
  * {@code @Scheduled} jobs. A task is a record plus a Quartz job registered under a namespaced UUID, so
  * cancelling one can never touch a static job.
  *
- * <p>Every task is written to a {@link ScheduledTaskStore} before it is reported as scheduled, and
+ * <p>
+ * Every task is written to a {@link ScheduledTaskStore} before it is reported as scheduled, and
  * removed from it when cancelled or when a one-time task retires. {@link #restore()} registers the
  * stored tasks again after a restart. A one-time task whose time passed while the agent was down is
  * marked {@link TaskStatus#MISSED} and never run; a schedule the scheduler cannot run is marked
  * {@link TaskStatus#INVALID}. Both stay listed until cancelled, so the owner can be told.
  *
- * <p>A run replays the task into the conversation that scheduled it, through {@link AgentRunner}, with the
+ * <p>
+ * A run replays the task into the conversation that scheduled it, through {@link AgentRunner}, with the
  * destination restored as the delivery context, and hands the reply to {@link WorkflowResultReadyEvent}
  * for whichever messaging channel the destination names. A one-time task removes its record before the
  * model is called, so a run that fails still leaves nothing scheduled. Delivery is best effort: a reply
@@ -294,7 +298,7 @@ public class DynamicTaskScheduler {
         if (fields.length != CRON_FIELDS_WITH_YEAR || !"?".equals(fields[5])) {
             return false;
         }
-        for (int index : new int[] {0, 1, 2, 3, 4}) {
+        for (int index : new int[] { 0, 1, 2, 3, 4 }) {
             if (!LITERAL_FIELD.matcher(fields[index]).matches()) {
                 return false;
             }

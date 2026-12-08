@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
+import java.util.regex.Pattern;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.regex.Pattern;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 @RegisterForReflection
 public record SpecialistDefinition(

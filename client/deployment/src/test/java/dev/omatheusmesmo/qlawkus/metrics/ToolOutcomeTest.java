@@ -3,17 +3,18 @@ package dev.omatheusmesmo.qlawkus.metrics;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
+import java.util.List;
+import java.util.logging.LogRecord;
+
+import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.util.List;
-import java.util.logging.LogRecord;
-import org.junit.jupiter.api.Test;
-
-import static org.mockito.Mockito.mock;
 
 class ToolOutcomeTest {
 

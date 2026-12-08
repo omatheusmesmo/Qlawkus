@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import java.util.List;
+
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
 import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.inject.Inject;
-import java.util.List;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 
 @QlawTool
 public class InteractiveShellTool {

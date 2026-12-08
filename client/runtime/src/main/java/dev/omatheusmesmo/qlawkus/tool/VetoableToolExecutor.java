@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import java.util.Optional;
+
+import jakarta.enterprise.inject.Instance;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
@@ -7,8 +11,6 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import jakarta.enterprise.inject.Instance;
-import java.util.Optional;
 
 /**
  * Asks every {@link ToolCallVeto} before the call runs and returns the first refusal instead of running it.

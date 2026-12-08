@@ -3,6 +3,12 @@ package dev.omatheusmesmo.qlawkus.it.cognition;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.MarkdownActivityLog;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
@@ -27,9 +33,6 @@ import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * Proves the Postgres extension can sit on the classpath and stay out of the way: with the markdown

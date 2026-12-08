@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
 
 /** Configuration for the optional capability that reads a web page on the owner's behalf. */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)

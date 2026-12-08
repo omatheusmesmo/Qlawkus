@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
@@ -8,8 +11,6 @@ import dev.omatheusmesmo.qlawkus.approval.UnattendedHolds;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Decides what waits for the owner during a heartbeat turn, because nobody is watching it, according to

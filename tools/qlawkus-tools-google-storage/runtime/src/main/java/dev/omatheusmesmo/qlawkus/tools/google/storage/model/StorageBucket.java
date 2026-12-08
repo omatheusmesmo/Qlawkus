@@ -7,6 +7,5 @@ public record StorageBucket(
         String name,
         String location,
         String storageClass,
-        String created
-) {
+        String created) {
 }

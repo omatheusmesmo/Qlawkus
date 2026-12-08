@@ -1,21 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
-import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
-import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.annotation.PostConstruct;
-import jakarta.inject.Inject;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -30,6 +14,24 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
+import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.logging.Log;
 
 @QlawTool
 public class ShellTool implements ApprovalSummary {
@@ -50,10 +52,9 @@ public class ShellTool implements ApprovalSummary {
 
     static final Set<String> DEVTOOLS_IMAGE_EXECUTABLES = Set.of("git", "gh");
 
-    static final String TOOL_PERSISTENCE_NOTE =
-            "User-space tools installed with mise, pip --user, or npm -g persist in the user home volume. "
-                    + "System packages (apt) do not persist across container rebuilds; add them to "
-                    + "docker/workspace/.devcontainer/devcontainer.json and rebuild the image.";
+    static final String TOOL_PERSISTENCE_NOTE = "User-space tools installed with mise, pip --user, or npm -g persist in the user home volume. "
+            + "System packages (apt) do not persist across container rebuilds; add them to "
+            + "docker/workspace/.devcontainer/devcontainer.json and rebuild the image.";
 
     @Inject
     ShellConfig shellConfig;
@@ -151,7 +152,9 @@ public class ShellTool implements ApprovalSummary {
             Log.warnf("ShellTool: concurrent limit reached (%d/%d) — rejecting '%s'",
                     runningCount.get(), maxConcurrent, loggable);
             CommandResult result = new CommandResult(
-                    "", "Concurrent process limit reached (" + maxConcurrent + "). Wait for a process to finish or kill one with killProcess().",
+                    "",
+                    "Concurrent process limit reached (" + maxConcurrent
+                            + "). Wait for a process to finish or kill one with killProcess().",
                     CONCURRENT_LIMIT_EXIT_CODE, System.currentTimeMillis() - start, false);
             auditLog(command, workdir, result.exitCode(), result.durationMs());
             return result;
@@ -221,7 +224,7 @@ public class ShellTool implements ApprovalSummary {
     }
 
     private CommandResult awaitOutcome(Process process, TrackedProcess tracked, Integer timeoutSeconds,
-                                       long start, String loggable) {
+            long start, String loggable) {
         OutputCapture stdoutCapture = new OutputCapture(process.getInputStream(), maxOutputBytes, maxOutputLines);
         OutputCapture stderrCapture = new OutputCapture(process.getErrorStream(), maxOutputBytes, maxOutputLines);
         stdoutCapture.start();
@@ -244,8 +247,7 @@ public class ShellTool implements ApprovalSummary {
                     redacted(stderrCapture) + "\n[Command interrupted]",
                     -1,
                     System.currentTimeMillis() - start,
-                    stdoutCapture.isTruncated() || stderrCapture.isTruncated()
-            );
+                    stdoutCapture.isTruncated() || stderrCapture.isTruncated());
         }
 
         if (!finished) {
@@ -257,8 +259,7 @@ public class ShellTool implements ApprovalSummary {
                     redacted(stderrCapture) + "\n[Command timed out after " + timeoutSeconds + "s]",
                     -1,
                     System.currentTimeMillis() - start,
-                    stdoutCapture.isTruncated() || stderrCapture.isTruncated()
-            );
+                    stdoutCapture.isTruncated() || stderrCapture.isTruncated());
         }
 
         try {
@@ -286,8 +287,7 @@ public class ShellTool implements ApprovalSummary {
                 redacted(stderrCapture),
                 exitCode,
                 duration,
-                truncated
-        );
+                truncated);
     }
 
     private CommandResult workdirMissingResult(Path dir, String loggable, long start) {
@@ -301,7 +301,8 @@ public class ShellTool implements ApprovalSummary {
 
     private CommandResult launcherFailed(String detail, String loggable, long start) {
         String message = detail != null && detail.startsWith("run-as launcher failed")
-                ? detail : runAs.failureMessage(detail);
+                ? detail
+                : runAs.failureMessage(detail);
         Log.errorf("ShellTool: %s (command '%s')", message, loggable);
         return new CommandResult("", message, RUN_AS_FAILURE_EXIT_CODE, System.currentTimeMillis() - start, false);
     }
@@ -527,8 +528,7 @@ public class ShellTool implements ApprovalSummary {
                 secretRedactor.redact(security.toString()),
                 SECURITY_BLOCK_EXIT_CODE,
                 System.currentTimeMillis() - start,
-                false
-        );
+                false);
     }
 
     private Path resolveWorkdir(String workdir) {

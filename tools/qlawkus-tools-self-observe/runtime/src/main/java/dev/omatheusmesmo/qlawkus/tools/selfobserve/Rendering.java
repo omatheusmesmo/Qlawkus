@@ -7,23 +7,23 @@ package dev.omatheusmesmo.qlawkus.tools.selfobserve;
  */
 public record Rendering(String summary, String body) {
 
-  public String text() {
-    return summary + "\n" + body;
-  }
-
-  static String omitted(int total, int shown, String noun) {
-    if (total <= shown) {
-      return "";
+    public String text() {
+        return summary + "\n" + body;
     }
-    return " Showing " + shown + "; " + (total - shown) + " more " + noun
-        + " left out by qlawkus.self-observe.max-results.";
-  }
 
-  static String flatten(String text, int maxChars) {
-    String line = text.replaceAll("\\p{Cntrl}+", " ").strip();
-    if (line.length() <= maxChars) {
-      return line;
+    static String omitted(int total, int shown, String noun) {
+        if (total <= shown) {
+            return "";
+        }
+        return " Showing " + shown + "; " + (total - shown) + " more " + noun
+                + " left out by qlawkus.self-observe.max-results.";
     }
-    return line.substring(0, maxChars) + " [line truncated]";
-  }
+
+    static String flatten(String text, int maxChars) {
+        String line = text.replaceAll("\\p{Cntrl}+", " ").strip();
+        if (line.length() <= maxChars) {
+            return line;
+        }
+        return line.substring(0, maxChars) + " [line truncated]";
+    }
 }

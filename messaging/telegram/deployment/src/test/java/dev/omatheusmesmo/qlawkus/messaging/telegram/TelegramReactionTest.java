@@ -14,17 +14,19 @@ import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
-import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
-import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import io.smallrye.mutiny.Uni;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatcher;
 import org.mockito.InOrder;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
+import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import io.smallrye.mutiny.Uni;
 
 class TelegramReactionTest {
 

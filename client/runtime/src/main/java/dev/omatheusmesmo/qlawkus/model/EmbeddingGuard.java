@@ -1,31 +1,35 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
+
 import dev.langchain4j.exception.NonRetriableException;
 import dev.langchain4j.exception.UnsupportedFeatureException;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.CircuitStates;
+import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import io.quarkus.logging.Log;
 import io.smallrye.faulttolerance.api.TypedGuard;
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.List;
-import java.util.function.Supplier;
-import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 
 /**
  * The embedding counterpart of {@link PrimaryChatGuard}: retry + circuit breaker + fallback for
  * {@link FallbackEmbeddingModel}, kept as its own guard because embeddings and chat completions are
  * different upstream endpoints (see {@link ModelFallbackConfig#CIRCUIT_BREAKER_EMBEDDING}).
  *
- * <p>{@code embed}, {@code embed(segment)} and {@code embedAll} return different {@code Response<?>}
+ * <p>
+ * {@code embed}, {@code embed(segment)} and {@code embedAll} return different {@code Response<?>}
  * shapes, but a {@code TypedGuard} is fixed to one {@code T}. This guard is typed {@code <Object>};
  * {@link FallbackEmbeddingModel} casts at the one narrow boundary rather than building three guards
  * that would fragment the breaker three ways. Living in its own {@code @ApplicationScoped @Startup}
@@ -37,8 +41,8 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
 @Startup
 public class EmbeddingGuard {
 
-    private static final List<Class<? extends Throwable>> NON_RETRYABLE =
-            List.of(NonRetriableException.class, UnsupportedFeatureException.class);
+    private static final List<Class<? extends Throwable>> NON_RETRYABLE = List.of(NonRetriableException.class,
+            UnsupportedFeatureException.class);
 
     private final Map<String, TypedGuard<Object>> guards = new LinkedHashMap<>();
     private final WorkloadGuards workloads;

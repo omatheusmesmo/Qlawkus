@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Optional;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -21,8 +24,6 @@ import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 
 class NvidiaTurnGateTest {
 
@@ -44,7 +45,8 @@ class NvidiaTurnGateTest {
 
     @Test
     void disabledGatePassesWithoutAClient() {
-        var gate = new NvidiaTurnGate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {}),
+        var gate = new NvidiaTurnGate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {
+        }),
                 new AgentMeters(registry),
                 OpenTelemetry.noop().getTracer("test"));
         assertTrue(gate.worthIt(DURABLE, List.of(UserMessage.from("hello"))));

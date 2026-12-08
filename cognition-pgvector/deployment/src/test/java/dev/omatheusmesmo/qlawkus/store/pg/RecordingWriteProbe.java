@@ -9,22 +9,22 @@ import java.util.List;
  */
 class RecordingWriteProbe extends PgWriteProbe {
 
-  final List<Table> probed = new ArrayList<>();
-  private final String refusal;
+    final List<Table> probed = new ArrayList<>();
+    private final String refusal;
 
-  RecordingWriteProbe() {
-    this(null);
-  }
-
-  RecordingWriteProbe(String refusal) {
-    this.refusal = refusal;
-  }
-
-  @Override
-  public void verify(Table table) {
-    probed.add(table);
-    if (refusal != null) {
-      throw new IllegalStateException(refusal);
+    RecordingWriteProbe() {
+        this(null);
     }
-  }
+
+    RecordingWriteProbe(String refusal) {
+        this.refusal = refusal;
+    }
+
+    @Override
+    public void verify(Table table) {
+        probed.add(table);
+        if (refusal != null) {
+            throw new IllegalStateException(refusal);
+        }
+    }
 }

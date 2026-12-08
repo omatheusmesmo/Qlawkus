@@ -1,27 +1,32 @@
 package dev.omatheusmesmo.qlawkus.it.markdown;
 
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Covers the half of the telemetry that no upstream extension can emit, and that therefore only
  * exists because Qlawkus writes it: what the cognition subsystem did this turn.
  *
- * <p>{@code TelemetryTest} next to this one pins what arrives from a registry being present. These
+ * <p>
+ * {@code TelemetryTest} next to this one pins what arrives from a registry being present. These
  * assertions are the complement, and the reason they matter is that the question they answer, "did
  * memory work this turn?", previously had no answer outside a log line.
  */
@@ -89,7 +94,7 @@ class CognitionTelemetryTest {
         chat();
 
         assertTrue(scrape().lines().anyMatch(line -> line.contains("store=\"WorkingMemoryStore\"")
-                        && line.contains("operation=\"updateMessages\"")),
+                && line.contains("operation=\"updateMessages\"")),
                 "a turn appends to working memory, so that store must appear by name; the operation"
                         + " is pinned because a readiness poll alone would put the store name there");
     }

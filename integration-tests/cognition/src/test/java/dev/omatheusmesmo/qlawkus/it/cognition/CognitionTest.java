@@ -1,6 +1,28 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.awaitility.Awaitility.await;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -13,25 +35,6 @@ import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import java.util.List;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
-
-import java.time.Duration;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
-import static com.github.tomakehurst.wiremock.client.WireMock.containing;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static org.awaitility.Awaitility.await;
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static java.util.concurrent.TimeUnit.SECONDS;
 
 @QuarkusTest
 @ConnectWireMock
@@ -93,8 +96,7 @@ class CognitionTest {
     void cdiEvent_triggersSemanticExtraction() {
         List<ChatMessage> messages = List.of(
                 UserMessage.from("I always use IntelliJ IDEA for development"),
-                AiMessage.from("Good choice! IntelliJ is a powerful IDE.")
-        );
+                AiMessage.from("Good choice! IntelliJ is a powerful IDE."));
 
         observer.extractAndStore(messages);
 
@@ -111,9 +113,9 @@ class CognitionTest {
     @Test
     void agentRemembersUserPreferenceAcrossSessions() {
         List<ChatMessage> session1Messages = List.of(
-                UserMessage.from("I really dislike the var keyword in Java. Always use explicit type declarations instead of var."),
-                AiMessage.from("Noted! I'll remember you prefer explicit types over var in Java.")
-        );
+                UserMessage.from(
+                        "I really dislike the var keyword in Java. Always use explicit type declarations instead of var."),
+                AiMessage.from("Noted! I'll remember you prefer explicit types over var in Java."));
 
         observer.extractAndStore(session1Messages);
 
@@ -125,7 +127,8 @@ class CognitionTest {
         memoryStore.deleteMessages("default");
 
         String response = agentService
-                .chat("default", "Based on my preferences, write a simple Java method that adds two integers and returns the result.")
+                .chat("default",
+                        "Based on my preferences, write a simple Java method that adds two integers and returns the result.")
                 .collect()
                 .in(StringBuilder::new, StringBuilder::append)
                 .await()
@@ -138,8 +141,7 @@ class CognitionTest {
     @Test
     void factExtraction_storesDislikeVarPreference() {
         List<ChatMessage> messages = List.of(
-                UserMessage.from("I hate using var in Java. Explicit types are much better.")
-        );
+                UserMessage.from("I hate using var in Java. Explicit types are much better."));
 
         observer.extractAndStore(messages);
 
@@ -156,8 +158,7 @@ class CognitionTest {
     void llm_usesSearchMemories_toolToRecallPreference() {
         List<ChatMessage> seedMessages = List.of(
                 UserMessage.from("My favorite programming language is Rust."),
-                AiMessage.from("Got it! I'll remember you prefer Rust.")
-        );
+                AiMessage.from("Got it! I'll remember you prefer Rust."));
 
         observer.extractAndStore(seedMessages);
 
@@ -169,7 +170,8 @@ class CognitionTest {
         memoryStore.deleteMessages("default");
 
         String response = agentService
-                .chat("default", "Search your memories for my favorite programming language. What is it? Use the searchMemories tool.")
+                .chat("default",
+                        "Search your memories for my favorite programming language. What is it? Use the searchMemories tool.")
                 .collect()
                 .in(StringBuilder::new, StringBuilder::append)
                 .await()

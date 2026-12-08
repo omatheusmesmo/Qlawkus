@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
@@ -7,12 +15,6 @@ import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 
 @ApplicationScoped
 public class AchievementProcessor {
@@ -33,16 +35,20 @@ public class AchievementProcessor {
     BragDatabase database;
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
-        if (!config.enabled() || !config.impactTranslationEnabled() || !database.isActive()) return;
-        if (event.messages().isEmpty()) return;
-        if (!turnGates.worthIt(QUESTION, event.messages())) return;
+        if (!config.enabled() || !config.impactTranslationEnabled() || !database.isActive())
+            return;
+        if (event.messages().isEmpty())
+            return;
+        if (!turnGates.worthIt(QUESTION, event.messages()))
+            return;
 
         extractAndStore(event.messages());
     }
 
     public void extractAndStore(Iterable<ChatMessage> messages) {
         String achievement = detectAchievement(messages);
-        if (achievement == null || achievement.isBlank()) return;
+        if (achievement == null || achievement.isBlank())
+            return;
 
         persistAchievement(achievement);
     }

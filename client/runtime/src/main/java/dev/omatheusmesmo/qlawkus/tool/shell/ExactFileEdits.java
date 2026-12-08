@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.FileEdit;
-
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.dto.FileEdit;
 
 /** Applies a complete edit batch in memory before the caller is allowed to commit it. */
 final class ExactFileEdits {

@@ -1,23 +1,26 @@
 package dev.omatheusmesmo.qlawkus.messaging.permission;
 
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Locale;
-import java.util.Map;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * The {@code /permissions} command: show the matrix, set a cell, apply a preset, or explain a tool. It
  * is handled before the model sees the message, so the model has no path to it: the text it writes is
  * never parsed as a command.
  *
- * <p>The sender must pass the same allowlist as every other message and acts as a chat account, never
+ * <p>
+ * The sender must pass the same allowlist as every other message and acts as a chat account, never
  * as the admin. Tightening applies at once; loosening is recorded as an owner approval request and the
  * reply says which id to {@code /approve}.
  */

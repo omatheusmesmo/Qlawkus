@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.console.auth;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 
 /**
  * Bounded per-client-IP rate limiter for failed console login attempts.

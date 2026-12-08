@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.it.langfuse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
-import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +9,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
 public class ExportFixture implements QuarkusTestResourceLifecycleManager {
 

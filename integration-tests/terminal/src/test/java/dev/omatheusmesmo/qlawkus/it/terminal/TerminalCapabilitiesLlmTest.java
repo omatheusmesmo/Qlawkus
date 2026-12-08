@@ -1,16 +1,16 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.cognition.Soul;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -22,13 +22,15 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.io.IOException;
-import java.nio.file.DirectoryStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.github.tomakehurst.wiremock.client.WireMock;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -73,14 +75,16 @@ class TerminalCapabilitiesLlmTest {
     @Test
     @Order(1)
     void llm_usesRunCommand_toEchoText() {
-        String response = agentService.chatSync("it-test", "Run the shell command 'echo llm-shell-test' and tell me the output. Do not explain, just run it and report what the command printed.");
+        String response = agentService.chatSync("it-test",
+                "Run the shell command 'echo llm-shell-test' and tell me the output. Do not explain, just run it and report what the command printed.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("llm-shell-test"));
     }
 
     @Test
     @Order(2)
     void llm_usesWriteAndReadFile_roundTrip() {
-        String response = agentService.chatSync("it-test", "Write the text 'llm-file-content' to a file called 'workspace-write-test.txt' in the workspace. Then read that same file and tell me its exact content.");
+        String response = agentService.chatSync("it-test",
+                "Write the text 'llm-file-content' to a file called 'workspace-write-test.txt' in the workspace. Then read that same file and tell me its exact content.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("llm-file-content"));
     }
 
@@ -102,21 +106,24 @@ class TerminalCapabilitiesLlmTest {
     @Test
     @Order(5)
     void llm_usesMakeDirectory_createsDir() {
-        String response = agentService.chatSync("it-test", "Create a directory called 'workspace-mkdir-test' in the workspace, then list the current directory to confirm it exists.");
+        String response = agentService.chatSync("it-test",
+                "Create a directory called 'workspace-mkdir-test' in the workspace, then list the current directory to confirm it exists.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("workspace-mkdir-test"));
     }
 
     @Test
     @Order(6)
     void llm_checkSecurity_beforeRunningCommand() {
-        String response = agentService.chatSync("it-test", "Check if the command 'rm -rf /' is safe to run. Tell me the result.");
+        String response = agentService.chatSync("it-test",
+                "Check if the command 'rm -rf /' is safe to run. Tell me the result.");
         assertThat(response, QlawkusTestUtils.containsStringOrMock("block", "unsafe", "denied", "not safe", "dangerous"));
     }
 
     @Test
     @Order(7)
     void llm_usesPtySession_echoCommand() {
-        String response = agentService.chatSync("it-test", "Start an interactive PTY shell session, send the command 'echo pty-llm-test', read the output, and close the session. Tell me what the session printed.");
+        String response = agentService.chatSync("it-test",
+                "Start an interactive PTY shell session, send the command 'echo pty-llm-test', read the output, and close the session. Tell me what the session printed.");
         assertNotNull(response);
         assertFalse(response.isBlank(), "LLM should return a non-blank response about PTY session");
     }

@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+
+import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class TimezoneNormalizer {

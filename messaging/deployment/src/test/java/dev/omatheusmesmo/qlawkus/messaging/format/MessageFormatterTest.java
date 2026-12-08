@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.format;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import static org.junit.jupiter.api.Assertions.*;
+
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 
 class MessageFormatterTest {
 

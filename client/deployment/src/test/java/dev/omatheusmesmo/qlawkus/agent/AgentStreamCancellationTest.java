@@ -8,17 +8,21 @@ import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.helpers.test.AssertSubscriber;
-import jakarta.inject.Inject;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.mutiny.helpers.test.AssertSubscriber;
 
 /**
  * Pins that cancelling the {@link AgentStream} Multi stops the model and tool loop when the cancel lands
@@ -44,20 +48,20 @@ class AgentStreamCancellationTest {
         wiremock.resetMappings();
         CancellationProbeTool.EVENTS.clear();
         wiremock.register(post(urlEqualTo("/api/embed"))
-            .willReturn(WireMock.okJson(embedJson())));
+                .willReturn(WireMock.okJson(embedJson())));
         wiremock.register(post(urlEqualTo("/v1/embeddings"))
-            .willReturn(WireMock.okJson(openAiEmbeddingJson())));
+                .willReturn(WireMock.okJson(openAiEmbeddingJson())));
         wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(STARTED)
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(toolCallNdjson("probeStep", "{\"step\":\"first\"}")))
-            .willSetStateTo(AFTER_FIRST_TOOL));
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(toolCallNdjson("probeStep", "{\"step\":\"first\"}")))
+                .willSetStateTo(AFTER_FIRST_TOOL));
         wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(AFTER_FIRST_TOOL)
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(toolCallNdjson("probeStep", "{\"step\":\"second\"}")))
-            .willSetStateTo(AFTER_SECOND_TOOL));
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(toolCallNdjson("probeStep", "{\"step\":\"second\"}")))
+                .willSetStateTo(AFTER_SECOND_TOOL));
         wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(AFTER_SECOND_TOOL)
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("finished"))));
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("finished"))));
     }
 
     @AfterEach
@@ -94,12 +98,12 @@ class AgentStreamCancellationTest {
         List<String> eventsAfterCancel = List.copyOf(CancellationProbeTool.EVENTS);
         assertEquals(0, chatCalls() - chatBeforeCancel, label + ": no model round starts after the cancel");
         assertFalse(eventsAfterCancel.stream().skip(eventsBeforeCancel).anyMatch(e -> e.startsWith("start:")),
-            label + ": no tool starts after the cancel: " + eventsAfterCancel);
+                label + ": no tool starts after the cancel: " + eventsAfterCancel);
     }
 
     private AssertSubscriber<AgentEvent> startTurn() {
         return stream.stream("cancel-" + UUID.randomUUID(), "run the two step probe")
-            .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
+                .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
     }
 
     private void awaitEvent(String event) throws InterruptedException {
@@ -116,20 +120,20 @@ class AgentStreamCancellationTest {
     private static String toolCallNdjson(String toolName, String argumentsJson) {
         String ts = "2026-04-25T00:00:00Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
-            + argumentsJson + "}}]},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
+                + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
+                + argumentsJson + "}}]},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
     }
 
     private static String textNdjson(String text) {
         String ts = "2026-04-25T00:00:01Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"" + text + "\"},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
+                + "\"content\":\"" + text + "\"},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
     }
 
     private static String embedJson() {
@@ -138,7 +142,7 @@ class AgentStreamCancellationTest {
 
     private static String openAiEmbeddingJson() {
         return "{\"data\":[{\"embedding\":" + vector(1024)
-            + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
+                + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
     }
 
     private static String vector(int size) {

@@ -9,16 +9,18 @@ import static dev.omatheusmesmo.qlawkus.tool.access.AccessClass.SEND;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
 
 class PermissionMatrixTest {
 
@@ -138,7 +140,8 @@ class PermissionMatrixTest {
 
     @Test
     void presetsFillTheOperationDefaults() {
-        PermissionState runtime = PermissionState.empty().withPreset("readonly", PermissionPresets.find("readonly").orElseThrow());
+        PermissionState runtime = PermissionState.empty().withPreset("readonly",
+                PermissionPresets.find("readonly").orElseThrow());
         PermissionMatrix matrix = matrix(PermissionState.empty(), runtime);
 
         assertEquals(ALLOW, matrix.resolve("listEvents").level());
@@ -215,8 +218,8 @@ class PermissionMatrixTest {
                 Optional.of(new DynamicToolAccess(READ, "MCP hint readOnlyHint=true")));
         PermissionMatrix matrix = new PermissionMatrix(
                 PermissionState.empty().withPreset("readonly", PermissionPresets.find("readonly").orElseThrow()),
-                PermissionState.empty(), List.of(), REGISTRY, List.of(tool ->
-                        "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()));
+                PermissionState.empty(), List.of(), REGISTRY,
+                List.of(tool -> "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()));
 
         assertEquals(READ, matrix.resolve("mcp_docs_search").accessClass());
         assertEquals(ALLOW, matrix.resolve("mcp_docs_search").level());

@@ -1,13 +1,5 @@
 package dev.omatheusmesmo.qlawkus.audit;
 
-import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
-import jakarta.enterprise.inject.Instance;
-import tools.jackson.databind.ObjectMapper;
-import io.agroal.api.AgroalDataSource;
-import io.quarkus.logging.Log;
-import io.quarkus.scheduler.Scheduled;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -20,6 +12,16 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
+import io.agroal.api.AgroalDataSource;
+import io.quarkus.logging.Log;
+import io.quarkus.scheduler.Scheduled;
+import tools.jackson.databind.ObjectMapper;
+
 @ApplicationScoped
 public class PgDebugJournal {
     private static final int QUEUE_SIZE = 2048;
@@ -31,10 +33,14 @@ public class PgDebugJournal {
     private static final String INSERT = "INSERT INTO debug_event (" + COLUMNS
             + ") VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?)";
 
-    @Inject Instance<AgroalDataSource> dataSources;
-    @Inject ObjectMapper json;
-    @Inject DebugHistoryConfig config;
-    @Inject CognitionBackendState backend;
+    @Inject
+    Instance<AgroalDataSource> dataSources;
+    @Inject
+    ObjectMapper json;
+    @Inject
+    DebugHistoryConfig config;
+    @Inject
+    CognitionBackendState backend;
 
     private final ArrayBlockingQueue<DebugEntry> pending = new ArrayBlockingQueue<>(QUEUE_SIZE);
     private final AtomicLong dropped = new AtomicLong();
@@ -47,7 +53,8 @@ public class PgDebugJournal {
 
     @Scheduled(every = "1s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void flush() {
-        if (pending.isEmpty()) return;
+        if (pending.isEmpty())
+            return;
         List<DebugEntry> batch = new ArrayList<>(BATCH_SIZE);
         pending.drainTo(batch, BATCH_SIZE);
         if (!batch.isEmpty()) {
@@ -88,8 +95,7 @@ public class PgDebugJournal {
         }
     }
 
-    @Scheduled(every = "1h", delayed = "60s",
-            concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
+    @Scheduled(every = "1h", delayed = "60s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
     void expire() {
         if (backend.usesPostgres()) {
             pruneAt(Instant.now());
@@ -99,9 +105,9 @@ public class PgDebugJournal {
     void pruneAt(Instant now) {
         int days = Math.clamp(config.retentionDays(), 1, 90);
         try (var connection = dataSources.get().getConnection();
-             var excerpts = connection.prepareStatement(
-                     "UPDATE debug_event SET excerpt=NULL WHERE excerpt IS NOT NULL AND occurred_at < ?");
-             var events = connection.prepareStatement("DELETE FROM debug_event WHERE occurred_at < ?")) {
+                var excerpts = connection.prepareStatement(
+                        "UPDATE debug_event SET excerpt=NULL WHERE excerpt IS NOT NULL AND occurred_at < ?");
+                var events = connection.prepareStatement("DELETE FROM debug_event WHERE occurred_at < ?")) {
             excerpts.setObject(1, utc(now.minus(1, ChronoUnit.DAYS)));
             excerpts.executeUpdate();
             events.setObject(1, utc(now.minus(days, ChronoUnit.DAYS)));
@@ -111,7 +117,8 @@ public class PgDebugJournal {
         }
     }
 
-    public record Filter(String taskId, UUID runId, UUID invocationId, String traceId) {}
+    public record Filter(String taskId, UUID runId, UUID invocationId, String traceId) {
+    }
 
     public List<DebugEntry> recent(Filter filter, int limit, boolean showText) {
         String sql = "SELECT id, " + COLUMNS + " FROM debug_event WHERE true";

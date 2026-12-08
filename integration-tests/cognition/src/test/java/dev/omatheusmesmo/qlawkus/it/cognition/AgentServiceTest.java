@@ -1,17 +1,14 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.cognition.Mood;
-import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import java.time.Duration;
+
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -21,11 +18,17 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.time.Duration;
+import com.github.tomakehurst.wiremock.client.WireMock;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.cognition.Mood;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import dev.omatheusmesmo.qlawkus.testing.SoulResetHelper;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -68,7 +71,8 @@ class AgentServiceTest {
     void chat_returnsResponseWithSoulIdentity() {
         assertEquals("Qlawkus", currentName());
 
-        String response = agentService.chat("it-test", "What is your name? Reply with just your name, nothing else. Do not use any tools.")
+        String response = agentService
+                .chat("it-test", "What is your name? Reply with just your name, nothing else. Do not use any tools.")
                 .collect()
                 .in(StringBuilder::new, StringBuilder::append)
                 .await()
@@ -113,7 +117,9 @@ class AgentServiceTest {
     @Test
     @Order(5)
     void chat_usesToolToUpdateState() {
-        String response = agentService.chat("it-test", "Update your current state to 'Testing LLM tool integration'. Use your available tools to do it.")
+        String response = agentService
+                .chat("it-test",
+                        "Update your current state to 'Testing LLM tool integration'. Use your available tools to do it.")
                 .collect()
                 .in(StringBuilder::new, StringBuilder::append)
                 .await()
@@ -130,7 +136,8 @@ class AgentServiceTest {
     @Test
     @Order(6)
     void chat_usesToolToChangeCoreIdentity() {
-        String response = agentService.chat("it-test", "Rewrite your core identity to include 'I am a test agent for integration testing.' Use your available tools to do it.")
+        String response = agentService.chat("it-test",
+                "Rewrite your core identity to include 'I am a test agent for integration testing.' Use your available tools to do it.")
                 .collect()
                 .in(StringBuilder::new, StringBuilder::append)
                 .await()

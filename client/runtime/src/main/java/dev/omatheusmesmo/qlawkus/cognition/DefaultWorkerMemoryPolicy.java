@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Without the specialists extension there are no crews, so this policy only keeps a stray worker conversation

@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import dev.omatheusmesmo.qlawkus.task.TaskStatus;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Maps a stored task field by field through Jackson's tree model, so no type is found by reflection

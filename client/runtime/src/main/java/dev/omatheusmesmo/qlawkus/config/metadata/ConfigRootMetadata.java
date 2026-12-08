@@ -8,7 +8,7 @@ import java.util.List;
  *
  * @param prefix the config root prefix
  * @param extensionName the owning extension's display name (for example {@code Core}), as reported by
- *                      the bundled metadata
+ *        the bundled metadata
  * @param properties the properties under this root, in declaration order
  */
 public record ConfigRootMetadata(String prefix, String extensionName, List<ConfigPropertyMetadata> properties) {

@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.console.auth;
 
+import java.time.Duration;
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.Config;
+import org.eclipse.microprofile.config.ConfigProvider;
+
 import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunRedirect;
 import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
@@ -15,22 +26,14 @@ import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.HttpServerRequest;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.List;
-import org.eclipse.microprofile.config.Config;
-import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
  * Coordinates pre-auth and post-auth HTTP behavior for console form authentication:
  * <ul>
- *     <li>Redirects console page visits to {@code /console/first-run} before auth when setup is open.</li>
- *     <li>Refuses invalidated or expired session cookies and clears them before Quarkus restores them.</li>
- *     <li>Enforces per-IP rate limiting on failed logins and logs failures without credentials.</li>
- *     <li>Keeps unauthenticated {@code /api/*} requests answering {@code 401} rather than redirecting to HTML login.</li>
+ * <li>Redirects console page visits to {@code /console/first-run} before auth when setup is open.</li>
+ * <li>Refuses invalidated or expired session cookies and clears them before Quarkus restores them.</li>
+ * <li>Enforces per-IP rate limiting on failed logins and logs failures without credentials.</li>
+ * <li>Keeps unauthenticated {@code /api/*} requests answering {@code 401} rather than redirecting to HTML login.</li>
  * </ul>
  */
 @ApplicationScoped
@@ -45,8 +48,7 @@ public class ConsoleAuthFilter {
     private static final String DEFAULT_COOKIE_PATH = "/";
     private static final String DEFAULT_POST_LOCATION = "/console/login";
     private static final String DEFAULT_REALM = "Qlawkus";
-    private static final String RATE_LIMIT_MESSAGE =
-            "Too many failed sign-in attempts. Wait and try again.";
+    private static final String RATE_LIMIT_MESSAGE = "Too many failed sign-in attempts. Wait and try again.";
 
     private final ConsoleSessionStore sessionStore;
     private final LoginRateLimiter rateLimiter;
@@ -60,10 +62,10 @@ public class ConsoleAuthFilter {
 
     @Inject
     public ConsoleAuthFilter(ConsoleSessionStore sessionStore,
-                             LoginRateLimiter rateLimiter,
-                             ConsoleConfig consoleConfig,
-                             Instance<AdminSetupService> setup,
-                             @Location("console/login.html") Template loginPage) {
+            LoginRateLimiter rateLimiter,
+            ConsoleConfig consoleConfig,
+            Instance<AdminSetupService> setup,
+            @Location("console/login.html") Template loginPage) {
         this.sessionStore = sessionStore;
         this.rateLimiter = rateLimiter;
         this.consoleConfig = consoleConfig;

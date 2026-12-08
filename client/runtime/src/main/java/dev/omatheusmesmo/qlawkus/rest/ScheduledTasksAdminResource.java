@@ -1,15 +1,18 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
-import io.quarkus.security.Authenticated;
+import java.util.Map;
+
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.Map;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
+import io.quarkus.security.Authenticated;
 
 @Authenticated
 @Path("/api/admin/scheduled-tasks")

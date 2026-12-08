@@ -6,6 +6,13 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -13,17 +20,12 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class NotificationServiceCardTest {
 
     private static final String ID = "0123456789abcdef0123456789abcdef";
     private static final MessageCard APPROVAL = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU,
-                    "Approval needed")
+            "Approval needed")
             .line(new OwnedText("Run the build."))
             .action(new CardAction("Approve", "qa:approve:" + ID, "/approve " + ID, CardTone.POSITIVE))
             .action(new CardAction("Deny", "qa:deny:" + ID, "/deny " + ID, CardTone.NEGATIVE))
@@ -44,10 +46,23 @@ class NotificationServiceCardTest {
     void aPlatformThatDoesNotRenderCardsReceivesTheTextFallbackInItsOwnFormat() {
         List<String> sent = new ArrayList<>();
         MessagingProvider textOnly = new MessagingProvider() {
-            @Override public String providerId() { return "telegram"; }
-            @Override public MessagingFormat supportedFormat() { return MessagingFormat.TELEGRAM_MARKDOWN_V2; }
-            @Override public Uni<MessagingResponse> receive(MessagingMessage message) { return Uni.createFrom().nullItem(); }
-            @Override public Uni<Void> send(String chatId, String text) {
+            @Override
+            public String providerId() {
+                return "telegram";
+            }
+
+            @Override
+            public MessagingFormat supportedFormat() {
+                return MessagingFormat.TELEGRAM_MARKDOWN_V2;
+            }
+
+            @Override
+            public Uni<MessagingResponse> receive(MessagingMessage message) {
+                return Uni.createFrom().nullItem();
+            }
+
+            @Override
+            public Uni<Void> send(String chatId, String text) {
                 sent.add(chatId + "|" + text);
                 return Uni.createFrom().voidItem();
             }

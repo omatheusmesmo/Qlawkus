@@ -1,12 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.auth;
 
-import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.security.identity.SecurityIdentity;
-import io.quarkus.vertx.http.runtime.security.FormAuthenticationMechanism;
-import io.vertx.core.http.Cookie;
-import io.vertx.ext.web.RoutingContext;
+import java.net.URI;
+
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -19,8 +14,16 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URI;
+
 import org.eclipse.microprofile.config.ConfigProvider;
+
+import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.FormAuthenticationMechanism;
+import io.vertx.core.http.Cookie;
+import io.vertx.ext.web.RoutingContext;
 
 /**
  * Serves the console login page ({@code GET /console/login}) and handles sign-out
@@ -30,8 +33,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 @PermitAll
 public class LoginResource {
 
-    private static final String LOGIN_ERROR =
-            "Sign in failed. Check your username and password and try again.";
+    private static final String LOGIN_ERROR = "Sign in failed. Check your username and password and try again.";
     private static final String DEFAULT_COOKIE_NAME = "quarkus-credential";
 
     private final Template loginPage;
@@ -42,9 +44,9 @@ public class LoginResource {
 
     @Inject
     public LoginResource(@Location("console/login.html") Template loginPage,
-                         ConsoleSessionStore sessionStore,
-                         Instance<AdminSetupService> setup,
-                         SecurityIdentity identity) {
+            ConsoleSessionStore sessionStore,
+            Instance<AdminSetupService> setup,
+            SecurityIdentity identity) {
         this.loginPage = loginPage;
         this.sessionStore = sessionStore;
         this.setup = setup;

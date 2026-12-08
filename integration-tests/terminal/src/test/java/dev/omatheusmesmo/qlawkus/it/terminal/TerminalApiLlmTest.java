@@ -1,11 +1,16 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.common.http.TestHTTPResource;
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Base64;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
@@ -17,16 +22,13 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.Base64;
+import com.github.tomakehurst.wiremock.client.WireMock;
 
-import static org.junit.jupiter.api.Assertions.*;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -65,7 +67,8 @@ class TerminalApiLlmTest {
 
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
-        assertEquals(200, response.statusCode(), "API chat should return 200. Got: " + response.statusCode() + " body: " + response.body());
+        assertEquals(200, response.statusCode(),
+                "API chat should return 200. Got: " + response.statusCode() + " body: " + response.body());
         assertFalse(response.body().isBlank(), "API chat should return non-blank response");
         return response.body();
     }
@@ -80,7 +83,8 @@ class TerminalApiLlmTest {
     @Test
     @Order(2)
     void api_llmUsesWriteAndRead() throws Exception {
-        String body = chatViaApi("Write 'api-file-test' to a file called 'api-llm-marker.txt' then read it back. Report the content.");
+        String body = chatViaApi(
+                "Write 'api-file-test' to a file called 'api-llm-marker.txt' then read it back. Report the content.");
         QlawkusTestUtils.assertResponseContainsOrMock(body, "api-file-test");
     }
 

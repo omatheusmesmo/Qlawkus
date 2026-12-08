@@ -2,11 +2,14 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.langchain4j.exception.HttpException;
-import jakarta.ws.rs.WebApplicationException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
+
+import jakarta.ws.rs.WebApplicationException;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.exception.HttpException;
 
 class McpProblemsTest {
 

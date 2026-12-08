@@ -15,27 +15,27 @@ import java.util.Optional;
  */
 public final class BundledSkills {
 
-  private final Map<String, Skill> byName = new LinkedHashMap<>();
+    private final Map<String, Skill> byName = new LinkedHashMap<>();
 
-  public BundledSkills(List<Skill> skills) {
-    for (Skill skill : skills) {
-      byName.putIfAbsent(skill.name(), skill);
+    public BundledSkills(List<Skill> skills) {
+        for (Skill skill : skills) {
+            byName.putIfAbsent(skill.name(), skill);
+        }
     }
-  }
 
-  public Optional<Skill> get(String name) {
-    return Optional.ofNullable(byName.get(name));
-  }
+    public Optional<Skill> get(String name) {
+        return Optional.ofNullable(byName.get(name));
+    }
 
-  /** Merges this bundled index after the given runtime index; runtime entries win on name clash. */
-  public List<SkillSummary> mergedIndex(List<SkillSummary> runtime) {
-    Map<String, SkillSummary> merged = new LinkedHashMap<>();
-    for (SkillSummary summary : runtime) {
-      merged.putIfAbsent(summary.name(), summary);
+    /** Merges this bundled index after the given runtime index; runtime entries win on name clash. */
+    public List<SkillSummary> mergedIndex(List<SkillSummary> runtime) {
+        Map<String, SkillSummary> merged = new LinkedHashMap<>();
+        for (SkillSummary summary : runtime) {
+            merged.putIfAbsent(summary.name(), summary);
+        }
+        for (Skill skill : byName.values()) {
+            merged.putIfAbsent(skill.name(), new SkillSummary(skill.name(), skill.description()));
+        }
+        return new ArrayList<>(merged.values());
     }
-    for (Skill skill : byName.values()) {
-      merged.putIfAbsent(skill.name(), new SkillSummary(skill.name(), skill.description()));
-    }
-    return new ArrayList<>(merged.values());
-  }
 }

@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
-import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -12,13 +9,19 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import io.quarkus.arc.DefaultBean;
+
 /**
  * Decides whether a URL may be fetched on the owner's behalf. The first request and every redirect hop
  * pass through {@link #check} before a connection is opened: the scheme must be http or https, the URL
  * must carry no credentials, the host must not be on the blocked list, and every address it resolves to
  * must be public.
  *
- * <p>A {@link DefaultBean} so the production rules hold unless a test profile supplies an alternative
+ * <p>
+ * A {@link DefaultBean} so the production rules hold unless a test profile supplies an alternative
  * that reaches a loopback test server; the protected constructor exists for that.
  */
 @ApplicationScoped
@@ -79,7 +82,8 @@ public class FetchPolicy {
         }
         String name = normalize(host);
         if (isBlocked(name)) {
-            throw new FetchRefusedException("Refused '" + uri + "': the domain is blocked by qlawkus.web-fetch.blocked-domains.");
+            throw new FetchRefusedException(
+                    "Refused '" + uri + "': the domain is blocked by qlawkus.web-fetch.blocked-domains.");
         }
         InetAddress[] addresses;
         try {

@@ -3,9 +3,10 @@ package dev.omatheusmesmo.qlawkus.it.mcp;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
 
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.Test;
 
 /** Exercises the optional console and MCP extensions together, without a live model or MCP server. */
 @QuarkusTest
@@ -39,7 +40,8 @@ class McpConsolePageTest {
         auth.contentType("application/json").body("""
                 {"id":"console-fixture","transport":"HTTP","enabled":false,
                  "url":"http://127.0.0.1:1/mcp","command":[],"headerSecretRefs":{},"environmentSecretRefs":{}}
-                """).put("/api/admin/mcp/connections/console-fixture").then().statusCode(200).body("state", equalTo("DISABLED"));
+                """).put("/api/admin/mcp/connections/console-fixture").then().statusCode(200).body("state",
+                equalTo("DISABLED"));
         given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/api/admin/mcp/connections")
                 .then().statusCode(200).body("id", hasItem("console-fixture"));
         given().auth().preemptive().basic("qlawkus", "qlawkus-test").delete("/api/admin/mcp/connections/console-fixture")

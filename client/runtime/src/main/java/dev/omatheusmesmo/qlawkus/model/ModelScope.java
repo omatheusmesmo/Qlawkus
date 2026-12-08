@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.output.TokenUsage;
 import java.util.Optional;
 import java.util.function.Supplier;
+
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 
 /**
  * What the model calls made on this thread are routed to and counted against, for one background turn.
  *
- * <p>A turn that names a tier gets that tier for every model call it makes, instead of the default chain.
+ * <p>
+ * A turn that names a tier gets that tier for every model call it makes, instead of the default chain.
  * A turn with a {@link Budget} is refused its next model call once the budget is spent, and every answer it
  * receives reports the tokens it used. Both work on the thread that calls the model, because a blocking turn
  * makes its calls there, so the scope is thread-scoped and not carried into other threads.

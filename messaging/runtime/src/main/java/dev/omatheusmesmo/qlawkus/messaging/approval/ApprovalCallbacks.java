@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import java.util.Optional;
 
 /**
  * The payload an Approve or Deny button carries, and how a pressed button becomes the same message the

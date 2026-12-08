@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityConfig;
+import java.time.Clock;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
-import java.time.Clock;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityConfig;
 
 /**
  * Activity log for {@code qlawkus.cognition.backend=hybrid}. Like working memory, the rolling

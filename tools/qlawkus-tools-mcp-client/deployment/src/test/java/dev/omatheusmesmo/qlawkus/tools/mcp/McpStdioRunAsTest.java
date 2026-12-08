@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -13,11 +12,14 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 
 /**
  * A stdio MCP server is started through the run-as launcher when it is enabled: only the variables of its
@@ -70,7 +72,8 @@ class McpStdioRunAsTest {
             var tools = fixture.tools();
 
             assertEquals("filtered=true;explicit=true",
-                    McpRegistryContractTest.body(McpRegistryContractTest.invoke(tools, "mcp_local_environment", "").resultText()));
+                    McpRegistryContractTest
+                            .body(McpRegistryContractTest.invoke(tools, "mcp_local_environment", "").resultText()));
             pid = Long.parseLong(McpRegistryContractTest.body(
                     McpRegistryContractTest.invoke(tools, "mcp_local_pid", "").resultText()));
             List<String> lines = invocations();

@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -7,9 +10,6 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Builds a system card as Block Kit inside a legacy attachment, whose colour bar shows the card's state in

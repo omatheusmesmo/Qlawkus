@@ -1,15 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 class TtsRouterTest {
 
@@ -78,7 +78,7 @@ class TtsRouterTest {
     }
 
     private TtsRouter router(TtsClient client, boolean enabled, String defaultLang,
-                             Map<String, TtsConfig.TtsProvider> providers) {
+            Map<String, TtsConfig.TtsProvider> providers) {
         TtsRouter router = new TtsRouter();
         router.clients = List.of(client);
         router.config = config(enabled, defaultLang, providers);
@@ -86,11 +86,22 @@ class TtsRouterTest {
     }
 
     private TtsConfig config(boolean enabled, String defaultLang,
-                             Map<String, TtsConfig.TtsProvider> providers) {
+            Map<String, TtsConfig.TtsProvider> providers) {
         return new TtsConfig() {
-            @Override public boolean enabled() { return enabled; }
-            @Override public String defaultLanguage() { return defaultLang; }
-            @Override public Map<String, TtsProvider> providers() { return providers; }
+            @Override
+            public boolean enabled() {
+                return enabled;
+            }
+
+            @Override
+            public String defaultLanguage() {
+                return defaultLang;
+            }
+
+            @Override
+            public Map<String, TtsProvider> providers() {
+                return providers;
+            }
         };
     }
 
@@ -100,14 +111,45 @@ class TtsRouterTest {
 
     private TtsConfig.TtsProvider providerWith(String kind, String model, String fallback) {
         return new TtsConfig.TtsProvider() {
-            @Override public String kind() { return kind; }
-            @Override public String baseUrl() { return "http://tts"; }
-            @Override public Optional<String> apiKey() { return Optional.empty(); }
-            @Override public String model() { return model; }
-            @Override public String voice() { return "v"; }
-            @Override public String responseFormat() { return "mp3"; }
-            @Override public Optional<String> fallback() { return Optional.ofNullable(fallback); }
-            @Override public Optional<String> language() { return Optional.empty(); }
+            @Override
+            public String kind() {
+                return kind;
+            }
+
+            @Override
+            public String baseUrl() {
+                return "http://tts";
+            }
+
+            @Override
+            public Optional<String> apiKey() {
+                return Optional.empty();
+            }
+
+            @Override
+            public String model() {
+                return model;
+            }
+
+            @Override
+            public String voice() {
+                return "v";
+            }
+
+            @Override
+            public String responseFormat() {
+                return "mp3";
+            }
+
+            @Override
+            public Optional<String> fallback() {
+                return Optional.ofNullable(fallback);
+            }
+
+            @Override
+            public Optional<String> language() {
+                return Optional.empty();
+            }
         };
     }
 
@@ -157,7 +199,7 @@ class TtsRouterTest {
         @Override
         public byte[] synthesize(TtsConfig.TtsProvider provider, String text) {
             this.usedProvider = provider;
-            return new byte[]{1};
+            return new byte[] { 1 };
         }
     }
 }

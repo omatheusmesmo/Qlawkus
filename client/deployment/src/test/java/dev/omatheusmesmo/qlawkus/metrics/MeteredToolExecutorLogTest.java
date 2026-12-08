@@ -4,21 +4,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+
+import org.jboss.logmanager.MDC;
+import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import java.io.IOException;
-import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import org.jboss.logmanager.MDC;
-import org.junit.jupiter.api.Test;
-
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class MeteredToolExecutorLogTest {
 
@@ -83,8 +84,8 @@ class MeteredToolExecutorLogTest {
 
     private static SecretRedactor redactor() {
         SecretRedactor redactor = mock(SecretRedactor.class);
-        when(redactor.redact(anyString())).thenAnswer(invocation ->
-                invocation.getArgument(0, String.class).replace(SECRET, "[redacted]"));
+        when(redactor.redact(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0, String.class).replace(SECRET, "[redacted]"));
         return redactor;
     }
 

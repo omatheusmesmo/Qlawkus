@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
-
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 public class TelegramToolProgressProfile implements QuarkusTestProfile {
 

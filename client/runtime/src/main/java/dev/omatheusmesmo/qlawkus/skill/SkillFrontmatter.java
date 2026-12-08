@@ -8,27 +8,27 @@ package dev.omatheusmesmo.qlawkus.skill;
  */
 public final class SkillFrontmatter {
 
-  private static final String DELIMITER = "---";
+    private static final String DELIMITER = "---";
 
-  private SkillFrontmatter() {
-  }
-
-  public static String render(Skill skill) {
-    StringBuilder sb = new StringBuilder();
-    sb.append(DELIMITER).append('\n');
-    sb.append("name: ").append(skill.name()).append('\n');
-    sb.append("description: \"").append(escape(skill.description())).append("\"\n");
-    sb.append(DELIMITER).append("\n\n");
-    if (skill.body() != null && !skill.body().isBlank()) {
-      sb.append(skill.body().strip()).append('\n');
+    private SkillFrontmatter() {
     }
-    return sb.toString();
-  }
 
-  private static String escape(String value) {
-    if (value == null) {
-      return "";
+    public static String render(Skill skill) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(DELIMITER).append('\n');
+        sb.append("name: ").append(skill.name()).append('\n');
+        sb.append("description: \"").append(escape(skill.description())).append("\"\n");
+        sb.append(DELIMITER).append("\n\n");
+        if (skill.body() != null && !skill.body().isBlank()) {
+            sb.append(skill.body().strip()).append('\n');
+        }
+        return sb.toString();
     }
-    return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
-  }
+
+    private static String escape(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ");
+    }
 }

@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.store;
 
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 
 public interface OwnerChatStore {
 

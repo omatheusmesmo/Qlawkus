@@ -7,4 +7,5 @@ package dev.omatheusmesmo.qlawkus.dto;
  * @param failedPhase the phase that failed, or {@code none} on a success
  * @param count runs that ended this way
  */
-public record RedeployTotal(String outcome, String failedPhase, long count) {}
+public record RedeployTotal(String outcome, String failedPhase, long count) {
+}

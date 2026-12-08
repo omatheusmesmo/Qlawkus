@@ -44,7 +44,8 @@ final class LinuxScriptPty {
         String restoreShell = shell == null ? "unset SHELL" : "export SHELL=" + quote(shell);
         // Frame the device name ourselves so the reader gets one line with either GNU or uutils tty.
         String launched = runAs.enabled()
-                ? runAs.shellLine(runAs.command(List.of("/bin/sh", "-c", command), Map.of("TERM", environment.getOrDefault("TERM", "xterm-256color"))))
+                ? runAs.shellLine(runAs.command(List.of("/bin/sh", "-c", command),
+                        Map.of("TERM", environment.getOrDefault("TERM", "xterm-256color"))))
                 : "/bin/sh -c " + quote(command);
         String bootstrap = STTY + " rows " + rows + " cols " + columns
                 + " && terminal=$(/usr/bin/tty) && printf '%s\\n' \"$terminal\" && "

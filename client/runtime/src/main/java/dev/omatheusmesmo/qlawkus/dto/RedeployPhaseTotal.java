@@ -9,4 +9,5 @@ package dev.omatheusmesmo.qlawkus.dto;
  * @param count runs that went through this phase with this outcome
  * @param totalMillis milliseconds spent across those runs
  */
-public record RedeployPhaseTotal(String phase, String outcome, long count, long totalMillis) {}
+public record RedeployPhaseTotal(String phase, String outcome, long count, long totalMillis) {
+}

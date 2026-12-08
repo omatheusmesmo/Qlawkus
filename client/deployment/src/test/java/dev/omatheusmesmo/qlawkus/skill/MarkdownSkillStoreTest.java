@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,225 +12,228 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+
 class MarkdownSkillStoreTest {
 
-  @TempDir
-  Path tempDir;
+    @TempDir
+    Path tempDir;
 
-  private MarkdownSkillStore storeWithRoots(Path... roots) {
-    List<String> rootStrings = Arrays.stream(roots).map(Path::toString).toList();
-    SkillsConfig config = new SkillsConfig() {
-      @Override
-      public boolean enabled() {
-        return true;
-      }
+    private MarkdownSkillStore storeWithRoots(Path... roots) {
+        List<String> rootStrings = Arrays.stream(roots).map(Path::toString).toList();
+        SkillsConfig config = new SkillsConfig() {
+            @Override
+            public boolean enabled() {
+                return true;
+            }
 
-      @Override
-      public List<String> roots() {
-        return rootStrings;
-      }
+            @Override
+            public List<String> roots() {
+                return rootStrings;
+            }
 
-      @Override
-      public int maxInjected() {
-        return 50;
-      }
+            @Override
+            public int maxInjected() {
+                return 50;
+            }
 
-      @Override
-      public Extractor extractor() {
-        return () -> true;
-      }
+            @Override
+            public Extractor extractor() {
+                return () -> true;
+            }
 
-      @Override
-      public Curation curation() {
-        return new Curation() {
-          @Override
-          public boolean enabled() {
-            return true;
-          }
+            @Override
+            public Curation curation() {
+                return new Curation() {
+                    @Override
+                    public boolean enabled() {
+                        return true;
+                    }
 
-          @Override
-          public String cron() {
-            return "0 50 3 * * ?";
-          }
+                    @Override
+                    public String cron() {
+                        return "0 50 3 * * ?";
+                    }
+                };
+            }
+
+            @Override
+            public Lifecycle lifecycle() {
+                return new Lifecycle() {
+                    @Override
+                    public boolean enabled() {
+                        return true;
+                    }
+
+                    @Override
+                    public int staleAfterDays() {
+                        return 30;
+                    }
+
+                    @Override
+                    public int archiveAfterDays() {
+                        return 90;
+                    }
+
+                    @Override
+                    public String cron() {
+                        return "0 40 3 * * ?";
+                    }
+                };
+            }
         };
-      }
+        return new MarkdownSkillStore(config, new BundledSkills(List.of()));
+    }
 
-      @Override
-      public Lifecycle lifecycle() {
-        return new Lifecycle() {
-          @Override
-          public boolean enabled() {
-            return true;
-          }
+    @Test
+    void saveAndGet_roundTrip() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("triage-inbox", "Triage the owner's inbox",
+                "1. Open inbox\n2. Sort by sender"));
 
-          @Override
-          public int staleAfterDays() {
-            return 30;
-          }
+        Optional<Skill> loaded = store.get("triage-inbox");
+        assertTrue(loaded.isPresent());
+        assertEquals("Triage the owner's inbox", loaded.get().description());
+        assertTrue(loaded.get().body().contains("Sort by sender"));
+    }
 
-          @Override
-          public int archiveAfterDays() {
-            return 90;
-          }
+    @Test
+    void index_listsNameAndDescription() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("post-weekly-update", "Post the weekly status update", "do it"));
 
-          @Override
-          public String cron() {
-            return "0 40 3 * * ?";
-          }
-        };
-      }
-    };
-    return new MarkdownSkillStore(config, new BundledSkills(List.of()));
-  }
+        List<SkillSummary> index = store.index();
+        assertEquals(1, index.size());
+        assertEquals("post-weekly-update", index.get(0).name());
+        assertEquals("Post the weekly status update", index.get(0).description());
+    }
 
-  @Test
-  void saveAndGet_roundTrip() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("triage-inbox", "Triage the owner's inbox",
-        "1. Open inbox\n2. Sort by sender"));
+    @Test
+    void aRecordedOriginSurvivesReopeningTheStore() {
+        storeWithRoots(tempDir).save(new Skill("triage", "Triage", "body"));
+        storeWithRoots(tempDir).recordOrigin("triage", new SkillOrigin("acme/skills", "triage", 1_700_000_000_000L));
 
-    Optional<Skill> loaded = store.get("triage-inbox");
-    assertTrue(loaded.isPresent());
-    assertEquals("Triage the owner's inbox", loaded.get().description());
-    assertTrue(loaded.get().body().contains("Sort by sender"));
-  }
+        Optional<SkillOrigin> reopened = storeWithRoots(tempDir).originOf("triage");
 
-  @Test
-  void index_listsNameAndDescription() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("post-weekly-update", "Post the weekly status update", "do it"));
+        assertEquals(Optional.of(new SkillOrigin("acme/skills", "triage", 1_700_000_000_000L)), reopened);
+    }
 
-    List<SkillSummary> index = store.index();
-    assertEquals(1, index.size());
-    assertEquals("post-weekly-update", index.get(0).name());
-    assertEquals("Post the weekly status update", index.get(0).description());
-  }
+    @Test
+    void aSkillRewrittenWithoutItsSourceLosesTheRecordedOrigin() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("triage", "Triage", "body"));
+        store.recordOrigin("triage", new SkillOrigin("acme/skills", null, 1L));
 
-  @Test
-  void aRecordedOriginSurvivesReopeningTheStore() {
-    storeWithRoots(tempDir).save(new Skill("triage", "Triage", "body"));
-    storeWithRoots(tempDir).recordOrigin("triage", new SkillOrigin("acme/skills", "triage", 1_700_000_000_000L));
+        store.save(new Skill("triage", "Triage", "rewritten by the agent"));
 
-    Optional<SkillOrigin> reopened = storeWithRoots(tempDir).originOf("triage");
+        assertTrue(store.originOf("triage").isEmpty());
+    }
 
-    assertEquals(Optional.of(new SkillOrigin("acme/skills", "triage", 1_700_000_000_000L)), reopened);
-  }
+    @Test
+    void aSidecarWrittenBeforeOriginsExistedStillLoads() throws IOException {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("triage", "Triage", "body"));
+        Files.writeString(tempDir.resolve(".qlawkus-usage.json"),
+                "{\"triage\":{\"lastUsedEpochMs\":0,\"useCount\":0,\"state\":\"ACTIVE\",\"pinned\":false}}",
+                StandardCharsets.UTF_8);
 
-  @Test
-  void aSkillRewrittenWithoutItsSourceLosesTheRecordedOrigin() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("triage", "Triage", "body"));
-    store.recordOrigin("triage", new SkillOrigin("acme/skills", null, 1L));
+        MarkdownSkillStore reopened = storeWithRoots(tempDir);
 
-    store.save(new Skill("triage", "Triage", "rewritten by the agent"));
+        assertTrue(reopened.originOf("triage").isEmpty());
+        assertTrue(reopened.get("triage").isPresent());
+    }
 
-    assertTrue(store.originOf("triage").isEmpty());
-  }
+    @Test
+    void get_unknownSkill_returnsEmpty() {
+        assertTrue(storeWithRoots(tempDir).get("nope").isEmpty());
+    }
 
-  @Test
-  void aSidecarWrittenBeforeOriginsExistedStillLoads() throws IOException {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("triage", "Triage", "body"));
-    Files.writeString(tempDir.resolve(".qlawkus-usage.json"),
-        "{\"triage\":{\"lastUsedEpochMs\":0,\"useCount\":0,\"state\":\"ACTIVE\",\"pinned\":false}}",
-        StandardCharsets.UTF_8);
+    @Test
+    void delete_removesSkill() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("temp", "temporary", "body"));
 
-    MarkdownSkillStore reopened = storeWithRoots(tempDir);
+        assertTrue(store.delete("temp"));
+        assertTrue(store.get("temp").isEmpty());
+        assertFalse(store.delete("temp"));
+    }
 
-    assertTrue(reopened.originOf("triage").isEmpty());
-    assertTrue(reopened.get("triage").isPresent());
-  }
+    @Test
+    void reads_handWrittenSkillFile() throws IOException {
+        Path dir = Files.createDirectories(tempDir.resolve("web-design"));
+        Files.writeString(dir.resolve("SKILL.md"),
+                "---\nname: web-design\ndescription: \"Web design guidelines\"\n---\n\n"
+                        + "# Web Design\nUse a grid.\n",
+                StandardCharsets.UTF_8);
 
-  @Test
-  void get_unknownSkill_returnsEmpty() {
-    assertTrue(storeWithRoots(tempDir).get("nope").isEmpty());
-  }
+        Skill skill = storeWithRoots(tempDir).get("web-design").orElseThrow();
+        assertEquals("Web design guidelines", skill.description());
+        assertTrue(skill.body().contains("Use a grid."));
+    }
 
-  @Test
-  void delete_removesSkill() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("temp", "temporary", "body"));
+    @Test
+    void firstRoot_winsOnNameClash() throws IOException {
+        Path owned = Files.createDirectories(tempDir.resolve("owned"));
+        Path shared = Files.createDirectories(tempDir.resolve("shared"));
+        writeSkill(shared, "dup", "from shared");
+        storeWithRoots(owned).save(new Skill("dup", "from owned", "body"));
 
-    assertTrue(store.delete("temp"));
-    assertTrue(store.get("temp").isEmpty());
-    assertFalse(store.delete("temp"));
-  }
+        Skill resolved = storeWithRoots(owned, shared).get("dup").orElseThrow();
+        assertEquals("from owned", resolved.description());
+    }
 
-  @Test
-  void reads_handWrittenSkillFile() throws IOException {
-    Path dir = Files.createDirectories(tempDir.resolve("web-design"));
-    Files.writeString(dir.resolve("SKILL.md"),
-        "---\nname: web-design\ndescription: \"Web design guidelines\"\n---\n\n"
-            + "# Web Design\nUse a grid.\n",
-        StandardCharsets.UTF_8);
+    @Test
+    void save_rejectsPathTraversalName() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        assertThrows(IllegalArgumentException.class,
+                () -> store.save(new Skill("../evil", "x", "y")));
+    }
 
-    Skill skill = storeWithRoots(tempDir).get("web-design").orElseThrow();
-    assertEquals("Web design guidelines", skill.description());
-    assertTrue(skill.body().contains("Use a grid."));
-  }
+    @Test
+    void lifecycle_archivesUnusedSkill_excludedFromIndex_butStillLoadable() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("old-skill", "desc", "body"));
+        assertTrue(inIndex(store, "old-skill"));
 
-  @Test
-  void firstRoot_winsOnNameClash() throws IOException {
-    Path owned = Files.createDirectories(tempDir.resolve("owned"));
-    Path shared = Files.createDirectories(tempDir.resolve("shared"));
-    writeSkill(shared, "dup", "from shared");
-    storeWithRoots(owned).save(new Skill("dup", "from owned", "body"));
+        int changed = store.sweepLifecycle(0, 0);
+        assertEquals(1, changed);
+        assertFalse(inIndex(store, "old-skill"), "archived skill is excluded from the index");
+        assertTrue(store.get("old-skill").isPresent(), "archived skill is still loadable");
+    }
 
-    Skill resolved = storeWithRoots(owned, shared).get("dup").orElseThrow();
-    assertEquals("from owned", resolved.description());
-  }
+    @Test
+    void lifecycle_recordUse_revivesArchivedSkill() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("revive-me", "desc", "body"));
+        store.sweepLifecycle(0, 0);
+        assertFalse(inIndex(store, "revive-me"));
 
-  @Test
-  void save_rejectsPathTraversalName() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    assertThrows(IllegalArgumentException.class,
-        () -> store.save(new Skill("../evil", "x", "y")));
-  }
+        store.recordUse("revive-me");
+        assertTrue(inIndex(store, "revive-me"), "a used skill returns to the index");
+    }
 
-  @Test
-  void lifecycle_archivesUnusedSkill_excludedFromIndex_butStillLoadable() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("old-skill", "desc", "body"));
-    assertTrue(inIndex(store, "old-skill"));
+    @Test
+    void lifecycle_pinnedSkill_isNotArchived() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("keep-me", "desc", "body"));
+        assertTrue(store.setPinned("keep-me", true));
 
-    int changed = store.sweepLifecycle(0, 0);
-    assertEquals(1, changed);
-    assertFalse(inIndex(store, "old-skill"), "archived skill is excluded from the index");
-    assertTrue(store.get("old-skill").isPresent(), "archived skill is still loadable");
-  }
+        store.sweepLifecycle(0, 0);
+        assertTrue(inIndex(store, "keep-me"), "pinned skill survives the sweep");
+    }
 
-  @Test
-  void lifecycle_recordUse_revivesArchivedSkill() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("revive-me", "desc", "body"));
-    store.sweepLifecycle(0, 0);
-    assertFalse(inIndex(store, "revive-me"));
+    private static boolean inIndex(MarkdownSkillStore store, String name) {
+        return store.index().stream().anyMatch(summary -> summary.name().equals(name));
+    }
 
-    store.recordUse("revive-me");
-    assertTrue(inIndex(store, "revive-me"), "a used skill returns to the index");
-  }
-
-  @Test
-  void lifecycle_pinnedSkill_isNotArchived() {
-    MarkdownSkillStore store = storeWithRoots(tempDir);
-    store.save(new Skill("keep-me", "desc", "body"));
-    assertTrue(store.setPinned("keep-me", true));
-
-    store.sweepLifecycle(0, 0);
-    assertTrue(inIndex(store, "keep-me"), "pinned skill survives the sweep");
-  }
-
-  private static boolean inIndex(MarkdownSkillStore store, String name) {
-    return store.index().stream().anyMatch(summary -> summary.name().equals(name));
-  }
-
-  private void writeSkill(Path root, String name, String description) throws IOException {
-    Path dir = Files.createDirectories(root.resolve(name));
-    Files.writeString(dir.resolve("SKILL.md"),
-        "---\nname: " + name + "\ndescription: \"" + description + "\"\n---\n\nbody\n",
-        StandardCharsets.UTF_8);
-  }
+    private void writeSkill(Path root, String name, String description) throws IOException {
+        Path dir = Files.createDirectories(root.resolve(name));
+        Files.writeString(dir.resolve("SKILL.md"),
+                "---\nname: " + name + "\ndescription: \"" + description + "\"\n---\n\nbody\n",
+                StandardCharsets.UTF_8);
+    }
 }

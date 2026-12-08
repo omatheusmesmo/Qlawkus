@@ -7,7 +7,8 @@ import java.util.Optional;
  * gated tool call but never offered to the model as a tool. The approval service looks the name up here
  * before it looks for a tool, so a request for an owner action can only run its handler.
  *
- * <p>The model cannot create such a request: the approval gate refuses any tool call whose name starts
+ * <p>
+ * The model cannot create such a request: the approval gate refuses any tool call whose name starts
  * with {@link #PREFIX}.
  */
 public interface OwnerAction {

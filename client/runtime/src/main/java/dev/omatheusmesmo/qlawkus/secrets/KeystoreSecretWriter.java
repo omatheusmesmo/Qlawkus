@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.secrets;
 
-import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 
 /**
  * Writes secrets into the {@code qlawkus.secrets} PKCS12 keystore using the JDK {@link java.security.KeyStore}
@@ -14,7 +16,8 @@ import java.util.Optional;
  * the way {@code keytool -importpass} stores it (see {@link KeystoreSecrets}), so the read side picks
  * it up unchanged on the next boot.
  *
- * <p>The store password is {@code qlawkus.secrets.keystore-password} when set. Otherwise the first write
+ * <p>
+ * The store password is {@code qlawkus.secrets.keystore-password} when set. Otherwise the first write
  * generates one into an owner-only file beside the keystore ({@link KeystorePasswordFile}) and later reads
  * and writes reuse it, so a deployment with one volume needs no environment file. It is both the store
  * password and the per-entry protection password, matching how the read side unlocks entries. The

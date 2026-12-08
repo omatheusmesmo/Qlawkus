@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.cognition.WorkerMemoryPolicy;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * A crew worker sees a slice of the owner's memory only when its task listed it. A worker whose grant cannot

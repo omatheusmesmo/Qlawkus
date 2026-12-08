@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.langfuse;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
-import io.opentelemetry.api.trace.Tracer;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import io.opentelemetry.api.trace.Tracer;
 
 @Path("/test/turn")
 public class TurnFixture {

@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+
+import org.eclipse.microprofile.config.spi.ConfigSource;
+
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
 import io.smallrye.config.ConfigValue;
 import io.smallrye.config.PropertiesConfigSource;
-import org.eclipse.microprofile.config.spi.ConfigSource;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.OptionalInt;
 
 /**
  * The single place that knows what a {@code kind} is. Resolves {@code qlawkus.openai.kind} (and the
@@ -18,23 +19,23 @@ import java.util.OptionalInt;
  * config keys that the rest of the system reads as dumb consumers:
  *
  * <ul>
- *   <li>{@code quarkus.langchain4j.openai."primary".{base-url,api-key,chat-model.model-name}}:
- *       consumed by the quarkus-langchain4j openai extension to build the chat model.</li>
- *   <li>{@code quarkus.langchain4j.openai."secondary".{base-url,api-key,chat-model.model-name}} and
- *       {@code qlawkus.model.secondary-enabled}: the same-provider chat tier, see {@link #emitSecondaryChat}.</li>
- *   <li>{@code qlawkus.embedding.{base-url,api-key,model-name,dimensions,input-type}} —
- *       consumed by {@link PrimaryEmbeddingModelProducer}.</li>
- *   <li>{@code quarkus.langchain4j.pgvector.dimension} — consumed by the pgvector store.</li>
+ * <li>{@code quarkus.langchain4j.openai."primary".{base-url,api-key,chat-model.model-name}}:
+ * consumed by the quarkus-langchain4j openai extension to build the chat model.</li>
+ * <li>{@code quarkus.langchain4j.openai."secondary".{base-url,api-key,chat-model.model-name}} and
+ * {@code qlawkus.model.secondary-enabled}: the same-provider chat tier, see {@link #emitSecondaryChat}.</li>
+ * <li>{@code qlawkus.embedding.{base-url,api-key,model-name,dimensions,input-type}} —
+ * consumed by {@link PrimaryEmbeddingModelProducer}.</li>
+ * <li>{@code quarkus.langchain4j.pgvector.dimension} — consumed by the pgvector store.</li>
  * </ul>
  *
- * <p>Precedence (high to low): an explicit {@code quarkus.langchain4j.*} value (e.g. via env) wins
+ * <p>
+ * Precedence (high to low): an explicit {@code quarkus.langchain4j.*} value (e.g. via env) wins
  * over this source (low ordinal); the friendly {@code LLM_*} override wins over the kind default;
  * the kind default fills the rest.
  */
 public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
 
-    public static final String OWNER_CONTEXT_WINDOW_KEY =
-            "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window";
+    public static final String OWNER_CONTEXT_WINDOW_KEY = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window";
 
     private static final int ORDINAL = 90;
     private static final String NO_KEY_PLACEHOLDER = "no-key";

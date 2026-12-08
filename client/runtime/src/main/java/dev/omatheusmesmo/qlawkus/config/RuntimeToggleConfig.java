@@ -14,7 +14,8 @@ import io.smallrye.config.WithDefault;
  * is by {@code ConfigSource} ordinal, the mirror of the secrets tier - same discipline, opposite
  * intent: secrets outrank env, toggles yield to it, so a deploy-time value always wins.
  *
- * <p>These knobs are read by {@code RuntimeToggleConfigSourceFactory} while the config is bootstrapped;
+ * <p>
+ * These knobs are read by {@code RuntimeToggleConfigSourceFactory} while the config is bootstrapped;
  * the mapping exists so they appear, documented, in the generated configuration reference.
  */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)

@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * An {@link ApprovalSummary} that answers from a table of tool name to effect. A tool bean keeps one static

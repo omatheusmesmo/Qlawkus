@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
-import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
-import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
+import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * The API view of the whole permission matrix: the operation defaults as a row, one row per group, and

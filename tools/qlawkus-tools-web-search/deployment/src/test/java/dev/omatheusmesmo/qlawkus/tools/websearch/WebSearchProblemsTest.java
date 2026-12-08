@@ -2,10 +2,12 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.langchain4j.exception.HttpException;
 import java.net.ConnectException;
+
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.exception.HttpException;
 
 class WebSearchProblemsTest {
 

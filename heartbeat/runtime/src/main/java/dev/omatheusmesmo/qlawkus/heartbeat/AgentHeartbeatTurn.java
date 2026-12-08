@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -10,8 +13,6 @@ import io.quarkus.arc.Arc;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * The heartbeat as a real agent turn, with the agent's tools. It runs in a conversation of its own that is
@@ -19,7 +20,8 @@ import jakarta.inject.Inject;
  * or in the journal, and on the {@code batch} workload, so a provider that is slow for the heartbeat cannot
  * open the breaker the owner's next message goes through.
  *
- * <p>The delivery context carries the bound owner chat, which is where a tool that asks for the owner's
+ * <p>
+ * The delivery context carries the bound owner chat, which is where a tool that asks for the owner's
  * approval or shares a file sends it.
  */
 @DefaultBean

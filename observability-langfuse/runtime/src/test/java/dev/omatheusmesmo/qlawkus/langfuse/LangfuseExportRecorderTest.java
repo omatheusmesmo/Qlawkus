@@ -3,10 +3,12 @@ package dev.omatheusmesmo.qlawkus.langfuse;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.quarkiverse.langfuse.config.LangfuseConfig;
 import java.lang.reflect.Proxy;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import io.quarkiverse.langfuse.config.LangfuseConfig;
 
 class LangfuseExportRecorderTest {
 

@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -10,6 +7,11 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Uni;
 
 @Path("/api/webhook/slack")
 public class SlackWebhookResource {
@@ -35,7 +37,8 @@ public class SlackWebhookResource {
             if ("message".equals(inner.type()) && inner.user() != null) {
                 adapter.receive(adapter.mapEvent(inner))
                         .subscribe().with(
-                                r -> {},
+                                r -> {
+                                },
                                 err -> Log.errorf(err, "Slack processing error user=%s", inner.user()));
             }
         }
@@ -43,5 +46,6 @@ public class SlackWebhookResource {
         return Uni.createFrom().item(Response.ok().build());
     }
 
-    record ChallengeResponse(@JsonProperty("challenge") String challenge) {}
+    record ChallengeResponse(@JsonProperty("challenge") String challenge) {
+    }
 }

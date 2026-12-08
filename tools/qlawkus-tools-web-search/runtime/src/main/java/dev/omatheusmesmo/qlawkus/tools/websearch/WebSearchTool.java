@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tools.websearch;
 
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.jboss.logging.Logger;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.web.search.WebSearchOrganicResult;
@@ -9,13 +19,6 @@ import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.net.URI;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
-import org.jboss.logging.Logger;
 
 /** Bounded, data-framed adapter around LangChain4j's standard WebSearchTool. */
 @QlawTool
@@ -53,18 +56,17 @@ public class WebSearchTool {
         }
         try {
             int maxResults = Math.clamp(config.maxResults(), 1, 20);
-            dev.langchain4j.web.search.WebSearchTool delegate =
-                    new dev.langchain4j.web.search.WebSearchTool(request -> {
-                        WebSearchResults results = provider.search(WebSearchRequest.builder()
-                                .searchTerms(request.searchTerms()).maxResults(maxResults).build());
-                        List<WebSearchOrganicResult> bounded = results.results().stream()
-                                .filter(result -> safeUrl(result.url()))
-                                .limit(maxResults)
-                                .map(result -> WebSearchOrganicResult.from(clip(result.title(), 300), result.url(),
-                                        clip(result.snippet(), 1200), null, Map.of()))
-                                .toList();
-                        return WebSearchResults.from(results.searchInformation(), bounded);
-                    });
+            dev.langchain4j.web.search.WebSearchTool delegate = new dev.langchain4j.web.search.WebSearchTool(request -> {
+                WebSearchResults results = provider.search(WebSearchRequest.builder()
+                        .searchTerms(request.searchTerms()).maxResults(maxResults).build());
+                List<WebSearchOrganicResult> bounded = results.results().stream()
+                        .filter(result -> safeUrl(result.url()))
+                        .limit(maxResults)
+                        .map(result -> WebSearchOrganicResult.from(clip(result.title(), 300), result.url(),
+                                clip(result.snippet(), 1200), null, Map.of()))
+                        .toList();
+                return WebSearchResults.from(results.searchInformation(), bounded);
+            });
             int toolMaxChars = Math.clamp(config.maxChars(), 512, 64000);
             int maxChars = Math.min(toolMaxChars, Math.max(512, resultCap.cap(toolMaxChars)));
             return frame(delegate.searchWeb(query.strip()), maxChars);

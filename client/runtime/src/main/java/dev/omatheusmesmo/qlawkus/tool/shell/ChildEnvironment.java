@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -12,12 +7,19 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import io.quarkus.logging.Log;
+
 /**
  * Builds the environment every shell command and PTY session starts with, so the two cannot drift:
  * only allowlisted process variables, then the workspace env file, then the secrets configured under
  * {@code qlawkus.shell.secret-env}. The process environment itself is never inherited.
  *
- * <p>{@code GH_TOKEN} is never included, regardless of its source. When run-as is enabled, the
+ * <p>
+ * {@code GH_TOKEN} is never included, regardless of its source. When run-as is enabled, the
  * environment is the launcher's own scrubbed one, with no pass-through variable, no workspace env
  * file and no secret. GitHub requests go through {@link GitHubCommandBroker}; its child process gets
  * the token, while shell and PTY processes do not.
@@ -59,13 +61,13 @@ public class ChildEnvironment {
      */
     public Map<String, String> configuredSecrets() {
         Map<String, String> secrets = new LinkedHashMap<>();
-        new TreeMap<>(shellConfig.secretEnv()).forEach((name, value) ->
-                value.ifPresent(v -> secrets.put(name.toUpperCase(Locale.ROOT), v)));
+        new TreeMap<>(shellConfig.secretEnv())
+                .forEach((name, value) -> value.ifPresent(v -> secrets.put(name.toUpperCase(Locale.ROOT), v)));
         return secrets;
     }
 
     static Map<String, String> compose(Map<String, String> processEnv, List<String> allowlist,
-                                       Map<String, String> workspaceEnv, Map<String, String> secrets) {
+            Map<String, String> workspaceEnv, Map<String, String> secrets) {
         Map<String, String> env = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : processEnv.entrySet()) {
             if (!GH_TOKEN.equals(entry.getKey()) && isAllowlisted(entry.getKey(), allowlist)) {
@@ -85,7 +87,8 @@ public class ChildEnvironment {
                 continue;
             }
             if (!VALID_NAME.matcher(name).matches()) {
-                Log.warnf("ShellTool: qlawkus.shell.secret-env name '%s' is not a valid environment variable name, skipped", name);
+                Log.warnf("ShellTool: qlawkus.shell.secret-env name '%s' is not a valid environment variable name, skipped",
+                        name);
                 continue;
             }
             env.put(name, value);

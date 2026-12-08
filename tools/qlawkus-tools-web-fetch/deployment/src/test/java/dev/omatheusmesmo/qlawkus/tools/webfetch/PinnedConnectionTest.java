@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sun.net.httpserver.HttpServer;
-import io.vertx.core.Vertx;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -15,9 +13,14 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpServer;
+
+import io.vertx.core.Vertx;
 
 /**
  * The address {@link FetchPolicy} validated is the one the connection uses. {@code rebind.test} resolves
@@ -79,7 +82,7 @@ class PinnedConnectionTest {
         return new FetchPolicy(List.of(), true) {
             @Override
             public InetAddress[] resolve(URI uri) {
-                return new InetAddress[] {InetAddress.getLoopbackAddress()};
+                return new InetAddress[] { InetAddress.getLoopbackAddress() };
             }
         };
     }

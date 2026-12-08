@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 @Deprecated(forRemoval = true)
@@ -29,5 +30,6 @@ public class PendingActionStore {
         return !pending.isEmpty();
     }
 
-    public record Entry(Supplier<String> retryAction, String providerId, String chatId, long registeredAt) {}
+    public record Entry(Supplier<String> retryAction, String providerId, String chatId, long registeredAt) {
+    }
 }

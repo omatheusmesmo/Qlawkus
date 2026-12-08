@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import io.quarkus.logging.Log;
+import java.util.function.Supplier;
+
 import org.jboss.logmanager.MDC;
 
-import java.util.function.Supplier;
+import io.quarkus.logging.Log;
 
 /**
  * Writes a messaging log line with the {@code channel} and {@code conversation} MDC keys present for that

@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.ConfigPhase;
-import io.quarkus.runtime.annotations.ConfigRoot;
-import io.smallrye.config.ConfigMapping;
-import io.smallrye.config.WithDefault;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+
+import io.quarkus.runtime.annotations.ConfigPhase;
+import io.quarkus.runtime.annotations.ConfigRoot;
+import io.smallrye.config.ConfigMapping;
+import io.smallrye.config.WithDefault;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.specialists")
@@ -177,11 +179,15 @@ public interface SpecialistsConfig {
     }
 
     enum OnFinish {
-        REPLY, NOTICE
+        REPLY,
+        NOTICE
     }
 
     enum Tier {
-        DEFAULT, FALLBACK, PRIMARY, SECONDARY;
+        DEFAULT,
+        FALLBACK,
+        PRIMARY,
+        SECONDARY;
 
         static Tier parse(String value) {
             if (value != null) {

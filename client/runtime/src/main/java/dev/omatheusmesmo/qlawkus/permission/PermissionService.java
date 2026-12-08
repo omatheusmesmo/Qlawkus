@@ -1,18 +1,5 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalReasons;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -27,20 +14,38 @@ import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalReasons;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import io.quarkus.logging.Log;
+
 /**
  * The only writer of the permission policy. Every surface that changes it (the REST API, the
  * {@code /permissions} chat command, and the console and chat buttons later) is a thin frontend over
  * these methods. Model-facing tools may call only the {@code propose*} methods, which always queue an
  * owner approval request and never apply a change directly.
  *
- * <p>Direct changes are asymmetric. Tightening ({@code allow} to {@code ask}, {@code ask} to {@code deny},
+ * <p>
+ * Direct changes are asymmetric. Tightening ({@code allow} to {@code ask}, {@code ask} to {@code deny},
  * {@code allow} to {@code deny}) applies at once for anyone, since being stricter has no risk. Loosening
  * applies at once only for an {@link Actor} that {@linkplain Actor#mayLoosen() may}, which is the
  * authenticated admin; for a chat sender it is recorded as an owner approval request and applied
  * exactly once when the owner decides it, after re-checking that the policy still holds what the
  * request was made against.
  *
- * <p>Proposed changes ({@code proposeCell}, {@code proposeTool}, {@code proposePreset}, {@code proposeReset})
+ * <p>
+ * Proposed changes ({@code proposeCell}, {@code proposeTool}, {@code proposePreset}, {@code proposeReset})
  * never apply directly, even when tightening and regardless of {@link Actor#mayLoosen()}.
  */
 @ApplicationScoped
@@ -121,7 +126,8 @@ public class PermissionService {
             ApprovalGate approvals, ApprovalReasons approvalReasons) {
         this(policy, new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY)),
                 new PermissionAuditLog(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY),
-                        config.auditRetention()), approvals, approvalReasons, Clock.systemUTC());
+                        config.auditRetention()),
+                approvals, approvalReasons, Clock.systemUTC());
     }
 
     public PermissionService(PermissionPolicy policy, PermissionStateFile file, PermissionAuditLog audit,
@@ -430,7 +436,8 @@ public class PermissionService {
                         state -> defaultRow ? state.withDefault(operation, wanted)
                                 : state.withCell(group, operation, wanted),
                         from, wanted.label(), "Permission change: " + group + "." + name(operation) + ": " + from
-                                + " -> " + wanted.label(), null);
+                                + " -> " + wanted.label(),
+                        null);
             }
             case "tool" -> {
                 String tool = arguments.path("tool").asText();
@@ -440,8 +447,8 @@ public class PermissionService {
             }
             case "preset" -> {
                 String preset = arguments.path("preset").asText();
-                Map<AccessClass, PermissionLevel> levels = PermissionPresets.find(preset).orElseThrow(() ->
-                        new IllegalStateException("the stored change names an unknown preset"));
+                Map<AccessClass, PermissionLevel> levels = PermissionPresets.find(preset)
+                        .orElseThrow(() -> new IllegalStateException("the stored change names an unknown preset"));
                 return new Change(kind, "preset", state -> state.withPreset(preset, levels), describe(policy.runtime()),
                         preset, "Permission change: apply the " + preset + " preset", null);
             }
@@ -487,8 +494,7 @@ public class PermissionService {
         }
         Set<String> tools = new HashSet<>(before.tools());
         tools.addAll(after.tools());
-        return tools.stream().anyMatch(tool ->
-                before.resolve(tool).level().isStricterThan(after.resolve(tool).level()));
+        return tools.stream().anyMatch(tool -> before.resolve(tool).level().isStricterThan(after.resolve(tool).level()));
     }
 
     private static String describe(PermissionState state) {

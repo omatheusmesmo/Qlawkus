@@ -2,8 +2,6 @@ package dev.omatheusmesmo.qlawkus.tools.websearch.deployment;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.community.web.search.searxng.SearXNGWebSearchEngine;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -12,7 +10,11 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.jar.JarFile;
 import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.community.web.search.searxng.SearXNGWebSearchEngine;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 class WebSearchProcessorTest {
     private static final String PACKAGE_PATH = "dev/langchain4j/community/web/search/searxng/";

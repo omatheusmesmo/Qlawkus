@@ -1,26 +1,28 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.ContentMetadata;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-
 /**
  * Wraps the active-memory retriever so every turn reports what memory actually did: whether anything
  * was injected, how much, at what similarity, and how long the lookup took.
  *
- * <p>This is the metric the cognition subsystem was missing. Retrieval runs before every reply and
+ * <p>
+ * This is the metric the cognition subsystem was missing. Retrieval runs before every reply and
  * decides what the model remembers, yet "did memory work this turn?" could previously only be
  * answered by reading a log. A silent retrieval and a retrieval that returns nothing look identical
  * from outside, and the scores are what separate "nothing relevant existed" from "everything landed
  * just under min-score".
  *
- * <p>A decorator rather than an edit inside the augmentor: retrieval behaviour stays defined by
+ * <p>
+ * A decorator rather than an edit inside the augmentor: retrieval behaviour stays defined by
  * langchain4j's own retriever, and measurement cannot change what gets injected.
  */
 public class MeteredContentRetriever implements ContentRetriever {

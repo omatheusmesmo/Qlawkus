@@ -1,5 +1,22 @@
 package dev.omatheusmesmo.qlawkus.health;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.eclipse.microprofile.health.Readiness;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -18,28 +35,13 @@ import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.model.EmbeddingGuard;
 import dev.omatheusmesmo.qlawkus.model.FallbackChatModel;
 import dev.omatheusmesmo.qlawkus.model.FallbackEmbeddingModel;
-import dev.omatheusmesmo.qlawkus.model.SecondaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.FallbackStreamingChatModel;
 import dev.omatheusmesmo.qlawkus.model.ModelFallbackConfig;
 import dev.omatheusmesmo.qlawkus.model.PrimaryChatGuard;
+import dev.omatheusmesmo.qlawkus.model.SecondaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-import org.eclipse.microprofile.health.Readiness;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicReference;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A permanent answer from the primary provider (a retired model, a revoked key, a wrong model name)
@@ -48,7 +50,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * permanent failures on the interactive workload take the check DOWN, naming the status, and a single
  * success clears it.
  *
- * <p>The test profile keeps the default threshold of 3.
+ * <p>
+ * The test profile keeps the default threshold of 3.
  */
 @QuarkusTest
 class ModelReadinessPermanentFailureTest {
@@ -176,7 +179,8 @@ class ModelReadinessPermanentFailureTest {
                 throw permanent(410);
             }
         };
-        FallbackChatModel model = new FallbackChatModel(primary, primary, primary, chatGuard, secondaryGuard, fallbackDisabled());
+        FallbackChatModel model = new FallbackChatModel(primary, primary, primary, chatGuard, secondaryGuard,
+                fallbackDisabled());
 
         for (int i = 0; i < THRESHOLD; i++) {
             assertThrows(InvalidRequestException.class, () -> model.chat(request()));
@@ -193,8 +197,8 @@ class ModelReadinessPermanentFailureTest {
                 handler.onError(permanent(410));
             }
         };
-        FallbackStreamingChatModel model =
-                new FallbackStreamingChatModel(primary, primary, primary, chatGuard, secondaryGuard, fallbackDisabled());
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(primary, primary, primary, chatGuard, secondaryGuard,
+                fallbackDisabled());
 
         for (int i = 0; i < THRESHOLD; i++) {
             AtomicReference<Throwable> error = new AtomicReference<>();

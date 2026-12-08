@@ -1,17 +1,19 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Objects;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityConfig;
 import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 import dev.omatheusmesmo.qlawkus.activity.MarkdownActivityLog;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Typed;
-import jakarta.inject.Inject;
-import java.time.Clock;
-import java.time.Duration;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Postgres-backed {@link ActivityLog}, active when {@code qlawkus.cognition.backend=pgvector}.

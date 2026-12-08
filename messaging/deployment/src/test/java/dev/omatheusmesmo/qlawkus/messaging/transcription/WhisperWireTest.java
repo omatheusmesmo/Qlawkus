@@ -15,22 +15,25 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import com.github.tomakehurst.wiremock.matching.MultipartValuePatternBuilder;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.github.tomakehurst.wiremock.matching.MultipartValuePatternBuilder;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.quarkus.test.QuarkusExtensionTest;
+
 class WhisperWireTest {
 
     private static final String PATH = "/v1/audio/transcriptions";
-    private static final byte[] AUDIO = {1, 2, 3, (byte) 0xFF, 0, 10, 13};
+    private static final byte[] AUDIO = { 1, 2, 3, (byte) 0xFF, 0, 10, 13 };
 
     static final int PORT = startServer();
 
@@ -160,7 +163,7 @@ class WhisperWireTest {
         service.transcribe(AUDIO, "audio/x-wav");
         service.transcribe(AUDIO, "audio/unknown");
 
-        for (String extension : new String[] {"webm", "mp3", "m4a", "wav", "ogg"}) {
+        for (String extension : new String[] { "webm", "mp3", "m4a", "wav", "ogg" }) {
             WIREMOCK.verifyThat(1, postRequestedFor(urlEqualTo(PATH)).withRequestBodyPart(part("file")
                     .withHeader("Content-Disposition", containing("filename=\"audio." + extension + "\""))
                     .build()));
@@ -169,7 +172,7 @@ class WhisperWireTest {
 
     @Test
     void aTransientFailureIsRetriedUntilTheRequestSucceeds() {
-        for (int status : new int[] {503, 429}) {
+        for (int status : new int[] { 503, 429 }) {
             WIREMOCK.resetMappings();
             WIREMOCK.resetRequests();
             WIREMOCK.resetScenarios();
@@ -200,7 +203,7 @@ class WhisperWireTest {
 
     @Test
     void permanentStatusesAreNotRetried() {
-        for (int status : new int[] {401, 403, 404}) {
+        for (int status : new int[] { 401, 403, 404 }) {
             WIREMOCK.resetRequests();
             reply(status, "{}");
 

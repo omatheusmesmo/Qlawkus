@@ -1,22 +1,23 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
-import java.net.URI;
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class TelegramProviderAdapterTest {
 
@@ -57,8 +58,7 @@ class TelegramProviderAdapterTest {
                 new TelegramUpdate.TelegramUser(42L, "Alice", "alice"),
                 new TelegramUpdate.TelegramChat(42L, "private"),
                 "hello",
-                null
-        ));
+                null));
 
         MessagingMessage msg = adapter.mapUpdate(update);
 
@@ -76,8 +76,7 @@ class TelegramProviderAdapterTest {
                 new TelegramUpdate.TelegramUser(1L, "Bob", "bob"),
                 new TelegramUpdate.TelegramChat(1L, "private"),
                 null,
-                new TelegramUpdate.TelegramVoice("file-id", 5)
-        ));
+                new TelegramUpdate.TelegramVoice("file-id", 5)));
 
         MessagingMessage msg = adapter.mapUpdate(update);
         assertEquals("", msg.text());
@@ -92,7 +91,7 @@ class TelegramProviderAdapterTest {
                 new TelegramBotClient.GetFileResponse(true,
                         new TelegramBotClient.FileResult("voice/file_1.oga")));
         when(downloader.download("https://api.telegram.org/file/bot123:token/voice/file_1.oga"))
-                .thenReturn(new byte[]{9, 8, 7});
+                .thenReturn(new byte[] { 9, 8, 7 });
 
         TelegramUpdate update = new TelegramUpdate(1L, new TelegramUpdate.TelegramMessage(
                 10L,
@@ -104,7 +103,7 @@ class TelegramProviderAdapterTest {
         MessagingMessage msg = adapter.mapUpdate(update);
 
         assertTrue(msg.audio().isPresent());
-        assertArrayEquals(new byte[]{9, 8, 7}, msg.audio().get());
+        assertArrayEquals(new byte[] { 9, 8, 7 }, msg.audio().get());
     }
 
     @Test
@@ -115,7 +114,7 @@ class TelegramProviderAdapterTest {
         when(botClient.getFile("123:token", "file-id")).thenReturn(new TelegramBotClient.GetFileResponse(true,
                 new TelegramBotClient.FileResult("documents/file_1.pdf")));
         when(downloader.downloadAttachment(URI.create("https://api.telegram.org/file/bot123:token/documents/file_1.pdf")))
-                .thenReturn(new byte[]{1, 2, 3});
+                .thenReturn(new byte[] { 1, 2, 3 });
         var update = new TelegramUpdate(1L, new TelegramUpdate.TelegramMessage(10L,
                 new TelegramUpdate.TelegramUser(42L, "Alice", "alice"),
                 new TelegramUpdate.TelegramChat(42L, "private"), null, null, "Summarize the PDF",
@@ -126,7 +125,7 @@ class TelegramProviderAdapterTest {
         assertEquals("Summarize the PDF", message.text());
         verifyNoInteractions(botClient, downloader);
         assertEquals("application/pdf", message.attachments().getFirst().mediaType());
-        assertArrayEquals(new byte[]{1, 2, 3}, message.attachments().getFirst().read());
+        assertArrayEquals(new byte[] { 1, 2, 3 }, message.attachments().getFirst().read());
     }
 
     @Test

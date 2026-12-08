@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.activity;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +9,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
@@ -25,6 +18,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
 
 /**
  * Default file-backed {@link ActivityLog}: one bounded JSONL file per UTC day under
@@ -42,8 +43,7 @@ public class MarkdownActivityLog implements ActivityLog {
 
     private static final String SUFFIX = ".jsonl";
     private static final String TEMP_SUFFIX = ".tmp";
-    private static final Comparator<ActivityEntry> NEWEST_FIRST =
-            Comparator.comparing(ActivityEntry::when).reversed();
+    private static final Comparator<ActivityEntry> NEWEST_FIRST = Comparator.comparing(ActivityEntry::when).reversed();
 
     private final Path directory;
     private final int retentionDays;

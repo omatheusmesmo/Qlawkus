@@ -1,32 +1,38 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
-import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import io.smallrye.mutiny.Multi;
-import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.Uni;
+
 @ApplicationScoped
 public class NotificationService {
 
-    public enum DeliveryStatus { SENT, PARTIAL, FAILED, NO_PROVIDER }
+    public enum DeliveryStatus {
+        SENT,
+        PARTIAL,
+        FAILED,
+        NO_PROVIDER
+    }
 
     /**
      * How a send went. {@code messageRef} is the platform's id for a delivered card, which a later
      * {@link #updateCard} edits, and empty for text, for a failure, or when the platform reports none.
      */
     public record DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts,
-                                 String errorType, Integer httpStatus, Optional<String> messageRef) {
+            String errorType, Integer httpStatus, Optional<String> messageRef) {
 
         public DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts, String errorType,
-                              Integer httpStatus) {
+                Integer httpStatus) {
             this(status, acceptedParts, totalParts, errorType, httpStatus, Optional.empty());
         }
     }
@@ -85,8 +91,8 @@ public class NotificationService {
      */
     public Uni<DeliveryReport> sendCardTracked(String providerId, String chatId, MessageCard card, String conversation) {
         return providerRegistry.getProvider(providerId)
-                .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
-                        Uni.createFrom().deferred(() -> provider.sendCard(chatId, card))
+                .map(provider -> Uni.createFrom().item(System::nanoTime)
+                        .flatMap(startNanos -> Uni.createFrom().deferred(() -> provider.sendCard(chatId, card))
                                 .map(messageRef -> {
                                     logDelivered(providerId, chatId, conversation, CARD, 1, startNanos);
                                     return new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null, messageRef);
@@ -119,10 +125,10 @@ public class NotificationService {
      * card keeps its last state, and the chat still gets the reply that follows the change.
      */
     public Uni<Void> updateCard(String providerId, String chatId, String messageRef, MessageCard card,
-                                String conversation) {
+            String conversation) {
         return providerRegistry.getProvider(providerId)
-                .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
-                        Uni.createFrom().deferred(() -> provider.updateCard(chatId, messageRef, card))
+                .map(provider -> Uni.createFrom().item(System::nanoTime)
+                        .flatMap(startNanos -> Uni.createFrom().deferred(() -> provider.updateCard(chatId, messageRef, card))
                                 .invoke(ignored -> logDelivered(providerId, chatId, conversation, CARD_EDIT, 1,
                                         startNanos))
                                 .replaceWithVoid()
@@ -138,7 +144,7 @@ public class NotificationService {
      * Sends an audio reply. A failure is logged and then propagated, so the caller can fall back to text.
      */
     public Uni<Void> sendVoice(String providerId, String chatId, byte[] audio, String filename, String fallbackText,
-                               String conversation) {
+            String conversation) {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> Uni.createFrom().item(System::nanoTime)
                         .flatMap(startNanos -> provider.sendVoice(chatId, audio, filename, fallbackText)
@@ -155,13 +161,12 @@ public class NotificationService {
 
     public Uni<Void> broadcast(String text) {
         return Multi.createFrom().iterable(providerRegistry.activeProviders())
-                .onItem().transformToUniAndConcatenate(provider ->
-                        send(provider.providerId(), null, text))
+                .onItem().transformToUniAndConcatenate(provider -> send(provider.providerId(), null, text))
                 .toUni().replaceWithVoid();
     }
 
     private Uni<DeliveryReport> sendParts(String providerId, MessagingProvider provider, String chatId, List<String> parts,
-                                         String conversation) {
+            String conversation) {
         return Uni.createFrom().item(System::nanoTime).flatMap(startNanos -> {
             AtomicReference<Throwable> firstFailure = new AtomicReference<>();
             return Multi.createFrom().iterable(parts)
@@ -187,14 +192,14 @@ public class NotificationService {
     }
 
     private static void logDelivered(String providerId, String chatId, String conversation, String kind,
-                                     long parts, long startNanos) {
+            long parts, long startNanos) {
         MessagingLog.info(providerId, conversation,
                 "Reply delivered provider=%s chatId=%s parts=%d kind=%s elapsedMs=%d",
                 providerId, chatId, parts, kind, elapsedMs(startNanos));
     }
 
     private void logFailed(String providerId, String chatId, String conversation, String kind, long sent,
-                           long total, Throwable failure, long startNanos, Optional<DeliveryFailure> detail) {
+            long total, Throwable failure, long startNanos, Optional<DeliveryFailure> detail) {
         MessagingLog.warn(providerId, conversation,
                 "Reply delivery failed provider=%s chatId=%s kind=%s sentParts=%d of %d elapsedMs=%d: %s",
                 providerId, chatId, kind, sent, total, elapsedMs(startNanos),

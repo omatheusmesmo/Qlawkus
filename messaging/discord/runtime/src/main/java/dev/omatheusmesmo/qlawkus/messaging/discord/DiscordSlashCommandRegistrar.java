@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import discord4j.core.GatewayDiscordClient;
-import discord4j.discordjson.json.ApplicationCommandOptionData;
-import discord4j.discordjson.json.ApplicationCommandRequest;
-import discord4j.core.object.command.ApplicationCommandOption;
-import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
+import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.command.ApplicationCommandOption;
+import discord4j.discordjson.json.ApplicationCommandOptionData;
+import discord4j.discordjson.json.ApplicationCommandRequest;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class DiscordSlashCommandRegistrar {
@@ -51,7 +52,8 @@ public class DiscordSlashCommandRegistrar {
                 gateway.getRestClient().getApplicationService()
                         .createGlobalApplicationCommand(appId, command)
                         .subscribe(
-                                registered -> Log.infof("Discord: slash command /%s registered globally (id=%s, may take up to 1h to propagate)",
+                                registered -> Log.infof(
+                                        "Discord: slash command /%s registered globally (id=%s, may take up to 1h to propagate)",
                                         command.name(), registered.id()),
                                 err -> Log.errorf(err, "Discord: failed to register global slash command /%s: %s",
                                         command.name(),

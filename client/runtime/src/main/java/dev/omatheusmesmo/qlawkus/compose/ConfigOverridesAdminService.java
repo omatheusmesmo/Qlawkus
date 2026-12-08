@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.compose;
 
-import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.config.InvalidConfigOverrideException;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigPropertyMetadata;
-import dev.omatheusmesmo.qlawkus.dto.ConfigOverridesState;
-import dev.omatheusmesmo.qlawkus.secrets.SecretPropertyCatalog;
-import io.quarkus.runtime.annotations.ConfigPhase;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -20,13 +9,26 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.InvalidConfigOverrideException;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigPropertyMetadata;
+import dev.omatheusmesmo.qlawkus.dto.ConfigOverridesState;
+import dev.omatheusmesmo.qlawkus.secrets.SecretPropertyCatalog;
+import io.quarkus.runtime.annotations.ConfigPhase;
+
 /**
  * Owns the config editor's {@code BUILD_TIME}/{@code BUILD_AND_RUN_TIME_FIXED} tier: the counterpart
  * of {@link CompositionAdminService} for arbitrary property values instead of capability selection.
  * Only validates and stages - never builds, mirroring the composition manifest's security boundary
  * (a compromised admin credential can at most stage a validated override set).
  *
- * <p>The staged file is deliberately separate from {@code agent.staged.yml}: the two tiers stay
+ * <p>
+ * The staged file is deliberately separate from {@code agent.staged.yml}: the two tiers stay
  * parallel rather than merged into one schema, so the pom generator never has to grow a second
  * responsibility (reconciling {@code application.properties} lines from the manifest).
  */

@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 
 /** Bridges the core {@link CrewInteraction} SPI to {@link CrewService}. */
 @ApplicationScoped

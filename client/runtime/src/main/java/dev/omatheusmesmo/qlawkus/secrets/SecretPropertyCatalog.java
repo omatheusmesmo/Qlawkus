@@ -8,7 +8,8 @@ import java.util.Set;
  * plain runtime-toggle or build-time override. Config metadata has no {@code isSecret} flag on a
  * {@code @ConfigMapping} accessor, so this list is maintained by hand.
  *
- * <p><strong>Source of truth in prose:</strong> the "What to store" table in
+ * <p>
+ * <strong>Source of truth in prose:</strong> the "What to store" table in
  * {@code site/content/secrets.adoc}. Keep the two in sync - this class exists only because the editor
  * needs a machine-readable form of that same table, not to replace it.
  */
@@ -32,8 +33,7 @@ public final class SecretPropertyCatalog {
             "quarkus.datasource.password",
             "quarkus.datasource.\"google-auth\".password",
             "quarkus.datasource.\"brag\".password",
-            "quarkus.http.auth.session.encryption-key"
-    );
+            "quarkus.http.auth.session.encryption-key");
 
     private static final String SHELL_SECRET_ENV = "qlawkus.shell.secret-env";
 

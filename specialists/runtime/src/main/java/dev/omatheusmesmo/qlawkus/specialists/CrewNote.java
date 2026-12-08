@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /** One bounded owner note targeted at a crew worker and persisted on the crew board. */
 @RegisterForReflection

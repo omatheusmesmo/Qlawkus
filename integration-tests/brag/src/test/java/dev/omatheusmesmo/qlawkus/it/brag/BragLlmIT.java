@@ -1,15 +1,12 @@
 package dev.omatheusmesmo.qlawkus.it.brag;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
-import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.narayana.jta.QuarkusTransaction;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,10 +17,15 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
-import java.time.Duration;
+import com.github.tomakehurst.wiremock.client.WireMock;
 
-import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -103,7 +105,8 @@ class BragLlmIT {
                         Boolean hasImpact = QuarkusTransaction.requiringNew().call(() -> {
                             @SuppressWarnings("unchecked")
                             var entries = BragEntry.listAll();
-                            if (entries.isEmpty()) return false;
+                            if (entries.isEmpty())
+                                return false;
                             BragEntry entry = (BragEntry) entries.get(0);
                             return entry.impact != null && !entry.impact.isBlank();
                         });

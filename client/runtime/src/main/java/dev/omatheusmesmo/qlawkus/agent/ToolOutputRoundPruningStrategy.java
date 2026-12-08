@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import io.quarkiverse.langchain4j.compaction.CompactionContext;
@@ -9,18 +17,13 @@ import io.quarkiverse.langchain4j.compaction.Conversation;
 import io.quarkiverse.langchain4j.compaction.ToolOutputArchive;
 import io.quarkiverse.langchain4j.compaction.runtime.CompactionConfig;
 import io.smallrye.common.annotation.Identifier;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 /**
  * Prunes oversized {@link ToolExecutionResultMessage} outputs from earlier {@code TOOL_EXCHANGE} rounds
  * within a single invocation while keeping the most recent {@code keepLastTurns} tool rounds intact.
  *
- * <p>Unlike upstream {@code tool-output-pruning}, which counts whole user-initiated turns and therefore
+ * <p>
+ * Unlike upstream {@code tool-output-pruning}, which counts whole user-initiated turns and therefore
  * treats a multi-round tool loop inside one background worker invocation as a single turn, this strategy
  * counts individual {@link Conversation.Kind#TOOL_EXCHANGE} segments so long research loops compact
  * between tool calls without losing the most recent tool observation.

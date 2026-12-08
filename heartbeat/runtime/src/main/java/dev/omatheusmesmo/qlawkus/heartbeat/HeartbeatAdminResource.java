@@ -1,9 +1,7 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
-import io.quarkus.security.Authenticated;
-import io.quarkus.security.identity.SecurityIdentity;
-import io.smallrye.common.annotation.Blocking;
+import java.util.Map;
+
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.GET;
@@ -14,7 +12,10 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import java.util.Map;
+import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
+import io.quarkus.security.Authenticated;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.smallrye.common.annotation.Blocking;
 
 @Path("/api/admin/heartbeat")
 @Authenticated
@@ -43,7 +44,8 @@ public class HeartbeatAdminResource {
     public Response configure(HeartbeatSettings settings) {
         requireOwner();
         if (settings == null) {
-            return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("error", "Heartbeat settings are required.")).build();
+            return Response.status(Response.Status.BAD_REQUEST).entity(Map.of("error", "Heartbeat settings are required."))
+                    .build();
         }
         try {
             return settingsResponse(service.configure(settings));

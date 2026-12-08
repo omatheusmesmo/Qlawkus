@@ -7,24 +7,26 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
-import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.path.json.JsonPath;
-import io.restassured.specification.RequestSpecification;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.path.json.JsonPath;
+import io.restassured.specification.RequestSpecification;
 
 /**
  * The Crews page against a live agent. A crew is started from an owner chat turn whose worker is held open by
@@ -126,18 +128,20 @@ class CrewsConsoleTest {
     void aFinishedCrewShowsItsResultAsEscapedTextAndLinksItsApproval() throws IOException {
         Path board = Path.of(BOARD);
         Files.createDirectories(board);
-        Files.writeString(board.resolve(FINISHED_ID + ".json"), """
-                {"id":"%s","title":"ship check","principal":"owner","createdAt":"2020-01-01T10:00:00Z",
-                 "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
-                 "workers":[{"name":"notes","brief":"Read the notes.",
-                   "grant":{"access":"READ","tools":[]},"state":"DONE",
-                   "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
-                   "finishedAt":"2020-01-01T10:00:05Z",
-                   "result":"<img src=\\"https://evil.example/pixel.png\\"> <script>alert(1)</script> ![p](https://evil.example/p.png)",
-                   "error":null,
-                   "approvals":[{"id":"req-9","tool":"scheduleTask","status":"APPROVED","summary":"ok",
-                     "decidedAt":"2020-01-01T10:00:04Z"}]}]}
-                """.formatted(FINISHED_ID));
+        Files.writeString(board.resolve(FINISHED_ID + ".json"),
+                """
+                        {"id":"%s","title":"ship check","principal":"owner","createdAt":"2020-01-01T10:00:00Z",
+                         "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
+                         "workers":[{"name":"notes","brief":"Read the notes.",
+                           "grant":{"access":"READ","tools":[]},"state":"DONE",
+                           "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                           "finishedAt":"2020-01-01T10:00:05Z",
+                           "result":"<img src=\\"https://evil.example/pixel.png\\"> <script>alert(1)</script> ![p](https://evil.example/p.png)",
+                           "error":null,
+                           "approvals":[{"id":"req-9","tool":"scheduleTask","status":"APPROVED","summary":"ok",
+                             "decidedAt":"2020-01-01T10:00:04Z"}]}]}
+                        """
+                        .formatted(FINISHED_ID));
 
         console().get(PAGE).then().statusCode(200)
                 .body(containsString("ship check"))
@@ -460,7 +464,8 @@ class CrewsConsoleTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (System.nanoTime() < deadline) {
             JsonPath crews = owner().get(API).then().statusCode(200).extract().jsonPath();
-            String id = crews.getString("find { it.title == '" + title + "' && it.workers.any { w -> w.questions.any { q -> q.state == '" + state + "' } } }.id");
+            String id = crews.getString("find { it.title == '" + title
+                    + "' && it.workers.any { w -> w.questions.any { q -> q.state == '" + state + "' } } }.id");
             if (id != null) {
                 return id;
             }
@@ -479,7 +484,8 @@ class CrewsConsoleTest {
         long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
         while (System.nanoTime() < deadline) {
             JsonPath crew = owner().get(API + "/" + crewId).then().statusCode(200).extract().jsonPath();
-            String qid = crew.getString("workers.find { it.name == '" + workerName + "' }.questions.find { it.state == '" + state + "' }.id");
+            String qid = crew.getString(
+                    "workers.find { it.name == '" + workerName + "' }.questions.find { it.state == '" + state + "' }.id");
             if (qid != null) {
                 return qid;
             }

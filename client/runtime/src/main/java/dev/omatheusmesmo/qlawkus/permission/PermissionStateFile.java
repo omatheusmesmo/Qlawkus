@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -17,13 +12,21 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+
 /**
  * The runtime layer of the policy as one JSON file, {@code state.json} under the permissions directory
  * of the agent state root. It is read and written through the Jackson tree model, so it needs no
  * reflection in a native image, and a write goes to a sibling file that is moved into place so a crash
  * leaves the previous version intact.
  *
- * <p>An unreadable file stops the start rather than being skipped: starting without it would quietly
+ * <p>
+ * An unreadable file stops the start rather than being skipped: starting without it would quietly
  * drop every restriction the owner had set.
  */
 public final class PermissionStateFile {
@@ -104,14 +107,14 @@ public final class PermissionStateFile {
     private static Map<AccessClass, PermissionLevel> cells(JsonNode node) {
         Map<AccessClass, PermissionLevel> cells = new EnumMap<>(AccessClass.class);
         node.properties().forEach(cell -> cells.put(
-                PermissionConfigReader.parseOperation(cell.getKey()).orElseThrow(() ->
-                        new IllegalArgumentException("unknown operation " + cell.getKey())),
+                PermissionConfigReader.parseOperation(cell.getKey())
+                        .orElseThrow(() -> new IllegalArgumentException("unknown operation " + cell.getKey())),
                 level(cell.getValue())));
         return cells;
     }
 
     private static PermissionLevel level(JsonNode node) {
-        return PermissionLevel.parse(node.asText()).orElseThrow(() ->
-                new IllegalArgumentException("unknown level " + node.asText()));
+        return PermissionLevel.parse(node.asText())
+                .orElseThrow(() -> new IllegalArgumentException("unknown level " + node.asText()));
     }
 }

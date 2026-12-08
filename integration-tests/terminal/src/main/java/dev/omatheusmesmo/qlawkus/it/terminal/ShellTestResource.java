@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Response;
+
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
 import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
@@ -8,14 +18,6 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import io.quarkus.security.Authenticated;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.Map;
 
 @Path("/api/test/shell")
 @Authenticated
@@ -72,7 +74,8 @@ public class ShellTestResource {
 
     @GET
     @Path("/audit")
-    public Response triggerAuditLog(@QueryParam("cmd") String cmd, @QueryParam("exitCode") int exitCode, @QueryParam("durationMs") long durationMs) {
+    public Response triggerAuditLog(@QueryParam("cmd") String cmd, @QueryParam("exitCode") int exitCode,
+            @QueryParam("durationMs") long durationMs) {
         shellTool.auditLog(cmd, null, exitCode, durationMs);
         return Response.ok(Map.of("logged", true)).build();
     }

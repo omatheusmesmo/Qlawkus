@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -12,10 +7,17 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 /**
  * Canonical form of a tool call's arguments and the hash that binds an approval to them.
  *
- * <p>Canonical means object keys sorted at every depth, with no insignificant whitespace, so two
+ * <p>
+ * Canonical means object keys sorted at every depth, with no insignificant whitespace, so two
  * spellings of the same arguments produce one hash. The hash covers the tool name as well, so an
  * approval for one tool can never be replayed against another that happens to take the same keys.
  */

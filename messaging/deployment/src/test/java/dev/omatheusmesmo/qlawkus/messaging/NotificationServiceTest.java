@@ -1,18 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
-import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
-import dev.omatheusmesmo.qlawkus.task.TaskAudit;
-import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.inject.Instance;
-import jakarta.ws.rs.WebApplicationException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.time.Duration;
 import java.util.List;
@@ -22,8 +11,21 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.WebApplicationException;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
+import dev.omatheusmesmo.qlawkus.task.TaskAudit;
+import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import io.smallrye.mutiny.Uni;
 
 class NotificationServiceTest {
 
@@ -49,8 +51,15 @@ class NotificationServiceTest {
         when(provider.supportedFormat()).thenReturn(MessagingFormat.TELEGRAM_MARKDOWN_V2);
         when(provider.send(any(), any())).thenReturn(Uni.createFrom().voidItem());
         MessageFormatter passThrough = new MessageFormatter() {
-            @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
-            @Override public String format(String text) { return text == null ? "" : text; }
+            @Override
+            public MessagingFormat format() {
+                return MessagingFormat.PLAIN_TEXT;
+            }
+
+            @Override
+            public String format(String text) {
+                return text == null ? "" : text;
+            }
         };
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
     }
@@ -69,8 +78,7 @@ class NotificationServiceTest {
     void send_unknownProvider_completesWithoutError() {
         when(providerRegistry.getProvider("unknown")).thenReturn(Optional.empty());
 
-        assertDoesNotThrow(() ->
-                service.send("unknown", "chat-1", "hello").await().indefinitely());
+        assertDoesNotThrow(() -> service.send("unknown", "chat-1", "hello").await().indefinitely());
         verify(provider, never()).send(any(), any());
     }
 

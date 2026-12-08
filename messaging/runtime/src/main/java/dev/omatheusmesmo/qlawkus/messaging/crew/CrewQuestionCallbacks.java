@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.crew;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 /**
  * Callback protocol for worker question buttons ({@code qc:<questionId>:<optionIndex>}). A button press turns

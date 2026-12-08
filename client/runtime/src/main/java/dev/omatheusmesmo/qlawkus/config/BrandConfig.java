@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.util.Optional;
 
 /**
  * Brand tokens shared by the chat platforms and the console. Each key has a default, so a distribution

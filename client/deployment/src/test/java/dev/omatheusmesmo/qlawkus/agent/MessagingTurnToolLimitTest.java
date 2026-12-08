@@ -2,13 +2,17 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 /**
  * Pins that a messaging turn, which runs through the declarative {@link QlawkusAgent}, may chain
@@ -49,7 +53,8 @@ class MessagingTurnToolLimitTest {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/embed")).willReturn(WireMock.okJson(
                 "{\"model\":\"x\",\"embeddings\":[" + vector(768) + "],\"total_duration\":0}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(
-                "{\"data\":[{\"embedding\":" + vector(1024) + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+                "{\"data\":[{\"embedding\":" + vector(1024)
+                        + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
         for (int round = 0; round < TOOL_ROUNDS; round++) {
             wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
                     .inScenario(scenario)
@@ -78,7 +83,8 @@ class MessagingTurnToolLimitTest {
 
     private static String textReply(String text) {
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + TS + "\",\"message\":{\"role\":\"assistant\","
-                + "\"content\":\"" + text + "\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":9,\"eval_count\":4}";
+                + "\"content\":\"" + text
+                + "\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":9,\"eval_count\":4}";
     }
 
     private static String vector(int size) {

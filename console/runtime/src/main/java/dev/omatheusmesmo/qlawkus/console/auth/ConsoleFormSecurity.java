@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.console.auth;
 
-import io.quarkus.vertx.http.security.HttpSecurity;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+
+import io.quarkus.vertx.http.security.HttpSecurity;
 
 /**
  * Separates authentication mechanisms by path when form login is active: {@code /console/*} accepts
@@ -34,8 +35,7 @@ public class ConsoleFormSecurity {
                 "/console/voice-capture.js",
                 "/console/skill-install.js",
                 "/console/crews.js",
-                "/console/fonts/*"
-        ).permit();
+                "/console/fonts/*").permit();
         http.path("/console", "/console/*").form().authenticated();
     }
 }

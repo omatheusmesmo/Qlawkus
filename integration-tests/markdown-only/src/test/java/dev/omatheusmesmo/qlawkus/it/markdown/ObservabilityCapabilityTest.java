@@ -1,18 +1,21 @@
 package dev.omatheusmesmo.qlawkus.it.markdown;
 
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * What the qlawkus-observability extension contributes beyond the meters TelemetryTest already pins.
  *
- * <p>This module is the right host because it takes the extension the way a consumer does - by
+ * <p>
+ * This module is the right host because it takes the extension the way a consumer does - by
  * selecting the capability - rather than declaring a registry of its own.
  */
 @QuarkusTest

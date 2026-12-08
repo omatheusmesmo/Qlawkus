@@ -7,27 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.agent.tool.ToolSpecification;
-import dev.langchain4j.invocation.InvocationContext;
-import dev.langchain4j.service.tool.ToolExecutionResult;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.langchain4j.service.tool.ToolProviderRequest;
-import dev.langchain4j.service.tool.ToolProviderResult;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.permission.PermissionAuditLog;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
-import dev.omatheusmesmo.qlawkus.permission.PermissionService;
-import dev.omatheusmesmo.qlawkus.permission.PermissionState;
-import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
-import dev.omatheusmesmo.qlawkus.tool.QlawToolContributor;
-import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import jakarta.enterprise.inject.Instance;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -39,17 +18,40 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.enterprise.inject.Instance;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.invocation.InvocationContext;
+import dev.langchain4j.service.tool.ToolExecutionResult;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.langchain4j.service.tool.ToolProviderRequest;
+import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionAuditLog;
+import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
+import dev.omatheusmesmo.qlawkus.permission.PermissionState;
+import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.tool.QlawToolContributor;
+import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class ContributorApprovalResumeTest {
 
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
     private static final String TOOL = "mcp_docs_echo";
     private static final String ARGS = "{\"value\":\"hello\"}";
-    private static final AgentDeliveryContext.Snapshot ORIGIN =
-            new AgentDeliveryContext.Snapshot("telegram:42", "telegram", "42");
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot("telegram:42", "telegram",
+            "42");
 
     @TempDir
     Path root;
@@ -321,7 +323,7 @@ class ContributorApprovalResumeTest {
         Instance<T> instance = mock(Instance.class);
         when(instance.isUnsatisfied()).thenReturn(true);
         when(instance.isResolvable()).thenReturn(false);
-        when(instance.iterator()).thenAnswer(ignored -> List.<T>of().iterator());
+        when(instance.iterator()).thenAnswer(ignored -> List.<T> of().iterator());
         return instance;
     }
 

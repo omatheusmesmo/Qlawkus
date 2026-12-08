@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import java.util.regex.Pattern;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.validation.Validator;
 
-import java.util.regex.Pattern;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 
 @ApplicationScoped
 class HeartbeatSettingsValidator {

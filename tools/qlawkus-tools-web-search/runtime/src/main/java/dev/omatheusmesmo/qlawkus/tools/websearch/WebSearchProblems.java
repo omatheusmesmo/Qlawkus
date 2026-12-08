@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.websearch;
 
+import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
+
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
-import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 
 /**
  * The one place that decides why a search failed: the cause and the action for the WARN line, and the notice the
@@ -62,10 +63,12 @@ final class WebSearchProblems {
     static String action(Failure kind) {
         return switch (kind) {
             case NOT_CONFIGURED -> "Set qlawkus.web-search.base-url to a trusted SearXNG instance with JSON output enabled.";
-            case RATE_LIMITED -> "The search backend is rate limiting searches: search less often, or relax its limiter in settings.yml.";
+            case RATE_LIMITED ->
+                "The search backend is rate limiting searches: search less often, or relax its limiter in settings.yml.";
             case REJECTED -> "The search backend rejected the request: check that JSON output is enabled in search.formats "
                     + "and that qlawkus.web-search.base-url names that instance.";
-            case UNREACHABLE -> "Check that the SearXNG instance named by qlawkus.web-search.base-url is running and reachable from the agent.";
+            case UNREACHABLE ->
+                "Check that the SearXNG instance named by qlawkus.web-search.base-url is running and reachable from the agent.";
             case FAILED, PAUSED -> "Check the SearXNG instance, its logs and qlawkus.web-search.timeout.";
         };
     }

@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.function.BiFunction;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import io.quarkiverse.langchain4j.runtime.tool.QuarkusToolExecutor;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.function.BiFunction;
 
 /**
  * Restores the streamed turn's context around the tools declared on {@code @RegisterAiService(tools = ...)}.

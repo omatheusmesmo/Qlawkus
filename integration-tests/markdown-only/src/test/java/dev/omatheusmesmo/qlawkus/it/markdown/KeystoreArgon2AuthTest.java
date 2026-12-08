@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.it.markdown;
 
 import static io.restassured.RestAssured.given;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * Proves the #249 hardening end to end in a database-free build: the admin credential is an Argon2id
@@ -21,37 +23,37 @@ import org.junit.jupiter.api.Test;
 @TestProfile(KeystoreArgon2AuthTest.Argon2AdminAuth.class)
 class KeystoreArgon2AuthTest {
 
-  private static final String USER = "qlawkus";
-  private static final String PASSWORD = "keystore-admin-pw";
-  private static final String SECRETS = "/api/admin/secrets";
+    private static final String USER = "qlawkus";
+    private static final String PASSWORD = "keystore-admin-pw";
+    private static final String SECRETS = "/api/admin/secrets";
 
-  public static class Argon2AdminAuth implements QuarkusTestProfile {
-    @Override
-    public Map<String, String> getConfigOverrides() {
-      return Map.of(
-          "qlawkus.admin.argon2.enabled", "true",
-          "quarkus.security.users.embedded.enabled", "false");
+    public static class Argon2AdminAuth implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of(
+                    "qlawkus.admin.argon2.enabled", "true",
+                    "quarkus.security.users.embedded.enabled", "false");
+        }
     }
-  }
 
-  @Test
-  void argon2KeystoreCredentialAuthenticates() {
-    given().auth().preemptive().basic(USER, PASSWORD)
-        .when().get(SECRETS)
-        .then().statusCode(200);
-  }
+    @Test
+    void argon2KeystoreCredentialAuthenticates() {
+        given().auth().preemptive().basic(USER, PASSWORD)
+                .when().get(SECRETS)
+                .then().statusCode(200);
+    }
 
-  @Test
-  void wrongPasswordIsRejected() {
-    given().auth().preemptive().basic(USER, "not-the-password")
-        .when().get(SECRETS)
-        .then().statusCode(401);
-  }
+    @Test
+    void wrongPasswordIsRejected() {
+        given().auth().preemptive().basic(USER, "not-the-password")
+                .when().get(SECRETS)
+                .then().statusCode(401);
+    }
 
-  @Test
-  void unauthenticatedIsRejected() {
-    given()
-        .when().get(SECRETS)
-        .then().statusCode(401);
-  }
+    @Test
+    void unauthenticatedIsRejected() {
+        given()
+                .when().get(SECRETS)
+                .then().statusCode(401);
+    }
 }

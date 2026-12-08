@@ -1,13 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
-import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
-import io.quarkus.test.junit.QuarkusIntegrationTest;
-import io.quarkus.test.common.http.TestHTTPResource;
-import org.junit.jupiter.api.condition.EnabledIf;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,7 +9,14 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Base64;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.condition.EnabledIf;
+
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusIntegrationTest;
 
 @QuarkusIntegrationTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -64,7 +64,8 @@ class AgentServiceIT {
                 .uri(URI.create(baseUri + "api/chat"))
                 .header("Content-Type", "application/json")
                 .header("Authorization", auth())
-                .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"Run the command 'echo agent-native-test' and tell me the output.\"}"))
+                .POST(HttpRequest.BodyPublishers
+                        .ofString("{\"message\":\"Run the command 'echo agent-native-test' and tell me the output.\"}"))
                 .build();
 
         HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());

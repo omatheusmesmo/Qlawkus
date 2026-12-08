@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.logging.Problems;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 
 /**
  * The cause and the action for a failed call to a messaging platform, written on a WARN or ERROR line. The cause

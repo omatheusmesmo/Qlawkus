@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.attachments;
 
-import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import java.io.IOException;
 import java.io.Writer;
+
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.io.ScratchFile;
 import org.apache.pdfbox.text.PDFTextStripper;
+
+import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 
 final class PdfText {
     static final int MAX_PAGES = 20;
@@ -39,7 +41,8 @@ final class PdfText {
             }
             return clipped ? text + "\n[PDF text clipped to the extraction budget.]" : text;
         } catch (IOException | RuntimeException failure) {
-            if (failure instanceof AttachmentRejected rejected) throw rejected;
+            if (failure instanceof AttachmentRejected rejected)
+                throw rejected;
             throw new AttachmentRejected("Could not read this PDF. Check that the file is valid and unencrypted.");
         }
     }
@@ -54,13 +57,16 @@ final class PdfText {
         public void write(char[] chars, int offset, int length) throws IOException {
             int retained = Math.min(length, MAX_TEXT - text.length());
             text.append(chars, offset, retained);
-            if (retained < length) throw new TextLimitReached();
+            if (retained < length)
+                throw new TextLimitReached();
         }
 
-        @Override public void flush() {
+        @Override
+        public void flush() {
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
         }
     }
 }

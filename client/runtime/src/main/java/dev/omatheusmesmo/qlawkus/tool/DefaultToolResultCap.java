@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
-import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import io.quarkus.arc.DefaultBean;
 
 /**
  * Default tool result cap when no extension narrows tool output for the current turn.

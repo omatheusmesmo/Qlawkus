@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.websearch;
 
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.websearch.WebSearchTool;
-import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.websearch.WebSearchTool;
+import io.quarkus.security.Authenticated;
 
 /** Calls the real {@code searchWeb} tool so the native binary deserializes a SearXNG response end to end. */
 @Path("/api/test/web-search")

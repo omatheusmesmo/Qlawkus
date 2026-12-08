@@ -1,21 +1,24 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.config.spi.ConfigSource;
+
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
 import io.smallrye.config.ConfigValue;
 import io.smallrye.config.PropertiesConfigSource;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
  * Chooses the cognition store at boot, so one image serves both the database-free quickstart and a
  * Postgres deployment. An explicit {@code qlawkus.cognition.backend} wins; otherwise a configured
  * {@code quarkus.datasource.jdbc.url} means {@code pgvector} and its absence means {@code markdown}.
  *
- * <p>Choosing {@code markdown} also switches the default datasource, Hibernate ORM and Flyway off
+ * <p>
+ * Choosing {@code markdown} also switches the default datasource, Hibernate ORM and Flyway off
  * ({@code quarkus.*.active=false}), because the Postgres extension is on the classpath either way and
  * would otherwise try to migrate a database that is not there. Choosing Postgres switches them on
  * explicitly: Quarkus defaults them to inactive when no URL was known at build time, which is the case
@@ -23,7 +26,8 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
  * the keystore, so what the console wizard stores applies on the next restart; the keystore is not
  * visible to a plain factory (see {@link KeystoreSecretConfigSourceFactory#withStoredSecrets}).
  *
- * <p>A value that is not a backend is not coerced to {@code markdown}: it is passed through untouched and
+ * <p>
+ * A value that is not a backend is not coerced to {@code markdown}: it is passed through untouched and
  * the datasource stays off, so the configuration error from {@code CognitionConfig} is the failure the
  * operator sees at boot rather than a database error.
  */
@@ -37,7 +41,8 @@ public class StoreBackendConfigSourceFactory implements ConfigSourceFactory {
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext plainContext) {
         ConfigSourceContext context = KeystoreSecretConfigSourceFactory.withStoredSecrets(plainContext);
         String chosen = present(context.getValue(BACKEND));
-        String backend = chosen != null ? chosen.toLowerCase() : present(context.getValue(DATASOURCE_URL)) != null ? "pgvector" : "markdown";
+        String backend = chosen != null ? chosen.toLowerCase()
+                : present(context.getValue(DATASOURCE_URL)) != null ? "pgvector" : "markdown";
 
         Map<String, String> values = new HashMap<>();
         if (chosen == null) {

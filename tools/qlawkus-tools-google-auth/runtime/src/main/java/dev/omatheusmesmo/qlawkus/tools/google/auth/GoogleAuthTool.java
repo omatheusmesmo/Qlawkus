@@ -1,17 +1,18 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.agent.Logged;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
+import java.time.Instant;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import java.time.Instant;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import io.quarkus.logging.Log;
 
 @QlawTool
 @ApplicationScoped
@@ -103,13 +104,14 @@ public class GoogleAuthTool {
 
         return String.format(
                 "To authorize me to access your Google account, please open this URL in your browser:\n\n"
-                + "%s\n\n"
-                + "After signing in and approving the requested permissions, Google will redirect "
-                + "you back automatically. You'll see a confirmation page when it's done. "
-                + "If the page does not load (for example because you are not on the machine running me), "
-                + "copy the address your browser ended on and paste it here in this chat, or into the Google "
-                + "step of the console. "
-                + "Then use checkGoogleAuthorization to verify the callback was received "
-                + "before retrying your request.", url);
+                        + "%s\n\n"
+                        + "After signing in and approving the requested permissions, Google will redirect "
+                        + "you back automatically. You'll see a confirmation page when it's done. "
+                        + "If the page does not load (for example because you are not on the machine running me), "
+                        + "copy the address your browser ended on and paste it here in this chat, or into the Google "
+                        + "step of the console. "
+                        + "Then use checkGoogleAuthorization to verify the callback was received "
+                        + "before retrying your request.",
+                url);
     }
 }

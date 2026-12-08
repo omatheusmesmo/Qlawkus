@@ -6,8 +6,8 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 @QlawTool
 public class SampleExtensionTool {
 
-  @Tool("A sample extension tool for testing")
-  public String sampleExtensionTool(String input) {
-    return "echo: " + input;
-  }
+    @Tool("A sample extension tool for testing")
+    public String sampleExtensionTool(String input) {
+        return "echo: " + input;
+    }
 }

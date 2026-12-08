@@ -8,10 +8,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 class ApprovalCommandsTest {
 

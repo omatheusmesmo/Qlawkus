@@ -1,5 +1,44 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import org.jboss.logging.MDC;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
 import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
@@ -7,12 +46,12 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
@@ -33,42 +72,6 @@ import io.opentelemetry.context.Scope;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.nio.file.Path;
-import java.security.SecureRandom;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Comparator;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.ScheduledThreadPoolExecutor;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.function.Consumer;
-import java.util.function.UnaryOperator;
-import java.util.regex.Pattern;
-import java.util.stream.Collectors;
-import org.jboss.logging.MDC;
 
 /**
  * Runs crews. At most {@code max-active} crews run at once and up to {@code max-queued} more wait in order;
@@ -92,25 +95,26 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final int MAX_OPTION_CHARS = 80;
     private static final int MAX_NOTE_CHARS = 500;
     private static final int MAX_MESSAGE_REFS = 256;
-    private static final String QUESTION_TIMEOUT_RETURN =
-            "the owner did not answer; continue with your best judgement and say what you assumed";
-    private static final String QUESTION_SECRET_REFUSED_RETURN =
-            "the owner's answer was refused because it looked like a secret";
-    private static final String OWNER_SECRET_REFUSED_NOTICE =
-            "Your answer was refused because it looked like a secret; never send passwords or secrets to a worker.";
+    private static final String QUESTION_TIMEOUT_RETURN = "the owner did not answer; continue with your best judgement and say what you assumed";
+    private static final String QUESTION_SECRET_REFUSED_RETURN = "the owner's answer was refused because it looked like a secret";
+    private static final String OWNER_SECRET_REFUSED_NOTICE = "Your answer was refused because it looked like a secret; never send passwords or secrets to a worker.";
     private static final String CREW_TIMEOUT_ERROR = "crew duration limit reached (qlawkus.specialists.crew.max-duration)";
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
     private static final String CREW_MDC = "crew";
-    private static final List<SpecialistsConfig.Tier> DEFAULT_PERMITTED =
-            List.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK);
+    private static final List<SpecialistsConfig.Tier> DEFAULT_PERMITTED = List.of(SpecialistsConfig.Tier.DEFAULT,
+            SpecialistsConfig.Tier.FALLBACK);
     private static final CrewSynthesisTurn NO_SYNTHESIS = prompt -> {
         throw new IllegalStateException("No synthesis turn is wired.");
     };
-    private static final Consumer<WorkflowResultReadyEvent> NO_REPLIES = reply -> { };
-    private static final Consumer<CrewLiveCardEvent> NO_LIVE = event -> { };
-    private static final Consumer<CrewQuestionPromptEvent> NO_QUESTION_PROMPTS = event -> { };
-    private static final Consumer<CrewQuestionSettledEvent> NO_QUESTION_SETTLED = event -> { };
+    private static final Consumer<WorkflowResultReadyEvent> NO_REPLIES = reply -> {
+    };
+    private static final Consumer<CrewLiveCardEvent> NO_LIVE = event -> {
+    };
+    private static final Consumer<CrewQuestionPromptEvent> NO_QUESTION_PROMPTS = event -> {
+    };
+    private static final Consumer<CrewQuestionSettledEvent> NO_QUESTION_SETTLED = event -> {
+    };
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
@@ -794,7 +798,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     .filter(worker -> worker.state() == WorkerState.RUNNING).toList();
             interrupted.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
             Crew updated = crew.update(worker -> worker.state() == WorkerState.RUNNING
-                    ? worker.finished(WorkerState.INTERRUPTED, now, null, null) : worker);
+                    ? worker.finished(WorkerState.INTERRUPTED, now, null, null)
+                    : worker);
             interrupted.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.INTERRUPTED, now));
             updated = resolveDependencies(updated, null, now);
             if (updated.settled()) {
@@ -943,7 +948,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 }
             }
             case INTERRUPTED -> Log.infof("Crew %s worker %s stopped (interrupted)", job.crewId, job.name);
-            case DONE, QUEUED, RUNNING -> { }
+            case DONE, QUEUED, RUNNING -> {
+            }
         }
     }
 
@@ -1009,7 +1015,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         List<CrewWorker> queued = crew.workers().stream().filter(worker -> worker.state() == WorkerState.QUEUED)
                 .toList();
         Crew stopped = crew.stoppedFor(Crew.StopReason.BUDGET).update(worker -> worker.state() == WorkerState.QUEUED
-                ? worker.finished(WorkerState.CANCELLED, now, null, null) : worker);
+                ? worker.finished(WorkerState.CANCELLED, now, null, null)
+                : worker);
         running.put(stopped.id(), stopped);
         queued.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
         CrewTracing.Run trace = traceOf(stopped.id());
@@ -1531,7 +1538,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         Map<String, List<String>> graph = new HashMap<>();
         for (CrewTask task : tasks) {
             List<String> after = afterOf(task);
-            for (String dep : task.after() == null ? List.<String>of() : task.after()) {
+            for (String dep : task.after() == null ? List.<String> of() : task.after()) {
                 if (dep == null || !names.contains(dep)) {
                     throw SpecialistProblem.invalid("Task '" + task.name() + "' depends on unknown task '"
                             + dep + "'.");

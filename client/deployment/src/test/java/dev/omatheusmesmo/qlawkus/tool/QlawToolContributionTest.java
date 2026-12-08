@@ -3,6 +3,13 @@ package dev.omatheusmesmo.qlawkus.tool;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.enterprise.inject.Instance;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.invocation.InvocationContext;
@@ -21,10 +28,6 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
-import jakarta.enterprise.inject.Instance;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
 
 class QlawToolContributionTest {
 
@@ -41,7 +44,9 @@ class QlawToolContributionTest {
 
     @Test
     void aBrokenContributorDoesNotHideOtherTools() {
-        QlawToolContributor broken = request -> { throw new IllegalStateException("private endpoint detail"); };
+        QlawToolContributor broken = request -> {
+            throw new IllegalStateException("private endpoint detail");
+        };
         var provider = provider(broken, request -> result("mcp_available", (call, memory) -> "ok"));
         assertEquals(1, provider.provideTools(null).tools().size());
     }
@@ -158,7 +163,8 @@ class QlawToolContributionTest {
     }
 
     private static ToolProviderResult result(String name, ToolExecutor executor) {
-        return ToolProviderResult.builder().add(ToolSpecification.builder().name(name).description("test").build(), executor).build();
+        return ToolProviderResult.builder().add(ToolSpecification.builder().name(name).description("test").build(), executor)
+                .build();
     }
 
     private static QlawToolProvider provider(QlawToolContributor... contributors) {

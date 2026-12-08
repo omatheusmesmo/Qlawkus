@@ -1,5 +1,19 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.enterprise.inject.Instance;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
@@ -23,17 +37,6 @@ import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.inject.Instance;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
-import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class MessagingOrchestratorTest {
 
@@ -170,7 +173,8 @@ class MessagingOrchestratorTest {
     @Test
     void process_permissionsOverviewOnTelegramSendsInteractiveMatrixCards() {
         when(authService.isAuthorized(any())).thenReturn(true);
-        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List
+                .of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
         when(permissionControlCards.overview()).thenReturn(cards);
         when(notificationService.sendCards(anyString(), anyString(), anyList(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
@@ -252,7 +256,7 @@ class MessagingOrchestratorTest {
         orchestrator.attachmentChat = service;
         when(service.isResolvable()).thenReturn(true);
         when(service.get()).thenReturn(analysis);
-        var input = new ChatAttachment("application/pdf", 3L, () -> new byte[]{1, 2, 3});
+        var input = new ChatAttachment("application/pdf", 3L, () -> new byte[] { 1, 2, 3 });
         var message = new MessagingMessage("telegram", "chat-1", "user-1", "Read this",
                 Optional.empty(), List.of(input));
         when(authService.isAuthorized(message)).thenReturn(false, true);
@@ -453,7 +457,7 @@ class MessagingOrchestratorTest {
         orchestrator.voicePreference = voice;
         when(authService.isAuthorized(any())).thenReturn(true);
         when(orchestrator.ttsRouter.enabled()).thenReturn(true);
-        when(orchestrator.ttsRouter.synthesize(any(), any())).thenReturn(new byte[]{1, 2, 3});
+        when(orchestrator.ttsRouter.synthesize(any(), any())).thenReturn(new byte[] { 1, 2, 3 });
         when(notificationService.sendVoice(any(), any(), any(), any(), any(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
         return voice;

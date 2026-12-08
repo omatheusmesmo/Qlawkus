@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import io.quarkus.scheduler.Scheduled;
-import io.smallrye.common.annotation.RunOnVirtualThread;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import io.quarkus.scheduler.Scheduled;
+import io.smallrye.common.annotation.RunOnVirtualThread;
 
 @ApplicationScoped
 class HeartbeatTicker {

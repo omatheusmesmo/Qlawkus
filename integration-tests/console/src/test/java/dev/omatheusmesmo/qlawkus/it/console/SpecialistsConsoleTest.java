@@ -9,16 +9,19 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @ConnectWireMock
@@ -90,18 +93,21 @@ class SpecialistsConsoleTest {
                          "usage":{"prompt_tokens":20,"completion_tokens":5,"total_tokens":25}}
                         """)));
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2)
-                .withRequestBody(containing("Created specialist " + id)).willReturn(okJson("""
-                        {"id":"run","object":"chat.completion","created":1,"model":"fixture",
-                         "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant",
-                         "tool_calls":[{"id":"catalog-run","type":"function","function":{"name":"runSpecialists",
-                          "arguments":"{\\"specialists\\":\\"%s\\",\\"pattern\\":\\"sequence\\",\\"snapshot\\":\\"Fixture release data\\"}"}}]}}]}
-                        """.formatted(id))));
+                .withRequestBody(containing("Created specialist " + id)).willReturn(
+                        okJson("""
+                                {"id":"run","object":"chat.completion","created":1,"model":"fixture",
+                                 "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant",
+                                 "tool_calls":[{"id":"catalog-run","type":"function","function":{"name":"runSpecialists",
+                                  "arguments":"{\\"specialists\\":\\"%s\\",\\"pattern\\":\\"sequence\\",\\"snapshot\\":\\"Fixture release data\\"}"}}]}}]}
+                                """
+                                .formatted(id))));
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(1)
                 .withRequestBody(containing("The fixture has three changes."))
-                .willReturn(okJson("""
-                        {"id":"done","object":"chat.completion","created":1,"model":"fixture",
-                         "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Specialist ready."}}]}
-                        """)));
+                .willReturn(
+                        okJson("""
+                                {"id":"done","object":"chat.completion","created":1,"model":"fixture",
+                                 "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Specialist ready."}}]}
+                                """)));
         try {
             owner().body("{\"message\":\"Create a reusable specialist to summarize release notes.\"}")
                     .post("/api/chat/sync").then().statusCode(200).body(containsString("Specialist ready."));

@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
+import java.util.List;
+
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.interceptor.Interceptor;
-import java.util.List;
 
 /**
  * Test-profile stand-in for {@link FetchPolicy}: the in-process test server listens on loopback, so the

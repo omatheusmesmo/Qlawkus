@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.devui;
 
-import tools.jackson.databind.JsonNode;
-import io.quarkus.devui.tests.DevUIBuildTimeDataTest;
-import io.quarkus.test.QuarkusDevModeTest;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
+import io.quarkus.devui.tests.DevUIBuildTimeDataTest;
+import io.quarkus.test.QuarkusDevModeTest;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Pins the build-time data the Dev UI pages read. The tool list and the composition verdict are

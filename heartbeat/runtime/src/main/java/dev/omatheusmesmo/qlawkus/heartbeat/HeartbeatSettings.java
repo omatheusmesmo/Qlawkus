@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
+import java.util.Locale;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-import java.util.Locale;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 @RegisterForReflection
 public record HeartbeatSettings(boolean enabled,

@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.card;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Asks every {@link CardDeliveryTarget} bean on the classpath and returns the first id that differs from the

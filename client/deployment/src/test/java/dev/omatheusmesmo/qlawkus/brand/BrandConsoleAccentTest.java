@@ -3,15 +3,17 @@ package dev.omatheusmesmo.qlawkus.brand;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.config.BrandConfig;
-import io.smallrye.config.WithDefault;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.config.BrandConfig;
+import io.smallrye.config.WithDefault;
 
 /**
  * The console keeps its own CSS tokens, so its accent is a second copy of {@code qlawkus.brand.accent}. Every
@@ -20,7 +22,8 @@ import org.junit.jupiter.api.Test;
  */
 class BrandConsoleAccentTest {
 
-    private static final Path CONSOLE_CSS = Path.of("../../console/runtime/src/main/resources/META-INF/resources/console/app.css");
+    private static final Path CONSOLE_CSS = Path
+            .of("../../console/runtime/src/main/resources/META-INF/resources/console/app.css");
     private static final Pattern ACCENT_DECLARATION = Pattern.compile("(?m)^\\s*--accent\\s*:\\s*([^;]+);");
 
     @Test

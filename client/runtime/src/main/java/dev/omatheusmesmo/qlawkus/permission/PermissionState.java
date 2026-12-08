@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * One layer of the policy matrix as plain data: the preset it came from, the operation defaults, the
@@ -12,7 +13,8 @@ import java.util.TreeMap;
  * changes at runtime is another; this record is immutable and every {@code with} method returns the
  * next state with the revision advanced.
  *
- * <p>Changing a single entry drops the preset name, because the state is no longer exactly that
+ * <p>
+ * Changing a single entry drops the preset name, because the state is no longer exactly that
  * preset. Applying a preset replaces the whole state, so no group cell or tool exception survives it.
  *
  * @param preset the preset the state was last set from, or null when it is custom

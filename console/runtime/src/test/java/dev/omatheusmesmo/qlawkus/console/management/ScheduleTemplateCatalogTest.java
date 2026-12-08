@@ -1,19 +1,21 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 class ScheduleTemplateCatalogTest {
-    @TempDir Path temp;
+    @TempDir
+    Path temp;
 
     @Test
     void combinesBundledAndCustomTemplatesAndSkipsInvalidEntries() throws Exception {

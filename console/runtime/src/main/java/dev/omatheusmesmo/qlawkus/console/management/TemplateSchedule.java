@@ -33,8 +33,9 @@ record TemplateSchedule(LocalTime time, List<DayOfWeek> days) {
     }
 
     String cron() {
-        String weekdays = days.size() == 7 ? "*" : String.join(",",
-                days.stream().map(day -> day.name().substring(0, 3)).toList());
+        String weekdays = days.size() == 7 ? "*"
+                : String.join(",",
+                        days.stream().map(day -> day.name().substring(0, 3)).toList());
         return "0 %d %d ? * %s *".formatted(time.getMinute(), time.getHour(), weekdays);
     }
 }

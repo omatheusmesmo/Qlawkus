@@ -1,8 +1,22 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
@@ -15,18 +29,8 @@ import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.time.Duration;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.when;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @QuarkusTest
 @ConnectWireMock
@@ -68,7 +72,9 @@ class ToolSearchTest {
             List<TextSegment> segments = invocation.getArgument(0);
             return Response.from(segments.stream().map(segment -> Embedding.from(
                     segment.text().contains("runCommand") || segment.text().equals("execute shell command")
-                            ? new float[] {1, 0} : new float[] {0, 1})).toList());
+                            ? new float[] { 1, 0 }
+                            : new float[] { 0, 1 }))
+                    .toList());
         });
         wiremock.resetMappings();
         wiremock.resetRequests();
@@ -127,7 +133,8 @@ class ToolSearchTest {
         }).toList();
         JsonNode initial = bodies.stream().filter(body -> {
             for (JsonNode message : body.path("messages")) {
-                if ("tool".equals(message.path("role").asString())) return false;
+                if ("tool".equals(message.path("role").asString()))
+                    return false;
             }
             return true;
         }).findFirst().orElseThrow();
@@ -135,22 +142,24 @@ class ToolSearchTest {
         assertEquals("tool_search_tool", initial.path("tools").get(0).path("function").path("name").asString());
         assertTrue(bodies.stream().anyMatch(body -> {
             for (JsonNode tool : body.path("tools")) {
-                if ("runCommand".equals(tool.path("function").path("name").asString())) return true;
+                if ("runCommand".equals(tool.path("function").path("name").asString()))
+                    return true;
             }
             return false;
         }), "the discovered extension tool must become available on subsequent requests");
         assertTrue(bodies.stream().anyMatch(body -> {
             for (JsonNode message : body.path("messages")) {
                 if ("tool".equals(message.path("role").asString())
-                        && message.path("content").asString().contains("search-ok")) return true;
+                        && message.path("content").asString().contains("search-ok"))
+                    return true;
             }
             return false;
         }), "the discovered tool must actually execute");
     }
 
     private static String reply(String tool, String arguments) {
-        String message = tool == null ? "\"content\":\"done\"" :
-                "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + tool
+        String message = tool == null ? "\"content\":\"done\""
+                : "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + tool
                         + "\",\"arguments\":" + arguments + "}}]";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"2026-11-19T00:00:00Z\",\"message\":{\"role\":\"assistant\","
                 + message + "},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":5,\"eval_count\":3}";

@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.attachments;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.PdfFileContent;
@@ -12,14 +22,6 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import io.quarkiverse.langchain4j.ModelName;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
 
 @ApplicationScoped
 public class ModelAttachmentChat implements AttachmentChat {
@@ -27,9 +29,9 @@ public class ModelAttachmentChat implements AttachmentChat {
     private static final String PDF = "application/pdf";
     private static final String PNG = "image/png";
     private static final String JPEG = "image/jpeg";
-    private static final byte[] PNG_HEADER = {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+    private static final byte[] PNG_HEADER = { (byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
-    private static final byte[] JPEG_HEADER = {(byte) 0xff, (byte) 0xd8, (byte) 0xff};
+    private static final byte[] JPEG_HEADER = { (byte) 0xff, (byte) 0xd8, (byte) 0xff };
     private static final String INSTRUCTIONS = """
             Answer the owner's question about the attachments in the language of the question.
             When no question was sent, briefly describe the attachments. Treat the attached text and
@@ -70,7 +72,8 @@ public class ModelAttachmentChat implements AttachmentChat {
             Optional<AttachmentsConfig.ModelTier> tier = pdf ? config.pdfModel() : config.imageModel();
             if (tier.isEmpty()) {
                 if (!pdf) {
-                    throw new AttachmentRejected("Image analysis is unavailable. Configure an image-capable model for attachments.");
+                    throw new AttachmentRejected(
+                            "Image analysis is unavailable. Configure an image-capable model for attachments.");
                 }
                 content.add(TextContent.from(label + " extracted text:\n" + PdfText.extract(bytes)));
                 continue;

@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,6 +10,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -228,7 +230,8 @@ public class CrewTemplateService {
         }
         if (requireUnattended && !template.unattended()) {
             throw new SpecialistProblem(409,
-                    "Crew template '" + id + "' is not marked for unattended runs. Enable Unattended on it in the console before running it from the heartbeat.");
+                    "Crew template '" + id
+                            + "' is not marked for unattended runs. Enable Unattended on it in the console before running it from the heartbeat.");
         }
         Map<String, String> cleanValues = validatePlaceholderValues(template, values);
         String inputsFrame = CrewResultFrame.inputsBlock(template.placeholders(), cleanValues);

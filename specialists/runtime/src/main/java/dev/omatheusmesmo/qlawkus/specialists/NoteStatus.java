@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.Locale;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /** Delivery status of an owner note sent to a crew worker. */
 @RegisterForReflection

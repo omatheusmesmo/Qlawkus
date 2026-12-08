@@ -1,18 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
-import io.quarkus.test.InjectMock;
-import io.quarkus.test.common.http.TestHTTPResource;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
-import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -24,13 +19,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.smallrye.mutiny.Uni;
 
 @QuarkusTest
 @TestProfile(WhatsAppWebhookHttpTest.SecretProfile.class)
@@ -66,32 +68,31 @@ class WhatsAppWebhookHttpTest {
 
     @Test
     void validSignatureWithNonCanonicalJsonWhitespaceDispatchesTextMessage() throws Exception {
-        byte[] rawBody = (
-                "{\n"
-                        + "  \"entry\" : [  {\n"
-                        + "    \"changes\" : [ {\n"
-                        + "      \"value\" : {\n"
-                        + "        \"messages\" : [ {\n"
-                        + "          \"text\" : { \"body\" : \"hello   whatsapp\" },\n"
-                        + "          \"type\" : \"text\",\n"
-                        + "          \"from\" : \"5511999999999\",\n"
-                        + "          \"id\" : \"msg-raw-1\"\n"
-                        + "        } ],\n"
-                        + "        \"messaging_product\" : \"whatsapp\"\n"
-                        + "      },\n"
-                        + "      \"field\" : \"messages\"\n"
-                        + "    } ],\n"
-                        + "    \"id\" : \"entry-1\"\n"
-                        + "  } ],\n"
-                        + "  \"object\" : \"whatsapp_business_account\"\n"
-                        + "}\n")
+        byte[] rawBody = ("{\n"
+                + "  \"entry\" : [  {\n"
+                + "    \"changes\" : [ {\n"
+                + "      \"value\" : {\n"
+                + "        \"messages\" : [ {\n"
+                + "          \"text\" : { \"body\" : \"hello   whatsapp\" },\n"
+                + "          \"type\" : \"text\",\n"
+                + "          \"from\" : \"5511999999999\",\n"
+                + "          \"id\" : \"msg-raw-1\"\n"
+                + "        } ],\n"
+                + "        \"messaging_product\" : \"whatsapp\"\n"
+                + "      },\n"
+                + "      \"field\" : \"messages\"\n"
+                + "    } ],\n"
+                + "    \"id\" : \"entry-1\"\n"
+                + "  } ],\n"
+                + "  \"object\" : \"whatsapp_business_account\"\n"
+                + "}\n")
                 .getBytes(StandardCharsets.UTF_8);
 
         HttpResponse<String> response = post(rawBody, "sha256=" + hmacHex(TEST_SECRET, rawBody));
 
         assertEquals(200, response.statusCode());
-        verify(adapter, timeout(2_000)).receive(argThat(message ->
-                "5511999999999".equals(message.userId()) && "hello   whatsapp".equals(message.text())));
+        verify(adapter, timeout(2_000)).receive(
+                argThat(message -> "5511999999999".equals(message.userId()) && "hello   whatsapp".equals(message.text())));
     }
 
     @Test
@@ -124,9 +125,8 @@ class WhatsAppWebhookHttpTest {
         HttpResponse<String> response = post(rawBody, sig);
 
         assertEquals(200, response.statusCode());
-        verify(adapter, timeout(2_000)).handleButtonReply(argThat(message ->
-                "msg-btn-1".equals(message.id())
-                        && "qa:approve:0123456789abcdef0123456789abcdef"
+        verify(adapter, timeout(2_000)).handleButtonReply(argThat(message -> "msg-btn-1".equals(message.id())
+                && "qa:approve:0123456789abcdef0123456789abcdef"
                         .equals(message.interactive().replyId().orElse(""))));
     }
 

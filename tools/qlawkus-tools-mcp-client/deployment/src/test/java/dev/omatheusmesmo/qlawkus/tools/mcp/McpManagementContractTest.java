@@ -4,16 +4,6 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.service.tool.ToolProviderResult;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
-import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -23,9 +13,22 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
+import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthGrant;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
 
 /** Real CDI/provider and authenticated admin paths share one mutable registry. */
 @QuarkusTest
@@ -63,22 +66,26 @@ class McpManagementContractTest {
             var specification = initial.tools().keySet().stream()
                     .filter(spec -> spec.name().equals("configureMcpConnection")).findFirst().orElseThrow();
             assertEquals(List.of("connection", "confirm"), specification.parameters().required());
-            var connection = new McpConnection("docs", McpTransport.HTTP, true, server.url(), List.of(), Map.of(), Map.of(), null);
+            var connection = new McpConnection("docs", McpTransport.HTTP, true, server.url(), List.of(), Map.of(), Map.of(),
+                    null);
             var args = FakeMcpProtocol.JSON.createObjectNode().put("confirm", true);
             args.set("connection", FakeMcpProtocol.JSON.valueToTree(connection));
             String configured = McpRegistryContractTest.executor(initial, "configureMcpConnection").execute(
                     ToolExecutionRequest.builder().id("configure").name("configureMcpConnection")
-                            .arguments(args.toString()).build(), "mcp-contract");
+                            .arguments(args.toString()).build(),
+                    "mcp-contract");
             assertEquals("READY", FakeMcpProtocol.JSON.readTree(configured).path("state").asText(), configured);
             ToolProviderResult updated = provider.provideTools(null);
             assertTrue(has(updated, "mcp_docs_echo"));
-            assertEquals("echo:owner input", McpRegistryContractTest.body(McpRegistryContractTest.executor(updated, "mcp_docs_echo")
-                    .execute(McpRegistryContractTest.request("mcp_docs_echo", "owner input"), "mcp-contract")));
+            assertEquals("echo:owner input",
+                    McpRegistryContractTest.body(McpRegistryContractTest.executor(updated, "mcp_docs_echo")
+                            .execute(McpRegistryContractTest.request("mcp_docs_echo", "owner input"), "mcp-contract")));
             given().auth().preemptive().basic(USER, PASSWORD).get(BASE).then().statusCode(200)
                     .body("[0].id", equalTo("docs"));
             String removed = McpRegistryContractTest.executor(updated, "removeMcpConnection").execute(
                     ToolExecutionRequest.builder().id("remove").name("removeMcpConnection")
-                            .arguments("{\"id\":\"docs\"}").build(), "mcp-contract");
+                            .arguments("{\"id\":\"docs\"}").build(),
+                    "mcp-contract");
             assertEquals("MCP connection removed.", removed);
             assertFalse(has(provider.provideTools(null), "mcp_docs_echo"));
         }
@@ -88,7 +95,8 @@ class McpManagementContractTest {
     void adminApiRequiresAuthenticationAndUsesTheSameRegistry() throws Exception {
         given().get(BASE).then().statusCode(401);
         try (var server = new FakeMcpHttpServer()) {
-            var connection = new McpConnection("docs", McpTransport.HTTP, true, server.url(), List.of(), Map.of(), Map.of(), null);
+            var connection = new McpConnection("docs", McpTransport.HTTP, true, server.url(), List.of(), Map.of(), Map.of(),
+                    null);
             given().auth().preemptive().basic(USER, PASSWORD).contentType("application/json")
                     .body(connection).put(BASE + "/docs").then().statusCode(200).body("state", equalTo("READY"));
             assertTrue(has(provider.provideTools(null), "mcp_docs_echo"));
@@ -146,11 +154,18 @@ class McpManagementContractTest {
     void upstreamStderrAndCredentialValuesStayOutOfApplicationLogs() throws Exception {
         var records = new CopyOnWriteArrayList<String>();
         Handler capture = new Handler() {
-            @Override public void publish(LogRecord record) {
+            @Override
+            public void publish(LogRecord record) {
                 records.add(record.getMessage() + Arrays.toString(record.getParameters()));
             }
-            @Override public void flush() { }
-            @Override public void close() { }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
         };
         Logger root = Logger.getLogger("");
         root.addHandler(capture);

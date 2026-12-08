@@ -1,7 +1,12 @@
 package dev.omatheusmesmo.qlawkus.artifacts;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -9,12 +14,9 @@ import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
 import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import java.io.IOException;
-import java.time.Duration;
-import java.util.UUID;
 
 @QlawTool
 @ApplicationScoped
@@ -87,6 +89,7 @@ public class ArtifactTool {
 
     private static Destination destination(AgentDeliveryContext.Snapshot origin) {
         return origin.memoryId() != null && origin.providerId() != null && origin.chatId() != null
-                ? new Destination(origin.providerId(), origin.chatId()) : null;
+                ? new Destination(origin.providerId(), origin.chatId())
+                : null;
     }
 }

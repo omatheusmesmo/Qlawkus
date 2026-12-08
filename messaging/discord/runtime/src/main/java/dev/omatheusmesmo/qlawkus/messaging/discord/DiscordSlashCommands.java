@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
 
 /**
  * What the {@code /approve}, {@code /deny}, {@code /crew status} and {@code /reset} slash commands mean, and which
@@ -23,8 +25,7 @@ class DiscordSlashCommands {
 
     static final int MAX_CHOICES = 25;
     static final int MAX_LABEL = 100;
-    static final String CREW_STATUS_TURN =
-            "What is the status of the crews you started? Use your crewStatus tool and report briefly.";
+    static final String CREW_STATUS_TURN = "What is the status of the crews you started? Use your crewStatus tool and report briefly.";
 
     private static final String PROVIDER = "discord";
     private static final String ELLIPSIS = "...";
@@ -87,7 +88,7 @@ class DiscordSlashCommands {
         Instant now = Instant.now();
         return approvals.list().stream()
                 .filter(request -> isOpenHere(request, channelId, now))
-                .<ApplicationCommandOptionChoiceData>map(request -> ApplicationCommandOptionChoiceData.builder()
+                .<ApplicationCommandOptionChoiceData> map(request -> ApplicationCommandOptionChoiceData.builder()
                         .name(label(request))
                         .value(request.id())
                         .build())
@@ -122,7 +123,7 @@ class DiscordSlashCommands {
         }
         StringBuilder out = new StringBuilder(text.length());
         boolean gap = false;
-        for (int i = 0; i < text.length(); ) {
+        for (int i = 0; i < text.length();) {
             int c = text.codePointAt(i);
             i += Character.charCount(c);
             if (Character.isWhitespace(c) || Character.isISOControl(c) || isInvisibleFormat(c)) {

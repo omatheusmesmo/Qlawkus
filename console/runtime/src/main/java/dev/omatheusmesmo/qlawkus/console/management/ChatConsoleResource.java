@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.Authenticated;
-import jakarta.enterprise.inject.Instance;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
 
 /**
  * The chat page: a server-rendered shell whose script talks to the existing {@code POST /api/chat}
@@ -18,7 +19,8 @@ import jakarta.ws.rs.core.MediaType;
  * whatever working memory that endpoint resolves (the shared conversation when
  * {@code qlawkus.agent.shared-context} is on, the REST one otherwise).
  *
- * <p>The tool-progress mode comes from {@code qlawkus.console.chat.tool-progress}. The page sends it
+ * <p>
+ * The tool-progress mode comes from {@code qlawkus.console.chat.tool-progress}. The page sends it
  * with each message, so the endpoint itself leaves out whatever the mode hides.
  */
 @Path("/console/chat")

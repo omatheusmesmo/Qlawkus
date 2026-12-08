@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import discord4j.common.util.Snowflake;
@@ -10,17 +20,8 @@ import discord4j.discordjson.json.ApplicationEmojiDataList;
 import discord4j.discordjson.json.EmojiData;
 import discord4j.rest.service.EmojiService;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * The status marks as the application's own emoji, so a card's title shows the brand mark drawn as an image instead
@@ -73,32 +74,34 @@ public class DiscordAppEmojis {
      */
     void sync(GatewayDiscordClient gateway, String applicationId) {
         if (applicationId == null || applicationId.isBlank()) {
-            Log.warn("Discord: application emojis not uploaded, application-id is not set. Set qlawkus.messaging.discord.application-id to the Application ID from the Developer Portal so the status marks can be drawn as emoji");
+            Log.warn(
+                    "Discord: application emojis not uploaded, application-id is not set. Set qlawkus.messaging.discord.application-id to the Application ID from the Developer Portal so the status marks can be drawn as emoji");
             return;
         }
         Optional<Long> appId = parseApplicationId(applicationId);
         if (appId.isEmpty()) {
-            Log.warn("Discord: application emojis not uploaded, application-id is not numeric. Set qlawkus.messaging.discord.application-id to the numeric Application ID from the Developer Portal");
+            Log.warn(
+                    "Discord: application emojis not uploaded, application-id is not numeric. Set qlawkus.messaging.discord.application-id to the numeric Application ID from the Developer Portal");
             return;
         }
         Flux.defer(() -> {
-                    EmojiService emojis = gateway.getRestClient().getEmojiService();
-                    return emojis.getApplicationEmojis(appId.get())
-                            .flatMapMany(existing -> resolveAll(emojis, appId.get(), existing));
-                })
+            EmojiService emojis = gateway.getRestClient().getEmojiService();
+            return emojis.getApplicationEmojis(appId.get())
+                    .flatMapMany(existing -> resolveAll(emojis, appId.get(), existing));
+        })
                 .collectList()
                 .subscribe(resolved -> {
-                            Map<String, String> markupsByMark = new HashMap<>();
-                            Map<String, Emoji> reactionsByMark = new HashMap<>();
-                            resolved.forEach(mark -> {
-                                markupsByMark.put(mark.mark(), mark.markup());
-                                reactionsByMark.put(mark.mark(), mark.reaction());
-                            });
-                            markups = Map.copyOf(markupsByMark);
-                            reactions = Map.copyOf(reactionsByMark);
-                            Log.infof("Discord: %d of %d status marks ready as application emoji", resolved.size(),
-                                    BRAND_EMOJIS.size());
-                        },
+                    Map<String, String> markupsByMark = new HashMap<>();
+                    Map<String, Emoji> reactionsByMark = new HashMap<>();
+                    resolved.forEach(mark -> {
+                        markupsByMark.put(mark.mark(), mark.markup());
+                        reactionsByMark.put(mark.mark(), mark.reaction());
+                    });
+                    markups = Map.copyOf(markupsByMark);
+                    reactions = Map.copyOf(reactionsByMark);
+                    Log.infof("Discord: %d of %d status marks ready as application emoji", resolved.size(),
+                            BRAND_EMOJIS.size());
+                },
                         error -> Log.warnf("Discord: application emojis not listed, status marks keep their glyphs: %s",
                                 DeliveryProblems.explain("discord", error, DiscordProviderAdapter.failureOf(error))));
     }

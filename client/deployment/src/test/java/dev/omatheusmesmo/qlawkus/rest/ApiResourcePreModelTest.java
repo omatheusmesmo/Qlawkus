@@ -6,12 +6,14 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * A message a {@code PreModelHandler} claims is answered by the handler on both REST chat paths and
@@ -70,7 +72,7 @@ class ApiResourcePreModelTest {
         given().auth().preemptive().basic("qlawkus", "qlawkus-test")
                 .header("X-Qlawkus-Attachments", "1")
                 .multiPart("message", PasteBackProbeHandler.PREFIX + PLANTED_CODE)
-                .multiPart("attachments", "note.txt", new byte[] {1, 2, 3}, "text/plain")
+                .multiPart("attachments", "note.txt", new byte[] { 1, 2, 3 }, "text/plain")
                 .when().post("/api/chat")
                 .then().statusCode(200)
                 .body(containsString(PasteBackProbeHandler.REPLY))
@@ -92,8 +94,8 @@ class ApiResourcePreModelTest {
     }
 
     private void assertNoRequestCarriedThePlantedCode() {
-        wiremock.find(WireMock.anyRequestedFor(WireMock.anyUrl())).forEach(request ->
-                assertFalse(request.getBodyAsString().contains(PLANTED_CODE),
+        wiremock.find(WireMock.anyRequestedFor(WireMock.anyUrl()))
+                .forEach(request -> assertFalse(request.getBodyAsString().contains(PLANTED_CODE),
                         "the model provider received the claimed text on " + request.getUrl()));
     }
 

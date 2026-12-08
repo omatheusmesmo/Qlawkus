@@ -1,16 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.langchain4j.agent.tool.ToolSpecifications;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import dev.langchain4j.agent.tool.ToolSpecifications;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class FileToolPaginationTest {
@@ -61,7 +64,7 @@ class FileToolPaginationTest {
     @Test
     void paginatedReadsKeepTheSecurityAndBinaryGuards() throws Exception {
         assertFalse(fileTool.readFile("../../../outside.txt", 1, 10).success());
-        Files.write(file, new byte[] {0, 1, 2});
+        Files.write(file, new byte[] { 0, 1, 2 });
         var result = fileTool.readFile(path, 1, 10);
         assertFalse(result.success());
         assertTrue(result.error().contains("Binary"));

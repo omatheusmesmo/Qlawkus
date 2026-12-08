@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.ops.OpsDashboard;
-import io.quarkus.security.Authenticated;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+
+import dev.omatheusmesmo.qlawkus.ops.OpsDashboard;
+import io.quarkus.security.Authenticated;
 
 /**
  * Authenticated copy of the ops dashboard on the main HTTP port (for distributions without a

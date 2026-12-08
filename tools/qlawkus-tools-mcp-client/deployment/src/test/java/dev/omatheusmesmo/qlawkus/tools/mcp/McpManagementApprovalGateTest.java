@@ -3,6 +3,16 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
@@ -11,13 +21,6 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * With the default {@code hitl} mode the agent's call to {@code configureMcpConnection} goes through the
@@ -64,7 +67,8 @@ class McpManagementApprovalGateTest {
 
             String held = McpRegistryContractTest.executor(tools, "configureMcpConnection").execute(
                     ToolExecutionRequest.builder().id("gate").name("configureMcpConnection")
-                            .arguments(args.toString()).build(), "mcp-gate");
+                            .arguments(args.toString()).build(),
+                    "mcp-gate");
 
             assertTrue(held.contains("NOT been executed"), held);
             assertTrue(registry.list().isEmpty(), "confirm=true written by the model approves nothing");

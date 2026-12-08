@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.activity;
 
-import io.quarkus.logging.Log;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
+
+import io.quarkus.logging.Log;
 
 /**
  * Best-effort activity recording helper shared by background producers so an activity-store failure

@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class ChunkingService {
@@ -13,8 +13,7 @@ public class ChunkingService {
             "telegram", 4096,
             "discord", 2000,
             "whatsapp", 65536,
-            "slack", 40000
-    );
+            "slack", 40000);
 
     static final int DEFAULT_LIMIT = 4096;
 
@@ -48,13 +47,16 @@ public class ChunkingService {
 
     private int findSplitBoundary(String text, int start, int end) {
         int paragraphBreak = text.lastIndexOf("\n\n", end);
-        if (paragraphBreak > start) return paragraphBreak;
+        if (paragraphBreak > start)
+            return paragraphBreak;
 
         int lineBreak = text.lastIndexOf('\n', end);
-        if (lineBreak > start) return lineBreak;
+        if (lineBreak > start)
+            return lineBreak;
 
         int spaceBreak = text.lastIndexOf(' ', end);
-        if (spaceBreak > start) return spaceBreak;
+        if (spaceBreak > start)
+            return spaceBreak;
 
         return end;
     }

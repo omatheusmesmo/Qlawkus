@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import jakarta.ws.rs.WebApplicationException;
 import java.util.List;
+
+import jakarta.ws.rs.WebApplicationException;
+
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 
 /**
  * Translates HTTP exceptions from Google API REST clients into actionable messages for the agent.
@@ -41,7 +43,7 @@ public final class GoogleApiDiagnostics {
                 case 403 -> insufficientScope
                         ? new GoogleInsufficientScopeException(extractedScopes, null, webEx).formatForOperation(operation)
                         : "Access forbidden while trying to " + operation + " (HTTP 403). "
-                        + "The resource may not exist or you lack access. Body: " + body;
+                                + "The resource may not exist or you lack access. Body: " + body;
                 case 400 -> "Bad request while trying to " + operation + ": " + body
                         + "\n\nThis is NOT an authorization problem. The request itself is malformed. "
                         + "Do not call any authorization tool. This is likely a bug; report to the operator.";

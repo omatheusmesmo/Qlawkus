@@ -1,10 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.terminal;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.common.http.TestHTTPResource;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,7 +9,12 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Base64;
 
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @DisabledOnOs(OS.WINDOWS)
@@ -165,17 +166,17 @@ class ShellToolTest {
     @Test
     void credentialInjection_viaEnvFile() throws Exception {
         HttpRequest reloadReq = HttpRequest.newBuilder()
-            .uri(URI.create(baseUri + "api/test/shell/reload-env"))
-            .header("Authorization", auth())
-            .GET()
-            .build();
+                .uri(URI.create(baseUri + "api/test/shell/reload-env"))
+                .header("Authorization", auth())
+                .GET()
+                .build();
         client().send(reloadReq, HttpResponse.BodyHandlers.ofString());
 
         HttpRequest runReq = HttpRequest.newBuilder()
-            .uri(URI.create(baseUri + "api/test/shell/run?cmd=echo%20$QLAWKUS_TEST_INJECTED_VAR"))
-            .header("Authorization", auth())
-            .GET()
-            .build();
+                .uri(URI.create(baseUri + "api/test/shell/run?cmd=echo%20$QLAWKUS_TEST_INJECTED_VAR"))
+                .header("Authorization", auth())
+                .GET()
+                .build();
         HttpResponse<String> runResp = client().send(runReq, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, runResp.statusCode());
     }
@@ -183,38 +184,38 @@ class ShellToolTest {
     @Test
     void checkSecurity_blocksSudo() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(baseUri + "api/test/shell/security?cmd=sudo%20rm%20-rf%20/"))
-            .header("Authorization", auth())
-            .GET()
-            .build();
+                .uri(URI.create(baseUri + "api/test/shell/security?cmd=sudo%20rm%20-rf%20/"))
+                .header("Authorization", auth())
+                .GET()
+                .build();
 
         HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("true") || response.body().contains("blocked"),
-            "sudo should be blocked by security check: " + response.body());
+                "sudo should be blocked by security check: " + response.body());
     }
 
     @Test
     void runCommand_blockedByDenylist() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(baseUri + "api/test/shell/run?cmd=sudo%20apt%20install%20something"))
-            .header("Authorization", auth())
-            .GET()
-            .build();
+                .uri(URI.create(baseUri + "api/test/shell/run?cmd=sudo%20apt%20install%20something"))
+                .header("Authorization", auth())
+                .GET()
+                .build();
 
         HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
         assertTrue(response.body().contains("-2") || response.body().contains("BLOCKED"),
-            "Blocked command should return -2 exit code: " + response.body());
+                "Blocked command should return -2 exit code: " + response.body());
     }
 
     @Test
     void runningCount_returnsZero() throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
-            .uri(URI.create(baseUri + "api/test/shell/running-count"))
-            .header("Authorization", auth())
-            .GET()
-            .build();
+                .uri(URI.create(baseUri + "api/test/shell/running-count"))
+                .header("Authorization", auth())
+                .GET()
+                .build();
 
         HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());

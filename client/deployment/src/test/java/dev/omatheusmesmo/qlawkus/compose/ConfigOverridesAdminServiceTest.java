@@ -6,19 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import dev.omatheusmesmo.qlawkus.config.InvalidConfigOverrideException;
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
-import dev.omatheusmesmo.qlawkus.dto.ConfigOverridesState;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.InvalidConfigOverrideException;
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import dev.omatheusmesmo.qlawkus.dto.ConfigOverridesState;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Uses the real {@link ConfigMetadataIndex} (built from whatever {@code quarkus-config-doc} metadata
@@ -26,8 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code client} rather than synthetic ones.
  */
 class ConfigOverridesAdminServiceTest {
-private static final ObjectMapper JSON = JsonMapper.builder().build();
-
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private static final ConfigMetadataIndex METADATA = new ConfigMetadataIndex(JSON);
 

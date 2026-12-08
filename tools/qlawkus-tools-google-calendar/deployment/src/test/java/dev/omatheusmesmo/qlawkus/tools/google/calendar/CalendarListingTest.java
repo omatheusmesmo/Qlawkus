@@ -1,27 +1,30 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
-import io.quarkus.test.InjectMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
-
-import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * A weekly series expands into many instances, so one page rarely covers a month. The listing follows
@@ -59,7 +62,8 @@ class CalendarListingTest {
 
     @Test
     void listEventsFollowsTheNextPageTokenToTheSecondPage() {
-        stubList(null, page("page-2", item("e1", "Standup", timed("2026-12-01T09:00:00-03:00"), timed("2026-12-01T09:30:00-03:00"))));
+        stubList(null,
+                page("page-2", item("e1", "Standup", timed("2026-12-01T09:00:00-03:00"), timed("2026-12-01T09:30:00-03:00"))));
         stubList("page-2", page(null, item("e2", "Holiday", allDay("2026-12-04"), allDay("2026-12-05"))));
 
         String result = calendarTool.listEvents(30);
@@ -94,8 +98,10 @@ class CalendarListingTest {
 
     @Test
     void listEventsDoesNotWarnWhenTheTokenRunsOutBeforeTheCap() {
-        stubList(null, page("page-2", item("e1", "Only", timed("2026-12-01T09:00:00-03:00"), timed("2026-12-01T09:30:00-03:00"))));
-        stubList("page-2", page(null, item("e2", "Later", timed("2026-12-03T09:00:00-03:00"), timed("2026-12-03T09:30:00-03:00"))));
+        stubList(null,
+                page("page-2", item("e1", "Only", timed("2026-12-01T09:00:00-03:00"), timed("2026-12-01T09:30:00-03:00"))));
+        stubList("page-2",
+                page(null, item("e2", "Later", timed("2026-12-03T09:00:00-03:00"), timed("2026-12-03T09:30:00-03:00"))));
 
         String result = calendarTool.listEvents(7);
 
@@ -125,11 +131,13 @@ class CalendarListingTest {
     @Test
     void listEventsShowsAnotherZonesEventInTheConfiguredZoneWithItsWeekday() {
         stubList(null, page(null, item("e1", "New York Call",
-                timed("2026-12-01T23:30:00-05:00", "America/New_York"), timed("2026-12-02T00:00:00-05:00", "America/New_York"))));
+                timed("2026-12-01T23:30:00-05:00", "America/New_York"),
+                timed("2026-12-02T00:00:00-05:00", "America/New_York"))));
 
         String result = calendarTool.listEvents(7);
 
-        assertTrue(result.contains("Start: Wed 2026-12-02 01:30"), "The event is 01:30 on the 2nd in the configured zone. Got: " + result);
+        assertTrue(result.contains("Start: Wed 2026-12-02 01:30"),
+                "The event is 01:30 on the 2nd in the configured zone. Got: " + result);
         assertTrue(result.contains("End: Wed 2026-12-02 02:00"), "Got: " + result);
         assertFalse(result.contains("Tue 2026-12-01"), "Got: " + result);
     }
