@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.KeyStore;
 import java.util.ArrayList;
@@ -26,16 +27,17 @@ import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * Single source of truth for the {@code qlawkus.secrets} PKCS12 convention, shared by the read side
  * ({@link KeystoreSecretConfigSourceFactory}) and the write side ({@link KeystoreSecretWriter}).
  *
- * <p>A secret is stored exactly the way {@code keytool -importpass} stores it: a PBE
- * {@link SecretKey} placed in a {@link KeyStore.SecretKeyEntry}. Reading it back with
- * {@code getKey(alias, password).getEncoded()} as UTF-8 returns the original value, so an entry
- * created here is indistinguishable from one created by {@code keytool}. Centralising both sides
- * here keeps the encoding from drifting between reader and writer.
+ * <p>An ASCII secret is stored exactly the way {@code keytool -importpass} stores it: a PBE
+ * {@link SecretKey} placed in a {@link KeyStore.SecretKeyEntry}. Any other value is stored as its
+ * UTF-8 bytes, because a PBE key keeps only seven bits of each one. Reading either back with
+ * {@code getKey(alias, password).getEncoded()} as UTF-8 returns the original value. Centralising both
+ * sides here keeps the encoding from drifting between reader and writer.
  */
 final class KeystoreSecrets {
 
@@ -97,14 +99,19 @@ final class KeystoreSecrets {
     static synchronized void put(Path file, char[] password, String alias, String value) {
         try {
             KeyStore keyStore = loadOrCreate(file, password);
-            SecretKey secret = SecretKeyFactory.getInstance("PBE")
-                    .generateSecret(new PBEKeySpec(value.toCharArray()));
-            keyStore.setEntry(alias, new KeyStore.SecretKeyEntry(secret),
+            keyStore.setEntry(alias, new KeyStore.SecretKeyEntry(secretKey(value)),
                     new KeyStore.PasswordProtection(password));
             save(keyStore, file, password);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to write secret to keystore at " + file, e);
         }
+    }
+
+    private static SecretKey secretKey(String value) throws GeneralSecurityException {
+        if (value.chars().allMatch(character -> character < 0x80)) {
+            return SecretKeyFactory.getInstance("PBE").generateSecret(new PBEKeySpec(value.toCharArray()));
+        }
+        return new SecretKeySpec(value.getBytes(StandardCharsets.UTF_8), "AES");
     }
 
     static synchronized boolean delete(Path file, char[] password, String alias) {
