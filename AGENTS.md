@@ -20,6 +20,10 @@ After merging a PR, remove its clean feature worktree and both local and remote 
 
 Preserve active worktrees, open PR branches, uncommitted changes, and ignored files containing configuration or user data. Only clear a worktree lock after confirming its owning process has ended. Generated build outputs may be removed with an otherwise clean worktree.
 
+## No personal data in issues, pull requests or commits
+
+This repository is public. Never put personal data from a real instance into an issue, pull request, comment, review reply, commit message or test fixture: names, email addresses, phone numbers, home directory paths, chat, server, channel or user ids, calendar event, file or spreadsheet titles, message or stored fact text, tokens, or ids taken from a real request, event or fact. Write a placeholder (`<eventId>`, `/home/<user>`) or an obviously invented value ("Example meeting") instead, and read logs and screenshots line by line before attaching them. Do this before posting: GitHub keeps the earlier text of an edited issue or comment in its history.
+
 ## Detail by area
 
 Read the page before changing the area. Each one holds implementation rationale and traps; the user-facing page in `site/content/` is the source of truth for behavior and configuration, so do not copy it here.
