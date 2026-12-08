@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import java.util.OptionalInt;
+import java.io.IOException;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -326,4 +329,42 @@ class RunAsLauncherTest {
         assertThrows(IllegalArgumentException.class, () -> launcher.path("root"));
         assertThrows(IllegalArgumentException.class, () -> launcher.environment("qlawkus", Map.of()));
     }
+
+    @Test
+    void gitTrustsTheWorkspaceOnTopOfTheGitHubHooks() {
+        RunAsLauncher launcher = RunAsShellFixture.launcher(Path.of("/usr/bin/sudo"), "/usr/bin:/bin");
+        launcher.trustWorkspace(Path.of("/home/default/workspace"));
+        launcher.enableGitHubWrapper(Path.of("/tmp/bin"), Path.of("/tmp/hooks"),
+                "http://127.0.0.1:8080/internal/github",
+                Path.of("/tmp/qlawkus-gh-auth-00000000-0000-0000-0000-000000000000/key"), Optional.empty(),
+                Optional.empty());
+
+        Map<String, String> environment = launcher.environment();
+
+        assertEquals("3", environment.get("GIT_CONFIG_COUNT"));
+        assertEquals(List.of("safe.directory=/home/default/workspace", "safe.directory=/home/default/workspace/*",
+                "core.hooksPath=/tmp/hooks"), IntStream.range(0, 3)
+                        .mapToObj(i -> environment.get("GIT_CONFIG_KEY_" + i) + "=" + environment.get("GIT_CONFIG_VALUE_" + i))
+                        .toList());
+    }
+
+    @Test
+    void aSudoWarningDoesNotHideTheRunAsGroup(@TempDir Path directory) throws IOException {
+        RunAsLauncher launcher = RunAsShellFixture.launcher(FakeSudo.warning(directory), "/usr/bin:/bin");
+
+        OptionalInt group = launcher.groupId();
+
+        assertEquals(OptionalInt.of((int) Files.getAttribute(directory, "unix:gid")), group);
+    }
+
+    @Test
+    void aGroupIdAboveTheSignedRangeIsStillRead(@TempDir Path directory) throws IOException {
+        RunAsLauncher launcher = RunAsShellFixture.launcher(FakeSudo.answering(directory, "3000000000"),
+                "/usr/bin:/bin");
+
+        OptionalInt group = launcher.groupId();
+
+        assertEquals(OptionalInt.of((int) 3_000_000_000L), group);
+    }
 }
+

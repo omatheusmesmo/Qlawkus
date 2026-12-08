@@ -19,14 +19,16 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
  * Startup checks for {@code qlawkus.shell.run-as}. It refuses to start a configuration the boundary
  * cannot hold under (the file tools unconfined, the agent's state readable by other users or inside the
- * workspace), tells the owner once which configured keys the run-as user will never receive, and probes
- * the launcher so a missing {@code sudo} rule shows at boot rather than on the first command.
+ * workspace), tells the owner once which configured keys the run-as user will never receive, probes
+ * the launcher so a missing {@code sudo} rule shows at boot rather than on the first command, and shares
+ * a workspace the run-as user cannot write, as one created by an older image is.
  *
  * <p>Nothing here is a value: the warning names keys only.
  */
@@ -99,10 +101,14 @@ public class RunAsStartupCheck {
         Path workspace = confinement.getWorkspacePath();
         protectDirectories(protectedDirectories(), workspace);
         protectHome(home, workspace);
+        runAs.trustWorkspace(workspace);
         runAs.probe().ifPresentOrElse(
                 problem -> Log.errorf("Run-as launcher is not working, every command will fail until it is fixed "
                         + "(it never falls back to the agent's user): %s", problem),
-                () -> Log.infof("Commands run as '%s' through sudo", runAs.user()));
+                () -> {
+                    Log.infof("Commands run as '%s' through sudo", runAs.user());
+                    shareWorkspace(workspace);
+                });
         githubCredentials.reconcile().ifPresent(problem -> {
             throw new IllegalStateException("Run-as GitHub connection is unavailable: " + problem);
         });
@@ -222,11 +228,40 @@ public class RunAsStartupCheck {
         }
     }
 
+    private void shareWorkspace(Path workspace) {
+        if (!POSIX || runAs.canWrite(workspace)) {
+            return;
+        }
+        Path real = realOf(workspace);
+        OptionalInt group = runAs.groupId();
+        boolean holdsHome = Files.isDirectory(home) && realOf(home).startsWith(real);
+        if (group.isPresent() && !holdsHome) {
+            try {
+                Set<Path> excluded = new HashSet<>();
+                protectedDirectories().stream().filter(Files::exists).forEach(path -> excluded.add(realOf(path)));
+                Path envFile = confinement.envFilePath();
+                if (Files.exists(envFile)) {
+                    excluded.add(realOf(envFile));
+                }
+                WorkspaceSharing.Result result = WorkspaceSharing.share(real, group.getAsInt(), excluded);
+                Log.infof("Run-as: shared the workspace %s with the group of '%s' (%d entries changed, %d could not be)",
+                        real, runAs.user(), result.shared(), result.left());
+            } catch (IOException | RuntimeException e) {
+                Log.warnf(e, "Run-as: sharing the workspace %s stopped", real);
+            }
+        }
+        if (!runAs.canWrite(workspace)) {
+            Log.warnf("Run-as: '%s' cannot write the workspace %s, so commands that create or change files there "
+                    + "fail. Give its group write access to it (see the secrets documentation).",
+                    runAs.user(), real);
+        }
+    }
+
     private static Path realOf(Path path) {
         try {
             return path.toRealPath();
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot resolve the agent's private directory " + path, e);
+            throw new IllegalStateException("Cannot resolve " + path, e);
         }
     }
 

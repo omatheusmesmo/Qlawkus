@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
@@ -93,6 +94,8 @@ public class RunAsLauncher {
     private final Map<String, String> agentEnvironment;
 
     private final Function<String, Optional<String>> homeOf;
+
+    private volatile Path trustedWorkspace;
 
     private volatile Path githubBinDirectory;
 
@@ -203,6 +206,45 @@ public class RunAsLauncher {
         gitAuthorEmail = cleanIdentity(authorEmail);
     }
 
+    /**
+     * Lets git in a command use the repositories in the workspace whoever owns them: one cloned before
+     * commands ran as another user belongs to the agent, and git refuses it otherwise. This reaches
+     * only the commands' environment, so the agent's own git keeps refusing what a command created.
+     */
+    public void trustWorkspace(Path workspace) {
+        trustedWorkspace = workspace.toAbsolutePath().normalize();
+    }
+
+    /** Whether the run-as user can create files in {@code directory}. */
+    public boolean canWrite(Path directory) {
+        return !enabled() || answer(List.of(SHELL, "-c", "test -w \"$1\" && test -x \"$1\"", "sh",
+                directory.toString())).isPresent();
+    }
+
+    /** The id of the run-as user's primary group, when the launcher can tell. */
+    public OptionalInt groupId() {
+        return answer(List.of("/usr/bin/id", "-g")).map(String::strip).filter(id -> id.matches("[0-9]{1,10}"))
+                .map(id -> OptionalInt.of((int) Long.parseLong(id))).orElse(OptionalInt.empty());
+    }
+
+    private Optional<String> answer(List<String> argv) {
+        try {
+            Process process = builder(argv).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            if (!process.waitFor(LAUNCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return Optional.empty();
+            }
+            return process.exitValue() == 0
+                    ? Optional.of(new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8))
+                    : Optional.empty();
+        } catch (IOException | LauncherException failure) {
+            return Optional.empty();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        }
+    }
+
     /** Removes broker clients from subsequent run-as environments. */
     public void clearGitHubWrapper() {
         githubBinDirectory = null;
@@ -253,10 +295,8 @@ public class RunAsLauncher {
             environment.put("QLAWKUS_GITHUB_BROKER_KEY_FILE", brokerKeyFile.toString());
         }
         Path hooks = githubHooksDirectory;
+        putGitConfig(environment, trustedWorkspace, hooks);
         if (hooks != null) {
-            environment.put("GIT_CONFIG_COUNT", "1");
-            environment.put("GIT_CONFIG_KEY_0", "core.hooksPath");
-            environment.put("GIT_CONFIG_VALUE_0", hooks.toString());
             gitAuthorName.ifPresent(value -> environment.put("GIT_AUTHOR_NAME", value));
             gitAuthorEmail.ifPresent(value -> environment.put("GIT_AUTHOR_EMAIL", value));
             gitAuthorName.ifPresent(value -> environment.put("GIT_COMMITTER_NAME", value));
@@ -272,6 +312,24 @@ public class RunAsLauncher {
             environment.put(variable, value);
         });
         return environment;
+    }
+
+    private static void putGitConfig(Map<String, String> environment, Path workspace, Path hooks) {
+        List<Map.Entry<String, String>> settings = new ArrayList<>();
+        if (workspace != null) {
+            settings.add(Map.entry("safe.directory", workspace.toString()));
+            settings.add(Map.entry("safe.directory", workspace + "/*"));
+        }
+        if (hooks != null) {
+            settings.add(Map.entry("core.hooksPath", hooks.toString()));
+        }
+        for (int index = 0; index < settings.size(); index++) {
+            environment.put("GIT_CONFIG_KEY_" + index, settings.get(index).getKey());
+            environment.put("GIT_CONFIG_VALUE_" + index, settings.get(index).getValue());
+        }
+        if (!settings.isEmpty()) {
+            environment.put("GIT_CONFIG_COUNT", Integer.toString(settings.size()));
+        }
     }
 
     /**
@@ -486,10 +544,14 @@ public class RunAsLauncher {
     }
 
     private Process start(List<String> argv) throws IOException {
-        ProcessBuilder builder = new ProcessBuilder(command(argv)).redirectErrorStream(true);
+        return builder(argv).redirectErrorStream(true).start();
+    }
+
+    private ProcessBuilder builder(List<String> argv) {
+        ProcessBuilder builder = new ProcessBuilder(command(argv));
         builder.environment().clear();
         builder.environment().putAll(environment());
-        return builder.start();
+        return builder;
     }
 
     private List<String> baseCommand() {
