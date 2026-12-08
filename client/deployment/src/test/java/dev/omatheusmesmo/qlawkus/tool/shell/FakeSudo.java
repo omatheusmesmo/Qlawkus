@@ -28,6 +28,26 @@ final class FakeSudo {
                 """.formatted(log));
     }
 
+    /** Works like {@link #working} but writes a warning first, as {@code sudo} does for an unknown host name. */
+    static Path warning(Path directory) throws IOException {
+        return write(directory, "warning-sudo", """
+                #!/bin/sh
+                echo 'sudo: unable to resolve host box: Temporary failure in name resolution' >&2
+                [ "$1" = "-n" ] && shift
+                [ "$1" = "-u" ] && shift 2
+                "$@"
+                exit $?
+                """);
+    }
+
+    /** Prints {@code output} whatever it is asked to run. */
+    static Path answering(Path directory, String output) throws IOException {
+        return write(directory, "answering-sudo", """
+                #!/bin/sh
+                echo '%s'
+                """.formatted(output));
+    }
+
     /** Runs commands like {@link #working} but only records a kill, so the members it names stay alive. */
     static Path ignoringKills(Path directory, Path log) throws IOException {
         return write(directory, "kill-ignoring-sudo", """

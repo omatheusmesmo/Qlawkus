@@ -11,17 +11,22 @@ import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -209,5 +214,60 @@ class RunAsStartupCheckTest {
         IllegalStateException refused = assertThrows(IllegalStateException.class, () -> check(working()).check());
 
         assertTrue(refused.getMessage().contains("contains the workspace"), refused.getMessage());
+    }
+
+    @Test
+    void aWorkspaceTheRunAsUserCannotWriteIsSharedAtStartup() throws Exception {
+        Path notes = legacyFile(workspace.resolve("notes.md"));
+        RunAsLauncher launcher = unableToWrite(working());
+
+        check(launcher).check();
+
+        assertEquals("rw-rw-r--", permissions(notes));
+        assertTrue(launcher.environment().containsValue(workspace + "/*"));
+    }
+
+    @Test
+    void aWorkspaceTheRunAsUserCanAlreadyWriteIsLeftAsItIs() throws Exception {
+        Path notes = legacyFile(workspace.resolve("notes.md"));
+
+        check(working()).check();
+
+        assertEquals("rw-r--r--", permissions(notes));
+    }
+
+    @Test
+    void aWorkspaceThatHoldsTheHomeIsNeverShared() throws Exception {
+        Path notes = legacyFile(workspace.resolve("notes.md"));
+        home = Files.createDirectories(workspace.resolve("home"));
+
+        check(unableToWrite(working())).check();
+
+        assertEquals("rw-r--r--", permissions(notes));
+    }
+
+    @Test
+    void aSharingFailureNeverStopsTheBoot() throws Exception {
+        RunAsLauncher launcher = unableToWrite(working());
+        doThrow(new UnsupportedOperationException("no unix attributes")).when(fixture.confinement).envFilePath();
+
+        assertDoesNotThrow(() -> check(launcher).check());
+    }
+
+    private RunAsLauncher unableToWrite(RunAsLauncher launcher) {
+        RunAsLauncher spied = spy(launcher);
+        doReturn(false).when(spied).canWrite(workspace);
+        doReturn(workspace.resolve(".qlawkus.env")).when(fixture.confinement).envFilePath();
+        return spied;
+    }
+
+    private static Path legacyFile(Path path) throws IOException {
+        Files.createFile(path);
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-r--r--"));
+        return path;
+    }
+
+    private static String permissions(Path path) throws IOException {
+        return PosixFilePermissions.toString(Files.getPosixFilePermissions(path));
     }
 }

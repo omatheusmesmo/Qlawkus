@@ -205,6 +205,10 @@ public class WorkspaceConfinement {
         return current;
     }
 
+    Path envFilePath() {
+        return getWorkspacePath().resolve(workspaceConfig.envFile());
+    }
+
     /**
      * Returns the environment variables loaded from {@code .qlawkus.env}.
      * These are injected into all child processes.
@@ -223,7 +227,7 @@ public class WorkspaceConfinement {
     }
 
     void loadEnv() {
-        Path envFile = getWorkspacePath().resolve(workspaceConfig.envFile());
+        Path envFile = envFilePath();
         if (!Files.exists(envFile) || !Files.isRegularFile(envFile)) {
             Log.debugf("WorkspaceConfinement: no env file at %s", envFile);
             workspaceEnv = Collections.emptyMap();
