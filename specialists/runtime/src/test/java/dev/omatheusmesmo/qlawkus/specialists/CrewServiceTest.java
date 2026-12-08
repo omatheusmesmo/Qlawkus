@@ -65,9 +65,10 @@ class CrewServiceTest {
     private final Map<String, String> prompts = new ConcurrentHashMap<>();
 
     @AfterEach
-    void release() {
+    void release() throws InterruptedException {
         gate.countDown();
         executor.shutdownNow();
+        assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS), "a worker outlived its test");
     }
 
     @Test
