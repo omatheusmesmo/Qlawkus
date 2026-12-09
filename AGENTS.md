@@ -43,6 +43,7 @@ Read the page before changing the area. Each one holds implementation rationale 
 | Owner approvals for gated tool calls | [agents/approvals.md](agents/approvals.md) | approvals.adoc |
 | Messaging adapters, attachments, voice clients | [agents/messaging.md](agents/messaging.md) | messaging.adoc |
 | Persona, owner, facts, working memory, episodic journals | [agents/cognition-memory.md](agents/cognition-memory.md) | memory.adoc, storage.adoc |
+| Sessions: identity, lifetime, suspend and resume of a conversation | [agents/sessions.md](agents/sessions.md) | messaging.adoc, memory.adoc |
 | Skills and the remote Skill Hub | [agents/skills.md](agents/skills.md) | skills.adoc |
 | Secret store, keystore, the agent's shell environment | [agents/secrets.md](agents/secrets.md) | secrets.adoc |
 | Model tiers, providers, embedding dimension | [agents/llm-configuration.md](agents/llm-configuration.md) | quickstart.adoc, config-reference.adoc |
