@@ -70,6 +70,10 @@ Gotcha when testing recall: working memory and the system prompt are both source
 The NVIDIA embedding model scored a relevant query/passage pair around 0.88 and an unrelated one around 0.61 (langchain4j's `(cos+1)/2`) when it was `nemotron-3-embed-1b`, so `0.7` is the default margin; the current default, `nemotron-3.5-embed-1b`, has not been re-measured.
 Re-measure that gap whenever the embedding model changes: a new model with a lower distribution silently stops recall.
 
+## Session store
+
+`SessionStore` (`client/runtime/.../store`) keeps one record per conversation: its kind, status, lifetime, summary and bindings. Markdown writes `<state root>/sessions/<id>.json` through `SessionJson` (tree model, no reflection) with a unique temporary file and an atomic move; pgvector and hybrid use the `session` and `session_binding` tables (`V14`) through `SessionRepository`, and always read the files as well, so switching backends keeps what the files hold. A conversation with no record is answered by `LegacySessions` without writing, so an upgrade changes nothing on disk. The rules (which copy wins, what `list` leaves out, why readiness does not probe it yet) are in [sessions.md](sessions.md).
+
 ## Runtime backend
 
 One build serves the files-only quickstart and a Postgres deployment, so the store is chosen when the app boots (`site/content/storage.adoc` is the user-facing page).
