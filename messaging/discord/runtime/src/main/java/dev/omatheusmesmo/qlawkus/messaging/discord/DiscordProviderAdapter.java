@@ -143,13 +143,20 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return;
         }
 
+        String token = config.botToken().get();
+        if (!DiscordConfig.isValidTokenFormat(token)) {
+            throw new IllegalArgumentException(
+                    "Discord: bot-token is malformed. Expected format: base64url.user_id.timestamp.signature (three URL-safe base64 parts separated by dots). " +
+                    "Get a valid token from https://discord.com/developers/applications");
+        }
+
         IntentSet intents = IntentSet.of(
                 Intent.GUILDS,
                 Intent.GUILD_MESSAGES,
                 Intent.MESSAGE_CONTENT,
                 Intent.DIRECT_MESSAGES);
 
-        var login = DiscordClientBuilder.create(config.botToken().get())
+        var login = DiscordClientBuilder.create(token)
                 .setReactorResources(reactorResources())
                 // Discord4j's request queue already retries 429s automatically; 5xx needs this
                 // explicit opt-in.

@@ -79,6 +79,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -123,6 +124,68 @@ class DiscordProviderAdapterTest {
     @Test
     void supportedFormat_isDiscordMarkdown() {
         assertEquals(MessagingFormat.DISCORD_MARKDOWN, adapter.supportedFormat());
+    }
+
+    @Test
+    void onStart_withMalformedToken_throwsIllegalArgumentException() {
+        when(config.botToken()).thenReturn(Optional.of("not-a-valid-token"));
+        when(config.applicationId()).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> adapter.onStart(null));
+        
+        // The exception is thrown before any connection attempt, so no listeners are registered
+        assertNull(adapter.gateway());
+    }
+
+    @Test
+    void onStart_withEmptyToken_doesNotConnect() {
+        when(config.botToken()).thenReturn(Optional.empty());
+
+        adapter.onStart(null);
+
+        assertNull(adapter.gateway());
+        assertTrue(adapter.isReady());
+    }
+
+    @Test
+    void onStart_withValidTokenFormat_doesNotThrowOnValidation() {
+        when(config.botToken()).thenReturn(Optional.of("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
+        when(config.applicationId()).thenReturn(Optional.of("123456789012345678"));
+
+        // We can't easily test the full connection without mocking DiscordClientBuilder
+        // but we can verify the validation passes without throwing
+        try {
+            adapter.onStart(null);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage().contains("malformed")) {
+                fail("Valid token format should not throw validation error: " + e.getMessage());
+            }
+            // Other exceptions (connection failures) are expected
+        } catch (Exception e) {
+            // Connection failures are expected since we can't mock DiscordClientBuilder
+        }
+    }
+
+    @Test
+    void isValidTokenFormat_validatesCorrectly() {
+        // Valid format: three base64url parts separated by dots
+        assertTrue(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
+        assertTrue(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
+
+        // Invalid: wrong number of parts
+        assertFalse(DiscordConfig.isValidTokenFormat("not-a-valid-token"));
+        assertFalse(DiscordConfig.isValidTokenFormat("one.two"));
+        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three.four"));
+        assertFalse(DiscordConfig.isValidTokenFormat(""));
+
+        // Invalid: invalid characters (not base64url)
+        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three!"));
+        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three/"));
+        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three+"));
+
+        // Invalid: parts too short/long
+        assertFalse(DiscordConfig.isValidTokenFormat("short.medium.long"));
+        assertFalse(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz12345.Yz9hYw.abcdefghijklmnopqrstuvwxyz")); // part 1 too long
     }
 
     @Test
