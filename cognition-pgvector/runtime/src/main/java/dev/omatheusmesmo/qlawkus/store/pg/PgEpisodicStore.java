@@ -37,6 +37,11 @@ public class PgEpisodicStore implements EpisodicStore {
   }
 
   @Override
+  public boolean deleteForDate(LocalDate date) {
+    return journals.deleteForDate(date);
+  }
+
+  @Override
   public long count() {
     return journals.count();
   }

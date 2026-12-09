@@ -58,6 +58,7 @@ class EpisodicConsolidatorIdempotencyTest {
         job.workingMemoryStore = workingMemoryStore;
         job.chatModel = chatModel;
         job.meters = AgentMeters.disabled();
+        job.days = Mockito.mock(JournalDays.class);
     }
 
     /** The repair: a journal left behind without its embedding is embedded on the next run. */

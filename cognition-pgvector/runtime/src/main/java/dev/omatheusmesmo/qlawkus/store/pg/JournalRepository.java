@@ -44,6 +44,11 @@ public class JournalRepository {
   }
 
   @Transactional
+  public boolean deleteForDate(LocalDate date) {
+    return Journal.delete("date = ?1", date) > 0;
+  }
+
+  @Transactional
   public long deleteAll() {
     return Journal.deleteAll();
   }

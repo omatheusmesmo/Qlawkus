@@ -55,6 +55,11 @@ public class MarkdownEpisodicStore implements EpisodicStore {
   }
 
   @Override
+  public boolean deleteForDate(LocalDate date) {
+    return files.delete(date);
+  }
+
+  @Override
   public long count() {
     return files.count();
   }

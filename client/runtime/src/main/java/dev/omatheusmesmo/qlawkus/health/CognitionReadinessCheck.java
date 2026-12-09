@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.health;
 
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
+import dev.omatheusmesmo.qlawkus.cognition.JournalDays;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
@@ -77,6 +79,9 @@ public class CognitionReadinessCheck implements HealthCheck {
     @Inject
     ApprovalStore approvalStore;
 
+    @Inject
+    JournalDays journalDays;
+
     @Override
     public HealthCheckResponse call() {
         boolean skills = skillsConfig.enabled();
@@ -116,7 +121,19 @@ public class CognitionReadinessCheck implements HealthCheck {
         if (!degraded.isEmpty()) {
             up.withData("degraded", String.join(",", degraded));
         }
+        List<JournalDays.Day> failedDays = journalDays.failed();
+        if (!failedDays.isEmpty()) {
+            up.withData("journalFailedDays", describeFailedDays(failedDays));
+        }
         return up.build();
+    }
+
+    /**
+     * The days whose journal could not be written, each with the class of the cause. A warning, not a failure:
+     * the agent answers all the same, it only lacks that day's journal until a later run writes it.
+     */
+    private static String describeFailedDays(List<JournalDays.Day> days) {
+        return days.stream().map(day -> day.date() + " (" + day.error() + ")").collect(Collectors.joining(", "));
     }
 
     /** Runs one probe, recording its failure under {@code store}; returns whether it failed. */

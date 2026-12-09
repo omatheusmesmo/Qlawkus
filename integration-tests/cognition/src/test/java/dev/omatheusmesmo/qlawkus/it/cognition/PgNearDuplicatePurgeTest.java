@@ -12,6 +12,9 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.transaction.Status;
+import jakarta.transaction.SystemException;
+import jakarta.transaction.TransactionManager;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +59,9 @@ class PgNearDuplicatePurgeTest {
 
   @Inject
   EntityManager entityManager;
+
+  @Inject
+  TransactionManager transactionManager;
 
   @BeforeEach
   void setup() {
@@ -139,6 +145,28 @@ class PgNearDuplicatePurgeTest {
 
     assertEquals(1, removed);
     assertEquals(1, factStore.listFactTexts(10).size());
+  }
+
+  /**
+   * The judge is a model call that can take seconds or time out. A transaction held around it keeps a
+   * connection busy for as long, so the purge reads the pairs in one transaction, asks the judge outside
+   * any, and deletes in another (#1006).
+   */
+  @Test
+  void theJudgeIsAskedWithNoTransactionOpen() {
+    insertClosePair();
+    List<Integer> statuses = new ArrayList<>();
+
+    factStore.purgeNearDuplicates(MAX_DISTANCE, (kept, candidate) -> {
+      try {
+        statuses.add(transactionManager.getStatus());
+      } catch (SystemException e) {
+        throw new IllegalStateException(e);
+      }
+      return true;
+    });
+
+    assertEquals(List.of(Status.STATUS_NO_TRANSACTION), statuses);
   }
 
   @Test

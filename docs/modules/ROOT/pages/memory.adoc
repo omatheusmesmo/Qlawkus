@@ -63,7 +63,7 @@ The agent maintains its own memory so it does not rot:
 |===
 |Job |Schedule |What it does
 
-|Episodic consolidation |nightly (`POST /api/admin/memory/consolidate`) |Summarizes the day into a journal that active memory can surface.
+|Episodic consolidation |nightly (`POST /api/admin/memory/consolidate`) |Summarizes the day into a journal that active memory can surface. When the model cannot summarize a day, no journal is written for it (never an error text in its place), the day is tried again on the next runs (up to three attempts), and readiness lists it until a journal exists. A journal that an earlier version filled with an error text is replaced by a real summary on the next run.
 |Memory review |nightly (`POST /api/admin/memory/review`) |Removes semantic near-duplicate facts.
 |Profile curation |nightly (`POST /api/admin/memory/curate`) |Folds facts into the owner profile, reconciling contradictions. Facts themselves are left untouched.
 |===

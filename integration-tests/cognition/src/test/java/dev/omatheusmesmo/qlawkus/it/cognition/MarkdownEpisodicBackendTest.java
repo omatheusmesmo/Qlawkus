@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
@@ -39,5 +40,20 @@ class MarkdownEpisodicBackendTest {
     assertEquals(1, journals.size());
     assertEquals(date, journals.get(0).date());
     assertTrue(journals.get(0).summary().contains("pluggable episodic backend"));
+  }
+
+  @Test
+  void deleteForDateRemovesOnlyThatDaysFile() {
+    MarkdownEpisodicStore store = new MarkdownEpisodicStore(journalsRoot.toString());
+    LocalDate day = LocalDate.of(2026, 6, 19);
+    LocalDate other = LocalDate.of(2026, 6, 20);
+    store.storeEpisode(day, "first", 3);
+    store.storeEpisode(other, "second", 4);
+
+    assertTrue(store.deleteForDate(day));
+    assertFalse(store.deleteForDate(day));
+
+    assertFalse(store.existsForDate(day));
+    assertTrue(store.existsForDate(other));
   }
 }

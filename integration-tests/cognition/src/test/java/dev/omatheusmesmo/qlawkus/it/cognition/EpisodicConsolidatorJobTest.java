@@ -33,6 +33,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -131,11 +132,10 @@ class EpisodicConsolidatorJobTest {
 
     when(chatModel.chat(anyString())).thenThrow(new RuntimeException("LLM unavailable"));
 
-    job.consolidateDate(LocalDate.now(ZoneOffset.UTC));
+    String outcome = job.consolidateDate(LocalDate.now(ZoneOffset.UTC));
 
-    Journal journal = findJournal(LocalDate.now(ZoneOffset.UTC));
-    assertNotNull(journal);
-    assertTrue(journal.summary.contains("Consolidation failed"));
+    assertEquals("failed", outcome);
+    assertNull(findJournal(LocalDate.now(ZoneOffset.UTC)), "a failed day must not store an error text as its journal");
   }
 
   @Test

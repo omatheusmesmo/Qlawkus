@@ -68,6 +68,20 @@ class HybridEpisodicStoreTest {
   }
 
   @Test
+  void deleteForDateRemovesTheFileAndTheMirroredRow() throws IOException {
+    FakeJournals journals = new FakeJournals();
+    HybridEpisodicStore store = store(journals);
+    LocalDate date = LocalDate.of(2026, 6, 19);
+    store.storeEpisode(date, "Consolidation failed for 2026-06-19: boom", 8);
+
+    assertTrue(store.deleteForDate(date));
+
+    assertEquals(0, markdownFileCount());
+    assertEquals(0, journals.count());
+    assertFalse(store.deleteForDate(date));
+  }
+
+  @Test
   void readsGoThroughTableAndCarryDatabaseIds() {
     FakeJournals journals = new FakeJournals();
     HybridEpisodicStore store = store(journals);
@@ -122,6 +136,11 @@ class HybridEpisodicStoreTest {
     @Override
     public long count() {
       return rows.size();
+    }
+
+    @Override
+    public boolean deleteForDate(LocalDate date) {
+      return rows.removeIf(j -> j.date().equals(date));
     }
 
     @Override
