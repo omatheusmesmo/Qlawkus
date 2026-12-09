@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
@@ -29,6 +30,7 @@ import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
 import java.time.Instant;
@@ -37,6 +39,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
 
@@ -75,6 +78,7 @@ class MessagingOrchestratorTest {
         orchestrator.conversationLifecycle = conversationLifecycle;
         orchestrator.ttsRouter = ttsRouter;
         orchestrator.progressRouter = new ToolProgressRouter();
+        orchestrator.meters = Mockito.mock(AgentMeters.class);
         orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
         when(orchestrator.providerRegistry.capabilitiesOf(anyString())).thenReturn(ChannelCapabilities.NONE);
         when(orchestrator.providerRegistry.capabilitiesOf("telegram"))
@@ -561,6 +565,116 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         verify(orchestrator.ttsRouter).synthesize(anyString(), eq("en"));
+    }
+
+    @Test
+    void aTurnThatReachedTheCeilingAfterAWriteIsNotAnsweredAgainAndTheOwnerIsToldWhy() {
+        runnerThatFailsAfter(ceiling(100), "readNote", "updateNote");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "tidy my notes"))
+                .await().indefinitely();
+
+        verify(agentService, never()).chatSync(any(), any());
+        String reply = sentReply();
+        assertTrue(reply.contains("stopped after 2 steps"), reply);
+        assertTrue(reply.contains("it reached the limit of 100 tool steps"), reply);
+        assertTrue(reply.contains("1 action that changes things (last: updateNote)"), reply);
+        assertTrue(reply.contains("I did not run it again"), reply);
+        assertTrue(reply.contains("Say \"continue\""), reply);
+        assertFalse(reply.contains("secret-argument"), reply);
+        verify(orchestrator.meters).turnCeiling("UPDATE");
+        verify(conversationLifecycle, never()).afterTurn(any());
+    }
+
+    @Test
+    void aFailureThatIsNotTheCeilingAfterAWriteIsNotAnsweredAgainEither() {
+        runnerThatFailsAfter(new IllegalStateException("provider down"), "sendMail");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "mail them"))
+                .await().indefinitely();
+
+        verify(agentService, never()).chatSync(any(), any());
+        String reply = sentReply();
+        assertTrue(reply.contains("stopped after 1 step"), reply);
+        assertTrue(reply.contains("(last: sendMail)"), reply);
+        assertFalse(reply.contains("limit of"), reply);
+        verify(orchestrator.meters, never()).turnCeiling(any());
+    }
+
+    @Test
+    void aFailureBeforeAnyToolStillFallsBackToTheAgentService() {
+        runnerThatFailsAfter(new IllegalStateException("provider down"));
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("answered by the fallback");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        verify(agentService).chatSync(any(), eq("hello"));
+        assertEquals("answered by the fallback", sentReply());
+    }
+
+    @Test
+    void aFailureAfterOnlyReadingToolsStillFallsBackToTheAgentService() {
+        runnerThatFailsAfter(new IllegalStateException("provider down"), "readNote", "searchMemories");
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("answered by the fallback");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        verify(agentService).chatSync(any(), eq("hello"));
+        assertEquals("answered by the fallback", sentReply());
+    }
+
+    @Test
+    void aToolTheBuildNeverSawCountsAsAChangeBecauseItIsClassifiedAsTheMostRestrictiveClass() {
+        orchestrator.progressRouter = new ToolProgressRouter();
+        runnerThatFailsAfterWithCurrentRouter(new IllegalStateException("provider down"), "remoteMcpTool");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        verify(agentService, never()).chatSync(any(), any());
+    }
+
+    @Test
+    void theCeilingWithOnlyReadingToolsIsCountedAndStillFallsBack() {
+        runnerThatFailsAfter(ceiling(100), "readNote");
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("answered by the fallback");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        verify(agentService).chatSync(any(), any());
+        verify(orchestrator.meters).turnCeiling("READ");
+    }
+
+    private static RuntimeException ceiling(int limit) {
+        return new RuntimeException("Something is wrong, exceeded " + limit + " sequential tool executions");
+    }
+
+    private void runnerThatFailsAfter(RuntimeException failure, String... tools) {
+        orchestrator.progressRouter = new ToolProgressRouter(name -> name.startsWith("update") || name.startsWith("send")
+                ? AccessClass.UPDATE : AccessClass.READ);
+        runnerThatFailsAfterWithCurrentRouter(failure, tools);
+    }
+
+    private void runnerThatFailsAfterWithCurrentRouter(RuntimeException failure, String... tools) {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        AgentRunner runner = Mockito.mock(AgentRunner.class);
+        when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
+            String conversation = call.getArgument(0);
+            for (int i = 0; i < tools.length; i++) {
+                orchestrator.progressRouter.toolRequested(conversation, "call-" + i, tools[i], "{\"token\":\"secret-argument\"}");
+            }
+            throw failure;
+        });
+        @SuppressWarnings("unchecked")
+        Instance<AgentRunner> instance = Mockito.mock(Instance.class);
+        when(instance.isUnsatisfied()).thenReturn(false);
+        when(instance.get()).thenReturn(runner);
+        orchestrator.agentRunnerInstance = instance;
+    }
+
+    private String sentReply() {
+        ArgumentCaptor<String> reply = ArgumentCaptor.forClass(String.class);
+        verify(notificationService).send(eq("telegram"), eq("chat-1"), reply.capture(), any());
+        return reply.getValue();
     }
 
     private VoiceResponsePreference enableVoiceReplies() {

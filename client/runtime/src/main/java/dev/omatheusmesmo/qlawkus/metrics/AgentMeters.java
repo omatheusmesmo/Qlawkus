@@ -58,6 +58,7 @@ public class AgentMeters {
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
     public static final String TOOL_UNKNOWN = "qlawkus.agent.tool.unknown";
+    public static final String TURN_CEILING = "qlawkus.agent.turn.ceiling";
 
     /** The {@code tier} tag of {@link #MODEL_FALLBACK} when the same-provider secondary takes over. */
     public static final String TIER_SECONDARY = "secondary";
@@ -218,6 +219,7 @@ public class AgentMeters {
     private static final String TAG_QUESTION = "question";
     private static final String TAG_JOB = "job";
     private static final String TAG_SURFACE = "surface";
+    private static final String TAG_ACCESS = "access";
     private static final String TAG_TIER = "tier";
     private static final String TAG_WORKLOAD = "workload";
     private static final String TAG_TOOL = "tool";
@@ -393,6 +395,16 @@ public class AgentMeters {
     public void unknownTool() {
         if (registry != null) {
             registry.counter(TOOL_UNKNOWN).increment();
+        }
+    }
+
+    /**
+     * Counts one turn that stopped at the tool ceiling, by the most consequential access class among the tools it
+     * had asked for ({@code READ} when it only looked).
+     */
+    public void turnCeiling(String highestAccess) {
+        if (registry != null) {
+            registry.counter(TURN_CEILING, Tags.of(TAG_ACCESS, highestAccess)).increment();
         }
     }
 

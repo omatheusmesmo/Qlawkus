@@ -369,6 +369,16 @@ Send `/verbose` in a chat (or `/qlawkus verbose` on Discord) to cycle that chat'
 
 Tool progress is shown on Discord and Telegram only. Slack and WhatsApp receive the reply without a status message.
 
+=== When a turn stops at the limit
+
+A turn may chain at most 100 tool calls. When one reaches that limit, or fails for another reason after it asked for a tool that changes something (anything other than a read), the agent does not run it again from the start: the work it already did stays in the conversation and doing a send, a write or a command twice is worse than waiting. Instead the reply says how far it got and what to do:
+
+----
+The turn stopped after 100 steps because it reached the limit of 100 tool steps. It had asked for 3 actions that change things (last: writeFile). I did not run it again. Say "continue" to pick it up from here.
+----
+
+The text holds counts and the name of the last tool, never a tool's arguments or output. Saying "continue" is an ordinary next message, so the agent reads what it did and carries on. A turn that failed before any tool, or after tools that only read, is still answered again as before, since that cannot repeat anything. A tool the agent does not know the access class of, such as one from a remote MCP server, counts as a change. The limit is visible as a warning in the log and as the `qlawkus.agent.turn.ceiling` meter (see xref:operations.adoc[Operations]).
+
 == System Messages as Cards
 
 Messages the agent sends on its own are cards, not free text: an approval request, the completion of a background crew, a heartbeat alert and a scheduled task failure. A card has a kind (approval, crew, heartbeat, task failure, notice or question), a state that picks its mark from the xref:brand.adoc[Brand Kit] (working, done, needs you, failed or waiting), a short title, up to three lines of body, optional fields, a progress bar, a footer and up to four actions.

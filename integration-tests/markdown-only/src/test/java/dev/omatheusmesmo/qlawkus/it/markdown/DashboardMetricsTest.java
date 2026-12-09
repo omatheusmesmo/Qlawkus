@@ -123,6 +123,7 @@ class DashboardMetricsTest {
         meters.tool("dashboard-probe", took, ToolOutcome.OK);
         meters.toolQuarantined("dashboard-probe");
         meters.unknownTool();
+        meters.turnCeiling("UPDATE");
         meters.turnGate("dashboard-probe", AgentMeters.GATE_PASS);
         meters.turnGateDuration("dashboard-probe", Duration.ofMillis(20));
         meters.store("FactStore", "markdown", "store", took, true);

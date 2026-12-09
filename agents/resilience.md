@@ -83,6 +83,18 @@ Checked on the jars, and reproduced on a running declarative agent against the e
 Replacing the AI services factory or wrapping the tool executors was rejected: the first re-implements the upstream agent wiring and the second cannot see a miss, since the framework looks the name up before any executor runs.
 When upstream exposes it (a CDI bean of `Function<ToolExecutionRequest, ToolExecutionResultMessage>`, like `toolHallucinationStrategy` on `@RegisterAiService`), `UnknownToolResult` is already the bean to supply.
 
+## A failed turn is replayed only when it could not have changed anything
+
+`MessagingOrchestrator.invokeAgent` answers a turn again through `AgentService.chatSync` when the declarative `QlawkusAgent` fails, over a transcript that already holds the first attempt's tool calls.
+That is safe only if the attempt changed nothing, so it asks `ToolProgressTurn.work()` first: any tool the model requested whose access class is not `READ` (and any tool no one classified, which is `EXECUTE`) refuses the replay, and the owner gets a fixed text with counts only (`stoppedTurnReply`).
+The count lives on `ToolProgressTurn`, not on `AgentTurn`: `AgentRunner` closes the `AgentTurn` in its `finally`, before `invokeAgent` catches, so `AgentTurn.forConversation` is already empty there and a rule built on it would always see no tools and always replay.
+It is counted when the model requests a tool (`ToolProgressRouter` observes the response of both services), not when the tool finishes, because a write that was running when the failure struck never fires `ToolExecutedEvent`.
+The class comes from `PermissionPolicy.matrix().resolve(tool)`, the lookup the approval gate uses, so a build-time tool and a dynamic MCP tool are classified here as everywhere else; `TurnWork.highest` orders the classes explicitly.
+`ModelProblems.isToolCeiling` recognizes the ceiling by message, since neither library raises a type of its own (a plain `RuntimeException` from quarkus-langchain4j's "exceeded N sequential tool executions" and langchain4j's "exceeded N tool calling round trips").
+`ToolCeilingRecognitionTest` drives the real ceiling, so a library that rewords it fails there.
+Nothing else retries a turn: `ApiResource.chatSync` and `AgentStream` make one call.
+Pinned by `MessagingOrchestratorTest`, `MessagingOrchestratorLogTest`, `ToolProgressRouterWorkTest` and `ToolCeilingRecognitionTest`; the owner-facing text is under "When a turn stops at the limit" in `site/content/messaging.adoc`.
+
 ## Tool quarantine
 
 `tool.quarantine.ToolQuarantine` counts consecutive failures per tool and `QlawToolProvider` leaves a quarantined tool out of the catalog on every turn.

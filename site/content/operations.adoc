@@ -485,6 +485,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |How often the model asked for a tool that does not exist. The turn is not ended: the model gets an error result naming the tool and carries on. A count that keeps rising means the model is inventing names, often after the tool list changed.
 |none
 
+|`qlawkus.agent.turn.ceiling`
+|How many messaging turns stopped at the limit of 100 tool calls. The `access` label is the most consequential class among the tools the turn had asked for (`READ` when it only looked), so `UPDATE`, `SEND` or `EXECUTE` means the turn was not run again.
+|`access`
+
 |`qlawkus.model.fallback` +
 `qlawkus.model.circuit.state`
 |How often the primary provider was abandoned, and the breaker state right now. The `tier` label says which tier was switched to: `secondary` (the same-provider model) or `fallback` (Ollama). The gauge reports `0` closed, `1` half-open, `2` open, and is published from startup so a healthy agent still has a series.

@@ -18,7 +18,9 @@ import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.langchain4j.exception.HttpException;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
@@ -61,6 +63,7 @@ class MessagingOrchestratorLogTest {
 orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         orchestrator.ttsRouter = Mockito.mock(TtsRouter.class);
         orchestrator.progressRouter = new ToolProgressRouter();
+        orchestrator.meters = Mockito.mock(AgentMeters.class);
         orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
 
         ToolProgressSettings toolProgress = Mockito.mock(ToolProgressSettings.class);
@@ -165,6 +168,37 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
             assertTrue(line.endsWith(": IllegalStateException, HTTP 401. Check LLM_API_KEY. "
                     + "Answering through AgentService instead."), line);
         }
+    }
+
+    @Test
+    void aTurnStoppedAtTheCeilingWarnsWithTheLimitTheCountAndTheClassAndIsCounted() {
+        AgentMeters meters = Mockito.mock(AgentMeters.class);
+        orchestrator.meters = meters;
+        orchestrator.progressRouter = new ToolProgressRouter(name -> AccessClass.UPDATE);
+        AgentRunner runner = Mockito.mock(AgentRunner.class);
+        when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
+            orchestrator.progressRouter.toolRequested(call.getArgument(0), "t1", "updateNote", "{}");
+            orchestrator.progressRouter.toolRequested(call.getArgument(0), "t2", "updateNote", "{}");
+            throw new RuntimeException("Something is wrong, exceeded 100 sequential tool executions");
+        });
+        @SuppressWarnings("unchecked")
+        Instance<AgentRunner> runnerInstance = Mockito.mock(Instance.class);
+        when(runnerInstance.isUnsatisfied()).thenReturn(false);
+        when(runnerInstance.get()).thenReturn(runner);
+        orchestrator.agentRunnerInstance = runnerInstance;
+
+        try (MessagingLogCapture logs = new MessagingLogCapture()) {
+            orchestrator.process(MessagingMessage.text("telegram", "chat-in-9", "user-9", "question"))
+                    .await().indefinitely();
+
+            List<MessagingLogCapture.Line> ceiling = logs.containing("turn stopped at the tool ceiling");
+            assertEquals(1, ceiling.size(), () -> "expected one ceiling line, got " + logs.lines());
+            assertEquals(Level.WARNING, ceiling.get(0).level());
+            assertTrue(ceiling.get(0).message().endsWith("limit=100 tools=2 highestAccess=UPDATE"),
+                    ceiling.get(0).message());
+        }
+        verify(meters).turnCeiling("UPDATE");
+        verify(agentService, never()).chatSync(any(), any());
     }
 
     private void failAgentRunWith(RuntimeException failure) {

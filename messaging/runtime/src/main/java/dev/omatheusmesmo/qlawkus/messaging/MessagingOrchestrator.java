@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.session.SessionRequest;
 import dev.omatheusmesmo.qlawkus.session.SessionResolver;
@@ -24,6 +25,7 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressTurn;
+import dev.omatheusmesmo.qlawkus.messaging.progress.TurnWork;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
@@ -39,6 +41,7 @@ import jakarta.inject.Inject;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -114,6 +117,8 @@ public class MessagingOrchestrator {
 
     @Inject
     OwnerChatDirectory ownerChats;
+    @Inject
+    AgentMeters meters;
 
     public Uni<Void> process(MessagingMessage message) {
         return answer(message).replaceWithVoid();
@@ -398,6 +403,14 @@ public class MessagingOrchestrator {
                     Log.debugf("MessagingOrchestrator: agent completed for conversationId=%s", conversationId);
                     return response;
                 } catch (Exception e) {
+                    TurnWork work = turn.work();
+                    Optional<Integer> ceiling = ModelProblems.toolCeilingLimit(e);
+                    ceiling.ifPresent(limit -> noteToolCeiling(limit, work));
+                    if (work.mayHaveChangedSomething()) {
+                        Log.warnf("MessagingOrchestrator: agent failed after %d tool steps, %d able to change something: %s "
+                                + "Not answering again.", work.calls(), work.changing(), ModelProblems.explain(e));
+                        return stoppedTurnReply(e, ceiling, work);
+                    }
                     Log.warnf("MessagingOrchestrator: agent failed: %s Answering through AgentService instead.",
                             ModelProblems.explain(e));
                 }
@@ -411,6 +424,29 @@ public class MessagingOrchestrator {
             progressRouter.end(conversationId, turn);
             turn.finish(toolProgress.completion());
         }
+    }
+
+    private void noteToolCeiling(int limit, TurnWork work) {
+        Log.warnf("MessagingOrchestrator: turn stopped at the tool ceiling limit=%d tools=%d highestAccess=%s", limit,
+                work.calls(), work.highest());
+        meters.turnCeiling(work.highest().name());
+    }
+
+    /**
+     * What the owner reads when a turn failed after it asked for something that changes things and is therefore not
+     * run again: counts and the last such tool only, never a tool's arguments or output.
+     */
+    private static String stoppedTurnReply(Exception failure, Optional<Integer> ceiling, TurnWork work) {
+        String reason = ceiling.map(limit -> "it reached the limit of " + limit + " tool steps")
+                .orElseGet(() -> withoutFinalPeriod(ModelProblems.explain(failure)));
+        return "The turn stopped after " + work.calls() + (work.calls() == 1 ? " step" : " steps") + " because " + reason
+                + ". It had asked for " + work.changing() + (work.changing() == 1 ? " action that changes things"
+                        : " actions that change things")
+                + " (last: " + work.lastChanging() + "). I did not run it again. Say \"continue\" to pick it up from here.";
+    }
+
+    private static String withoutFinalPeriod(String text) {
+        return text.endsWith(".") ? text.substring(0, text.length() - 1) : text;
     }
 
     private ToolProgressReporter progressReporter(MessagingMessage message) {
