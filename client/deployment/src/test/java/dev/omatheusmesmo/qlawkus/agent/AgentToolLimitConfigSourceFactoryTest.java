@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins the sequential tool-call ceiling that the declarative messaging agent reads (#446). In
- * quarkus-langchain4j 2.0.0.CR1 that agent takes the limit from the deprecated executions key; the
+ * quarkus-langchain4j 2.0.0 (and CR1) that agent takes the limit from the deprecated executions key; the
  * round-trip replacement does not reach it, and MessagingTurnToolLimitTest fails when only that key is set.
  */
 class AgentToolLimitConfigSourceFactoryTest {

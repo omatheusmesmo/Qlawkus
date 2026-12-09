@@ -4,7 +4,7 @@ Read this page before changing how a conversation is identified, kept, suspended
 
 ## Decision: Chat Scopes (#994)
 
-Sessions are modeled by our own `Session` entity keyed by the existing `memoryId`, on our own stores. The LangChain4j Chat Scopes feature (`quarkus-langchain4j-chat-scopes`, pinned at `2.0.0.CR1`) is not used to carry them.
+Sessions are modeled by our own `Session` entity keyed by the existing `memoryId`, on our own stores. The LangChain4j Chat Scopes feature (`quarkus-langchain4j-chat-scopes`, pinned at `2.0.0`) is not used to carry them.
 
 ### What Chat Scopes is
 
