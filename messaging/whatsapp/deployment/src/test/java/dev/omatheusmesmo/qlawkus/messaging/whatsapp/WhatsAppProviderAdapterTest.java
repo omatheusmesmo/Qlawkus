@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -203,5 +205,12 @@ class WhatsAppProviderAdapterTest {
             builder.action(new CardAction("Later " + i, "qa:later" + i + ":" + ID, "/later", CardTone.NEUTRAL));
         }
         return builder.build();
+    }
+
+    @Test
+    void declaresTheCapabilitiesThisAdapterHasToday() {
+        ChannelCapabilities expected = ChannelCapabilities.of(65536, Feature.BUTTONS);
+
+        assertEquals(expected, adapter.capabilities());
     }
 }

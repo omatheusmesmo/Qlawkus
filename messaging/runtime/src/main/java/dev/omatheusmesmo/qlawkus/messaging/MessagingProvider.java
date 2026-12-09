@@ -22,6 +22,14 @@ public interface MessagingProvider {
 
     MessagingFormat supportedFormat();
 
+    /**
+     * What this adapter does today beyond sending text. The default declares nothing, so a provider that does not
+     * override it is treated as plain text only.
+     */
+    default ChannelCapabilities capabilities() {
+        return ChannelCapabilities.NONE;
+    }
+
     Uni<MessagingResponse> receive(MessagingMessage message);
 
     Uni<Void> send(String chatId, String text);

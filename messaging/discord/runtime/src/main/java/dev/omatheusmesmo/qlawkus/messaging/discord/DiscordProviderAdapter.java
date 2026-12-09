@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
@@ -652,6 +654,11 @@ public class DiscordProviderAdapter implements MessagingProvider {
     @Override
     public String providerId() {
         return "discord";
+    }
+
+    @Override
+    public ChannelCapabilities capabilities() {
+        return ChannelCapabilities.of(2000, Feature.NATIVE_THREADS, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
     }
 
     @Override

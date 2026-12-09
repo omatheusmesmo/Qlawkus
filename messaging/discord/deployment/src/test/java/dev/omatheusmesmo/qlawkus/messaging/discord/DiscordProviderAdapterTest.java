@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
@@ -132,7 +134,7 @@ class DiscordProviderAdapterTest {
         when(config.applicationId()).thenReturn(Optional.empty());
 
         assertThrows(IllegalArgumentException.class, () -> adapter.onStart(null));
-        
+
         // The exception is thrown before any connection attempt, so no listeners are registered
         assertNull(adapter.gateway());
     }
@@ -798,5 +800,12 @@ class DiscordProviderAdapterTest {
                 .action(new CardAction("Deny", ApprovalCards.denyPayload(requestId), "/deny " + requestId,
                         CardTone.NEGATIVE))
                 .build();
+    }
+
+    @Test
+    void declaresTheCapabilitiesThisAdapterHasToday() {
+        ChannelCapabilities expected = ChannelCapabilities.of(2000, Feature.NATIVE_THREADS, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
+
+        assertEquals(expected, adapter.capabilities());
     }
 }

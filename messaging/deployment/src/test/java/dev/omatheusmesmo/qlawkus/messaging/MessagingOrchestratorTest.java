@@ -66,6 +66,11 @@ class MessagingOrchestratorTest {
         orchestrator.ttsRouter = ttsRouter;
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
+        when(orchestrator.providerRegistry.capabilitiesOf(anyString())).thenReturn(ChannelCapabilities.NONE);
+        when(orchestrator.providerRegistry.capabilitiesOf("telegram"))
+                .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
+        when(orchestrator.providerRegistry.capabilitiesOf("discord"))
+                .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
         ownerChats = Mockito.mock(OwnerChatDirectory.class);
         orchestrator.ownerChats = ownerChats;
 
@@ -182,6 +187,38 @@ class MessagingOrchestratorTest {
         verify(notificationService).sendCards("telegram", "chat-1", cards, ConversationId.SHARED);
         verify(notificationService, never()).send(anyString(), anyString(), anyString(), any());
         verifyNoInteractions(agentService);
+    }
+
+    @Test
+    void process_permissionsOverviewFollowsTheDeclaredCapabilityNotTheProviderName() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(orchestrator.providerRegistry.capabilitiesOf("matrix"))
+                .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        when(permissionControlCards.overview()).thenReturn(cards);
+        when(notificationService.sendCards(anyString(), anyString(), anyList(), any()))
+                .thenReturn(Uni.createFrom().voidItem());
+
+        orchestrator.process(MessagingMessage.text("matrix", "room-1", "user-1", "/permissions"))
+                .await().indefinitely();
+
+        verify(notificationService).sendCards("matrix", "room-1", cards, ConversationId.SHARED);
+    }
+
+    @Test
+    void process_permissionsOverviewOnAProviderWithButtonsButNoPermissionButtonsStaysText() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(orchestrator.providerRegistry.capabilitiesOf("whatsapp"))
+                .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.BUTTONS));
+        PermissionCommands permissionCommands = Mockito.mock(PermissionCommands.class);
+        when(permissionCommands.handle(any(), any())).thenReturn("Permission matrix text");
+        orchestrator.permissionCommands = permissionCommands;
+
+        orchestrator.process(MessagingMessage.text("whatsapp", "chat-1", "user-1", "/permissions"))
+                .await().indefinitely();
+
+        verify(notificationService).send("whatsapp", "chat-1", "Permission matrix text", ConversationId.SHARED);
+        verifyNoInteractions(permissionControlCards);
     }
 
     @Test

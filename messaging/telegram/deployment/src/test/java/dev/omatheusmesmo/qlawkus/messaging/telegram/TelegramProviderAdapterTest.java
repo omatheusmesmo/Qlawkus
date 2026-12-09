@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
@@ -217,5 +219,12 @@ class TelegramProviderAdapterTest {
         adapter.receive(msg).await().indefinitely();
 
         verify(orchestrator).process(msg);
+    }
+
+    @Test
+    void declaresTheCapabilitiesThisAdapterHasToday() {
+        ChannelCapabilities expected = ChannelCapabilities.of(4096, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
+
+        assertEquals(expected, adapter.capabilities());
     }
 }

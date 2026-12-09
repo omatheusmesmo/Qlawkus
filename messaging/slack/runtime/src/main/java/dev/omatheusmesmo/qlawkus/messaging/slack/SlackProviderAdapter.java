@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -36,6 +38,11 @@ public class SlackProviderAdapter implements MessagingProvider {
     @Override
     public String providerId() {
         return "slack";
+    }
+
+    @Override
+    public ChannelCapabilities capabilities() {
+        return ChannelCapabilities.of(40000, Feature.MESSAGE_EDITING);
     }
 
     @Override

@@ -1,14 +1,30 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 class ChunkingServiceTest {
 
-    private final ChunkingService service = new ChunkingService();
+    private ChunkingService service;
+
+    @BeforeEach
+    void setUp() {
+        ProviderRegistry registry = Mockito.mock(ProviderRegistry.class);
+        when(registry.capabilitiesOf(anyString())).thenReturn(ChannelCapabilities.NONE);
+        when(registry.capabilitiesOf("telegram")).thenReturn(ChannelCapabilities.of(4096));
+        when(registry.capabilitiesOf("discord")).thenReturn(ChannelCapabilities.of(2000));
+        when(registry.capabilitiesOf("whatsapp")).thenReturn(ChannelCapabilities.of(65536));
+        when(registry.capabilitiesOf("slack")).thenReturn(ChannelCapabilities.of(40000));
+        service = new ChunkingService();
+        service.providerRegistry = registry;
+    }
 
     @Test
     void chunk_shortText_returnsSingleChunk() {
@@ -49,6 +65,14 @@ class ChunkingServiceTest {
         String text = "x".repeat(10000);
         assertEquals(1, service.chunk(text, "whatsapp").size());
         assertEquals(1, service.chunk(text, "slack").size());
+    }
+
+    @Test
+    void chunk_providerThatDeclaresNoLimit_usesDefaultLimit() {
+        String text = "a".repeat(ChunkingService.DEFAULT_LIMIT * 2);
+        List<String> chunks = service.chunk(text, "unknown");
+        assertTrue(chunks.size() > 1);
+        chunks.forEach(c -> assertTrue(c.length() <= ChunkingService.DEFAULT_LIMIT));
     }
 
     @Test

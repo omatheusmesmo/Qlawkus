@@ -41,6 +41,7 @@ class NotificationServiceChunkingTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = new ChunkingService();
+        service.chunkingService.providerRegistry = providerRegistry;
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
@@ -57,6 +58,7 @@ class NotificationServiceChunkingTest {
 
             RecordingProvider provider = new RecordingProvider(providerId);
             when(providerRegistry.getProvider(providerId)).thenReturn(Optional.of(provider));
+            when(providerRegistry.capabilitiesOf(providerId)).thenReturn(ChannelCapabilities.of(limit));
 
             String original = words(limit * 2 + 500);
             service.send(providerId, "chat-1", original).await().indefinitely();
