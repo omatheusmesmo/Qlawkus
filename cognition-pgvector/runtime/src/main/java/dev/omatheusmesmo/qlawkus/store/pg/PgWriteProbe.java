@@ -42,7 +42,9 @@ public class PgWriteProbe {
     SCHEDULED_TASK("scheduled_task", "INSERT", "UPDATE", "DELETE"),
     OWNER_CHAT("owner_chat", "INSERT", "UPDATE"),
     APPROVAL_REQUEST("approval_request", "INSERT", "UPDATE", "DELETE"),
-    ACTIVITY_LOG("activity_log", "INSERT", "DELETE");
+    ACTIVITY_LOG("activity_log", "INSERT", "DELETE"),
+    SESSION("session", "INSERT", "UPDATE"),
+    SESSION_BINDING("session_binding", "INSERT", "DELETE");
 
     final String name;
     final List<String> privileges;

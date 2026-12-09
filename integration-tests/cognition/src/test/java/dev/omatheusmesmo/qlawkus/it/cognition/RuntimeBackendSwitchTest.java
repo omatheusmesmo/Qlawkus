@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -20,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownEpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownUserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryStore;
@@ -60,6 +62,9 @@ class RuntimeBackendSwitchTest {
     OwnerChatStore ownerChat;
 
     @Inject
+    SessionStore sessions;
+
+    @Inject
     ScheduledTaskStore tasks;
 
     @Inject
@@ -79,6 +84,7 @@ class RuntimeBackendSwitchTest {
         assertInstanceOf(MarkdownUserProfileStore.class, ClientProxy.unwrap(profile));
         assertInstanceOf(MarkdownWorkingMemoryStore.class, ClientProxy.unwrap(workingMemory));
         assertInstanceOf(MarkdownOwnerChatStore.class, ClientProxy.unwrap(ownerChat));
+        assertInstanceOf(MarkdownSessionStore.class, ClientProxy.unwrap(sessions));
         assertInstanceOf(MarkdownScheduledTaskStore.class, ClientProxy.unwrap(tasks));
         assertInstanceOf(MarkdownSkillStore.class, ClientProxy.unwrap(skills));
         assertInstanceOf(FileApprovalStore.class, ClientProxy.unwrap(approvals));

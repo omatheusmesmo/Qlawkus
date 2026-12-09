@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -18,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownEpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownUserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryStore;
@@ -76,6 +78,13 @@ public class CognitionStoreSelector {
   @ApplicationScoped
   OwnerChatStore ownerChat(Instance<MarkdownOwnerChatStore> markdown, Instance<PgOwnerChatStore> postgres,
       Instance<HybridOwnerChatStore> hybrid) {
+    return pick(markdown, postgres, hybrid);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SessionStore sessions(Instance<MarkdownSessionStore> markdown, Instance<PgSessionStore> postgres,
+      Instance<HybridSessionStore> hybrid) {
     return pick(markdown, postgres, hybrid);
   }
 
