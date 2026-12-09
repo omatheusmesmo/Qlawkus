@@ -57,6 +57,8 @@ public class AgentMeters {
 
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
+    public static final String TOOL_UNKNOWN = "qlawkus.agent.tool.unknown";
+
     /** The {@code tier} tag of {@link #MODEL_FALLBACK} when the same-provider secondary takes over. */
     public static final String TIER_SECONDARY = "secondary";
 
@@ -385,6 +387,13 @@ public class AgentMeters {
             work.run();
             return 0L;
         });
+    }
+
+    /** Counts one tool name the model asked for that does not exist. */
+    public void unknownTool() {
+        if (registry != null) {
+            registry.counter(TOOL_UNKNOWN).increment();
+        }
     }
 
     /**

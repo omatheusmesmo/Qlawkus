@@ -68,6 +68,21 @@ Pinned by `ModelReadinessPermanentFailureTest`, `PermanentFailureWindowTest`, `F
 **Readiness and liveness answer different questions.** Liveness deliberately does not consult the model: killing the pod because the provider is down would turn their incident into an outage here, and the restarted pod would meet the same provider.
 `examples/redeploy/k8s/deployment.yaml` carries the probe trio (the startup probe absorbs the order-of-magnitude gap between JVM and native boot), and the Compose stacks poll the same `/q/health/ready`, so both deploy paths agree on what "serving" means.
 
+## A tool name the model makes up goes back to the model
+
+The upstream default for a request to a tool that does not exist (`HallucinatedToolNameStrategy.THROW_EXCEPTION`) raises, and a turn of minutes ended on one wrong name.
+`agent.UnknownToolResult` replaces it on `AgentService` through `@RegisterAiService(toolHallucinationStrategy = ...)`: the framework still does the lookup, and only the miss returns an error result for that call, which the model reads and works around.
+The strategy is a CDI bean because the extension resolves the class with `getInjectedReference`.
+The name is model output, so it is cut to 64 characters and anything outside `[A-Za-z0-9_.:-]` becomes `?` in the result and in the WARN line; the arguments are never repeated.
+It costs a tool round like any other, so a model that only invents names stops at the tool ceiling (`UnknownToolOnlyHitsCeilingTest`).
+The meter is `qlawkus.agent.tool.unknown`.
+
+**The `QlawkusAgent` path has no seam yet, so a turn through it (every messaging channel and every crew worker, `AgentCrewWorkerTurn` goes through `AgentRunner`) still ends on an invented name.**
+`langchain4j-agentic` 1.24.0-beta34 has `AgentBuilder.hallucinatedToolNameStrategy(Function)`, and `AgenticServices.AgentConfigurator` hands a `DeclarativeAgentCreationContext` (with `agentBuilder()`) to a `Consumer`, but quarkus-langchain4j-agentic (2.0.0.CR1 and 2.0.0) builds that configurator with its own `QuarkusAgenticContextConsumer` and neither reads a bean nor a setting for the strategy (no reference to it in the extension jar), and the declarative annotations have no supplier for it.
+Checked on the jars, and reproduced on a running declarative agent against the extension's `main` and 2.0.0: the turn ends with `AgentInvocationException`. Tracked upstream as [quarkiverse/quarkus-langchain4j#3358](https://github.com/quarkiverse/quarkus-langchain4j/issues/3358), which carries the test.
+Replacing the AI services factory or wrapping the tool executors was rejected: the first re-implements the upstream agent wiring and the second cannot see a miss, since the framework looks the name up before any executor runs.
+When upstream exposes it (a CDI bean of `Function<ToolExecutionRequest, ToolExecutionResultMessage>`, like `toolHallucinationStrategy` on `@RegisterAiService`), `UnknownToolResult` is already the bean to supply.
+
 ## Tool quarantine
 
 `tool.quarantine.ToolQuarantine` counts consecutive failures per tool and `QlawToolProvider` leaves a quarantined tool out of the catalog on every turn.

@@ -38,7 +38,8 @@ import jakarta.enterprise.context.ApplicationScoped;
     toolProviderSupplier = QlawToolProviderSupplier.class,
     toolSearchStrategySupplier = QlawToolSearchStrategySupplier.class,
     retrievalAugmentor = ActiveMemoryAugmentor.class,
-    maxSequentialToolInvocations = AgentToolLimits.MAX_SEQUENTIAL_TOOL_INVOCATIONS
+    maxSequentialToolInvocations = AgentToolLimits.MAX_SEQUENTIAL_TOOL_INVOCATIONS,
+    toolHallucinationStrategy = UnknownToolResult.class
 )
 @ApplicationScoped
 @Logged
