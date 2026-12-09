@@ -87,6 +87,8 @@ Dev Services starts the local PostgreSQL and Ollama dependencies. Open [http://l
 
 Contributions are welcome. Start with a [good first issue](https://github.com/omatheusmesmo/Qlawkus/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22): each one names the files to change and the test to run, and needs no LLM API key. The [roadmap](https://github.com/omatheusmesmo/Qlawkus/issues/861) shows what comes next, and [CONTRIBUTING.md](CONTRIBUTING.md) covers setup and conventions.
 
+To report a security vulnerability, follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
