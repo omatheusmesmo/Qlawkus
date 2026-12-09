@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import dev.omatheusmesmo.qlawkus.metrics.CompactionSteps.Saving;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
 import io.micrometer.core.instrument.DistributionSummary;
@@ -18,6 +19,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
@@ -193,6 +195,7 @@ public class AgentMeters {
     public static final String MEMORY_COMPACTION = "qlawkus.memory.compaction";
     public static final String MEMORY_COMPACTION_TOKENS_SAVED = "qlawkus.memory.compaction.tokens.saved";
     public static final String MEMORY_COMPACTION_DURATION = "qlawkus.memory.compaction.duration";
+    public static final String MEMORY_COMPACTION_STEP_TOKENS_SAVED = "qlawkus.memory.compaction.step.tokens.saved";
 
     private static final Map<Stage, String> TASK_FIRING_OUTCOMES = Map.of(
             Stage.QUEUED, "queued", Stage.NO_REPLY, "no_reply", Stage.EXECUTION_FAILED, "execution_failed");
@@ -230,6 +233,7 @@ public class AgentMeters {
     private static final String TAG_FAILED_PHASE = "failed_phase";
     private static final String TAG_PROFILE = "profile";
     private static final String TAG_STRATEGY = "strategy";
+    private static final String TAG_STEP = "step";
     private static final String TAG_DEGRADED = "degraded";
     private static final String TAG_FALLBACK = "fallback";
 
@@ -630,9 +634,22 @@ public class AgentMeters {
         String profile = safeTag(report.profile());
         String strategy = safeTag(report.strategy());
         int saved = Math.max(0, report.tokensSaved());
-        Log.infof("Compacted memory %s (profile=%s, strategy=%s, tokensSaved=%d, degraded=%s, fallback=%s)",
-                report.memoryId(), profile, strategy, saved, report.degraded(), report.fallback());
+        List<Saving> steps = CompactionSteps.of(report);
+        Log.infof("Compacted memory %s (profile=%s, strategy=%s, tokensSaved=%d, degraded=%s, fallback=%s, steps=%s)",
+                report.memoryId(), profile, strategy, saved, report.degraded(), report.fallback(),
+                CompactionSteps.describe(steps));
         recordCompaction(profile, strategy, report.degraded(), report.fallback(), saved, report.duration());
+        steps.forEach(step -> recordCompactionStep(profile, step.step(), step.tokensSaved()));
+    }
+
+    /** Records the tokens one step of the compaction pipeline removed, by profile and step name. */
+    public void recordCompactionStep(String profile, String step, int tokensSaved) {
+        if (registry == null) {
+            return;
+        }
+        registry.counter(MEMORY_COMPACTION_STEP_TOKENS_SAVED,
+                Tags.of(TAG_PROFILE, safeTag(profile), TAG_STEP, safeTag(step)))
+                .increment(Math.max(0, tokensSaved));
     }
 
     /** Records one context compaction pass and the tokens saved for the given profile and strategy. */
