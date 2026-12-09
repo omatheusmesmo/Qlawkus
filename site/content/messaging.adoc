@@ -313,6 +313,25 @@ Long responses are automatically split to fit each platform's limit:
 |WhatsApp |65,536 chars
 |===
 
+The limit comes from what each adapter declares about itself, so a new channel brings its own.
+
+== What Each Channel Supports
+
+Each adapter declares what it can do today. Qlawkus uses this to choose how to show something, for example sending the `/permissions` matrix as buttons only on channels that can handle the press.
+
+[cols="2,1,1,1,1",options="header"]
+|===
+|Feature |Telegram |Discord |Slack |WhatsApp
+
+|Buttons that become commands |yes |yes |no |yes
+|Permission matrix buttons |yes |yes |no |no
+|Command menu |yes |yes |no |no
+|Editing a message it sent |yes |yes |yes |no
+|Native threads |no |yes |no |no
+|===
+
+A feature the platform has but the adapter does not use yet shows as "no" until the adapter gains it.
+
 == Tool Progress
 
 While a turn runs, Discord and Telegram show what the agent is doing in one status message that is edited in place. The status message is posted at the first tool call, so a turn that uses no tool shows nothing extra:

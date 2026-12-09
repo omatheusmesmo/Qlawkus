@@ -53,6 +53,30 @@ class ProviderRegistryTest {
     }
 
     @Test
+    void capabilitiesOf_returnsWhatTheActiveProviderDeclares() {
+        MessagingProvider discord = provider("discord");
+        ChannelCapabilities declared = ChannelCapabilities.of(2000, ChannelCapabilities.Feature.BUTTONS);
+        when(discord.capabilities()).thenReturn(declared);
+        registry.providers = instanceOf(discord);
+        registry.config = configWith(Map.of("discord", true));
+        registry.init();
+
+        assertSame(declared, registry.capabilitiesOf("discord"));
+    }
+
+    @Test
+    void capabilitiesOf_isNoneForAnUnknownOrDisabledProvider() {
+        MessagingProvider discord = provider("discord");
+        registry.providers = instanceOf(discord);
+        registry.config = configWith(Map.of("discord", false));
+        registry.init();
+
+        assertSame(ChannelCapabilities.NONE, registry.capabilitiesOf("discord"));
+        assertSame(ChannelCapabilities.NONE, registry.capabilitiesOf("nope"));
+        assertSame(ChannelCapabilities.NONE, registry.capabilitiesOf(null));
+    }
+
+    @Test
     void init_registersAllEnabledProviders() {
         MessagingProvider telegram = provider("telegram");
         MessagingProvider discord = provider("discord");

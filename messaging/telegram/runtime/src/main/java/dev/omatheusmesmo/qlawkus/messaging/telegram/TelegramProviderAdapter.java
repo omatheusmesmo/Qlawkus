@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -65,6 +67,11 @@ public class TelegramProviderAdapter implements MessagingProvider {
     @Override
     public String providerId() {
         return "telegram";
+    }
+
+    @Override
+    public ChannelCapabilities capabilities() {
+        return ChannelCapabilities.of(4096, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
     }
 
     @Override

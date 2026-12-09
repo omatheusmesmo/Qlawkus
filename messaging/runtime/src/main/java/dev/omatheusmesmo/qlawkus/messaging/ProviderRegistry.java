@@ -46,6 +46,11 @@ public class ProviderRegistry implements TaskProviderAvailability {
         return Optional.ofNullable(active.get(providerId));
     }
 
+    /** What the active provider declares, or {@link ChannelCapabilities#NONE} for an unknown or disabled one. */
+    public ChannelCapabilities capabilitiesOf(String providerId) {
+        return getProvider(providerId).map(MessagingProvider::capabilities).orElse(ChannelCapabilities.NONE);
+    }
+
     @Override
     public boolean isAvailable(String providerId) {
         return active.containsKey(providerId);

@@ -1,20 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 @ApplicationScoped
 public class ChunkingService {
 
-    static final Map<String, Integer> PROVIDER_LIMITS = Map.of(
-            "telegram", 4096,
-            "discord", 2000,
-            "whatsapp", 65536,
-            "slack", 40000
-    );
+    @Inject
+    ProviderRegistry providerRegistry;
 
     static final int DEFAULT_LIMIT = 4096;
 
@@ -22,7 +18,8 @@ public class ChunkingService {
         if (text == null || text.isBlank()) {
             return List.of();
         }
-        int limit = PROVIDER_LIMITS.getOrDefault(providerId, DEFAULT_LIMIT);
+        int declared = providerRegistry.capabilitiesOf(providerId).maxMessageLength();
+        int limit = declared > 0 ? declared : DEFAULT_LIMIT;
         return splitByLimit(text, limit);
     }
 

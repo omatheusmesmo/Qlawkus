@@ -243,8 +243,8 @@ public class MessagingOrchestrator {
         return message.audio().isPresent() ? "voice" : "text";
     }
 
-    private static boolean supportsPermissionButtons(String providerId) {
-        return "telegram".equals(providerId) || "discord".equals(providerId);
+    private boolean supportsPermissionButtons(String providerId) {
+        return providerRegistry.capabilitiesOf(providerId).supports(ChannelCapabilities.Feature.PERMISSION_BUTTONS);
     }
 
     private static long lengthOf(MessagingMessage message) {

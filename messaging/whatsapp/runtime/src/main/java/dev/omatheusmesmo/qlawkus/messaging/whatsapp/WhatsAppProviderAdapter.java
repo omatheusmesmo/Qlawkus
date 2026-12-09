@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -34,6 +36,11 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
     @Override
     public String providerId() {
         return "whatsapp";
+    }
+
+    @Override
+    public ChannelCapabilities capabilities() {
+        return ChannelCapabilities.of(65536, Feature.BUTTONS);
     }
 
     @Override

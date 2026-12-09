@@ -46,6 +46,11 @@ class MessagingProviderContractTest {
     }
 
     @Test
+    void capabilities_defaultToNoneForAProviderThatDeclaresNothing() {
+        assertSame(ChannelCapabilities.NONE, new StubProvider().capabilities());
+    }
+
+    @Test
     void send_completesWithoutError() {
         assertDoesNotThrow(() ->
                 new StubProvider().send("chat-1", "ping").await().indefinitely());

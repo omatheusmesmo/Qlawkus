@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
@@ -178,5 +180,12 @@ class SlackProviderAdapterTest {
                 .action(new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE))
                 .action(new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE))
                 .build();
+    }
+
+    @Test
+    void declaresTheCapabilitiesThisAdapterHasToday() {
+        ChannelCapabilities expected = ChannelCapabilities.of(40000, Feature.MESSAGE_EDITING);
+
+        assertEquals(expected, adapter.capabilities());
     }
 }
