@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
@@ -11,8 +10,9 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
@@ -110,7 +110,7 @@ public class MessagingOrchestrator {
     TtsConfig ttsConfig;
 
     @Inject
-    AgentConfig agentConfig;
+    SessionResolver sessions;
 
     @Inject
     OwnerChatDirectory ownerChats;
@@ -211,7 +211,7 @@ public class MessagingOrchestrator {
         return Uni.createFrom()
                 .item(() -> resolveText(message, conversation))
                 .map(text -> {
-                    setDeliveryContext(conversation, channel, message.chatId());
+                    setDeliveryContext(conversation, channel, message.chatId(), message.threadId());
                     return runAgentWithContext(conversation, text, message);
                 })
                 .invoke(result -> Log.debugf(
@@ -340,9 +340,7 @@ public class MessagingOrchestrator {
     }
 
     private String memoryId(MessagingMessage message) {
-        return agentConfig.sharedContext().enabled()
-                ? ConversationId.SHARED
-                : message.providerId() + ":" + message.chatId();
+        return sessions.resolve(SessionRequest.chat(message.providerId(), message.chatId(), message.threadId())).id();
     }
 
     /**
@@ -426,9 +424,9 @@ public class MessagingOrchestrator {
                 .orElse(null);
     }
 
-    private void setDeliveryContext(String memoryId, String providerId, String chatId) {
+    private void setDeliveryContext(String memoryId, String providerId, String chatId, String threadId) {
         if (!deliveryContextInstance.isUnsatisfied()) {
-            deliveryContextInstance.get().set(memoryId, providerId, chatId);
+            deliveryContextInstance.get().set(memoryId, providerId, chatId, threadId, false);
         }
     }
 

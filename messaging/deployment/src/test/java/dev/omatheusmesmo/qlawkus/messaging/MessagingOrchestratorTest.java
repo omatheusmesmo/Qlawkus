@@ -21,11 +21,20 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
+import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionBinding;
+import dev.omatheusmesmo.qlawkus.session.SessionKind;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -44,6 +53,7 @@ class MessagingOrchestratorTest {
     private PermissionControlCards permissionControlCards;
     private OwnerChatDirectory ownerChats;
     private ConversationLifecycle conversationLifecycle;
+    private SessionStore sessionStore;
 
     @BeforeEach
     void setUp() {
@@ -87,7 +97,8 @@ class MessagingOrchestratorTest {
         when(sharedContext.enabled()).thenReturn(true);
         when(agentConfig.sharedContext()).thenReturn(sharedContext);
         when(agentConfig.contextTtlMinutes()).thenReturn(60L);
-        orchestrator.agentConfig = agentConfig;
+        sessionStore = Mockito.mock(SessionStore.class);
+        orchestrator.sessions = new DefaultSessionResolver(sessionStore, agentConfig);
 
         @SuppressWarnings("unchecked")
         Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);
@@ -113,6 +124,73 @@ class MessagingOrchestratorTest {
 
         verify(agentService).chatSync(any(), eq("hello"));
         verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+    }
+
+    @Test
+    void aMessageInABoundThreadRunsItsTurnInTheConversationOfTheBoundSession() {
+        Instant now = Instant.parse("2026-12-09T12:00:00Z");
+        Session bound = new Session("task-1", SessionKind.TASK, SessionStatus.ACTIVE, Lifetime.PERSISTENT, null,
+                "work", null, null, now, now, now, null, null, List.of(new SessionBinding("discord", "42", "777")));
+        when(sessionStore.findByBinding("discord", "42", "777")).thenReturn(Optional.of(bound));
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("done");
+
+        orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "next step").inThread("777", ""))
+                .await().indefinitely();
+
+        verify(agentService).chatSync(eq("task-1"), any());
+        verify(notificationService).send("discord", "777", "done", "task-1");
+    }
+
+    @Test
+    void aMessageInAThreadNobodyBoundStaysInTheSharedConversation() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("done");
+
+        orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "hello").inThread("888", ""))
+                .await().indefinitely();
+
+        verify(agentService).chatSync(eq(ConversationId.SHARED), any());
+    }
+
+    @Test
+    void theTurnRunsWithTheThreadItAnswersInOnTheDeliveryContext() {
+        AgentDeliveryContext delivery = new AgentDeliveryContext();
+        when(orchestrator.deliveryContextInstance.isUnsatisfied()).thenReturn(false);
+        when(orchestrator.deliveryContextInstance.get()).thenReturn(delivery);
+        when(authService.isAuthorized(any())).thenReturn(true);
+        AtomicReference<String> threadSeen = new AtomicReference<>();
+        AtomicReference<String> chatSeen = new AtomicReference<>();
+        when(agentService.chatSync(anyString(), anyString())).thenAnswer(call -> {
+            threadSeen.set(delivery.threadId());
+            chatSeen.set(delivery.chatId());
+            return "done";
+        });
+
+        orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "hello").inThread("777", ""))
+                .await().indefinitely();
+        delivery.clear();
+
+        assertEquals("777", threadSeen.get());
+        assertEquals("42", chatSeen.get());
+    }
+
+    @Test
+    void aMessageInTheChatItselfCarriesNoThread() {
+        AgentDeliveryContext delivery = new AgentDeliveryContext();
+        when(orchestrator.deliveryContextInstance.isUnsatisfied()).thenReturn(false);
+        when(orchestrator.deliveryContextInstance.get()).thenReturn(delivery);
+        when(authService.isAuthorized(any())).thenReturn(true);
+        AtomicReference<String> threadSeen = new AtomicReference<>("unset");
+        when(agentService.chatSync(anyString(), anyString())).thenAnswer(call -> {
+            threadSeen.set(delivery.threadId());
+            return "done";
+        });
+
+        orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "hello")).await().indefinitely();
+        delivery.clear();
+
+        assertNull(threadSeen.get());
     }
 
     @Test

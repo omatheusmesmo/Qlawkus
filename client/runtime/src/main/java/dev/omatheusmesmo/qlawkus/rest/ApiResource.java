@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -13,7 +16,6 @@ import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -69,7 +71,7 @@ public class ApiResource {
     AgentStream agentStream;
 
     @Inject
-    AgentConfig agentConfig;
+    SessionResolver sessions;
 
     @Inject
     PreModelHandlers preModelHandlers;
@@ -276,6 +278,6 @@ public class ApiResource {
     }
 
     private String conversationId() {
-        return agentConfig.sharedContext().enabled() ? ConversationId.SHARED : ConversationId.REST;
+        return sessions.resolve(SessionRequest.of(SessionOrigin.REST)).id();
     }
 }

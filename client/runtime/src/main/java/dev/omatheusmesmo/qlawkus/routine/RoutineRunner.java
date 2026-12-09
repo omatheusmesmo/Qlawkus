@@ -6,12 +6,13 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -41,7 +42,7 @@ public class RoutineRunner {
     RoutinesConfig config;
 
     @Inject
-    AgentConfig agentConfig;
+    SessionResolver sessions;
 
     @Inject
     AgentRunner agent;
@@ -96,8 +97,8 @@ public class RoutineRunner {
             return new Execution(RoutineOutcome.NO_DESTINATION, null, null);
         }
         OwnerChat destination = chat.get();
-        String memoryId = agentConfig.sharedContext().enabled() ? ConversationId.SHARED
-                : destination.providerId() + ":" + destination.chatId();
+        String memoryId = sessions
+                .resolve(SessionRequest.of(SessionOrigin.ROUTINE, destination.providerId(), destination.chatId())).id();
         ManagedContext requests = Arc.container().requestContext();
         boolean activated = !requests.isActive();
         if (activated) {

@@ -24,6 +24,8 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
+import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.inject.Instance;
@@ -71,7 +73,7 @@ class MessagingOrchestratorPreModelTest {
         orchestrator.notificationService = notifications;
         orchestrator.conversationLifecycle = lifecycle;
         orchestrator.ownerChats = mock(OwnerChatDirectory.class);
-        orchestrator.agentConfig = agentConfig;
+        orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.toolProgress = mock(ToolProgressSettings.class);
         when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
