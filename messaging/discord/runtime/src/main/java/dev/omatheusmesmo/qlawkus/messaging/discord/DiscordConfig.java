@@ -61,9 +61,9 @@ public interface DiscordConfig {
 
     /**
      * Validates Discord bot token format. Discord tokens have three base64url parts separated by dots:
-     * - Part 1: base64url encoded user ID (18-19 digits, typically 24-27 chars when encoded)
-     * - Part 2: base64url encoded timestamp
-     * - Part 3: base64url encoded HMAC signature (typically 27 chars)
+     * - Part 1: base64url encoded user ID (snowflake, 18-19 digits → ~24-26 chars encoded)
+     * - Part 2: base64url encoded timestamp (Unix seconds or milliseconds)
+     * - Part 3: base64url encoded HMAC-SHA256 signature (32 bytes → 43 chars encoded, no padding)
      */
     static boolean isValidTokenFormat(String token) {
         if (token == null || token.isBlank()) {
@@ -75,12 +75,61 @@ public interface DiscordConfig {
             return false;
         }
         // Each part should be valid base64url (no padding, URL-safe alphabet)
-        return Pattern.matches("^[A-Za-z0-9_-]+$", parts[0])
-                && Pattern.matches("^[A-Za-z0-9_-]+$", parts[1])
-                && Pattern.matches("^[A-Za-z0-9_-]+$", parts[2])
-                // Part 1 (user ID) should decode to ~18-19 digits
-                && parts[0].length() >= 20 && parts[0].length() <= 30
-                // Part 3 (signature) is typically 27 chars
-                && parts[2].length() >= 20 && parts[2].length() <= 40;
+        if (!Pattern.matches("^[A-Za-z0-9_-]+$", parts[0])
+                || !Pattern.matches("^[A-Za-z0-9_-]+$", parts[1])
+                || !Pattern.matches("^[A-Za-z0-9_-]+$", parts[2])) {
+            return false;
+        }
+        // Part 1 (user ID) base64url-encoded length for 18-19 digit snowflake
+        if (parts[0].length() < 20 || parts[0].length() > 30) {
+            return false;
+        }
+        // Part 1 must decode to a numeric snowflake (18-19 digits)
+        try {
+            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[0]);
+            String userId = new String(decoded, java.nio.charset.StandardCharsets.US_ASCII);
+            if (!userId.matches("\\d{18,19}")) {
+                return false;
+            }
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        // Part 2 (timestamp) base64url-encoded length for Unix timestamp (seconds ~7 chars, millis ~9 chars)
+        if (parts[1].length() < 5 || parts[1].length() > 20) {
+            return false;
+        }
+        // Part 2 must decode to a numeric timestamp (Unix seconds or milliseconds)
+        // and must be within reasonable bounds (not before Discord epoch, not far in future)
+        try {
+            byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
+            String timestamp = new String(decoded, java.nio.charset.StandardCharsets.US_ASCII);
+            if (!timestamp.matches("\\d{10,13}")) { // 10 digits = seconds, 13 digits = millis
+                return false;
+            }
+            long ts = Long.parseLong(timestamp);
+            // Convert to seconds if milliseconds
+            if (timestamp.length() == 13) {
+                ts = ts / 1000;
+            }
+            // Discord epoch is 2015-01-01 (1420070400), reject timestamps before that
+            // Also reject timestamps more than ~10 years in the future
+            long now = System.currentTimeMillis() / 1000;
+            if (ts < 1420070400L || ts > now + 315360000L) {
+                return false;
+            }
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        // Part 3 (signature) base64url-encoded length for HMAC-SHA256 (32 bytes = 43 chars, up to ~58 with variance)
+        if (parts[2].length() < 20 || parts[2].length() > 60) {
+            return false;
+        }
+        // Part 3 must be valid base64url (decode check)
+        try {
+            java.util.Base64.getUrlDecoder().decode(parts[2]);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return true;
     }
 }

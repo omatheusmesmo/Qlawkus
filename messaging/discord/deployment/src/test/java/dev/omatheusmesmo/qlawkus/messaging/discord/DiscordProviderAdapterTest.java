@@ -43,6 +43,7 @@ import discord4j.discordjson.json.MessageData;
 import discord4j.discordjson.json.MessageEditRequest;
 import discord4j.gateway.GatewayClient;
 import discord4j.gateway.GatewayClientGroup;
+import discord4j.gateway.intent.IntentSet;
 import discord4j.rest.RestClient;
 import discord4j.rest.service.EmojiService;
 import discord4j.rest.entity.RestChannel;
@@ -74,6 +75,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -129,14 +131,17 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void onStart_withMalformedToken_throwsIllegalArgumentException() {
+    void onStart_withMalformedToken_logsWarningAndStaysDegraded() {
         when(config.botToken()).thenReturn(Optional.of("not-a-valid-token"));
         when(config.applicationId()).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> adapter.onStart(null));
-
-        // The exception is thrown before any connection attempt, so no listeners are registered
+        // Should not throw - just log warning and return early
+        adapter.onStart(null);
+        
+        // Gateway should not be connected
         assertNull(adapter.gateway());
+        // Adapter should not be ready (degraded)
+        assertFalse(adapter.isReady());
     }
 
     @Test
@@ -150,29 +155,42 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void onStart_withValidTokenFormat_doesNotThrowOnValidation() {
-        when(config.botToken()).thenReturn(Optional.of("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
+    void onStart_withValidTokenFormat_doesNotThrowValidationError() {
+        when(config.botToken()).thenReturn(Optional.of(VALID_TOKEN_FORMAT));
         when(config.applicationId()).thenReturn(Optional.of("123456789012345678"));
 
-        // We can't easily test the full connection without mocking DiscordClientBuilder
-        // but we can verify the validation passes without throwing
-        try {
-            adapter.onStart(null);
-        } catch (IllegalArgumentException e) {
-            if (e.getMessage().contains("malformed")) {
-                fail("Valid token format should not throw validation error: " + e.getMessage());
+        // Use a test adapter that mocks the login to isolate validation from connection
+        var testGateway = mockGateway();
+        adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
+                Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
+                appEmojis, new DiscordCrewSessions()) {
+            @Override
+            protected Mono<GatewayDiscordClient> createLoginMono(String token, IntentSet intents) {
+                // Return a Mono that will complete with our mock gateway
+                return Mono.just(testGateway);
             }
-            // Other exceptions (connection failures) are expected
-        } catch (Exception e) {
-            // Connection failures are expected since we can't mock DiscordClientBuilder
-        }
+        };
+        when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+
+        // This should not throw a validation error ("malformed")
+        assertDoesNotThrow(() -> adapter.onStart(null), "Validation should not throw for valid token format");
+
+        // The gateway should be connected since our mock login succeeds
+        assertSame(testGateway, adapter.gateway());
+        assertTrue(adapter.isReady());
     }
 
     @Test
     void isValidTokenFormat_validatesCorrectly() {
         // Valid format: three base64url parts separated by dots
-        assertTrue(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
-        assertTrue(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
+        // Parts: user-id(24).timestamp(14).signature(32) - all within validation bounds
+        // user-id decodes to "123456789012345678" (18 digits), timestamp decodes to "1700000000" (10 digits = seconds)
+        // signature decodes to "testtesttesttesttesttesttesttest" (clearly fake, not a real HMAC)
+        assertTrue(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q"));
+        // Parts: user-id(26).timestamp(18).signature(32) - all within validation bounds
+        // user-id decodes to 19-digit snowflake, timestamp decodes to 13-digit milliseconds
+        // signature decodes to "testtesttesttesttesttesttesttest" (clearly fake)
+        assertTrue(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njc4OQ.MTcwMDAwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q"));
 
         // Invalid: wrong number of parts
         assertFalse(DiscordConfig.isValidTokenFormat("not-a-valid-token"));
@@ -273,12 +291,24 @@ class DiscordProviderAdapterTest {
         verify(onCancel).run();
     }
 
+    // Valid token format for validation tests (test fixture, NOT a real credential)
+    // Parts: user-id(24).timestamp(14).signature(32) - all within validation bounds
+    // user-id decodes to "123456789012345678" (18 digits), timestamp decodes to "1700000000" (10 digits = seconds)
+    // signature decodes to "testtesttesttesttesttesttesttest" (clearly fake, not a real HMAC)
+    private static final String VALID_TOKEN_FORMAT = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q";
+
     @Test
     void readinessReportsGatewayStateWithoutTakingHttpReadinessDown() {
         var check = new DiscordReadinessCheck(config, adapter);
         assertReadiness(check, "disabled");
 
+        // Invalid token format -> degraded, no connection attempt
         when(config.botToken()).thenReturn(Optional.of("fixture-token"));
+        assertReadiness(check, "degraded");
+        assertNull(adapter.gateway());
+
+        // Valid token format -> degraded until connected
+        when(config.botToken()).thenReturn(Optional.of(VALID_TOKEN_FORMAT));
         assertReadiness(check, "degraded");
 
         var gateway = mockGateway();
@@ -300,7 +330,13 @@ class DiscordProviderAdapterTest {
     void theProviderIsReadyOnlyOnceTheGatewayConnectsOrWhenNothingWillConnectIt() {
         assertTrue(adapter.isReady(), "no bot token, so nothing is going to connect and nobody should wait");
 
+        // Invalid format -> degraded (not ready)
         when(config.botToken()).thenReturn(Optional.of("fixture-token"));
+        assertFalse(adapter.isReady());
+        assertNull(adapter.gateway());
+
+        // Valid format -> degraded until connected
+        when(config.botToken()).thenReturn(Optional.of(VALID_TOKEN_FORMAT));
         assertFalse(adapter.isReady());
 
         var gateway = mockGateway();

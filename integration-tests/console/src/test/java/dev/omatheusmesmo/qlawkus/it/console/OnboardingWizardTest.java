@@ -398,10 +398,16 @@ class OnboardingWizardTest {
 
   @Test
   void messagingStep_writesTheBotTokenSecret() {
+    // Valid token format for test: three base64url parts
+    // Part 1: MTIzNDU2Nzg5MDEyMzQ1Njc4 -> "123456789012345678" (18-digit snowflake)
+    // Part 2: MTcwMDAwMDAwMA -> "1700000000" (10-digit Unix timestamp in seconds)
+    // Part 3: dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q -> "testtesttesttesttesttesttesttest" (clearly fake signature)
+    String validTestToken = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q";
+
     ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("property", "qlawkus.messaging.discord.bot-token")
-        .formParam("token", "a-real-bot-token")
+        .formParam("token", validTestToken)
         .when().post("/console/setup/messaging")
         .then().statusCode(200)
         .body(containsString("saved"));
@@ -410,5 +416,22 @@ class OnboardingWizardTest {
         .when().get("/api/admin/secrets")
         .then().statusCode(200)
         .body(containsString("messaging.discord.bot-token"));
+  }
+
+  @Test
+  void messagingStep_rejectsInvalidDiscordTokenFormat() {
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("property", "qlawkus.messaging.discord.bot-token")
+        .formParam("token", "not-a-valid-token")
+        .when().post("/console/setup/messaging")
+        .then().statusCode(200)
+        .body(containsString("Invalid Discord bot token format"));
+
+    // Secret should not have been saved
+    given().auth().preemptive().basic(USER, PASS)
+        .when().get("/api/admin/secrets")
+        .then().statusCode(200)
+        .body(not(containsString("messaging.discord.bot-token")));
   }
 }

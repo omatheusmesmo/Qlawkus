@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.console.onboarding;
 
 import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
+import dev.omatheusmesmo.qlawkus.messaging.discord.DiscordConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
@@ -192,8 +193,18 @@ public class OnboardingResource {
         if (property == null || property.isBlank() || token == null || token.isBlank()) {
             return err("A token is required.");
         }
+        String trimmedProperty = property.trim();
+        String trimmedToken = token.trim();
+
+        // Validate Discord bot token format before saving (prevents agent from failing to start)
+        if ("qlawkus.messaging.discord.bot-token".equals(trimmedProperty)
+                && !DiscordConfig.isValidTokenFormat(trimmedToken)) {
+            return err("Invalid Discord bot token format. Expected: base64url.user_id.timestamp.signature (three URL-safe base64 parts separated by dots). " +
+                    "Get a valid token from https://discord.com/developers/applications");
+        }
+
         try {
-            secrets.setSecret(property.trim(), token.trim());
+            secrets.setSecret(trimmedProperty, trimmedToken);
             return ok("Token saved to the keystore.", "Restart the app to connect the adapter.");
         } catch (RuntimeException e) {
             return err("Could not save the token: " + e.getMessage());
