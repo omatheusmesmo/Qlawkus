@@ -315,6 +315,12 @@ Long responses are automatically split to fit each platform's limit:
 
 The limit comes from what each adapter declares about itself, so a new channel brings its own.
 
+== Remote Images in Replies
+
+A chat client loads a Markdown image as soon as it renders the message, with no click needed. An image such as `![chart](https://example.com/p.png?d=...)` could therefore carry private data out in its address. Before a text reply is split and sent, Qlawkus turns every remote image into a plain link that names the host, `[image: example.com](https://example.com/p.png?d=...)`, so each channel gets the same treatment and the reader decides whether to follow it.
+
+Images inside fenced code blocks and inline code are left as written, and so are `data:` images and relative paths.
+
 == What Each Channel Supports
 
 Each adapter declares what it can do today. Qlawkus uses this to choose how to show something, for example sending the `/permissions` matrix as buttons only on channels that can handle the press.
