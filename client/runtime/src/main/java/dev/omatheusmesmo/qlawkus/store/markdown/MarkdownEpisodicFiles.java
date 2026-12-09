@@ -68,6 +68,14 @@ public class MarkdownEpisodicFiles {
     return loadAll().size();
   }
 
+  public boolean delete(LocalDate date) {
+    try {
+      return Files.deleteIfExists(root.resolve(date + ".md"));
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to delete journal " + date, e);
+    }
+  }
+
   public long deleteAll() {
     List<JournalRecord> all = loadAll();
     for (JournalRecord journal : all) {

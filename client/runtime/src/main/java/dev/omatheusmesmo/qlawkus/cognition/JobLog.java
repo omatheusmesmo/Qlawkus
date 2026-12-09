@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import io.quarkus.logging.Log;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -47,10 +48,13 @@ public final class JobLog {
             Log.infof("Job %s finished duration=%dms %s", job, durationMs(), describeCounts());
         }
 
-        /** Logs a failed run by exception class only, leaving the message out of the log. */
+        /**
+         * Logs a failed run by exception class only, leaving the message out of the line. The class of the root
+         * cause is named too, so a failure wrapped by a proxy or an interceptor still says what it was.
+         */
         public void fail(Throwable failure) {
-            Log.warnf(failure, "Job %s failed duration=%dms error=%s", job, durationMs(),
-                    failure.getClass().getSimpleName());
+            Log.warnf(failure, "Job %s failed duration=%dms error=%s cause=%s", job, durationMs(),
+                    failure.getClass().getSimpleName(), FailureChain.root(failure).getClass().getSimpleName());
         }
 
         private long durationMs() {

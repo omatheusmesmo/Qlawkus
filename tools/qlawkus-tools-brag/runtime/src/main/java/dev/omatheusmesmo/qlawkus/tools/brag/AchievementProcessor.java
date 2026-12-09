@@ -5,12 +5,14 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
@@ -31,6 +33,9 @@ public class AchievementProcessor {
 
     @Inject
     BragDatabase database;
+
+    @Inject
+    SecretRedactor redactor;
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
         if (!config.enabled() || !config.impactTranslationEnabled() || !database.isActive()) return;
@@ -74,34 +79,53 @@ public class AchievementProcessor {
             }
             return response.strip();
         } catch (Exception e) {
-            Log.warnf(e, "Achievement detection LLM call failed");
+            FailureSummary failure = FailureSummary.of(e, redactor::redact);
+            Log.warnf("Achievement detection LLM call failed error=%s cause=%s", failure.error(), failure.cause());
             return null;
         }
     }
 
-    @Transactional
+    /**
+     * Records the achievement with its business impact. The model is asked for the impact between two short
+     * transactions, never inside one: the reaper cancels a transaction after 60 seconds, and a slow model
+     * would take the entry with it (#842). The duplicate is checked again when the entry is written, since
+     * another run may have recorded it while the model was answering.
+     */
     public void persistAchievement(String achievement) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        BragEntry existing = BragEntry.findDuplicate(today, achievement, null);
-        if (existing != null) {
+        boolean recorded = QuarkusTransaction.requiringNew()
+                .call(() -> BragEntry.findDuplicate(today, achievement, null) != null);
+        if (recorded) {
             Log.debugf("Duplicate achievement skipped: %s", achievement);
             return;
         }
 
+        String impact = impactOrNull(achievement);
+        QuarkusTransaction.requiringNew().run(() -> storeEntry(today, achievement, impact));
+    }
+
+    private String impactOrNull(String achievement) {
+        try {
+            String impact = translateImpact(achievement);
+            return impact == null || impact.isBlank() ? null : impact;
+        } catch (Exception e) {
+            FailureSummary failure = FailureSummary.of(e, redactor::redact);
+            Log.warnf("Impact translation failed for auto-detected achievement error=%s cause=%s", failure.error(),
+                    failure.cause());
+            return null;
+        }
+    }
+
+    private void storeEntry(LocalDate today, String achievement, String impact) {
+        if (BragEntry.findDuplicate(today, achievement, null) != null) {
+            Log.debugf("Duplicate achievement skipped: %s", achievement);
+            return;
+        }
         BragEntry entry = new BragEntry();
         entry.date = today;
         entry.achievement = achievement;
         entry.deleted = false;
-
-        try {
-            String impact = translateImpact(achievement);
-            if (impact != null && !impact.isBlank()) {
-                entry.impact = impact;
-            }
-        } catch (Exception e) {
-            Log.warnf(e, "Impact translation failed for auto-detected achievement");
-        }
-
+        entry.impact = impact;
         entry.persist();
         Log.info("Auto-detected achievement recorded");
         Log.debugf("Auto-detected achievement: %s", achievement);

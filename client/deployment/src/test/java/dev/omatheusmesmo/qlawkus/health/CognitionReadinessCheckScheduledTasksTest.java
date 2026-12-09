@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
+import dev.omatheusmesmo.qlawkus.cognition.JournalDays;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
@@ -82,6 +83,7 @@ class CognitionReadinessCheckScheduledTasksTest {
         check.workingMemoryStore = mock(WorkingMemoryStore.class);
         check.factStore = mock(FactStore.class);
         check.episodicStore = mock(EpisodicStore.class);
+        check.journalDays = mock(JournalDays.class);
         check.scheduledTaskStore = mock(ScheduledTaskStore.class);
         check.ownerChatStore = mock(OwnerChatStore.class);
         check.skillsConfig = mock(SkillsConfig.class);

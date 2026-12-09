@@ -178,3 +178,7 @@ Qlawkus is single-instance by product decision (#297): one agent, one owner, and
 `instance.InstanceLock` (`@Startup`) enforces it with an exclusive `FileChannel` lock on `<qlawkus.agent.state.root>/.instance.lock`, so a second process on the same state fails at boot naming the holder; the reference k8s Deployment uses `strategy: Recreate` because a surge rollout is exactly that second process.
 Two traps behind its shape: POSIX locks are per process and **closing any descriptor of the file drops them all**, so a refused instance in the same JVM is turned away by a claim in `System.getProperties()` before it ever opens the file (otherwise its close would release the lock it was refused) - not a static field, which exists once per Quarkus app classloader; it is also `@Startup(PLATFORM_BEFORE)` so no other startup observer runs in a refused instance; and every test app needs its own `%test.qlawkus.agent.state.root`, or it collides with a running agent.
 The lock is per host, so it does not cover instances on different hosts sharing only a database.
+
+## No model call inside a transaction
+
+A transaction that spans a model call holds a connection and its row locks for as long as the provider takes, and the model client's timeout is far longer than the reaper's. The jobs that call a model and then write (`EpisodicConsolidatorJob`, `MemoryReviewJob` through `NearDuplicatePurge`, `AchievementProcessor`) read in one transaction, call outside any, and write in another. Details and the tests that pin it: [cognition-memory.md](cognition-memory.md).

@@ -34,6 +34,11 @@ public class FailingEpisodicStore implements EpisodicStore {
     }
 
     @Override
+    public boolean deleteForDate(LocalDate date) {
+        throw new IllegalStateException(BROKEN);
+    }
+
+    @Override
     public long count() {
         throw new IllegalStateException(BROKEN);
     }

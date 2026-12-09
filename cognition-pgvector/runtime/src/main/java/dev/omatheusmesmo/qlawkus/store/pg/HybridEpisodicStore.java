@@ -59,6 +59,12 @@ public class HybridEpisodicStore implements EpisodicStore {
   }
 
   @Override
+  public boolean deleteForDate(LocalDate date) {
+    boolean file = files.delete(date);
+    return journals.deleteForDate(date) || file;
+  }
+
+  @Override
   public long count() {
     return journals.count();
   }

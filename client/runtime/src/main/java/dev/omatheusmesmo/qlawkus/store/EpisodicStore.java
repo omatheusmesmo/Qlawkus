@@ -12,6 +12,12 @@ public interface EpisodicStore {
 
   List<JournalSummary> listJournals();
 
+  /**
+   * Removes the journal of {@code date}, so the day can be summarized again; false when there was none. Used to
+   * replace an entry that holds an error instead of a summary.
+   */
+  boolean deleteForDate(LocalDate date);
+
   long count();
 
   long purgeAll();

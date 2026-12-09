@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
+import java.lang.reflect.UndeclaredThrowableException;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -40,6 +42,19 @@ class JobLogTest {
             assertTrue(failure.getMessage().contains("Job skill-curation failed"), failure.getMessage());
             assertTrue(failure.getMessage().contains("IllegalStateException"), failure.getMessage());
             assertFalse(failure.getMessage().contains("alice"), failure.getMessage());
+        }
+    }
+
+    @Test
+    void aFailureWrappedByAProxyStillNamesTheClassOfItsRootCause() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            JobLog.Run run = JobLog.start("memory-review");
+            run.fail(new UndeclaredThrowableException(new SQLException("canceling statement due to user request")));
+
+            LogRecord failure = logs.info().get(logs.info().size() - 1);
+            assertTrue(failure.getMessage().contains("error=UndeclaredThrowableException"), failure.getMessage());
+            assertTrue(failure.getMessage().contains("cause=SQLException"), failure.getMessage());
+            assertFalse(failure.getMessage().contains("canceling statement"), failure.getMessage());
         }
     }
 }
