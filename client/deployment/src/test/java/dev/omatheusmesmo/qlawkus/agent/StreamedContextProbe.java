@@ -25,7 +25,8 @@ public class StreamedContextProbe {
     @Tool("Test probe: records the context this tool runs in. Call it when asked to probe the context.")
     public String probeContext() {
         boolean active = Arc.container().requestContext().isActive();
-        SEEN.add(new Observation(delivery.chatId(), active, active && voice.isRequested(), delivery.unattended()));
+        SEEN.add(new Observation(delivery.chatId(), delivery.threadId(), active, active && voice.isRequested(),
+                delivery.unattended()));
         return "recorded";
     }
 
@@ -41,7 +42,7 @@ public class StreamedContextProbe {
         return "recorded";
     }
 
-    record Observation(String chatId, boolean requestActive, boolean voiceRequested, boolean unattended) {
+    record Observation(String chatId, String threadId, boolean requestActive, boolean voiceRequested, boolean unattended) {
     }
 
     public record DeliveryObservation(String memoryId, String providerId, String chatId) {

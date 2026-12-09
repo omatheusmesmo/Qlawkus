@@ -2,6 +2,9 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import dev.omatheusmesmo.qlawkus.cognition.Soul;
 import dev.omatheusmesmo.qlawkus.config.StartupConfig;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -19,6 +22,9 @@ public class StartupThoughtObserver {
      */
     @Inject
     AgentService agentService;
+
+    @Inject
+    SessionResolver sessions;
 
     /**
      * Configuration controlling whether startup thought generation is enabled.
@@ -49,7 +55,7 @@ public class StartupThoughtObserver {
     void generateStartupThought() {
         try {
             String thought = agentService.chat(
-                    ConversationId.SYSTEM,
+                    sessions.resolve(SessionRequest.of(SessionOrigin.STARTUP)).id(),
                     "You just initialized. Briefly reflect on your current state in one sentence."
             )
                     .collect()

@@ -59,6 +59,18 @@ The decision rests on the first table, not on these four checks: even if all fou
 - **Every id the code builds today is storable.** Crew worker names are `[a-z][a-z0-9-]{0,31}` and crew ids 16 hex characters (`CrewService`, `CrewStore`), so `qlawkus-crew-<id>-<worker>` is at most 62 characters. A new id scheme must satisfy `SessionIds`, or `find` will synthesize it while `save` throws.
 - **Tables.** `V14__session.sql` adds `session` and `session_binding` (additive; `PgWriteProbe.Table` lists exactly the DML the repository issues: INSERT and UPDATE on `session`, INSERT and DELETE on `session_binding`).
 
+## The resolver (#997)
+
+`session.SessionResolver` is the only place that turns "who is asking" into a conversation id; `DefaultSessionResolver` (`@DefaultBean`) is the implementation. A `SessionRequest` carries `providerId`, `chatId`, `threadId`, an optional `explicitSessionId` and a `SessionOrigin`. First match wins: the named session (it must exist and not be `CLOSED`, else `UnknownSessionException`), the open session bound to exactly this provider, chat and thread, the origin's own conversation (the heartbeat and the startup thought), then the main session.
+
+- **Reading never records.** The resolver calls `find` and `findByBinding` and never `save`; `SessionResolverTest.resolvingNeverRecordsAnything` pins it. The main session comes from `find`, which synthesizes `qlawkus-shared`, because `list` omits an unsaved session.
+- **A thread nobody bound resolves to the main session**, never to the session bound to its chat: a `null` thread matches only a binding with no thread, so a message in a thread must not land in another session by accident. The owner creates sessions; the hint that says how to start one in a thread waits for the session commands (#999).
+- **`qlawkus.agent.shared-context.enabled=false` keeps the old ids exactly**: a chat resolves to `provider:chat` (the thread is ignored, as it was), and the REST, console, voice and scheduled-task origins to `qlawkus-rest`. A `provider:chat` id is not a storable session id (`SessionIds`), so `LegacySessions.perChat` builds that session in memory and it is never saved.
+- **A routine and a scheduled task resolve to the main session**, as they did. The issue sketched an ephemeral session of their own, but nothing drops an ephemeral session after its ttl yet, so moving them would pile up transcripts. Do it with the change that adds the reaper.
+- **The crew origin always names its session** (`inSession`); it has no fallback.
+- **`ConversationId.SHARED` and `REST` are now named only by the resolver, `LegacySessions` (which decides a session's kind from an id) and `CrewViews` (which only compares ids to label a conversation).** `grep -rnE "ConversationId\.(SHARED|REST)" --include=*.java` on `src/main` shows exactly those. The constants that identify the heartbeat, the system conversation and crews in checks (`HeartbeatApprovalRequirement`, `UnattendedHolds`, `AgentTurn`) stay: they recognise an id, they do not build one.
+- **`AgentDeliveryContext` carries `threadId`**, set by the messaging orchestrator from `MessagingMessage.threadId()` (the thread is `replyChatId` when that differs from the chat). `Snapshot`, `restore`, `scoped` and the streamed bridge (`StreamedToolContext`) carry it. Nothing delivers to it yet: approvals and scheduled tasks still store provider and chat only, so a reminder or approval raised in a thread is delivered to its chat until they store the thread too.
+
 ## Invariants for the sessions work
 
 - The session id is the `memoryId`. The main session keeps `qlawkus-shared` and crews keep `qlawkus-crew-...`, so no transcript file moves on upgrade.

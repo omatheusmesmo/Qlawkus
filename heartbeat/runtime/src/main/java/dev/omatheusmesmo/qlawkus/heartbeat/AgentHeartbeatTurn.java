@@ -2,8 +2,10 @@ package dev.omatheusmesmo.qlawkus.heartbeat;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.quarkus.arc.Arc;
@@ -29,12 +31,15 @@ public class AgentHeartbeatTurn implements HeartbeatTurn {
     private final AgentRunner agent;
     private final AgentDeliveryContext delivery;
     private final WorkingMemoryStore memory;
+    private final SessionResolver sessions;
 
     @Inject
-    public AgentHeartbeatTurn(AgentRunner agent, AgentDeliveryContext delivery, WorkingMemoryStore memory) {
+    public AgentHeartbeatTurn(AgentRunner agent, AgentDeliveryContext delivery, WorkingMemoryStore memory,
+            SessionResolver sessions) {
         this.agent = agent;
         this.delivery = delivery;
         this.memory = memory;
+        this.sessions = sessions;
     }
 
     @Override
@@ -44,23 +49,24 @@ public class AgentHeartbeatTurn implements HeartbeatTurn {
         if (activated) {
             requests.activate();
         }
-        delivery.set(ConversationId.HEARTBEAT, destination == null ? null : destination.providerId(),
+        String conversation = sessions.resolve(SessionRequest.of(SessionOrigin.HEARTBEAT)).id();
+        delivery.set(conversation, destination == null ? null : destination.providerId(),
                 destination == null ? null : destination.chatId(), true);
         try {
-            memory.deleteMessages(ConversationId.HEARTBEAT);
-            return WorkloadContext.callAs(WorkloadContext.BATCH, () -> agent.chat(ConversationId.HEARTBEAT, prompt));
+            memory.deleteMessages(conversation);
+            return WorkloadContext.callAs(WorkloadContext.BATCH, () -> agent.chat(conversation, prompt));
         } finally {
             delivery.clear();
-            clearConversation();
+            clearConversation(conversation);
             if (activated) {
                 requests.terminate();
             }
         }
     }
 
-    private void clearConversation() {
+    private void clearConversation(String conversation) {
         try {
-            memory.deleteMessages(ConversationId.HEARTBEAT);
+            memory.deleteMessages(conversation);
         } catch (RuntimeException failure) {
             Log.warnf("Could not clear the heartbeat conversation (%s)", failure.getClass().getSimpleName());
         }

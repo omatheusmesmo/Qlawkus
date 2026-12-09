@@ -53,6 +53,14 @@ public record MessagingMessage(
         return new MessagingMessage(providerId, chatId, userId, "", Optional.of(audioBytes));
     }
 
+    /**
+     * The thread this message was written in, or {@code null} when it was written in the chat itself. A reply
+     * goes to {@link #replyChatId()}, which differs from the chat only inside a thread.
+     */
+    public String threadId() {
+        return replyChatId.equals(chatId) ? null : replyChatId;
+    }
+
     /** This message as written in {@code threadId}, a place inside its chat, with {@code context} for the model. */
     public MessagingMessage inThread(String threadId, String context) {
         return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context,

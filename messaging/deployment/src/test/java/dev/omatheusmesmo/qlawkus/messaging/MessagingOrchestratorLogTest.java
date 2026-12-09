@@ -16,6 +16,8 @@ import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
+import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.langchain4j.exception.HttpException;
 import io.smallrye.mutiny.Uni;
@@ -74,7 +76,7 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         when(sharedContext.enabled()).thenReturn(true);
         when(agentConfig.sharedContext()).thenReturn(sharedContext);
         when(agentConfig.contextTtlMinutes()).thenReturn(60L);
-        orchestrator.agentConfig = agentConfig;
+        orchestrator.sessions = new DefaultSessionResolver(Mockito.mock(SessionStore.class), agentConfig);
 
         @SuppressWarnings("unchecked")
         Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);

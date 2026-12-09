@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
 import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.RuntimeToggleConfig;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -77,7 +78,7 @@ public class ScheduleConsoleResource {
     private final DynamicTaskScheduler tasks;
     private final ConfigMetadataIndex metadata;
     private final OwnerChatDirectory ownerChats;
-    private final AgentConfig agentConfig;
+    private final SessionResolver sessions;
     private final Instance<TaskProviderAvailability> availability;
     private final List<ScheduleTemplateCatalog.Entry> templates;
 
@@ -88,7 +89,7 @@ public class ScheduleConsoleResource {
                                     DynamicTaskScheduler tasks,
                                     ConfigMetadataIndex metadata,
                                     OwnerChatDirectory ownerChats,
-                                    AgentConfig agentConfig,
+                                    SessionResolver sessions,
                                     Instance<TaskProviderAvailability> availability,
                                     ConsoleConfig consoleConfig) {
         this.scheduleTemplate = scheduleTemplate;
@@ -98,7 +99,7 @@ public class ScheduleConsoleResource {
         this.tasks = tasks;
         this.metadata = metadata;
         this.ownerChats = ownerChats;
-        this.agentConfig = agentConfig;
+        this.sessions = sessions;
         this.availability = availability;
         this.mpConfig = ConfigProvider.getConfig();
         this.templates = ScheduleTemplateCatalog.load(
@@ -144,7 +145,7 @@ public class ScheduleConsoleResource {
         }
         try {
             String cron = TemplateSchedule.parse(time, days).cron();
-            String memoryId = agentConfig.sharedContext().enabled() ? ConversationId.SHARED : ConversationId.REST;
+            String memoryId = sessions.resolve(SessionRequest.of(SessionOrigin.SCHEDULE)).id();
             tasks.create(memoryId, new TaskDestination(chat.providerId(), chat.chatId()), prompt.strip(), cron);
             return Response.noContent().build();
         } catch (IllegalArgumentException | IllegalStateException e) {

@@ -100,4 +100,47 @@ class AgentDeliveryContextTest {
         context.clear();
         assertFalse(context.unattended());
     }
+
+    @Test
+    void theThreadTravelsWithTheSnapshotAndIsRestored() {
+        context.set("mem-1", "discord", "chat-1", "thread-9", false);
+
+        AgentDeliveryContext.Snapshot snapshot = context.snapshot();
+        context.clear();
+        assertNull(context.threadId());
+        context.restore(snapshot);
+
+        assertEquals("thread-9", context.threadId());
+        assertEquals("thread-9", snapshot.threadId());
+    }
+
+    @Test
+    void aSnapshotBuiltWithoutAThreadHasNone() {
+        assertNull(new AgentDeliveryContext.Snapshot("mem-1", "telegram", "chat-1").threadId());
+        assertNull(new AgentDeliveryContext.Snapshot("mem-1", "telegram", "chat-1", "owner").threadId());
+        context.set("mem-1", "telegram", "chat-1");
+        assertNull(context.threadId());
+    }
+
+    @Test
+    void aScopedThreadIsRestoredWhenTheScopeCloses() {
+        context.set("mem-1", "discord", "chat-1", "thread-1", false);
+
+        try (AgentDeliveryContext.Scope ignored = context.scoped("mem-2", "discord", "chat-2", false)) {
+            assertNull(context.threadId());
+        }
+
+        assertEquals("thread-1", context.threadId());
+    }
+
+    @Test
+    void aHolderThatOnlyHasAThreadIsStillRestoredAfterAScope() {
+        context.set(null, null, null, "thread-1", false);
+
+        try (AgentDeliveryContext.Scope ignored = context.scoped("mem-2", "discord", "chat-2", false)) {
+            assertNull(context.threadId());
+        }
+
+        assertEquals("thread-1", context.threadId());
+    }
 }

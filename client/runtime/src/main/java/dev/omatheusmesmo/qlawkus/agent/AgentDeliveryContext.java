@@ -15,6 +15,11 @@ public class AgentDeliveryContext {
         restore(new Snapshot(memoryId, providerId, chatId, null, unattended));
     }
 
+    /** As {@link #set(String, String, String, boolean)}, for a turn that answers in {@code threadId} of the chat. */
+    public void set(String memoryId, String providerId, String chatId, String threadId, boolean unattended) {
+        restore(new Snapshot(memoryId, providerId, chatId, null, unattended, threadId));
+    }
+
     public void setUnattended(boolean unattended) {
         HOLDER.get().unattended = unattended;
     }
@@ -22,7 +27,8 @@ public class AgentDeliveryContext {
     public Scope scoped(String memoryId, String providerId, String chatId, boolean unattended) {
         Snapshot previous = snapshot();
         boolean hadHolder = previous.memoryId() != null || previous.providerId() != null
-                || previous.chatId() != null || previous.authenticatedOwner() != null || previous.unattended();
+                || previous.chatId() != null || previous.threadId() != null || previous.authenticatedOwner() != null
+                || previous.unattended();
         set(memoryId, providerId, chatId, unattended);
         return () -> {
             if (hadHolder) {
@@ -45,6 +51,11 @@ public class AgentDeliveryContext {
         return HOLDER.get().chatId;
     }
 
+    /** The thread of the chat the turn answers in, or {@code null} when it answers in the chat itself. */
+    public String threadId() {
+        return HOLDER.get().threadId;
+    }
+
     public boolean unattended() {
         return HOLDER.get().unattended;
     }
@@ -60,7 +71,7 @@ public class AgentDeliveryContext {
 
     public Snapshot snapshot() {
         Holder h = HOLDER.get();
-        return new Snapshot(h.memoryId, h.providerId, h.chatId, h.authenticatedOwner, h.unattended);
+        return new Snapshot(h.memoryId, h.providerId, h.chatId, h.authenticatedOwner, h.unattended, h.threadId);
     }
 
     public void restore(Snapshot snapshot) {
@@ -70,6 +81,7 @@ public class AgentDeliveryContext {
         h.chatId = snapshot.chatId();
         h.authenticatedOwner = snapshot.authenticatedOwner();
         h.unattended = snapshot.unattended();
+        h.threadId = snapshot.threadId();
     }
 
     public interface Scope extends AutoCloseable {
@@ -79,7 +91,12 @@ public class AgentDeliveryContext {
     }
 
     public record Snapshot(String memoryId, String providerId, String chatId, String authenticatedOwner,
-            boolean unattended) {
+            boolean unattended, String threadId) {
+
+        public Snapshot(String memoryId, String providerId, String chatId, String authenticatedOwner,
+                boolean unattended) {
+            this(memoryId, providerId, chatId, authenticatedOwner, unattended, null);
+        }
 
         public Snapshot(String memoryId, String providerId, String chatId) {
             this(memoryId, providerId, chatId, null, false);
@@ -94,6 +111,7 @@ public class AgentDeliveryContext {
         String memoryId;
         String providerId;
         String chatId;
+        String threadId;
         String authenticatedOwner;
         boolean unattended;
     }

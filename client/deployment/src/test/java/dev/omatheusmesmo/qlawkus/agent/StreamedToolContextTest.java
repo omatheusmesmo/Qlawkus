@@ -139,6 +139,16 @@ class StreamedToolContextTest {
     }
 
     @Test
+    void aToolOnTheStreamingPathSeesTheThreadTheCallerWasAnsweringIn() {
+        stubToolTurn("probeContext", "{}");
+        delivery.set("memory-5", "discord", CHAT_ID, "thread-7", false);
+
+        stream.stream(conversation(), "probe the context " + marker).collect().asList().await().indefinitely();
+
+        assertEquals("thread-7", StreamedContextProbe.SEEN.get(0).threadId());
+    }
+
+    @Test
     void aStreamWithoutACallerRequestContextGivesEachToolItsOwnAndLeavesNoneBehind() {
         stubToolTurn("probeContext", "{}");
         Arc.container().requestContext().terminate();

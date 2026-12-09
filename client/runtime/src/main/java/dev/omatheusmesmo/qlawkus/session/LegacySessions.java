@@ -35,6 +35,11 @@ public final class LegacySessions {
         return Optional.empty();
     }
 
+    /** The conversation a chat keeps for itself when the context is not shared; its id is not a storable one. */
+    public static Session perChat(String providerId, String chatId) {
+        return of(providerId + ":" + chatId, SessionKind.MAIN, Lifetime.PERSISTENT);
+    }
+
     private static Session of(String id, SessionKind kind, Lifetime lifetime) {
         return new Session(id, kind, SessionStatus.ACTIVE, lifetime, null, null, null, null, Instant.EPOCH,
                 Instant.EPOCH, Instant.EPOCH, null, null, List.of());
