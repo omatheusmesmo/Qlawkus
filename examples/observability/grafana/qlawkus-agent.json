@@ -593,6 +593,48 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Turns stopped at the tool ceiling",
+      "description": "Turns that chained the most tool calls allowed, by the most consequential kind of tool they had asked for. A bar on update, delete, send or execute means a turn that changed something was not run again; the owner was told in chat.",
+      "id": 55,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (access) (increase(qlawkus_agent_turn_ceiling_total[$__rate_interval]))",
+          "legendFormat": "{{access}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Stores",
       "id": 14,

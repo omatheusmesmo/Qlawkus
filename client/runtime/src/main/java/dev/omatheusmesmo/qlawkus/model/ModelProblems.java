@@ -6,6 +6,8 @@ import io.quarkus.logging.Log;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
@@ -26,6 +28,9 @@ public final class ModelProblems {
     private static final List<String> CONTEXT_PHRASES = List.of("context length", "context_length",
             "context window", "maximum context", "prompt is too long", "too many tokens", "exceeds the context",
             "input is too long", "reduce the length");
+
+    private static final Pattern TOOL_CEILING = Pattern.compile(
+            "exceeded (\\d+) (?:sequential tool executions|tool calling round trips)");
 
     private ModelProblems() {
     }
@@ -61,6 +66,32 @@ public final class ModelProblems {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the turn stopped because it chained more tool calls than the ceiling allows. Neither library that
+     * enforces the ceiling raises a type of its own (a plain {@code RuntimeException}), so this reads the message,
+     * the two wordings of it: "sequential tool executions" from quarkus-langchain4j and "tool calling round trips"
+     * from langchain4j. {@code ToolCeilingRecognitionTest} drives the real ceiling, so a reworded message fails it.
+     */
+    public static boolean isToolCeiling(Throwable failure) {
+        return toolCeilingLimit(failure).isPresent();
+    }
+
+    /** The limit named by a tool ceiling failure, or empty when {@code failure} is not one. */
+    public static Optional<Integer> toolCeilingLimit(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null) {
+                Matcher found = TOOL_CEILING.matcher(cause.getMessage());
+                if (found.find()) {
+                    return Optional.of(Integer.parseInt(found.group(1)));
+                }
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+        }
+        return Optional.empty();
     }
 
     /**
