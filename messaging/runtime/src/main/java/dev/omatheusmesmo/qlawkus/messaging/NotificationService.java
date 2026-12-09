@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.format.RemoteImages;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -81,7 +82,7 @@ public class NotificationService {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> {
                     MessageFormatter formatter = formatterRegistry.forFormat(provider.supportedFormat());
-                    String formatted = formatter.format(sessionPrefix.apply(providerId, conversation, text));
+                    String formatted = formatter.format(RemoteImages.asLinks(sessionPrefix.apply(providerId, conversation, text)));
                     List<String> chunks = chunkingService.chunk(formatted, providerId);
                     return sendParts(providerId, provider, chatId, threadId, chunks, conversation);
                 })
