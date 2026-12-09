@@ -551,9 +551,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 
 |`qlawkus.memory.compaction` +
 `qlawkus.memory.compaction.duration` +
-`qlawkus.memory.compaction.tokens.saved`
-|How often conversation context compaction ran (including `degraded` or `fallback` passes), how long each pass took, and how many estimated tokens it removed from the outgoing model view. Owner summary compaction delegates to the `compaction-summary` model (`secondary` tier when enabled, otherwise Ollama `fallback`) under the `batch` workload so primary quota is untouched; degraded runs fall back to `token-window`, and the in-memory summary cache is recomputed after restarts from retained history.
-|`profile`, `strategy`, `degraded`, `fallback` (`duration` and `tokens.saved`: `profile`)
+`qlawkus.memory.compaction.tokens.saved` +
+`qlawkus.memory.compaction.step.tokens.saved`
+|How often conversation context compaction ran (including `degraded` or `fallback` passes), how long each pass took, and how many estimated tokens it removed from the outgoing model view. `step.tokens.saved` splits that saving by the pipeline step that removed it (`tool-output-pruning`, `duplicate-collapse`, `anchored-summary`, `token-window`), so a long conversation that compacts again and again shows which step is doing the work; the same figures are on the `Compacted memory` log line as `steps=[...]`. Only step names and counts are recorded, never message text. Owner summary compaction delegates to the `compaction-summary` model (`secondary` tier when enabled, otherwise Ollama `fallback`) under the `batch` workload so primary quota is untouched; degraded runs fall back to `token-window`, and the in-memory summary cache is recomputed after restarts from retained history.
+|`profile`, `strategy`, `degraded`, `fallback` (`duration` and `tokens.saved`: `profile`; `step.tokens.saved`: `profile`, `step`)
 |===
 
 A Grafana dashboard for all of these, plus the upstream turn and model meters, ships under `examples/observability/grafana/qlawkus-agent.json`. It is versioned with the code and checked against it: the build fails when a panel queries a series the agent does not publish, or when a meter is charted nowhere.

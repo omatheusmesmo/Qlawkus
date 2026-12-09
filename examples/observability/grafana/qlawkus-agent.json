@@ -2215,6 +2215,48 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory compaction tokens saved by step",
+      "description": "Estimated tokens each step of the compaction pipeline removed per second, by profile and step. Shows which step does the work when a long turn compacts again and again.",
+      "id": 58,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 189
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (profile, step) (rate(qlawkus_memory_compaction_step_tokens_saved_total[$__rate_interval]))",
+          "legendFormat": "{{profile}} {{step}}",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }
