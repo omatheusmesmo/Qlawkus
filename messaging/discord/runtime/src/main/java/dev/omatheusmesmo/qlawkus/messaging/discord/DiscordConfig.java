@@ -103,7 +103,7 @@ public interface DiscordConfig {
         try {
             byte[] decoded = java.util.Base64.getUrlDecoder().decode(parts[1]);
             String timestamp = new String(decoded, java.nio.charset.StandardCharsets.US_ASCII);
-            if (!timestamp.matches("\\d{10,13}")) { // 10 digits = seconds, 13 digits = millis
+            if (!timestamp.matches("\\d{10}|\\d{13}")) { // exactly 10 digits = seconds, exactly 13 digits = millis
                 return false;
             }
             long ts = Long.parseLong(timestamp);
