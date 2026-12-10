@@ -36,6 +36,10 @@ public class KeystoreSecretWriter {
      */
     public void setSecret(String alias, String value) {
         requireAlias(alias);
+        if (!SecretPropertyCatalog.isSecret(alias) && MappedConfigNames.classpath().rejects(alias)) {
+            throw new IllegalArgumentException("'" + alias + "' is not a property of this agent, so it would stop "
+                    + "the next start. Check the name for a typo; nothing was stored.");
+        }
         if (value == null || value.isEmpty()) {
             throw new IllegalArgumentException("Secret value must not be empty");
         }
