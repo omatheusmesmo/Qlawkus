@@ -12,6 +12,9 @@ on:
       - 'scripts/*docs*'
       - '.github/workflows/docs-preview-build.yml'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build docs site
