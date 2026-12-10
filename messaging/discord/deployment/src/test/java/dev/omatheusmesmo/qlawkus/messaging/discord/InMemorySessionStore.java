@@ -43,6 +43,11 @@ class InMemorySessionStore implements SessionStore {
     }
 
     @Override
+    public void forgetRecorded(String id) {
+        recorded.remove(id);
+    }
+
+    @Override
     public void verifyWritable() {
     }
 }
