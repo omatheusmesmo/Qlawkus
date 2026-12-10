@@ -16,6 +16,7 @@ import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /** Native cards for the {@code /sessions} overview where the channel supports buttons. */
 @ApplicationScoped
@@ -42,11 +43,15 @@ public class SessionControlCards {
         List<MessageCard> cards = new ArrayList<>();
         int index = 1;
         for (Session session : sessions) {
+            Optional<String> resumePayload = SessionCallbacks.resumePayload(session.id());
+            if (resumePayload.isEmpty()) {
+                continue;
+            }
             String title = session.title() == null ? session.id() : session.title();
             String body = index + ". " + title + " (" + session.status().name().toLowerCase(Locale.ROOT) + ")";
             cards.add(MessageCard.builder(CardKind.NOTICE, CardState.WAITING, "Session " + index)
                     .line(new OwnedText(body))
-                    .action(new CardAction("Resume", SessionCallbacks.resumePayload(session.id()).orElseThrow(),
+                    .action(new CardAction("Resume", resumePayload.get(),
                             "/resume " + session.id(), CardTone.POSITIVE))
                     .build());
             index++;
