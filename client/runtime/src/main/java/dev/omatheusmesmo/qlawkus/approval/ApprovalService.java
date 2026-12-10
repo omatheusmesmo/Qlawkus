@@ -155,7 +155,8 @@ public class ApprovalService implements ApprovalGate {
         }
         ApprovalRequest request = new ApprovalRequest(newId(), toolName, canonical,
                 binding, preview(toolName, canonical), memoryId,
-                origin.providerId(), origin.chatId(), PENDING, now, now.plus(config.expiry()), null, null, null);
+                origin.providerId(), origin.chatId(), origin.threadId(), PENDING, now, now.plus(config.expiry()), null, null,
+                null);
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         ToolCallOutcome.report(ToolOutcome.HELD);
@@ -195,7 +196,8 @@ public class ApprovalService implements ApprovalGate {
         Instant now = clock.instant();
         String shown = bounded(preview);
         ApprovalRequest request = new ApprovalRequest(newId(), action, canonical,
-                ApprovalBinding.hash(action, canonical), shown, null, origin.providerId(), origin.chatId(), PENDING,
+                ApprovalBinding.hash(action, canonical), shown, null, origin.providerId(), origin.chatId(), origin.threadId(),
+                PENDING,
                 now, now.plus(config.expiry()), null, null, null);
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
@@ -332,7 +334,7 @@ public class ApprovalService implements ApprovalGate {
 
     private Settlement runTool(ApprovalRequest running) {
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
-        delivery.set(running.memoryId(), running.providerId(), running.chatId());
+        delivery.set(running.memoryId(), running.providerId(), running.chatId(), running.threadId(), false);
         try {
             Optional<OwnerAction> action = ownerAction(running.toolName());
             if (running.isOwnerAction()) {

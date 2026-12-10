@@ -34,6 +34,7 @@ final class ScheduledTaskJson {
             ObjectNode destinationNode = node.putObject("destination");
             destinationNode.put("providerId", destination.providerId());
             destinationNode.put("chatId", destination.chatId());
+            destinationNode.put("threadId", destination.threadId());
         }
         node.put("task", task.task());
         node.put("cron", task.cron());
@@ -59,7 +60,7 @@ final class ScheduledTaskJson {
                 node.path("memoryId").asText(null),
                 destination.isObject()
                         ? new TaskDestination(destination.path("providerId").asText(null),
-                                destination.path("chatId").asText(null))
+                                destination.path("chatId").asText(null), destination.path("threadId").asText(null))
                         : null,
                 node.path("task").asText(null),
                 node.path("cron").asText(null),

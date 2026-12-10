@@ -208,6 +208,25 @@ class TaskSchedulerToolTest {
     }
 
     @Test
+    void aTaskScheduledFromAThreadDeliversBackToThatThread() {
+        delivery.set("discord:42", "discord", "42", "777", false);
+
+        tool.scheduleTask("drink water", RECURRING, null, null);
+
+        assertEquals(new TaskDestination("discord", "42", "777"), tasks.list().get(0).task().destination());
+    }
+
+    @Test
+    void aTaskForAnotherProviderNeverCarriesTheThreadOfTheOrigin() {
+        delivery.set("discord:42", "discord", "42", "777", false);
+        when(owners.lastChat("telegram")).thenReturn(Optional.of(new OwnerChat("telegram", "99", Instant.now())));
+
+        tool.scheduleTask("call mum", RECURRING, null, "telegram");
+
+        assertEquals(new TaskDestination("telegram", "99"), tasks.list().get(0).task().destination());
+    }
+
+    @Test
     void theSameProviderNamedInAMessagingConversationStillMeansThatChat() {
         delivery.set("telegram:42", "telegram", "42");
 

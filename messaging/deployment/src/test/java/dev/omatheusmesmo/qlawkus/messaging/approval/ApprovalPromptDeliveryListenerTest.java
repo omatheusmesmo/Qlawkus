@@ -72,6 +72,29 @@ class ApprovalPromptDeliveryListenerTest {
     }
 
     @Test
+    void aPromptRaisedInAThreadIsDeliveredToThatThreadAndEditedThere() {
+        ApprovalPromptEvent inThread = new ApprovalPromptEvent("discord", "42", ID, CARD, Optional.empty(), "777");
+
+        listener.deliver(inThread);
+
+        verify(notifications).sendCardTracked(eq("discord"), eq("777"), eq(CARD), isNull());
+        verify(updater).shown(new ApprovalPromptEvent("discord", "777", ID, CARD, Optional.empty(), null), "m1");
+    }
+
+    @Test
+    void aPromptWhoseThreadCannotBeReachedFallsBackToItsChatAndIsEditedThere() {
+        when(notifications.sendCardTracked(eq("discord"), eq("777"), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.FAILED, 0, 1, "ForbiddenException", 403)));
+        ApprovalPromptEvent inThread = new ApprovalPromptEvent("discord", "42", ID, CARD, Optional.empty(), "777");
+
+        listener.deliver(inThread);
+
+        verify(notifications).sendCardTracked(eq("discord"), eq("42"), eq(CARD), isNull());
+        verify(updater).shown(new ApprovalPromptEvent("discord", "42", ID, CARD, Optional.empty(), null), "m1");
+    }
+
+    @Test
     void aCrewWithNoPlaceOfItsOwnKeepsThePromptInTheChatTheCrewCameFrom() {
         ApprovalPromptEvent workers = new ApprovalPromptEvent("telegram", "42", ID, CARD,
                 Optional.of("4f2c9a1e0b7d4c3e"));

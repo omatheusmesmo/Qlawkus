@@ -35,6 +35,8 @@ public class ApprovalRequestEntity extends PanacheEntityBase {
 
   public String chatId;
 
+  public String threadId;
+
   @Column(nullable = false, length = 16)
   public String status;
 
@@ -59,6 +61,7 @@ public class ApprovalRequestEntity extends PanacheEntityBase {
     memoryId = request.memoryId();
     providerId = request.providerId();
     chatId = request.chatId();
+    threadId = request.threadId();
     status = request.status().name();
     createdAt = request.createdAt();
     expiresAt = request.expiresAt();
@@ -69,6 +72,6 @@ public class ApprovalRequestEntity extends PanacheEntityBase {
 
   ApprovalRequest toRequest() {
     return new ApprovalRequest(id, toolName, arguments, bindingHash, preview, memoryId, providerId, chatId,
-        ApprovalStatus.valueOf(status), createdAt, expiresAt, decidedAt, decidedBy, resultSummary);
+        threadId, ApprovalStatus.valueOf(status), createdAt, expiresAt, decidedAt, decidedBy, resultSummary);
   }
 }

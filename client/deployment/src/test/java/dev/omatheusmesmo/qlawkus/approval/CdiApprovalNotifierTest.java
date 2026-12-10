@@ -66,6 +66,31 @@ class CdiApprovalNotifierTest {
     }
 
     @Test
+    void aPromptRaisedInAThreadNamesTheThreadAndKeepsTheParentChat() {
+        ApprovalRequest pending = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "sendEmail {}", "discord:42",
+                "discord", "42", "777", ApprovalStatus.PENDING, NOW, NOW.plusSeconds(60), null, null, null);
+
+        notifier.prompt(pending, ApprovalCards.prompt(pending));
+
+        ArgumentCaptor<ApprovalPromptEvent> prompt = ArgumentCaptor.forClass(ApprovalPromptEvent.class);
+        verify(prompts).fireAsync(prompt.capture());
+        assertEquals("42", prompt.getValue().chatId());
+        assertEquals("777", prompt.getValue().threadId());
+    }
+
+    @Test
+    void aNoticeAboutARequestRaisedInAThreadIsSentToThatThread() {
+        ApprovalRequest settled = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "sendEmail {}", "discord:42",
+                "discord", "42", "777", ApprovalStatus.DENIED, NOW, NOW.plusSeconds(60), NOW, "owner", null);
+
+        notifier.notifyOrigin(settled, "Denied.");
+
+        ArgumentCaptor<WorkflowResultReadyEvent> notice = ArgumentCaptor.forClass(WorkflowResultReadyEvent.class);
+        verify(results).fireAsync(notice.capture());
+        assertEquals("777", notice.getValue().threadId());
+    }
+
+    @Test
     void anOwnerTurnsPromptNamesNoCrew() {
         ApprovalRequest pending = request(ApprovalStatus.PENDING, "telegram", "42");
 

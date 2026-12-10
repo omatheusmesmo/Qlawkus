@@ -36,6 +36,30 @@ class FileApprovalStoreTest {
     }
 
     @Test
+    void aRequestRaisedInAThreadKeepsItsThreadAcrossARestart() {
+        ApprovalRequest inThread = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "sendEmail {}", "discord:42",
+                "discord", "42", "777", ApprovalStatus.PENDING, NOW, NOW.plusSeconds(86_400), null, null, null);
+        new FileApprovalStore(root, 10).create(inThread);
+
+        assertEquals(inThread, new FileApprovalStore(root, 10).find(ID).orElseThrow());
+    }
+
+    @Test
+    void aRequestWrittenBeforeThreadsExistedIsReadWithNoThread() throws IOException {
+        new FileApprovalStore(root, 10).create(pending(ID));
+        try (Stream<Path> files = Files.list(root)) {
+            Path file = files.filter(Files::isRegularFile).findFirst().orElseThrow();
+            Files.writeString(file, Files.readString(file).replaceAll(",?\\s*\"threadId\"\\s*:\\s*null", ""));
+            assertFalse(Files.readString(file).contains("threadId"));
+        }
+
+        ApprovalRequest read = new FileApprovalStore(root, 10).find(ID).orElseThrow();
+
+        assertEquals(null, read.threadId());
+        assertEquals("42", read.chatId());
+    }
+
+    @Test
     void aRequestSurvivesARestartBecauseTheNewStoreReadsTheSameDirectory() {
         new FileApprovalStore(root, 10).create(pending(ID));
 

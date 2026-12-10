@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store.markdown;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,31 @@ class MarkdownScheduledTaskStoreTest {
         new MarkdownScheduledTaskStore(dir).save(task);
 
         assertEquals(List.of(task), new MarkdownScheduledTaskStore(dir).loadAll());
+    }
+
+    @Test
+    void aTaskScheduledFromAThreadKeepsItsThread(@TempDir Path dir) {
+        ScheduledTask task = new ScheduledTask("qlawkus-task-" + UUID.randomUUID(), "discord:42",
+                new TaskDestination("discord", "42", "777"), "stand up", RECURRING, false, CREATED,
+                TaskStatus.ACTIVE);
+
+        new MarkdownScheduledTaskStore(dir).save(task);
+
+        assertEquals(List.of(task), new MarkdownScheduledTaskStore(dir).loadAll());
+    }
+
+    @Test
+    void aRecordWrittenBeforeThreadsExistedLoadsWithNoThread(@TempDir Path dir) throws IOException {
+        ScheduledTask task = task(RECURRING, TaskStatus.ACTIVE);
+        new MarkdownScheduledTaskStore(dir).save(task);
+
+        try (Stream<Path> files = Files.list(dir)) {
+            Path file = files.filter(Files::isRegularFile).findFirst().orElseThrow();
+            String legacy = Files.readString(file).replace(",\"threadId\":null", "");
+            assertFalse(legacy.contains("threadId"), "the fixture must be a record with no thread key");
+            Files.writeString(file, legacy);
+        }
+        assertNull(new MarkdownScheduledTaskStore(dir).loadAll().get(0).destination().threadId());
     }
 
     @Test

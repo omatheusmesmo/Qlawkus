@@ -186,7 +186,7 @@ After an upgrade, an active schedule can identify a known chat when its saved co
 
 The destination response includes a stable code such as `NO_DESTINATION`, `AMBIGUOUS_DESTINATION`, `UNCONFIRMED_DESTINATION` or `PROVIDER_UNAVAILABLE`. The agent asks for one clarification and waits. Identical schedule calls in the same turn reuse the first answer and create at most one job.
 
-The schedule reply and the listing use the same words for the destination: `delivers to your Telegram chat`, `delivers to your Discord chat`. The chat id is stored with the task so a firing can deliver, but no tool result shows it.
+The schedule reply and the listing use the same words for the destination: `delivers to your Telegram chat`, `delivers to your Discord chat`. The chat id is stored with the task so a firing can deliver, but no tool result shows it. A task scheduled from inside a thread (a Discord crew thread today) also stores that thread and delivers its reply there. If the thread cannot be reached when the task fires (deleted, locked or no longer accessible), the reply goes to the chat the thread was in and the log says why.
 
 == Persistence and restart
 

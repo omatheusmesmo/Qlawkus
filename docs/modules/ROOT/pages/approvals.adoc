@@ -185,7 +185,7 @@ When the model calls a gated tool:
 1. The arguments are canonicalised (keys sorted, whitespace removed) and checked. If they look like a credential, no request is created and the model is told so: pass the secret through the vault instead of an argument.
 2. A request is persisted with the exact arguments, a SHA-256 binding over the tool name and those arguments, a bounded redacted preview, and the conversation it came from.
 3. The tool does **not** run. The model receives a result saying the action was not run, that approval request `<id>` is pending, and that it must not retry or ask for confirmation in chat.
-4. If the conversation has a chat behind it (Telegram, Discord, Slack), the owner is told the id, the tool, the preview, and how to decide. On Telegram and Discord the notice carries Approve and Deny buttons; elsewhere it names the two commands.
+4. If the conversation has a chat behind it (Telegram, Discord, Slack), the owner is told the id, the tool, the preview, and how to decide. On Telegram and Discord the notice carries Approve and Deny buttons; elsewhere it names the two commands. A request raised inside a thread is shown in that thread; if the thread cannot be reached, the notice goes to the chat instead.
 
 == Lifecycle
 
@@ -293,7 +293,7 @@ If you relied on the old flow: nothing to configure. Set the mode to `hitl` and 
 
 == Resuming the task
 
-After the owner approves or denies, the agent resumes the conversation the request came from. It is told the outcome (executed with its result, failed, or denied) and either carries on with the task or reports the outcome. Its reply goes to the same chat. The resumed turn runs on the interactive workload, since the owner is waiting for it.
+After the owner approves or denies, the agent resumes the conversation the request came from. It is told the outcome (executed with its result, failed, or denied) and either carries on with the task or reports the outcome. Its reply goes to the same chat, and to the same thread when the request was raised in one. The resumed turn runs on the interactive workload, since the owner is waiting for it.
 
 Expiry and review do **not** resume the agent: the owner is told in the chat, and no model turn is spent while nobody is there.
 

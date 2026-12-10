@@ -8,12 +8,18 @@ import java.util.Optional;
  * buttons draws the card's actions; one that cannot sends the card as text, which names the commands
  * {@code /approve <id>} and {@code /deny <id>}. Both routes end at the same {@link ApprovalService}, behind the
  * same allowlist. {@code crewId} names the crew whose worker asked, so a channel that gives a crew a place of its
- * own (a Discord thread) can show the prompt there.
+ * own (a Discord thread) can show the prompt there. {@code threadId} is the thread of {@code chatId} the
+ * request was raised in, or {@code null}; the prompt goes there so the owner sees it where they asked.
  */
 public record ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
-        Optional<String> crewId) {
+        Optional<String> crewId, String threadId) {
+
+    public ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
+            Optional<String> crewId) {
+        this(providerId, chatId, requestId, card, crewId, null);
+    }
 
     public ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card) {
-        this(providerId, chatId, requestId, card, Optional.empty());
+        this(providerId, chatId, requestId, card, Optional.empty(), null);
     }
 }

@@ -35,6 +35,8 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
   @Column(nullable = false)
   public String chatId;
 
+  public String threadId;
+
   @Column(columnDefinition = "TEXT")
   public String task;
 
@@ -60,6 +62,7 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
     memoryId = scheduled.memoryId();
     providerId = scheduled.destination().providerId();
     chatId = scheduled.destination().chatId();
+    threadId = scheduled.destination().threadId();
     task = scheduled.task();
     cron = scheduled.cron();
     oneShot = scheduled.oneShot();
@@ -70,7 +73,7 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
   }
 
   ScheduledTask toTask() {
-    return new ScheduledTask(id, memoryId, new TaskDestination(providerId, chatId), task, cron, oneShot,
+    return new ScheduledTask(id, memoryId, new TaskDestination(providerId, chatId, threadId), task, cron, oneShot,
         createdAt, TaskStatus.valueOf(status), crewTemplate, decodeValues(crewValues));
   }
 

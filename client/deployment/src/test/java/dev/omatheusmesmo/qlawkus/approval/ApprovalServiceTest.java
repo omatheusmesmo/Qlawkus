@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -81,6 +82,17 @@ class ApprovalServiceTest {
         assertTrue(text.contains(requests.get(0).id()));
         assertTrue(text.contains("NOT been executed"));
         assertFalse(text.contains("/approve"), "the model must never be handed a way to approve");
+    }
+
+    @Test
+    void aRequestRaisedInAThreadRemembersThatThreadAndOneRaisedOutsideItHasNone() {
+        service.requestApproval("sendEmail", ARGS, "discord:42",
+                new AgentDeliveryContext.Snapshot("discord:42", "discord", "42", null, false, "777"));
+        service.requestApproval("sendEmail", "{\"to\":\"bo@example.com\"}", "telegram:42", ORIGIN);
+
+        List<ApprovalRequest> requests = store.list();
+        assertEquals("777", requests.stream().filter(r -> "discord".equals(r.providerId())).findFirst().orElseThrow().threadId());
+        assertNull(requests.stream().filter(r -> "telegram".equals(r.providerId())).findFirst().orElseThrow().threadId());
     }
 
     @Test
