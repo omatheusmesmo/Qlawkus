@@ -4,11 +4,13 @@ import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
 import org.eclipse.microprofile.config.spi.ConfigSource;
+import org.jboss.logging.Logger;
 
 import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
@@ -35,6 +37,7 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     private static final String ORDINAL = "qlawkus.secrets.keystore-ordinal";
     private static final int DEFAULT_ORDINAL = 350;
     private static final String NAME = "QlawkusKeystoreSecrets";
+    private static final Logger LOG = Logger.getLogger(KeystoreSecretConfigSourceFactory.class);
 
     @Override
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext context) {
@@ -120,7 +123,20 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
         char[] secret = configuredPassword != null && !configuredPassword.isBlank()
                 ? configuredPassword.toCharArray()
                 : KeystorePasswordFile.read(KeystoreSecrets.resolve(path)).orElse(new char[0]);
-        return KeystoreSecrets.readAll(location, secret);
+        Map<String, String> stored = KeystoreSecrets.readAll(location, secret);
+        MappedConfigNames mapped = MappedConfigNames.classpath();
+        Map<String, String> usable = new LinkedHashMap<>();
+        stored.forEach((alias, value) -> {
+            if (mapped.rejects(alias)) {
+                if (!SecretPropertyCatalog.isSecret(alias)) {
+                    LOG.warnf("The keystore entry '%s' is not a property of this agent and is not used. "
+                            + "Remove it with keytool -delete, or check the name for a typo.", alias);
+                }
+            } else {
+                usable.put(alias, value);
+            }
+        });
+        return usable;
     }
 
     private static URL resolve(String path) {
