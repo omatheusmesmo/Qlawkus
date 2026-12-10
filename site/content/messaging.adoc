@@ -39,18 +39,24 @@ When you chat with the agent via any channel (REST, Discord, Telegram), it keeps
 export QLAWKUS_AGENT_SHARED_CONTEXT_ENABLED=false
 ----
 
-*Idle reset (default 60 minutes).* If a conversation is idle for longer than the configured window, the working memory is cleared before the next turn so stale context does not accumulate. Every turn that starts new work applies it: a message on any channel, the console and REST chat, a routine and a scheduled task. A morning routine after a quiet night therefore starts fresh, and its own turn does not keep the reset from firing for your next message. A turn that continues something you already asked for (an approved action being resumed, a retry after you connect an account) keeps the context it needs. Set the window to `0` to disable:
+*Idle limit (default 60 minutes).* What a conversation does after that much silence depends on its lifetime. The main conversation is persistent by default: the next message finds it where you left it, and the agent tells you with one line such as `Resumed the conversation after 3 h 20 min. Summary kept, 42 messages in the conversation.` While it was idle, the agent wrote a short summary of the work (the goal, the plan, the decisions, what is still open) and kept it with the conversation; the transcript is not touched, and the summary is given to the model as notes with every turn until you reset. If the summary cannot be written (the model is busy or down), nothing changes: the conversation stays as it was and the next message tries again, so a failure never costs you the conversation, though that message waits for the failed attempt before it is answered. The summary is written by the secondary model tier that context compaction also uses (on for the NVIDIA provider, see `qlawkus.model.secondary-enabled`), or by the Ollama fallback when there is none; with neither reachable the conversation is never suspended. Credentials in the conversation are removed before the summary is written and from the summary itself.
+
+An ephemeral conversation is cleared instead, so stale context does not accumulate, and the agent says so with `Context reset after 1 h 30 min idle (ephemeral session).` The main conversation is ephemeral when you set `qlawkus.agent.session.main-lifetime=ephemeral`, and a chat that keeps its own conversation (`qlawkus.agent.shared-context.enabled=false`) always is. Only your own messages (any channel, the console and REST chat) suspend, resume or reset: a routine or a scheduled task neither wakes a persistent conversation nor keeps it from going idle, though it still clears an idle ephemeral one. A turn that continues something you already asked for (an approved action being resumed, a retry after you connect an account) keeps the context it needs. Set the window to `0` to disable the limit altogether:
 
 [source,bash]
 ----
 export QLAWKUS_AGENT_CONTEXT_TTL_MINUTES=60
+export QLAWKUS_AGENT_SESSION_MAIN_LIFETIME=persistent
+export QLAWKUS_AGENT_SESSION_SUMMARY_MAX_TOKENS=1500
 ----
+
+The announcement is sent by the channel the message came from, in the same chat or thread, and the console and REST chat do not show it yet.
 
 You can also ask the agent to clear the context at any time, on any channel. Say things like "clear the context", "reset", "start over", "new topic", or "forget our conversation", and the agent clears the short-term conversation when that turn ends, even if the turn fails afterwards, so the next message starts fresh. This does *not* erase long-term saved facts about you; only the running back-and-forth is cleared.
 
 Asking in words relies on the model choosing to clear. To clear for certain, send `/reset`: on Telegram and in the console chat type it as a message (Telegram lists it in the `/` menu), on Discord use the `/reset` slash command. It is answered before the model is called and never reaches it. When no reply is being written, the conversation is cleared at once and the agent says so; when a reply is still running in that conversation, it is cleared as soon as that reply finishes, so the reply is not cut in half. Only a user on the allowlist can send it, and the conversation of a background crew is never cleared by it.
 
-Clearing, by the idle reset or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. The log shows each reset at `INFO` (`ConversationLifecycle: conversation id=... idle >= 60 min, context reset`, `... cleared on request` or `... cleared by /reset`).
+Clearing, by the idle reset of an ephemeral conversation or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. A reset also drops the saved summary of a persistent conversation, which stays open: a reset means start over. The log shows each change at `INFO` (`SessionLifecycle: conversation id=... idle >= 60 min, suspended with a summary` or `context reset`, `ConversationLifecycle: ... cleared on request` or `... cleared by /reset`).
 
 == Discord Bot
 

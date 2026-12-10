@@ -381,7 +381,7 @@ public class MessagingOrchestrator {
             Log.info("MessagingOrchestrator: auto-detected voice intent from user message, language follows the reply (LLM may override)");
         }
         try {
-            conversationLifecycle.beforeTurn(conversationId);
+            announce(conversationLifecycle.beginTurn(conversationId), message, conversationId);
             String response = invokeAgent(conversationId, message.forModel(text), message);
             return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
@@ -392,6 +392,14 @@ public class MessagingOrchestrator {
                 requestContext.terminate();
             }
         }
+    }
+
+    private void announce(Optional<String> line, MessagingMessage message, String conversationId) {
+        line.ifPresent(text -> notificationService
+                .send(message.providerId(), message.replyChatId(), text, conversationId)
+                .subscribe().with(ignored -> { },
+                        err -> Log.warnf("MessagingOrchestrator: could not announce a session change on %s: %s",
+                                message.providerId(), err.getClass().getName())));
     }
 
     private String invokeAgent(String conversationId, String text, MessagingMessage message) {

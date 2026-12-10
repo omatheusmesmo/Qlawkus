@@ -72,6 +72,30 @@ public record Session(
                 && binding.chatId().equals(chatId) && Objects.equals(binding.threadId(), threadId));
     }
 
+    /** This session after a turn at {@code now}. */
+    public Session touched(Instant now) {
+        return new Session(id, kind, status, lifetime, ttl, title, summary, summaryAt, createdAt, now, now,
+                closedAt, closeReason, bindings);
+    }
+
+    /** This session set aside at {@code now} with the summary a resume starts from. */
+    public Session suspended(String savedSummary, Instant now) {
+        return new Session(id, kind, SessionStatus.SUSPENDED, lifetime, ttl, title, savedSummary, now, createdAt,
+                lastActivityAt, now, closedAt, closeReason, bindings);
+    }
+
+    /** This session taking turns again from {@code now}. */
+    public Session resumed(Instant now) {
+        return new Session(id, kind, SessionStatus.ACTIVE, lifetime, ttl, title, summary, summaryAt, createdAt, now,
+                now, closedAt, closeReason, bindings);
+    }
+
+    /** This session with no saved summary, as after a reset. */
+    public Session withoutSummary(Instant now) {
+        return new Session(id, kind, status, lifetime, ttl, title, null, null, createdAt, lastActivityAt, now,
+                closedAt, closeReason, bindings);
+    }
+
     private static Instant micros(Instant instant) {
         return instant == null ? null : instant.truncatedTo(ChronoUnit.MICROS);
     }

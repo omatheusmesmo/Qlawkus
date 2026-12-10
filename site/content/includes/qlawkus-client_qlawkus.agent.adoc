@@ -49,6 +49,48 @@ endif::add-copy-button-to-env-var[]
 |long
 |`+++60+++`
 
+a| [[qlawkus-client_qlawkus-agent-session-main-lifetime]] [.property-path]##link:#qlawkus-client_qlawkus-agent-session-main-lifetime[`+++qlawkus.agent.session.main-lifetime+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.session.main-lifetime+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether the main conversation outlives its own idle time. A persistent one is suspended with a saved summary and resumed by the next message; an ephemeral one is archived and starts blank, as it did before sessions existed.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_SESSION_MAIN_LIFETIME+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_SESSION_MAIN_LIFETIME+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`ephemeral`, `persistent`
+|`+++persistent+++`
+
+a| [[qlawkus-client_qlawkus-agent-session-summary-max-tokens]] [.property-path]##link:#qlawkus-client_qlawkus-agent-session-summary-max-tokens[`+++qlawkus.agent.session.summary-max-tokens+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.session.summary-max-tokens+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The most tokens the summary saved when a persistent session is suspended may take.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_SESSION_SUMMARY_MAX_TOKENS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_SESSION_SUMMARY_MAX_TOKENS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++1500+++`
+
 a| [[qlawkus-client_qlawkus-agent-shared-context-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-shared-context-enabled[`+++qlawkus.agent.shared-context.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.shared-context.enabled+++[]

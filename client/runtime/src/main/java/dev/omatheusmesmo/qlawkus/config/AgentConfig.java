@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
@@ -21,6 +22,11 @@ public interface AgentConfig {
      */
     @WithDefault("60")
     long contextTtlMinutes();
+
+    /**
+     * What happens to a session that has been idle past {@code context-ttl-minutes}.
+     */
+    SessionSettings session();
 
     /**
      * One shared conversation across every channel (the agent serves a single owner).
@@ -152,6 +158,23 @@ public interface AgentConfig {
          */
         @WithDefault("${user.home}/.qlawkus/journals")
         String root();
+    }
+
+    interface SessionSettings {
+
+        /**
+         * Whether the main conversation outlives its own idle time. A persistent one is suspended with a saved
+         * summary and resumed by the next message; an ephemeral one is archived and starts blank, as it did before
+         * sessions existed.
+         */
+        @WithDefault("persistent")
+        Lifetime mainLifetime();
+
+        /**
+         * The most tokens the summary saved when a persistent session is suspended may take.
+         */
+        @WithDefault("1500")
+        int summaryMaxTokens();
     }
 
     interface SharedContext {
