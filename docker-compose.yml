@@ -195,7 +195,7 @@ services:
       retries: 12
 
   ollama:
-    image: ollama/ollama:0.40.19
+    image: ollama/ollama:0.40.21
     volumes:
       - ollama-data:/root/.ollama
     expose:
@@ -208,7 +208,7 @@ services:
       start_period: 30s
 
   ollama-init:
-    image: ollama/ollama:0.40.19
+    image: ollama/ollama:0.40.21
     depends_on:
       ollama:
         condition: service_healthy
