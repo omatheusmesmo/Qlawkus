@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -33,6 +34,7 @@ public class SessionReplyPrefix {
         }
         return sessions.find(conversationId)
                 .filter(session -> session.kind() != SessionKind.MAIN)
+                .filter(session -> session.status() == SessionStatus.ACTIVE)
                 .map(session -> {
                     String title = session.title() == null ? session.id() : session.title();
                     return "[task: " + title + "] " + text;

@@ -419,6 +419,7 @@ public class MessagingOrchestrator {
             announceCompaction(conversationId, message);
             return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
+            sessionCompaction.ensureTurnEnded(conversationId);
             if (deliveryContextInstance.isResolvable()) {
                 deliveryContextInstance.get().clear();
             }
