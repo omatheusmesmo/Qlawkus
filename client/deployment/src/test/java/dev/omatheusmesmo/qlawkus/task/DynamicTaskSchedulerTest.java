@@ -218,6 +218,22 @@ class DynamicTaskSchedulerTest {
     }
 
     @Test
+    void aTaskScheduledFromAThreadFiresIntoThatThread() {
+        String id = tasks.create(MEMORY, new TaskDestination("discord", "42", "777"), "stretch", RECURRING).task().id();
+        AtomicReference<String> threadDuringTurn = new AtomicReference<>();
+        when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
+            threadDuringTurn.set(delivery.threadId());
+            return "time to stretch";
+        });
+
+        tasks.fire(id);
+
+        assertEquals("777", threadDuringTurn.get(), "the run keeps the thread it was scheduled from");
+        Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ResultProbe.RESULTS.isEmpty());
+        assertEquals(List.of(new Delivered("discord", "42", "777", "time to stretch")), ResultProbe.RESULTS);
+    }
+
+    @Test
     void aRunAppliesTheIdleResetToItsConversationBeforeTheTurn() {
         String id = tasks.create(MEMORY, TELEGRAM, "water the plants", RECURRING).task().id();
         when(runner.chat(eq(MEMORY), anyString())).thenReturn("done");
@@ -455,7 +471,11 @@ class DynamicTaskSchedulerTest {
             boolean unattended) {
     }
 
-    record Delivered(String providerId, String chatId, String response) {
+    record Delivered(String providerId, String chatId, String threadId, String response) {
+
+        Delivered(String providerId, String chatId, String response) {
+            this(providerId, chatId, null, response);
+        }
     }
 
     @ApplicationScoped
@@ -474,7 +494,7 @@ class DynamicTaskSchedulerTest {
         static final List<ScheduledTaskFailedEvent> FAILURES = new CopyOnWriteArrayList<>();
 
         void on(@ObservesAsync WorkflowResultReadyEvent event) {
-            RESULTS.add(new Delivered(event.providerId(), event.chatId(), event.response()));
+            RESULTS.add(new Delivered(event.providerId(), event.chatId(), event.threadId(), event.response()));
         }
 
         void onFailure(@ObservesAsync ScheduledTaskFailedEvent event) {

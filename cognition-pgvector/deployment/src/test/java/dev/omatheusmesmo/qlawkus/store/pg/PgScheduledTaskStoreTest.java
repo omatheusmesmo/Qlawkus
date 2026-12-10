@@ -36,6 +36,17 @@ class PgScheduledTaskStoreTest {
   }
 
   @Test
+  void aTaskScheduledFromAThreadKeepsItsThread() {
+    ScheduledTask task = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + UUID.randomUUID(), "discord:42",
+        new TaskDestination("discord", "42", "777"), "stand up", RECURRING, false,
+        Instant.parse("2026-11-01T10:00:00Z"), TaskStatus.ACTIVE);
+
+    store.save(task);
+
+    assertEquals(List.of(task), store.loadAll());
+  }
+
+  @Test
   void aSavedTaskIsLoadedWithEveryField() {
     ScheduledTask task = task(RECURRING, TaskStatus.ACTIVE);
 

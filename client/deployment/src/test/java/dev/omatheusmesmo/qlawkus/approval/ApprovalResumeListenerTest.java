@@ -56,6 +56,7 @@ class ApprovalResumeListenerTest {
     private ApprovalResumeListener listener;
     private List<String> toolCalls;
     private List<String> deliveredDuringTurn;
+    private List<String> threadsDuringTurn;
     private List<ApprovalRequest> decided;
 
     @BeforeEach
@@ -67,6 +68,7 @@ class ApprovalResumeListenerTest {
         delivery = new AgentDeliveryContext();
         toolCalls = new ArrayList<>();
         deliveredDuringTurn = new ArrayList<>();
+        threadsDuringTurn = new ArrayList<>();
         decided = new ArrayList<>();
         listener = new ApprovalResumeListener();
         listener.agentRunner = agent;
@@ -78,6 +80,7 @@ class ApprovalResumeListenerTest {
         listener.crewOutcomes = sinks;
         when(agent.chat(any(), any())).thenAnswer(call -> {
             deliveredDuringTurn.add(delivery.providerId() + ":" + delivery.chatId());
+            threadsDuringTurn.add(String.valueOf(delivery.threadId()));
             return "Sent it, and Ana has it.";
         });
     }
@@ -101,6 +104,22 @@ class ApprovalResumeListenerTest {
         assertEquals("telegram", reply.getValue().providerId());
         assertEquals("42", reply.getValue().chatId());
         assertEquals("Sent it, and Ana has it.", reply.getValue().response());
+    }
+
+    @Test
+    void aRequestRaisedInAThreadResumesInThatThreadAndAnswersThere() {
+        ApprovalService service = service();
+        service.requestApproval("sendEmail", ARGS, "discord:42",
+                new AgentDeliveryContext.Snapshot("discord:42", "discord", "42", null, false, "777"));
+        String id = store.list().get(0).id();
+
+        service.approve(id, "owner");
+
+        assertEquals(List.of("777"), threadsDuringTurn);
+        ArgumentCaptor<WorkflowResultReadyEvent> reply = ArgumentCaptor.forClass(WorkflowResultReadyEvent.class);
+        verify(results, times(1)).fireAsync(reply.capture());
+        assertEquals("42", reply.getValue().chatId());
+        assertEquals("777", reply.getValue().threadId());
     }
 
     @Test

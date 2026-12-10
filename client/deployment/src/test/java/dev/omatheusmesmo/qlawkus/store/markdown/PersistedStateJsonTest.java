@@ -103,7 +103,7 @@ class PersistedStateJsonTest {
     @Test
     void theComponentListsAreWhatTheMappingWasWrittenFor() {
         assertEquals(10, ScheduledTask.class.getRecordComponents().length, "map the new ScheduledTask field");
-        assertEquals(2, TaskDestination.class.getRecordComponents().length, "map the new TaskDestination field");
+        assertEquals(3, TaskDestination.class.getRecordComponents().length, "map the new TaskDestination field");
         assertEquals(3, OwnerChat.class.getRecordComponents().length, "map the new OwnerChat field");
         assertTrue(Arrays.stream(OwnerChat.class.getRecordComponents()).anyMatch(c -> c.getName().equals("lastSeen")));
     }

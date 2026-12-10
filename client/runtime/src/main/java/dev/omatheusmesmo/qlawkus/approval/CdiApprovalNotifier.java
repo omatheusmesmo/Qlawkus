@@ -35,7 +35,7 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
         if (request.providerId() == null || request.chatId() == null) {
             return;
         }
-        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), text));
+        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(), text));
     }
 
     @Override
@@ -44,7 +44,7 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
             return;
         }
         promptEvent.fireAsync(new ApprovalPromptEvent(request.providerId(), request.chatId(), request.id(), card,
-                Optional.ofNullable(ConversationId.crewId(request.memoryId()))));
+                Optional.ofNullable(ConversationId.crewId(request.memoryId())), request.threadId()));
     }
 
     @Override
@@ -74,6 +74,6 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
             case DENIED -> "The change was denied and nothing changed.";
             default -> "The change is " + request.status().name().toLowerCase(Locale.ROOT) + ".";
         };
-        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), text));
+        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(), text));
     }
 }

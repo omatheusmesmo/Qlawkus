@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.approval;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
+import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
@@ -35,16 +36,37 @@ public class ApprovalPromptDeliveryListener {
 
     void deliver(ApprovalPromptEvent event) {
         ApprovalPromptEvent placed = placed(event);
-        NotificationService.DeliveryReport report = notifications.sendCardTracked(placed.providerId(),
-                placed.chatId(), placed.card(), null).await().indefinitely();
-        report.messageRef().ifPresent(messageRef -> updater.shown(placed, messageRef));
+        NotificationService.DeliveryReport report = send(placed);
+        if (report.status() == NotificationService.DeliveryStatus.FAILED && placed.threadId() != null) {
+            Log.warnf("Approval prompt %s could not be delivered to its thread provider=%s error=%s, sending it to the chat",
+                    placed.requestId(), placed.providerId(), report.errorType());
+            placed = inChat(placed);
+            report = send(placed);
+        }
+        ApprovalPromptEvent shown = placed.threadId() == null ? placed : inThread(placed);
+        report.messageRef().ifPresent(messageRef -> updater.shown(shown, messageRef));
+    }
+
+    private NotificationService.DeliveryReport send(ApprovalPromptEvent placed) {
+        String target = placed.threadId() == null ? placed.chatId() : placed.threadId();
+        return notifications.sendCardTracked(placed.providerId(), target, placed.card(), null).await().indefinitely();
+    }
+
+    private static ApprovalPromptEvent inChat(ApprovalPromptEvent placed) {
+        return new ApprovalPromptEvent(placed.providerId(), placed.chatId(), placed.requestId(), placed.card(),
+                placed.crewId(), null);
+    }
+
+    private static ApprovalPromptEvent inThread(ApprovalPromptEvent placed) {
+        return new ApprovalPromptEvent(placed.providerId(), placed.threadId(), placed.requestId(), placed.card(),
+                placed.crewId(), null);
     }
 
     private ApprovalPromptEvent placed(ApprovalPromptEvent event) {
         return event.crewId()
                 .flatMap(crewId -> targets.crewChatId(event.providerId(), crewId))
                 .map(chatId -> new ApprovalPromptEvent(event.providerId(), chatId, event.requestId(), event.card(),
-                        event.crewId()))
+                        event.crewId(), null))
                 .orElse(event);
     }
 }

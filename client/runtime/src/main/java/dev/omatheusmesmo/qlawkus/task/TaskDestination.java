@@ -1,9 +1,21 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-public record TaskDestination(String providerId, String chatId) {
+/**
+ * Where a scheduled reply goes: a chat of a provider and, when the task was scheduled from one, the thread of that
+ * chat. {@code chatId} stays the parent chat, which the owner's chats and the failure notices key on; the reply
+ * goes to {@code threadId} when there is one.
+ */
+public record TaskDestination(String providerId, String chatId, String threadId) {
 
     public TaskDestination {
         DynamicTaskScheduler.requireText(providerId, "providerId", DynamicTaskScheduler.MAX_DESTINATION_LENGTH);
         DynamicTaskScheduler.requireText(chatId, "chatId", DynamicTaskScheduler.MAX_DESTINATION_LENGTH);
+        if (threadId != null) {
+            DynamicTaskScheduler.requireText(threadId, "threadId", DynamicTaskScheduler.MAX_DESTINATION_LENGTH);
+        }
+    }
+
+    public TaskDestination(String providerId, String chatId) {
+        this(providerId, chatId, null);
     }
 }

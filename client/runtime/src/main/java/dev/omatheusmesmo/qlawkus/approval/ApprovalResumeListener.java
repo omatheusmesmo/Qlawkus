@@ -56,7 +56,7 @@ public class ApprovalResumeListener {
             return;
         }
         AgentDeliveryContext.Snapshot previous = deliveryContext.snapshot();
-        deliveryContext.set(request.memoryId(), request.providerId(), request.chatId());
+        deliveryContext.set(request.memoryId(), request.providerId(), request.chatId(), request.threadId(), false);
         try {
             List<ApprovalRequest> related = approvals.list().stream()
                     .filter(other -> !other.id().equals(request.id())
@@ -65,7 +65,8 @@ public class ApprovalResumeListener {
                     .toList();
             String response = agentRunner.chat(request.memoryId(), ApprovalResumePrompt.render(request, related));
             if (response != null && !response.isBlank()) {
-                resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), response));
+                resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(),
+                        response));
             }
             Log.infof("Approval request %s resumed the agent, responseLen=%d", request.id(),
                     response == null ? 0 : response.length());
@@ -88,7 +89,7 @@ public class ApprovalResumeListener {
             }
         }
         if (request.providerId() != null && request.chatId() != null) {
-            resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(),
+            resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(),
                     crewOutcome(request)));
         }
     }

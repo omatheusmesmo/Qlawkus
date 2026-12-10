@@ -36,8 +36,7 @@ public class WorkflowResultDeliveryListener {
         Stage stage;
         try {
             notificationService.awaitReady(event.providerId());
-            var report = notificationService.sendTracked(event.providerId(), event.chatId(), event.response(), null)
-                    .await().indefinitely();
+            var report = deliver(event);
             stage = switch (report.status()) {
                 case SENT -> Stage.DELIVERY_SENT;
                 case PARTIAL -> Stage.DELIVERY_PARTIAL;
@@ -56,6 +55,31 @@ public class WorkflowResultDeliveryListener {
             sendFailureNotice(event.taskId(), event.runId(), new TaskDestination(event.providerId(), event.chatId()),
                     "ran but its full reply could not be delivered");
         }
+    }
+
+    /**
+     * Sends the reply to the thread it belongs in. When nothing of it reached the thread (it was deleted, locked, or
+     * the bot lost access), the reply goes to the chat the thread is in and the reason is logged, so a reminder that
+     * fires weeks later is not lost. A thread that took part of the reply is not repeated in the chat.
+     */
+    private NotificationService.DeliveryReport deliver(WorkflowResultReadyEvent event) {
+        if (event.threadId() != null) {
+            String errorType;
+            try {
+                var inThread = notificationService.sendTracked(event.providerId(), event.threadId(), event.response(),
+                        null).await().indefinitely();
+                if (inThread.status() != NotificationService.DeliveryStatus.FAILED) {
+                    return inThread;
+                }
+                errorType = inThread.errorType();
+            } catch (RuntimeException failure) {
+                errorType = MessagingLog.exceptionName(failure);
+            }
+            Log.warnf("Workflow result could not be delivered to its thread provider=%s error=%s, sending it to the chat",
+                    event.providerId(), errorType);
+        }
+        return notificationService.sendTracked(event.providerId(), event.chatId(), event.response(), null)
+                .await().indefinitely();
     }
 
     void onCardReady(@ObservesAsync MessageCardReadyEvent event) {

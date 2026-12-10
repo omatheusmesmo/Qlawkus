@@ -39,7 +39,7 @@ public class TaskDestinationResolver {
     private TaskDestination choose(AgentDeliveryContext.Snapshot origin, String provider) {
         if (origin.chatId() != null && origin.providerId() != null
                 && (provider == null || provider.equalsIgnoreCase(origin.providerId()))) {
-            return new TaskDestination(origin.providerId(), origin.chatId());
+            return new TaskDestination(origin.providerId(), origin.chatId(), origin.threadId());
         }
         Optional<OwnerChat> known = provider == null ? ownerChats.mostRecent() : ownerChats.lastChat(provider);
         if (known.isPresent()) {

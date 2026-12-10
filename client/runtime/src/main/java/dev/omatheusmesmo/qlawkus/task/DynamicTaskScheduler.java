@@ -423,7 +423,7 @@ public class DynamicTaskScheduler {
         if (activated) {
             requests.activate();
         }
-        delivery.set(task.memoryId(), destination.providerId(), destination.chatId(), true);
+        delivery.set(task.memoryId(), destination.providerId(), destination.chatId(), destination.threadId(), true);
         JobLog.Run run = JobLog.start(task.id()).count("destination", destination.providerId());
         record(task, runId, Stage.STARTED, null, null);
         long startedNanos = System.nanoTime();
@@ -458,7 +458,7 @@ public class DynamicTaskScheduler {
             }
             record(task, runId, Stage.QUEUED, null, null);
             resultEvent.fireAsync(new WorkflowResultReadyEvent(destination.providerId(), destination.chatId(),
-                    response, task.id(), runId));
+                    destination.threadId(), response, task.id(), runId));
             run.count("outcome", "queued").finish();
             activityOutcome = "queued";
         } catch (RuntimeException e) {

@@ -52,6 +52,19 @@ class PgApprovalStoreTest {
   }
 
   @Test
+  void aRequestRaisedInAThreadKeepsItsThreadAndOneRaisedOutsideItHasNone() {
+    ApprovalRequest outside = request(newId(), ApprovalStatus.PENDING, CREATED);
+    ApprovalRequest inThread = new ApprovalRequest(newId(), "sendEmail", "{}", "hash", "sendEmail {}", "discord:42",
+        "discord", "42", "777", ApprovalStatus.PENDING, CREATED, CREATED.plusSeconds(60), null, null, null);
+
+    store.create(outside);
+    store.create(inThread);
+
+    assertEquals(inThread, store.find(inThread.id()).orElseThrow());
+    assertEquals(null, store.find(outside.id()).orElseThrow().threadId());
+  }
+
+  @Test
   void creatingTheSameIdTwiceIsAnErrorAndNeverAnOverwrite() {
     ApprovalRequest request = request(newId(), ApprovalStatus.PENDING, CREATED);
     store.create(request);
