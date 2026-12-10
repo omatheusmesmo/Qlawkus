@@ -175,8 +175,9 @@ public class MessagingOrchestrator {
                     .replaceWith(TurnOutcome.ANSWERED);
         }
 
-        if (SessionCommands.isCommand(message.text())) {
-            if (SessionCommands.isSessionsOverview(message.text()) && supportsSessionButtons(channel)) {
+        String commandText = message.text();
+        if (commandText != null && SessionCommands.isCommand(commandText)) {
+            if (SessionCommands.isSessionsOverview(commandText) && supportsSessionButtons(channel)) {
                 return Uni.createFrom()
                         .item(() -> sessionControlCards.overview(message))
                         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())

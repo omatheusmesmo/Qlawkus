@@ -133,6 +133,7 @@ public class SessionCommands {
         Lifetime lifetime = ephemeral ? Lifetime.EPHEMERAL : Lifetime.PERSISTENT;
         Duration ttl = ephemeral ? Duration.ofMinutes(config.contextTtlMinutes()) : null;
         SessionBinding place = bindingOf(message);
+        clearPendingClose(place);
         detachPlace(place, now);
         Session session = new Session(id, SessionKind.TASK, SessionStatus.ACTIVE, lifetime, ttl, title, null, null,
                 now, now, now, null, null, List.of());
@@ -165,6 +166,7 @@ public class SessionCommands {
         }
         Instant now = Instant.now();
         SessionBinding place = bindingOf(message);
+        clearPendingClose(place);
         detachPlace(place, now);
         store.save(chosen.get().withBinding(place, now));
         String label = chosen.get().title() == null ? chosen.get().id() : chosen.get().title();
@@ -313,6 +315,10 @@ public class SessionCommands {
             thread = null;
         }
         return new SessionBinding(message.providerId(), message.chatId(), thread);
+    }
+
+    private void clearPendingClose(SessionBinding place) {
+        pendingClose.remove(placeKey(place));
     }
 
     private static String placeKey(SessionBinding place) {

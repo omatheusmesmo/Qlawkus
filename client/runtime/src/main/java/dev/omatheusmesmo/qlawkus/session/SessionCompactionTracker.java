@@ -42,11 +42,9 @@ public class SessionCompactionTracker {
         int count = previous == null ? 1 : previous.compactionCount() + 1;
         bySession.put(memoryId, new SessionSnapshot(count, report.timestamp(), used, limit));
 
-        TurnAccumulator turn = activeTurns.get(memoryId);
-        if (turn != null) {
-            turn.compactions++;
-            turn.tokensSaved += Math.max(0, report.tokensSaved());
-        }
+        TurnAccumulator turn = activeTurns.computeIfAbsent(memoryId, id -> new TurnAccumulator());
+        turn.compactions++;
+        turn.tokensSaved += Math.max(0, report.tokensSaved());
     }
 
     public Optional<SessionSnapshot> snapshot(String memoryId) {
