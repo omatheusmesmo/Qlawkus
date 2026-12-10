@@ -294,8 +294,8 @@ class DiscordProviderAdapterTest {
     // Valid token format for validation tests (test fixture, NOT a real credential)
     // Parts: user-id(24).timestamp(14).signature(32) - all within validation bounds
     // user-id decodes to "123456789012345678" (18 digits), timestamp decodes to "1700000000" (10 digits = seconds)
-    // signature decodes to "fake-signature-fake-signature" (clearly fake, not a real HMAC)
-    private static final String VALID_TOKEN_FORMAT = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.ZmFrZS1zaWduYXR1cmUtZmFrZS1zaWduYXR1cmU";
+    // signature decodes to "testtesttesttesttesttesttesttest" (clearly fake, not a real HMAC)
+    private static final String VALID_TOKEN_FORMAT = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q";
 
     @Test
     void readinessReportsGatewayStateWithoutTakingHttpReadinessDown() {

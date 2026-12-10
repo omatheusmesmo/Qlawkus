@@ -401,8 +401,8 @@ class OnboardingWizardTest {
     // Valid token format for test: three base64url parts
     // Part 1: MTIzNDU2Nzg5MDEyMzQ1Njc4 -> "123456789012345678" (18-digit snowflake)
     // Part 2: MTcwMDAwMDAwMA -> "1700000000" (10-digit Unix timestamp in seconds)
-    // Part 3: ZmFrZS1zaWduYXR1cmUtZmFrZS1zaWduYXR1cmU -> "fake-signature-fake-signature" (clearly fake, not a real HMAC)
-    String validTestToken = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.ZmFrZS1zaWduYXR1cmUtZmFrZS1zaWduYXR1cmU";
+    // Part 3: dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q -> "testtesttesttesttesttesttesttest" (clearly fake, not a real HMAC)
+    String validTestToken = "MTIzNDU2Nzg5MDEyMzQ1Njc4.MTcwMDAwMDAwMA.dGVzdHRlc3R0ZXN0dGVzdHRlc3R0ZXN0dGVzdHRlc3Q";
 
     ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
