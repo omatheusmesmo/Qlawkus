@@ -73,7 +73,7 @@ Scheduled background jobs, each with a manual `POST /api/admin/memory/*` trigger
   The same event also drives the Brag `AchievementProcessor`, so both run on all channels.
 - **Turn gate** - each post-turn observer (`SemanticExtractorObserver`, `SkillExtractorObserver`, `AchievementProcessor`) asks `cognition.gate.TurnGates` before its generation, with a yes/no `TurnQuestion`.
   The SPI is `TurnGate`; the `@DefaultBean` `PassThroughTurnGate` answers yes to everything, so behaviour is unchanged.
-  `TurnGates` calls the gate on the `batch` workload and fails open (a throw runs the generation, logged by exception class only), counting each decision in `qlawkus.turn.gate{question,outcome}` (`pass`|`skip`|`error`).
+  `TurnGates` calls the gate on the `batch` workload and fails open (a throw runs the generation). General failures log only the exception class and safe provider detail; `DecisionAnswerException` carries a bounded, sanitized classifier token and model name so an unreadable answer is diagnosable in one warning. The breaker warning retains the last failure category. Each decision is counted in `qlawkus.turn.gate{question,outcome}` (`pass`|`skip`|`error`).
   Only the `onChatCompleted` path is gated; the public `extractAndStore` methods are not.
 
 Config knobs: `qlawkus.agent.memory.*`, `qlawkus.agent.active-memory.*`, `qlawkus.agent.transcript-*`, `qlawkus.agent.semantic-extractor.*`, `qlawkus.memory-review.*`, `qlawkus.memory-curation.*`.

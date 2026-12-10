@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.decision;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.Optional;
@@ -89,6 +90,31 @@ class NvidiaTurnGateTest {
         assertTrue(new TurnGates(gate, meters).worthIt(DURABLE, List.of(UserMessage.from("hello"))));
         assertEquals(1, registry.get(AgentMeters.TURN_GATE)
                 .tags("question", "durable-fact", "outcome", "error").counter().count());
+    }
+
+    @Test
+    void unreadableTokenIdentifiesTheModelWithoutLeakingThePrompt() {
+        String prompt = "private fixture prompt";
+        var model = new ChatModel() {
+            @Override
+            public ChatResponse chat(ChatRequest request) {
+                return ChatResponse.builder().aiMessage(AiMessage.from("unrelated"))
+                        .metadata(metadata(token("\nUnrelatedAnswerBeyondTwentyCharacters", 0.7),
+                                token("Yes", 0.7), token("No", 0.3))).build();
+            }
+        };
+        var gate = new NvidiaTurnGate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model"),
+                new AgentMeters(registry), OpenTelemetry.noop().getTracer("test"));
+
+        var failure = assertThrows(IllegalStateException.class,
+                () -> gate.worthIt(DURABLE, List.of(UserMessage.from(prompt))));
+
+        assertTrue(failure.getMessage().startsWith("Decision model response"), failure.getMessage());
+        assertTrue(failure.getMessage().contains("fixture-model"), failure.getMessage());
+        assertTrue(failure.getMessage().contains("UnrelatedAnswerBeyon"), failure.getMessage());
+        assertFalse(failure.getMessage().contains("Characters"), failure.getMessage());
+        assertFalse(failure.getMessage().contains("\n"), failure.getMessage());
+        assertFalse(failure.getMessage().contains(prompt), failure.getMessage());
     }
 
     private static LogProb token(String text, double probability) {
