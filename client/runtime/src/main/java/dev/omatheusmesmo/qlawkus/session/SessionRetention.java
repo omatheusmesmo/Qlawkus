@@ -2,8 +2,10 @@ package dev.omatheusmesmo.qlawkus.session;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -31,7 +33,11 @@ public class SessionRetention {
         Instant cutoff = Instant.now().minus(days, ChronoUnit.DAYS);
         for (Session session : sessions.list(SessionStatus.CLOSED)) {
             if (session.closedAt() != null && session.closedAt().isBefore(cutoff)) {
-                sessions.forgetRecorded(session.id());
+                try {
+                    sessions.forgetRecorded(session.id());
+                } catch (UncheckedIOException failure) {
+                    Log.warnf(failure, "SessionRetention: failed to purge closed session id=%s", session.id());
+                }
             }
         }
     }

@@ -68,8 +68,8 @@ public class HybridSessionStore implements SessionStore {
     if (!SessionIds.isStorable(id)) {
       return;
     }
-    files.forgetRecorded(id);
     repository.delete(id);
+    files.forgetRecorded(id);
   }
 
   @Override
