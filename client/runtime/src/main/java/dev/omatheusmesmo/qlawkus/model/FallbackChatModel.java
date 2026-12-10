@@ -120,13 +120,13 @@ public class FallbackChatModel implements ChatModel {
     private ChatResponse callPrimary(ChatRequest request) {
         ModelScope.admit();
         return ServedTier.answered(ServedTier.PRIMARY,
-                delegate.chat(fitted(request, ServedTier.PRIMARY, primaryWindow)));
+                guard.withDeadline(() -> delegate.chat(fitted(request, ServedTier.PRIMARY, primaryWindow))));
     }
 
     private ChatResponse callSecondary(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.SECONDARY, secondary.chat(
-                fitted(FallbackRequests.forFallback(request), ServedTier.SECONDARY, secondaryWindow)));
+        return ServedTier.answered(ServedTier.SECONDARY, secondaryGuard.withDeadline(() -> secondary.chat(
+                fitted(FallbackRequests.forFallback(request), ServedTier.SECONDARY, secondaryWindow))));
     }
 
     private ChatResponse ollama(ChatRequest request) {

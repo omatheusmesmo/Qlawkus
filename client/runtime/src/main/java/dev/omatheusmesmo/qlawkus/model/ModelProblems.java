@@ -17,6 +17,9 @@ import java.util.regex.Pattern;
 public final class ModelProblems {
 
     static final String KEY_ACTION = "Check LLM_API_KEY.";
+    static final String TIMEOUT_CAUSE = "The model did not answer within its timeout.";
+    static final String TIMEOUT_ACTION = "Raise LLM_TIMEOUT for the primary model or LLM_SECONDARY_TIMEOUT for the "
+            + "secondary one, or choose a faster model.";
     static final String NO_FALLBACK_ACTION = "Configure a secondary model to keep answering.";
     static final String CONTEXT_ACTION = "The request did not fit the model's context window: send less text or "
             + "fewer tools, or raise the window (qlawkus.model.context-window).";
@@ -37,6 +40,9 @@ public final class ModelProblems {
 
     /** The cause of the failure ending with a period, followed by the key action when the provider rejected the key. */
     public static String explain(Throwable failure) {
+        if (ModelTimeoutException.isTimeout(failure)) {
+            return TIMEOUT_CAUSE + " " + TIMEOUT_ACTION;
+        }
         String cause = Problems.describe(failure) + ".";
         Integer status = Problems.httpStatus(failure);
         boolean rejectedKey = status != null && (status == 401 || status == 403);

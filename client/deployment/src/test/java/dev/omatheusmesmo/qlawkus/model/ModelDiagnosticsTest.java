@@ -68,8 +68,28 @@ class ModelDiagnosticsTest {
         assertFalse(String.valueOf(line.action()).contains(SECRET), line.action());
     }
 
+    @Test
+    void anOpenPrimaryCircuitIsDegradedWithTheTimeoutAction() {
+        DiagnosticLine line = line(Optional.of("nvidia"), Optional.of(SECRET), true, true, true);
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals(ModelDiagnostics.CIRCUIT_ACTION, line.action());
+    }
+
+    @Test
+    void aMissingKeyKeepsItsOwnActionEvenWhileTheCircuitIsOpen() {
+        DiagnosticLine line = line(Optional.of("nvidia"), Optional.empty(), true, true, true);
+
+        assertEquals("Set LLM_API_KEY.", line.action());
+    }
+
     private static DiagnosticLine line(Optional<String> kind, Optional<String> apiKey, boolean secondary,
             boolean fallback) {
+        return line(kind, apiKey, secondary, fallback, false);
+    }
+
+    private static DiagnosticLine line(Optional<String> kind, Optional<String> apiKey, boolean secondary,
+            boolean fallback, boolean circuitOpen) {
         Config config = mock(Config.class);
         when(config.getOptionalValue(eq("qlawkus.openai.kind"), eq(String.class))).thenReturn(kind);
         when(config.getOptionalValue(eq("LLM_KIND"), eq(String.class))).thenReturn(Optional.empty());
@@ -81,6 +101,9 @@ class ModelDiagnosticsTest {
         when(fallbackConfig.secondaryEnabled()).thenReturn(secondary);
         when(fallbackConfig.fallbackEnabled()).thenReturn(fallback);
 
-        return new ModelDiagnostics(config, fallbackConfig).lines().get(0);
+        PrimaryCircuit circuit = mock(PrimaryCircuit.class);
+        when(circuit.isOpen()).thenReturn(circuitOpen);
+
+        return new ModelDiagnostics(config, fallbackConfig, circuit).lines().get(0);
     }
 }

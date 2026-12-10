@@ -61,10 +61,12 @@ public class EmbeddingGuard {
     private TypedGuard<Object> buildGuard(ModelFallbackConfig config, String workload) {
         List<Class<? extends Throwable>> abortsOn = new ArrayList<>(NON_RETRYABLE);
         abortsOn.add(CircuitBreakerOpenException.class);
+        abortsOn.add(ModelTimeoutException.class);
 
         TypedGuard.Builder<Object> builder = TypedGuard.create(Object.class)
                 .withRetry()
                 .maxRetries(config.retryMaxAttempts())
+                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
                 .abortOn(List.copyOf(abortsOn))
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
                 .withExponentialBackoff()
@@ -133,7 +135,8 @@ public class EmbeddingGuard {
         currentFallback.set((Supplier<Object>) fallback);
         try {
             return (T) guards.get(workload).get(
-                    () -> failures.observe(WorkloadGuards.EMBEDDING, workload, (Supplier<Object>) primary));
+                    () -> failures.observe(WorkloadGuards.EMBEDDING, workload,
+                            () -> ModelTimeoutException.guarding((Supplier<Object>) primary)));
         } finally {
             currentFallback.remove();
         }

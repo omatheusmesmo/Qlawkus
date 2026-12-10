@@ -20,14 +20,18 @@ public class ModelDiagnostics implements DiagnosticsContributor {
     private static final String NO_KEY_PLACEHOLDER = "no-key";
     private static final String DUMMY_KEY = "dummy";
     private static final String ACTION = "Set LLM_API_KEY.";
+    static final String CIRCUIT_ACTION = "The primary model is not answering, so another tier is replying. "
+            + "Check the provider status, or raise LLM_TIMEOUT if it only answers slowly.";
 
     private final Config config;
     private final ModelFallbackConfig fallback;
+    private final PrimaryCircuit circuit;
 
     @Inject
-    ModelDiagnostics(Config config, ModelFallbackConfig fallback) {
+    ModelDiagnostics(Config config, ModelFallbackConfig fallback, PrimaryCircuit circuit) {
         this.config = config;
         this.fallback = fallback;
+        this.circuit = circuit;
     }
 
     @Override
@@ -37,9 +41,13 @@ public class ModelDiagnostics implements DiagnosticsContributor {
         String primary = read(PRIMARY_MODEL).orElse("none");
         String summary = "kind=%s primary=%s secondary=%s fallback=%s".formatted(kind, primary,
                 onOff(fallback.secondaryEnabled()), onOff(fallback.fallbackEnabled()));
-        return keyMissing()
-                ? List.of(new DiagnosticLine("model", summary, DiagnosticLine.Severity.DEGRADED, ACTION))
-                : List.of(new DiagnosticLine("model", summary, DiagnosticLine.Severity.OK, null));
+        if (keyMissing()) {
+            return List.of(new DiagnosticLine("model", summary, DiagnosticLine.Severity.DEGRADED, ACTION));
+        }
+        if (circuit.isOpen()) {
+            return List.of(new DiagnosticLine("model", summary, DiagnosticLine.Severity.DEGRADED, CIRCUIT_ACTION));
+        }
+        return List.of(new DiagnosticLine("model", summary, DiagnosticLine.Severity.OK, null));
     }
 
     private boolean keyMissing() {

@@ -12,8 +12,11 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.ws.rs.ProcessingException;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,6 +88,25 @@ class FallbackStreamingChatModelTest {
         assertEquals(3, delegateAttempts.get(), "1 initial attempt + 2 retries, per the test-profile config");
         assertEquals("from-ollama", text(downstream.complete));
         assertNull(downstream.error, "the fallback succeeded, so no error should ever reach the caller");
+    }
+
+    @Test
+    void aTimeoutBeforeTheFirstTokenFallsBackOnceWithoutRetryingThePrimary() {
+        AtomicInteger delegateAttempts = new AtomicInteger();
+        StreamingChatModel delegate = scripted((request, handler) -> {
+            delegateAttempts.incrementAndGet();
+            handler.onError(new ProcessingException(new TimeoutException("no first token")));
+        });
+        StreamingChatModel fallback = scripted((request, handler) -> handler.onCompleteResponse(response("from-ollama")));
+
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        RecordingHandler downstream = new RecordingHandler();
+
+        model.doChat(request(), downstream);
+
+        assertEquals(1, delegateAttempts.get(), "a call that timed out is not sent again");
+        assertEquals("from-ollama", text(downstream.complete));
+        assertNull(downstream.error);
     }
 
     @Test
