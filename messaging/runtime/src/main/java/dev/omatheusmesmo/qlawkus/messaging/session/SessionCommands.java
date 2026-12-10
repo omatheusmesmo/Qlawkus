@@ -251,9 +251,14 @@ public class SessionCommands {
         return sessions;
     }
 
-    private static Optional<Session> resolveChoice(List<Session> listed, String args) {
+    private Optional<Session> resolveChoice(List<Session> listed, String args) {
         if (args.isBlank()) {
             return Optional.empty();
+        }
+        String id = args.strip();
+        Optional<Session> byId = listed.stream().filter(session -> session.id().equalsIgnoreCase(id)).findFirst();
+        if (byId.isPresent()) {
+            return byId;
         }
         try {
             int number = Integer.parseInt(args);
@@ -274,11 +279,9 @@ public class SessionCommands {
     }
 
     private void detachPlace(SessionBinding place, Instant now) {
-        for (Session session : store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED)) {
-            if (session.isBoundTo(place.providerId(), place.chatId(), place.threadId())) {
-                store.save(session.withoutBinding(place.providerId(), place.chatId(), place.threadId(), now));
-            }
-        }
+        store.findByBinding(place.providerId(), place.chatId(), place.threadId())
+                .ifPresent(session -> store.save(
+                        session.withoutBinding(place.providerId(), place.chatId(), place.threadId(), now)));
     }
 
     private static SessionBinding bindingOf(MessagingMessage message) {

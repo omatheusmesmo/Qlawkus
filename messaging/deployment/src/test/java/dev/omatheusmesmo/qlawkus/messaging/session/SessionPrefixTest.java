@@ -50,4 +50,14 @@ class SessionPrefixTest {
         assertEquals("Hi", prefix.apply("whatsapp", ConversationId.SHARED, "Hi"));
         assertEquals("Hi", prefix.apply("discord", "task-1", "Hi"));
     }
+
+    @Test
+    void aSuspendedTaskIsNotPrefixed() {
+        Instant now = Instant.parse("2026-12-10T12:00:00Z");
+        when(sessions.find("task-2")).thenReturn(Optional.of(
+                new Session("task-2", SessionKind.TASK, SessionStatus.SUSPENDED, Lifetime.PERSISTENT, null, "Paused",
+                        null, null, now, now, now, null, null, List.of())));
+
+        assertEquals("Done.", prefix.apply("whatsapp", "task-2", "Done."));
+    }
 }

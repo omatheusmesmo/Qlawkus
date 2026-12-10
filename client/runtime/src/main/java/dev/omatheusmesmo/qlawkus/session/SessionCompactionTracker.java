@@ -53,6 +53,11 @@ public class SessionCompactionTracker {
         return Optional.ofNullable(bySession.get(memoryId));
     }
 
+    /** Drops a turn accumulator when the agent turn failed before {@link #endTurnNotice} ran. */
+    public void ensureTurnEnded(String memoryId) {
+        activeTurns.remove(memoryId);
+    }
+
     public Optional<String> endTurnNotice(String memoryId) {
         TurnAccumulator turn = activeTurns.remove(memoryId);
         if (turn == null || turn.compactions == 0) {

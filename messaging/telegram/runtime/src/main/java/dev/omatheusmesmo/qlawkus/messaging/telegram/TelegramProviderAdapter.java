@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.tts.VoiceAudio;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -252,10 +253,15 @@ public class TelegramProviderAdapter implements MessagingProvider {
                         .or(() -> CrewQuestionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
                                 String.valueOf(press.from().id()), press.data()))
                 : Optional.empty();
-        Optional<MessagingMessage> command = nonPermissionCommand.or(() -> validOrigin
-                ? PermissionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
-                        String.valueOf(press.from().id()), press.data())
-                : Optional.empty());
+        Optional<MessagingMessage> command = nonPermissionCommand
+                .or(() -> validOrigin
+                        ? SessionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
+                                String.valueOf(press.from().id()), press.data())
+                        : Optional.empty())
+                .or(() -> validOrigin
+                        ? PermissionCallbacks.toCommand("telegram", String.valueOf(origin.chat().id()),
+                                String.valueOf(press.from().id()), press.data())
+                        : Optional.empty());
         if (command.isEmpty()) {
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();

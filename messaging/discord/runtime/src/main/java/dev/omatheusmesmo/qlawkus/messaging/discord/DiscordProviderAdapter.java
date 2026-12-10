@@ -267,9 +267,12 @@ public class DiscordProviderAdapter implements MessagingProvider {
         DiscordApprovalButtons.Press permission = question.outcome() == DiscordApprovalButtons.Outcome.IGNORE
                 ? DiscordPermissionButtons.classify(event.getCustomId(), channelId, userId, authService)
                 : question;
-        DiscordApprovalButtons.Press press = permission.outcome() == DiscordApprovalButtons.Outcome.IGNORE
-                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+        DiscordApprovalButtons.Press session = permission.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordSessionButtons.classify(event.getCustomId(), channelId, userId, authService)
                 : permission;
+        DiscordApprovalButtons.Press press = session.outcome() == DiscordApprovalButtons.Outcome.IGNORE
+                ? DiscordCrewControls.classify(event.getCustomId(), channelId, userId, authService)
+                : session;
         DiscordApprovalButtons.Press decision = press;
         return switch (decision.outcome()) {
             case IGNORE -> Mono.empty();

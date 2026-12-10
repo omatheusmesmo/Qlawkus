@@ -44,7 +44,8 @@ public class SessionControlCards {
             String body = index + ". " + title + " (" + session.status().name().toLowerCase(Locale.ROOT) + ")";
             cards.add(MessageCard.builder(CardKind.NOTICE, CardState.WAITING, "Session " + index)
                     .line(new OwnedText(body))
-                    .action(new CardAction("Resume", "sc:r:" + index, "/resume " + index, CardTone.POSITIVE))
+                    .action(new CardAction("Resume", SessionCallbacks.resumePayload(session.id()).orElseThrow(),
+                            "/resume " + session.id(), CardTone.POSITIVE))
                     .build());
             index++;
         }

@@ -130,6 +130,9 @@ class SessionCommandsTest {
 
         String byPrefix = commands.handle(message("/resume alp"), m -> true);
         assertTrue(byPrefix.contains("Alpha work"), byPrefix);
+
+        String byId = commands.handle(message("/resume task-1"), m -> true);
+        assertTrue(byId.contains("Alpha work"), byId);
     }
 
     @Test
