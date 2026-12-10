@@ -32,6 +32,7 @@ class NotificationServiceTest {
     private ProviderRegistry providerRegistry;
     private FormatterRegistry formatterRegistry;
     private ChunkingService chunkingService;
+    private SessionReplyPrefix sessionPrefix;
     private MessagingProvider provider;
 
     @BeforeEach
@@ -45,7 +46,7 @@ class NotificationServiceTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = chunkingService;
-        SessionReplyPrefix sessionPrefix = Mockito.mock(SessionReplyPrefix.class);
+        sessionPrefix = Mockito.mock(SessionReplyPrefix.class);
         when(sessionPrefix.apply(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
         service.sessionPrefix = sessionPrefix;
 
@@ -67,6 +68,18 @@ class NotificationServiceTest {
         service.send("telegram", "chat-1", "hello").await().indefinitely();
 
         verify(provider).send("chat-1", "hello");
+    }
+
+    @Test
+    void sendWithConversationRunsTextThroughSessionPrefix() {
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("prefixed"));
+        when(sessionPrefix.apply(eq("telegram"), eq("task-9"), eq("hello"))).thenReturn("prefixed");
+
+        service.send("telegram", "chat-1", "hello", "task-9").await().indefinitely();
+
+        verify(sessionPrefix).apply("telegram", "task-9", "hello");
+        verify(provider).send("chat-1", "prefixed");
     }
 
     @Test
