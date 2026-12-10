@@ -48,6 +48,7 @@ An ephemeral conversation is cleared instead, so stale context does not accumula
 export QLAWKUS_AGENT_CONTEXT_TTL_MINUTES=60
 export QLAWKUS_AGENT_SESSION_MAIN_LIFETIME=persistent
 export QLAWKUS_AGENT_SESSION_SUMMARY_MAX_TOKENS=1500
+export QLAWKUS_AGENT_SESSION_CLOSED_RETENTION_DAYS=30
 ----
 
 The announcement is sent by the channel the message came from, in the same chat or thread, and the console and REST chat do not show it yet.
@@ -57,6 +58,31 @@ You can also ask the agent to clear the context at any time, on any channel. Say
 Asking in words relies on the model choosing to clear. To clear for certain, send `/reset`: on Telegram and in the console chat type it as a message (Telegram lists it in the `/` menu), on Discord use the `/reset` slash command. It is answered before the model is called and never reaches it. When no reply is being written, the conversation is cleared at once and the agent says so; when a reply is still running in that conversation, it is cleared as soon as that reply finishes, so the reply is not cut in half. Only a user on the allowlist can send it, and the conversation of a background crew is never cleared by it.
 
 Clearing, by the idle reset of an ephemeral conversation or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. A reset also drops the saved summary of a persistent conversation, which stays open: a reset means start over. The log shows each change at `INFO` (`SessionLifecycle: conversation id=... idle >= 60 min, suspended with a summary` or `context reset`, `ConversationLifecycle: ... cleared on request` or `... cleared by /reset`).
+
+== Sessions
+
+Besides the shared main conversation, you can start *task sessions*: separate transcripts for a job (a migration, a feature branch, research) that survive idle time like the main one, without splitting facts or the owner profile across channels.
+
+The same commands work on every channel you use (Discord, Telegram, Slack text, WhatsApp text). They are answered before the model runs, and only a user on the allowlist can send them.
+
+[cols="2,4",options="header"]
+|===
+|Command |What it does
+
+|`/new [title]` |Starts a persistent task session bound to this chat (and thread, when the channel has threads). Becomes the conversation here until you resume another session or start a new one.
+|`/new temp [title]` |Same, but ephemeral: after the idle limit the transcript is archived and the next message here starts in the main conversation unless you open a session again.
+|`/sessions` |Lists active and suspended sessions: number, title, kind, status, idle time, where each is bound.
+|`/resume <number or title prefix>` |Binds the chosen session to this chat and thread and makes it current here.
+|`/close [number]` |Closes the current or chosen session after you confirm with `/close confirm` or `/close <number> confirm`. The main session cannot be closed.
+|`/reset` |Unchanged: clears the *current* session's transcript (see <<_conversation_context,Conversation context>>).
+|`/context` |Reports the current session: title, kind, lifetime, status, how full the model window is (tokens and percent), how many times it compacted, idle time, and whether a persisted summary exists. Counts only, never message text.
+|===
+
+On channels without native threads (WhatsApp and plain chats), replies from a task session are prefixed with `[task: <title>] ` so you always know which session answered. The main session has no prefix. Discord and Telegram list the commands in `/qlawkus` or the bot menu; Slack and WhatsApp use the typed commands.
+
+When compaction runs during your turn, the channel says once per turn how many compactions happened and roughly how many tokens were saved (for example `Compacted this session 3 times this turn, about 210000 tokens saved.`).
+
+Closed persistent sessions are kept for `qlawkus.agent.session.closed-retention-days` (default `30`) and removed on the same archive sweep that drops old transcript archives.
 
 == Discord Bot
 
@@ -122,6 +148,11 @@ The bot registers a `/qlawkus` command with subcommands:
 * `/qlawkus verbose` - cycle how much tool activity this chat sees
 * `/qlawkus status` - health check
 * `/qlawkus help` - usage info
+* `/qlawkus new` - start a task session here (`title`, optional `temp`)
+* `/qlawkus sessions` - list sessions (on Telegram and Discord, `/sessions` as text does the same)
+* `/qlawkus resume` - resume a session by number or title prefix
+* `/qlawkus close` - close a session (`confirm` required)
+* `/qlawkus context` - show context use for the session bound here
 
 It also registers three commands for the approvals and the crews:
 

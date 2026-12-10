@@ -90,6 +90,37 @@ public class DiscordSlashCommandRegistrar {
                         .description("Show usage info")
                         .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
                         .build())
+                .addOption(sessionNewSubcommand())
+                .addOption(simpleSubcommand("sessions", "List your sessions"))
+                .addOption(simpleSubcommand("context", "Show this session's context use"))
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("resume")
+                        .description("Resume a session by number or title prefix")
+                        .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
+                        .addOption(ApplicationCommandOptionData.builder()
+                                .name("target")
+                                .description("Session number or title prefix")
+                                .type(ApplicationCommandOption.Type.STRING.getValue())
+                                .required(true)
+                                .build())
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("close")
+                        .description("Close a session")
+                        .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
+                        .addOption(ApplicationCommandOptionData.builder()
+                                .name("target")
+                                .description("Optional session number or title prefix")
+                                .type(ApplicationCommandOption.Type.STRING.getValue())
+                                .required(false)
+                                .build())
+                        .addOption(ApplicationCommandOptionData.builder()
+                                .name("confirm")
+                                .description("Confirm the close")
+                                .type(ApplicationCommandOption.Type.BOOLEAN.getValue())
+                                .required(false)
+                                .build())
+                        .build())
                 .build();
         ApplicationCommandRequest note = ApplicationCommandRequest.builder()
                 .name("note")
@@ -135,6 +166,34 @@ public class DiscordSlashCommandRegistrar {
         return ApplicationCommandRequest.builder()
                 .name("reset")
                 .description("Clear this conversation's context and start fresh")
+                .build();
+    }
+
+    private static ApplicationCommandOptionData simpleSubcommand(String name, String description) {
+        return ApplicationCommandOptionData.builder()
+                .name(name)
+                .description(description)
+                .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
+                .build();
+    }
+
+    private static ApplicationCommandOptionData sessionNewSubcommand() {
+        return ApplicationCommandOptionData.builder()
+                .name("new")
+                .description("Start a task session here")
+                .type(ApplicationCommandOption.Type.SUB_COMMAND.getValue())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("title")
+                        .description("Optional session title")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("temp")
+                        .description("Ephemeral session (idle reset applies)")
+                        .type(ApplicationCommandOption.Type.BOOLEAN.getValue())
+                        .required(false)
+                        .build())
                 .build();
     }
 

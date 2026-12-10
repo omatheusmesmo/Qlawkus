@@ -74,6 +74,9 @@ class MessagingOrchestratorPreModelTest {
         orchestrator.conversationLifecycle = lifecycle;
         orchestrator.ownerChats = mock(OwnerChatDirectory.class);
         orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
+        orchestrator.sessionCommands = mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands.class);
+        orchestrator.sessionControlCards = mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards.class);
+        orchestrator.sessionCompaction = new dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker();
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.toolProgress = mock(ToolProgressSettings.class);
         when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);

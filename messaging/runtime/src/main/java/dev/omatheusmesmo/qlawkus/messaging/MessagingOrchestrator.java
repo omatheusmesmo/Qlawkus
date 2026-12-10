@@ -17,6 +17,9 @@ import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
+import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
@@ -89,6 +92,15 @@ public class MessagingOrchestrator {
     CrewCommands crewCommands;
 
     @Inject
+    SessionCommands sessionCommands;
+
+    @Inject
+    SessionControlCards sessionControlCards;
+
+    @Inject
+    SessionCompactionTracker sessionCompaction;
+
+    @Inject
     PermissionControlCards permissionControlCards;
 
     @Inject
@@ -158,6 +170,22 @@ public class MessagingOrchestrator {
         if (ConversationLifecycle.isResetCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> conversationLifecycle.clear(conversation).reply())
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
+        }
+
+        if (SessionCommands.isCommand(message.text())) {
+            if (SessionCommands.isSessionsOverview(message.text()) && supportsSessionButtons(channel)) {
+                return Uni.createFrom()
+                        .item(() -> sessionControlCards.overview(message))
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                        .flatMap(cards -> notificationService.sendCards(channel, message.replyChatId(), cards,
+                                conversation))
+                        .replaceWith(TurnOutcome.ANSWERED);
+            }
+            return Uni.createFrom()
+                    .item(() -> sessionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
                     .replaceWith(TurnOutcome.ANSWERED);
@@ -250,6 +278,10 @@ public class MessagingOrchestrator {
 
     private boolean supportsPermissionButtons(String providerId) {
         return providerRegistry.capabilitiesOf(providerId).supports(ChannelCapabilities.Feature.PERMISSION_BUTTONS);
+    }
+
+    private boolean supportsSessionButtons(String providerId) {
+        return providerRegistry.capabilitiesOf(providerId).supports(ChannelCapabilities.Feature.BUTTONS);
     }
 
     private static long lengthOf(MessagingMessage message) {
@@ -382,7 +414,9 @@ public class MessagingOrchestrator {
         }
         try {
             announce(conversationLifecycle.beginTurn(conversationId), message, conversationId);
+            sessionCompaction.beginTurn(conversationId);
             String response = invokeAgent(conversationId, message.forModel(text), message);
+            announceCompaction(conversationId, message);
             return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
             if (deliveryContextInstance.isResolvable()) {
@@ -400,6 +434,11 @@ public class MessagingOrchestrator {
                 .subscribe().with(ignored -> { },
                         err -> Log.warnf("MessagingOrchestrator: could not announce a session change on %s: %s",
                                 message.providerId(), err.getClass().getName())));
+    }
+
+    private void announceCompaction(String conversationId, MessagingMessage message) {
+        sessionCompaction.endTurnNotice(conversationId).ifPresent(line -> announce(Optional.of(line), message,
+                conversationId));
     }
 
     private String invokeAgent(String conversationId, String text, MessagingMessage message) {

@@ -7,7 +7,9 @@ import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.session.SessionRetention;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Typed;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -28,6 +30,9 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
 
   @Inject
   Event<MessagesAppendedEvent> messagesAppended;
+
+  @Inject
+  Instance<SessionRetention> sessionRetention;
 
   @Override
   @Transactional
@@ -115,6 +120,9 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
         .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
         .forEach(ChatMessageEntity::deleteByMemoryId);
     ChatMessageEntity.renameMemoryId(memoryId, ConversationId.archived(memoryId, now));
+    if (sessionRetention.isResolvable()) {
+      sessionRetention.get().purgeClosedSessions();
+    }
   }
 
   @Override

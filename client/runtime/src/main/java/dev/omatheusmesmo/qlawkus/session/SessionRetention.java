@@ -1,0 +1,38 @@
+package dev.omatheusmesmo.qlawkus.session;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * Drops closed session records that outlived {@code qlawkus.agent.session.closed-retention-days}, on the same
+ * schedule as archive purges.
+ */
+@ApplicationScoped
+public class SessionRetention {
+
+    private final AgentConfig config;
+    private final SessionStore sessions;
+
+    @Inject
+    public SessionRetention(AgentConfig config, SessionStore sessions) {
+        this.config = config;
+        this.sessions = sessions;
+    }
+
+    public void purgeClosedSessions() {
+        int days = config.session().closedRetentionDays();
+        if (days <= 0) {
+            return;
+        }
+        Instant cutoff = Instant.now().minus(days, ChronoUnit.DAYS);
+        for (Session session : sessions.list(SessionStatus.CLOSED)) {
+            if (session.closedAt() != null && session.closedAt().isBefore(cutoff)) {
+                sessions.forgetRecorded(session.id());
+            }
+        }
+    }
+}

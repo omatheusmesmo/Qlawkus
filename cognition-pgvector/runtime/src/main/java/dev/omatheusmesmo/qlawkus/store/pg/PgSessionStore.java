@@ -54,6 +54,15 @@ public class PgSessionStore implements SessionStore {
   }
 
   @Override
+  public void forgetRecorded(String id) {
+    if (!SessionIds.isStorable(id)) {
+      return;
+    }
+    repository.delete(id);
+    files.forgetRecorded(id);
+  }
+
+  @Override
   public void verifyWritable() {
     writeProbe.verify(PgWriteProbe.Table.SESSION);
     writeProbe.verify(PgWriteProbe.Table.SESSION_BINDING);

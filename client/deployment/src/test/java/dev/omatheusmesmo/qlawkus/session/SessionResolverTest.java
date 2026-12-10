@@ -236,6 +236,11 @@ class SessionResolverTest {
         }
 
         @Override
+        public void forgetRecorded(String id) {
+            sessions.removeIf(existing -> existing.id().equals(id));
+        }
+
+        @Override
         public void verifyWritable() {
         }
     }

@@ -53,4 +53,10 @@ public class SessionRepository {
         .map(SessionEntity::toSession)
         .toList();
   }
+
+  @Transactional
+  public void delete(String id) {
+    SessionBindingEntity.delete("session.id", id);
+    SessionEntity.deleteById(id);
+  }
 }

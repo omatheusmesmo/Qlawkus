@@ -175,6 +175,12 @@ public interface AgentConfig {
          */
         @WithDefault("1500")
         int summaryMaxTokens();
+
+        /**
+         * How long a closed persistent session record is kept before the same sweep that purges archives removes it.
+         */
+        @WithDefault("30")
+        int closedRetentionDays();
     }
 
     interface SharedContext {

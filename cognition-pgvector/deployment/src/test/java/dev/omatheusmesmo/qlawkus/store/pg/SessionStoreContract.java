@@ -67,6 +67,19 @@ abstract class SessionStoreContract {
   }
 
   @Test
+  void forgetRecordedDropsOnlyThatSession() {
+    Session keep = task("keep-1", SessionStatus.ACTIVE, AT);
+    Session drop = task("drop-1", SessionStatus.CLOSED, AT);
+    store().save(keep);
+    store().save(drop);
+
+    store().forgetRecorded("drop-1");
+
+    assertEquals(Optional.of(keep), store().findRecorded("keep-1"));
+    assertEquals(Optional.empty(), store().findRecorded("drop-1"));
+  }
+
+  @Test
   void aNewerCopyReplacesAnOlderOneAndAnOlderCopyIsIgnored() {
     Session newer = task("task-1", SessionStatus.CLOSED, AT.plusSeconds(60),
         new SessionBinding("discord", "99", null));

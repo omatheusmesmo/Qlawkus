@@ -18,6 +18,9 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
+import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
@@ -103,6 +106,9 @@ class MessagingOrchestratorTest {
         when(agentConfig.contextTtlMinutes()).thenReturn(60L);
         sessionStore = Mockito.mock(SessionStore.class);
         orchestrator.sessions = new DefaultSessionResolver(sessionStore, agentConfig);
+        orchestrator.sessionCommands = Mockito.mock(SessionCommands.class);
+        orchestrator.sessionControlCards = Mockito.mock(SessionControlCards.class);
+        orchestrator.sessionCompaction = new SessionCompactionTracker();
 
         @SuppressWarnings("unchecked")
         Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);
@@ -116,6 +122,18 @@ class MessagingOrchestratorTest {
 
         when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
         when(voicePreference.isRequested()).thenReturn(false);
+    }
+
+    @Test
+    void aSessionCommandNeverReachesTheModel() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(orchestrator.sessionCommands.handle(any(), any())).thenReturn("Sessions:");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/sessions"))
+                .await().indefinitely();
+
+        verify(agentService, never()).chatSync(anyString(), anyString());
+        verify(orchestrator.sessionCommands).handle(any(), any());
     }
 
     @Test

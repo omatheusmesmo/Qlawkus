@@ -50,6 +50,12 @@ public interface SessionStore {
      */
     void save(Session session);
 
+    /**
+     * Drops the recorded session. Used only after a closed session outlived
+     * {@link dev.omatheusmesmo.qlawkus.config.AgentConfig.SessionSettings#closedRetentionDays()}.
+     */
+    void forgetRecorded(String id);
+
     /** Checks whether the backend can save sessions without recording one. */
     void verifyWritable();
 }
