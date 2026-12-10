@@ -131,6 +131,16 @@ class SessionCommandsTest {
     }
 
     @Test
+    void closeSessionTitleEndingWithConfirmIsNotParsedAsConfirmation() {
+        store.save(task("task-pc", "project confirm", null));
+
+        String ask = commands.handle(message("/close project confirm"), m -> true);
+
+        assertTrue(ask.contains("project confirm"), ask);
+        assertTrue(ask.contains("/close project confirm confirm"), ask);
+    }
+
+    @Test
     void resumeByNumberAndByTitlePrefix() {
         store.save(task("task-1", "Alpha work", null));
         store.save(task("task-2", "Beta plan", null));

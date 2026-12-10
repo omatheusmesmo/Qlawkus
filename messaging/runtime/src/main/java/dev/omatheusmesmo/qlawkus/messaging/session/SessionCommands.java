@@ -185,8 +185,21 @@ public class SessionCommands {
                 selector = args;
             }
         } else if (args.toLowerCase(Locale.ROOT).endsWith(" confirm") && args.length() > " confirm".length()) {
-            confirm = true;
-            selector = args.substring(0, args.length() - " confirm".length()).strip();
+            String candidateSelector = args.substring(0, args.length() - " confirm".length()).strip();
+            List<Session> listed = openSessions();
+            boolean selectorMatchesSession = listed.stream()
+                    .anyMatch(session -> candidateSelector.equalsIgnoreCase(session.id())
+                            || (session.title() != null && candidateSelector.equalsIgnoreCase(session.title())));
+            boolean fullArgMatchesSession = listed.stream()
+                    .anyMatch(session -> args.strip().equalsIgnoreCase(session.id())
+                            || (session.title() != null && args.strip().equalsIgnoreCase(session.title())));
+            if (selectorMatchesSession && !fullArgMatchesSession) {
+                confirm = true;
+                selector = candidateSelector;
+            } else {
+                confirm = false;
+                selector = args;
+            }
         } else {
             confirm = false;
             selector = args;
