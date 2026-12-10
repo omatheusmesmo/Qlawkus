@@ -108,7 +108,7 @@ class RoutineRunnerTest {
     }
 
     @Test
-    void aRoutineAppliesTheIdleResetBeforeItsTurn() {
+    void aRoutineAppliesTheBackgroundIdleRuleBeforeItsTurn() {
         when(agent.chat(anyString(), anyString())).thenReturn("ok");
 
         run(Routine.MORNING);
@@ -116,7 +116,7 @@ class RoutineRunnerTest {
         ArgumentCaptor<String> memoryId = ArgumentCaptor.forClass(String.class);
         verify(agent).chat(memoryId.capture(), anyString());
         InOrder order = Mockito.inOrder(lifecycle, agent);
-        order.verify(lifecycle).beforeTurn(memoryId.getValue());
+        order.verify(lifecycle).beforeBackgroundTurn(memoryId.getValue());
         order.verify(agent).chat(eq(memoryId.getValue()), anyString());
     }
 

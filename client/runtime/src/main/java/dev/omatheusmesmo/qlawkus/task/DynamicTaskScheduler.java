@@ -447,7 +447,7 @@ public class DynamicTaskScheduler {
                 activityOutcome = "queued";
                 return;
             }
-            lifecycle.beforeTurn(task.memoryId());
+            lifecycle.beforeBackgroundTurn(task.memoryId());
             String response = TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
                     () -> agentRunner.chat(task.memoryId(), prompt(task))));
             if (response == null || response.isBlank()) {

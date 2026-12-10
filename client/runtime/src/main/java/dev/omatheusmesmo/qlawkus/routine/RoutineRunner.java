@@ -106,7 +106,7 @@ public class RoutineRunner {
         }
         delivery.set(memoryId, destination.providerId(), destination.chatId(), true);
         try {
-            lifecycle.beforeTurn(memoryId);
+            lifecycle.beforeBackgroundTurn(memoryId);
             String reply = WorkloadContext.callAs(WorkloadContext.BATCH,
                     () -> agent.chat(memoryId, prompt(routine)));
             if (reply == null || reply.isBlank()) {

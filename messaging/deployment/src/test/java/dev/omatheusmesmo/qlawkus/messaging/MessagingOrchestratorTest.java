@@ -131,6 +131,33 @@ class MessagingOrchestratorTest {
     }
 
     @Test
+    void aSessionChangeIsAnnouncedInTheChatThatSentTheMessageBeforeTheAnswer() {
+        String line = "Resumed the conversation after 3 h. Summary kept, 12 messages in the conversation.";
+        when(conversationLifecycle.beginTurn(ConversationId.SHARED)).thenReturn(Optional.of(line));
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("Hi there!");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        InOrder order = inOrder(notificationService);
+        order.verify(notificationService).send("telegram", "chat-1", line, ConversationId.SHARED);
+        order.verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+    }
+
+    @Test
+    void aFailedAnnouncementDoesNotStopTheTurn() {
+        when(conversationLifecycle.beginTurn(ConversationId.SHARED)).thenReturn(Optional.of("Resumed."));
+        when(notificationService.send(any(), any(), eq("Resumed."), any()))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException("chat gone")));
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("Hi there!");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+    }
+
+    @Test
     void aMessageInABoundThreadRunsItsTurnInTheConversationOfTheBoundSession() {
         Instant now = Instant.parse("2026-12-09T12:00:00Z");
         Session bound = new Session("task-1", SessionKind.TASK, SessionStatus.ACTIVE, Lifetime.PERSISTENT, null,
@@ -235,7 +262,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
 
         InOrder order = Mockito.inOrder(conversationLifecycle, agentService);
-        order.verify(conversationLifecycle).beforeTurn(ConversationId.SHARED);
+        order.verify(conversationLifecycle).beginTurn(ConversationId.SHARED);
         order.verify(agentService).chatSync(ConversationId.SHARED, "hello");
         order.verify(conversationLifecycle).afterTurn(ConversationId.SHARED);
     }

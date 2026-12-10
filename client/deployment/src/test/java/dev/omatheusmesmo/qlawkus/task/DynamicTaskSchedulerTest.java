@@ -234,14 +234,14 @@ class DynamicTaskSchedulerTest {
     }
 
     @Test
-    void aRunAppliesTheIdleResetToItsConversationBeforeTheTurn() {
+    void aRunAppliesTheBackgroundIdleRuleToItsConversationBeforeTheTurn() {
         String id = tasks.create(MEMORY, TELEGRAM, "water the plants", RECURRING).task().id();
         when(runner.chat(eq(MEMORY), anyString())).thenReturn("done");
 
         tasks.fire(id);
 
         InOrder order = Mockito.inOrder(lifecycle, runner);
-        order.verify(lifecycle).beforeTurn(MEMORY);
+        order.verify(lifecycle).beforeBackgroundTurn(MEMORY);
         order.verify(runner).chat(eq(MEMORY), anyString());
         Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> !ResultProbe.RESULTS.isEmpty());
     }
