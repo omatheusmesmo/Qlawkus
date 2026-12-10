@@ -1,9 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionKind;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
@@ -16,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +39,7 @@ class NotificationServiceTest {
     private ProviderRegistry providerRegistry;
     private FormatterRegistry formatterRegistry;
     private ChunkingService chunkingService;
+    private SessionStore sessionStore;
     private SessionReplyPrefix sessionPrefix;
     private MessagingProvider provider;
 
@@ -46,9 +54,12 @@ class NotificationServiceTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = chunkingService;
-        sessionPrefix = Mockito.mock(SessionReplyPrefix.class);
-        when(sessionPrefix.apply(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
+        sessionStore = Mockito.mock(SessionStore.class);
+        sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
         service.sessionPrefix = sessionPrefix;
+
+        when(providerRegistry.capabilitiesOf("telegram")).thenReturn(ChannelCapabilities.NONE);
+        when(sessionStore.find(any())).thenReturn(Optional.empty());
 
         when(provider.providerId()).thenReturn("telegram");
         when(provider.supportedFormat()).thenReturn(MessagingFormat.TELEGRAM_MARKDOWN_V2);
@@ -72,14 +83,28 @@ class NotificationServiceTest {
 
     @Test
     void sendWithConversationRunsTextThroughSessionPrefix() {
+        Instant now = Instant.parse("2026-12-10T12:00:00Z");
+        when(sessionStore.find("task-9")).thenReturn(Optional.of(new Session(
+                "task-9",
+                SessionKind.TASK,
+                SessionStatus.ACTIVE,
+                Lifetime.PERSISTENT,
+                null,
+                "Work",
+                null,
+                null,
+                now,
+                now,
+                now,
+                null,
+                null,
+                List.of())));
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
-        when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("prefixed"));
-        when(sessionPrefix.apply(eq("telegram"), eq("task-9"), eq("hello"))).thenReturn("prefixed");
+        when(chunkingService.chunk(eq("[task: Work] hello"), eq("telegram"))).thenReturn(List.of("[task: Work] hello"));
 
         service.send("telegram", "chat-1", "hello", "task-9").await().indefinitely();
 
-        verify(sessionPrefix).apply("telegram", "task-9", "hello");
-        verify(provider).send("chat-1", "prefixed");
+        verify(provider).send("chat-1", "[task: Work] hello");
     }
 
     @Test

@@ -187,9 +187,7 @@ public class SessionCommands {
         } else if (args.toLowerCase(Locale.ROOT).endsWith(" confirm") && args.length() > " confirm".length()) {
             String candidateSelector = args.substring(0, args.length() - " confirm".length()).strip();
             List<Session> listed = openSessions();
-            boolean selectorMatchesSession = listed.stream()
-                    .anyMatch(session -> candidateSelector.equalsIgnoreCase(session.id())
-                            || (session.title() != null && candidateSelector.equalsIgnoreCase(session.title())));
+            boolean selectorMatchesSession = resolveChoice(listed, candidateSelector).isPresent();
             boolean fullArgMatchesSession = listed.stream()
                     .anyMatch(session -> args.strip().equalsIgnoreCase(session.id())
                             || (session.title() != null && args.strip().equalsIgnoreCase(session.title())));

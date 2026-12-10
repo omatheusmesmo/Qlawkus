@@ -141,6 +141,19 @@ class SessionCommandsTest {
     }
 
     @Test
+    void closeConfirmAcceptsNumericIndexLikeResume() {
+        store.save(task("task-1", "Alpha", null));
+        store.save(task("task-2", "Beta", null));
+
+        String ask = commands.handle(message("/close 2"), m -> true);
+        assertTrue(ask.contains("Beta"), ask);
+
+        String done = commands.handle(message("/close 2 confirm"), m -> true);
+        assertTrue(done.contains("Closed"), done);
+        assertEquals(SessionStatus.CLOSED, store.findRecorded("task-2").orElseThrow().status());
+    }
+
+    @Test
     void resumeByNumberAndByTitlePrefix() {
         store.save(task("task-1", "Alpha work", null));
         store.save(task("task-2", "Beta plan", null));
