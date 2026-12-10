@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.WebApplicationException;
@@ -36,6 +37,9 @@ class NotificationServiceLogTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = chunkingService;
+        SessionReplyPrefix sessionPrefix = Mockito.mock(SessionReplyPrefix.class);
+        when(sessionPrefix.apply(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
+        service.sessionPrefix = sessionPrefix;
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
