@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Prunes oversized {@link ToolExecutionResultMessage} outputs from earlier {@code TOOL_EXCHANGE} rounds
@@ -31,25 +32,56 @@ public class ToolOutputRoundPruningStrategy implements CompactionStrategy {
 
     public static final String NAME = "tool-output-round-pruning";
 
-    private final CompactionConfig config;
+    /**
+     * What the strategy prunes: tool outputs of at least {@code minChars} characters, outside the last
+     * {@code keepLastRounds} tool exchanges, leaving a preview of {@code previewChars} characters. A negative count
+     * or length is raised to its floor: no rounds kept, one character minimum, no preview.
+     */
+    public record Options(int keepLastRounds, int minChars, int previewChars, boolean retrievalTool) {
+
+        public Options {
+            keepLastRounds = Math.max(0, keepLastRounds);
+            minChars = Math.max(1, minChars);
+            previewChars = Math.max(0, previewChars);
+        }
+    }
+
+    private final Supplier<Options> options;
     private final ToolOutputArchive archive;
 
     @Inject
     public ToolOutputRoundPruningStrategy(CompactionConfig config, ToolOutputArchive archive) {
-        this.config = config;
+        this(() -> crewOptions(config), archive);
+    }
+
+    /**
+     * Prunes with fixed options instead of those of the {@code crew} compaction profile.
+     */
+    public ToolOutputRoundPruningStrategy(Options options, ToolOutputArchive archive) {
+        this(() -> options, archive);
+    }
+
+    private ToolOutputRoundPruningStrategy(Supplier<Options> options, ToolOutputArchive archive) {
+        this.options = options;
         this.archive = archive;
     }
 
-    @Override
-    public List<ChatMessage> compact(Conversation conversation, CompactionContext context) {
+    private static Options crewOptions(CompactionConfig config) {
         CompactionConfig.Profile profile = config.hasProfile(RoutingChatMemoryProvider.CREW_PROFILE)
                 ? config.profile(RoutingChatMemoryProvider.CREW_PROFILE)
                 : config.defaultProfile();
         CompactionConfig.Profile.ToolOutputPruning pruning = profile.toolOutputPruning();
-        int keepLastRounds = Math.max(0, pruning.keepLastTurns());
-        int minChars = Math.max(1, pruning.minChars());
-        int previewChars = Math.max(0, pruning.previewChars());
-        boolean retrievalTool = pruning.retrieval() == CompactionConfig.Profile.ToolOutputPruning.Retrieval.TOOL;
+        return new Options(pruning.keepLastTurns(), pruning.minChars(), pruning.previewChars(),
+                pruning.retrieval() == CompactionConfig.Profile.ToolOutputPruning.Retrieval.TOOL);
+    }
+
+    @Override
+    public List<ChatMessage> compact(Conversation conversation, CompactionContext context) {
+        Options pruning = options.get();
+        int keepLastRounds = pruning.keepLastRounds();
+        int minChars = pruning.minChars();
+        int previewChars = pruning.previewChars();
+        boolean retrievalTool = pruning.retrievalTool();
 
         List<Conversation.Segment> segments = conversation.segments();
         List<Integer> exchangeIndices = new ArrayList<>();
