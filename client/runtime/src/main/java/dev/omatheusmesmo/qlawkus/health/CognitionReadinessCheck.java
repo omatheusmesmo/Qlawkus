@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -31,7 +32,7 @@ import org.eclipse.microprofile.health.Readiness;
  * appends to working memory. Writing facts, journals, skills, the persona and the profile happens in
  * tools and background jobs; when one of those cannot be written the agent still answers, it just
  * stops learning, so the check stays UP and names the store under {@code degraded}. The agent-created
- * task records are one such store: when they cannot be written, a task scheduled now would not survive
+ * task records and the session records (where a crew thread is bound) are such stores: when they cannot be written, a task scheduled now would not survive
  * a restart, but the tasks already registered still run. The skill
  * probes run only while {@code qlawkus.skills.enabled} is on, since a turn reads the index only then.
  * An instance that is already DOWN skips the write probes: they could not change the verdict, and
@@ -74,6 +75,9 @@ public class CognitionReadinessCheck implements HealthCheck {
     OwnerChatStore ownerChatStore;
 
     @Inject
+    SessionStore sessionStore;
+
+    @Inject
     SkillsConfig skillsConfig;
 
     @Inject
@@ -103,6 +107,7 @@ public class CognitionReadinessCheck implements HealthCheck {
         learning.put("episodic", episodicStore::verifyWritable);
         learning.put("scheduledTasks", scheduledTaskStore::verifyWritable);
         learning.put("ownerChats", ownerChatStore::verifyWritable);
+        learning.put("sessions", sessionStore::verifyWritable);
         if (skills) {
             learning.put("skills", skillStore::verifyWritable);
         }

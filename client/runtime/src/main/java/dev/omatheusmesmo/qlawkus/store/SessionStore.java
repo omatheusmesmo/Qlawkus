@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store;
 
 import dev.omatheusmesmo.qlawkus.session.LegacySessions;
 import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import java.util.List;
 import java.util.Optional;
@@ -26,10 +27,12 @@ public interface SessionStore {
     /**
      * The open session attached to exactly this chat and thread. A {@code null} {@code threadId} matches only a
      * binding with no thread, never a thread of that chat. A closed session is never found, and when several open
-     * sessions match the most recently active one is returned.
+     * sessions match the most recently active one is returned. A crew session is never matched: its binding
+     * records where the crew reports, and must not route the owner's messages to another conversation.
      */
     default Optional<Session> findByBinding(String providerId, String chatId, String threadId) {
         return list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED).stream()
+                .filter(session -> session.kind() != SessionKind.CREW)
                 .filter(session -> session.isBoundTo(providerId, chatId, threadId))
                 .findFirst();
     }

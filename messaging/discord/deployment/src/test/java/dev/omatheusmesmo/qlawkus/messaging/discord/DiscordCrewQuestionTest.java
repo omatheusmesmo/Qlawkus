@@ -58,7 +58,7 @@ class DiscordCrewQuestionTest {
     void setUp() {
         orchestrator = mock(MessagingOrchestrator.class);
         auth = mock(MessagingAuthService.class);
-        sessions = new DiscordCrewSessions();
+        sessions = new DiscordCrewSessions(new InMemorySessionStore());
         adapter = new DiscordProviderAdapter(mock(DiscordConfig.class), mock(MediaDownloader.class),
                 orchestrator, mock(DiscordSlashCommandRegistrar.class), auth, BRAND,
                 mock(DiscordPresence.class), new DiscordSlashCommands(null, auth), new DiscordAppEmojis(), sessions);
@@ -116,7 +116,7 @@ class DiscordCrewQuestionTest {
     @Test
     void mapsMessageReferenceToReplyToMessageIdInsideCrewThreadAndLeavesNonReplyNull() {
         sessions.remember("fedcba9876543210",
-                new DiscordCrewSessions.Session("100", "200", Optional.of("300")));
+                new DiscordCrewSessions.CrewPlace("100", "200", Optional.of("300")));
 
         Message replyMsg = mockMessage("300", "7", "use repo-a", Optional.of(Snowflake.of("555")));
         MessagingMessage mappedReply = adapter.mapMessage(replyMsg);

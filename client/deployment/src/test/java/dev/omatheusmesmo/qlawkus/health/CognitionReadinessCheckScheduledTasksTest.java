@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -74,6 +75,17 @@ class CognitionReadinessCheckScheduledTasksTest {
         assertEquals("approvals", response.getData().orElseThrow().get("degraded"));
     }
 
+    @Test
+    void aSessionStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {
+        CognitionReadinessCheck check = healthyCheck();
+        doThrow(new IllegalStateException("read-only file system")).when(check.sessionStore).verifyWritable();
+
+        HealthCheckResponse response = check.call();
+
+        assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
+        assertEquals("sessions", response.getData().orElseThrow().get("degraded"));
+    }
+
     private static CognitionReadinessCheck healthyCheck() {
         CognitionReadinessCheck check = new CognitionReadinessCheck();
         check.approvalStore = mock(ApprovalStore.class);
@@ -86,6 +98,7 @@ class CognitionReadinessCheckScheduledTasksTest {
         check.journalDays = mock(JournalDays.class);
         check.scheduledTaskStore = mock(ScheduledTaskStore.class);
         check.ownerChatStore = mock(OwnerChatStore.class);
+        check.sessionStore = mock(SessionStore.class);
         check.skillsConfig = mock(SkillsConfig.class);
         when(check.skillsConfig.enabled()).thenReturn(false);
         return check;

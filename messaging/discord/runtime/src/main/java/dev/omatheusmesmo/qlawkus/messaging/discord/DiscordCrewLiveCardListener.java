@@ -59,7 +59,7 @@ public class DiscordCrewLiveCardListener {
         Optional<String> messageRef = delivery.await().atMost(CARD_WAIT);
         messageRef.ifPresent(ref -> {
             sessions.remember(event.crewId(),
-                    new DiscordCrewSessions.Session(event.chatId(), ref, Optional.empty()));
+                    new DiscordCrewSessions.CrewPlace(event.chatId(), ref, Optional.empty()));
             if (adapter.isGuildChannel(event.chatId())) {
                 event.threadLine().ifPresent(line -> adapter.connectedGateway().ifPresent(gateway ->
                         sessions.attachThread(gateway, event.chatId(), ref, crewTitle(event), event.crewId(), line)));

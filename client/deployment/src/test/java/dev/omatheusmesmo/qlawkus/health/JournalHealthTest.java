@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
@@ -49,6 +50,7 @@ class JournalHealthTest {
         check.episodicStore = mock(EpisodicStore.class);
         check.scheduledTaskStore = mock(ScheduledTaskStore.class);
         check.ownerChatStore = mock(OwnerChatStore.class);
+        check.sessionStore = mock(SessionStore.class);
         check.skillsConfig = mock(SkillsConfig.class);
         when(check.skillsConfig.enabled()).thenReturn(false);
         check.journalDays = days;

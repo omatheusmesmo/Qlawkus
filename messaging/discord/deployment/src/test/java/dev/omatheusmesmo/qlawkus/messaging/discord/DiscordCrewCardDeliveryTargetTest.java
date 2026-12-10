@@ -21,8 +21,8 @@ class DiscordCrewCardDeliveryTargetTest {
 
     @Test
     void finishCardGoesToTheThreadWhenOneIsOpen() {
-        DiscordCrewSessions sessions = new DiscordCrewSessions();
-        sessions.remember("7f3a", new DiscordCrewSessions.Session("100", "200", Optional.of("999")));
+        DiscordCrewSessions sessions = new DiscordCrewSessions(new InMemorySessionStore());
+        sessions.remember("7f3a", new DiscordCrewSessions.CrewPlace("100", "200", Optional.of("999")));
         DiscordCrewCardDeliveryTarget target = new DiscordCrewCardDeliveryTarget(sessions);
         MessageCard card = MessageCard.builder(CardKind.CREW, CardState.DONE, "Crew finished")
                 .line(new OwnedText("release"))
@@ -34,8 +34,8 @@ class DiscordCrewCardDeliveryTargetTest {
 
     @Test
     void aCrewLivesInItsThreadOnDiscordOnly() {
-        DiscordCrewSessions sessions = new DiscordCrewSessions();
-        sessions.remember("7f3a", new DiscordCrewSessions.Session("100", "200", Optional.of("999")));
+        DiscordCrewSessions sessions = new DiscordCrewSessions(new InMemorySessionStore());
+        sessions.remember("7f3a", new DiscordCrewSessions.CrewPlace("100", "200", Optional.of("999")));
         DiscordCrewCardDeliveryTarget target = new DiscordCrewCardDeliveryTarget(sessions);
 
         assertEquals(Optional.of("999"), target.crewChatId("discord", "7f3a"));

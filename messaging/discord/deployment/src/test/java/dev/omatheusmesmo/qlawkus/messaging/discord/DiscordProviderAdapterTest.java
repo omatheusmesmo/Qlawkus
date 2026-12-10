@@ -113,7 +113,7 @@ class DiscordProviderAdapterTest {
         appEmojis = new DiscordAppEmojis();
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
                 Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
-                appEmojis, new DiscordCrewSessions());
+                appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -196,7 +196,7 @@ class DiscordProviderAdapterTest {
         when(auth.isAuthorized(any())).thenReturn(true);
         String id = "0123456789abcdef0123456789abcdef";
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
-                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions());
+                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
         ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn(ApprovalCallbacks.approve(id));
         InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
@@ -221,7 +221,7 @@ class DiscordProviderAdapterTest {
         MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
-                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions());
+                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
         ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn("qcrew:cancel:4f2c9a1e0b7d4c3e");
         InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
@@ -400,8 +400,8 @@ class DiscordProviderAdapterTest {
 
     @Test
     void aMessageInACrewThreadKeepsTheParentAsItsChatButIsAnsweredInTheThreadAboutThatCrew() {
-        DiscordCrewSessions sessions = new DiscordCrewSessions();
-        sessions.remember("7f3a", new DiscordCrewSessions.Session("42", "99", Optional.of("777")));
+        DiscordCrewSessions sessions = new DiscordCrewSessions(new InMemorySessionStore());
+        sessions.remember("7f3a", new DiscordCrewSessions.CrewPlace("42", "99", Optional.of("777")));
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
                 Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
                 appEmojis, sessions);
