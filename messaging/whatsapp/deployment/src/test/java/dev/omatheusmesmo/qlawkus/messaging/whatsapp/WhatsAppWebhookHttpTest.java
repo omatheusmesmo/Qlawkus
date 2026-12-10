@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.timeout;
@@ -202,6 +203,19 @@ class WhatsAppWebhookHttpTest {
 
         assertEquals(200, response.statusCode());
         assertEquals("chal-42", response.body());
+    }
+
+    @Test
+    void getVerifyEchoesTheChallengeAsPlainText() throws Exception {
+        URI verifyUri = URI.create(webhookUri
+                + "?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=%3Cb%3Echal%3C%2Fb%3E");
+        HttpRequest request = HttpRequest.newBuilder(verifyUri).GET().build();
+
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        assertEquals(200, response.statusCode());
+        assertEquals("<b>chal</b>", response.body());
+        assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/plain"));
     }
 
     private HttpResponse<String> post(byte[] rawBody, String signatureHeader) throws Exception {
