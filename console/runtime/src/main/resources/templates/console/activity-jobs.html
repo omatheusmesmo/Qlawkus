@@ -1,0 +1,27 @@
+{#if jobs.isEmpty}
+<p class="muted">No background jobs. The agent starts one for a build or a test run that would outlast a turn.</p>
+{#else}
+<table class="tbl tbl-stack">
+    <thead><tr><th>Job</th><th>Command</th><th>State</th><th>Elapsed</th><th>Output</th><th>Actions</th></tr></thead>
+    <tbody>
+    {#for job in jobs}
+        <tr id="job-{job.id}">
+            <td data-label="Job">{job.label}</td>
+            <td class="mono" data-label="Command">{job.command}</td>
+            <td data-label="State"><span class="pill{#if job.stateTone == 'ok'} pill-ok{#else if job.stateTone == 'err'} pill-err{/if}">{job.state}</span>{#if job.message} <span class="muted">{job.message}</span>{/if}</td>
+            <td data-label="Elapsed">{job.elapsed}</td>
+            <td data-label="Output">{job.output}</td>
+            <td data-label="Actions">
+                {#if job.running}
+                <div class="row-actions">
+                    <button class="btn btn-danger btn-sm" hx-post="/api/admin/jobs/{job.id}/stop" data-confirm-action="Stop job" data-confirm-target="{job.label}" data-confirm="The command and every process it started are ended. Its output so far stays readable." hx-target="#job-result" hx-swap="innerHTML" data-ok="Stopped. The job keeps its output.">Stop</button>
+                </div>
+                {#else}
+                <span class="muted">-</span>
+                {/if}
+            </td>
+        </tr>
+    {/for}
+    </tbody>
+</table>
+{/if}

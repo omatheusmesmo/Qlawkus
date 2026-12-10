@@ -117,6 +117,30 @@ curl -u qlawkus:PASSWORD -X DELETE localhost:8742/api/admin/tool-quarantine/fetc
 
 Set `qlawkus.tool.quarantine.enabled=false` to keep every tool available however often it fails.
 
+== Background jobs
+
+A build or a test run can take longer than the shell tool waits for. The agent starts it as a background job instead: `startJob` returns at once with an id, the command keeps running after the turn ends, and the agent comes back with `jobStatus` and `jobOutput` when it needs the result. `stopJob` ends a job and every process it started, and `listJobs` shows the jobs of the conversation.
+
+A job is the shell command run another way, so it answers to the same rules. The command filter, the workspace confinement, the run-as launcher with its scrubbed environment and the secret redaction apply to it as they do to `runCommand`, and so do your decisions about the command tool: an exception, a place in `qlawkus.approval.tools` or an extension requirement set for `runCommand` also holds for `startJob`, unless you decide for `startJob` itself (see xref:approvals.adoc[Owner approvals]). Denying the command tool therefore does not leave the same command open as a job.
+
+A job belongs to the conversation that started it. Another conversation, or a crew worker, sees its id as one that does not exist. The id is random and cannot be guessed. A job is `running`, then `exited` (with its exit code), `killed` (stopped on request or on shutdown) or `timed_out`.
+
+Output is bounded, and nothing a job prints reaches the agent unmasked:
+
+* Standard output and standard error are merged into one stream, redacted line by line, and written to a file under `<qlawkus.agent.state.root>/jobs`, a directory only the agent user can read. The file is written after redaction, so a command that runs as the run-as user cannot read the raw output around it.
+* Past `qlawkus.shell.jobs.max-output-bytes` the oldest half of the output is dropped and `jobOutput` says how much. Offsets keep counting the whole stream, so one the agent already holds stays valid.
+* `jobOutput` returns at most 64 KiB at a time, the tail when no offset is given.
+
+Four settings bound the jobs (`qlawkus.shell.jobs.*`, listed in xref:config-reference.adoc[the configuration reference]): `max-running` (default 4, across all conversations, a job past it is refused with a message), `max-runtime` (default 2 hours, then the job is stopped and recorded as `timed_out`), `max-output-bytes` (default 16 MiB per job) and `retention` (default 24 hours before a finished job and its output are forgotten).
+
+A job does not survive a restart as a process, but its record does. On shutdown every running job is stopped and recorded as `killed` with the reason `shutdown`, next to its output under the same directory. When the application starts again, a job still recorded as running (the application was killed, or the machine lost power) is reported as `killed` too, and the output it had written stays readable until `retention` removes it. The conversation that started a job still reaches it after a restart, and no other does. Start the work again if you need it.
+
+When a job ends by itself, or runs out of time, the chat that started it gets one line: `Job "<label>" finished with code 0 after 4m12s.`, or `Job "<label>" timed out after 2h0m0s and was stopped.` The line carries the label, the exit code and the time, never the output. A job you or the agent stopped says nothing, and neither does one started where there is no chat, such as the console. The line is not a turn: the agent does not wake up and still reads the job when it asks.
+
+The console lists every job of every conversation on the activity page, with its state, how long it ran and how much output it wrote, and a Stop button on the ones still running (see xref:console.adoc[the console]). The stop goes through `POST /api/admin/jobs/{id}/stop`, behind the same credential and the same cross-site guard as the approval decisions.
+
+Each job is one `qlawkus.shell.job` span, a child of the turn that started it when that span is still open and a root span otherwise, ended when the job ends. It carries the state and the exit code only; the command and the label never reach it. Without the `observability` capability there are no spans.
+
 == Shutdown and rollouts
 
 On SIGTERM the agent drains before it exits, and the drain is waited on, not fired and forgotten. Each part that holds something registers a listener with the platform, which runs them in two ordered phases under one budget:
@@ -124,7 +148,7 @@ On SIGTERM the agent drains before it exits, and the drain is waited on, not fir
 image::{image-root}diagrams/shutdown-sequence.svg["On SIGTERM the agent waits the shutdown delay, refuses new work, then releases resources, all inside the shutdown timeout, which fits inside the Kubernetes grace period"]
 
 * *preShutdown* refuses new work: the Telegram adapter stops polling.
-* *shutdown* releases resources: interactive shell sessions are closed, the Discord logout is awaited and the Telegram poll thread is joined.
+* *shutdown* releases resources: interactive shell sessions are closed, running background jobs are stopped, the Discord logout is awaited and the Telegram poll thread is joined.
 
 Running scheduled jobs are abandoned, not awaited. A nightly consolidation makes model calls and cannot fit any sane grace period, and the jobs are safe to cut because they are re-runnable: a second run converges on the same result.
 
@@ -483,6 +507,12 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |`qlawkus.tool.quarantined`
 |How often a tool was taken out of the catalog for failing in a row. Any count above zero means a dependency of that tool is broken, whatever the chat said.
 |`tool`
+
+|`qlawkus.shell.job.started` +
+`qlawkus.shell.job.finished` +
+`qlawkus.shell.job.duration`
+|Background jobs the agent started, how each ended and how long it ran. The `state` label of the last two is `exited`, `killed` or `timed_out`. Compare `timed_out` with the others: a rising line means builds outgrow `qlawkus.shell.jobs.max-runtime`. No command, label or id is ever a label.
+|`state`
 
 |`qlawkus.agent.tool.unknown`
 |How often the model asked for a tool that does not exist. The turn is not ended: the model gets an error result naming the tool and carries on. A count that keeps rising means the model is inventing names, often after the tool list changed.

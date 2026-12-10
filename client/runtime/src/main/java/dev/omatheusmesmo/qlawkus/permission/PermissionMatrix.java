@@ -99,7 +99,8 @@ public final class PermissionMatrix {
                 accessClass = AccessClass.EXECUTE;
             }
         }
-        Decision decision = toolException(tool).orElseGet(() -> cell(group, accessClass));
+        Decision decision = toolException(tool).or(() -> followedException(tool))
+                .orElseGet(() -> cell(group, accessClass));
         return new ToolResolution(tool, group, accessClass, decision, Optional.ofNullable(dynamicSource));
     }
 
@@ -161,6 +162,11 @@ public final class PermissionMatrix {
                     "the " + name(operation) + " default, from the configuration" + presetSuffix(configured)));
         }
         return Optional.empty();
+    }
+
+    private Optional<Decision> followedException(String tool) {
+        return ToolGates.likeOf(tool).flatMap(this::toolException).map(followed -> new Decision(followed.level(),
+                followed.layer(), followed.basis() + ", which " + tool + " follows"));
     }
 
     private Optional<Decision> toolException(String tool) {

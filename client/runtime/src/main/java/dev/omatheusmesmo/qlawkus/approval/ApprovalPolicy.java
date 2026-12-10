@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.ToolGates;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -12,7 +13,8 @@ import java.util.Optional;
  * Decides which tools wait for the owner: the ones the permission matrix says {@code ask} for, the ones
  * named in {@code qlawkus.approval.tools}, and the ones an extension asks for through
  * {@link ApprovalRequirement}. The three only ever add to each other: a matrix {@code allow} never lifts
- * a tool the list or an extension named.
+ * a tool the list or an extension named. A tool that follows another one ({@link ToolGates}) is also held for
+ * whatever holds the tool it follows.
  */
 @ApplicationScoped
 public class ApprovalPolicy implements ApprovalReasons {
@@ -47,6 +49,10 @@ public class ApprovalPolicy implements ApprovalReasons {
     /** Why the tool waits for a reason other than the matrix: the approval list or an extension. */
     @Override
     public Optional<String> reasonFor(String toolName) {
+        return reasonOf(toolName).or(() -> ToolGates.likeOf(toolName).flatMap(this::reasonOf));
+    }
+
+    private Optional<String> reasonOf(String toolName) {
         boolean extensionAsks = false;
         for (ApprovalRequirement requirement : requirements) {
             extensionAsks |= requirement.requires(toolName);

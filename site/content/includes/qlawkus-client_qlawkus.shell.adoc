@@ -679,6 +679,90 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++40+++`
 
+a| [[qlawkus-client_qlawkus-shell-jobs-max-running]] [.property-path]##link:#qlawkus-client_qlawkus-shell-jobs-max-running[`+++qlawkus.shell.jobs.max-running+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.jobs.max-running+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Maximum number of jobs running at once, across all conversations. A job started past it is refused.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_JOBS_MAX_RUNNING+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_JOBS_MAX_RUNNING+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++4+++`
+
+a| [[qlawkus-client_qlawkus-shell-jobs-max-runtime]] [.property-path]##link:#qlawkus-client_qlawkus-shell-jobs-max-runtime[`+++qlawkus.shell.jobs.max-runtime+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.jobs.max-runtime+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The longest a job may run. It is then stopped and recorded as timed_out.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_JOBS_MAX_RUNTIME+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_JOBS_MAX_RUNTIME+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-shell[icon:question-circle[title=More information about the Duration format]]
+|`+++2H+++`
+
+a| [[qlawkus-client_qlawkus-shell-jobs-max-output-bytes]] [.property-path]##link:#qlawkus-client_qlawkus-shell-jobs-max-output-bytes[`+++qlawkus.shell.jobs.max-output-bytes+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.jobs.max-output-bytes+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Maximum bytes of output kept per job. Past it the oldest output is dropped and the job says so.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_JOBS_MAX_OUTPUT_BYTES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_JOBS_MAX_OUTPUT_BYTES+++`
+endif::add-copy-button-to-env-var[]
+--
+|long
+|`+++16777216+++`
+
+a| [[qlawkus-client_qlawkus-shell-jobs-retention]] [.property-path]##link:#qlawkus-client_qlawkus-shell-jobs-retention[`+++qlawkus.shell.jobs.retention+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.shell.jobs.retention+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How long a finished job, and its output, stays listed before it is forgotten.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SHELL_JOBS_RETENTION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SHELL_JOBS_RETENTION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-shell[icon:question-circle[title=More information about the Duration format]]
+|`+++24H+++`
+
 |===
 
 ifndef::no-duration-note[]

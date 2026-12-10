@@ -119,6 +119,8 @@ Within one level a change made at runtime wins over the configuration. The exten
 
 `qlawkus.approval.tools` and the `ApprovalRequirement` beans of the Skill Hub, the MCP client and the skill scripts keep working and can only add `ask`: a matrix `allow` never lifts a tool they gate.
 
+`startJob`, which runs a shell command in the background, follows `runCommand`: an exception for `runCommand` in the matrix, a place in `qlawkus.approval.tools` and an extension requirement for it hold for `startJob` too, so a job is no way around what you decided for the command tool. An exception you set for `startJob` itself wins over the one for `runCommand`. `jobStatus`, `jobOutput` and `listJobs` read, and `stopJob` ends a job, so they follow their own access class like any other tool.
+
 === Presets
 
 |===

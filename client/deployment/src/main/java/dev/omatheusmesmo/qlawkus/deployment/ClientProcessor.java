@@ -28,6 +28,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRecorder;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.shell.JobShutdownListener;
 import dev.omatheusmesmo.qlawkus.tool.shell.PtyShutdownListener;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
@@ -253,6 +254,15 @@ class ClientProcessor {
     @BuildStep
     ShutdownListenerBuildItem drainPtySessionsOnShutdown() {
         return new ShutdownListenerBuildItem(new PtyShutdownListener());
+    }
+
+    /**
+     * Registers the stop of the background jobs with the same shutdown sequence as the PTY drain, so a job does not
+     * outlive the process that started it.
+     */
+    @BuildStep
+    ShutdownListenerBuildItem stopBackgroundJobsOnShutdown() {
+        return new ShutdownListenerBuildItem(new JobShutdownListener());
     }
 
     /**

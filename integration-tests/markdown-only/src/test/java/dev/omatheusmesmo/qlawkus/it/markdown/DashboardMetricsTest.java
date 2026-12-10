@@ -124,6 +124,8 @@ class DashboardMetricsTest {
         meters.toolQuarantined("dashboard-probe");
         meters.unknownTool();
         meters.turnCeiling("UPDATE");
+        meters.shellJobStarted();
+        meters.shellJobFinished("exited", Duration.ofSeconds(1));
         meters.turnGate("dashboard-probe", AgentMeters.GATE_PASS);
         meters.turnGateDuration("dashboard-probe", Duration.ofMillis(20));
         meters.store("FactStore", "markdown", "store", took, true);

@@ -6,7 +6,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
 
 /**
- * How the gated shell, skill script and file calls read on an approval card. A command is shown because it
+ * How the gated shell, background job, skill script and file calls read on an approval card. A command is shown because it
  * is what the owner is approving; a script's arguments are not.
  */
 final class ShellSummaries {
@@ -15,6 +15,10 @@ final class ShellSummaries {
             .tool("runCommand", args -> new ApprovalEffect("Approve running a command?",
                     "Run " + ApprovalText.quoted(args, "command", "a command") + " in "
                             + ApprovalText.plain(args, "workdir", "the workspace"), "Run", "Don't run"))
+            .tool("startJob", args -> new ApprovalEffect("Approve starting a background job?",
+                    "Run " + ApprovalText.quoted(args, "command", "a command") + " in "
+                            + ApprovalText.plain(args, "workdir", "the workspace") + " in the background",
+                    "Start", "Don't start"))
             .tool("runInstalledSkillScript", ShellSummaries::skillScript)
             .tool("runSkillScript", ShellSummaries::skillScript)
             .tool("deleteFile", args -> new ApprovalEffect("Approve deleting a file?",

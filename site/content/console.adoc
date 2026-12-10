@@ -187,6 +187,8 @@ Results and briefs are shown as plain text: a result that contains HTML or a Mar
 
 `/console/activity` is a single read-only timeline of everything the agent ran in the background: agent-scheduled tasks, heartbeat beats, weekly and morning routines, background crews, and the five nightly jobs. Each row shows when the run finished (in `qlawkus.agent.timezone`), its kind, its identifier (task id, crew id, routine, `heartbeat`, or job identity), its outcome, how long it took, its destination provider when one applied, and a *Waiting on you* link to xref:approvals.adoc[Approvals] when a matching gated tool call is still pending.
 
+Above the timeline, *Background jobs* lists the commands the agent started with `startJob`, across every conversation: the job's label and command (secrets masked), its state, how long it ran and how much output it wrote. The list refreshes every five seconds while the tab is visible. A job that is still running has a *Stop* button, which ends the command and every process it started and asks you to confirm first; the output written so far stays readable to the agent until the job's retention ends. See xref:operations.adoc#_background_jobs[Background jobs] for the limits.
+
 Filter the timeline by kind, outcome, or *Only waiting on me* without leaving the page. The timeline records identifiers, outcomes, destinations, and durations only: task instructions, prompts, tool arguments, and replies never appear in the log or on the page. Entries are kept for `qlawkus.activity.retention-days` days (default `14`) and pruned automatically.
 
 === Voice

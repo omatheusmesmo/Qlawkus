@@ -62,6 +62,10 @@ public class AgentMeters {
     public static final String TOOL_UNKNOWN = "qlawkus.agent.tool.unknown";
     public static final String TURN_CEILING = "qlawkus.agent.turn.ceiling";
 
+    public static final String SHELL_JOB_STARTED = "qlawkus.shell.job.started";
+    public static final String SHELL_JOB_FINISHED = "qlawkus.shell.job.finished";
+    public static final String SHELL_JOB_DURATION = "qlawkus.shell.job.duration";
+
     /** The {@code tier} tag of {@link #MODEL_FALLBACK} when the same-provider secondary takes over. */
     public static final String TIER_SECONDARY = "secondary";
 
@@ -221,6 +225,7 @@ public class AgentMeters {
     private static final String TAG_REASON = "reason";
     private static final String TAG_QUESTION = "question";
     private static final String TAG_JOB = "job";
+    private static final String TAG_STATE = "state";
     private static final String TAG_SURFACE = "surface";
     private static final String TAG_ACCESS = "access";
     private static final String TAG_TIER = "tier";
@@ -457,6 +462,25 @@ public class AgentMeters {
         if (registry != null) {
             registry.timer(TURN_GATE_DURATION, Tags.of(TAG_QUESTION, question)).record(took);
         }
+    }
+
+    /** Counts one background job the shell started, so the dashboard can set it against how each one ended. */
+    public void shellJobStarted() {
+        if (registry != null) {
+            registry.counter(SHELL_JOB_STARTED).increment();
+        }
+    }
+
+    /**
+     * Records the end of one background job: counted and timed by how it ended ({@code exited}, {@code killed} or
+     * {@code timed_out}). The state is the only tag, so no command, label or id reaches a meter.
+     */
+    public void shellJobFinished(String state, Duration took) {
+        if (registry == null) {
+            return;
+        }
+        registry.counter(SHELL_JOB_FINISHED, Tags.of(TAG_STATE, state)).increment();
+        registry.timer(SHELL_JOB_DURATION, Tags.of(TAG_STATE, state)).record(took);
     }
 
     /** Records one tool invocation, tagged per tool and by outcome because the aggregate hides which one broke. */

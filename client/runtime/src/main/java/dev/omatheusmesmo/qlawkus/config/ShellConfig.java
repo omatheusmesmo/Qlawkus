@@ -27,6 +27,36 @@ public interface ShellConfig {
     int defaultTimeout();
 
     /**
+     * The bounds on background jobs.
+     */
+    interface Jobs {
+
+        /**
+         * Maximum number of jobs running at once, across all conversations. A job started past it is refused.
+         */
+        @WithDefault("4")
+        int maxRunning();
+
+        /**
+         * The longest a job may run. It is then stopped and recorded as timed_out.
+         */
+        @WithDefault("2h")
+        Duration maxRuntime();
+
+        /**
+         * Maximum bytes of output kept per job. Past it the oldest output is dropped and the job says so.
+         */
+        @WithDefault("16777216")
+        long maxOutputBytes();
+
+        /**
+         * How long a finished job, and its output, stays listed before it is forgotten.
+         */
+        @WithDefault("24h")
+        Duration retention();
+    }
+
+    /**
      * Maximum bytes captured per stream (stdout/stderr).
      */
     @WithDefault("1048576")
@@ -182,6 +212,11 @@ public interface ShellConfig {
      * PTY session configuration.
      */
     PtyConfig pty();
+
+    /**
+     * Background jobs: commands the agent starts and reads later instead of waiting for them.
+     */
+    Jobs jobs();
 
     /**
      * PTY session settings.

@@ -162,10 +162,10 @@ The platform then supplies what would otherwise be hand-written per subsystem: t
 A `@Observes ShutdownEvent` would need its own timeout in every bean, and they would drift.
 
 The phases carry meaning.
-`preShutdown` refuses new work (Telegram stops polling); `shutdown` releases resources (PTY sessions closed, Discord logout awaited, poll thread joined).
+`preShutdown` refuses new work (Telegram stops polling); `shutdown` releases resources (PTY sessions closed, running background jobs stopped by `JobShutdownListener`, Discord logout awaited, poll thread joined).
 Two rules keep this correct: **`done()` belongs in a `finally`** - a listener that throws before acknowledging costs the full timeout on every rollout, silently - and each listener swallows its own exception, so one broken drain cannot stop the others.
 
-The listener instance is built during augmentation, before any container exists, so it holds no bean reference and resolves what it needs from `Arc.container()` at shutdown, guarded by `isRunning()`.
+The listener instance is built during augmentation, before any container exists, so it holds no bean reference and resolves what it needs from `Arc.container()` at shutdown, guarded by `isRunning()`. Keep it field-free like `PtyShutdownListener`, since the instance is created at build time and handed to the platform: a test seam goes in as a method argument (`JobShutdownListener.shutdown(notification, registry)`), not as a field.
 
 **Running jobs are abandoned, not awaited.** A nightly consolidation makes model calls and cannot fit any sane grace period, so the scheduler simply stops.
 That is only safe because the jobs are re-runnable, which was audited rather than assumed: purge, curation, skill lifecycle and cleanup all converge on a second run.
