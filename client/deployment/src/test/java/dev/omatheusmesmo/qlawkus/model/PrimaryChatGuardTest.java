@@ -9,9 +9,12 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.net.ConnectException;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import java.util.logging.LogRecord;
@@ -36,9 +39,17 @@ class PrimaryChatGuardTest {
     @Inject
     PrimaryChatGuard guard;
 
+    @Inject
+    SecondaryChatGuard secondaryGuard;
+
+    @Inject
+    EmbeddingGuard embeddingGuard;
+
     @BeforeEach
     void resetCircuit() {
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT);
+        CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_SECONDARY_CHAT);
+        CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_EMBEDDING);
     }
 
     @Test
@@ -101,6 +112,91 @@ class PrimaryChatGuardTest {
             assertEquals("Primary chat model failed: RuntimeException. Answering with the fallback tier.",
                     warningContaining(logs, "Primary chat model failed"));
         }
+    }
+
+    @Test
+    void aTimeoutIsNotRetriedAndTheWarningNamesTheTimeoutAndTheAction() {
+        AtomicInteger primaryAttempts = new AtomicInteger();
+
+        try (CapturedLogs logs = new CapturedLogs()) {
+            ChatResponse response = guard.call(
+                    () -> {
+                        primaryAttempts.incrementAndGet();
+                        throw new ProcessingException(new TimeoutException("no answer"));
+                    },
+                    () -> response("fallback"));
+
+            assertEquals("fallback", text(response));
+            assertEquals(1, primaryAttempts.get(), "the endpoint already held the call for the whole timeout");
+            assertEquals("Primary chat model failed: The model did not answer within its timeout. "
+                    + "Raise LLM_TIMEOUT for the primary model or LLM_SECONDARY_TIMEOUT for the secondary one, or choose a faster model. "
+                    + "Answering with the fallback tier.", warningContaining(logs, "Primary chat model failed"));
+        }
+    }
+
+    @Test
+    void aSecondaryThatTimesOutIsNotRetriedBeforeOllamaAnswers() {
+        AtomicInteger secondaryAttempts = new AtomicInteger();
+
+        ChatResponse response = secondaryGuard.call(
+                () -> {
+                    secondaryAttempts.incrementAndGet();
+                    throw new ProcessingException(new TimeoutException("no answer"));
+                },
+                () -> response("ollama"));
+
+        assertEquals("ollama", text(response));
+        assertEquals(1, secondaryAttempts.get());
+    }
+
+    @Test
+    void anEmbeddingThatTimesOutIsNotRetriedBeforeTheFallbackAnswers() {
+        AtomicInteger embeddingAttempts = new AtomicInteger();
+
+        String vector = embeddingGuard.call(
+                () -> {
+                    embeddingAttempts.incrementAndGet();
+                    throw new ProcessingException(new TimeoutException("no answer"));
+                },
+                () -> "fallback-vector");
+
+        assertEquals("fallback-vector", vector);
+        assertEquals(1, embeddingAttempts.get());
+    }
+
+    @Test
+    void aRefusedConnectionIsStillRetriedAsOftenAsConfigured() {
+        AtomicInteger primaryAttempts = new AtomicInteger();
+
+        guard.call(
+                () -> {
+                    primaryAttempts.incrementAndGet();
+                    throw new ProcessingException(new ConnectException("refused"));
+                },
+                () -> response("fallback"));
+
+        assertEquals(3, primaryAttempts.get(), "1 initial attempt + 2 retries, per the test-profile config");
+    }
+
+    @Test
+    void timeoutsStillOpenTheCircuitSoTheNextCallSkipsThePrimary() {
+        AtomicInteger primaryAttempts = new AtomicInteger();
+        Supplier<ChatResponse> silent = () -> {
+            primaryAttempts.incrementAndGet();
+            throw new ProcessingException(new TimeoutException("no answer"));
+        };
+
+        for (int call = 0; call < 3; call++) {
+            guard.call(silent, () -> response("fallback"));
+        }
+
+        assertEquals(CircuitBreakerState.OPEN,
+                CircuitBreakerMaintenance.get().currentState(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT));
+        assertEquals(3, primaryAttempts.get());
+
+        guard.call(silent, () -> response("fallback"));
+
+        assertEquals(3, primaryAttempts.get(), "an open circuit goes straight to the next tier");
     }
 
     @Test

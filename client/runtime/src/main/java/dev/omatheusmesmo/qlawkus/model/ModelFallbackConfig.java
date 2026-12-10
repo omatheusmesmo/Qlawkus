@@ -45,6 +45,14 @@ public interface ModelFallbackConfig {
     int retryMaxAttempts();
 
     /**
+     * Upper bound for all attempts of one model call on one tier, retries and the waits between them
+     * included. It must be longer than the initial retry delay. Keep it above the sum of the backoff
+     * delays (210 seconds with the defaults), or the last retries never run.
+     */
+    @WithDefault("5m")
+    Duration retryMaxDuration();
+
+    /**
      * Delay before the first retry.
      */
     @WithDefault("30s")

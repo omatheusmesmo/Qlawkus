@@ -28,6 +28,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++3+++`
 
+a| [[qlawkus-client_qlawkus-model-retry-max-duration]] [.property-path]##link:#qlawkus-client_qlawkus-model-retry-max-duration[`+++qlawkus.model.retry-max-duration+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.model.retry-max-duration+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Upper bound for all attempts of one model call on one tier, retries and the waits between them included. It must be longer than the initial retry delay. Keep it above the sum of the backoff delays (210 seconds with the defaults), or the last retries never run.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MODEL_RETRY_MAX_DURATION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MODEL_RETRY_MAX_DURATION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-model[icon:question-circle[title=More information about the Duration format]]
+|`+++5M+++`
+
 a| [[qlawkus-client_qlawkus-model-retry-initial-delay]] [.property-path]##link:#qlawkus-client_qlawkus-model-retry-initial-delay[`+++qlawkus.model.retry-initial-delay+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.model.retry-initial-delay+++[]

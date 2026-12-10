@@ -41,6 +41,7 @@ public class SecondaryChatGuard {
     private final WorkloadGuards workloads;
     private final AgentMeters meters;
     private final ThreadLocal<PrimaryChatGuard.Tier> currentFallback = new ThreadLocal<>();
+    private final ClientDeadline deadline = ClientDeadline.forModel("secondary");
 
     @Inject
     public SecondaryChatGuard(ModelFallbackConfig config, AgentMeters meters, WorkloadGuards workloads) {
@@ -55,6 +56,7 @@ public class SecondaryChatGuard {
         return TypedGuard.create(ChatResponse.class)
                 .withRetry()
                 .maxRetries(RETRIES)
+                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
                 .abortOn(PrimaryChatGuard.RETRY_ABORTS_ON)
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
                 .withExponentialBackoff()
@@ -70,7 +72,7 @@ public class SecondaryChatGuard {
                 .done()
                 .withFallback()
                 .skipOn(ModelScope.BudgetExhausted.class)
-                .handler(cause -> onFallback())
+                .handler(this::onFallback)
                 .done()
                 .build();
     }
@@ -83,15 +85,22 @@ public class SecondaryChatGuard {
         String workload = resolve(WorkloadContext.current());
         currentFallback.set(new PrimaryChatGuard.Tier(AgentMeters.TIER_FALLBACK, ollama));
         try {
-            return guards.get(workload).get(secondary);
+            return guards.get(workload).get(() -> ModelTimeoutException.guarding(secondary));
         } finally {
             currentFallback.remove();
         }
     }
 
-    private ChatResponse onFallback() {
+    /** Runs the blocking secondary call under the deadline described on {@link ClientDeadline}. */
+    public ChatResponse withDeadline(Supplier<ChatResponse> call) {
+        return deadline.run(call);
+    }
+
+    private ChatResponse onFallback(Throwable cause) {
         PrimaryChatGuard.Tier tier = currentFallback.get();
         meters.fallback(AgentMeters.SURFACE_CHAT, tier.name());
+        Log.warnf("Secondary chat model failed: %s Answering with the %s tier.", ModelProblems.explain(cause),
+                tier.name());
         return tier.serve().get();
     }
 

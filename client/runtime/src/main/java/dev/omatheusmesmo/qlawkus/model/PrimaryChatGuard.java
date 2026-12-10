@@ -52,7 +52,8 @@ public class PrimaryChatGuard {
      * {@code abortOn} also covers an already-open circuit: retrying into a breaker that just rejected
      * the call wastes the backoff budget on certain rejections, so this aborts straight to fallback.
      */
-    static final List<Class<? extends Throwable>> RETRY_ABORTS_ON = concat(NON_RETRYABLE, CircuitBreakerOpenException.class);
+    static final List<Class<? extends Throwable>> RETRY_ABORTS_ON =
+            concat(concat(NON_RETRYABLE, CircuitBreakerOpenException.class), ModelTimeoutException.class);
 
     static List<Class<? extends Throwable>> concat(
             List<Class<? extends Throwable>> base, Class<? extends Throwable> extra) {
@@ -66,6 +67,7 @@ public class PrimaryChatGuard {
     private final AgentMeters meters;
     private final PermanentFailures failures;
     private final ThreadLocal<Tier> currentFallback = new ThreadLocal<>();
+    private final ClientDeadline deadline = ClientDeadline.forModel("primary");
 
     /** The next tier for the call in flight: its meter tag and the attempt that serves it. */
     record Tier(String name, Supplier<ChatResponse> serve) {
@@ -93,6 +95,7 @@ public class PrimaryChatGuard {
         TypedGuard.Builder<ChatResponse> builder = TypedGuard.create(ChatResponse.class)
                 .withRetry()
                 .maxRetries(config.retryMaxAttempts())
+                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
                 .abortOn(RETRY_ABORTS_ON)
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
                 .withExponentialBackoff()
@@ -161,6 +164,11 @@ public class PrimaryChatGuard {
         return tier.serve().get();
     }
 
+    /** Runs the blocking primary call under the deadline described on {@link ClientDeadline}. */
+    public ChatResponse withDeadline(Supplier<ChatResponse> call) {
+        return deadline.run(call);
+    }
+
     /**
      * Runs {@code primary} through the active workload guard (bulkhead, retries, circuit breaker)
      * without switching to a fallback tier on failure.
@@ -168,7 +176,7 @@ public class PrimaryChatGuard {
     public ChatResponse callWithoutFallback(Supplier<ChatResponse> primary) {
         String workload = resolve(WorkloadContext.current());
         currentFallback.remove();
-        return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, primary));
+        return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(primary)));
     }
 
     /**
@@ -188,7 +196,7 @@ public class PrimaryChatGuard {
         String workload = resolve(WorkloadContext.current());
         currentFallback.set(new Tier(tier, fallback));
         try {
-            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, primary));
+            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(primary)));
         } finally {
             currentFallback.remove();
         }
