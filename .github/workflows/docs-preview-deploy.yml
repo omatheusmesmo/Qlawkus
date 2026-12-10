@@ -28,14 +28,33 @@ jobs:
 
       - name: Read PR id
         id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          echo "id=$(<pr-id.txt)" >> $GITHUB_OUTPUT
+          # pr-id.txt comes from the pull request build, so it is untrusted input: accept digits only, then
+          # require that the pull request it names is the one whose head commit built the artifact.
+          id="$(head -n 1 pr-id.txt | tr -d '\r')"
           rm -f pr-id.txt
+          if ! [[ "$id" =~ ^[0-9]{1,9}$ ]]; then
+            echo "pr-id.txt does not hold a pull request number" >&2
+            exit 1
+          fi
+          head="$(gh pr view "$id" --json headRefOid --jq .headRefOid)"
+          if [ "$head" != "$HEAD_SHA" ]; then
+            echo "pull request $id does not have $HEAD_SHA as its head commit" >&2
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
       - name: Publish to Surge.sh
+        env:
+          PR_ID: ${{ steps.pr.outputs.id }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}
         run: |
           for i in 1 2 3; do
-            npx surge ./ --domain https://qlawkus-docs-${{ steps.pr.outputs.id }}-preview.surge.sh --token ${{ secrets.SURGE_TOKEN }} && exit 0
+            npx surge ./ --domain "https://qlawkus-docs-${PR_ID}-preview.surge.sh" --token "$SURGE_TOKEN" && exit 0
             echo "Attempt $i failed, retrying in 15s..."
             sleep 15
           done
