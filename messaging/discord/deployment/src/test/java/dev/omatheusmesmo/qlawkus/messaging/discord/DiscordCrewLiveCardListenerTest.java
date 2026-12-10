@@ -30,7 +30,7 @@ class DiscordCrewLiveCardListenerTest {
         when(adapter.isGuildChannel("42")).thenReturn(false);
         when(adapter.sendCard(eq("42"), any())).thenReturn(Uni.createFrom().item(Optional.of("m1")));
         when(adapter.updateCard(eq("42"), eq("m1"), any())).thenReturn(Uni.createFrom().item(Optional.of("m1")));
-        DiscordCrewLiveCardListener listener = new DiscordCrewLiveCardListener(adapter, new DiscordCrewSessions(),
+        DiscordCrewLiveCardListener listener = new DiscordCrewLiveCardListener(adapter, new DiscordCrewSessions(new InMemorySessionStore()),
                 mock(DiscordPresence.class));
 
         listener.onCrewLiveCard(event(CardState.WORKING, CrewLiveCardEvent.Phase.STARTED));

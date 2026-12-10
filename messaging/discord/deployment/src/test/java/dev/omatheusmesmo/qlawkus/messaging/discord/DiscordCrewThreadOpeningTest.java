@@ -28,7 +28,7 @@ class DiscordCrewThreadOpeningTest {
 
     private final RestChannel threadChannel = mock(RestChannel.class);
 
-    private final DiscordCrewSessions sessions = new DiscordCrewSessions();
+    private final DiscordCrewSessions sessions = new DiscordCrewSessions(new InMemorySessionStore());
 
     @Test
     void theOpeningLineCarriesANonceDiscordAccepts() {

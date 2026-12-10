@@ -78,6 +78,34 @@ class SessionResolverTest {
         assertEquals("task-1", idOf(SessionRequest.of(SessionOrigin.CONSOLE).inSession("task-1")));
     }
 
+    private static Session crew(String crewId, SessionBinding binding) {
+        return new Session(ConversationId.CREW_PREFIX + crewId, SessionKind.CREW, SessionStatus.ACTIVE,
+                Lifetime.EPHEMERAL, null, null, null, null, NOW, NOW, NOW, null, null, List.of(binding));
+    }
+
+    @Test
+    void aCrewThreadBindingRecordsWhereTheCrewReportsAndNeverRoutesTheOwnersMessage() {
+        store.save(crew("7f3a7f3a7f3a7f3a", new SessionBinding("discord", "c1", "t9")));
+
+        assertEquals(ConversationId.SHARED, idOf(SessionRequest.chat("discord", "c1", "t9")));
+    }
+
+    @Test
+    void aCrewThreadBindingLeavesTheChatOnItsOwnConversationWhenTheContextIsNotShared() {
+        when(sharedContext.enabled()).thenReturn(false);
+        store.save(crew("7f3a7f3a7f3a7f3a", new SessionBinding("discord", "c1", "t9")));
+
+        assertEquals("discord:c1", idOf(SessionRequest.chat("discord", "c1", "t9")));
+    }
+
+    @Test
+    void aTaskBoundToTheSameThreadStillWinsOverACrewBinding() {
+        store.save(crew("7f3a7f3a7f3a7f3a", new SessionBinding("discord", "c1", "t9")));
+        store.save(task("task-1", SessionStatus.ACTIVE, new SessionBinding("discord", "c1", "t9")));
+
+        assertEquals("task-1", idOf(SessionRequest.chat("discord", "c1", "t9")));
+    }
+
     @Test
     void aBoundThreadResolvesToItsSession() {
         store.save(task("task-1", SessionStatus.ACTIVE, new SessionBinding("discord", "c1", "t9")));

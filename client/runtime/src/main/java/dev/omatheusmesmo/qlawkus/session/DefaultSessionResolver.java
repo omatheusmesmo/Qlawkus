@@ -14,7 +14,9 @@ import java.util.Optional;
  * <ol>
  * <li>the session the request names, which must exist and not be closed;
  * <li>the open session bound to exactly this provider, chat and thread, a {@code null} thread matching only a
- * binding with no thread, so a thread nobody bound never borrows the session of its chat;
+ * binding with no thread, so a thread nobody bound never borrows the session of its chat. A crew session is
+ * not one of them: its binding records the thread where the crew reports, and the owner's question there is
+ * still answered in the owner's conversation;
  * <li>the conversation of the origin: the heartbeat and the startup thought keep their own system
  * conversations;
  * <li>the main session, {@link ConversationId#SHARED}. With {@code qlawkus.agent.shared-context.enabled} off,
