@@ -30,7 +30,9 @@ public class SessionControlCards {
 
     public List<MessageCard> overview(MessagingMessage message) {
         List<Session> sessions = store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED).stream()
-                .filter(session -> session.kind() != SessionKind.CREW && session.kind() != SessionKind.SYSTEM)
+                .filter(session -> session.kind() != SessionKind.CREW
+                        && session.kind() != SessionKind.SYSTEM
+                        && session.kind() != SessionKind.MAIN)
                 .toList();
         if (sessions.isEmpty()) {
             return List.of(MessageCard.builder(CardKind.NOTICE, CardState.WAITING, "Sessions")
