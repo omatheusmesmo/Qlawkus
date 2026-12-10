@@ -172,13 +172,25 @@ public class SessionCommands {
     }
 
     private String handleClose(MessagingMessage message, String args) {
-        String[] words = args.isBlank() ? new String[0] : args.split("\\s+");
-        boolean confirm = words.length > 0 && "confirm".equalsIgnoreCase(words[words.length - 1]);
-        String selector = confirm && words.length > 1
-                ? String.join(" ", List.of(words).subList(0, words.length - 1))
-                : (confirm ? "" : args);
         SessionBinding place = bindingOf(message);
         String placeKey = placeKey(place);
+        boolean confirm;
+        String selector;
+        if (args.equalsIgnoreCase("confirm")) {
+            if (pendingClose.containsKey(placeKey)) {
+                confirm = true;
+                selector = "";
+            } else {
+                confirm = false;
+                selector = args;
+            }
+        } else if (args.toLowerCase(Locale.ROOT).endsWith(" confirm") && args.length() > " confirm".length()) {
+            confirm = true;
+            selector = args.substring(0, args.length() - " confirm".length()).strip();
+        } else {
+            confirm = false;
+            selector = args;
+        }
         Optional<Session> target = selector.isBlank()
                 ? store.findByBinding(place.providerId(), place.chatId(), place.threadId())
                 : resolveChoice(openSessions(), selector);

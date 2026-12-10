@@ -101,7 +101,7 @@ class SessionCommandsTest {
     void closeRefusesTheMainSession() {
         store.save(mainSession());
 
-        String reply = commands.handle(message("/close confirm"), m -> true);
+        String reply = commands.handle(message("/close"), m -> true);
 
         assertEquals("The main session cannot be closed.", reply);
     }
@@ -117,6 +117,17 @@ class SessionCommandsTest {
         assertTrue(done.contains("Closed"), done);
         verify(transcripts).archiveMessages("task-1");
         assertEquals(SessionStatus.CLOSED, store.findRecorded("task-1").orElseThrow().status());
+    }
+
+    @Test
+    void closeConfirmKeywordWithoutPendingSelectsSessionTitle() {
+        store.save(task("task-c", "confirm", new SessionBinding("telegram", "7", null)));
+        store.save(task("task-1", "other", null));
+
+        String ask = commands.handle(message("/close confirm"), m -> true);
+
+        assertTrue(ask.contains("Send /close confirm confirm"), ask);
+        assertTrue(ask.contains("task-c"), ask);
     }
 
     @Test
