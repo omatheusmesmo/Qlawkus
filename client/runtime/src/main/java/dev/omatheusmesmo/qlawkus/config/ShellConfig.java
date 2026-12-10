@@ -110,7 +110,8 @@ public interface ShellConfig {
     Optional<String> runAs();
 
     /**
-     * Regex patterns for shell prompt detection.
+     * Regex patterns for shell prompt detection, in RE2 syntax: no back-references or lookaround, and a
+     * pattern that uses them is skipped with a warning.
      */
     Optional<List<String>> prompts();
 

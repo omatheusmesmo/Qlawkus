@@ -11,7 +11,7 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import java.util.List;
-import java.util.regex.Pattern;
+import com.google.re2j.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -211,6 +211,13 @@ class InteractiveShellToolTest {
     void compilePromptPatterns_invalidPattern_skippedGracefully() {
         List<Pattern> patterns = sessionManager.compilePromptPatterns(List.of("[invalid", ">>> "));
         assertEquals(1, patterns.size(), "Invalid regex should be skipped, valid one kept");
+        assertEquals(">>> ", patterns.get(0).pattern());
+    }
+
+    @Test
+    void compilePromptPatterns_backtrackingConstruct_skipped() {
+        List<Pattern> patterns = sessionManager.compilePromptPatterns(List.of("(a)\\1", ">>> "));
+        assertEquals(1, patterns.size(), "A pattern needing a backtracking engine must be refused");
         assertEquals(">>> ", patterns.get(0).pattern());
     }
 

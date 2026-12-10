@@ -19,7 +19,7 @@ public class InteractiveShellTool {
             + "Returns a sessionId for use with readSession/sendInput/closeSession. "
             + "Parameters: command (optional) — the command to run (defaults to system shell), "
             + "workdir (optional) — working directory (defaults to workspace root), "
-            + "prompts (optional) — comma-separated regex patterns to detect shell prompts (e.g. \"[#$>] \",\">>> \"). "
+            + "prompts (optional) — comma-separated RE2 regex patterns (no back-references or lookaround) to detect shell prompts (e.g. \"[#$>] \",\">>> \"). "
             + "readSession will include promptDetected=true when a prompt pattern matches.")
     public String startSession(String command, String workdir, String prompts) {
         try {
