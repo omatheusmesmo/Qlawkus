@@ -13,7 +13,9 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryFiles.Store
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import dev.omatheusmesmo.qlawkus.session.SessionRetention;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,15 +42,27 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
 
   private final MarkdownWorkingMemoryFiles files;
   private final Event<MessagesAppendedEvent> messagesAppended;
+  private final Instance<SessionRetention> sessionRetention;
 
   @Inject
-  public MarkdownWorkingMemoryStore(AgentConfig config, Event<MessagesAppendedEvent> messagesAppended) {
-    this(config.workingMemory().root(), messagesAppended);
+  public MarkdownWorkingMemoryStore(
+          AgentConfig config,
+          Event<MessagesAppendedEvent> messagesAppended,
+          Instance<SessionRetention> sessionRetention) {
+    this(config.workingMemory().root(), messagesAppended, sessionRetention);
   }
 
   public MarkdownWorkingMemoryStore(String root, Event<MessagesAppendedEvent> messagesAppended) {
+    this(root, messagesAppended, null);
+  }
+
+  MarkdownWorkingMemoryStore(
+          String root,
+          Event<MessagesAppendedEvent> messagesAppended,
+          Instance<SessionRetention> sessionRetention) {
     this.files = new MarkdownWorkingMemoryFiles(Path.of(root));
     this.messagesAppended = messagesAppended;
+    this.sessionRetention = sessionRetention;
   }
 
   @Override
@@ -130,6 +144,9 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
         .forEach(files::delete);
     if (files.exists(memoryId)) {
       files.move(memoryId, ConversationId.archived(memoryId, now));
+    }
+    if (sessionRetention != null && sessionRetention.isResolvable()) {
+      sessionRetention.get().purgeClosedSessions();
     }
   }
 

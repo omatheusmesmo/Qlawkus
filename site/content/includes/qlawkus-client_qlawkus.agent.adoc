@@ -91,6 +91,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++1500+++`
 
+a| [[qlawkus-client_qlawkus-agent-session-closed-retention-days]] [.property-path]##link:#qlawkus-client_qlawkus-agent-session-closed-retention-days[`+++qlawkus.agent.session.closed-retention-days+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.session.closed-retention-days+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How long a closed persistent session record is kept before the same sweep that purges archives removes it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_SESSION_CLOSED_RETENTION_DAYS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_SESSION_CLOSED_RETENTION_DAYS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++30+++`
+
 a| [[qlawkus-client_qlawkus-agent-shared-context-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-shared-context-enabled[`+++qlawkus.agent.shared-context.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.shared-context.enabled+++[]

@@ -197,7 +197,7 @@ public class SessionLifecycle {
                 null, now, lastActivity, now, null, null, List.of());
     }
 
-    static String idleText(Duration idle) {
+    public static String idleText(Duration idle) {
         long minutes = idle.toMinutes();
         if (minutes < 60) {
             return minutes + " min";

@@ -522,8 +522,71 @@ public class DiscordProviderAdapter implements MessagingProvider {
             case "verbose" -> handleVerboseCommand(event);
             case "status" -> event.reply("✅ Qlawkus online").subscribe();
             case "help" -> event.reply(helpText()).subscribe();
+            case "new", "sessions", "context", "resume", "close" -> runSessionSubcommand(event, sub)
+                    .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: qlawkus %s failed", sub));
             default -> event.reply("Unknown subcommand. Use `/qlawkus help`.").subscribe();
         }
+    }
+
+    private Mono<Void> runSessionSubcommand(ChatInputInteractionEvent event, String sub) {
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        MessagingMessage command = new MessagingMessage("discord", channelId, userId, sessionCommandText(event, sub),
+                Optional.empty());
+        return runPrivately(event, command, "Sent /" + sub + ".");
+    }
+
+    private static String sessionCommandText(ChatInputInteractionEvent event, String sub) {
+        return switch (sub) {
+            case "new" -> {
+                boolean temp = event.getOption("new")
+                        .flatMap(option -> option.getOption("temp"))
+                        .flatMap(ApplicationCommandInteractionOption::getValue)
+                        .map(ApplicationCommandInteractionOptionValue::asBoolean)
+                        .orElse(false);
+                String title = event.getOption("new")
+                        .flatMap(option -> option.getOption("title"))
+                        .flatMap(ApplicationCommandInteractionOption::getValue)
+                        .map(ApplicationCommandInteractionOptionValue::asString)
+                        .orElse("")
+                        .strip();
+                String prefix = temp ? "/new temp" : "/new";
+                yield title.isBlank() ? prefix : prefix + " " + title;
+            }
+            case "sessions" -> "/sessions";
+            case "context" -> "/context";
+            case "resume" -> {
+                String target = event.getOption("resume")
+                        .flatMap(option -> option.getOption("target"))
+                        .flatMap(ApplicationCommandInteractionOption::getValue)
+                        .map(ApplicationCommandInteractionOptionValue::asString)
+                        .orElse("")
+                        .strip();
+                yield "/resume " + target;
+            }
+            case "close" -> {
+                boolean confirm = event.getOption("close")
+                        .flatMap(option -> option.getOption("confirm"))
+                        .flatMap(ApplicationCommandInteractionOption::getValue)
+                        .map(ApplicationCommandInteractionOptionValue::asBoolean)
+                        .orElse(false);
+                String target = event.getOption("close")
+                        .flatMap(option -> option.getOption("target"))
+                        .flatMap(ApplicationCommandInteractionOption::getValue)
+                        .map(ApplicationCommandInteractionOptionValue::asString)
+                        .orElse("")
+                        .strip();
+                StringBuilder text = new StringBuilder("/close");
+                if (!target.isBlank()) {
+                    text.append(' ').append(target);
+                }
+                if (confirm) {
+                    text.append(" confirm");
+                }
+                yield text.toString();
+            }
+            default -> "/" + sub;
+        };
     }
 
     private void handleAskCommand(ChatInputInteractionEvent event) {
@@ -573,6 +636,11 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 - `/qlawkus verbose` - cycle how much tool activity this chat sees
                 - `/qlawkus status` - show agent status
                 - `/qlawkus help` - show this help
+                - `/qlawkus new` - start a task session here
+                - `/qlawkus sessions` - list sessions
+                - `/qlawkus resume` - resume a session here
+                - `/qlawkus close` - close a session
+                - `/qlawkus context` - show context use for this session
                 - `/reset` - clear this conversation's context and start fresh
 
                 You can also just send a message in the channel (when `qlawkus.messaging.discord.respond-to-all-messages` is enabled) or in a DM.

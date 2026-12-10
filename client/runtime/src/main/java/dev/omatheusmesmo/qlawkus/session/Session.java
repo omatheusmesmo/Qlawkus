@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.session;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -94,6 +95,40 @@ public record Session(
     public Session withoutSummary(Instant now) {
         return new Session(id, kind, status, lifetime, ttl, title, null, null, createdAt, lastActivityAt, now,
                 closedAt, closeReason, bindings);
+    }
+
+    /** This session closed by the owner at {@code now}; bindings are cleared. */
+    public Session closed(String reason, Instant now) {
+        return new Session(id, kind, SessionStatus.CLOSED, lifetime, ttl, title, summary, summaryAt, createdAt,
+                lastActivityAt, now, now, reason, List.of());
+    }
+
+    /** This session with a new title. */
+    public Session titled(String newTitle, Instant now) {
+        return new Session(id, kind, status, lifetime, ttl, newTitle, summary, summaryAt, createdAt, lastActivityAt,
+                now, closedAt, closeReason, bindings);
+    }
+
+    /** This session attached to {@code binding}, replacing any binding for the same place. */
+    public Session withBinding(SessionBinding binding, Instant now) {
+        List<SessionBinding> next = new ArrayList<>(bindings);
+        next.removeIf(existing -> existing.providerId().equals(binding.providerId())
+                && existing.chatId().equals(binding.chatId())
+                && Objects.equals(existing.threadId(), binding.threadId()));
+        next.add(binding);
+        return new Session(id, kind, status, lifetime, ttl, title, summary, summaryAt, createdAt, lastActivityAt, now,
+                closedAt, closeReason, List.copyOf(next));
+    }
+
+    /** This session no longer attached to exactly this chat and thread. */
+    public Session withoutBinding(String providerId, String chatId, String threadId, Instant now) {
+        List<SessionBinding> next = bindings.stream()
+                .filter(binding -> !(binding.providerId().equals(providerId)
+                        && binding.chatId().equals(chatId)
+                        && Objects.equals(binding.threadId(), threadId)))
+                .toList();
+        return new Session(id, kind, status, lifetime, ttl, title, summary, summaryAt, createdAt, lastActivityAt, now,
+                closedAt, closeReason, next);
     }
 
     private static Instant micros(Instant instant) {

@@ -80,6 +80,9 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         when(agentConfig.sharedContext()).thenReturn(sharedContext);
         when(agentConfig.contextTtlMinutes()).thenReturn(60L);
         orchestrator.sessions = new DefaultSessionResolver(Mockito.mock(SessionStore.class), agentConfig);
+        orchestrator.sessionCommands = Mockito.mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands.class);
+        orchestrator.sessionControlCards = Mockito.mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards.class);
+        orchestrator.sessionCompaction = new dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker();
 
         @SuppressWarnings("unchecked")
         Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);

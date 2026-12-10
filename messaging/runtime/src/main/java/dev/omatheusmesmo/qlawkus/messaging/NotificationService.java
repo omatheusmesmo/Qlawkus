@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -45,6 +46,9 @@ public class NotificationService {
     @Inject
     ChunkingService chunkingService;
 
+    @Inject
+    SessionReplyPrefix sessionPrefix;
+
     /** Waits, within the configured bound, for the provider to be ready. See {@link ProviderRegistry#awaitReady}. */
     public boolean awaitReady(String providerId) {
         return providerRegistry.awaitReady(providerId);
@@ -67,7 +71,7 @@ public class NotificationService {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> {
                     MessageFormatter formatter = formatterRegistry.forFormat(provider.supportedFormat());
-                    String formatted = formatter.format(text);
+                    String formatted = formatter.format(sessionPrefix.apply(providerId, conversation, text));
                     List<String> chunks = chunkingService.chunk(formatted, providerId);
                     return sendParts(providerId, provider, chatId, chunks, conversation);
                 })

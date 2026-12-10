@@ -66,6 +66,17 @@ class DiscordSlashCommandRegistrarTest {
     }
 
     @Test
+    void qlawkusCarriesSessionSubcommandsWithinDiscordLimits() {
+        ApplicationCommandRequest qlawkus = DiscordSlashCommandRegistrar.commands().stream()
+                .filter(command -> "qlawkus".equals(command.name())).findFirst().orElseThrow();
+        List<String> subs = qlawkus.options().orElseThrow().stream()
+                .map(ApplicationCommandOptionData::name).toList();
+        assertTrue(subs.containsAll(List.of("new", "sessions", "resume", "close", "context")));
+        assertTrue(subs.size() <= 25, "Discord allows at most 25 subcommands");
+        assertRequiredOptionsFirst("/qlawkus", qlawkus.options().toOptional().orElse(List.of()));
+    }
+
+    @Test
     void crewHasAStatusSubcommand() {
         ApplicationCommandRequest crew = DiscordSlashCommandRegistrar.commands().stream()
                 .filter(command -> "crew".equals(command.name())).findFirst().orElseThrow();

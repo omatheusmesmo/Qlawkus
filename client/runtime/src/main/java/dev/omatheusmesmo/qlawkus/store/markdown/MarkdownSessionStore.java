@@ -109,6 +109,18 @@ public class MarkdownSessionStore implements SessionStore {
     }
 
     @Override
+    public void forgetRecorded(String id) {
+        if (!SessionIds.isStorable(id)) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(fileFor(id));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot drop session " + id, e);
+        }
+    }
+
+    @Override
     public void verifyWritable() {
         WriteProbe.verify(directory);
     }

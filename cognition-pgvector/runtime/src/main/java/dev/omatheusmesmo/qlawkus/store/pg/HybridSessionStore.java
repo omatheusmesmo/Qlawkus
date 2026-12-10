@@ -64,6 +64,15 @@ public class HybridSessionStore implements SessionStore {
   }
 
   @Override
+  public void forgetRecorded(String id) {
+    if (!SessionIds.isStorable(id)) {
+      return;
+    }
+    files.forgetRecorded(id);
+    repository.delete(id);
+  }
+
+  @Override
   public void verifyWritable() {
     files.verifyWritable();
     writeProbe.verify(PgWriteProbe.Table.SESSION);
