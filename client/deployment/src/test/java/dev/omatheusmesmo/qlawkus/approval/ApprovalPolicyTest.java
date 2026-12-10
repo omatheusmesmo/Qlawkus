@@ -150,6 +150,23 @@ class ApprovalPolicyTest {
         return counter == null ? 0.0 : counter.count();
     }
 
+    @Test
+    void startJobWaitsForTheOwnerWhenRunCommandIsInTheApprovalList() {
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.of(List.of("runCommand"))), List.of(), ALLOW_ALL);
+
+        assertTrue(policy.requires("startJob"));
+        assertEquals("listed in qlawkus.approval.tools", policy.reasonFor("startJob").orElseThrow());
+        assertFalse(policy.requires("jobStatus"));
+    }
+
+    @Test
+    void startJobWaitsWhenAnExtensionRequiresRunCommand() {
+        ApprovalRequirement requirement = name -> name.equals("runCommand");
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.empty()), List.of(requirement), ALLOW_ALL);
+
+        assertTrue(policy.requires("startJob"));
+    }
+
     private static ApprovalConfig config(Optional<List<String>> tools) {
         return new ApprovalConfig() {
             @Override

@@ -61,7 +61,8 @@ class ToolAccessSnapshotTest {
         List<String> expected = List.of("readFile", "runCommand", "sendEmail", "shareFile", "trashFile",
                 "deleteEvent", "scheduleTask", "installSkillFromText", "fetchUrl", "queryMetrics", "createSpecialist",
                 "registerArtifact", "configureHeartbeat", "addAchievement", "configureMcpConnection",
-                "askOwner", "noteToCrew", "cancelWorker", "retryWorker");
+                "askOwner", "noteToCrew", "cancelWorker", "retryWorker", "startJob", "jobStatus", "jobOutput", "stopJob",
+                "listJobs");
         assertTrue(tools.containsAll(expected), "missing from the snapshot: " + expected.stream()
                 .filter(tool -> !tools.contains(tool)).toList());
     }

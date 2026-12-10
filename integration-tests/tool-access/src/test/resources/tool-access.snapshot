@@ -35,6 +35,8 @@ heartbeatStatus	READ	DECLARED
 installSkill	CREATE	INFERRED
 installSkillFromText	CREATE	INFERRED
 installSkillsFromSource	CREATE	INFERRED
+jobOutput	READ	DECLARED
+jobStatus	READ	DECLARED
 killProcess	EXECUTE	FALLBACK
 listActiveProcesses	READ	INFERRED
 listBuckets	READ	INFERRED
@@ -44,6 +46,7 @@ listEmails	READ	INFERRED
 listEnvironment	READ	INFERRED
 listEvents	READ	INFERRED
 listFiles	READ	INFERRED
+listJobs	READ	DECLARED
 listMcpConnections	READ	INFERRED
 listScheduleDestinations	READ	INFERRED
 listScheduledTasks	READ	INFERRED
@@ -83,7 +86,9 @@ sendInput	EXECUTE	DECLARED
 shareFile	SEND	INFERRED
 startCrew	EXECUTE	DECLARED
 startGoogleAuthorization	CREATE	DECLARED
+startJob	EXECUTE	DECLARED
 startSession	EXECUTE	FALLBACK
+stopJob	EXECUTE	DECLARED
 submitReview	SEND	DECLARED
 suggestFocusTime	READ	INFERRED
 testMcpConnection	READ	INFERRED

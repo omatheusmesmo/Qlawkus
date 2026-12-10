@@ -6,6 +6,14 @@
 </header>
 
 <section class="panel">
+    <h2 class="panel-title">Background jobs</h2>
+    <div id="activity-jobs" hx-get="/console/activity/jobs" hx-trigger="load, every 5s [document.visibilityState=='visible']" hx-swap="innerHTML">
+        <p class="muted">Loading...</p>
+    </div>
+    <div id="job-result" class="result"></div>
+</section>
+
+<section class="panel">
     <form class="activity-filters" method="get" action="/console/activity"
           hx-get="/console/activity" hx-target="#activity-results" hx-swap="innerHTML"
           hx-push-url="true" hx-trigger="change, submit">

@@ -38,6 +38,15 @@ class ShellApprovalSummaryTest {
     }
 
     @Test
+    void startingAJobQuotesTheCommandAndSaysItRunsInTheBackground() throws Exception {
+        ApprovalEffect effect = describe("startJob", "{\"command\":\"mvn verify\",\"workdir\":\"app\",\"label\":\"build\"}");
+
+        assertEquals("Approve starting a background job?", effect.title());
+        assertEquals("Run \"mvn verify\" in app in the background", effect.summary());
+        assertEquals("Start", effect.approveLabel());
+    }
+
+    @Test
     void anInstalledSkillScriptNamesTheSkillAndScriptButNotItsArguments() throws Exception {
         ApprovalEffect effect = describe("runInstalledSkillScript",
                 "{\"skill\":\"backup\",\"script\":\"run.sh\",\"args\":[\"--token=SECRET-123\"]}");
