@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
@@ -44,6 +45,9 @@ class NotificationServiceTest {
         service.providerRegistry = providerRegistry;
         service.formatterRegistry = formatterRegistry;
         service.chunkingService = chunkingService;
+        SessionReplyPrefix sessionPrefix = Mockito.mock(SessionReplyPrefix.class);
+        when(sessionPrefix.apply(any(), any(), any())).thenAnswer(invocation -> invocation.getArgument(2));
+        service.sessionPrefix = sessionPrefix;
 
         when(provider.providerId()).thenReturn("telegram");
         when(provider.supportedFormat()).thenReturn(MessagingFormat.TELEGRAM_MARKDOWN_V2);
