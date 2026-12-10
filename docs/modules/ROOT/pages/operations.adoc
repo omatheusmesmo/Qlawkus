@@ -230,6 +230,7 @@ Set `QLAWKUS_DECISION_NVIDIA_API_KEY` or use the primary model's key when the pr
 Nemotron Lightning is the default. Its adapter implements LangChain4j's text yes/no `DecisionModel` and normalizes the returned token probabilities over the two answers.
 Set the threshold separately for facts, reusable procedures and achievements.
 An unavailable provider, timeout, or missing probability data lets the extractor run normally.
+When the model answers without a readable yes/no distribution, the warning identifies the configured model and a sanitized first answer token (at most 20 characters), then points to `qlawkus.decision.nvidia.model`. It never includes the exchange text. If repeated unreadable answers open the circuit breaker, its warning retains that diagnosis. Transport failures retain the unreachable-provider guidance.
 Other extensions can inject the same text yes/no `DecisionModel` with `@Identifier("nvidia-turn-gate")` and define their own timeout and failure handling.
 
 Use the Turn gate dashboard row to compare passed and skipped generations and see request duration.

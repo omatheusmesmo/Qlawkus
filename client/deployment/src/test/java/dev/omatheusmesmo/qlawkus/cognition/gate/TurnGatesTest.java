@@ -108,6 +108,7 @@ class TurnGatesTest {
 
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0).contains("circuit breaker is open"), warnings.get(0));
+        assertFalse(warnings.get(0).contains("unreachable"), warnings.get(0));
         assertTrue(warnings.get(0).contains("qlawkus.decision.nvidia"), warnings.get(0));
     }
 
@@ -126,6 +127,51 @@ class TurnGatesTest {
         });
 
         assertEquals(2, warnings.size(), warnings.toString());
+    }
+
+    @Test
+    void unreadableAnswerIsDiagnosableFromOneWarningAndBreakerKeepsItsCause() {
+        AtomicInteger calls = new AtomicInteger();
+        TurnGates gates = new TurnGates((question, messages) -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new DecisionAnswerException("fixture-model", "\nUnrelatedAnswerBeyondTwentyCharacters",
+                        "missing a yes/no distribution");
+            }
+            throw new CircuitBreakerOpenException("decision breaker open");
+        }, AgentMeters.disabled());
+
+        List<String> warnings = warningsWhile(() -> {
+            assertTrue(gates.worthIt(QUESTION, MESSAGES));
+            assertTrue(gates.worthIt(QUESTION, MESSAGES));
+        });
+
+        assertEquals(2, warnings.size());
+        assertTrue(warnings.get(0).contains("fixture-model"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("UnrelatedAnswerBeyon"), warnings.get(0));
+        assertFalse(warnings.get(0).contains("Characters"), warnings.get(0));
+        assertFalse(warnings.get(0).contains("\n"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("answered in a form the gate cannot read"), warnings.get(0));
+        assertTrue(warnings.get(1).contains("answered in a form the gate cannot read"), warnings.get(1));
+        assertFalse(warnings.get(1).contains("unreachable"), warnings.get(1));
+    }
+
+    @Test
+    void transportFailureKeepsUnreachableGuidanceWhenBreakerOpens() {
+        AtomicInteger calls = new AtomicInteger();
+        TurnGates gates = new TurnGates((question, messages) -> {
+            if (calls.incrementAndGet() == 1) {
+                throw new IllegalStateException("provider unavailable");
+            }
+            throw new CircuitBreakerOpenException("decision breaker open");
+        }, AgentMeters.disabled());
+
+        List<String> warnings = warningsWhile(() -> {
+            gates.worthIt(QUESTION, MESSAGES);
+            gates.worthIt(QUESTION, MESSAGES);
+        });
+
+        assertEquals(2, warnings.size());
+        assertTrue(warnings.get(1).contains("unreachable or misconfigured"), warnings.get(1));
     }
 
     private static List<String> warningsWhile(Runnable action) {

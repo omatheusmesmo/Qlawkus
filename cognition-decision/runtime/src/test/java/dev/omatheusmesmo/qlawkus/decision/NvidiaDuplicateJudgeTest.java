@@ -74,6 +74,27 @@ class NvidiaDuplicateJudgeTest {
                 .tags("question", "duplicate-fact", "outcome", "error").counter().count());
     }
 
+    @Test
+    void anUnrelatedAnswerKeepsBothFacts() {
+        var unrelated = new ChatModel() {
+            @Override
+            public ChatResponse chat(ChatRequest request) {
+                var yesToken = LogProb.builder().token("Yes").logprob(Math.log(0.9)).build();
+                var noToken = LogProb.builder().token("No").logprob(Math.log(0.1)).build();
+                var answer = LogProb.builder().token("Maybe")
+                        .logprob(Math.log(0.8)).topLogprobs(List.of(yesToken, noToken)).build();
+                return ChatResponse.builder().aiMessage(AiMessage.from("Maybe"))
+                        .metadata(OpenAiChatResponseMetadata.builder().logProbs(List.of(answer)).build()).build();
+            }
+        };
+
+        var failing = judge(true, unrelated);
+
+        assertFalse(new DuplicateJudges(failing, new AgentMeters(registry)).sameFact("Example fact A", "Example fact B"));
+        assertEquals(1, registry.get(AgentMeters.TURN_GATE)
+                .tags("question", "duplicate-fact", "outcome", "error").counter().count());
+    }
+
     private static OpenAiChatResponseMetadata metadata(double yes) {
         var yesToken = LogProb.builder().token("Yes").logprob(Math.log(yes)).build();
         var noToken = LogProb.builder().token("No").logprob(Math.log(1 - yes)).build();

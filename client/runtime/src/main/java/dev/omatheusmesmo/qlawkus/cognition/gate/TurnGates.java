@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition.gate;
 
 import dev.langchain4j.data.message.ChatMessage;
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -29,6 +30,7 @@ public class TurnGates {
   private final TurnGate gate;
   private final AgentMeters meters;
   private final AtomicBoolean breakerReported = new AtomicBoolean();
+  private volatile Boolean lastAnswerUnreadable;
 
   @Inject
   public TurnGates(TurnGate gate, AgentMeters meters) {
@@ -40,6 +42,7 @@ public class TurnGates {
     try {
       boolean worthIt = WorkloadContext.callAs(WorkloadContext.BATCH, () -> gate.worthIt(question, messages));
       breakerReported.set(false);
+      lastAnswerUnreadable = null;
       meters.turnGate(question.id(), worthIt ? AgentMeters.GATE_PASS : AgentMeters.GATE_SKIP);
       return worthIt;
     } catch (Exception e) {
@@ -50,13 +53,31 @@ public class TurnGates {
   }
 
   private void report(TurnQuestion question, Exception failure) {
+    var unreadable = FailureChain.first(failure, DecisionAnswerException.class);
     if (!isBreakerOpen(failure)) {
-      Log.warnf(failure, "Turn gate failed for %s: %s; running the generation anyway. Check the decision model "
-          + "settings under qlawkus.decision.nvidia if this repeats.", question.id(), Problems.describe(failure));
+      lastAnswerUnreadable = unreadable.isPresent();
+      if (unreadable.isPresent()) {
+        Log.warnf("Turn gate failed for %s: %s; the decision model answered in a form the gate cannot read, "
+            + "check qlawkus.decision.nvidia.model; running the generation anyway.", question.id(),
+            unreadable.get().getMessage());
+      } else {
+        Log.warnf(failure, "Turn gate failed for %s: %s; running the generation anyway. Check the decision model "
+            + "settings under qlawkus.decision.nvidia if this repeats.", question.id(), Problems.describe(failure));
+      }
     } else if (breakerReported.compareAndSet(false, true)) {
-      Log.warnf(failure, "Turn gate circuit breaker is open (%s): the decision model is unreachable or misconfigured, "
-          + "so turns run without the gate until it recovers. Check the decision model settings under "
-          + "qlawkus.decision.nvidia.", Problems.describe(failure));
+      if (unreadable.isPresent() || Boolean.TRUE.equals(lastAnswerUnreadable)) {
+        Log.warnf("Turn gate circuit breaker is open (%s): the decision model answered in a form the gate "
+            + "cannot read; turns run without the gate until it recovers. Check qlawkus.decision.nvidia.model.",
+            Problems.describe(failure));
+      } else if (Boolean.FALSE.equals(lastAnswerUnreadable)) {
+        Log.warnf(failure, "Turn gate circuit breaker is open (%s): the decision model is unreachable or misconfigured, "
+            + "so turns run without the gate until it recovers. Check the decision model settings under "
+            + "qlawkus.decision.nvidia.", Problems.describe(failure));
+      } else {
+        Log.warnf(failure, "Turn gate circuit breaker is open (%s): turns run without the gate until it "
+            + "recovers. Check the decision model settings under qlawkus.decision.nvidia.",
+            Problems.describe(failure));
+      }
     } else {
       Log.debugf("Turn gate skipped for %s while its circuit breaker is open", question.id());
     }
