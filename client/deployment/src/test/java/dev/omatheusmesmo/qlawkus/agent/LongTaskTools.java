@@ -1,0 +1,58 @@
+package dev.omatheusmesmo.qlawkus.agent;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
+import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.arc.properties.IfBuildProperty;
+import jakarta.enterprise.context.ApplicationScoped;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Test tools that answer a call with the output {@link LongTurnFixture} scripts for the round it is in, whatever
+ * the arguments are: the scripted model asks for the rounds in order, so the n-th call is round n.
+ */
+@QlawTool
+@ApplicationScoped
+@IfBuildProperty(name = LongTurnCompactionFixtureTest.FIXTURE_PROPERTY, stringValue = "true")
+public class LongTaskTools {
+
+    private final Map<String, AtomicInteger> callsByConversation = new ConcurrentHashMap<>();
+    private final List<LongTurnFixture.Round> script = List.copyOf(LongTurnFixture.script(LongTurnFixture.FEW_FILES));
+
+    void clear(String conversation) {
+        callsByConversation.remove(conversation);
+    }
+
+    int calls(String conversation) {
+        AtomicInteger counter = callsByConversation.get(conversation);
+        return counter == null ? 0 : counter.get();
+    }
+
+    @Tool("Test tool: reads a file of the project.")
+    public String taskReadFile(String path, @ToolMemoryId Object memoryId) {
+        return next(String.valueOf(memoryId));
+    }
+
+    @Tool("Test tool: edits a file of the project.")
+    public String taskEditFile(String path, @ToolMemoryId Object memoryId) {
+        return next(String.valueOf(memoryId));
+    }
+
+    @Tool("Test tool: runs the build of the project.")
+    public String taskRunBuild(String path, @ToolMemoryId Object memoryId) {
+        return next(String.valueOf(memoryId));
+    }
+
+    private String next(String conversation) {
+        int index = callsByConversation.computeIfAbsent(conversation, ignored -> new AtomicInteger()).getAndIncrement();
+        if (index >= script.size()) {
+            throw new IllegalStateException("LongTaskTools called " + (index + 1)
+                    + " times, but script has only " + script.size() + " rounds");
+        }
+        return LongTurnFixture.output(script.get(index));
+    }
+}
