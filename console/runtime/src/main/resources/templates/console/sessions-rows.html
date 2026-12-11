@@ -1,0 +1,35 @@
+{#for row in sessions}
+<tr>
+    <td data-label="Title"><div>{row.title}</div><div class="muted mono">{row.id}</div></td>
+    <td class="nowrap" data-label="Kind">{row.kind}</td>
+    <td class="nowrap" data-label="Status">
+        <span class="pill {#if row.status.name() == 'ACTIVE'}pill-ok{#else if row.status.name() == 'SUSPENDED'}pill-warn{#else}pill-err{/if}">{row.status}</span>
+    </td>
+    <td class="nowrap" data-label="Lifetime">{row.lifetime}</td>
+    <td class="nowrap" data-label="Idle">{row.idle}</td>
+    <td data-label="Bindings">
+        <ul class="list-compact">
+            {#for binding in row.bindings}
+            <li class="mono">{binding}</li>
+            {/for}
+        </ul>
+    </td>
+    <td class="nowrap" data-label="Context">{row.contextPercent}%</td>
+    <td class="nowrap" data-label="Actions">
+        <div class="row-actions">
+        {#if row.status.name() != 'CLOSED'}
+        <a class="btn btn-secondary btn-sm" href="/console/chat?sessionId={row.id}">Resume</a>
+        {#if row.kind.name() != 'MAIN'}
+        <button type="button" class="btn btn-danger btn-sm"
+                hx-post="/api/sessions/{row.id}/close"
+                data-confirm-action="Close session"
+                data-confirm-target="{row.title}"
+                data-confirm="The transcript is archived and the session ends."
+                hx-target="#sessions-result"
+                data-refresh-on-success>Close</button>
+        {/if}
+        {/if}
+        </div>
+    </td>
+</tr>
+{/for}

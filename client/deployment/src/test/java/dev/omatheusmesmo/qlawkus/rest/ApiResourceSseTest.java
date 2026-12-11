@@ -92,7 +92,8 @@ class ApiResourceSseTest {
     assertEquals(200, statusCode.get(), "Should return 200 with valid auth");
     String result = collected.toString();
     assertFalse(result.isBlank(), "SSE stream should produce content");
-    assertTrue(result.startsWith("data:"), "SSE response should use data: prefix. Got: " + result);
+    assertTrue(result.startsWith("event:session"), "SSE stream should start with session event. Got: " + result);
+    assertTrue(result.contains("data:Qlawkus"), "SSE response should emit text tokens with data: prefix. Got: " + result);
   }
 
   private static String chatNdjsonResponse() {

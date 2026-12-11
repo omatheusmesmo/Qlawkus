@@ -34,6 +34,7 @@
     var orbCanvas = $("voice-orb");
 
     var socketPath = panel.getAttribute("data-socket");
+    var sessionId = panel.getAttribute("data-session-id") || "";
     var workletPath = panel.getAttribute("data-worklet");
     var hangoverMs = Number(panel.getAttribute("data-hangover-ms")) || 800;
     var serverThreshold = Number(panel.getAttribute("data-speech-threshold")) || 0.02;
@@ -102,6 +103,7 @@
 
     var ERROR_TEXT = {
         "too-many-sessions": "You already have a voice session open.",
+        "unknown-session": "That session is closed or does not exist.",
         "utterance-too-long": "That utterance was longer than the limit. Speak again.",
         "frame-too-large": "The browser sent an audio frame over the size limit.",
         "transcription-failed": "The speech-to-text adapter failed for that utterance.",
@@ -600,7 +602,7 @@
     }
 
     function onError(event, turn) {
-        if (event.code === "too-many-sessions") {
+        if (event.code === "too-many-sessions" || event.code === "unknown-session") {
             fatal = true;
         }
         if (turn === 0) {
@@ -813,7 +815,11 @@
         reconnectTimer = null;
         connected = false;
         var scheme = window.location.protocol === "https:" ? "wss://" : "ws://";
-        var current = new WebSocket(scheme + window.location.host + socketPath);
+        var url = socketPath;
+        if (sessionId) {
+            url += (socketPath.indexOf("?") >= 0 ? "&" : "?") + "sessionId=" + encodeURIComponent(sessionId);
+        }
+        var current = new WebSocket(scheme + window.location.host + url);
         current.binaryType = "arraybuffer";
         socket = current;
         setSub(reconnecting ? "Connection dropped. Reconnecting." : "Connecting to the agent.");

@@ -80,7 +80,7 @@ public class MarkdownSessionStore implements SessionStore {
         if (!SessionIds.isStorable(id)) {
             return Optional.empty();
         }
-        Path file = directory.resolve(id + SUFFIX);
+        Path file = fileFor(id);
         return Files.isRegularFile(file) ? read(file) : Optional.empty();
     }
 
@@ -129,7 +129,12 @@ public class MarkdownSessionStore implements SessionStore {
         if (!SessionIds.isStorable(id)) {
             throw new IllegalArgumentException("not a storable session id");
         }
-        return directory.resolve(id + SUFFIX);
+        Path root = directory.normalize();
+        Path file = root.resolve(id + SUFFIX).normalize();
+        if (!file.startsWith(root)) {
+            throw new IllegalArgumentException("not a storable session id");
+        }
+        return file;
     }
 
     private static Optional<Session> read(Path file) {

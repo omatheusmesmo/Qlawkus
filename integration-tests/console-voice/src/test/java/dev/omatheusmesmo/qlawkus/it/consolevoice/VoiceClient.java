@@ -43,7 +43,20 @@ final class VoiceClient implements AutoCloseable {
     }
 
     static VoiceClient open(BasicWebSocketConnector connector, URI base, String origin, String authorization) {
-        BasicWebSocketConnector configured = connector.baseUri(base).path("/console/voice/ws");
+        return open(connector, base, origin, authorization, null);
+    }
+
+    static VoiceClient open(
+            BasicWebSocketConnector connector,
+            URI base,
+            String origin,
+            String authorization,
+            String sessionId) {
+        String path = "/console/voice/ws";
+        if (sessionId != null && !sessionId.isBlank()) {
+            path += "?sessionId=" + URLEncoder.encode(sessionId, StandardCharsets.UTF_8);
+        }
+        BasicWebSocketConnector configured = connector.baseUri(base).path(path);
         if (origin != null) {
             configured = configured.addHeader("Origin", origin);
         }
