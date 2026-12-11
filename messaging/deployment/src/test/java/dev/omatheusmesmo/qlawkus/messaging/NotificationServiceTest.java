@@ -63,7 +63,9 @@ class NotificationServiceTest {
 
         when(provider.providerId()).thenReturn("telegram");
         when(provider.supportedFormat()).thenReturn(MessagingFormat.TELEGRAM_MARKDOWN_V2);
-        when(provider.send(any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(provider.send(anyString(), any(Optional.class), anyString()))
+                .thenReturn(Uni.createFrom().voidItem());
+        when(provider.send(anyString(), anyString())).thenReturn(Uni.createFrom().voidItem());
         MessageFormatter passThrough = new MessageFormatter() {
             @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
             @Override public String format(String text) { return text == null ? "" : text; }
@@ -78,7 +80,7 @@ class NotificationServiceTest {
 
         service.send("telegram", "chat-1", "hello").await().indefinitely();
 
-        verify(provider).send("chat-1", "hello");
+        verify(provider).send("chat-1", Optional.empty(), "hello");
     }
 
     @Test
@@ -104,7 +106,7 @@ class NotificationServiceTest {
 
         service.send("telegram", "chat-1", "hello", "task-9").await().indefinitely();
 
-        verify(provider).send("chat-1", "[task: Work] hello");
+        verify(provider).send("chat-1", Optional.empty(), "[task: Work] hello");
     }
 
     @Test
@@ -113,7 +115,7 @@ class NotificationServiceTest {
 
         assertDoesNotThrow(() ->
                 service.send("unknown", "chat-1", "hello").await().indefinitely());
-        verify(provider, never()).send(any(), any());
+        verify(provider, never()).send(anyString(), any(Optional.class), anyString());
     }
 
     @Test
@@ -123,16 +125,17 @@ class NotificationServiceTest {
 
         service.send("telegram", "chat-1", "long text").await().indefinitely();
 
-        verify(provider).send("chat-1", "chunk1");
-        verify(provider).send("chat-1", "chunk2");
-        verify(provider).send("chat-1", "chunk3");
+        verify(provider).send("chat-1", Optional.empty(), "chunk1");
+        verify(provider).send("chat-1", Optional.empty(), "chunk2");
+        verify(provider).send("chat-1", Optional.empty(), "chunk3");
     }
 
     @Test
     void tracksPartialDeliveryAndContinuesAfterFailure() {
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("one", "two", "three"));
-        when(provider.send("chat-1", "two")).thenThrow(new IllegalStateException("test failure"));
+        when(provider.send("chat-1", Optional.empty(), "two"))
+                .thenThrow(new IllegalStateException("test failure"));
 
         var report = service.sendTracked("telegram", "chat-1", "long text", null).await().indefinitely();
 
@@ -140,7 +143,7 @@ class NotificationServiceTest {
         assertEquals(2, report.acceptedParts());
         assertEquals(3, report.totalParts());
         assertEquals("IllegalStateException", report.errorType());
-        verify(provider).send("chat-1", "three");
+        verify(provider).send("chat-1", Optional.empty(), "three");
     }
 
     @Test
@@ -148,7 +151,8 @@ class NotificationServiceTest {
         when(providerRegistry.getProvider("unknown")).thenReturn(Optional.empty());
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("hello"));
-        when(provider.send("chat-1", "hello")).thenReturn(Uni.createFrom().failure(new IllegalStateException()));
+        when(provider.send("chat-1", Optional.empty(), "hello"))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException()));
 
         var missing = service.sendTracked("unknown", "chat-1", "hello", null).await().indefinitely();
         var failed = service.sendTracked("telegram", "chat-1", "hello", null).await().indefinitely();
@@ -165,7 +169,8 @@ class NotificationServiceTest {
         String notice = "\u2715 *Scheduled task failed*\nTask task ran but its full reply could not be delivered\\.";
         when(provider.sendCard(anyString(), any())).thenCallRealMethod();
         when(chunkingService.chunk("hello", "telegram")).thenReturn(List.of("one", "two"));
-        when(provider.send("chat-1", "two")).thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
+        when(provider.send("chat-1", Optional.empty(), "two"))
+                .thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
         var audit = mock(TaskAudit.class);
         var listener = new WorkflowResultDeliveryListener();
         listener.notificationService = service;
@@ -186,7 +191,7 @@ class NotificationServiceTest {
         AtomicBoolean connected = new AtomicBoolean();
         AtomicReference<Boolean> connectedWhenSent = new AtomicReference<>();
         when(provider.isReady()).thenAnswer(call -> connected.get());
-        when(provider.send("chat-1", "Crew finished.")).thenAnswer(call -> {
+        when(provider.send("chat-1", Optional.empty(), "Crew finished.")).thenAnswer(call -> {
             connectedWhenSent.set(connected.get());
             return Uni.createFrom().voidItem();
         });
@@ -214,7 +219,7 @@ class NotificationServiceTest {
         listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "chat-1", "Crew finished."));
 
         assertEquals(Boolean.TRUE, connectedWhenSent.get());
-        verify(provider, times(1)).send("chat-1", "Crew finished.");
+        verify(provider, times(1)).send("chat-1", Optional.empty(), "Crew finished.");
         connect.interrupt();
     }
 
@@ -230,7 +235,8 @@ class NotificationServiceTest {
         String notice = "\u2715 *Scheduled task failed*\nTask task failed while running\\.";
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
         when(provider.sendCard(anyString(), any())).thenCallRealMethod();
-        when(provider.send("chat-1", notice)).thenReturn(Uni.createFrom().failure(new IllegalStateException("test")));
+        when(provider.send("chat-1", notice))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException("test")));
         var listener = new WorkflowResultDeliveryListener();
         listener.notificationService = service;
         listener.audit = mock(TaskAudit.class);
@@ -248,7 +254,8 @@ class NotificationServiceTest {
         MessagingProvider discord = Mockito.mock(MessagingProvider.class);
         when(discord.providerId()).thenReturn("discord");
         when(discord.supportedFormat()).thenReturn(MessagingFormat.DISCORD_MARKDOWN);
-        when(discord.send(any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(discord.send(anyString(), any(Optional.class), anyString()))
+                .thenReturn(Uni.createFrom().voidItem());
 
         when(providerRegistry.activeProviders()).thenReturn(List.of(provider, discord));
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
@@ -257,7 +264,7 @@ class NotificationServiceTest {
 
         service.broadcast("hi").await().indefinitely();
 
-        verify(provider).send(null, "hi");
-        verify(discord).send(null, "hi");
+        verify(provider).send(null, Optional.empty(), "hi");
+        verify(discord).send(null, Optional.empty(), "hi");
     }
 }

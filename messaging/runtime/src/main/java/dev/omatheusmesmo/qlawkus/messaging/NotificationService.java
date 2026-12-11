@@ -64,16 +64,26 @@ public class NotificationService {
      * the platform accepted.
      */
     public Uni<Void> send(String providerId, String chatId, String text, String conversation) {
-        return sendTracked(providerId, chatId, text, conversation).replaceWithVoid();
+        return send(providerId, chatId, Optional.empty(), text, conversation);
+    }
+
+    public Uni<Void> send(String providerId, String chatId, Optional<String> threadId, String text,
+            String conversation) {
+        return sendTracked(providerId, chatId, threadId, text, conversation).replaceWithVoid();
     }
 
     public Uni<DeliveryReport> sendTracked(String providerId, String chatId, String text, String conversation) {
+        return sendTracked(providerId, chatId, Optional.empty(), text, conversation);
+    }
+
+    public Uni<DeliveryReport> sendTracked(String providerId, String chatId, Optional<String> threadId, String text,
+            String conversation) {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> {
                     MessageFormatter formatter = formatterRegistry.forFormat(provider.supportedFormat());
                     String formatted = formatter.format(sessionPrefix.apply(providerId, conversation, text));
                     List<String> chunks = chunkingService.chunk(formatted, providerId);
-                    return sendParts(providerId, provider, chatId, chunks, conversation);
+                    return sendParts(providerId, provider, chatId, threadId, chunks, conversation);
                 })
                 .orElseGet(() -> {
                     MessagingLog.warn(providerId, conversation,
@@ -160,16 +170,17 @@ public class NotificationService {
     public Uni<Void> broadcast(String text) {
         return Multi.createFrom().iterable(providerRegistry.activeProviders())
                 .onItem().transformToUniAndConcatenate(provider ->
-                        send(provider.providerId(), null, text))
+                        send(provider.providerId(), null, Optional.empty(), text, null))
                 .toUni().replaceWithVoid();
     }
 
-    private Uni<DeliveryReport> sendParts(String providerId, MessagingProvider provider, String chatId, List<String> parts,
-                                         String conversation) {
+    private Uni<DeliveryReport> sendParts(String providerId, MessagingProvider provider, String chatId,
+            Optional<String> threadId, List<String> parts, String conversation) {
         return Uni.createFrom().item(System::nanoTime).flatMap(startNanos -> {
             AtomicReference<Throwable> firstFailure = new AtomicReference<>();
             return Multi.createFrom().iterable(parts)
-                    .onItem().transformToUniAndConcatenate(part -> Uni.createFrom().deferred(() -> provider.send(chatId, part))
+                    .onItem().transformToUniAndConcatenate(part -> Uni.createFrom()
+                            .deferred(() -> provider.send(chatId, threadId, part))
                             .map(ignored -> Boolean.TRUE)
                             .onFailure().invoke(err -> firstFailure.compareAndSet(null, err))
                             .onFailure().recoverWithItem(Boolean.FALSE))

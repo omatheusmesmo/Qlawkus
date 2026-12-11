@@ -59,9 +59,11 @@ class DiscordCrewQuestionTest {
         orchestrator = mock(MessagingOrchestrator.class);
         auth = mock(MessagingAuthService.class);
         sessions = new DiscordCrewSessions(new InMemorySessionStore());
+        InMemorySessionStore store = new InMemorySessionStore();
         adapter = new DiscordProviderAdapter(mock(DiscordConfig.class), mock(MediaDownloader.class),
                 orchestrator, mock(DiscordSlashCommandRegistrar.class), auth, BRAND,
-                mock(DiscordPresence.class), new DiscordSlashCommands(null, auth), new DiscordAppEmojis(), sessions);
+                mock(DiscordPresence.class), new DiscordSlashCommands(null, auth), new DiscordAppEmojis(), sessions,
+                DiscordTestSessions.taskThreads(store));
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
 

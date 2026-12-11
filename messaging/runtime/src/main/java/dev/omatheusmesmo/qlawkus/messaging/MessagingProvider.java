@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
+import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import io.smallrye.mutiny.Uni;
 
 import java.util.Optional;
@@ -30,9 +31,22 @@ public interface MessagingProvider {
         return ChannelCapabilities.NONE;
     }
 
+    /** Opens native threads for task sessions when the channel supports them. */
+    default Optional<NativeThreadSessionSupport> nativeThreadSessions() {
+        return Optional.empty();
+    }
+
     Uni<MessagingResponse> receive(MessagingMessage message);
 
     Uni<Void> send(String chatId, String text);
+
+    /**
+     * Sends text into an optional platform thread. The default ignores {@code threadId} and posts to
+     * {@code chatId} alone, which matches channels whose thread is its own chat id.
+     */
+    default Uni<Void> send(String chatId, Optional<String> threadId, String text) {
+        return send(chatId, text);
+    }
 
     /**
      * Sends an audio reply. Providers that cannot deliver audio fall back to

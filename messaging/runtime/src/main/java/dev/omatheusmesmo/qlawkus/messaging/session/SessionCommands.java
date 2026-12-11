@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.session;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
@@ -43,6 +44,7 @@ public class SessionCommands {
 
     private final SessionStore store;
     private final SessionResolver resolver;
+    private final ProviderRegistry providers;
     private final AgentConfig config;
     private final WorkingMemoryStore transcripts;
     private final SessionCompactionTracker compaction;
@@ -53,6 +55,7 @@ public class SessionCommands {
     public SessionCommands(
             SessionStore store,
             SessionResolver resolver,
+            ProviderRegistry providers,
             AgentConfig config,
             WorkingMemoryStore transcripts,
             SessionCompactionTracker compaction,
@@ -61,6 +64,7 @@ public class SessionCommands {
             int ownerContextWindow) {
         this.store = store;
         this.resolver = resolver;
+        this.providers = providers;
         this.config = config;
         this.transcripts = transcripts;
         this.compaction = compaction;
@@ -70,6 +74,7 @@ public class SessionCommands {
     SessionCommands(
             SessionStore store,
             SessionResolver resolver,
+            ProviderRegistry providers,
             AgentConfig config,
             WorkingMemoryStore transcripts,
             SessionCompactionTracker compaction,
@@ -77,6 +82,7 @@ public class SessionCommands {
             ConcurrentHashMap<String, String> pendingClose) {
         this.store = store;
         this.resolver = resolver;
+        this.providers = providers;
         this.config = config;
         this.transcripts = transcripts;
         this.compaction = compaction;
@@ -97,27 +103,27 @@ public class SessionCommands {
                 && (matcher.group(2) == null || matcher.group(2).isBlank());
     }
 
-    public String handle(MessagingMessage message, Predicate<MessagingMessage> authorized) {
+    public SessionCommandResult handle(MessagingMessage message, Predicate<MessagingMessage> authorized) {
         if (!authorized.test(message)) {
-            return NOT_AUTHORIZED;
+            return SessionCommandResult.forMessage(NOT_AUTHORIZED, message);
         }
         Matcher matcher = COMMAND.matcher(message.text().strip());
         if (!matcher.matches()) {
-            return "Unknown session command.";
+            return SessionCommandResult.forMessage("Unknown session command.", message);
         }
         String verb = matcher.group(1).toLowerCase(Locale.ROOT);
         String args = matcher.group(2) == null ? "" : matcher.group(2).strip();
         return switch (verb) {
             case "new" -> handleNew(message, args);
-            case "sessions" -> handleSessions();
+            case "sessions" -> SessionCommandResult.forMessage(handleSessions(), message);
             case "resume" -> handleResume(message, args);
-            case "close" -> handleClose(message, args);
-            case "context" -> handleContext(message);
-            default -> "Unknown session command.";
+            case "close" -> SessionCommandResult.forMessage(handleClose(message, args), message);
+            case "context" -> SessionCommandResult.forMessage(handleContext(message), message);
+            default -> SessionCommandResult.forMessage("Unknown session command.", message);
         };
     }
 
-    private String handleNew(MessagingMessage message, String args) {
+    private SessionCommandResult handleNew(MessagingMessage message, String args) {
         boolean ephemeral = false;
         String titlePart = args;
         if (titlePart.toLowerCase(Locale.ROOT).startsWith("temp ")) {
@@ -132,14 +138,25 @@ public class SessionCommands {
         String title = titlePart.isBlank() ? defaultTitle(id) : titlePart;
         Lifetime lifetime = ephemeral ? Lifetime.EPHEMERAL : Lifetime.PERSISTENT;
         Duration ttl = ephemeral ? Duration.ofMinutes(config.contextTtlMinutes()) : null;
-        SessionBinding place = bindingOf(message);
+        String[] replyChatId = new String[] { message.replyChatId() };
+        SessionBinding place = providers.nativeThreadSessionsOf(message.providerId())
+                .flatMap(nativeThreads -> nativeThreads.placeForNew(message, title))
+                .map(nativePlace -> {
+                    replyChatId[0] = nativePlace.replyChatId();
+                    return nativePlace.binding();
+                })
+                .orElseGet(() -> bindingOf(message));
         clearPendingClose(place);
         detachPlace(place, now);
         Session session = new Session(id, SessionKind.TASK, SessionStatus.ACTIVE, lifetime, ttl, title, null, null,
                 now, now, now, null, null, List.of());
         store.save(session.withBinding(place, now));
-        return "Started session \"" + title + "\" (" + id + ") here as "
-                + lifetime.name().toLowerCase(Locale.ROOT) + ".";
+        Optional<String> replyThread = Optional.ofNullable(place.threadId())
+                .filter(threadId -> replyChatId[0].equals(place.chatId()));
+        return new SessionCommandResult(
+                "Started session \"" + title + "\" (" + id + ") here as "
+                        + lifetime.name().toLowerCase(Locale.ROOT) + ".",
+                replyChatId[0], replyThread);
     }
 
     private String handleSessions() {
@@ -155,14 +172,15 @@ public class SessionCommands {
         return text.toString().strip();
     }
 
-    private String handleResume(MessagingMessage message, String args) {
+    private SessionCommandResult handleResume(MessagingMessage message, String args) {
         if (args.isBlank()) {
-            return "Usage: /resume <number or title prefix>.";
+            return SessionCommandResult.forMessage("Usage: /resume <number or title prefix>.", message);
         }
         List<Session> listed = openSessions();
         Optional<Session> chosen = resolveChoice(listed, args);
         if (chosen.isEmpty()) {
-            return "No session matches \"" + args + "\".\n" + handleSessions();
+            return SessionCommandResult.forMessage("No session matches \"" + args + "\".\n" + handleSessions(),
+                    message);
         }
         Instant now = Instant.now();
         SessionBinding place = bindingOf(message);
@@ -170,7 +188,8 @@ public class SessionCommands {
         detachPlace(place, now);
         store.save(chosen.get().withBinding(place, now));
         String label = chosen.get().title() == null ? chosen.get().id() : chosen.get().title();
-        return "Resumed \"" + label + "\" here (" + chosen.get().id() + ").";
+        return SessionCommandResult.forMessage("Resumed \"" + label + "\" here (" + chosen.get().id() + ").",
+                message);
     }
 
     private String handleClose(MessagingMessage message, String args) {

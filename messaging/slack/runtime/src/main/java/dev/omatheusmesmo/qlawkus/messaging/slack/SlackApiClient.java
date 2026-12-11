@@ -68,12 +68,13 @@ public interface SlackApiClient {
     record PostMessageRequest(
             String channel,
             String text,
+            @JsonProperty("thread_ts") String threadTs,
             @JsonProperty("mrkdwn") boolean markdown,
             @JsonProperty("unfurl_links") boolean unfurlLinks,
             @JsonProperty("unfurl_media") boolean unfurlMedia
     ) {
         public PostMessageRequest(String channel, String text, boolean markdown) {
-            this(channel, text, markdown, false, false);
+            this(channel, text, null, markdown, false, false);
         }
     }
 

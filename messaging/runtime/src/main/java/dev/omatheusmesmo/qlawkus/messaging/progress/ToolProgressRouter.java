@@ -70,6 +70,13 @@ public class ToolProgressRouter {
         turns.remove(memoryId, turn);
     }
 
+    public void compactionInProgress(String memoryId) {
+        ToolProgressTurn turn = turns.get(memoryId);
+        if (turn != null) {
+            turn.compactionInProgress();
+        }
+    }
+
     void onAgentModelResponse(@Observes @AiServiceSelector(AgentService.class) AiServiceResponseReceivedEvent event) {
         modelResponded(event);
     }

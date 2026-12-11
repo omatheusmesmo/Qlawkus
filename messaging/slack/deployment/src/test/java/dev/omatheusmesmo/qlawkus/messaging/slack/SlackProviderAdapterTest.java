@@ -49,6 +49,7 @@ class SlackProviderAdapterTest {
         adapter.config = config;
         adapter.orchestrator = orchestrator;
         adapter.brand = BRAND;
+        adapter.sessionThreads = new SlackSessionThreads(new InMemorySessionStore(), apiClient, config);
 
         when(config.botToken()).thenReturn("xoxb-test-token");
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
@@ -67,7 +68,7 @@ class SlackProviderAdapterTest {
     @Test
     void mapEvent_mapsFieldsCorrectly() {
         SlackEvent.InnerEvent event = new SlackEvent.InnerEvent(
-                "message", "U12345", "hello world", "C98765", "im");
+                "message", "U12345", "hello world", "C98765", "im", null, null);
 
         MessagingMessage msg = adapter.mapEvent(event);
 
@@ -80,7 +81,7 @@ class SlackProviderAdapterTest {
     @Test
     void mapEvent_nullText_mapsToEmptyString() {
         SlackEvent.InnerEvent event = new SlackEvent.InnerEvent(
-                "message", "U12345", null, "C98765", "im");
+                "message", "U12345", null, "C98765", "im", null, null);
 
         assertEquals("", adapter.mapEvent(event).text());
     }
@@ -184,7 +185,7 @@ class SlackProviderAdapterTest {
 
     @Test
     void declaresTheCapabilitiesThisAdapterHasToday() {
-        ChannelCapabilities expected = ChannelCapabilities.of(40000, Feature.MESSAGE_EDITING);
+        ChannelCapabilities expected = ChannelCapabilities.of(40000, Feature.NATIVE_THREADS, Feature.MESSAGE_EDITING);
 
         assertEquals(expected, adapter.capabilities());
     }

@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -35,14 +36,22 @@ public class SlackProviderAdapter implements MessagingProvider {
     @Inject
     BrandTokens brand;
 
+    @Inject
+    SlackSessionThreads sessionThreads;
+
     @Override
     public String providerId() {
         return "slack";
     }
 
     @Override
+    public Optional<NativeThreadSessionSupport> nativeThreadSessions() {
+        return Optional.of(sessionThreads);
+    }
+
+    @Override
     public ChannelCapabilities capabilities() {
-        return ChannelCapabilities.of(40000, Feature.MESSAGE_EDITING);
+        return ChannelCapabilities.of(40000, Feature.NATIVE_THREADS, Feature.MESSAGE_EDITING);
     }
 
     @Override
@@ -58,11 +67,17 @@ public class SlackProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String channel, String text) {
+        return send(channel, Optional.empty(), text);
+    }
+
+    @Override
+    public Uni<Void> send(String channel, Optional<String> threadId, String text) {
         return Uni.createFrom()
                 .item(() -> {
                     apiClient.postMessage(
                             bearer(),
-                            new SlackApiClient.PostMessageRequest(channel, text, true));
+                            new SlackApiClient.PostMessageRequest(channel, text, threadId.orElse(null), true,
+                                    false, false));
                     return null;
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
@@ -118,7 +133,6 @@ public class SlackProviderAdapter implements MessagingProvider {
     }
 
     public MessagingMessage mapEvent(SlackEvent.InnerEvent event) {
-        String text = event.text() != null ? event.text() : "";
-        return new MessagingMessage("slack", event.channel(), event.user(), text, Optional.empty());
+        return sessionThreads.mapEvent(event);
     }
 }

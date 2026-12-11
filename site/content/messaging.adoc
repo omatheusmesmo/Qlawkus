@@ -208,6 +208,16 @@ Approve and Deny on a Components V2 approval card acknowledge with a deferred ed
 
 The bot's status shows `Running crew 2/4` while a crew is active (workers done versus total), alongside `Idle`, `Working` and `Waiting on you` for approvals. The phrase is never model text and is coalesced to at most one change every 15 seconds, as in <<_6_presence,Presence>>.
 
+==== Task sessions in threads
+
+On Discord and Slack you can bind a persistent task session to a native thread with `/new [title]`.
+
+* **Discord.** In a text channel, `/new` opens a public thread named after the title (or a short default), sets auto archive to seven days when the guild allows it, posts an opening line, and binds `(discord, parent channel id, thread id)` in the session store. If you are already inside a thread that is not a crew thread, `/new` binds that thread without opening another. Messages in a bound thread keep the parent channel as the shared conversation; replies and tool progress go to the thread. A plain message in an unbound thread still uses the main session and the reply suggests starting a task there with `/new`. Deleting the thread removes the binding; the session stays and `/resume` can attach it elsewhere. Archiving a thread does not close the session. Discord unarchives a thread when you post again; tool progress edits retry once after unarchiving when Discord answers with code 50083.
+
+* **Slack.** Events carry `thread_ts` and `ts`. `/new` posts the opening line in the channel and binds the message timestamp as the thread root. Replies use `thread_ts` on `chat.postMessage`. Unlike Discord's archived-thread edit error (50083), Slack task progress does not need an unarchive-and-retry path.
+
+Crew threads keep their one hour auto archive and persisted crew binding as before.
+
 == Telegram Bot
 
 === 1. Create a Telegram Bot
@@ -364,7 +374,7 @@ Each adapter declares what it can do today. Qlawkus uses this to choose how to s
 |Permission matrix buttons |yes |yes |no |no
 |Command menu |yes |yes |no |no
 |Editing a message it sent |yes |yes |yes |no
-|Native threads |no |yes |no |no
+|Native threads |no |yes |yes |no
 |===
 
 A feature the platform has but the adapter does not use yet shows as "no" until the adapter gains it.

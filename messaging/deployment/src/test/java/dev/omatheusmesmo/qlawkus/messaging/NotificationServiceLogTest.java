@@ -55,7 +55,8 @@ class NotificationServiceLogTest {
     @Test
     void deliveredReplyLogsPartsKindAndDurationWithChannelAndConversationInMdc() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret part one", "secret part two"));
-        when(provider.send(any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(provider.send(anyString(), any(Optional.class), anyString()))
+                .thenReturn(Uni.createFrom().voidItem());
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
             service.send("telegram", "chat-log-1", "secret part one secret part two", "conv-log-1")
@@ -78,7 +79,7 @@ class NotificationServiceLogTest {
     @Test
     void failedDeliveryWarnsWithExceptionClassAndNoReplyText() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(any(), any())).thenReturn(
+        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(
                 Uni.createFrom().failure(new IllegalStateException("upstream said: secret reply body")));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
@@ -101,7 +102,7 @@ class NotificationServiceLogTest {
     @Test
     void aRejectedReplyNamesTheHttpStatusTheProviderAnswered() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(any(), any())).thenReturn(
+        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(
                 Uni.createFrom().failure(new WebApplicationException("rejected", 400)));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
@@ -118,7 +119,7 @@ class NotificationServiceLogTest {
     @Test
     void aRejectedBotTokenLogsTheCauseAndTheActionForTheAdapter() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(any(), any())).thenReturn(
+        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(
                 Uni.createFrom().failure(new WebApplicationException("rejected", 401)));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
@@ -133,7 +134,7 @@ class NotificationServiceLogTest {
     @Test
     void aRefusedConnectionLogsTheNetworkActionForTheAdapter() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(any(), any())).thenReturn(
+        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(
                 Uni.createFrom().failure(new ConnectException("Connection refused")));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
@@ -147,7 +148,7 @@ class NotificationServiceLogTest {
     @Test
     void aProviderStatusAndCodeAreNamedOnTheLine() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(any(), any())).thenReturn(Uni.createFrom().failure(new IllegalStateException("opaque")));
+        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(Uni.createFrom().failure(new IllegalStateException("opaque")));
         when(provider.deliveryFailure(any())).thenReturn(Optional.of(new DeliveryFailure(403, "50013")));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
