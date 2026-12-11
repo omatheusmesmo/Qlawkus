@@ -16,6 +16,14 @@
   var send = document.getElementById('chat-send');
   var endpoint = form.getAttribute('data-endpoint');
   var mode = form.getAttribute('data-tool-progress') || 'preview';
+  var sessionId = form.getAttribute('data-session-id') || '';
+  var sessionSelect = document.getElementById('chat-session');
+  var sessionForm = document.getElementById('chat-session-form');
+  if (sessionSelect && sessionForm) {
+    sessionSelect.addEventListener('change', function () {
+      sessionForm.requestSubmit();
+    });
+  }
   var streaming = false;
   var stick = true;
   var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 3;
@@ -565,7 +573,11 @@
       files.forEach(function (file) { body.append('attachments', file); });
     } else {
       headers['Content-Type'] = 'application/json';
-      body = JSON.stringify({ message: message, toolProgress: mode });
+      var payload = { message: message, toolProgress: mode };
+      if (sessionId) {
+        payload.sessionId = sessionId;
+      }
+      body = JSON.stringify(payload);
     }
 
     fetch(endpoint, {
@@ -576,8 +588,14 @@
     }).then(function (response) {
       if (!response.ok) {
         failed = true;
+        var type = response.headers.get('Content-Type') || '';
+        if (type.indexOf('application/json') >= 0) {
+          return response.json().then(function (detail) {
+            showError(detail && detail.error ? detail.error : statusMessage(response.status));
+          });
+        }
         if (files.length && (response.status === 400 || response.status === 503)
-            && (response.headers.get('Content-Type') || '').startsWith('text/plain')) {
+            && type.startsWith('text/plain')) {
           return response.text().then(function (detail) { showError(detail || statusMessage(response.status)); });
         }
         showError(statusMessage(response.status));

@@ -10,14 +10,20 @@ import jakarta.validation.constraints.NotBlank;
  */
 public record ChatRequest(
   @NotBlank String message,
-  ToolProgress toolProgress
+  ToolProgress toolProgress,
+  String sessionId
 ) {
 
   public ChatRequest(String message) {
-    this(message, null);
+    this(message, null, null);
   }
 
   public ToolProgress effectiveToolProgress() {
     return toolProgress == null ? ToolProgress.DEFAULT : toolProgress;
+  }
+
+  /** Whether the caller named a session explicitly. */
+  public boolean namedSession() {
+    return sessionId != null && !sessionId.isBlank();
   }
 }

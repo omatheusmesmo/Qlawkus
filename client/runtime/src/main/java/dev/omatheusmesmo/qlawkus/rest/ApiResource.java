@@ -17,6 +17,9 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import io.quarkiverse.langchain4j.compaction.CompactionException;
@@ -43,6 +46,7 @@ import jakarta.ws.rs.sse.Sse;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import org.jboss.resteasy.reactive.RestForm;
@@ -62,6 +66,7 @@ public class ApiResource {
     static final String TOOL_START = "tool-start";
     static final String TOOL_END = "tool-end";
     static final String DONE = "done";
+    static final String SESSION = "session";
     static final String REST_PROVIDER = "rest";
 
     @Inject
@@ -99,7 +104,8 @@ public class ApiResource {
         if (preModelHandlers.claims(request.message())) {
             return preModelHandlers.handle(request.message());
         }
-        String conversation = conversationId();
+        ResolvedSession resolved = resolveSession(request);
+        String conversation = resolved.id();
         if (ConversationLifecycle.isResetCommand(request.message())) {
             return lifecycle.clear(conversation).reply();
         }
@@ -127,21 +133,24 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
     public Multi<OutboundSseEvent> chat(@Valid ChatRequest request, @Context Sse sse) {
+        ResolvedSession resolved = resolveSession(request);
         if (preModelHandlers.claims(request.message())) {
             return Uni.createFrom().item(() -> preModelHandlers.handle(request.message()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply));
+                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }
         ToolProgress mode = request.effectiveToolProgress();
-        String conversation = conversationId();
+        String conversation = resolved.id();
         if (ConversationLifecycle.isResetCommand(request.message())) {
             return Uni.createFrom().item(() -> lifecycle.clear(conversation).reply())
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply));
+                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }
-        return agentStream.stream(conversation, request.message(), restOrigin(conversation))
+        Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(), restOrigin(conversation))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
+        return Multi.createBy().concatenating().streams(
+                Multi.createFrom().item(sessionEvent(sse, resolved)), reply);
     }
 
     @POST
@@ -162,7 +171,8 @@ public class ApiResource {
         }
         requestedToolProgress(toolProgress);
         if (preModelHandlers.claims(message)) {
-            return answeredBeforeTheModel(sse, preModelHandlers.handle(message));
+            ResolvedSession resolved = resolveSession(new ChatRequest(message == null ? "" : message));
+            return answeredBeforeTheModel(sse, preModelHandlers.handle(message), resolved);
         }
         if (!attachmentChat.isResolvable()) {
             throw attachmentError(Response.Status.SERVICE_UNAVAILABLE, "Attachment analysis is unavailable in this distribution.");
@@ -183,9 +193,19 @@ public class ApiResource {
                 doneNode(new AgentEvent.Done(null, null, 0, duration))));
     }
 
-    private Multi<OutboundSseEvent> answeredBeforeTheModel(Sse sse, String reply) {
-        return Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
-                doneNode(new AgentEvent.Done(null, null, 0, 0))));
+    private Multi<OutboundSseEvent> answeredBeforeTheModel(Sse sse, String reply, ResolvedSession resolved) {
+        return Multi.createBy().concatenating().streams(
+                Multi.createFrom().item(sessionEvent(sse, resolved)),
+                Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
+                        doneNode(new AgentEvent.Done(null, null, 0, 0)))));
+    }
+
+    @ServerExceptionMapper
+    public Response unknownSession(UnknownSessionException failure) {
+        return Response.status(Response.Status.NOT_FOUND)
+                .type(MediaType.APPLICATION_JSON)
+                .entity(Map.of("error", failure.getMessage()))
+                .build();
     }
 
     @ServerExceptionMapper
@@ -277,7 +297,24 @@ public class ApiResource {
         return new AgentDeliveryContext.Snapshot(conversation, REST_PROVIDER, null, identity.getPrincipal().getName());
     }
 
-    private String conversationId() {
-        return sessions.resolve(SessionRequest.of(SessionOrigin.REST)).id();
+    private ResolvedSession resolveSession(ChatRequest request) {
+        SessionRequest sessionRequest = SessionRequest.of(SessionOrigin.REST);
+        if (request.namedSession()) {
+            sessionRequest = sessionRequest.inSession(request.sessionId().strip());
+        }
+        Session resolved = sessions.resolve(sessionRequest);
+        if (resolved.status() == SessionStatus.CLOSED) {
+            throw new UnknownSessionException(resolved.id());
+        }
+        String title = resolved.title() == null || resolved.title().isBlank() ? resolved.id() : resolved.title();
+        return new ResolvedSession(resolved.id(), title);
+    }
+
+    private OutboundSseEvent sessionEvent(Sse sse, ResolvedSession resolved) {
+        ObjectNode node = json.createObjectNode().put("id", resolved.id()).put("title", resolved.title());
+        return named(sse, SESSION, node);
+    }
+
+    private record ResolvedSession(String id, String title) {
     }
 }

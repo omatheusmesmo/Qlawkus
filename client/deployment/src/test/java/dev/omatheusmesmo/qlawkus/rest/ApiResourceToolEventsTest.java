@@ -72,29 +72,29 @@ class ApiResourceToolEventsTest {
   void aToolCallStreamsStartThenEndThenDoneAndTextStaysUnnamed() {
     List<SseEvent> events = chat("{\"message\": \"load the skill\"}");
 
-    assertEquals(List.of("tool-start", "tool-end", "message", "done"), names(events),
-        "a turn that calls one tool is tool-start, tool-end, the reply, then done: " + events);
-    SseEvent text = events.get(2);
+    assertEquals(List.of("session", "tool-start", "tool-end", "message", "done"), names(events),
+        "a turn that calls one tool emits session, then tool-start, tool-end, the reply, then done: " + events);
+    SseEvent text = events.get(3);
     assertEquals("All done.", text.data(), "the text event keeps the bare data: line and no event name");
 
-    JsonNode start = json(events.get(0));
+    JsonNode start = json(events.get(1));
     assertEquals("viewSkill", start.get("name").asString());
     assertTrue(start.get("id").asString().length() > 0);
-    JsonNode end = json(events.get(1));
+    JsonNode end = json(events.get(2));
     assertEquals(start.get("id").asString(), end.get("id").asString(), "start and end of one call share the id");
     assertEquals("viewSkill", end.get("name").asString());
     assertTrue(end.get("ok").asBoolean());
     assertTrue(end.get("durationMs").asLong() >= 0);
     assertFalse(end.has("result"), "a tool result can be large and carry third-party text, so it never streams");
 
-    JsonNode done = json(events.get(3));
+    JsonNode done = json(events.get(4));
     assertEquals(1, done.get("toolCalls").asInt());
     assertTrue(done.get("durationMs").asLong() >= 0);
   }
 
   @Test
   void previewIsTheDefaultAndTruncatesArgumentsToFortyCharacters() {
-    JsonNode start = json(chat("{\"message\": \"load the skill\"}").get(0));
+    JsonNode start = json(chat("{\"message\": \"load the skill\"}").get(1));
 
     String detail = start.get("arguments").asString();
     assertTrue(detail.length() <= 43, "preview keeps 40 characters plus the marker: " + detail);
@@ -103,7 +103,7 @@ class ApiResourceToolEventsTest {
 
   @Test
   void statusSendsNamesOnly() {
-    JsonNode start = json(chat("{\"message\": \"load the skill\", \"toolProgress\": \"status\"}").get(0));
+    JsonNode start = json(chat("{\"message\": \"load the skill\", \"toolProgress\": \"status\"}").get(1));
 
     assertEquals("viewSkill", start.get("name").asString());
     assertFalse(start.has("arguments"), "status mode never sends argument detail");
@@ -111,7 +111,7 @@ class ApiResourceToolEventsTest {
 
   @Test
   void verboseSendsArgumentsTruncatedToThreeHundredCharacters() {
-    JsonNode start = json(chat("{\"message\": \"load the skill\", \"toolProgress\": \"verbose\"}").get(0));
+    JsonNode start = json(chat("{\"message\": \"load the skill\", \"toolProgress\": \"verbose\"}").get(1));
 
     String arguments = start.get("arguments").asString();
     assertTrue(arguments.contains(LONG_ARGUMENT), "verbose carries the whole argument that fits");
@@ -122,8 +122,8 @@ class ApiResourceToolEventsTest {
   void offSendsNoToolEventsButTheDoneEventStillCountsThem() {
     List<SseEvent> events = chat("{\"message\": \"load the skill\", \"toolProgress\": \"off\"}");
 
-    assertEquals(List.of("message", "done"), names(events));
-    assertEquals(1, json(events.get(1)).get("toolCalls").asInt());
+    assertEquals(List.of("session", "message", "done"), names(events));
+    assertEquals(1, json(events.get(2)).get("toolCalls").asInt());
   }
 
   @Test
@@ -133,6 +133,7 @@ class ApiResourceToolEventsTest {
     assertTrue(stream.contains("data:All done.\n\n"), "a text event is a bare data: line: " + stream);
     assertFalse(stream.toLowerCase().contains("content-type"),
         "no per-event header may precede the data: line: " + stream);
+    assertTrue(stream.indexOf("event:session") < stream.indexOf("data:All done."));
     assertTrue(stream.indexOf("event:done") > stream.indexOf("data:All done."));
   }
 

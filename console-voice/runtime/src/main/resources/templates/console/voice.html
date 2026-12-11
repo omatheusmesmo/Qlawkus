@@ -6,10 +6,13 @@
 {/head}
 <header class="content-head">
     <h1>Voice</h1>
-    <p class="lede">Talk with the agent out loud. Speak, hear the reply, and interrupt whenever you like. It is the same conversation as the chat.</p>
+    <p class="lede">Talk with the agent out loud in <strong>{sessionTitle}</strong>. Speak, hear the reply, and interrupt whenever you like.</p>
+    {#if unknown}
+    <p class="chat-error" role="alert">That session is closed or does not exist. Showing the main session.</p>
+    {/if}
 </header>
 
-<section class="voice" id="voice" data-socket="{socketPath}" data-worklet="/console/voice-capture.js" data-hangover-ms="{hangoverMs}" data-speech-threshold="{speechThreshold}" data-max-utterance-ms="{maxUtteranceMs}">
+<section class="voice" id="voice" data-socket="{socketPath}" data-session-id="{sessionId}" data-worklet="/console/voice-capture.js" data-hangover-ms="{hangoverMs}" data-speech-threshold="{speechThreshold}" data-max-utterance-ms="{maxUtteranceMs}">
     <div class="voice-body">
         <div class="voice-stage">
             <div class="voice-orb-wrap">

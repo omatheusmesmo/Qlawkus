@@ -47,6 +47,8 @@ curl -X POST http://localhost:8742/api/chat/sync -u qlawkus:<your password> \
   -H 'Content-Type: application/json' -d '{"message":"Hello, who are you?"}'
 ----
 
+Optional `sessionId` in the JSON body targets a task session; list and create sessions with `GET` and `POST /api/sessions` (see xref:messaging.adoc#_rest_and_the_console[Sessions over REST]).
+
 *7. Check it is learning.* Tell the agent something about yourself, then open *Memory*: the fact appears after the turn, and the agent will use it next time without being asked.
 
 If a step fails, `docker logs qlawkus` shows the agent's output. The same container works as one service in a Compose file:

@@ -111,9 +111,9 @@ Every page the sidebar can show has a section here, in sidebar order, with a scr
 
 The page streams the agent's reply as it is written. Enter sends, Shift+Enter adds a line, and the send button stays disabled while a reply streams. An error line reports a 401, a server error, or a lost connection. Replies get light formatting (paragraphs, bold, inline code, fenced code blocks, lists) built node by node from plain text, so nothing a model writes is ever parsed as HTML. Each reply has a relative timestamp and a copy button, and the view follows the reply until you scroll up.
 
-*Which conversation.* The page sends no memory id: `/api/chat` picks it, so the console is the same conversation as every other channel. With `qlawkus.agent.shared-context.enabled` on (the default, and on in the bundled app) that is the shared conversation also used by Discord and Telegram, so a thread started in the console can continue there. With it off, the console shares the REST API's own conversation.
+*Which conversation.* A session selector at the top lists open sessions. The choice lives in the page URL (`sessionId`) and in each `POST /api/chat` JSON body, not in a cookie, so two browser tabs can use different sessions. With no `sessionId`, `/api/chat` resolves the main session (the shared conversation when `qlawkus.agent.shared-context.enabled` is on, the REST conversation when it is off). A context line under the selector shows how full the model window is and when compaction last ran on that session.
 
-*Tool activity.* While the agent works, each tool call shows as a compact card in the reply: the tool name, a spinner while it runs, then a check or cross and its duration. `POST /api/chat` carries this as named server-sent events next to the plain text events existing clients read (`tool-start`, `tool-end`, and a closing `done` with the tool count, duration and token usage when the provider reports it). Tool results are never in the stream; arguments are capped at 300 characters. A tool runs with the same request and delivery context it would have on the synchronous path, so a tool that reads the conversation or uses request-scoped state behaves the same here as on a messaging channel. How much the page shows is one setting:
+*Tool activity.* While the agent works, each tool call shows as a compact card in the reply: the tool name, a spinner while it runs, then a check or cross and its duration. `POST /api/chat` names the active session first (`session` event with id and title), then carries tool activity as named server-sent events next to the plain text events existing clients read (`tool-start`, `tool-end`, and a closing `done` with the tool count, duration and token usage when the provider reports it). Tool results are never in the stream; arguments are capped at 300 characters. A tool runs with the same request and delivery context it would have on the synchronous path, so a tool that reads the conversation or uses request-scoped state behaves the same here as on a messaging channel. How much the page shows is one setting:
 
 [source,properties]
 ----
@@ -131,6 +131,18 @@ qlawkus.console.chat.tool-progress=preview
 |===
 
 The page sends the mode with each message, so the endpoint itself leaves out whatever the mode hides. It is a `RUN_TIME` property, editable from the Config page. Once a reply finishes, its cards fold into one "N tools, Xs" line per run of consecutive tool calls, which expands on click.
+
+=== Sessions
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/sessions-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/sessions-light.png" alt="The sessions page listing task sessions with resume and close actions" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/sessions` lists recorded sessions (active and suspended): title, kind, status, lifetime, idle time, channel bindings, and how full the model window is. *New session* creates a persistent or ephemeral task session through the same rules as the `/new` messaging command. *Resume* opens chat with that session selected. *Close* archives the transcript and ends the session through `POST /api/sessions/{id}/close`; the main session cannot be closed.
 
 
 === Approvals

@@ -176,7 +176,7 @@ Use headphones. Without them the agent's voice can reach the microphone and be t
 
 If the microphone cannot be used (permission denied, no device, a page that is not served over HTTPS or localhost, or a browser without AudioWorklet), the page says why and keeps the session open for the text box below the conversation.
 
-Turns share the chat's conversation. The live session goes through the same agent as `/api/chat`, so what you say aloud is in the same history as the chat page, and the shared conversation applies when `qlawkus.agent.shared-context` is on.
+Turns use the session you choose on the voice page. Open `/console/voice?sessionId=<id>` (or start from *Sessions* or *Chat*) so the WebSocket carries that id; with no parameter the resolver picks the voice origin's default, the same main session `/api/chat` uses when shared context is on. The page heading shows the session title. An unknown or closed id is refused at connect time with a clear error, like the per-owner session limit.
 
 === Languages
 

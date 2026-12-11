@@ -45,6 +45,7 @@ const PAGES = [
     ["overview", "/console"],
     ["setup", "/console/setup"],
     ["chat", "/console/chat"],
+    ["sessions", "/console/sessions"],
     ["approvals", "/console/approvals"],
     ["permissions", "/console/permissions"],
     ["crews", "/console/crews"],
@@ -116,6 +117,18 @@ async function seed() {
     console.log(`seed draft crew template: ${draftTemplate.status}`);
     const lifecycle = await put("/api/admin/skills/lifecycle", {});
     console.log(`seed activity: ${lifecycle.status}`);
+    const listed = await fetch(base + "/api/sessions", { headers: { Authorization: auth } });
+    const sessions = listed.ok ? await listed.json() : [];
+    const hasExample = Array.isArray(sessions) && sessions.some((session) => session.title === "Example meeting notes");
+    if (!hasExample) {
+        const session = await put("/api/sessions", {
+            title: "Example meeting notes",
+            lifetime: "persistent",
+        });
+        console.log(`seed session: ${session.status}`);
+    } else {
+        console.log("seed session: already present");
+    }
 }
 
 await mkdir(outDir, { recursive: true });

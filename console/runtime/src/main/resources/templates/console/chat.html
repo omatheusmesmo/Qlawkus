@@ -5,15 +5,32 @@
 {/head}
 <header class="content-head">
     <h1>Chat</h1>
-    <p class="lede">Talk to the agent. Replies stream from <span class="mono">POST {endpoint}</span> and share its conversation.</p>
+    <p class="lede">Talk to the agent in <strong>{sessionTitle}</strong>. Replies stream from <span class="mono">POST {endpoint}</span>.</p>
+    {#if unknown}
+    <p class="chat-error" role="alert">That session is closed or does not exist. Showing the main session.</p>
+    {/if}
 </header>
+
+<section class="panel chat-toolbar">
+    <form class="field-group" id="chat-session-form" method="get" action="/console/chat">
+        <label class="field">
+            <span class="field-label">Session</span>
+            <select class="select" id="chat-session" name="sessionId" aria-describedby="chat-context-gauge">
+                {#for option in openSessions}
+                <option value="{option.id}" {#if option.id == sessionId}selected{/if}>{option.title}</option>
+                {/for}
+            </select>
+        </label>
+        <p class="field-hint" id="chat-context-gauge">Context window {contextPercent}% used{#if lastCompaction != 'never'}. Last compaction at {lastCompaction}{#else}. No compaction yet{/if}.</p>
+    </form>
+</section>
 
 <section class="panel chat" id="chat">
     <div class="chat-log" id="chat-log" role="log" aria-live="polite">
         <p class="chat-empty" id="chat-empty">Say something to start. Enter sends, Shift+Enter adds a line, <span class="mono">/reset</span> clears the conversation.</p>
     </div>
     <div class="chat-error" id="chat-error" role="alert" hidden></div>
-    <form class="chat-form" id="chat-form" data-endpoint="{endpoint}" data-tool-progress="{toolProgress}" data-max-files="3" data-max-bytes="2097152">
+    <form class="chat-form" id="chat-form" data-endpoint="{endpoint}" data-tool-progress="{toolProgress}" data-session-id="{sessionId}" data-max-files="3" data-max-bytes="2097152">
         {#if attachmentsEnabled}
         <ul class="chat-files" id="chat-files" aria-label="Attached files" hidden></ul>
         {/if}

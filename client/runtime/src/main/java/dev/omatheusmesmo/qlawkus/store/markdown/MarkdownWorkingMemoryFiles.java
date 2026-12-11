@@ -33,7 +33,12 @@ public class MarkdownWorkingMemoryFiles {
   }
 
   private Path fileFor(String memoryId) {
-    return root.resolve(sanitize(memoryId) + ".jsonl");
+    Path base = root.normalize();
+    Path file = base.resolve(sanitize(memoryId) + ".jsonl").normalize();
+    if (!file.startsWith(base)) {
+      throw new IllegalArgumentException("memory id escapes its directory");
+    }
+    return file;
   }
 
   static String sanitize(String memoryId) {

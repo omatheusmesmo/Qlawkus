@@ -1,0 +1,55 @@
+{#include console/base}
+{#title}Qlawkus Console - Sessions{/title}
+<header class="content-head">
+    <h1>Sessions</h1>
+    <p class="lede">Task sessions keep their own transcript. Resume one in chat or start a new session below.</p>
+</header>
+
+<section class="panel">
+    <h2 class="panel-title">Open sessions</h2>
+    <details>
+        <summary>New session</summary>
+        <form class="form" hx-post="/console/sessions" hx-target="#sessions-rows" hx-swap="innerHTML"
+              data-ok="Session created.">
+            <label class="field">
+                <span class="field-label">Title</span>
+                <input class="input" type="text" name="title" maxlength="200" placeholder="Optional title">
+            </label>
+            <label class="field">
+                <span class="field-label">Lifetime</span>
+                <select class="select" name="lifetime">
+                    <option value="persistent" selected>Persistent</option>
+                    <option value="ephemeral">Ephemeral</option>
+                </select>
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn btn-primary">Create</button>
+            </div>
+        </form>
+    </details>
+    <div id="sessions-result" class="result"></div>
+    <div class="sessions-scroll">
+    <table class="tbl tbl-stack sessions-table">
+        <thead>
+        <tr>
+            <th>Title</th>
+            <th>Kind</th>
+            <th>Status</th>
+            <th>Lifetime</th>
+            <th>Idle</th>
+            <th>Bindings</th>
+            <th>Context</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody id="sessions-rows">
+        {#if sessions.isEmpty}
+        <tr id="sessions-empty"><td colspan="8" class="muted">No recorded sessions yet.</td></tr>
+        {#else}
+        {#include console/sessions-rows sessions=sessions /}
+        {/if}
+        </tbody>
+    </table>
+    </div>
+</section>
+{/include}

@@ -84,6 +84,15 @@ When compaction runs during your turn, the channel says once per turn how many c
 
 Closed persistent sessions are kept for `qlawkus.agent.session.closed-retention-days` (default `30`) and removed on the same archive sweep that drops old transcript archives.
 
+=== REST and the console
+
+The authenticated HTTP API mirrors the owner session commands for scripts and the console:
+
+* `GET /api/sessions` lists sessions (`?status=ACTIVE`, `SUSPENDED` or `CLOSED`). The list omits crew and system sessions.
+* `POST /api/sessions` with JSON `{"title":"...", "lifetime":"persistent"}` (or `ephemeral`) creates a task session. Any other lifetime is rejected with `400`.
+* `GET /api/sessions/{id}`, `GET /api/sessions/{id}/context`, and `POST /api/sessions/{id}/close` return one row, the `/context` counts, or close the session. Unknown or closed ids answer `404` with `{"error":"..."}`; the main session close answers `409`.
+* `POST /api/chat` and `POST /api/chat/sync` accept optional JSON `sessionId`. When set, the turn uses that transcript; when absent, the REST origin's main session is used. The streamed `POST /api/chat` response emits a named `session` event (`id`, `title`) before text or tool events.
+
 == Discord Bot
 
 === 1. Create a Discord Application

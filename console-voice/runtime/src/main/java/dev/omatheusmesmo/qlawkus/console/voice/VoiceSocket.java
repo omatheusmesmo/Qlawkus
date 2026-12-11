@@ -33,7 +33,7 @@ public class VoiceSocket {
 
     @OnOpen
     void open(WebSocketConnection connection) {
-        sessions.open(connection, owner());
+        sessions.open(connection, owner(), VoiceHandshake.sessionId(connection));
     }
 
     @OnTextMessage
