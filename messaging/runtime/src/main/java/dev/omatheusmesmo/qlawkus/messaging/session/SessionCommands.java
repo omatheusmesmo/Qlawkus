@@ -103,6 +103,15 @@ public class SessionCommands {
                 && (matcher.group(2) == null || matcher.group(2).isBlank());
     }
 
+    public static boolean isSessionsTextList(String text) {
+        if (text == null) {
+            return false;
+        }
+        Matcher matcher = COMMAND.matcher(text.strip());
+        return matcher.matches() && "sessions".equalsIgnoreCase(matcher.group(1))
+                && "all".equalsIgnoreCase(matcher.group(2));
+    }
+
     public SessionCommandResult handle(MessagingMessage message, Predicate<MessagingMessage> authorized) {
         if (!authorized.test(message)) {
             return SessionCommandResult.forMessage(NOT_AUTHORIZED, message);
@@ -154,8 +163,7 @@ public class SessionCommands {
         Optional<String> replyThread = Optional.ofNullable(place.threadId())
                 .filter(threadId -> replyChatId[0].equals(place.chatId()));
         return new SessionCommandResult(
-                "Started session \"" + title + "\" (" + id + ") here as "
-                        + lifetime.name().toLowerCase(Locale.ROOT) + ".",
+                "Now in \"" + title + "\". /sessions to switch.",
                 replyChatId[0], replyThread);
     }
 
@@ -188,8 +196,7 @@ public class SessionCommands {
         detachPlace(place, now);
         store.save(chosen.get().withBinding(place, now));
         String label = chosen.get().title() == null ? chosen.get().id() : chosen.get().title();
-        return SessionCommandResult.forMessage("Resumed \"" + label + "\" here (" + chosen.get().id() + ").",
-                message);
+        return SessionCommandResult.forMessage("Now in \"" + label + "\". /sessions to switch.", message);
     }
 
     private String handleClose(MessagingMessage message, String args) {

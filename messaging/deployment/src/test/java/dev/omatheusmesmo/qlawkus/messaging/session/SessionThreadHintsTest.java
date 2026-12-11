@@ -43,4 +43,18 @@ class SessionThreadHintsTest {
 
         assertFalse(out.contains("/new"));
     }
+
+    @Test
+    void anUnboundTelegramTopicGetsTheHintWhenTopicsAreDeclared() {
+        when(providers.capabilitiesOf("telegram")).thenReturn(
+                ChannelCapabilities.of(4_096, Feature.TOPICS));
+
+        String out = SessionThreadHints.appendIfNeeded(
+                MessagingMessage.text("telegram", "42", "u", "hello").inTelegramTopic("99", ""),
+                ConversationId.SHARED,
+                "Hi",
+                providers);
+
+        assertTrue(out.contains("/new"), out);
+    }
 }

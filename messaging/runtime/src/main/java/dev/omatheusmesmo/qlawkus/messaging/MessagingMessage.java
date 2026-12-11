@@ -82,6 +82,15 @@ public record MessagingMessage(
                 replyToMessageId, crewId, threadTs);
     }
 
+    /**
+     * This message as written in a Telegram forum topic: replies stay in {@code chatId} with
+     * {@code message_thread_id} set to {@code topicId}.
+     */
+    public MessagingMessage inTelegramTopic(String topicId, String context) {
+        return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, chatId, context,
+                replyToMessageId, crewId, topicId);
+    }
+
     /** This message as written in {@code threadId}, the place where crew {@code crewId} talks inside its chat. */
     public MessagingMessage inCrewThread(String threadId, String crewId, String context) {
         return new MessagingMessage(providerId, chatId, userId, text, audio, attachments, threadId, context,

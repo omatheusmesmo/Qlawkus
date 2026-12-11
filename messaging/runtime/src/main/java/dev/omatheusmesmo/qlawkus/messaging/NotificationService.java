@@ -98,9 +98,16 @@ public class NotificationService {
      * formatter or chunking runs on it. A failure is logged and reported, never thrown.
      */
     public Uni<DeliveryReport> sendCardTracked(String providerId, String chatId, MessageCard card, String conversation) {
+        return sendCardTracked(providerId, chatId, Optional.empty(), card, conversation);
+    }
+
+    public Uni<DeliveryReport> sendCardTracked(String providerId, String chatId, Optional<String> threadId,
+            MessageCard card, String conversation) {
         return providerRegistry.getProvider(providerId)
                 .map(provider -> Uni.createFrom().item(System::nanoTime).flatMap(startNanos ->
-                        Uni.createFrom().deferred(() -> provider.sendCard(chatId, card))
+                        Uni.createFrom().deferred(() -> threadId.isEmpty()
+                                ? provider.sendCard(chatId, card)
+                                : provider.sendCard(chatId, threadId, card))
                                 .map(messageRef -> {
                                     logDelivered(providerId, chatId, conversation, CARD, 1, startNanos);
                                     return new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null, messageRef);
@@ -122,8 +129,14 @@ public class NotificationService {
 
     /** Sends several related cards in order, as used by the per-group permission keyboard. */
     public Uni<Void> sendCards(String providerId, String chatId, List<MessageCard> cards, String conversation) {
+        return sendCards(providerId, chatId, Optional.empty(), cards, conversation);
+    }
+
+    public Uni<Void> sendCards(String providerId, String chatId, Optional<String> threadId, List<MessageCard> cards,
+            String conversation) {
         return Multi.createFrom().iterable(cards)
-                .onItem().transformToUniAndConcatenate(card -> sendCardTracked(providerId, chatId, card, conversation))
+                .onItem()
+                .transformToUniAndConcatenate(card -> sendCardTracked(providerId, chatId, threadId, card, conversation))
                 .collect().asList()
                 .replaceWithVoid();
     }

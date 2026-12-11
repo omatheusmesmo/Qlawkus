@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
@@ -45,6 +46,7 @@ import jakarta.inject.Inject;
 
 import java.text.Normalizer;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -179,12 +181,18 @@ public class MessagingOrchestrator {
 
         String commandText = message.text();
         if (commandText != null && SessionCommands.isCommand(commandText)) {
+            if (SessionCommands.isSessionsTextList(commandText)) {
+                return Uni.createFrom()
+                        .item(() -> sessionCommands.handle(message, authService::isAuthorized))
+                        .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                        .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation))
+                        .replaceWith(TurnOutcome.ANSWERED);
+            }
             if (SessionCommands.isSessionsOverview(commandText) && supportsSessionButtons(channel)) {
                 return Uni.createFrom()
                         .item(() -> sessionControlCards.overview(message))
                         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                        .flatMap(cards -> notificationService.sendCards(channel, message.replyChatId(), cards,
-                                conversation))
+                        .flatMap(cards -> sendOverviewCards(channel, message, cards, conversation))
                         .replaceWith(TurnOutcome.ANSWERED);
             }
             return Uni.createFrom()
@@ -214,8 +222,7 @@ public class MessagingOrchestrator {
             if (PermissionCommands.isOverviewCommand(message.text()) && supportsPermissionButtons(channel)) {
                 return Uni.createFrom().item(() -> permissionControlCards.overview())
                         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                        .flatMap(cards -> notificationService.sendCards(channel, message.replyChatId(), cards,
-                                conversation))
+                        .flatMap(cards -> sendOverviewCards(channel, message, cards, conversation))
                         .replaceWith(TurnOutcome.ANSWERED);
             }
             return Uni.createFrom()
@@ -328,6 +335,15 @@ public class MessagingOrchestrator {
                     conversation);
         }
         return notificationService.send(channel, reply.replyChatId(), reply.text(), conversation);
+    }
+
+    private Uni<Void> sendOverviewCards(String channel, MessagingMessage message, List<MessageCard> cards,
+            String conversation) {
+        Optional<String> threadId = Optional.ofNullable(message.threadId());
+        if (threadId.isPresent() && message.chatId().equals(message.replyChatId())) {
+            return notificationService.sendCards(channel, message.chatId(), threadId, cards, conversation);
+        }
+        return notificationService.sendCards(channel, message.replyChatId(), cards, conversation);
     }
 
     private byte[] synthesizeReply(AgentResult result, String conversation) {

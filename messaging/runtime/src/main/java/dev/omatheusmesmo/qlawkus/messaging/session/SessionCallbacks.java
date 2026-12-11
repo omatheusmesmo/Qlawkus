@@ -13,6 +13,11 @@ public final class SessionCallbacks {
     private SessionCallbacks() {
     }
 
+    /** Payload that asks for the full text session list when the interactive list is capped. */
+    public static String moreSessionsPayload() {
+        return PREFIX + ":m:all";
+    }
+
     /** Payload for resuming {@code sessionId} on inline keyboards (Discord custom id, Telegram callback data). */
     public static Optional<String> resumePayload(String sessionId) {
         if (sessionId == null || !SESSION_ID.matcher(sessionId).matches()) {
@@ -25,6 +30,9 @@ public final class SessionCallbacks {
     public static Optional<MessagingMessage> toCommand(String providerId, String chatId, String userId, String data) {
         if (data == null) {
             return Optional.empty();
+        }
+        if (moreSessionsPayload().equals(data)) {
+            return Optional.of(MessagingMessage.text(providerId, chatId, userId, "/sessions all"));
         }
         String[] parts = data.split(":", 3);
         if (parts.length != 3 || !PREFIX.equals(parts[0]) || !"r".equals(parts[1])) {

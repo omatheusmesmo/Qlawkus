@@ -152,6 +152,16 @@ class TelegramProviderAdapterTest {
     }
 
     @Test
+    void send_invalidThreadIdPostsToTheMainChat() {
+        when(botClient.sendMessage(eq("123:token"), any())).thenReturn(
+                new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(1L)));
+
+        adapter.send("chat-1", Optional.of("not-a-topic"), "hello").await().indefinitely();
+
+        verify(botClient).sendMessage(eq("123:token"), argThat(req -> req.messageThreadId() == null));
+    }
+
+    @Test
     void send_callsBotClientWithTokenAndMarkdownV2() {
         adapter.send("chat-1", "hello world").await().indefinitely();
 
@@ -186,7 +196,8 @@ class TelegramProviderAdapterTest {
     @Test
     void requestsWithoutExplicitOptions_defaultToNoLinkPreview() {
         assertTrue(new TelegramBotClient.SendMessageRequest("c", "t", null).linkPreviewOptions().disabled());
-        assertTrue(new TelegramBotClient.SendMessageRequest("c", "t", null, null, null).linkPreviewOptions().disabled());
+        assertTrue(new TelegramBotClient.SendMessageRequest("c", "t", null, null, null, null).linkPreviewOptions()
+                .disabled());
         assertTrue(new TelegramBotClient.EditMessageTextRequest("c", 1L, "t").linkPreviewOptions().disabled());
         assertTrue(new TelegramBotClient.EditMessageTextRequest("c", 1L, "t", null, null).linkPreviewOptions().disabled());
     }
