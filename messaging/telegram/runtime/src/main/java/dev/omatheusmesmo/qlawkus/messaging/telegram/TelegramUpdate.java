@@ -32,15 +32,23 @@ public record TelegramUpdate(
             String caption,
             TelegramDocument document,
             List<TelegramPhoto> photo,
-            @JsonProperty("reply_to_message") TelegramReplyTarget replyToMessage
+            @JsonProperty("reply_to_message") TelegramReplyTarget replyToMessage,
+            @JsonProperty("message_thread_id") Integer messageThreadId,
+            @JsonProperty("is_topic_message") Boolean topicMessage
     ) {
         public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice) {
-            this(messageId, from, chat, text, voice, null, null, null, null);
+            this(messageId, from, chat, text, voice, null, null, null, null, null, null);
         }
 
         public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice,
                 String caption, TelegramDocument document, List<TelegramPhoto> photo) {
-            this(messageId, from, chat, text, voice, caption, document, photo, null);
+            this(messageId, from, chat, text, voice, caption, document, photo, null, null, null);
+        }
+
+        public TelegramMessage(long messageId, TelegramUser from, TelegramChat chat, String text, TelegramVoice voice,
+                String caption, TelegramDocument document, List<TelegramPhoto> photo,
+                TelegramReplyTarget replyToMessage) {
+            this(messageId, from, chat, text, voice, caption, document, photo, replyToMessage, null, null);
         }
 
         boolean hasAttachments() {

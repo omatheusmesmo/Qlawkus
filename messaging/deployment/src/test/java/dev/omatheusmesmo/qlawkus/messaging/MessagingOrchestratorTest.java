@@ -317,6 +317,27 @@ class MessagingOrchestratorTest {
     }
 
     @Test
+    void process_sessionsOverviewInATelegramTopicPassesThreadIdToCards() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(orchestrator.providerRegistry.capabilitiesOf("telegram"))
+                .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.BUTTONS));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards =
+                List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        when(orchestrator.sessionControlCards.overview(any())).thenReturn(cards);
+        when(notificationService.sendCards(anyString(), anyString(), any(Optional.class), anyList(), any()))
+                .thenReturn(Uni.createFrom().voidItem());
+
+        orchestrator.process(MessagingMessage.text("telegram", "7", "user-1", "/sessions")
+                        .inTelegramTopic("42", ""))
+                .await().indefinitely();
+
+        verify(orchestrator.sessionControlCards).overview(any());
+        verify(notificationService).sendCards(eq("telegram"), eq("7"), eq(Optional.of("42")), eq(cards),
+                eq(ConversationId.SHARED));
+        verifyNoInteractions(agentService);
+    }
+
+    @Test
     void process_permissionsOverviewOnTelegramSendsInteractiveMatrixCards() {
         when(authService.isAuthorized(any())).thenReturn(true);
         List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));

@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
+import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
@@ -63,6 +64,9 @@ public class TelegramProviderAdapter implements MessagingProvider {
     @Inject
     MediaDownloader mediaDownloader;
 
+    @Inject
+    TelegramSessionTopics sessionTopics;
+
     Duration reactionDelay = Duration.ofSeconds(10);
 
     @Override
@@ -72,7 +76,17 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public ChannelCapabilities capabilities() {
-        return ChannelCapabilities.of(4096, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
+        if (config.topicsEnabled()) {
+            return ChannelCapabilities.of(4096, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU,
+                    Feature.MESSAGE_EDITING, Feature.TOPICS);
+        }
+        return ChannelCapabilities.of(4096, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU,
+                Feature.MESSAGE_EDITING);
+    }
+
+    @Override
+    public Optional<NativeThreadSessionSupport> nativeThreadSessions() {
+        return config.topicsEnabled() ? Optional.of(sessionTopics) : Optional.empty();
     }
 
     @Override
@@ -113,15 +127,18 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String chatId, String text) {
+        return send(chatId, Optional.empty(), text);
+    }
+
+    @Override
+    public Uni<Void> send(String chatId, Optional<String> threadId, String text) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
             return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
         }
         return Uni.createFrom()
                 .item(() -> {
-                    botClient.sendMessage(
-                            token.get(),
-                            new TelegramBotClient.SendMessageRequest(chatId, text, "MarkdownV2"));
+                    deliverText(token.get(), chatId, threadId, text, null);
                     return null;
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
@@ -165,17 +182,22 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Optional<String>> sendCard(String chatId, MessageCard card) {
+        return sendCard(chatId, Optional.empty(), card);
+    }
+
+    @Override
+    public Uni<Optional<String>> sendCard(String chatId, Optional<String> threadId, MessageCard card) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
-            return sendCardText(chatId, card);
+            return sendCardText(chatId, threadId, card);
         }
         return Uni.createFrom()
-                .item(() -> Optional.of(String.valueOf(postCard(token.get(), chatId, card))))
+                .item(() -> Optional.of(String.valueOf(postCard(token.get(), chatId, threadId, card))))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onFailure().recoverWithUni(failure -> {
                     Log.warnf("Telegram: card could not be drawn natively, sending it as text: %s",
                             DeliveryProblems.explain("telegram", failure));
-                    return sendCardText(chatId, card);
+                    return sendCardText(chatId, threadId, card);
                 });
     }
 
@@ -198,15 +220,36 @@ public class TelegramProviderAdapter implements MessagingProvider {
                 });
     }
 
-    private long postCard(String token, String chatId, MessageCard card) {
+    private long postCard(String token, String chatId, Optional<String> threadId, MessageCard card) {
         TelegramBotClient.InlineKeyboardMarkup keyboard = card.actions().isEmpty() ? null : TelegramCardRenderer.keyboard(card);
-        TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token,
-                new TelegramBotClient.SendMessageRequest(chatId, TelegramCardRenderer.render(card), MARKDOWN_V2,
-                        keyboard, NO_LINK_PREVIEW));
+        TelegramBotClient.SendMessageResponse response = postMessage(token, chatId, threadId,
+                TelegramCardRenderer.render(card), MARKDOWN_V2, keyboard);
         if (response == null || response.result() == null) {
             throw new IllegalStateException("Telegram sendMessage returned no message");
         }
         return response.result().messageId();
+    }
+
+    private void deliverText(String token, String chatId, Optional<String> threadId, String text,
+            TelegramBotClient.InlineKeyboardMarkup keyboard) {
+        postMessage(token, chatId, threadId, text, MARKDOWN_V2, keyboard);
+    }
+
+    private TelegramBotClient.SendMessageResponse postMessage(String token, String chatId, Optional<String> threadId,
+            String text, String parseMode, TelegramBotClient.InlineKeyboardMarkup keyboard) {
+        return botClient.sendMessage(token, new TelegramBotClient.SendMessageRequest(chatId, text, parseMode, keyboard,
+                NO_LINK_PREVIEW, messageThreadIdFor(chatId, threadId)));
+    }
+
+    private Long messageThreadIdFor(String chatId, Optional<String> threadId) {
+        return threadId.flatMap(value -> {
+            try {
+                return Optional.of(Long.parseLong(value));
+            } catch (NumberFormatException invalid) {
+                Log.warnf("Telegram: invalid message_thread_id=%s chatId=%s, sending to main chat", value, chatId);
+                return Optional.empty();
+            }
+        }).orElse(null);
     }
 
     private void editCard(String token, String chatId, long messageId, MessageCard card) {
@@ -216,7 +259,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
                 TelegramCardRenderer.keyboard(card)));
     }
 
-    private Uni<Optional<String>> sendCardText(String chatId, MessageCard card) {
+    private Uni<Optional<String>> sendCardText(String chatId, Optional<String> threadId, MessageCard card) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
             return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
@@ -226,7 +269,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
                     TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token.get(),
                             new TelegramBotClient.SendMessageRequest(chatId,
                                     CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT), null, null,
-                                    NO_LINK_PREVIEW));
+                                    NO_LINK_PREVIEW, messageThreadIdFor(chatId, threadId)));
                     return response == null || response.result() == null
                             ? Optional.<String>empty()
                             : Optional.of(String.valueOf(response.result().messageId()));
@@ -423,8 +466,14 @@ public class TelegramProviderAdapter implements MessagingProvider {
         String replyToMessageId = msg.replyToMessage() == null
                 ? null
                 : String.valueOf(msg.replyToMessage().messageId());
-        return new MessagingMessage("telegram", chatId, userId, text, extractVoice(msg), attachments)
+        MessagingMessage mapped = new MessagingMessage("telegram", chatId, userId, text, extractVoice(msg), attachments)
                 .withReplyTo(replyToMessageId);
+        if (Boolean.TRUE.equals(msg.topicMessage()) && msg.messageThreadId() != null) {
+            String topicId = String.valueOf(msg.messageThreadId());
+            String context = config.topicsEnabled() ? sessionTopics.contextForTopic(chatId, topicId) : "";
+            return mapped.inTelegramTopic(topicId, context);
+        }
+        return mapped;
     }
 
     private List<ChatAttachment> mapAttachments(TelegramUpdate.TelegramMessage message) {

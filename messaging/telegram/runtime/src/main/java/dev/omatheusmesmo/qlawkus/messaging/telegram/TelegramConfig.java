@@ -48,4 +48,13 @@ public interface TelegramConfig {
      */
     @WithDefault("true")
     boolean syncProfile();
+
+    /**
+     * When true, the adapter declares {@link dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature#TOPICS},
+     * maps {@code message_thread_id} on updates, sends replies into topics, and opens a forum topic on
+     * {@code /new}. Requires forum topic mode for the bot in a private chat (Bot API 9.3+, often enabled in
+     * @BotFather). When false, Telegram uses the same current-session-per-chat model as WhatsApp.
+     */
+    @WithDefault("false")
+    boolean topicsEnabled();
 }

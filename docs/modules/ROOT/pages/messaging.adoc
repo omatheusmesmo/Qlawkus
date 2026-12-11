@@ -78,7 +78,7 @@ The same commands work on every channel you use (Discord, Telegram, Slack text, 
 |`/context` |Reports the current session: title, kind, lifetime, status, how full the model window is (tokens and percent), how many times it compacted, idle time, and whether a persisted summary exists. Counts only, never message text.
 |===
 
-On channels without native threads (WhatsApp and plain chats), replies from a task session are prefixed with `[task: <title>] ` so you always know which session answered. The main session has no prefix. Discord and Telegram list the commands in `/qlawkus` or the bot menu; Slack and WhatsApp use the typed commands.
+On channels without native threads or forum topics, replies from a task session are prefixed with `[task: <title>] ` so you always know which session answered. That includes WhatsApp and Telegram when `qlawkus.messaging.telegram.topics-enabled` is off (the default): one chat keeps one *current* session at a time, switched only with `/new` or `/resume`, and `/new` confirms with `Now in "<title>". /sessions to switch.` The main session has no prefix. Discord lists the commands in `/qlawkus`; Telegram lists them in the bot menu; Slack and WhatsApp use the typed commands. WhatsApp caps `/sessions` buttons at nine resume rows plus *More sessions* (full list as text via `/sessions all`).
 
 When compaction runs during your turn, the channel says once per turn how many compactions happened and roughly how many tokens were saved (for example `Compacted this session 3 times this turn, about 210000 tokens saved.`).
 
@@ -218,6 +218,10 @@ On Discord and Slack you can bind a persistent task session to a native thread w
 
 Crew threads keep their one hour auto archive and persisted crew binding as before.
 
+==== Telegram forum topics (optional)
+
+When forum topic mode is enabled for the bot in @BotFather and you set `qlawkus.messaging.telegram.topics-enabled=true`, `/new [title]` calls `createForumTopic` and binds `(telegram, chat id, message_thread_id)`. Inbound messages with `is_topic_message` route to that session; replies use `message_thread_id`. A message in the main chat (no topic id) still uses the main session. If topic mode is off or topic creation fails, Telegram uses the same current-session-per-chat model as WhatsApp with the `[task: <title>]` prefix on replies.
+
 == Telegram Bot
 
 === 1. Create a Telegram Bot
@@ -241,6 +245,8 @@ export QLAWKUS_MESSAGING_TELEGRAM_BOT_TOKEN=your-bot-token
 export QLAWKUS_MESSAGING_TELEGRAM_MODE=polling
 export QLAWKUS_MESSAGING_AUTH_ALLOWED_USERS_TELEGRAM=123456789
 # or comma-separated user IDs: 123456789,987654321
+# Optional: forum topics in the private chat (BotFather threaded mode); default off
+# export QLAWKUS_MESSAGING_TELEGRAM_TOPICS_ENABLED=true
 ----
 
 Webhook:

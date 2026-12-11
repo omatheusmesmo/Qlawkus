@@ -21,7 +21,8 @@ public final class SessionThreadHints {
             return response;
         }
         ChannelCapabilities capabilities = providers.capabilitiesOf(message.providerId());
-        if (!capabilities.supports(ChannelCapabilities.Feature.NATIVE_THREADS)) {
+        if (!capabilities.supports(ChannelCapabilities.Feature.NATIVE_THREADS)
+                && !capabilities.supports(ChannelCapabilities.Feature.TOPICS)) {
             return response;
         }
         return response + HINT;

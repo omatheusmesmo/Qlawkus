@@ -71,6 +71,14 @@ public interface MessagingProvider {
     }
 
     /**
+     * Sends a system card into an optional platform thread. The default ignores {@code threadId} and uses
+     * {@link #sendCard(String, MessageCard)}, which matches channels whose thread is its own chat id.
+     */
+    default Uni<Optional<String>> sendCard(String chatId, Optional<String> threadId, MessageCard card) {
+        return sendCard(chatId, card);
+    }
+
+    /**
      * Shows a new state of a card that was sent earlier, editing {@code messageRef} where the platform can. The
      * default cannot edit, so it sends the card again as a new message and completes with that message's id, or
      * empty when the platform does not report one.

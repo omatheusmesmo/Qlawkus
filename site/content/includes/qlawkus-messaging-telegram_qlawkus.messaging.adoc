@@ -133,5 +133,26 @@ endif::add-copy-button-to-env-var[]
 |boolean
 |`+++true+++`
 
+a| [[qlawkus-messaging-telegram_qlawkus-messaging-telegram-topics-enabled]] [.property-path]##link:#qlawkus-messaging-telegram_qlawkus-messaging-telegram-topics-enabled[`+++qlawkus.messaging.telegram.topics-enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.telegram.topics-enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+When true, the adapter declares `dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature++#++TOPICS`, maps `message_thread_id` on updates, sends replies into topics, and opens a forum topic on `/new`. Requires forum topic mode for the bot in a private chat (Bot API 9.3{plus}, often enabled in
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_TELEGRAM_TOPICS_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_TELEGRAM_TOPICS_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++false+++`
+
 |===
 

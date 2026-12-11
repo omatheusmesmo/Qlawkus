@@ -12,11 +12,13 @@ import java.util.Set;
  * @param features the {@link Feature features} the adapter implements
  * @param maxMessageLength the longest text the platform accepts in one message, or {@code 0} when the adapter
  *        does not say, in which case {@link ChunkingService} uses its default
+ * @param maxInteractiveRows the most option rows one interactive message may carry, or {@code 0} when the
+ *        adapter does not cap them (each session may get its own card)
  */
-public record ChannelCapabilities(Set<Feature> features, int maxMessageLength) {
+public record ChannelCapabilities(Set<Feature> features, int maxMessageLength, int maxInteractiveRows) {
 
     /** An adapter that declares nothing. */
-    public static final ChannelCapabilities NONE = new ChannelCapabilities(Set.of(), 0);
+    public static final ChannelCapabilities NONE = new ChannelCapabilities(Set.of(), 0, 0);
 
     /** One thing an adapter can do beyond sending text. */
     public enum Feature {
@@ -38,15 +40,22 @@ public record ChannelCapabilities(Set<Feature> features, int maxMessageLength) {
         if (maxMessageLength < 0) {
             throw new IllegalArgumentException("maxMessageLength must not be negative");
         }
+        if (maxInteractiveRows < 0) {
+            throw new IllegalArgumentException("maxInteractiveRows must not be negative");
+        }
         EnumSet<Feature> copy = EnumSet.noneOf(Feature.class);
         copy.addAll(features);
         features = Collections.unmodifiableSet(copy);
     }
 
     public static ChannelCapabilities of(int maxMessageLength, Feature... features) {
+        return of(maxMessageLength, 0, features);
+    }
+
+    public static ChannelCapabilities of(int maxMessageLength, int maxInteractiveRows, Feature... features) {
         EnumSet<Feature> declared = EnumSet.noneOf(Feature.class);
         Collections.addAll(declared, features);
-        return new ChannelCapabilities(declared, maxMessageLength);
+        return new ChannelCapabilities(declared, maxMessageLength, maxInteractiveRows);
     }
 
     public boolean supports(Feature feature) {

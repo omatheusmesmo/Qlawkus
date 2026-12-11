@@ -40,7 +40,7 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
 
     @Override
     public ChannelCapabilities capabilities() {
-        return ChannelCapabilities.of(65536, Feature.BUTTONS);
+        return ChannelCapabilities.of(65536, 10, Feature.BUTTONS);
     }
 
     @Override

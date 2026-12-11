@@ -52,6 +52,16 @@ public interface TelegramBotClient {
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
     SendMessageResponse sendMessage(@PathParam("token") String token, SendMessageRequest request);
 
+    @POST
+    @Path("/createForumTopic")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Produces(MediaType.APPLICATION_JSON)
+    @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
+            jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
+            retryOn = {TransientHttpException.class, jakarta.ws.rs.ProcessingException.class})
+    @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
+    CreateForumTopicResponse createForumTopic(@PathParam("token") String token, CreateForumTopicRequest request);
+
     // A lost acknowledgement does not establish that the document was not delivered. Avoid duplicating it.
     @POST
     @Path("/sendDocument")
@@ -159,7 +169,8 @@ public interface TelegramBotClient {
             String text,
             @JsonProperty("parse_mode") String parseMode,
             @JsonProperty("reply_markup") InlineKeyboardMarkup replyMarkup,
-            @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions
+            @JsonProperty("link_preview_options") LinkPreviewOptions linkPreviewOptions,
+            @JsonProperty("message_thread_id") Long messageThreadId
     ) {
         /**
          * Telegram fetches a preview of every URL in a message from its own servers, so a link
@@ -171,13 +182,21 @@ public interface TelegramBotClient {
         }
 
         public SendMessageRequest(String chatId, String text, String parseMode) {
-            this(chatId, text, parseMode, null, null);
+            this(chatId, text, parseMode, null, null, null);
         }
 
         public SendMessageRequest(String chatId, String text, String parseMode, InlineKeyboardMarkup replyMarkup) {
-            this(chatId, text, parseMode, replyMarkup, null);
+            this(chatId, text, parseMode, replyMarkup, null, null);
         }
     }
+
+    record CreateForumTopicRequest(@JsonProperty("chat_id") String chatId, String name) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record CreateForumTopicResponse(boolean ok, ForumTopic result) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ForumTopic(@JsonProperty("message_thread_id") long messageThreadId, String name) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record LinkPreviewOptions(@JsonProperty("is_disabled") boolean disabled) {

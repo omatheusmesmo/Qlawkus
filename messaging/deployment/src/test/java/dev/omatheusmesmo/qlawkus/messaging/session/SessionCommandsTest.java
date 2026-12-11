@@ -107,7 +107,7 @@ class SessionCommandsTest {
     void newCreatesAPersistentTaskBoundHere() {
         String reply = commands.handle(message("/new Billing refactor"), m -> true).text();
 
-        assertTrue(reply.contains("Billing refactor"), reply);
+        assertEquals("Now in \"Billing refactor\". /sessions to switch.", reply);
         assertEquals(1, store.sessions.size());
         Session saved = store.sessions.getFirst();
         assertEquals(SessionKind.TASK, saved.kind());
@@ -186,14 +186,14 @@ class SessionCommandsTest {
         store.save(task("task-2", "Beta plan", null));
 
         String byNumber = commands.handle(message("/resume 2"), m -> true).text();
-        assertTrue(byNumber.contains("Beta plan"), byNumber);
+        assertEquals("Now in \"Beta plan\". /sessions to switch.", byNumber);
         assertTrue(store.findRecorded("task-2").orElseThrow().isBoundTo("telegram", "7", null));
 
         String byPrefix = commands.handle(message("/resume alp"), m -> true).text();
-        assertTrue(byPrefix.contains("Alpha work"), byPrefix);
+        assertEquals("Now in \"Alpha work\". /sessions to switch.", byPrefix);
 
         String byId = commands.handle(message("/resume task-1"), m -> true).text();
-        assertTrue(byId.contains("Alpha work"), byId);
+        assertEquals("Now in \"Alpha work\". /sessions to switch.", byId);
     }
 
     @Test

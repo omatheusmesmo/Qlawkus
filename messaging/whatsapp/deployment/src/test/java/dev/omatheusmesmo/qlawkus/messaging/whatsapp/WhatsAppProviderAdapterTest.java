@@ -209,7 +209,7 @@ class WhatsAppProviderAdapterTest {
 
     @Test
     void declaresTheCapabilitiesThisAdapterHasToday() {
-        ChannelCapabilities expected = ChannelCapabilities.of(65536, Feature.BUTTONS);
+        ChannelCapabilities expected = ChannelCapabilities.of(65536, 10, Feature.BUTTONS);
 
         assertEquals(expected, adapter.capabilities());
     }
