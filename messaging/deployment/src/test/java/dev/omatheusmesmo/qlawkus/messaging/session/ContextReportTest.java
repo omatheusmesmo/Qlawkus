@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.messaging.session;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -46,9 +48,12 @@ class ContextReportTest {
         compaction = new SessionCompactionTracker();
         compaction.recordSnapshot("task-9",
                 new SessionCompactionTracker.SessionSnapshot(2, now.minusSeconds(300), 8_000, 32_000));
+        ProviderRegistry providers = mock(ProviderRegistry.class);
+        when(providers.nativeThreadSessionsOf(anyString())).thenReturn(Optional.empty());
         commands = new SessionCommands(
                 store,
                 new DefaultSessionResolver(store, config),
+                providers,
                 config,
                 mock(WorkingMemoryStore.class),
                 compaction,
@@ -58,7 +63,7 @@ class ContextReportTest {
 
     @Test
     void contextShowsTokensPercentAndCompactionsWithoutMessageText() {
-        String reply = commands.handle(MessagingMessage.text("telegram", "7", "1", "/context"), m -> true);
+        String reply = commands.handle(MessagingMessage.text("telegram", "7", "1", "/context"), m -> true).text();
 
         assertTrue(reply.contains("8000 / 32000"), reply);
         assertTrue(reply.contains("(25%)"), reply);

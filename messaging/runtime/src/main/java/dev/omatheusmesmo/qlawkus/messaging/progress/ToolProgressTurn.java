@@ -67,6 +67,12 @@ public final class ToolProgressTurn {
         }
     }
 
+    public void compactionInProgress() {
+        if (reporter != null) {
+            reporter.compactionInProgress();
+        }
+    }
+
     public void finish(ProgressCompletion completion) {
         if (reporter != null) {
             reporter.complete(completion, work().calls(), (System.nanoTime() - startedAt) / NANOS_PER_MILLI);

@@ -127,7 +127,9 @@ class MessagingOrchestratorTest {
     @Test
     void aSessionCommandNeverReachesTheModel() {
         when(authService.isAuthorized(any())).thenReturn(true);
-        when(orchestrator.sessionCommands.handle(any(), any())).thenReturn("Sessions:");
+        when(orchestrator.sessionCommands.handle(any(), any())).thenAnswer(invocation ->
+                dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult.forMessage(
+                        "Sessions:", invocation.getArgument(0)));
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/sessions"))
                 .await().indefinitely();
@@ -200,6 +202,21 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         verify(agentService).chatSync(eq(ConversationId.SHARED), any());
+    }
+
+    @Test
+    void anUnboundDiscordThreadReplySuggestsStartingATaskThere() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("done");
+        when(orchestrator.providerRegistry.capabilitiesOf("discord")).thenReturn(
+                ChannelCapabilities.of(2_000, ChannelCapabilities.Feature.NATIVE_THREADS));
+
+        orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "hello").inThread("888", ""))
+                .await().indefinitely();
+
+        verify(notificationService).send(eq("discord"), eq("888"),
+                org.mockito.ArgumentMatchers.argThat(text -> text != null && text.contains("/new")),
+                eq(ConversationId.SHARED));
     }
 
     @Test

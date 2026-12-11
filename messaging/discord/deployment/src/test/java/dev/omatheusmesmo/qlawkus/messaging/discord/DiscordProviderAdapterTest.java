@@ -28,6 +28,8 @@ import discord4j.core.event.domain.interaction.InteractionCreateEvent;
 import discord4j.core.object.entity.User;
 import discord4j.core.object.command.Interaction;
 import discord4j.core.event.domain.message.MessageCreateEvent;
+import discord4j.core.event.domain.thread.ThreadChannelDeleteEvent;
+import discord4j.core.event.domain.thread.ThreadChannelUpdateEvent;
 import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.channel.MessageChannel;
@@ -113,7 +115,8 @@ class DiscordProviderAdapterTest {
         appEmojis = new DiscordAppEmojis();
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
                 Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
-                appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
+                appEmojis, DiscordTestSessions.crewSessions(new InMemorySessionStore()),
+                DiscordTestSessions.taskThreads(new InMemorySessionStore()));
 
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -196,7 +199,9 @@ class DiscordProviderAdapterTest {
         when(auth.isAuthorized(any())).thenReturn(true);
         String id = "0123456789abcdef0123456789abcdef";
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
-                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
+                Mockito.mock(DiscordSlashCommands.class), appEmojis,
+                DiscordTestSessions.crewSessions(new InMemorySessionStore()),
+                DiscordTestSessions.taskThreads(new InMemorySessionStore()));
         ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn(ApprovalCallbacks.approve(id));
         InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
@@ -221,7 +226,9 @@ class DiscordProviderAdapterTest {
         MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
-                Mockito.mock(DiscordSlashCommands.class), appEmojis, new DiscordCrewSessions(new InMemorySessionStore()));
+                Mockito.mock(DiscordSlashCommands.class), appEmojis,
+                DiscordTestSessions.crewSessions(new InMemorySessionStore()),
+                DiscordTestSessions.taskThreads(new InMemorySessionStore()));
         ButtonInteractionEvent event = Mockito.mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn("qcrew:cancel:4f2c9a1e0b7d4c3e");
         InteractionCallbackSpecDeferEditMono defer = Mockito.mock(InteractionCallbackSpecDeferEditMono.class);
@@ -325,6 +332,8 @@ class DiscordProviderAdapterTest {
         when(gateway.on(ChatInputInteractionEvent.class)).thenReturn(Flux.empty());
         when(gateway.on(eq(ChatInputAutoCompleteEvent.class), any())).thenReturn(Flux.empty());
         when(gateway.on(eq(ButtonInteractionEvent.class), any())).thenReturn(Flux.empty());
+        when(gateway.on(eq(ThreadChannelDeleteEvent.class), any())).thenReturn(Flux.empty());
+        when(gateway.on(eq(ThreadChannelUpdateEvent.class), any())).thenReturn(Flux.empty());
         return gateway;
     }
 
@@ -400,11 +409,12 @@ class DiscordProviderAdapterTest {
 
     @Test
     void aMessageInACrewThreadKeepsTheParentAsItsChatButIsAnsweredInTheThreadAboutThatCrew() {
-        DiscordCrewSessions sessions = new DiscordCrewSessions(new InMemorySessionStore());
+        InMemorySessionStore store = new InMemorySessionStore();
+        DiscordCrewSessions sessions = new DiscordCrewSessions(store);
         sessions.remember("7f3a", new DiscordCrewSessions.CrewPlace("42", "99", Optional.of("777")));
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar,
                 Mockito.mock(MessagingAuthService.class), BRAND, presence, Mockito.mock(DiscordSlashCommands.class),
-                appEmojis, sessions);
+                appEmojis, sessions, DiscordTestSessions.taskThreads(store));
         var message = Mockito.mock(Message.class);
         when(message.getContent()).thenReturn("skip archived repos");
         when(message.getChannelId()).thenReturn(Snowflake.of(777L));

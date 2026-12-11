@@ -16,6 +16,7 @@ import java.util.function.LongSupplier;
 public final class ToolProgressReporter {
 
     public static final long MIN_EDIT_INTERVAL_MS = 1_000L;
+    static final String COMPACTING_LINE = "Compacting this session…";
 
     private final ToolProgress mode;
     private final ToolProgressSink sink;
@@ -55,6 +56,22 @@ public final class ToolProgressReporter {
     public synchronized void toolEnded(String id, String name, boolean ok, long durationMs) {
         window.ended(id, name, ok, durationMs);
         refresh();
+    }
+
+    /** Replaces or opens the status line while the session compacts, respecting the edit throttle. */
+    public synchronized void compactionInProgress() {
+        if (!mode.showsTools() || stopped) {
+            return;
+        }
+        if (messageId == null) {
+            post(COMPACTING_LINE);
+            return;
+        }
+        long wait = MIN_EDIT_INTERVAL_MS - (clockMillis.getAsLong() - lastWriteAt);
+        if (wait > 0) {
+            pauseMillis.accept(wait);
+        }
+        edit(COMPACTING_LINE);
     }
 
     /**

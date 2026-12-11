@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
+import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import discord4j.common.ReactorResources;
 import discord4j.common.util.Snowflake;
 import discord4j.core.DiscordClientBuilder;
@@ -29,6 +30,8 @@ import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
 import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
+import discord4j.core.event.domain.thread.ThreadChannelDeleteEvent;
+import discord4j.core.event.domain.thread.ThreadChannelUpdateEvent;
 import discord4j.core.object.MessageReference;
 import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.command.ApplicationCommandInteractionOption;
@@ -37,12 +40,14 @@ import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.User;
 import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.object.entity.channel.GuildChannel;
+import discord4j.core.object.entity.channel.ThreadChannel;
 import discord4j.core.spec.MessageCreateFields;
 import discord4j.core.spec.MessageCreateSpec;
 import discord4j.core.spec.InteractionApplicationCommandCallbackSpec;
 import discord4j.core.spec.InteractionCallbackSpec;
 import discord4j.core.spec.InteractionReplyEditSpec;
 import discord4j.core.spec.MessageEditSpec;
+import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.discordjson.json.MessageData;
@@ -116,6 +121,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final DiscordSlashCommands slashCommands;
     private final DiscordAppEmojis appEmojis;
     private final DiscordCrewSessions crewSessions;
+    private final DiscordSessionThreads sessionThreads;
     private volatile GatewayDiscordClient gatewayClient;
     private final ConcurrentHashMap<String, Boolean> guildChannels = new ConcurrentHashMap<>();
 
@@ -126,7 +132,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
     DiscordProviderAdapter(DiscordConfig config, MediaDownloader mediaDownloader, MessagingOrchestrator orchestrator,
             DiscordSlashCommandRegistrar slashCommandRegistrar, MessagingAuthService authService, BrandTokens brand,
             DiscordPresence presence, DiscordSlashCommands slashCommands, DiscordAppEmojis appEmojis,
-            DiscordCrewSessions crewSessions) {
+            DiscordCrewSessions crewSessions, DiscordSessionThreads sessionThreads) {
         this.config = config;
         this.mediaDownloader = mediaDownloader;
         this.orchestrator = orchestrator;
@@ -137,6 +143,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         this.slashCommands = slashCommands;
         this.appEmojis = appEmojis;
         this.crewSessions = crewSessions;
+        this.sessionThreads = sessionThreads;
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -193,6 +200,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return;
         }
         gatewayClient = gateway;
+        sessionThreads.setGateway(gateway);
         setupListeners(gateway);
         slashCommandRegistrar.register(gateway, config.applicationId().orElse(""), config.guildId());
         appEmojis.sync(gateway, config.applicationId().orElse(""));
@@ -210,6 +218,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         guildChannels.clear();
         GatewayDiscordClient gateway = gatewayClient;
         gatewayClient = null;
+        sessionThreads.setGateway(null);
         return gateway;
     }
 
@@ -249,6 +258,27 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
         gateway.on(ButtonInteractionEvent.class, this::handleApprovalButton)
                 .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: button listener error"));
+
+        gateway.on(ThreadChannelDeleteEvent.class, this::handleThreadChannelDelete)
+                .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: thread delete listener error"));
+
+        gateway.on(ThreadChannelUpdateEvent.class, this::handleThreadChannelUpdate)
+                .subscribe(__ -> {}, err -> Log.errorf(err, "Discord: thread update listener error"));
+    }
+
+    Mono<Void> handleThreadChannelDelete(ThreadChannelDeleteEvent event) {
+        ThreadChannel thread = event.getChannel();
+        String threadId = thread.getId().asString();
+        thread.getParentId().ifPresent(parent -> sessionThreads.unbindDeletedThread(parent.asString(), threadId));
+        return Mono.empty();
+    }
+
+    Mono<Void> handleThreadChannelUpdate(ThreadChannelUpdateEvent event) {
+        boolean archived = event.getChannel().isArchived();
+        event.getOld().filter(old -> old.isArchived() != archived).ifPresent(old ->
+                Log.debugf("Discord: task thread archive state thread=%s archived=%s",
+                        event.getChannel().getId().asString(), archived));
+        return Mono.empty();
     }
 
     /**
@@ -536,6 +566,10 @@ public class DiscordProviderAdapter implements MessagingProvider {
         String channelId = event.getInteraction().getChannelId().asString();
         MessagingMessage command = new MessagingMessage("discord", channelId, userId, sessionCommandText(event, sub),
                 Optional.empty());
+        GatewayDiscordClient gateway = gatewayClient;
+        if (gateway != null) {
+            command = sessionThreads.mapThreadMessage(gateway, command, channelId);
+        }
         return runPrivately(event, command, "Sent /" + sub + ".");
     }
 
@@ -669,7 +703,14 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .orElse(null);
         MessagingMessage mapped = new MessagingMessage("discord", chatId, userId, text, audio, attachments)
                 .withReplyTo(replyToMessageId);
-        return crew.map(crewId -> mapped.inCrewThread(channelId, crewId, crewThreadContext(crewId))).orElse(mapped);
+        if (crew.isPresent()) {
+            return mapped.inCrewThread(channelId, crew.get(), crewThreadContext(crew.get()));
+        }
+        GatewayDiscordClient gateway = gatewayClient;
+        if (gateway == null) {
+            return mapped;
+        }
+        return sessionThreads.mapThreadMessage(gateway, mapped, channelId);
     }
 
     static String crewThreadContext(String crewId) {
@@ -725,6 +766,11 @@ public class DiscordProviderAdapter implements MessagingProvider {
     @Override
     public String providerId() {
         return "discord";
+    }
+
+    @Override
+    public Optional<NativeThreadSessionSupport> nativeThreadSessions() {
+        return Optional.of(sessionThreads);
     }
 
     @Override
@@ -838,7 +884,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     @Override
     public Optional<ToolProgressSink> progressSink() {
-        return Optional.ofNullable(gatewayClient).map(DiscordProgressSink::new);
+        return Optional.ofNullable(gatewayClient).map(DiscordProgressEdits::new);
     }
 
     @Override
@@ -857,37 +903,6 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
     private static String text(Object value) {
         return value == null ? null : String.valueOf(value);
-    }
-
-    private record DiscordProgressSink(GatewayDiscordClient gateway) implements ToolProgressSink {
-
-        @Override
-        public String post(String channelId, String text) {
-            Message message = gateway.getChannelById(Snowflake.of(channelId))
-                    .ofType(MessageChannel.class)
-                    .flatMap(channel -> channel.createMessage(text))
-                    .block();
-            if (message == null) {
-                throw new IllegalStateException("Discord createMessage returned no message");
-            }
-            return message.getId().asString();
-        }
-
-        @Override
-        public void edit(String channelId, String messageId, String text) {
-            message(channelId, messageId)
-                    .flatMap(message -> message.edit(MessageEditSpec.builder().content(text).build()))
-                    .block();
-        }
-
-        @Override
-        public void delete(String channelId, String messageId) {
-            message(channelId, messageId).flatMap(message -> message.delete()).block();
-        }
-
-        private Mono<Message> message(String channelId, String messageId) {
-            return gateway.getMessageById(Snowflake.of(channelId), Snowflake.of(messageId));
-        }
     }
 
     /** A nonce within the 25 characters Discord accepts; a longer one makes it refuse the message. */

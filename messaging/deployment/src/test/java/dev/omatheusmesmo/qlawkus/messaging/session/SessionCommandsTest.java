@@ -3,13 +3,16 @@ package dev.omatheusmesmo.qlawkus.messaging.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -39,15 +42,22 @@ class SessionCommandsTest {
     @BeforeEach
     void setUp() {
         store = new RecordingStore();
+        transcripts = mock(WorkingMemoryStore.class);
+        ProviderRegistry providers = mock(ProviderRegistry.class);
+        when(providers.nativeThreadSessionsOf(anyString())).thenReturn(Optional.empty());
+        commands = commandsWithProviders(providers);
+    }
+
+    private SessionCommands commandsWithProviders(ProviderRegistry providers) {
         AgentConfig config = mock(AgentConfig.class);
         AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
         Mockito.when(shared.enabled()).thenReturn(true);
         Mockito.when(config.sharedContext()).thenReturn(shared);
         Mockito.when(config.contextTtlMinutes()).thenReturn(60L);
-        transcripts = mock(WorkingMemoryStore.class);
-        commands = new SessionCommands(
+        return new SessionCommands(
                 store,
                 new DefaultSessionResolver(store, config),
+                providers,
                 config,
                 transcripts,
                 new SessionCompactionTracker(),
@@ -70,15 +80,32 @@ class SessionCommandsTest {
 
     @Test
     void aSenderOutsideTheAllowlistGetsNothing() {
-        String reply = commands.handle(message("/sessions"), m -> false);
+        String reply = commands.handle(message("/sessions"), m -> false).text();
 
         assertEquals("Not authorized.", reply);
         assertEquals(0, store.saves);
     }
 
     @Test
+    void newOnSlackNativeThreadTargetsThreadTsForTheConfirmation() {
+        NativeThreadSessionSupport nativeThreads = mock(NativeThreadSessionSupport.class);
+        ProviderRegistry providers = mock(ProviderRegistry.class);
+        when(providers.nativeThreadSessionsOf("slack")).thenReturn(Optional.of(nativeThreads));
+        when(providers.nativeThreadSessionsOf(anyString())).thenReturn(Optional.empty());
+        when(providers.nativeThreadSessionsOf("slack")).thenReturn(Optional.of(nativeThreads));
+        when(nativeThreads.placeForNew(any(), any())).thenReturn(Optional.of(
+                new NativeThreadSessionSupport.NewSessionPlace(
+                        new SessionBinding("slack", "C1", "1234.5678"), "C1")));
+        SessionCommands slackCommands = commandsWithProviders(providers);
+        SessionCommandResult result = slackCommands.handle(
+                MessagingMessage.text("slack", "C1", "U1", "/new Payroll"), m -> true);
+        assertEquals("C1", result.replyChatId());
+        assertEquals(Optional.of("1234.5678"), result.replyThreadId());
+    }
+
+    @Test
     void newCreatesAPersistentTaskBoundHere() {
-        String reply = commands.handle(message("/new Billing refactor"), m -> true);
+        String reply = commands.handle(message("/new Billing refactor"), m -> true).text();
 
         assertTrue(reply.contains("Billing refactor"), reply);
         assertEquals(1, store.sessions.size());
@@ -90,7 +117,7 @@ class SessionCommandsTest {
 
     @Test
     void newTempCreatesAnEphemeralTask() {
-        commands.handle(message("/new temp Quick check"), m -> true);
+        commands.handle(message("/new temp Quick check"), m -> true).text();
 
         Session saved = store.sessions.getFirst();
         assertEquals(Lifetime.EPHEMERAL, saved.lifetime());
@@ -101,7 +128,7 @@ class SessionCommandsTest {
     void closeRefusesTheMainSession() {
         store.save(mainSession());
 
-        String reply = commands.handle(message("/close"), m -> true);
+        String reply = commands.handle(message("/close"), m -> true).text();
 
         assertEquals("The main session cannot be closed.", reply);
     }
@@ -110,10 +137,10 @@ class SessionCommandsTest {
     void closeNeedsConfirmation() {
         store.save(task("task-1", "work", new SessionBinding("telegram", "7", null)));
 
-        String ask = commands.handle(message("/close"), m -> true);
+        String ask = commands.handle(message("/close"), m -> true).text();
         assertTrue(ask.contains("/close confirm"), ask);
 
-        String done = commands.handle(message("/close confirm"), m -> true);
+        String done = commands.handle(message("/close confirm"), m -> true).text();
         assertTrue(done.contains("Closed"), done);
         verify(transcripts).archiveMessages("task-1");
         assertEquals(SessionStatus.CLOSED, store.findRecorded("task-1").orElseThrow().status());
@@ -124,7 +151,7 @@ class SessionCommandsTest {
         store.save(task("task-c", "confirm", new SessionBinding("telegram", "7", null)));
         store.save(task("task-1", "other", null));
 
-        String ask = commands.handle(message("/close confirm"), m -> true);
+        String ask = commands.handle(message("/close confirm"), m -> true).text();
 
         assertTrue(ask.contains("Send /close confirm confirm"), ask);
         assertTrue(ask.contains("task-c"), ask);
@@ -134,7 +161,7 @@ class SessionCommandsTest {
     void closeSessionTitleEndingWithConfirmIsNotParsedAsConfirmation() {
         store.save(task("task-pc", "project confirm", null));
 
-        String ask = commands.handle(message("/close project confirm"), m -> true);
+        String ask = commands.handle(message("/close project confirm"), m -> true).text();
 
         assertTrue(ask.contains("project confirm"), ask);
         assertTrue(ask.contains("/close project confirm confirm"), ask);
@@ -145,10 +172,10 @@ class SessionCommandsTest {
         store.save(task("task-1", "Alpha", null));
         store.save(task("task-2", "Beta", null));
 
-        String ask = commands.handle(message("/close 2"), m -> true);
+        String ask = commands.handle(message("/close 2"), m -> true).text();
         assertTrue(ask.contains("Beta"), ask);
 
-        String done = commands.handle(message("/close 2 confirm"), m -> true);
+        String done = commands.handle(message("/close 2 confirm"), m -> true).text();
         assertTrue(done.contains("Closed"), done);
         assertEquals(SessionStatus.CLOSED, store.findRecorded("task-2").orElseThrow().status());
     }
@@ -158,14 +185,14 @@ class SessionCommandsTest {
         store.save(task("task-1", "Alpha work", null));
         store.save(task("task-2", "Beta plan", null));
 
-        String byNumber = commands.handle(message("/resume 2"), m -> true);
+        String byNumber = commands.handle(message("/resume 2"), m -> true).text();
         assertTrue(byNumber.contains("Beta plan"), byNumber);
         assertTrue(store.findRecorded("task-2").orElseThrow().isBoundTo("telegram", "7", null));
 
-        String byPrefix = commands.handle(message("/resume alp"), m -> true);
+        String byPrefix = commands.handle(message("/resume alp"), m -> true).text();
         assertTrue(byPrefix.contains("Alpha work"), byPrefix);
 
-        String byId = commands.handle(message("/resume task-1"), m -> true);
+        String byId = commands.handle(message("/resume task-1"), m -> true).text();
         assertTrue(byId.contains("Alpha work"), byId);
     }
 
@@ -173,7 +200,7 @@ class SessionCommandsTest {
     void unknownResumeNumberListsSessions() {
         store.save(task("task-1", "Alpha", null));
 
-        String reply = commands.handle(message("/resume 9"), m -> true);
+        String reply = commands.handle(message("/resume 9"), m -> true).text();
 
         assertTrue(reply.contains("No session matches"), reply);
         assertTrue(reply.contains("Sessions:"), reply);

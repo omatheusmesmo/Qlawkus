@@ -17,7 +17,9 @@ import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionThreadHints;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
 import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
@@ -188,7 +190,7 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> sessionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
+                    .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation))
                     .replaceWith(TurnOutcome.ANSWERED);
         }
 
@@ -308,7 +310,24 @@ public class MessagingOrchestrator {
                         channel, message.replyChatId(), result.text(), conversation));
             }
         }
-        return notificationService.send(channel, message.replyChatId(), result.text(), conversation);
+        String text = SessionThreadHints.appendIfNeeded(message, conversation, result.text(), providerRegistry);
+        return sendReply(channel, message, text, conversation);
+    }
+
+    private Uni<Void> sendReply(String channel, MessagingMessage message, String text, String conversation) {
+        Optional<String> threadId = Optional.ofNullable(message.threadId());
+        if (threadId.isPresent() && message.chatId().equals(message.replyChatId())) {
+            return notificationService.send(channel, message.chatId(), threadId, text, conversation);
+        }
+        return notificationService.send(channel, message.replyChatId(), text, conversation);
+    }
+
+    private Uni<Void> sendSessionCommandReply(String channel, SessionCommandResult reply, String conversation) {
+        if (reply.replyThreadId().isPresent()) {
+            return notificationService.send(channel, reply.replyChatId(), reply.replyThreadId(), reply.text(),
+                    conversation);
+        }
+        return notificationService.send(channel, reply.replyChatId(), reply.text(), conversation);
     }
 
     private byte[] synthesizeReply(AgentResult result, String conversation) {

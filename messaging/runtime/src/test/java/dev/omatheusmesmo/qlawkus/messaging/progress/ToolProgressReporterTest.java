@@ -108,6 +108,16 @@ class ToolProgressReporterTest {
     }
 
     @Test
+    void compactionReplacesTheStatusLineWhenAToolMessageAlreadyExists() {
+        ToolProgressReporter reporter = reporter(ToolProgress.STATUS, sink);
+        reporter.toolStarted("c1", "webSearch", null);
+        now += 1000;
+        reporter.compactionInProgress();
+
+        assertTrue(sink.log.get(sink.log.size() - 1).contains(ToolProgressReporter.COMPACTING_LINE));
+    }
+
+    @Test
     void aFailedEditStopsProgressAndLaterCallsAreSkipped() {
         ToolProgressReporter reporter = reporter(ToolProgress.STATUS, sink);
         reporter.toolStarted("c1", "webSearch", null);

@@ -19,6 +19,8 @@ public record SlackEvent(
             String user,
             String text,
             String channel,
-            @JsonProperty("channel_type") String channelType
+            @JsonProperty("channel_type") String channelType,
+            @JsonProperty("thread_ts") String threadTs,
+            String ts
     ) {}
 }

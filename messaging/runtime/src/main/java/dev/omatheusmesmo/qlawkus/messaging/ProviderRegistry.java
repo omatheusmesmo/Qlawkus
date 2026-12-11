@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import dev.omatheusmesmo.qlawkus.task.TaskProviderAvailability;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
@@ -49,6 +50,10 @@ public class ProviderRegistry implements TaskProviderAvailability {
     /** What the active provider declares, or {@link ChannelCapabilities#NONE} for an unknown or disabled one. */
     public ChannelCapabilities capabilitiesOf(String providerId) {
         return getProvider(providerId).map(MessagingProvider::capabilities).orElse(ChannelCapabilities.NONE);
+    }
+
+    public Optional<NativeThreadSessionSupport> nativeThreadSessionsOf(String providerId) {
+        return getProvider(providerId).flatMap(MessagingProvider::nativeThreadSessions);
     }
 
     @Override
