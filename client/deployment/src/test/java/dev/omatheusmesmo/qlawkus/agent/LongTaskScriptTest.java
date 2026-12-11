@@ -1,0 +1,58 @@
+package dev.omatheusmesmo.qlawkus.agent;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The long task has to be the same task every time, or a row of the table that changes between two strategies
+ * could be the script moving and not the strategy: same rounds, same compactions, same requests for the same code.
+ * The system message is left out because it carries the current time.
+ */
+@QuarkusTest
+@TestProfile(LongTurnCompactionFixtureTest.Profiles.class)
+@ConnectWireMock
+class LongTaskScriptTest {
+
+    private static final Pattern RUN_TOKEN = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    WireMock wiremock;
+
+    @Inject
+    AgentRunner runner;
+
+    @Inject
+    LongTurnCompactionFixtureTest.Compactions compactions;
+
+    @Inject
+    @QlawTool
+    LongTaskTools tools;
+
+    @Test
+    void theSameCodeReplaysTheSameRoundsCompactionsAndRequests() {
+        LongTaskScenario scenario = new LongTaskScenario(wiremock, runner, compactions, tools);
+
+        LongTaskScenario.Outcome first = scenario.play(LongTaskScenario.Strategy.BASELINE);
+        LongTaskScenario.Outcome second = scenario.play(LongTaskScenario.Strategy.BASELINE);
+
+        List<LongTurnFixture.Round> script = LongTurnFixture.script(LongTurnFixture.FEW_FILES);
+        assertEquals(LongTurnFixture.ROUNDS, script.size());
+        assertEquals("runBuild", script.get(LongTurnFixture.RED_ROUND - 1).tool());
+        assertEquals(first.compactions(), second.compactions());
+        assertEquals(withoutSystemAndRun(first.lastCall()), withoutSystemAndRun(second.lastCall()));
+    }
+
+    private static List<String> withoutSystemAndRun(LongTaskScenario.Request request) {
+        return request.messages().stream().filter(message -> !message.role().equals("system"))
+                .map(message -> message.role() + ":" + RUN_TOKEN.matcher(message.text()).replaceAll("<run>")).toList();
+    }
+}

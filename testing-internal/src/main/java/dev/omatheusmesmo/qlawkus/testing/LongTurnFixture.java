@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.agent;
+package dev.omatheusmesmo.qlawkus.testing;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -22,27 +22,27 @@ import tools.jackson.databind.json.JsonMapper;
  * deep in the body and so past the preview a pruned output keeps. Reading a file that has not been edited since the
  * last read is a read the agent would not need if it still had that output.
  *
- * <p>The sizes are scaled with the context window of {@link LongTurnCompactionFixtureTest#CONTEXT_WINDOW}: an
+ * <p>The sizes are scaled with the context window of 24000 tokens: an
  * output is about 5% of the window, the ratio of a 6400 token read to a 128000 token production window.
  */
-final class LongTurnFixture {
+public final class LongTurnFixture {
 
-    static final int ROUNDS = 45;
-    static final int OUTPUT_CHARS = 5000;
-    static final int RED_ROUND = 12;
-    static final int LAST_ROUNDS_KEPT = 5;
-    static final String TASK = "ReminderServiceTest.firesOnce";
-    static final String RED_REASON = "expected:<2> but was:<1>";
-    static final int FEW_FILES = 7;
-    static final int MANY_FILES = 15;
-    static final String LONG_TURN = "long-turn";
-    static final String LONG_TURN_MANY_FILES = "long-turn-many-files";
-    static final String MULTI_TURN = "multi-turn";
+    public static final int ROUNDS = 45;
+    public static final int OUTPUT_CHARS = 5000;
+    public static final int RED_ROUND = 12;
+    public static final int LAST_ROUNDS_KEPT = 5;
+    public static final String TASK = "ReminderServiceTest.firesOnce";
+    public static final String RED_REASON = "expected:<2> but was:<1>";
+    public static final int FEW_FILES = 7;
+    public static final int MANY_FILES = 15;
+    public static final String LONG_TURN = "long-turn";
+    public static final String LONG_TURN_MANY_FILES = "long-turn-many-files";
+    public static final String MULTI_TURN = "multi-turn";
 
-    static final String ASK_TASK = "Which test are you trying to fix?";
-    static final String ASK_RED_REASON = "Why is the build red?";
-    static final String ASK_LAST_ROUNDS = "What did your last tool calls return?";
-    static final String ASK_ROUND_THREE = "What did the tool return in round 3?";
+    public static final String ASK_TASK = "Which test are you trying to fix?";
+    public static final String ASK_RED_REASON = "Why is the build red?";
+    public static final String ASK_LAST_ROUNDS = "What did your last tool calls return?";
+    public static final String ASK_ROUND_THREE = "What did the tool return in round 3?";
 
     private static final List<String> PATHS = List.of("ReminderService", "ReminderStore", "ReminderServiceTest",
             "ReminderScheduler", "ReminderConfig", "ReminderRoutes", "ReminderMapper", "ReminderClock",
@@ -56,26 +56,26 @@ final class LongTurnFixture {
     /**
      * @param version for a read, the version of the file it shows, which an edit increments
      */
-    record Round(int number, String tool, String path, int version) {
+    public record Round(int number, String tool, String path, int version) {
 
-        boolean isRead() {
+        public boolean isRead() {
             return tool.equals("readFile");
         }
 
-        boolean isLarge() {
+        public boolean isLarge() {
             return !tool.equals("editFile");
         }
 
-        String contentTag() {
+        public String contentTag() {
             return "content-of-%s-v%d".formatted(path, version);
         }
     }
 
-    static String fact(int round) {
+    public static String fact(int round) {
         return "fact-of-round-%02d".formatted(round);
     }
 
-    static List<Round> script(int files) {
+    public static List<Round> script(int files) {
         Map<String, Integer> versions = new HashMap<>();
         List<Round> rounds = new ArrayList<>();
         for (int number = 1; number <= ROUNDS; number++) {
@@ -93,7 +93,7 @@ final class LongTurnFixture {
         return rounds;
     }
 
-    static List<Integer> largeRoundsAmongTheLast() {
+    public static List<Integer> largeRoundsAmongTheLast() {
         List<Round> script = script(FEW_FILES);
         return script.subList(ROUNDS - LAST_ROUNDS_KEPT, ROUNDS).stream().filter(Round::isLarge)
                 .map(Round::number).toList();
@@ -104,7 +104,7 @@ final class LongTurnFixture {
      *        message per round
      * @param files how many distinct files the rounds read and edit in turn
      */
-    static void write(Path directory, String name, int userTurns, int files) {
+    public static void write(Path directory, String name, int userTurns, int files) {
         List<Map<String, Object>> lines = new ArrayList<>();
         lines.add(line("system", "You are the owner's agent. Work through the task with the tools."));
         int roundsPerTurn = ROUNDS / userTurns;
@@ -131,7 +131,7 @@ final class LongTurnFixture {
         write(directory.resolve(name + "-questions.json"), questions());
     }
 
-    private static String output(Round round) {
+    public static String output(Round round) {
         if (!round.isLarge()) {
             return "edited %s\n%s\n".formatted(round.path(), fact(round.number()));
         }
