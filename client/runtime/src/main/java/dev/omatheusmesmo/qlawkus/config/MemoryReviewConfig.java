@@ -4,6 +4,7 @@ import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import jakarta.validation.constraints.Min;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.memory-review")
@@ -15,6 +16,11 @@ public interface MemoryReviewConfig {
      */
     @WithDefault("0.97")
     double similarityThreshold();
+
+    /** Maximum duplicate judge calls per memory review, starting with the closest pairs. */
+    @WithDefault("256")
+    @Min(1)
+    int maxJudgeCalls();
 
     /**
      * Cron expression for the scheduled memory-review job.

@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
@@ -139,7 +140,12 @@ public class HybridFactStore implements FactStore {
 
   @Override
   public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
-    Set<String> doomed = NearDuplicatePurge.doomed(embeddingRepository, maxCosineDistance, sameFact);
+    return reviewDuplicates(maxCosineDistance, DuplicateReview.unlimited(sameFact));
+  }
+
+  @Override
+  public long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
+    Set<String> doomed = NearDuplicatePurge.doomed(embeddingRepository, maxCosineDistance, review);
     doomed.forEach(files::delete);
     return embeddingRepository.deleteFacts(doomed);
   }

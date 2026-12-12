@@ -243,9 +243,23 @@ Decisions run on the batch workload after the owner's turn.
 
 The memory review job nominates two facts as duplicates by embedding distance alone, and a correction such as "no longer prefers the dark theme" sits very close to the fact it corrects. With `decision.nvidia` present, each nominated pair is put to the same model as one more yes/no question: do the two statements state exactly the same fact, only worded differently? Answer No when one negates, corrects, updates or narrows the other. A fact is removed only when the answer is Yes with a probability of at least `qlawkus.decision.nvidia.duplicate-threshold` (default `0.9`, high on purpose because a deletion cannot be undone). Contradictions are left for the curation job.
 
-This question fails safe, unlike the post-turn gate: a timeout, an unavailable provider or missing probability data keeps both facts, and the next night's run asks again. The text of both facts is sent to NVIDIA while the capability is enabled. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
+If the judge times out, the provider is unavailable or probability data is missing, the review keeps both facts and can reconsider the pair on a later pass. The text of both facts is sent to NVIDIA while the capability is enabled. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
 
 The decisions appear in the Turn gate row under the question `duplicate-fact`: a pass is a removed duplicate, a skip is a pair kept as distinct, and an error is a pair kept because the judge failed.
+
+Scheduled and manual reviews share a cursor. If a review is already running on this instance,
+another request returns zero immediately and leaves the active review in charge of the cursor.
+Each review can call the judge up to `qlawkus.memory-review.max-judge-calls` times (default 256,
+minimum 1). Failed calls count too. The closest pairs come first, with stable fact identifiers
+breaking ties. Markdown keeps a bounded heap of candidates. PostgreSQL returns a bounded page.
+Both still compare vectors to find candidates, so this setting limits model calls and the size
+of the candidate list in the application, not the number of distance calculations.
+
+When candidates remain, the next run continues after the last pair in the page. The cursor is
+in memory. Finishing a pass or restarting the application starts the next pass at the closest
+pair again. New pairs before the cursor wait for the next pass. In the job log, `judged` counts
+judge calls and `remaining` counts candidate pairs beyond this page at selection time.
+The `deferred` outcome under `duplicate-fact` increments once per run with another page.
 
 == Telemetry
 
