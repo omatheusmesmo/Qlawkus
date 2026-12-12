@@ -20,6 +20,7 @@ final class FakeMcpProtocol {
     volatile int toolCount = 4;
     volatile String output;
     volatile List<ToolSpec> customTools;
+    volatile boolean omitProperties;
 
     ObjectNode reply(JsonNode request, Map<String, String> environment) {
         if (!request.has("id")) {
@@ -49,7 +50,9 @@ final class FakeMcpProtocol {
                         var tool = tools.addObject().put("name", spec.name())
                                 .put("description", spec.description());
                         var schema = tool.putObject("inputSchema").put("type", "object");
-                        schema.putObject("properties").putObject("value").put("type", "string");
+                        if (!omitProperties) {
+                            schema.putObject("properties").putObject("value").put("type", "string");
+                        }
                         if (spec.readOnlyHint() != null || spec.destructiveHint() != null) {
                             var annotations = tool.putObject("annotations");
                             if (spec.readOnlyHint() != null) {

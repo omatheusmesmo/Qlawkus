@@ -72,6 +72,11 @@ class McpManagementContractTest {
             assertEquals("READY", FakeMcpProtocol.JSON.readTree(configured).path("state").asText(), configured);
             ToolProviderResult updated = provider.provideTools(null);
             assertTrue(has(updated, "mcp_docs_echo"));
+            String catalog = McpRegistryContractTest.executor(updated, "listMcpTools").execute(
+                    ToolExecutionRequest.builder().id("inspect").name("listMcpTools")
+                            .arguments("{\"id\":\"docs\"}").build(), "mcp-contract");
+            assertTrue(catalog.contains("mcp_docs_echo access=EXECUTE permission="), catalog);
+            assertEquals(0, server.count("tools/call"));
             assertEquals("echo:owner input", McpRegistryContractTest.body(McpRegistryContractTest.executor(updated, "mcp_docs_echo")
                     .execute(McpRegistryContractTest.request("mcp_docs_echo", "owner input"), "mcp-contract")));
             given().auth().preemptive().basic(USER, PASSWORD).get(BASE).then().statusCode(200)

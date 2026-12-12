@@ -42,6 +42,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 /**
  * Managed runtime connections. Bootstrap config seeds an absent snapshot; the snapshot thereafter
@@ -193,14 +194,26 @@ public class McpRegistry implements AutoCloseable {
     return true;
   }
 
+  private synchronized Entry connection(String id) {
+    ensureOpen();
+    McpConnectionValidator.validateId(id);
+    Entry entry = entries.get(id);
+    McpConnectionValidator.require(entry != null, "Unknown MCP connection");
+    return entry;
+  }
+
+  String toolsFor(String id, Function<List<ToolSpecification>, String> describe) {
+    Entry entry = connection(id);
+    McpConnectionValidator.require(entry.connection.enabled(), "MCP connection is disabled");
+    McpClientFactory.Handle handle = await(entry, deadline());
+    entry.requireCurrent(handle);
+    String catalog = describe.apply(handle.tools());
+    entry.requireCurrent(handle);
+    return catalog;
+  }
+
   public McpConnectionStatus test(String id) {
-    Entry entry;
-    synchronized (this) {
-      ensureOpen();
-      McpConnectionValidator.validateId(id);
-      entry = entries.get(id);
-      McpConnectionValidator.require(entry != null, "Unknown MCP connection");
-    }
+    Entry entry = connection(id);
     if (entry.connection.enabled()) {
       entry.retryAfter = 0;
       await(entry, deadline());
@@ -447,6 +460,11 @@ public class McpRegistry implements AutoCloseable {
     }
 
     private boolean backingOff() { return retryAfter != 0 && System.nanoTime() - retryAfter < 0; }
+
+    private synchronized void requireCurrent(McpClientFactory.Handle handle) {
+      McpConnectionValidator.require(handle != null && active.get() && ready == handle
+          && entries.get(connection.id()) == this, "MCP connection unavailable");
+    }
 
     private synchronized void recycle(McpClientFactory.Handle failed) {
       if (ready != failed) return;
