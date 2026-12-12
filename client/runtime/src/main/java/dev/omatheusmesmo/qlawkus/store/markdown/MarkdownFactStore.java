@@ -14,6 +14,7 @@ import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
@@ -29,10 +30,13 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
@@ -282,6 +286,49 @@ public class MarkdownFactStore implements FactStore {
         }
       }
     }
+    removeFacts(toRemove);
+    return toRemove.size();
+  }
+
+  private record Pair(DuplicateReview.Position position, String kept, String candidate) {}
+
+  @Override
+  public long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
+    var facts = files.loadAll();
+    if (facts.size() < 2) return 0;
+    facts.sort(Comparator.comparing(MarkdownFactFiles.FactRecord::id));
+    Map<String, float[]> cache = files.loadCache();
+    var nearest = new PriorityQueue<>(Comparator.comparing(Pair::position).reversed());
+    long eligible = 0;
+    for (int i = 0; i < facts.size(); i++) {
+      var kept = facts.get(i);
+      float[] a = cache.get(entryId(kept.id(), 0));
+      if (a == null) continue;
+      for (int j = i + 1; j < facts.size(); j++) {
+        var candidate = facts.get(j);
+        float[] b = cache.get(entryId(candidate.id(), 0));
+        if (b == null) continue;
+        double distance = cosineDistance(a, b);
+        if (!(distance < maxCosineDistance)) continue;
+        var position = new DuplicateReview.Position(distance, kept.id(), candidate.id());
+        if (position.compareTo(review.after()) <= 0) continue;
+        eligible++;
+        if (nearest.size() == review.limit()) {
+          if (position.compareTo(nearest.element().position()) >= 0) continue;
+          nearest.remove();
+        }
+        nearest.add(new Pair(position, kept.content(), candidate.content()));
+      }
+    }
+    Set<String> toRemove = new HashSet<>();
+    for (Pair pair : nearest.stream().sorted(Comparator.comparing(Pair::position)).toList()) {
+      var key = pair.position();
+      if (!toRemove.contains(key.kept()) && !toRemove.contains(key.candidate())
+          && review.sameFact(pair.kept(), pair.candidate())) {
+        toRemove.add(key.candidate());
+      }
+    }
+    if (!nearest.isEmpty()) review.finishPage(nearest.element().position(), eligible - nearest.size());
     removeFacts(toRemove);
     return toRemove.size();
   }

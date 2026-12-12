@@ -1,7 +1,11 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -10,15 +14,27 @@ import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
+import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.smallrye.config.ConfigValidationException;
+import io.smallrye.config.SmallRyeConfigBuilder;
+import io.smallrye.config.validator.BeanValidationConfigValidatorImpl;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.ObjectMapper;
@@ -40,18 +56,22 @@ class MemoryReviewJobTest {
     job.meters = AgentMeters.disabled();
     job.factStore = store;
     job.judges = new DuplicateJudges(judge, AgentMeters.disabled());
-    job.config = new MemoryReviewConfig() {
-      @Override
-      public double similarityThreshold() {
-        return 0.97;
-      }
-
-      @Override
-      public String cron() {
-        return "0 30 3 * * ?";
-      }
-    };
+    job.config = configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
+        .build().getConfigMapping(MemoryReviewConfig.class);
     return job;
+  }
+
+  private static SmallRyeConfigBuilder configBuilder() {
+    return new SmallRyeConfigBuilder()
+        .withValidator(new BeanValidationConfigValidatorImpl())
+        .withMapping(MemoryReviewConfig.class);
+  }
+
+  @Test
+  void usesTheDefaultBudgetAndRejectsZeroCalls() {
+    assertEquals(256, configBuilder().build().getConfigMapping(MemoryReviewConfig.class).maxJudgeCalls());
+    assertThrows(ConfigValidationException.class,
+        () -> configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "0").build());
   }
 
   private MarkdownFactStore storeWithPair() {
@@ -60,6 +80,119 @@ class MemoryReviewJobTest {
     store.store(PREFERENCE, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
     store.store(CORRECTION, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
     return store;
+  }
+
+  @Test
+  void reviewsTheNearestPairFirstAndResumesPastRejectedPairs() {
+    MarkdownFactStore store = storeWithPair();
+    String other = "The user now prefers light theme";
+    store.store(other, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
+    List<Set<String>> asked = new ArrayList<>();
+    MemoryReviewJob job = jobOver(store, (kept, candidate) -> {
+      asked.add(Set.of(kept, candidate));
+      return false;
+    });
+
+    assertEquals(0, job.reviewNow());
+    assertEquals(List.of(Set.of(CORRECTION, other)), asked);
+    assertEquals(0, job.reviewNow());
+    assertEquals(2, asked.size());
+    assertEquals(0, job.reviewNow());
+    assertEquals(3, Set.copyOf(asked).size());
+    assertEquals(3, store.listFactTexts(10).size());
+    assertEquals(0, job.reviewNow());
+    assertEquals(asked.get(0), asked.get(3));
+  }
+
+  @Test
+  void manualReviewSkipsAnActiveScheduledPageAndResumesAtTheNextPair() throws Exception {
+    MarkdownFactStore store = storeWithPair();
+    store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    var entered = new CountDownLatch(1);
+    var release = new CompletableFuture<Void>();
+    var asked = new CopyOnWriteArrayList<Set<String>>();
+    MemoryReviewJob job = jobOver(store, (kept, candidate) -> {
+      asked.add(Set.of(kept, candidate));
+      if (asked.size() == 1) {
+        entered.countDown();
+        release.join();
+      }
+      return false;
+    });
+
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var scheduled = executor.submit(job::review);
+      try {
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        assertEquals(0L, executor.submit(job::reviewNow).get(5, TimeUnit.SECONDS));
+        assertEquals(1, asked.size());
+      } finally {
+        release.complete(null);
+      }
+      scheduled.get(5, TimeUnit.SECONDS);
+    }
+
+    assertEquals(0, job.reviewNow());
+    assertEquals(2, asked.size());
+    assertEquals(2, Set.copyOf(asked).size());
+  }
+
+  @Test
+  void countsRemainingPairsInLogsAndDeferredRunsInTheMeter() {
+    MarkdownFactStore store = storeWithPair();
+    store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    MemoryReviewJob job = jobOver(store, (kept, candidate) -> false);
+    var registry = new SimpleMeterRegistry();
+    try (var logs = new CapturedLogs()) {
+      job.meters = new AgentMeters(registry);
+      job.reviewNow();
+      job.reviewNow();
+      job.reviewNow();
+      var pages = logs.info().stream().map(record -> record.getMessage())
+          .filter(message -> message.startsWith("Job memory-review finished")).toList();
+      assertEquals(3, pages.size());
+      for (int page = 0; page < pages.size(); page++) {
+        assertTrue(pages.get(page).contains("judged=1 remaining=" + (2 - page)), pages.get(page));
+      }
+      assertEquals(2.0, registry.get(AgentMeters.TURN_GATE)
+          .tags("question", "duplicate-fact", "outcome", "deferred").counter().count());
+    } finally {
+      registry.close();
+    }
+  }
+
+  @Test
+  void aFailedPageReleasesTheReviewAndLeavesTheCursorInPlace() {
+    MarkdownFactStore store = storeWithPair();
+    store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    List<Set<String>> asked = new ArrayList<>();
+    MemoryReviewJob job = jobOver(store, (kept, candidate) -> {
+      asked.add(Set.of(kept, candidate));
+      return false;
+    });
+    job.reviewNow();
+    job.factStore = mock(FactStore.class);
+    when(job.factStore.purgeExpired(any(Instant.class))).thenThrow(new IllegalStateException("store unavailable"));
+    assertThrows(IllegalStateException.class, job::reviewNow);
+    job.factStore = store;
+    job.reviewNow();
+    assertEquals(2, asked.size());
+    assertEquals(2, Set.copyOf(asked).size());
+  }
+
+  @Test
+  void aFailedJudgeConsumesTheBudgetAndKeepsTheFacts() {
+    MarkdownFactStore store = storeWithPair();
+    store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    List<String> asked = new ArrayList<>();
+    MemoryReviewJob job = jobOver(store, (kept, other) -> {
+      asked.add(other);
+      throw new IllegalStateException("model unavailable");
+    });
+
+    assertEquals(0, job.reviewNow());
+    assertEquals(1, asked.size());
+    assertEquals(3, store.listFactTexts(10).size());
   }
 
   @Test

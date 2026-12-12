@@ -6,12 +6,14 @@ import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Background self-review of long-term memory (inspired by Hermes' self-improvement loop). The
@@ -45,7 +47,19 @@ public class MemoryReviewJob {
         () -> meters.timeJob("memory-review", this::reviewNow));
   }
 
+  private final AtomicBoolean reviewing = new AtomicBoolean();
+  private DuplicateReview.Position after = DuplicateReview.Position.START;
+
   public long reviewNow() {
+    if (!reviewing.compareAndSet(false, true)) return 0;
+    try {
+      return reviewPage();
+    } finally {
+      reviewing.set(false);
+    }
+  }
+
+  private long reviewPage() {
     double similarityThreshold = config.similarityThreshold();
     double maxCosineDistance = 1.0 - similarityThreshold;
     long startedNanos = System.nanoTime();
@@ -53,8 +67,12 @@ public class MemoryReviewJob {
     String outcome = "failed";
     try {
       long expired = factStore.purgeExpired(Instant.now());
-      long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
-      run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold);
+      DuplicateReview review = new DuplicateReview(config.maxJudgeCalls(), after, judges::sameFact);
+      long removed = factStore.reviewDuplicates(maxCosineDistance, review);
+      after = review.next();
+      if (review.deferred() > 0) meters.turnGate("duplicate-fact", "deferred");
+      run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold)
+          .count("judged", review.judged()).count("remaining", review.deferred());
       run.finish();
       outcome = "ok";
       return removed;
