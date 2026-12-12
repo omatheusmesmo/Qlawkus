@@ -35,6 +35,12 @@ Open `/console/mcp` to add, edit, test, disable or remove connections. The page 
 when the MCP capability is installed. It uses the authenticated admin API and the same registry
 as the agent's tools, rather than maintaining another set of connection settings.
 
+Ask the agent which tools one connection exposes. `listMcpTools` takes the connection id and
+shows each namespaced tool, parameter names, required parameters, access class and current
+permission level. Listing may discover an enabled connection. It never calls a tool or contacts
+a disabled connection. Descriptions are untrusted and clipped at 512 characters. When a list
+exceeds `max-output-chars`, pass the number after `Next` as `offset` to continue.
+
 The agent can evolve its own tool set with `listMcpConnections`, `configureMcpConnection`,
 `testMcpConnection` and `removeMcpConnection`. Like skill installs, its changes follow
 `qlawkus.mcp.approval-mode`: with `hitl` (the default) `configureMcpConnection` is held as an owner approval request

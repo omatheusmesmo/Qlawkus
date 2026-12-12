@@ -48,6 +48,7 @@ listEvents	READ	INFERRED
 listFiles	READ	INFERRED
 listJobs	READ	DECLARED
 listMcpConnections	READ	INFERRED
+listMcpTools	READ	INFERRED
 listScheduleDestinations	READ	INFERRED
 listScheduledTasks	READ	INFERRED
 listSessions	READ	INFERRED
