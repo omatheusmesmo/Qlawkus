@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
@@ -131,7 +132,12 @@ public class PgFactStore implements FactStore {
 
   @Override
   public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
-    return NearDuplicatePurge.run(embeddingRepository, maxCosineDistance, sameFact);
+    return reviewDuplicates(maxCosineDistance, DuplicateReview.unlimited(sameFact));
+  }
+
+  @Override
+  public long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
+    return NearDuplicatePurge.run(embeddingRepository, maxCosineDistance, review);
   }
 
   @Override

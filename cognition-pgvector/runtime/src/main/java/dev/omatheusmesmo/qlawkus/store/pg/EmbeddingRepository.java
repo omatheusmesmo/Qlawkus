@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -8,6 +9,7 @@ import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 
@@ -65,24 +67,46 @@ public class EmbeddingRepository {
    * distance nominates them here, and the caller decides which nominee really is a rewording.
    */
   @Transactional
-  @SuppressWarnings("unchecked")
   public List<NearPair> nearDuplicatePairs(double maxCosineDistance) {
+    return nearest(maxCosineDistance, DuplicateReview.Position.START, Integer.MAX_VALUE).stream()
+        .map(RankedPair::pair)
+        .sorted(Comparator.comparing(NearPair::candidateFact).thenComparing(NearPair::keptFact))
+        .toList();
+  }
+
+  public record RankedPair(NearPair pair, DuplicateReview.Position position, long total) {}
+
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public List<RankedPair> nearest(double maxCosineDistance, DuplicateReview.Position after, int limit) {
     List<Object[]> rows = entityManagers.get().createNativeQuery(
         "WITH segments AS (SELECT embedding_id, embedding, text, metadata, " + FACT_KEY + " AS fact_key "
             + "FROM embeddings), "
-            + "facts AS (SELECT DISTINCT ON (fact_key) fact_key, COALESCE(metadata->>'factText', text) AS fact_text "
-            + "FROM segments ORDER BY fact_key, COALESCE(metadata->>'chunkIndex', '0')) "
-            + "SELECT DISTINCT a.fact_key, b.fact_key, fa.fact_text, fb.fact_text FROM segments a "
-            + "JOIN segments b ON a.embedding_id < b.embedding_id "
-            + "JOIN facts fa ON fa.fact_key = a.fact_key "
-            + "JOIN facts fb ON fb.fact_key = b.fact_key "
-            + "WHERE a.fact_key <> b.fact_key AND (a.embedding <=> b.embedding) < ?1 "
-            + "ORDER BY b.fact_key, a.fact_key")
+            + "facts AS (SELECT DISTINCT ON (fact_key) fact_key, embedding_id, COALESCE(metadata->>'factText', text) AS fact_text "
+            + "FROM segments ORDER BY fact_key, COALESCE(metadata->>'chunkIndex', '0'), embedding_id), "
+            + "distances AS (SELECT a.fact_key AS first_key, b.fact_key AS second_key, "
+            + "MIN(a.embedding <=> b.embedding) AS distance FROM segments a "
+            + "JOIN segments b ON a.fact_key < b.fact_key WHERE (a.embedding <=> b.embedding) < ?1 "
+            + "GROUP BY a.fact_key, b.fact_key), "
+            + "pairs AS (SELECT distance, "
+            + "CASE WHEN a.embedding_id < b.embedding_id THEN first_key ELSE second_key END AS kept, "
+            + "CASE WHEN a.embedding_id < b.embedding_id THEN second_key ELSE first_key END AS candidate "
+            + "FROM distances JOIN facts a ON a.fact_key = first_key JOIN facts b ON b.fact_key = second_key), "
+            + "page AS (SELECT *, COUNT(*) OVER () AS total FROM pairs "
+            + "WHERE (distance, kept, candidate) > (?2, ?3, ?4) ORDER BY distance, kept, candidate LIMIT ?5) "
+            + "SELECT kept, candidate, a.fact_text, b.fact_text, distance, total FROM page "
+            + "JOIN facts a ON a.fact_key = kept JOIN facts b ON b.fact_key = candidate "
+            + "ORDER BY distance, kept, candidate")
         .setParameter(1, maxCosineDistance)
+        .setParameter(2, after.distance())
+        .setParameter(3, after.kept())
+        .setParameter(4, after.candidate())
+        .setParameter(5, limit)
         .getResultList();
-    return rows.stream()
-        .map(r -> new NearPair((String) r[0], (String) r[1], (String) r[2], (String) r[3]))
-        .toList();
+    return rows.stream().map(r -> new RankedPair(
+        new NearPair((String) r[0], (String) r[1], (String) r[2], (String) r[3]),
+        new DuplicateReview.Position(((Number) r[4]).doubleValue(), (String) r[0], (String) r[1]),
+        ((Number) r[5]).longValue())).toList();
   }
 
   /** Deletes every row of the given facts, so a fact never survives as a fragment of its segments. */

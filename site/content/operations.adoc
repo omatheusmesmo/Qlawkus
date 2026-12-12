@@ -245,6 +245,17 @@ This question fails safe, unlike the post-turn gate: a timeout, an unavailable p
 
 The decisions appear in the Turn gate row under the question `duplicate-fact`: a pass is a removed duplicate, a skip is a pair kept as distinct, and an error is a pair kept because the judge failed.
 
+Each review can call the judge up to `qlawkus.memory-review.max-judge-calls` times (default 256,
+minimum 1). Failed calls count too. The closest pairs come first, with stable fact identifiers
+breaking ties. Markdown keeps a bounded heap of candidates. PostgreSQL returns a bounded page.
+Both still compare vectors to find candidates, so this setting limits model calls and the size
+of the candidate list in the application, not the number of distance calculations.
+
+When candidates remain, the next run continues after the last pair in the page. The cursor is
+in memory. Finishing a pass or restarting the application starts the next pass at the closest
+pair again. New pairs before the cursor wait for the next pass. Job logs show `judged` and
+`deferred` counts. The `deferred` outcome under `duplicate-fact` counts runs with another page.
+
 == Telemetry
 
 Metrics and tracing arrive as a composable capability rather than a hand-edited dependency. Select it in `agent.yml`:

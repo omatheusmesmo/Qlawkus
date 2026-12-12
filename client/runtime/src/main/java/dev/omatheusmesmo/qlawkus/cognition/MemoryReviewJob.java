@@ -6,6 +6,7 @@ import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
@@ -44,6 +45,8 @@ public class MemoryReviewJob {
         () -> meters.timeJob("memory-review", this::reviewNow));
   }
 
+  private volatile DuplicateReview.Position after = DuplicateReview.Position.START;
+
   public long reviewNow() {
     double similarityThreshold = config.similarityThreshold();
     double maxCosineDistance = 1.0 - similarityThreshold;
@@ -51,8 +54,12 @@ public class MemoryReviewJob {
     JobLog.Run run = JobLog.start("memory-review");
     String outcome = "failed";
     try {
-      long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
-      run.count("removed", removed).count("threshold", similarityThreshold);
+      DuplicateReview review = new DuplicateReview(config.maxJudgeCalls(), after, judges::sameFact);
+      long removed = factStore.reviewDuplicates(maxCosineDistance, review);
+      after = review.next();
+      if (review.deferred() > 0) meters.turnGate("duplicate-fact", "deferred");
+      run.count("removed", removed).count("threshold", similarityThreshold)
+          .count("judged", review.judged()).count("deferred", review.deferred());
       run.finish();
       outcome = "ok";
       return removed;

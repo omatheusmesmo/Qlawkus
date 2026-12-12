@@ -28,6 +28,27 @@ endif::add-copy-button-to-env-var[]
 |double
 |`+++0.97+++`
 
+a| [[qlawkus-client_qlawkus-memory-review-max-judge-calls]] [.property-path]##link:#qlawkus-client_qlawkus-memory-review-max-judge-calls[`+++qlawkus.memory-review.max-judge-calls+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.memory-review.max-judge-calls+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Maximum duplicate judge calls per memory review, starting with the closest pairs.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MEMORY_REVIEW_MAX_JUDGE_CALLS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MEMORY_REVIEW_MAX_JUDGE_CALLS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++256+++`
+
 a| [[qlawkus-client_qlawkus-memory-review-cron]] [.property-path]##link:#qlawkus-client_qlawkus-memory-review-cron[`+++qlawkus.memory-review.cron+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.memory-review.cron+++[]

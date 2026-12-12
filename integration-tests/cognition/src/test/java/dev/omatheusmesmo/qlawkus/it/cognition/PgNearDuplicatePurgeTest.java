@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.pg.PgFactStore;
@@ -109,6 +110,28 @@ class PgNearDuplicatePurgeTest {
     String factText = index == 0 ? ",\"factText\":\"" + fact + "\"" : "";
     return "{\"source\":\"semantic-extractor\",\"factHash\":\"" + FactChunker.factHash(fact)
         + "\",\"chunkIndex\":\"" + index + "\",\"chunkCount\":\"" + count + "\"" + factText + "}";
+  }
+
+  @Test
+  void ordersByMinimumDistanceAndResumesPastTies() {
+    insert("Near A", 1, 0);
+    insert("Near B", 1, 0);
+    insert("Further", 0.99, 0.1);
+    List<Set<String>> asked = new ArrayList<>();
+    var cursor = DuplicateReview.Position.START;
+    for (int run = 0; run < 3; run++) {
+      var review = new DuplicateReview(1, cursor, (kept, other) -> {
+        asked.add(Set.of(kept, other));
+        return false;
+      });
+      assertEquals(0, factStore.reviewDuplicates(MAX_DISTANCE, review));
+      assertEquals(1, review.judged());
+      assertEquals(2 - run, review.deferred());
+      cursor = review.next();
+    }
+    assertEquals(Set.of("Near A", "Near B"), asked.getFirst());
+    assertEquals(3, Set.copyOf(asked).size());
+    assertEquals(DuplicateReview.Position.START, cursor);
   }
 
   private void insertClosePair() {

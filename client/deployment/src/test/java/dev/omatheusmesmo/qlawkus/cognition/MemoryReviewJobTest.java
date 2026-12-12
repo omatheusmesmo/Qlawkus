@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -12,10 +13,14 @@ import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
+import io.smallrye.config.ConfigValidationException;
+import io.smallrye.config.SmallRyeConfigBuilder;
+import io.smallrye.config.validator.BeanValidationConfigValidatorImpl;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.ObjectMapper;
@@ -37,18 +42,22 @@ class MemoryReviewJobTest {
     job.meters = AgentMeters.disabled();
     job.factStore = store;
     job.judges = new DuplicateJudges(judge, AgentMeters.disabled());
-    job.config = new MemoryReviewConfig() {
-      @Override
-      public double similarityThreshold() {
-        return 0.97;
-      }
-
-      @Override
-      public String cron() {
-        return "0 30 3 * * ?";
-      }
-    };
+    job.config = configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
+        .build().getConfigMapping(MemoryReviewConfig.class);
     return job;
+  }
+
+  private static SmallRyeConfigBuilder configBuilder() {
+    return new SmallRyeConfigBuilder()
+        .withValidator(new BeanValidationConfigValidatorImpl())
+        .withMapping(MemoryReviewConfig.class);
+  }
+
+  @Test
+  void usesTheDefaultBudgetAndRejectsZeroCalls() {
+    assertEquals(256, configBuilder().build().getConfigMapping(MemoryReviewConfig.class).maxJudgeCalls());
+    assertThrows(ConfigValidationException.class,
+        () -> configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "0").build());
   }
 
   private MarkdownFactStore storeWithPair() {
@@ -57,6 +66,43 @@ class MemoryReviewJobTest {
     store.store(PREFERENCE, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
     store.store(CORRECTION, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
     return store;
+  }
+
+  @Test
+  void reviewsTheNearestPairFirstAndResumesPastRejectedPairs() {
+    MarkdownFactStore store = storeWithPair();
+    String other = "The user now prefers light theme";
+    store.store(other, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
+    List<Set<String>> asked = new ArrayList<>();
+    MemoryReviewJob job = jobOver(store, (kept, candidate) -> {
+      asked.add(Set.of(kept, candidate));
+      return false;
+    });
+
+    assertEquals(0, job.reviewNow());
+    assertEquals(List.of(Set.of(CORRECTION, other)), asked);
+    assertEquals(0, job.reviewNow());
+    assertEquals(2, asked.size());
+    assertEquals(0, job.reviewNow());
+    assertEquals(3, Set.copyOf(asked).size());
+    assertEquals(3, store.listFactTexts(10).size());
+    assertEquals(0, job.reviewNow());
+    assertEquals(asked.get(0), asked.get(3));
+  }
+
+  @Test
+  void aFailedJudgeConsumesTheBudgetAndKeepsTheFacts() {
+    MarkdownFactStore store = storeWithPair();
+    store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    List<String> asked = new ArrayList<>();
+    MemoryReviewJob job = jobOver(store, (kept, other) -> {
+      asked.add(other);
+      throw new IllegalStateException("model unavailable");
+    });
+
+    assertEquals(0, job.reviewNow());
+    assertEquals(1, asked.size());
+    assertEquals(3, store.listFactTexts(10).size());
   }
 
   @Test
