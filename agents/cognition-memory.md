@@ -73,7 +73,7 @@ Stores & retrieval:
 Scheduled background jobs, each with a manual `POST /api/admin/memory/*` trigger:
 
 - `MemoryReviewJob` - semantic dedup of near-duplicate facts (`/review`).
-  Distance only nominates a pair; `FactStore.purgeNearDuplicates(maxCosineDistance, sameFact)` asks `cognition.review.DuplicateJudges` whether the two texts are the same fact before removing the later one, so a correction ("no longer prefers dark theme") is never purged as a duplicate.
+  `FactStore.reviewDuplicates` nominates a bounded page by distance and stable fact ids. `DuplicateReview` counts calls to `cognition.review.DuplicateJudges` before the judge runs, so failures consume budget too. Only confirmed duplicates are removed. The job advances its in-memory cursor after a successful page.
   Unlike the turn gate this **fails safe**: a throw or timeout keeps both facts (a deletion cannot be undone, a surviving duplicate is retried next run), counted in `qlawkus.turn.gate{question=duplicate-fact}`.
   The `@DefaultBean` `PassThroughDuplicateJudge` answers yes (distance alone, as before); `decision.nvidia` supplies `NvidiaDuplicateJudge` (`qlawkus.decision.nvidia.duplicate-threshold`, default 0.9).
   The pg and hybrid stores pair facts, not rows: rows sharing a `factHash` are one fact, so the segments of a chunked fact are never judged against each other. They read the pairs in one transaction, judge each fact's whole text (segment 0's `factText`) outside any transaction, and delete every segment of a confirmed duplicate in a second (`NearDuplicatePurge`), so a connection never waits on a model call.

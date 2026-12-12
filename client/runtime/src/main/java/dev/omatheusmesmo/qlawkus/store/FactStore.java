@@ -54,6 +54,10 @@ public interface FactStore {
    */
   long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact);
 
+  default long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
+    return purgeNearDuplicates(maxCosineDistance, review::sameFact);
+  }
+
   long purgeBySource(String source);
 
   long purgeAll();
