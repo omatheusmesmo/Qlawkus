@@ -123,6 +123,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
     private final DiscordCrewSessions crewSessions;
     private final DiscordSessionThreads sessionThreads;
     private volatile GatewayDiscordClient gatewayClient;
+    private volatile boolean malformedToken;
     private final ConcurrentHashMap<String, Boolean> guildChannels = new ConcurrentHashMap<>();
 
     Duration reactionDelay = Duration.ofSeconds(10);
@@ -147,16 +148,18 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     void onStart(@Observes StartupEvent event) {
-        if (config.botToken().isEmpty()) {
+        if (config.botToken().isEmpty() || config.botToken().get().isBlank()) {
             Log.info("Discord: bot-token not configured, skipping Gateway connection");
             return;
         }
 
         String token = config.botToken().get();
         if (!DiscordConfig.isValidTokenFormat(token)) {
-            throw new IllegalArgumentException(
-                    "Discord: bot-token is malformed. Expected format: base64url.user_id.timestamp.signature (three URL-safe base64 parts separated by dots). " +
-                    "Get a valid token from https://discord.com/developers/applications");
+            malformedToken = true;
+            Log.error("Discord: bot-token is malformed and Gateway connection was skipped. "
+                    + "Copy the Bot token from the Discord Developer Portal Bot section "
+                    + "(not the client secret or public key) and restart.");
+            return;
         }
 
         IntentSet intents = IntentSet.of(
@@ -165,16 +168,23 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 Intent.MESSAGE_CONTENT,
                 Intent.DIRECT_MESSAGES);
 
-        var login = DiscordClientBuilder.create(token)
-                .setReactorResources(reactorResources())
-                // Discord4j's request queue already retries 429s automatically; 5xx needs this
-                // explicit opt-in.
-                .onClientResponse(ResponseFunction.retryOnceOnErrorStatus(500, 502, 503, 504))
-                .build()
-                .gateway()
-                .setEnabledIntents(intents)
-                .login();
-        connect(login);
+        try {
+            var login = DiscordClientBuilder.create(token)
+                    .setReactorResources(reactorResources())
+                    // Discord4j's request queue already retries 429s automatically; 5xx needs this
+                    // explicit opt-in.
+                    .onClientResponse(ResponseFunction.retryOnceOnErrorStatus(500, 502, 503, 504))
+                    .build()
+                    .gateway()
+                    .setEnabledIntents(intents)
+                    .login();
+            connect(login);
+        } catch (IllegalArgumentException failure) {
+            malformedToken = true;
+            Log.errorf("Discord: bot-token was rejected by the Discord client (%s) and Gateway connection was skipped. "
+                    + "Copy the Bot token from the Discord Developer Portal Bot section and restart.",
+                    failure.getClass().getSimpleName());
+        }
     }
 
     static ReactorResources reactorResources() {
@@ -229,7 +239,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
     /** Ready once the Gateway is connected, or when no bot token is set and nothing is going to connect it. */
     @Override
     public boolean isReady() {
-        return gatewayClient != null || config.botToken().isEmpty();
+        return !malformedToken
+                && (gatewayClient != null || config.botToken().isEmpty() || config.botToken().get().isBlank());
     }
 
     private void postStartupGreeting(GatewayDiscordClient gateway) {

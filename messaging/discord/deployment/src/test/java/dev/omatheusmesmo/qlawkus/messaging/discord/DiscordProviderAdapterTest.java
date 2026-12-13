@@ -76,6 +76,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -132,14 +133,25 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
-    void onStart_withMalformedToken_throwsIllegalArgumentException() {
+    void onStart_withMalformedToken_doesNotThrowAndMarksNotReady() {
         when(config.botToken()).thenReturn(Optional.of("not-a-valid-token"));
         when(config.applicationId()).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> adapter.onStart(null));
+        assertDoesNotThrow(() -> adapter.onStart(null));
 
-        // The exception is thrown before any connection attempt, so no listeners are registered
         assertNull(adapter.gateway());
+        assertFalse(adapter.isReady());
+    }
+
+    @Test
+    void onStart_withNonSnowflakeFirstSegment_doesNotThrowAndMarksNotReady() {
+        when(config.botToken()).thenReturn(Optional.of("abcdefghijklmnopqrstuvwxyz.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
+        when(config.applicationId()).thenReturn(Optional.empty());
+
+        assertDoesNotThrow(() -> adapter.onStart(null));
+
+        assertNull(adapter.gateway());
+        assertFalse(adapter.isReady());
     }
 
     @Test
@@ -173,24 +185,23 @@ class DiscordProviderAdapterTest {
 
     @Test
     void isValidTokenFormat_validatesCorrectly() {
-        // Valid format: three base64url parts separated by dots
-        assertTrue(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
-        assertTrue(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
+        assertTrue(DiscordConfig.isValidTokenFormat(
+                "MTIzNDU2Nzg5MDEyMzQ1Njcx" + ".Yz9hYw." + "abcdefghijklmnopqrstuvwxyz"));
+        assertTrue(DiscordConfig.isValidTokenFormat(
+                "MTIzNDU2Nzg5MDEyMzQ1Njcx" + ".Yz9hYw." + "12345678901234567890123456789012345678"));
 
-        // Invalid: wrong number of parts
         assertFalse(DiscordConfig.isValidTokenFormat("not-a-valid-token"));
         assertFalse(DiscordConfig.isValidTokenFormat("one.two"));
         assertFalse(DiscordConfig.isValidTokenFormat("one.two.three.four"));
         assertFalse(DiscordConfig.isValidTokenFormat(""));
+        assertFalse(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
 
-        // Invalid: invalid characters (not base64url)
-        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three!"));
-        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three/"));
-        assertFalse(DiscordConfig.isValidTokenFormat("one.two.three+"));
+        assertFalse(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwx!"));
+        assertFalse(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwx/"));
+        assertFalse(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwx+"));
 
-        // Invalid: parts too short/long
         assertFalse(DiscordConfig.isValidTokenFormat("short.medium.long"));
-        assertFalse(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz12345.Yz9hYw.abcdefghijklmnopqrstuvwxyz")); // part 1 too long
+        assertFalse(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz12345.Yz9hYw.abcdefghijklmnopqrstuvwxyz"));
     }
 
     @Test

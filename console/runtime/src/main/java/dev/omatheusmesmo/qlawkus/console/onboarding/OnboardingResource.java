@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.console.onboarding;
 import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
+import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.qute.Location;
@@ -192,8 +193,13 @@ public class OnboardingResource {
         if (property == null || property.isBlank() || token == null || token.isBlank()) {
             return err("A token is required.");
         }
+        String trimmedProperty = property.trim();
+        String trimmedToken = token.trim();
+        if (DiscordBotToken.BOT_TOKEN_PROPERTY.equals(trimmedProperty) && !DiscordBotToken.isValid(trimmedToken)) {
+            return err("That does not look like a Discord bot token. Copy the token from the Discord Developer Portal Bot section (not the client secret or public key). Nothing was saved.");
+        }
         try {
-            secrets.setSecret(property.trim(), token.trim());
+            secrets.setSecret(trimmedProperty, trimmedToken);
             return ok("Token saved to the keystore.", "Restart the app to connect the adapter.");
         } catch (RuntimeException e) {
             return err("Could not save the token: " + e.getMessage());
