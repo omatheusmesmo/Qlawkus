@@ -62,6 +62,24 @@ public interface AgentConfig {
      */
     Ledger ledger();
 
+    /**
+     * Instant status answers ({@code /status} and live status phrases) served from program state without calling a
+     * model.
+     */
+    Status status();
+
+    interface Status {
+
+        /**
+         * Comma-separated list of natural-language phrases treated as {@code /status} while a turn is running for
+         * that conversation. Matching is case-insensitive and ignores surrounding whitespace and trailing punctuation.
+         * When no turn is running, these phrases go through as normal messages.
+         */
+        @WithDefault("what are you doing,what's the status,whats the status,status,status?,o que voce esta fazendo,"
+                + "o que você está fazendo,como está,como esta")
+        List<String> phrases();
+    }
+
     interface Ledger {
 
         /**

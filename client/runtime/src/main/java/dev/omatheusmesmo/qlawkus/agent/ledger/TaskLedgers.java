@@ -99,8 +99,7 @@ public class TaskLedgers {
             return;
         }
         String name = request.name();
-        TaskLedger ledger = ledgers.computeIfAbsent(String.valueOf(memoryId),
-                ignored -> new TaskLedger(settings.maxEntries()));
+        TaskLedger ledger = getOrCreate(memoryId);
         int step = ledger.nextStep();
         JsonNode arguments = arguments(request.arguments());
         if (settings.readTools().contains(name)) {
@@ -126,6 +125,43 @@ public class TaskLedgers {
             return Optional.empty();
         }
         return Optional.of(TaskLedger.render(ledger.snapshot(), request(history), settings.maxRenderChars()));
+    }
+
+    /** Records that a turn started with {@code request}, keeping the redacted text without adding tool entries. */
+    public void turnStarted(Object memoryId, String request) {
+        if (!settings.enabled() || memoryId == null) {
+            return;
+        }
+        getOrCreate(memoryId).turnStarted(sanitizeField(request));
+    }
+
+    /** Records the outcome of the turn that just finished for {@code memoryId}. */
+    public void turnFinished(Object memoryId, String outcome) {
+        if (!settings.enabled() || memoryId == null || outcome == null) {
+            return;
+        }
+        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
+        if (ledger != null) {
+            ledger.turnFinished(sanitizeField(outcome));
+        }
+    }
+
+    /** Returns the latest turn metadata recorded for {@code memoryId}, if any. */
+    public Optional<TaskLedger.LastTurn> lastTurn(Object memoryId) {
+        if (!settings.enabled() || memoryId == null) {
+            return Optional.empty();
+        }
+        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
+        return ledger == null ? Optional.empty() : ledger.lastTurn();
+    }
+
+    /** Redacts secrets and truncates {@code text} to the configured ledger field limit. */
+    public String sanitizeField(String text) {
+        return field(text == null ? "" : text.replaceAll("\\s+", " "));
+    }
+
+    private TaskLedger getOrCreate(Object memoryId) {
+        return ledgers.computeIfAbsent(String.valueOf(memoryId), ignored -> new TaskLedger(settings.maxEntries()));
     }
 
     public Optional<TaskLedger.Snapshot> snapshot(Object memoryId) {

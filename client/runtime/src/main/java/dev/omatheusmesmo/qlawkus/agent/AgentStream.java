@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -44,11 +45,12 @@ public class AgentStream {
     private final StreamedToolContext streamedTools;
     private final ReplyLanguageResolver languages;
     private final ConversationLifecycle lifecycle;
+    private final TaskLedgers ledgers;
 
     @Inject
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
-            ConversationLifecycle lifecycle) {
+            ConversationLifecycle lifecycle, TaskLedgers ledgers) {
         this.agent = agent;
         this.activity = activity;
         this.redactor = redactor;
@@ -56,6 +58,7 @@ public class AgentStream {
         this.streamedTools = streamedTools;
         this.languages = languages;
         this.lifecycle = lifecycle;
+        this.ledgers = ledgers;
     }
 
     public Multi<AgentEvent> stream(String conversationId, String message) {
@@ -99,6 +102,7 @@ public class AgentStream {
     private Multi<AgentEvent> open(String conversationId, String message, AgentReplyStyle replyStyle) {
         AgentTurn logged = AgentTurn.open(conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
                 .request(message);
+        ledgers.turnStarted(conversationId, message);
         Turn turn = new Turn(conversationId, logged);
         lifecycle.beforeTurn(conversationId);
         streamedTools.capture(conversationId);
@@ -107,6 +111,7 @@ public class AgentStream {
             events = agent.chatEvents(conversationId, message);
         } catch (RuntimeException e) {
             logged.close("error", FailureSummary.of(e, redactor::redact));
+            ledgers.turnFinished(conversationId, "error");
             streamedTools.release(conversationId);
             lifecycle.afterTurn(conversationId);
             if (!ConversationId.isCrew(conversationId)) {
@@ -120,8 +125,9 @@ public class AgentStream {
         return events.onItem().transformToIterable(turn::translate)
                 .onCompletion().continueWith(turn::done)
                 .onTermination().invoke((failure, cancelled) -> {
-                    logged.close(AgentTurn.outcomeOf(failure, cancelled), failure == null ? null
-                            : FailureSummary.of(failure, redactor::redact));
+                    String outcome = AgentTurn.outcomeOf(failure, cancelled);
+                    logged.close(outcome, failure == null ? null : FailureSummary.of(failure, redactor::redact));
+                    ledgers.turnFinished(conversationId, outcome);
                     streamedTools.release(conversationId);
                     lifecycle.afterTurn(conversationId);
                 })

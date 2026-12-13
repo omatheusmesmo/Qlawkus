@@ -35,6 +35,10 @@ public final class TaskLedger {
     public record Verification(String kind, boolean passed, String failingLine, int step) {
     }
 
+    /** Request text and closing outcome of the latest turn recorded for a conversation. */
+    public record LastTurn(String request, String outcome) {
+    }
+
     /**
      * A copy of the ledger at one moment, oldest entry first in each list.
      */
@@ -48,6 +52,8 @@ public final class TaskLedger {
     private final Deque<Command> commands = new ArrayDeque<>();
     private final Deque<String> created = new ArrayDeque<>();
     private Verification lastVerification;
+    private String lastRequest;
+    private String lastOutcome;
     private int steps;
 
     TaskLedger(int maxEntries) {
@@ -89,6 +95,22 @@ public final class TaskLedger {
         if (!created.contains(url)) {
             add(created, url);
         }
+    }
+
+    synchronized void turnStarted(String request) {
+        this.lastRequest = request;
+        this.lastOutcome = null;
+    }
+
+    synchronized void turnFinished(String outcome) {
+        this.lastOutcome = outcome;
+    }
+
+    synchronized Optional<LastTurn> lastTurn() {
+        if ((lastRequest == null || lastRequest.isEmpty()) && (lastOutcome == null || lastOutcome.isEmpty())) {
+            return Optional.empty();
+        }
+        return Optional.of(new LastTurn(lastRequest == null ? "" : lastRequest, lastOutcome == null ? "" : lastOutcome));
     }
 
     synchronized Snapshot snapshot() {

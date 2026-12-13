@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -98,11 +99,18 @@ final class LongTaskScenario {
     }
 
     Outcome play(Strategy strategy) {
+        return play(strategy, ignored -> { });
+    }
+
+    Outcome play(Strategy strategy, Consumer<String> beforeFinalRound) {
         String token = UUID.randomUUID().toString();
         String conversation = "long-task-" + token;
         tools.clear(conversation);
         try {
             script(token);
+            if (beforeFinalRound != null) {
+                tools.beforeFinalRoundResult(conversation, () -> beforeFinalRound.accept(conversation));
+            }
             runner.chat(conversation, "[" + token + "] The build is red. Fix " + LongTurnFixture.TASK
                     + " and tell me when it is green.");
             assertAllRoundsRan(conversation);

@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.logging.Log;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -147,6 +148,16 @@ public final class AgentTurn {
 
     public void tool(String name) {
         tools.add(name);
+    }
+
+    /** How long this turn has been running. */
+    public Duration elapsed() {
+        return Duration.ofNanos(Math.max(0L, System.nanoTime() - startedAt));
+    }
+
+    /** Names of the tools recorded for this turn so far, in call order. */
+    public List<String> tools() {
+        return List.copyOf(tools);
     }
 
     public void facts(int count) {

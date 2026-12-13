@@ -4,10 +4,14 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -79,6 +83,10 @@ class MessagingOrchestratorTest {
         orchestrator.permissionControlCards = permissionControlCards;
         orchestrator.voicePreference = voicePreference;
         orchestrator.conversationLifecycle = conversationLifecycle;
+        SecretRedactor redactor = Mockito.mock(SecretRedactor.class);
+        when(redactor.redact(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
+        orchestrator.taskStatus = new TaskStatusService(List.of("what are you doing"),
+                new TaskLedgers(TaskLedgers.Settings.defaults(), redactor));
         orchestrator.ttsRouter = ttsRouter;
         orchestrator.progressRouter = new ToolProgressRouter();
         orchestrator.meters = Mockito.mock(AgentMeters.class);
@@ -558,6 +566,35 @@ class MessagingOrchestratorTest {
         verify(conversationLifecycle).clear(ConversationId.SHARED);
         verifyNoInteractions(agentService);
         verify(notificationService).send("telegram", "chat-1", ClearOutcome.CLEARED.reply(), ConversationId.SHARED);
+    }
+
+    @Test
+    void aStatusCommandAndLivePhraseAnswerWithoutTheModelAndReplyInThread() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(notificationService.send(any(), any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        MessagingMessage threadMessage = MessagingMessage.text("slack", "chat-1", "user-1", "/status")
+                .inSlackThread("thread-42", null);
+
+        TurnOutcome outcome = orchestrator.answer(threadMessage).await().indefinitely();
+
+        assertEquals(TurnOutcome.ANSWERED, outcome);
+        verifyNoInteractions(agentService);
+        verify(notificationService).send(eq("slack"), eq("chat-1"), eq(Optional.of("thread-42")),
+                argThat(text -> text.startsWith("Nothing is running right now.")), eq(ConversationId.SHARED));
+
+        AgentTurn turn = AgentTurn.open(ConversationId.SHARED, "discord", false).request("Run full suite");
+        try {
+            TurnOutcome liveOutcome = orchestrator.answer(
+                    MessagingMessage.text("discord", "chat-1", "user-1", "What are you doing?"))
+                    .await().indefinitely();
+            assertEquals(TurnOutcome.ANSWERED, liveOutcome);
+            verifyNoInteractions(agentService);
+            verify(notificationService).send(eq("discord"), eq("chat-1"),
+                    argThat(text -> text.startsWith("Running (") && text.contains("Run full suite")),
+                    eq(ConversationId.SHARED));
+        } finally {
+            turn.close("ok");
+        }
     }
 
     @Test

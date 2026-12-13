@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
@@ -37,11 +38,15 @@ public class AgentRunner {
     @Inject
     ConversationLifecycle lifecycle;
 
+    @Inject
+    TaskLedgers ledgers;
+
     public String chat(String memoryId, String message) {
         AgentReplyStyle style = ConversationId.isCrew(memoryId)
                 ? AgentReplyStyle.DEFAULT
                 : languages.resolve(memoryId, message, AgentReplyStyle.DEFAULT);
         AgentTurn turn = AgentTurn.open(memoryId, AgentTurn.channelOf(memoryId, delivery), false, style).request(message);
+        ledgers.turnStarted(memoryId, message);
         FailureSummary failure = null;
         try (AgentTurn.Binding ignored = turn.bind()) {
             String soul = soulEngine.getSystemMessage(memoryId).orElse("");
@@ -59,7 +64,9 @@ public class AgentRunner {
             failure = FailureSummary.of(e, redactor::redact);
             throw e;
         } finally {
-            turn.close(failure == null ? "ok" : "error", failure);
+            String outcome = failure == null ? "ok" : "error";
+            turn.close(outcome, failure);
+            ledgers.turnFinished(memoryId, outcome);
             lifecycle.afterTurn(memoryId);
         }
     }
