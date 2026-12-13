@@ -11,10 +11,12 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownDurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownEpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
@@ -85,6 +87,13 @@ public class CognitionStoreSelector {
   @ApplicationScoped
   SessionStore sessions(Instance<MarkdownSessionStore> markdown, Instance<PgSessionStore> postgres,
       Instance<HybridSessionStore> hybrid) {
+    return pick(markdown, postgres, hybrid);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DurableTaskStateStore durableTaskState(Instance<MarkdownDurableTaskStateStore> markdown,
+      Instance<PgDurableTaskStateStore> postgres, Instance<HybridDurableTaskStateStore> hybrid) {
     return pick(markdown, postgres, hybrid);
   }
 

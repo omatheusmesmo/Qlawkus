@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -114,6 +115,12 @@ public class GitHubCommandBroker {
 
     @Inject
     ChildEnvironment childEnvironment;
+
+    @Inject
+    TaskLedgers ledgers;
+
+    @Inject
+    ConversationTokens conversations;
 
     @Inject
     RunAsLauncher runAs;
@@ -367,7 +374,17 @@ public class GitHubCommandBroker {
 
     /** Runs a decoded, bounded command request and returns separate, redacted output streams. */
     public CommandResult gh(byte[] request) {
-        return run("gh", request);
+        return gh(request, null);
+    }
+
+    /**
+     * Runs a {@code gh} request for the command that carried {@code conversationToken}, and records the pull requests
+     * or issues it created in the ledger of that command's conversation.
+     */
+    public CommandResult gh(byte[] request, String conversationToken) {
+        CommandResult result = run("gh", request);
+        recordCreations(conversationToken, argumentsOf(request), result);
+        return result;
     }
 
     /** Runs a decoded, bounded Git request and returns separate, redacted output streams. */
@@ -407,6 +424,23 @@ public class GitHubCommandBroker {
         } catch (IOException failure) {
             return CommandResult.rejected("The GitHub command could not be started");
         }
+    }
+
+    private static List<String> argumentsOf(byte[] request) {
+        try {
+            return decode(request).arguments();
+        } catch (IllegalArgumentException failure) {
+            return List.of();
+        }
+    }
+
+    private void recordCreations(String conversationToken, List<String> args, CommandResult result) {
+        Optional<String> conversation = conversations.conversationOf(conversationToken);
+        if (conversation.isEmpty()) {
+            return;
+        }
+        GitHubCreatedItems.from(args, result.exitCode(), result.stdout())
+                .forEach(url -> ledgers.recordCreated(conversation.get(), url));
     }
 
     private CommandResult execute(List<String> command, Path cwd, Map<String, String> environment)
@@ -1807,6 +1841,7 @@ public class GitHubCommandBroker {
                 + "payload=$(printf '%s\\000' \"$PWD\" \"$@\" | base64 | tr -d '\\n') || exit 1\n"
                 + "status=$(/usr/bin/curl --silent --show-error --output \"$tmp/body\" --dump-header \"$tmp/headers\" "
                 + "--write-out '%{http_code}' --header 'Content-Type: application/octet-stream' "
+                + "--header \"X-Qlawkus-Conversation-Token: ${QLAWKUS_CONVERSATION_TOKEN-}\" "
                 + "--header \"@$tmp/auth-header\" "
                 + "--data-binary \"$payload\" \"$base" + route + "\") || exit 1\n"
                 + "if [ \"$status\" != 200 ]; then cat \"$tmp/body\" >&2; exit 1; fi\n"

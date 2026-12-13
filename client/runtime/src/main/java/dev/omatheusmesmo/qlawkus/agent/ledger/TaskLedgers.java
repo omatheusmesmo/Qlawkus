@@ -5,9 +5,13 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.session.SessionIds;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,9 +28,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Keeps one {@link TaskLedger} per conversation (keyed by chat memory id) and is its only writer: {@link #record}
- * turns a tool event into ledger entries by the tool's configured kind (read, edit or command), and nothing else
- * writes to it, so text the model produces never reaches the ledger. Command lines, failing lines and the request
- * pass through the same {@link SecretRedactor} as shell output.
+ * turns a tool event into ledger entries by the tool's configured kind (read, edit or command), and
+ * {@link #recordCreated} takes the URL of an item the GitHub broker saw created. Nothing else writes to it, so text
+ * the model produces never reaches the ledger. Command lines, failing lines and URLs pass through the same
+ * {@link SecretRedactor} as shell output.
+ *
+ * <p>The durable part (created items, last verification, latest checkpoint) is saved through a
+ * {@link DurableTaskStateStore} after each change and loaded on the first access after a restart or an eviction.
+ * A failing store is logged and never stops a turn; the item then lives in memory only.
  */
 @ApplicationScoped
 public class TaskLedgers {
@@ -71,21 +80,25 @@ public class TaskLedgers {
     private static final Pattern NOISE = Pattern.compile("^(Exit code:|Duration:|stdout:|stderr:).*");
     private static final Pattern SEPARATOR = Pattern.compile("&&|\\|\\||;|\\|");
     private static final Pattern ENV_PREFIX = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)+");
-    private static final Pattern CREATED_URL = Pattern.compile("https?://\\S+?/(?:pull|issues)/\\d+");
-    private static final List<String> CREATE_COMMANDS = List.of("gh pr create", "gh issue create");
 
     private final Settings settings;
     private final SecretRedactor redactor;
+    private final DurableTaskStateStore durable;
     private final Map<String, TaskLedger> ledgers;
 
     @Inject
-    public TaskLedgers(AgentConfig config, SecretRedactor redactor) {
-        this(Settings.from(config), redactor);
+    public TaskLedgers(AgentConfig config, SecretRedactor redactor, DurableTaskStateStore durable) {
+        this(Settings.from(config), redactor, durable);
     }
 
     public TaskLedgers(Settings settings, SecretRedactor redactor) {
+        this(settings, redactor, new NoDurableState());
+    }
+
+    public TaskLedgers(Settings settings, SecretRedactor redactor, DurableTaskStateStore durable) {
         this.settings = settings;
         this.redactor = redactor;
+        this.durable = durable;
         int max = settings.maxConversations();
         this.ledgers = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
             @Override
@@ -109,14 +122,15 @@ public class TaskLedgers {
 
     /**
      * Records one executed tool call of a conversation. Every call counts as a step; only the tools of a configured
-     * kind add an entry.
+     * kind add an entry. Creations are not read here: a command's output is model-steerable, so only the broker
+     * records them through {@link #recordCreated}.
      */
     public void record(Object memoryId, ToolExecutionRequest request, String result, boolean error) {
         if (!trackingEnabled() || memoryId == null || request == null || request.name() == null) {
             return;
         }
         String name = request.name();
-        TaskLedger ledger = getOrCreate(memoryId);
+        TaskLedger ledger = ledgerFor(memoryId);
         int step = ledger.nextStep();
         JsonNode arguments = arguments(request.arguments());
         if (settings.readTools().contains(name)) {
@@ -130,6 +144,20 @@ public class TaskLedgers {
         if (checkpointsEnabled() && step % settings.checkpointEveryRounds() == 0) {
             ledger.recordCheckpoint(TaskCheckpoint.fromLedger(ledger.snapshot(), "", "", step));
         }
+        persist(memoryId, ledger);
+    }
+
+    /**
+     * Records an item the GitHub broker saw created for {@code memoryId}: its URL, redacted and bounded like every
+     * other field. Called only with a URL from a successful creation command.
+     */
+    public void recordCreated(Object memoryId, String url) {
+        if (!trackingEnabled() || memoryId == null || url == null || url.isBlank()) {
+            return;
+        }
+        TaskLedger ledger = ledgerFor(memoryId);
+        ledger.created(field(url));
+        persist(memoryId, ledger);
     }
 
     /**
@@ -140,8 +168,8 @@ public class TaskLedgers {
         if (!checkpointsEnabled() || memoryId == null) {
             return Optional.empty();
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        if (ledger == null || ledger.isEmpty()) {
+        TaskLedger ledger = ledgerFor(memoryId);
+        if (ledger.isEmpty()) {
             return Optional.empty();
         }
         String next = ledger.latestCheckpoint().map(TaskCheckpoint::next).orElse("");
@@ -152,16 +180,14 @@ public class TaskLedgers {
         if (!checkpointsEnabled() || memoryId == null) {
             return Optional.empty();
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        return ledger == null ? Optional.empty() : ledger.latestCheckpoint();
+        return ledgerFor(memoryId).latestCheckpoint();
     }
 
     public List<Integer> checkpointRounds(Object memoryId) {
         if (!checkpointsEnabled() || memoryId == null) {
             return List.of();
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        return ledger == null ? List.of() : ledger.checkpointRounds();
+        return ledgerFor(memoryId).checkpointRounds();
     }
 
     /**
@@ -172,8 +198,8 @@ public class TaskLedgers {
         if (!settings.enabled() || memoryId == null) {
             return Optional.empty();
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        if (ledger == null || ledger.isEmpty()) {
+        TaskLedger ledger = ledgerFor(memoryId);
+        if (ledger.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(TaskLedger.render(ledger.snapshot(), request(history), settings.maxRenderChars()));
@@ -184,7 +210,7 @@ public class TaskLedgers {
         if (!settings.enabled() || memoryId == null) {
             return;
         }
-        getOrCreate(memoryId).turnStarted(sanitizeField(request));
+        ledgerFor(memoryId).turnStarted(sanitizeField(request));
     }
 
     /** Records the outcome of the turn that just finished for {@code memoryId}. */
@@ -192,10 +218,7 @@ public class TaskLedgers {
         if (!settings.enabled() || memoryId == null || outcome == null) {
             return;
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        if (ledger != null) {
-            ledger.turnFinished(sanitizeField(outcome));
-        }
+        ledgerFor(memoryId).turnFinished(sanitizeField(outcome));
     }
 
     /** Returns the latest turn metadata recorded for {@code memoryId}, if any. */
@@ -203,8 +226,7 @@ public class TaskLedgers {
         if (!settings.enabled() || memoryId == null) {
             return Optional.empty();
         }
-        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
-        return ledger == null ? Optional.empty() : ledger.lastTurn();
+        return ledgerFor(memoryId).lastTurn();
     }
 
     /** Redacts secrets and truncates {@code text} to the configured ledger field limit. */
@@ -212,18 +234,94 @@ public class TaskLedgers {
         return field(text == null ? "" : text.replaceAll("\\s+", " "));
     }
 
-    private TaskLedger getOrCreate(Object memoryId) {
-        return ledgers.computeIfAbsent(String.valueOf(memoryId), ignored -> new TaskLedger(settings.maxEntries()));
-    }
-
     public Optional<TaskLedger.Snapshot> snapshot(Object memoryId) {
-        TaskLedger ledger = memoryId == null ? null : ledgers.get(String.valueOf(memoryId));
-        return ledger == null || ledger.isEmpty() ? Optional.empty() : Optional.of(ledger.snapshot());
+        if (memoryId == null) {
+            return Optional.empty();
+        }
+        TaskLedger ledger = ledgerFor(memoryId);
+        return ledger.isEmpty() ? Optional.empty() : Optional.of(ledger.snapshot());
     }
 
+    /**
+     * Clears the conversation for a reset: files, commands and the last verification go, while the created items and
+     * the latest checkpoint stay in memory and in the store.
+     */
+    public void reset(Object memoryId) {
+        if (memoryId == null) {
+            return;
+        }
+        TaskLedger ledger = ledgerFor(memoryId);
+        ledger.resetTransient();
+        persist(memoryId, ledger);
+    }
+
+    /** Whether the conversation holds items it created or a checkpoint, which a reset keeps. */
+    public boolean keepsTaskState(Object memoryId) {
+        if (memoryId == null) {
+            return false;
+        }
+        TaskLedger ledger = ledgerFor(memoryId);
+        return !ledger.snapshot().created().isEmpty() || ledger.latestCheckpoint().isPresent();
+    }
+
+    /** Forgets the conversation entirely, including its durable part, when its session is closed or expires. */
     public void clear(Object memoryId) {
-        if (memoryId != null) {
-            ledgers.remove(String.valueOf(memoryId));
+        if (memoryId == null) {
+            return;
+        }
+        String id = String.valueOf(memoryId);
+        ledgers.remove(id);
+        if (SessionIds.isStorable(id)) {
+            try {
+                durable.forget(id);
+            } catch (RuntimeException e) {
+                Log.warnf("Task state of %s could not be dropped: %s", id, e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * Returns the in-memory ledger of a conversation, loading its durable part the first time it is needed. A
+     * conversation with nothing saved gets an empty ledger, so the store is asked once per eviction, not per round.
+     */
+    private TaskLedger ledgerFor(Object memoryId) {
+        String id = String.valueOf(memoryId);
+        TaskLedger known = ledgers.get(id);
+        if (known != null) {
+            return known;
+        }
+        TaskLedger loaded = new TaskLedger(settings.maxEntries());
+        restore(id, loaded);
+        synchronized (ledgers) {
+            TaskLedger current = ledgers.get(id);
+            if (current != null) {
+                return current;
+            }
+            ledgers.put(id, loaded);
+            return loaded;
+        }
+    }
+
+    private void restore(String id, TaskLedger ledger) {
+        if (!SessionIds.isStorable(id)) {
+            return;
+        }
+        try {
+            durable.find(id).ifPresent(ledger::restore);
+        } catch (RuntimeException e) {
+            Log.warnf("Task state of %s could not be read: %s", id, e.getClass().getSimpleName());
+        }
+    }
+
+    private void persist(Object memoryId, TaskLedger ledger) {
+        String id = String.valueOf(memoryId);
+        if (!ledger.takeDurableChange() || !SessionIds.isStorable(id)) {
+            return;
+        }
+        try {
+            durable.save(id, ledger.durable(Instant.now()));
+        } catch (RuntimeException e) {
+            Log.warnf("Task state of %s could not be saved: %s", id, e.getClass().getSimpleName());
         }
     }
 
@@ -231,16 +329,8 @@ public class TaskLedgers {
         int exitCode = exitCode(result).orElse(error ? 1 : 0);
         String failingLine = exitCode == 0 ? "" : field(failingLine(result));
         ledger.command(new TaskLedger.Command(field(rawLine), exitCode, failingLine, step));
-        List<String> segments = segments(rawLine);
-        verificationKind(segments).ifPresent(kind -> ledger.verification(
+        verificationKind(segments(rawLine)).ifPresent(kind -> ledger.verification(
                 new TaskLedger.Verification(kind, exitCode == 0, failingLine, step)));
-        if (exitCode == 0 && segments.stream().anyMatch(segment -> CREATE_COMMANDS.stream()
-                .anyMatch(create -> startsWithCommand(segment, create)))) {
-            Matcher url = CREATED_URL.matcher(result == null ? "" : result);
-            while (url.find()) {
-                ledger.created(field(url.group()));
-            }
-        }
     }
 
     private Optional<String> verificationKind(List<String> segments) {
@@ -332,5 +422,25 @@ public class TaskLedgers {
         return value != null && value.isString() && !value.asString().isBlank()
                 ? Optional.of(value.asString())
                 : Optional.empty();
+    }
+
+    private static final class NoDurableState implements DurableTaskStateStore {
+
+        @Override
+        public Optional<DurableTaskState> find(String sessionId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void save(String sessionId, DurableTaskState state) {
+        }
+
+        @Override
+        public void forget(String sessionId) {
+        }
+
+        @Override
+        public void verifyWritable() {
+        }
     }
 }

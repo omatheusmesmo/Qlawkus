@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -47,6 +48,7 @@ class CognitionReadinessPolicyTest {
         check.scheduledTaskStore = mock(ScheduledTaskStore.class);
         check.ownerChatStore = mock(OwnerChatStore.class);
         check.sessionStore = mock(SessionStore.class);
+        check.durableTaskStateStore = mock(DurableTaskStateStore.class);
         check.approvalStore = mock(ApprovalStore.class);
         check.skillsConfig = skillsConfig;
         when(skillsConfig.enabled()).thenReturn(true);

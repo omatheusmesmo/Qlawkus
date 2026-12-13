@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
@@ -65,6 +66,8 @@ final class RunAsShellFixture {
         when(filter.check(any())).thenReturn(new SecurityResult(false, "", "", ""));
         ShellTool tool = new ShellTool();
         tool.runAs = launcher;
+        tool.delivery = new AgentDeliveryContext();
+        tool.conversations = new ConversationTokens();
         tool.childEnvironment = childEnvironment(launcher);
         tool.workspaceConfinement = confinement;
         tool.commandFilter = filter;

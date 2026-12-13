@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
@@ -78,6 +79,9 @@ public class CognitionReadinessCheck implements HealthCheck {
     SessionStore sessionStore;
 
     @Inject
+    DurableTaskStateStore durableTaskStateStore;
+
+    @Inject
     SkillsConfig skillsConfig;
 
     @Inject
@@ -108,6 +112,7 @@ public class CognitionReadinessCheck implements HealthCheck {
         learning.put("scheduledTasks", scheduledTaskStore::verifyWritable);
         learning.put("ownerChats", ownerChatStore::verifyWritable);
         learning.put("sessions", sessionStore::verifyWritable);
+        learning.put("taskState", durableTaskStateStore::verifyWritable);
         if (skills) {
             learning.put("skills", skillStore::verifyWritable);
         }

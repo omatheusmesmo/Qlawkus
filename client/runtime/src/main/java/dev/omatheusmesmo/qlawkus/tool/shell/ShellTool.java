@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
 import dev.omatheusmesmo.qlawkus.dto.ProcessInfo;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
@@ -96,6 +97,12 @@ public class ShellTool implements ApprovalSummary {
 
     @Inject
     ChildEnvironment childEnvironment;
+
+    @Inject
+    AgentDeliveryContext delivery;
+
+    @Inject
+    ConversationTokens conversations;
 
     @Inject
     SecretRedactor secretRedactor;
@@ -191,7 +198,7 @@ public class ShellTool implements ApprovalSummary {
         Process process;
         try {
             ProcessBuilder pb = new ProcessBuilder()
-                    .command(runAs.command(shellCommand(command)))
+                    .command(runAs.command(shellCommand(withConversation(command))))
                     .directory(dir.toFile())
                     .redirectErrorStream(false);
             pb.environment().clear();
@@ -534,6 +541,15 @@ public class ShellTool implements ApprovalSummary {
     private Path resolveWorkdir(String workdir) {
         Path resolved = workspaceConfinement.resolveCanonical(workdir);
         return resolved != null ? resolved : Path.of(workspaceRoot).toAbsolutePath();
+    }
+
+    private String withConversation(String command) {
+        if (!runAs.enabled() || delivery.memoryId() == null) {
+            return command;
+        }
+        String token = conversations.newToken();
+        conversations.bind(token, delivery.memoryId());
+        return ConversationTokens.exportStatement(token) + command;
     }
 
     public static List<String> shellCommand(String command) {

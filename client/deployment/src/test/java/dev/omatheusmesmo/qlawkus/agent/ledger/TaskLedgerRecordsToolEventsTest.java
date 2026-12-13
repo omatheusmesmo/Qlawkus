@@ -21,7 +21,7 @@ class TaskLedgerRecordsToolEventsTest {
             TestRedactors.withNoConfiguredSecrets());
 
     @Test
-    void aReadAnEditAFailingBuildAndACreatedPullRequestBecomeEntries() {
+    void aReadAnEditAndAFailingBuildBecomeEntriesAndAShellPullRequestIsNotCreated() {
         ledgers.record(CONVERSATION, call("readFile", "{\"path\":\"src/Reminder.java\"}"), "class Reminder {}", false);
         ledgers.record(CONVERSATION, call("editFile", "{\"path\":\"src/Reminder.java\",\"oldText\":\"a\"}"),
                 "edited", false);
@@ -46,7 +46,7 @@ class TaskLedgerRecordsToolEventsTest {
         assertFalse(verification.passed());
         assertEquals("mvn", verification.kind());
         assertEquals(3, verification.step());
-        assertEquals(List.of("https://github.com/acme/app/pull/42"), ledger.created());
+        assertEquals(List.of(), ledger.created());
     }
 
     @Test
