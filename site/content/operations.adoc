@@ -621,8 +621,10 @@ Everything above is written for a person at a dashboard. The `self-observe` capa
 
 |`queryLogs(logql, lookback)`
 |Loki `/loki/api/v1/query_range`
-|Log lines newest first, each with its timestamp and level.
+|Log lines newest first, each with its timestamp and level, or diagnostic guidance when no lines match.
 |===
+
+For `queryLogs`, filter on `{service_name="qlawkus-app"}` with practical line filters such as `|= "Agent turn"`, `|= "Tool call"`, or `|= "conversation=qlawkus-shared"`. Background work (heartbeat, crews, scheduled tasks, and routines) logs `Agent turn` and `Tool call` lines too, so zero matching lines in the window does not mean the agent was idle: `queryLogs` returns diagnostic guidance suggesting `{service_name=~".+"} |= "Agent turn"` in case `service_name` differs, and noting that if `queryMetrics` shows activity while Loki returns nothing, OTLP log export may be disabled or unreachable (`quarkus.otel.sdk.disabled=false` and a reachable collector are required).
 
 The tools exist to read, so the boundary is what makes them safe to hand to a model:
 

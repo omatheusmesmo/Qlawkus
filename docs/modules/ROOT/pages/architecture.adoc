@@ -181,7 +181,7 @@ Explore with the existing Loki datasource, compare outcomes over representative 
 
 [source,logql]
 ----
-sum by (edit_outcome) (count_over_time({service_name="qlawkus"} |= "FILE_EDIT | outcome="
+sum by (edit_outcome) (count_over_time({service_name="qlawkus-app"} |= "FILE_EDIT | outcome="
   | regexp "outcome=(?P<edit_outcome>[a-z_]+)" [1h]))
 ----
 

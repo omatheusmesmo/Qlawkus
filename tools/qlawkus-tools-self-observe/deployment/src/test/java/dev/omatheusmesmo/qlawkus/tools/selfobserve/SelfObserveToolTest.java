@@ -280,6 +280,22 @@ class SelfObserveToolTest {
   }
 
   @Test
+  void emptyLogResultsExplainPossibleCausesAndNextQuery() {
+    stubJson(LOKI_RANGE, """
+        {"data":{"resultType":"streams","result":[]}}""");
+
+    String result = tool.queryLogs("{service_name=\"qlawkus-app\"} |= \"Agent turn\"", null);
+
+    assertFalse(result.contains("(no lines)"), result);
+    assertTrue(result.contains("Loki: 0 lines, newest first."), result);
+    assertTrue(result.contains("idle"), result);
+    assertTrue(result.contains("heartbeat"), result);
+    assertTrue(result.contains("{service_name=~\".+\"} |= \"Agent turn\""), result);
+    assertTrue(result.contains("quarkus.otel.sdk.disabled=false"), result);
+    assertFramed(result, "loki");
+  }
+
+  @Test
   void theWholeResultIsTruncatedToMaxChars() {
     stubJson(QUERY, vector(IntStream.range(0, 3)
         .mapToObj(i -> series("t" + i + "x".repeat(3000), "success", "1"))
