@@ -58,6 +58,17 @@ public interface FactStore {
 
   long purgeAll();
 
+  /** Snapshot of stored facts against indexed vectors, read without scanning files. */
+  record IndexStatus(long total, long indexed, long unindexed, boolean indexing, long refused, String lastFailure) {
+
+    public static final IndexStatus EMPTY = new IndexStatus(0, 0, 0, false, 0, null);
+  }
+
+  /** Current indexing status of stored facts. */
+  default IndexStatus indexStatus() {
+    return IndexStatus.EMPTY;
+  }
+
   /**
    * Proves this store could persist a change right now, without changing anything, because readiness
    * calls it on every poll. Throws when a write would fail: a read-only volume, a root owned by

@@ -26,6 +26,22 @@ public class EmbeddingRepository {
         .getResultList();
   }
 
+  /** Row totals in {@code embeddings}, read in one query without scanning text or vectors. */
+  public record EmbeddingCounts(long total, long indexed, long unindexed) {
+  }
+
+  @Transactional
+  public EmbeddingCounts counts() {
+    Object[] row = (Object[]) entityManagers.get().createNativeQuery(
+        "SELECT COUNT(*), COUNT(embedding), COUNT(*) - COUNT(embedding) FROM embeddings")
+        .getSingleResult();
+    if (row == null) {
+      return new EmbeddingCounts(0, 0, 0);
+    }
+    return new EmbeddingCounts(((Number) row[0]).longValue(), ((Number) row[1]).longValue(),
+        ((Number) row[2]).longValue());
+  }
+
   @Transactional
   public long countBySource(String source) {
     Object result = entityManagers.get().createNativeQuery(

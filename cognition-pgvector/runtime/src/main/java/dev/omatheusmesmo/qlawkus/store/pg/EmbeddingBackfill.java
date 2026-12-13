@@ -20,6 +20,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 
@@ -61,6 +63,22 @@ public class EmbeddingBackfill {
   @Inject
   CognitionBackendState backend;
 
+  private final AtomicBoolean running = new AtomicBoolean();
+  private volatile long refusedCount;
+  private volatile String lastFailure;
+
+  boolean isRunning() {
+    return running.get();
+  }
+
+  long refusedCount() {
+    return refusedCount;
+  }
+
+  String lastFailure() {
+    return lastFailure;
+  }
+
   void onStart(@Observes StartupEvent event) {
     if (!backend.usesPostgres()) {
       return;
@@ -88,23 +106,41 @@ public class EmbeddingBackfill {
 
   /** Re-embeds every row without a vector that the provider accepts; returns how many it rebuilt. */
   public long reembedMissing() {
+    running.set(true);
     long rebuilt = 0;
     List<UUID> refused = new ArrayList<>();
-    for (List<Row> rows = missing(refused); !rows.isEmpty(); rows = missing(refused)) {
-      try {
-        rebuilt += embed(rows);
-      } catch (InvalidRequestException rejected) {
-        requireAcceptingModel(rejected);
-        rebuilt += embedOneByOne(rows, refused);
+    AtomicReference<String> failure = new AtomicReference<>();
+    try {
+      for (List<Row> rows = missing(refused); !rows.isEmpty(); rows = missing(refused)) {
+        try {
+          rebuilt += embed(rows);
+        } catch (InvalidRequestException rejected) {
+          try {
+            requireAcceptingModel(rejected);
+          } catch (RuntimeException abort) {
+            failure.set(Problems.describe(abort));
+            throw abort;
+          }
+          rebuilt += embedOneByOne(rows, refused, failure);
+        }
       }
+      if (rebuilt > 0) {
+        Log.infof("Re-embedded %d stored vectors for the current embedding model", rebuilt);
+      }
+      if (!refused.isEmpty()) {
+        Log.warn(refusedMessage(refused));
+      }
+      return rebuilt;
+    } catch (RuntimeException e) {
+      if (failure.get() == null) {
+        failure.set(Problems.describe(e));
+      }
+      throw e;
+    } finally {
+      refusedCount = refused.size();
+      lastFailure = failure.get();
+      running.set(false);
     }
-    if (rebuilt > 0) {
-      Log.infof("Re-embedded %d stored vectors for the current embedding model", rebuilt);
-    }
-    if (!refused.isEmpty()) {
-      Log.warn(refusedMessage(refused));
-    }
-    return rebuilt;
   }
 
   private int embed(List<Row> rows) {
@@ -120,13 +156,14 @@ public class EmbeddingBackfill {
     }
   }
 
-  private long embedOneByOne(List<Row> rows, List<UUID> refused) {
+  private long embedOneByOne(List<Row> rows, List<UUID> refused, AtomicReference<String> failure) {
     long rebuilt = 0;
     for (Row row : rows) {
       try {
         rebuilt += embed(List.of(row));
       } catch (InvalidRequestException rejected) {
         refused.add(row.id());
+        failure.set(Problems.describe(rejected));
       }
     }
     return rebuilt;

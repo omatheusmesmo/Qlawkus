@@ -42,26 +42,28 @@ public class HybridFactStore implements FactStore {
   private final FactChunker chunker;
   private final AgentMeters meters;
   private final PgWriteProbe writeProbe;
+  private final EmbeddingBackfill backfill;
 
   @Inject
   public HybridFactStore(AgentConfig config, EmbeddingModel embeddingModel,
       EmbeddingStore<TextSegment> embeddingStore, EmbeddingRepository embeddingRepository,
-      AgentMeters meters, PgWriteProbe writeProbe, ObjectMapper json) {
+      AgentMeters meters, PgWriteProbe writeProbe, EmbeddingBackfill backfill, ObjectMapper json) {
     this(config.facts().root(), embeddingModel, embeddingStore, embeddingRepository,
         new FactChunker(config.facts().chunkMaxChars(), config.facts().chunkOverlapChars()), meters,
-        writeProbe, json);
+        writeProbe, backfill, json);
   }
 
   HybridFactStore(String root, EmbeddingModel embeddingModel,
       EmbeddingStore<TextSegment> embeddingStore, EmbeddingRepository embeddingRepository,
       PgWriteProbe writeProbe, ObjectMapper json) {
     this(root, embeddingModel, embeddingStore, embeddingRepository, new FactChunker(1200, 120),
-        AgentMeters.disabled(), writeProbe, json);
+        AgentMeters.disabled(), writeProbe, null, json);
   }
 
   private HybridFactStore(String root, EmbeddingModel embeddingModel,
       EmbeddingStore<TextSegment> embeddingStore, EmbeddingRepository embeddingRepository,
-      FactChunker chunker, AgentMeters meters, PgWriteProbe writeProbe, ObjectMapper json) {
+      FactChunker chunker, AgentMeters meters, PgWriteProbe writeProbe, EmbeddingBackfill backfill,
+      ObjectMapper json) {
     this.files = new MarkdownFactFiles(Path.of(root), json);
     this.embeddingModel = embeddingModel;
     this.embeddingStore = embeddingStore;
@@ -69,6 +71,7 @@ public class HybridFactStore implements FactStore {
     this.chunker = chunker;
     this.meters = meters;
     this.writeProbe = writeProbe;
+    this.backfill = backfill;
   }
 
   @Override
@@ -156,6 +159,16 @@ public class HybridFactStore implements FactStore {
     Map<String, String> out = new LinkedHashMap<>();
     metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
     return out;
+  }
+
+  @Override
+  public IndexStatus indexStatus() {
+    EmbeddingRepository.EmbeddingCounts counts = embeddingRepository.counts();
+    boolean indexing = backfill != null && backfill.isRunning();
+    boolean clean = counts.unindexed() == 0;
+    long refused = clean || backfill == null ? 0 : backfill.refusedCount();
+    String failure = clean || backfill == null ? null : backfill.lastFailure();
+    return new IndexStatus(counts.total(), counts.indexed(), counts.unindexed(), indexing, refused, failure);
   }
 
   @Override
