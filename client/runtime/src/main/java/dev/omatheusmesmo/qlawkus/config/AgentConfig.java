@@ -68,6 +68,12 @@ public interface AgentConfig {
      */
     Status status();
 
+    /**
+     * Periodic checkpoints written from the task ledger during long turns so compaction preserves task state without
+     * extra model calls.
+     */
+    Checkpoint checkpoint();
+
     interface Status {
 
         /**
@@ -78,6 +84,16 @@ public interface AgentConfig {
         @WithDefault("what are you doing,what's the status,whats the status,status,status?,o que voce esta fazendo,"
                 + "o que você está fazendo,como está,como esta")
         List<String> phrases();
+    }
+
+    interface Checkpoint {
+
+        /**
+         * Write a deterministic checkpoint from the task ledger every N tool rounds inside one turn and keep its
+         * mandatory sections through owner compaction. Set to {@code 0} to disable periodic checkpoints.
+         */
+        @WithDefault("25")
+        int everyRounds();
     }
 
     interface Ledger {

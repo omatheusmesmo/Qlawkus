@@ -25,7 +25,7 @@ public class TaskLedgerObserver {
     }
 
     void onToolExecuted(@Observes ToolExecutedEvent event) {
-        if (!ledgers.enabled() || event.invocationContext() == null) {
+        if (!ledgers.trackingEnabled() || event.invocationContext() == null) {
             return;
         }
         ledgers.record(event.invocationContext().chatMemoryId(), event.request(), text(event.resultContents()),

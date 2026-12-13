@@ -53,6 +53,13 @@ Compaction summarizes conversation prose, so a long tool loop can lose why a bui
 * *Bounds and lifecycle* - Each list is capped by `qlawkus.agent.ledger.max-entries` (default `8`), fields by `qlawkus.agent.ledger.max-field-chars` (`200`), the rendered block by `qlawkus.agent.ledger.max-render-chars` (`1600`, prioritized by request, verification, edits, commands, created URLs, reads) and tracked conversations by `qlawkus.agent.ledger.max-conversations` (`256`, LRU eviction). The ledger is cleared when the memory clears, on `/reset` or `clearContext`, when an ephemeral session expires, or when a task session is closed.
 * *Tool mapping* - Tools are classified by name via comma-separated lists: `qlawkus.agent.ledger.read-tools` (`readFile`), `qlawkus.agent.ledger.edit-tools` (`writeFile,editFile,deleteFile`) and `qlawkus.agent.ledger.command-tools` (`runCommand`).
 
+=== Periodic checkpoints and anchored sections
+
+Long single turns compact tool outputs repeatedly while the conversation stays on one user request. When `qlawkus.agent.checkpoint.every-rounds` is positive (default `25`, `0` turns it off), the task ledger writes a deterministic checkpoint every N tool rounds without calling any model:
+
+* *Five mandatory sections* - Every checkpoint anchor carries `Objective` (the user request), `Done` (files edited, passing commands and created PRs/issues), `Blocked by` (the last failing verification command and its first failing line), `Next` (empty unless carried forward) and `Files` (active edited and read file paths).
+* *Anchored across compaction with no extra model turn* - During owner compaction, the `checkpoint-anchored-summary` step places the checkpoint as the compaction anchor for single-turn loops without calling the summarizer model. When multi-turn prose summarization runs, any section the ledger knows replaces the model's text for that same heading verbatim so compaction never drops a red build or active files.
+
 == Where facts come from
 
 Facts are written from several sources, each tagged so producers and purges never drift:

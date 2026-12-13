@@ -85,6 +85,7 @@ class LongTurnCompactionFixtureTest {
             config.put("qlawkus.skills.extractor.enabled", "false");
             config.put("qlawkus.agent.transcript-archive.enabled", "false");
             config.put("qlawkus.agent.ledger.enabled", "false");
+            config.put("qlawkus.agent.checkpoint.every-rounds", "0");
             return config;
         }
 

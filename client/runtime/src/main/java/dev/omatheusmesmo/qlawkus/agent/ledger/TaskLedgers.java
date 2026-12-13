@@ -36,7 +36,14 @@ public class TaskLedgers {
      */
     public record Settings(boolean enabled, List<String> readTools, List<String> editTools, List<String> commandTools,
             List<String> verificationCommands, int maxEntries, int maxFieldChars, int maxRenderChars,
-            int maxConversations) {
+            int maxConversations, int checkpointEveryRounds) {
+
+        public Settings(boolean enabled, List<String> readTools, List<String> editTools, List<String> commandTools,
+                List<String> verificationCommands, int maxEntries, int maxFieldChars, int maxRenderChars,
+                int maxConversations) {
+            this(enabled, readTools, editTools, commandTools, verificationCommands, maxEntries, maxFieldChars,
+                    maxRenderChars, maxConversations, 25);
+        }
 
         public static Settings defaults() {
             return new Settings(true, List.of("readFile"), List.of("writeFile", "editFile", "deleteFile"),
@@ -44,14 +51,16 @@ public class TaskLedgers {
                     List.of("mvn", "./mvnw", "mvnw", "gradle", "./gradlew", "gradlew", "npm test", "npm run test",
                             "yarn test", "pnpm test", "pytest", "python -m pytest", "go test", "cargo test",
                             "make test"),
-                    8, 200, 1600, 256);
+                    8, 200, 1600, 256, 25);
         }
 
-        static Settings from(AgentConfig.Ledger config) {
-            return new Settings(config.enabled(), List.copyOf(config.readTools()), List.copyOf(config.editTools()),
-                    List.copyOf(config.commandTools()), List.copyOf(config.verificationCommands()),
-                    config.maxEntries(), config.maxFieldChars(), config.maxRenderChars(),
-                    config.maxConversations());
+        static Settings from(AgentConfig config) {
+            AgentConfig.Ledger ledger = config.ledger();
+            int everyRounds = config.checkpoint() == null ? 0 : config.checkpoint().everyRounds();
+            return new Settings(ledger.enabled(), List.copyOf(ledger.readTools()), List.copyOf(ledger.editTools()),
+                    List.copyOf(ledger.commandTools()), List.copyOf(ledger.verificationCommands()),
+                    ledger.maxEntries(), ledger.maxFieldChars(), ledger.maxRenderChars(),
+                    ledger.maxConversations(), everyRounds);
         }
     }
 
@@ -71,7 +80,7 @@ public class TaskLedgers {
 
     @Inject
     public TaskLedgers(AgentConfig config, SecretRedactor redactor) {
-        this(Settings.from(config.ledger()), redactor);
+        this(Settings.from(config), redactor);
     }
 
     public TaskLedgers(Settings settings, SecretRedactor redactor) {
@@ -90,12 +99,20 @@ public class TaskLedgers {
         return settings.enabled();
     }
 
+    public boolean checkpointsEnabled() {
+        return settings.checkpointEveryRounds() > 0;
+    }
+
+    public boolean trackingEnabled() {
+        return settings.enabled() || checkpointsEnabled();
+    }
+
     /**
      * Records one executed tool call of a conversation. Every call counts as a step; only the tools of a configured
      * kind add an entry.
      */
     public void record(Object memoryId, ToolExecutionRequest request, String result, boolean error) {
-        if (!settings.enabled() || memoryId == null || request == null || request.name() == null) {
+        if (!trackingEnabled() || memoryId == null || request == null || request.name() == null) {
             return;
         }
         String name = request.name();
@@ -110,6 +127,41 @@ public class TaskLedgers {
         } else if (settings.commandTools().contains(name)) {
             recordCommand(ledger, step, commandLine(name, arguments), result, error);
         }
+        if (checkpointsEnabled() && step % settings.checkpointEveryRounds() == 0) {
+            ledger.recordCheckpoint(TaskCheckpoint.fromLedger(ledger.snapshot(), "", "", step));
+        }
+    }
+
+    /**
+     * Builds the latest checkpoint from the conversation's recorded tool state so compaction keeps objective, edits,
+     * blockers and files without calling a model.
+     */
+    public Optional<TaskCheckpoint> checkpointForCompaction(Object memoryId, List<ChatMessage> history) {
+        if (!checkpointsEnabled() || memoryId == null) {
+            return Optional.empty();
+        }
+        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
+        if (ledger == null || ledger.isEmpty()) {
+            return Optional.empty();
+        }
+        String next = ledger.latestCheckpoint().map(TaskCheckpoint::next).orElse("");
+        return Optional.of(TaskCheckpoint.fromLedger(ledger.snapshot(), request(history), next, ledger.currentStep()));
+    }
+
+    public Optional<TaskCheckpoint> latestCheckpoint(Object memoryId) {
+        if (!checkpointsEnabled() || memoryId == null) {
+            return Optional.empty();
+        }
+        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
+        return ledger == null ? Optional.empty() : ledger.latestCheckpoint();
+    }
+
+    public List<Integer> checkpointRounds(Object memoryId) {
+        if (!checkpointsEnabled() || memoryId == null) {
+            return List.of();
+        }
+        TaskLedger ledger = ledgers.get(String.valueOf(memoryId));
+        return ledger == null ? List.of() : ledger.checkpointRounds();
     }
 
     /**

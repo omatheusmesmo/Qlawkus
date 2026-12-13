@@ -51,9 +51,11 @@ public final class TaskLedger {
     private final Deque<FileEdit> filesEdited = new ArrayDeque<>();
     private final Deque<Command> commands = new ArrayDeque<>();
     private final Deque<String> created = new ArrayDeque<>();
+    private final List<Integer> checkpointRounds = new ArrayList<>();
     private Verification lastVerification;
     private String lastRequest;
     private String lastOutcome;
+    private TaskCheckpoint latestCheckpoint;
     private int steps;
 
     TaskLedger(int maxEntries) {
@@ -62,6 +64,23 @@ public final class TaskLedger {
 
     synchronized int nextStep() {
         return ++steps;
+    }
+
+    synchronized int currentStep() {
+        return steps;
+    }
+
+    synchronized void recordCheckpoint(TaskCheckpoint checkpoint) {
+        this.latestCheckpoint = checkpoint;
+        checkpointRounds.add(checkpoint.round());
+    }
+
+    synchronized Optional<TaskCheckpoint> latestCheckpoint() {
+        return Optional.ofNullable(latestCheckpoint);
+    }
+
+    synchronized List<Integer> checkpointRounds() {
+        return List.copyOf(checkpointRounds);
     }
 
     synchronized boolean isEmpty() {
@@ -176,8 +195,12 @@ public final class TaskLedger {
         }
     }
 
-    private static String defuse(String text) {
+    static String defuseMarkers(String text) {
         return text == null ? "" : MARKER.matcher(text).replaceAll("[$1task-ledger");
+    }
+
+    private static String defuse(String text) {
+        return defuseMarkers(text);
     }
 
     private <T> void add(Deque<T> list, T entry) {
