@@ -98,6 +98,38 @@ class RunAsGitHubCredentialsTest {
         verify(broker, never()).configure();
     }
 
+    @Test
+    void brokenLauncherWithoutTokenLeavesBootRunning() {
+        Path bin = directory.resolve("bin");
+        RunAsLauncher runAs = new RunAsLauncher(Optional.of("agentdev"), "qlawkus",
+                bin.resolve("missing-sudo").toString(), Map.of(), ignored -> Optional.of(directory.toString()));
+        ChildEnvironment childEnvironment = mock(ChildEnvironment.class);
+        when(childEnvironment.configuredSecrets()).thenReturn(Map.of());
+        GitHubCommandBroker broker = mock(GitHubCommandBroker.class);
+
+        RunAsGitHubCredentials credentials = new RunAsGitHubCredentials(runAs, childEnvironment, broker);
+
+        assertTrue(credentials.reconcile("sudo: effective uid is not 0").isEmpty());
+        verify(broker, never()).configure();
+    }
+
+    @Test
+    void brokenLauncherWithTokenFailsNamingTheLauncher() {
+        Path bin = directory.resolve("bin");
+        RunAsLauncher runAs = new RunAsLauncher(Optional.of("agentdev"), "qlawkus",
+                bin.resolve("missing-sudo").toString(), Map.of(), ignored -> Optional.of(directory.toString()));
+        ChildEnvironment childEnvironment = mock(ChildEnvironment.class);
+        when(childEnvironment.configuredSecrets()).thenReturn(Map.of(ChildEnvironment.GH_TOKEN, TOKEN));
+        GitHubCommandBroker broker = mock(GitHubCommandBroker.class);
+
+        RunAsGitHubCredentials credentials = new RunAsGitHubCredentials(runAs, childEnvironment, broker);
+
+        String failure = credentials.reconcile("sudo: effective uid is not 0").orElseThrow();
+        assertTrue(failure.contains("effective uid is not 0"), failure);
+        assertFalse(failure.contains("former GitHub CLI login"), failure);
+        verify(broker, never()).configure();
+    }
+
     private static Path executable(Path path, String contents) throws Exception {
         Files.writeString(path, contents);
         Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));

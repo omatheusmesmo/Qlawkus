@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.doReturn;
@@ -61,6 +62,7 @@ class RunAsStartupCheckTest {
         fixture = new RunAsShellFixture(workspace);
         githubCredentials = mock(RunAsGitHubCredentials.class);
         when(githubCredentials.reconcile()).thenReturn(Optional.empty());
+        when(githubCredentials.reconcile(any())).thenReturn(Optional.empty());
         when(fixture.confinement.isRestrictToWorkspace()).thenReturn(true);
         agentConfig = mock(AgentConfig.class);
         AgentConfig.State stateConfig = mock(AgentConfig.State.class);
@@ -117,6 +119,39 @@ class RunAsStartupCheckTest {
     void localModeReconcilesGitHubCredentialsWithoutRunAsWarnings() {
         assertTrue(check(RunAsLauncher.disabled()).check().isEmpty());
         verify(githubCredentials).reconcile();
+    }
+
+    @Test
+    void brokenLauncherWithoutGitHubTokenStartsAndLeavesCommandsFailingClosed() throws Exception {
+        when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
+        Path refusing = FakeSudo.refusing(directory, directory.resolve("refused.log"),
+                "sudo: effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set");
+        RunAsLauncher failingLauncher = RunAsShellFixture.launcher(refusing, "/usr/bin:/bin");
+        ChildEnvironment environment = fixture.childEnvironment(failingLauncher);
+        RunAsGitHubCredentials realCredentials = new RunAsGitHubCredentials(
+                failingLauncher, environment, mock(GitHubCommandBroker.class));
+        RunAsStartupCheck startupCheck = new RunAsStartupCheck(failingLauncher, fixture.shellConfig,
+                fixture.confinement, environment, realCredentials, agentConfig, secretsConfig, home);
+
+        assertDoesNotThrow(startupCheck::check);
+        assertTrue(failingLauncher.probe().orElseThrow().contains("effective uid is not 0"));
+    }
+
+    @Test
+    void brokenLauncherWithGitHubTokenRefusesToStartNamingTheLauncher() throws Exception {
+        Path refusing = FakeSudo.refusing(directory, directory.resolve("refused-with-token.log"),
+                "sudo: effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set");
+        RunAsLauncher failingLauncher = RunAsShellFixture.launcher(refusing, "/usr/bin:/bin");
+        ChildEnvironment environment = fixture.childEnvironment(failingLauncher);
+        RunAsGitHubCredentials realCredentials = new RunAsGitHubCredentials(
+                failingLauncher, environment, mock(GitHubCommandBroker.class));
+        RunAsStartupCheck startupCheck = new RunAsStartupCheck(failingLauncher, fixture.shellConfig,
+                fixture.confinement, environment, realCredentials, agentConfig, secretsConfig, home);
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, startupCheck::check);
+
+        assertTrue(refused.getMessage().contains("effective uid is not 0"), refused.getMessage());
+        assertFalse(refused.getMessage().contains("former GitHub CLI login"), refused.getMessage());
     }
 
     @Test

@@ -102,14 +102,15 @@ public class RunAsStartupCheck {
         protectDirectories(protectedDirectories(), workspace);
         protectHome(home, workspace);
         runAs.trustWorkspace(workspace);
-        runAs.probe().ifPresentOrElse(
+        Optional<String> probeProblem = runAs.probe();
+        probeProblem.ifPresentOrElse(
                 problem -> Log.errorf("Run-as launcher is not working, every command will fail until it is fixed "
                         + "(it never falls back to the agent's user): %s", problem),
                 () -> {
                     Log.infof("Commands run as '%s' through sudo", runAs.user());
                     shareWorkspace(workspace);
                 });
-        githubCredentials.reconcile().ifPresent(problem -> {
+        githubCredentials.reconcile(probeProblem.orElse(null)).ifPresent(problem -> {
             throw new IllegalStateException("Run-as GitHub connection is unavailable: " + problem);
         });
         Optional<String> warning = warning(ignoredKeys());
