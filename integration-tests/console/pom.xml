@@ -45,6 +45,16 @@
       <artifactId>qlawkus-console</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>dev.omatheusmesmo</groupId>
+      <artifactId>qlawkus-messaging-discord</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.omatheusmesmo</groupId>
+      <artifactId>qlawkus-messaging</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <!-- Serves the readiness endpoint the redeploy hook polls in phase 5. -->
     <dependency>
       <groupId>io.quarkus</groupId>

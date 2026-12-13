@@ -154,9 +154,10 @@ public class DiscordProviderAdapter implements MessagingProvider {
 
         String token = config.botToken().get();
         if (!DiscordConfig.isValidTokenFormat(token)) {
-            throw new IllegalArgumentException(
-                    "Discord: bot-token is malformed. Expected format: base64url.user_id.timestamp.signature (three URL-safe base64 parts separated by dots). " +
-                    "Get a valid token from https://discord.com/developers/applications");
+            Log.warn("Discord: bot-token is malformed. Expected format: base64url.user_id.timestamp.signature (three URL-safe base64 parts separated by dots). " +
+                    "Get a valid token from https://discord.com/developers/applications. " +
+                    "The Discord adapter will remain degraded until a valid token is provided and the agent restarts.");
+            return;
         }
 
         IntentSet intents = IntentSet.of(
@@ -165,7 +166,16 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 Intent.MESSAGE_CONTENT,
                 Intent.DIRECT_MESSAGES);
 
-        var login = DiscordClientBuilder.create(token)
+        Mono<GatewayDiscordClient> login = createLoginMono(token, intents);
+        connect(login);
+    }
+
+    /**
+     * Creates the login Mono for the Discord gateway connection.
+     * Extracted as a protected method to allow overriding in tests.
+     */
+    protected Mono<GatewayDiscordClient> createLoginMono(String token, IntentSet intents) {
+        return DiscordClientBuilder.create(token)
                 .setReactorResources(reactorResources())
                 // Discord4j's request queue already retries 429s automatically; 5xx needs this
                 // explicit opt-in.
@@ -174,7 +184,6 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 .gateway()
                 .setEnabledIntents(intents)
                 .login();
-        connect(login);
     }
 
     static ReactorResources reactorResources() {
