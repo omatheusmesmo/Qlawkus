@@ -68,8 +68,6 @@ class CrewToolResultCapTest {
             @Override public Duration workerTimeout() { return base.workerTimeout(); }
             @Override public int maxResultChars() { return base.maxResultChars(); }
             @Override public int retention() { return base.retention(); }
-            @Override public long maxTokens() { return base.maxTokens(); }
-            @Override public long workerMaxTokens() { return base.workerMaxTokens(); }
             @Override public int maxToolCalls() { return base.maxToolCalls(); }
             @Override public int maxToolResultChars() { return maxToolResultChars; }
             @Override public SpecialistsConfig.OnFinish onFinish() { return base.onFinish(); }

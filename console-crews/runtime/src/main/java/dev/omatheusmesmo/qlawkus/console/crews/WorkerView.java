@@ -19,7 +19,6 @@ import java.util.List;
  * @param error         the type of the error that stopped the worker, if any
  * @param approvals     the owner's decisions on the worker's gated calls
  * @param tokens        tokens spent by this worker
- * @param share         the per-worker token share, or {@code 0} when unlimited
  * @param openQuestion  open question waiting on the owner, or null
  * @param pastQuestions bounded settled questions and answers for this worker
  * @param notes         bounded recorded owner notes for this worker
@@ -28,7 +27,7 @@ import java.util.List;
  */
 public record WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
         TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,
-        long tokens, long share, QuestionView openQuestion, List<QuestionView> pastQuestions, List<NoteView> notes,
+        long tokens, QuestionView openQuestion, List<QuestionView> pastQuestions, List<NoteView> notes,
         boolean cancellable, boolean retryable) {
 
     public WorkerView {
@@ -39,14 +38,14 @@ public record WorkerView(String name, String brief, String state, String tone, S
 
     public WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
             TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,
-            long tokens, long share) {
-        this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, tokens, share,
+            long tokens) {
+        this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, tokens,
                 null, List.of(), List.of(), false, false);
     }
 
     public WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
             TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals) {
-        this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, 0L, 0L,
+        this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, 0L,
                 null, List.of(), List.of(), false, false);
     }
 }

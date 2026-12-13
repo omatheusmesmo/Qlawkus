@@ -28,39 +28,9 @@ final class CrewResultFrame {
 
     /** The whole message for the closing turn of {@code crew}, which was cancelled when {@code cancelled}. */
     static String prompt(Crew crew, boolean cancelled) {
-        return prompt(crew, cancelled, 0, 0);
-    }
-
-    /** The whole message for the closing turn, including the configured token budget when the crew hit it. */
-    static String prompt(Crew crew, boolean cancelled, long tokenBudget) {
-        return prompt(crew, cancelled, tokenBudget, CrewService.workerShare(crew, tokenBudget, 0));
-    }
-
-    /**
-     * The whole message for the closing turn, including the configured crew token budget and per-worker share.
-     */
-    static String prompt(Crew crew, boolean cancelled, long tokenBudget, long workerShare) {
-        boolean shareStopped = crew.stopReason() == null
-                && crew.workers().stream().anyMatch(worker -> CrewWorkerOutline.stoppedByShare(worker, crew));
         StringBuilder text = new StringBuilder("This message was written by the system, not by the owner.\n")
                 .append("The crew \"").append(defuse(crew.title())).append("\" ")
                 .append(cancelled ? "was cancelled before it finished." : "has finished.");
-        if (crew.stopReason() == Crew.StopReason.BUDGET && tokenBudget > 0) {
-            text.append(" Its token budget of ").append(tokenBudget).append(" was reached at ")
-                    .append(crew.tokens()).append(" tokens.")
-                    .append(" Workers already running were stopped after their current model call;")
-                    .append(" workers that had not started were cancelled.");
-        } else if (crew.stopReason() == Crew.StopReason.BUDGET) {
-            text.append(" Its token budget was reached.")
-                    .append(" Workers already running were stopped after their current model call;")
-                    .append(" workers that had not started were cancelled.");
-        } else if (shareStopped) {
-            text.append(" One or more workers reached their per-worker token share");
-            if (workerShare > 0) {
-                text.append(" of ").append(workerShare).append(" tokens");
-            }
-            text.append(" and were stopped after their current model call; any partial answer they wrote is kept below.");
-        }
         text.append("\n\n");
         text.append("The owner's request, as written when the crew started: ");
         if (crew.request() == null) {
@@ -75,23 +45,13 @@ final class CrewResultFrame {
             text.append("\n<crew-result worker=\"").append(worker.name()).append("\" state=\"")
                     .append(worker.state()).append('"')
                     .append(CrewWorkerOutline.attributeBlock(worker, crew, cancelled))
-                    .append(">\n").append(defuse(body(worker, crew, cancelled, workerShare))).append('\n')
+                    .append(">\n").append(defuse(body(worker, crew, cancelled))).append('\n')
                     .append(CLOSE).append('\n');
         }
         text.append("\nReply with a short summary of a few lines that answers the owner's request from these ")
                 .append("results. Do not paste whole results. Add one line naming each worker that failed, ran ")
                 .append("out of time or was cancelled, and each action waiting for the owner's approval: an ")
                 .append("action that is waiting has not run. ");
-        if (crew.stopReason() == Crew.StopReason.BUDGET) {
-            text.append("For each stopped worker, say how long it ran when it had started.")
-                    .append(" Say the tokens used and the budget once, and suggest narrowing the task or raising ")
-                    .append("qlawkus.specialists.crew.max-tokens for the next crew. ");
-        } else if (shareStopped) {
-            text.append("For each worker stopped by its token share, say that it hit its token share, ")
-                    .append("say how long it ran when it had started, note that any kept result is partial, ")
-                    .append("and suggest narrowing the task or raising qlawkus.specialists.crew.worker-max-tokens ")
-                    .append("for the next crew. ");
-        }
         if (cancelled) {
             text.append("Say that the crew was cancelled and that the answer covers only what finished. ");
         }
@@ -168,16 +128,15 @@ final class CrewResultFrame {
     }
 
     private static String body(CrewWorker worker) {
-        return body(worker, null, false, 0);
+        return body(worker, null, false);
     }
 
-    private static String body(CrewWorker worker, Crew crew, boolean crewCancelled, long workerShare) {
+    private static String body(CrewWorker worker, Crew crew, boolean crewCancelled) {
         StringBuilder text = new StringBuilder();
         if (crew != null) {
             String ran = CrewWorkerOutline.ran(worker);
             String stopped = CrewWorkerOutline.stopped(worker, crew, crewCancelled);
-            String tokens = workerShare > 0 ? worker.tokens() + " of " + workerShare
-                    : (worker.tokens() > 0 ? String.valueOf(worker.tokens()) : null);
+            String tokens = worker.tokens() > 0 ? String.valueOf(worker.tokens()) : null;
             if (ran != null || stopped != null || tokens != null) {
                 text.append("system: ");
                 boolean wrote = false;

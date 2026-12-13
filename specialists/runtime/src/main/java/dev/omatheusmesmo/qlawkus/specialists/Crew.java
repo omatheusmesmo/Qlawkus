@@ -7,21 +7,14 @@ import java.util.function.UnaryOperator;
 
 /**
  * One crew on the board, started by {@code principal}. {@code notified} records that its completion notice
- * was already decided. {@code tokens} is what its workers' model responses reported in all, and {@code stopReason}
- * is set once the crew was stopped on purpose. {@code request} is what the owner asked in the turn that started it,
- * redacted and bounded, and {@code summary} is the answer the closing turn wrote from the results; both are
- * {@code null} until there is one.
+ * was already decided. {@code tokens} is what its workers' model responses reported in all. {@code request}
+ * is what the owner asked in the turn that started it, redacted and bounded, and {@code summary} is the
+ * answer the closing turn wrote from the results; both are {@code null} until there is one.
  */
 @RegisterForReflection
 public record Crew(String id, String title, String principal, Instant createdAt, CrewOrigin origin,
-        boolean notified, List<CrewWorker> workers, long tokens, StopReason stopReason, String request,
+        boolean notified, List<CrewWorker> workers, long tokens, String request,
         String summary) {
-
-    /** Why a crew was stopped before its workers finished. */
-    @RegisterForReflection
-    public enum StopReason {
-        BUDGET
-    }
 
     public Crew {
         workers = List.copyOf(workers);
@@ -33,7 +26,7 @@ public record Crew(String id, String title, String principal, Instant createdAt,
 
     Crew update(UnaryOperator<CrewWorker> change) {
         return new Crew(id, title, principal, createdAt, origin, notified, workers.stream().map(change).toList(),
-                tokens, stopReason, request, summary);
+                tokens, request, summary);
     }
 
     Crew update(String name, UnaryOperator<CrewWorker> change) {
@@ -41,19 +34,15 @@ public record Crew(String id, String title, String principal, Instant createdAt,
     }
 
     Crew markNotified() {
-        return new Crew(id, title, principal, createdAt, origin, true, workers, tokens, stopReason, request, summary);
+        return new Crew(id, title, principal, createdAt, origin, true, workers, tokens, request, summary);
     }
 
     Crew withTokens(long total) {
-        return new Crew(id, title, principal, createdAt, origin, notified, workers, total, stopReason, request,
+        return new Crew(id, title, principal, createdAt, origin, notified, workers, total, request,
                 summary);
     }
 
-    Crew stoppedFor(StopReason reason) {
-        return new Crew(id, title, principal, createdAt, origin, notified, workers, tokens, reason, request, summary);
-    }
-
     Crew withSummary(String text) {
-        return new Crew(id, title, principal, createdAt, origin, notified, workers, tokens, stopReason, request, text);
+        return new Crew(id, title, principal, createdAt, origin, notified, workers, tokens, request, text);
     }
 }

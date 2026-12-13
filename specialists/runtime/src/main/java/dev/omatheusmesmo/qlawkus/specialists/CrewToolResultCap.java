@@ -9,7 +9,7 @@ import jakarta.inject.Inject;
 
 /**
  * Lowers tool result limits during a crew worker turn so fetched pages and search results do not bloat
- * subsequent tool-loop rounds beyond the worker's token budget.
+ * subsequent tool-loop rounds beyond the worker's context window.
  */
 @ApplicationScoped
 public class CrewToolResultCap implements ToolResultCap {

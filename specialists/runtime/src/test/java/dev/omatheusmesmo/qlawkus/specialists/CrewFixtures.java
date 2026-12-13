@@ -26,76 +26,60 @@ final class CrewFixtures {
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30);
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 30);
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, long workerMaxTokens, int maxToolCalls) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens,
-                workerMaxTokens, maxToolCalls, SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 1, 0, false,
-                3, Duration.ofMinutes(30));
-    }
-
-    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, int maxToolCalls) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, 0,
-                maxToolCalls, SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 1, 0, false, 3,
-                Duration.ofMinutes(30));
+            int maxResultChars, int retention, int maxToolCalls) {
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxToolCalls,
+                SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 1, 0, false, 3, Duration.ofMinutes(30));
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention, SpecialistsConfig.OnFinish onFinish) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30, onFinish,
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 30, onFinish,
                 Duration.ofMinutes(1));
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
             int maxResultChars, int retention, SpecialistsConfig.OnFinish onFinish, Duration replyTimeout) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 0, 30, onFinish,
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, 30, onFinish,
                 replyTimeout);
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            int maxResultChars, int retention, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
             Duration replyTimeout) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, maxToolCalls,
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxToolCalls,
                 onFinish, replyTimeout, 1, 0, false);
     }
 
     static SpecialistsConfig.CrewSettings queueing(int maxWorkers, int concurrency, int maxActive, int maxQueued,
             boolean resumeOnStart) {
-        return settings(true, maxWorkers, concurrency, Duration.ofMinutes(1), 4000, 20, 0, 30,
+        return settings(true, maxWorkers, concurrency, Duration.ofMinutes(1), 4000, 20, 30,
                 SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), maxActive, maxQueued, resumeOnStart);
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            int maxResultChars, int retention, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
             Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, maxToolCalls,
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxToolCalls,
                 onFinish, replyTimeout, maxActive, maxQueued, resumeOnStart, 3, Duration.ofMinutes(30));
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            int maxResultChars, int retention, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
             Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart, int maxDepth,
             Duration maxDuration) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens, 0,
-                maxToolCalls, onFinish, replyTimeout, maxActive, maxQueued, resumeOnStart, maxDepth, maxDuration);
+        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxToolCalls,
+                onFinish, replyTimeout, maxActive, maxQueued, resumeOnStart, maxDepth, maxDuration,
+                Duration.ofMinutes(15), 3);
     }
 
     static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, long workerMaxTokens, int maxToolCalls,
-            SpecialistsConfig.OnFinish onFinish, Duration replyTimeout, int maxActive, int maxQueued,
-            boolean resumeOnStart, int maxDepth, Duration maxDuration) {
-        return settings(enabled, maxWorkers, concurrency, timeout, maxResultChars, retention, maxTokens,
-                workerMaxTokens, maxToolCalls, onFinish, replyTimeout, maxActive, maxQueued, resumeOnStart,
-                maxDepth, maxDuration, Duration.ofMinutes(15), 3);
-    }
-
-    static SpecialistsConfig.CrewSettings settings(boolean enabled, int maxWorkers, int concurrency, Duration timeout,
-            int maxResultChars, int retention, long maxTokens, long workerMaxTokens, int maxToolCalls,
-            SpecialistsConfig.OnFinish onFinish, Duration replyTimeout, int maxActive, int maxQueued,
-            boolean resumeOnStart, int maxDepth, Duration maxDuration, Duration askTimeout, int maxQuestions) {
+            int maxResultChars, int retention, int maxToolCalls, SpecialistsConfig.OnFinish onFinish,
+            Duration replyTimeout, int maxActive, int maxQueued, boolean resumeOnStart, int maxDepth,
+            Duration maxDuration, Duration askTimeout, int maxQuestions) {
         return new SpecialistsConfig.CrewSettings() {
             @Override
             public int maxActive() {
@@ -140,16 +124,6 @@ final class CrewFixtures {
             @Override
             public int retention() {
                 return retention;
-            }
-
-            @Override
-            public long maxTokens() {
-                return maxTokens;
-            }
-
-            @Override
-            public long workerMaxTokens() {
-                return workerMaxTokens;
             }
 
             @Override
