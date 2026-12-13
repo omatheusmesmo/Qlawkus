@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.messaging.discord")
@@ -60,27 +60,9 @@ public interface DiscordConfig {
     String startupGreeting();
 
     /**
-     * Validates Discord bot token format. Discord tokens have three base64url parts separated by dots:
-     * - Part 1: base64url encoded user ID (18-19 digits, typically 24-27 chars when encoded)
-     * - Part 2: base64url encoded timestamp
-     * - Part 3: base64url encoded HMAC signature (typically 27 chars)
+     * Validates Discord bot token format. Delegates to {@link DiscordBotToken#isValid(String)}.
      */
     static boolean isValidTokenFormat(String token) {
-        if (token == null || token.isBlank()) {
-            return false;
-        }
-        // Discord token format: base64url.user_id.timestamp.signature (three parts separated by dots)
-        String[] parts = token.split("\\.");
-        if (parts.length != 3) {
-            return false;
-        }
-        // Each part should be valid base64url (no padding, URL-safe alphabet)
-        return Pattern.matches("^[A-Za-z0-9_-]+$", parts[0])
-                && Pattern.matches("^[A-Za-z0-9_-]+$", parts[1])
-                && Pattern.matches("^[A-Za-z0-9_-]+$", parts[2])
-                // Part 1 (user ID) should decode to ~18-19 digits
-                && parts[0].length() >= 20 && parts[0].length() <= 30
-                // Part 3 (signature) is typically 27 chars
-                && parts[2].length() >= 20 && parts[2].length() <= 40;
+        return DiscordBotToken.isValid(token);
     }
 }

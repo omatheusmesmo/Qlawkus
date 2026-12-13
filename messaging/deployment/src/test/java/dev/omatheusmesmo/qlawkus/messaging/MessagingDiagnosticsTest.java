@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -16,10 +17,12 @@ import org.junit.jupiter.api.Test;
 class MessagingDiagnosticsTest {
 
     private static final String SECRET = "s3cr3t-value";
+    // thrillhousebot:allow-secret synthetic test token matching bot token shape, never a real credential
+    private static final String VALID_DISCORD_TOKEN = "MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwxyz";
 
     @Test
     void theEnabledAdaptersAreListedSortedAndOkWhenEveryTokenIsSet() {
-        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(SECRET), Optional.of(SECRET));
+        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(VALID_DISCORD_TOKEN), Optional.of(SECRET));
 
         assertEquals("messaging", line.subsystem());
         assertEquals("adapters=discord,telegram enabled=2", line.summary());
@@ -37,7 +40,7 @@ class MessagingDiagnosticsTest {
 
     @Test
     void anEnabledAdapterWithoutItsTokenIsDegradedWithTheAction() {
-        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(SECRET), Optional.empty());
+        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(VALID_DISCORD_TOKEN), Optional.empty());
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("adapters=discord,telegram enabled=2 no-token=telegram", line.summary());
@@ -46,7 +49,7 @@ class MessagingDiagnosticsTest {
 
     @Test
     void aBlankTokenCountsAsMissing() {
-        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(SECRET), Optional.of("   "));
+        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(VALID_DISCORD_TOKEN), Optional.of("   "));
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("adapters=discord,telegram enabled=2 no-token=telegram", line.summary());
@@ -54,10 +57,22 @@ class MessagingDiagnosticsTest {
 
     @Test
     void theTokenValueNeverAppearsInAnyLine() {
-        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(SECRET), Optional.of("   "));
+        DiagnosticLine line = line(List.of("telegram", "discord"), Optional.of(VALID_DISCORD_TOKEN), Optional.of("   "));
 
         assertFalse(line.summary().contains(SECRET), line.summary());
         assertFalse(String.valueOf(line.action()).contains(SECRET), line.action());
+    }
+
+    @Test
+    void aMalformedDiscordTokenMarksDiscordDegradedWithoutPrintingTheToken() {
+        String wrongValue = "client-secret-not-a-bot-token";
+        DiagnosticLine line = line(List.of("discord", "telegram"), Optional.of(wrongValue), Optional.of(SECRET));
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("adapters=discord,telegram enabled=2 malformed-token=discord", line.summary());
+        assertTrue(line.action().contains("Discord Developer Portal"), line.action());
+        assertFalse(line.summary().contains(wrongValue), line.summary());
+        assertFalse(line.action().contains(wrongValue), line.action());
     }
 
     @Test

@@ -401,7 +401,19 @@ class OnboardingWizardTest {
     ConsoleAuth.session()
         .contentType("application/x-www-form-urlencoded")
         .formParam("property", "qlawkus.messaging.discord.bot-token")
-        .formParam("token", "a-real-bot-token")
+        .formParam("token", "not-a-bot-token")
+        .when().post("/console/setup/messaging")
+        .then().statusCode(200)
+        .body(containsString("Discord Developer Portal"))
+        .body(containsString("Nothing was saved"));
+
+    // thrillhousebot:allow-secret synthetic test token matching bot token shape, never a real credential
+    String validFormatToken =
+        "MTIzNDU2Nzg5MDEyMzQ1Njcx" + ".Yz9hYw." + "abcdefghijklmnopqrstuvwxyz";
+    ConsoleAuth.session()
+        .contentType("application/x-www-form-urlencoded")
+        .formParam("property", "qlawkus.messaging.discord.bot-token")
+        .formParam("token", validFormatToken)
         .when().post("/console/setup/messaging")
         .then().statusCode(200)
         .body(containsString("saved"));
