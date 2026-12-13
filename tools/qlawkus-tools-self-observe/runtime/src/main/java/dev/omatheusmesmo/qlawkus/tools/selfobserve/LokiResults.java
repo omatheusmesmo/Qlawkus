@@ -18,6 +18,14 @@ final class LokiResults {
   static final int MAX_LINE_CHARS = 1000;
   private static final List<String> LEVEL_LABELS = List.of("level", "detected_level",
       "severity_text");
+  private static final String EMPTY_STREAMS_GUIDANCE = """
+      (no matching log lines for this LogQL query in this window)
+      Zero matching lines does not mean the agent was idle: heartbeat, crews, scheduled tasks, \
+      and routines also log "Agent turn" and "Tool call" lines.
+      Try broadening the label selector to {service_name=~".+"} |= "Agent turn" in case \
+      service_name differs from qlawkus-app.
+      If queryMetrics shows activity while Loki returns nothing, OTLP log export may be disabled \
+      or unreachable (quarkus.otel.sdk.disabled=false and a reachable collector are required).""";
 
   private LokiResults() {
   }
@@ -42,7 +50,8 @@ final class LokiResults {
         .toList();
     String summary = "Loki: " + entries.size() + " lines, newest first."
         + Rendering.omitted(entries.size(), lines.size(), "lines");
-    return new Rendering(summary, lines.isEmpty() ? "(no lines)" : String.join("\n", lines));
+    return new Rendering(summary,
+        entries.isEmpty() ? EMPTY_STREAMS_GUIDANCE : String.join("\n", lines));
   }
 
   private static String level(JsonNode labels) {
