@@ -334,13 +334,13 @@ API clients can send `multipart/form-data` to the authenticated `POST /api/chat`
 
 == Downloadable artifacts
 
-With the optional `artifacts` capability, ask the agent to generate a downloadable Markdown, plain text, or CSV report. In the console, open *Artifacts* to preview the plain text or download the original file. The link requires your owner login, and the preview treats even Markdown as plain text.
+With the optional `artifacts` capability, ask the agent to generate a downloadable Markdown, plain text, CSV or PDF report. In the console, open *Artifacts* to preview or download the file. The link requires your owner login; text previews serve `text/plain` (even for Markdown), while PDF previews serve `application/pdf` inline.
 
 In Discord or Telegram, explicitly ask the agent to send the generated file. Uploads go to the conversation where the artifact was registered. A Discord bot in a guild also needs the *Attach Files* permission. If the provider refuses delivery, the artifact remains available in the console until it expires.
 
 With artifacts enabled, Telegram webhook mode requires `qlawkus.messaging.telegram.webhook-secret-token` for all updates. Polling mode uses the Bot API and the webhook endpoint is inactive.
 
-Registration copies a UTF-8 file from the workspace into `artifacts/` under `qlawkus.agent.state.root`. The store accepts up to 2 MiB per file, 25 files and 20 MiB total. Copies expire after 24 hours, and a background job deletes expired copies. Registration refuses workspace symlinks, hidden paths and recognized credentials.
+Registration copies a supported file (UTF-8 `.md`, `.txt` or `.csv`, or a valid `.pdf` starting with `%PDF-` and containing `%%EOF`) from the workspace into `artifacts/` under `qlawkus.agent.state.root`. The store accepts up to 2 MiB per file, 25 files and 20 MiB total. Copies expire after 24 hours, and a background job deletes expired copies. Registration refuses workspace symlinks, hidden paths, spoofed PDFs and recognized credentials (including credential patterns inside PDF bytes).
 
 == Voice Support
 

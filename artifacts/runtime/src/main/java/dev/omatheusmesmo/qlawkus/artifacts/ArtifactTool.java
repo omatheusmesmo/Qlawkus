@@ -36,11 +36,11 @@ public class ArtifactTool {
     }
 
     @ToolAccess(AccessClass.CREATE)
-    @Tool("Register a generated UTF-8 Markdown, text or CSV file when the owner asks for a downloadable file. "
+    @Tool("Register a generated UTF-8 Markdown, text, CSV or PDF file when the owner asks for a downloadable file. "
             + "Create the file in the workspace first. Returns the artifact ID, file name, media type, byte size, "
             + "expiration and authenticated download URL. Registration alone does not send the file to chat. "
             + "Only register results intended for the owner, excluding credentials, private keys and configuration.")
-    public String registerArtifact(@P("Path of the generated .md, .txt or .csv file inside the workspace.") String path) {
+    public String registerArtifact(@P("Path of the generated .md, .txt, .csv or .pdf file inside the workspace.") String path) {
         var origin = context.snapshot();
         Destination destination = destination(origin);
         if (origin.memoryId() == null || (destination == null && !admin.username().equals(origin.authenticatedOwner()))) {

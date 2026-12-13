@@ -240,7 +240,7 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 </picture>
 ++++
 
-`/console/artifacts` lists the reports and files the agent saved for you (Markdown, plain text or CSV), with their size and expiry. Preview opens the text in the page; Download saves the file. Files expire after 24 hours. It needs the optional `artifacts` capability; ask the agent for a downloadable report to fill it (see xref:messaging.adoc#_downloadable_artifacts[Downloadable artifacts]).
+`/console/artifacts` lists the reports and files the agent saved for you (Markdown, plain text, CSV or PDF), with their size and expiry. Preview opens the text or PDF inline; Download saves the file. Files expire after 24 hours. It needs the optional `artifacts` capability; ask the agent for a downloadable report to fill it (see xref:messaging.adoc#_downloadable_artifacts[Downloadable artifacts]).
 
 === Memory
 

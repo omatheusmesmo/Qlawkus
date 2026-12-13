@@ -48,7 +48,11 @@ public class ArtifactResource {
                 return privateResponse(Response.status(Response.Status.NOT_FOUND));
             }
             var file = content.get();
-            var response = Response.ok(file.bytes(), (preview ? "text/plain" : file.handle().mediaType()) + "; charset=UTF-8");
+            String mediaType = file.handle().mediaType();
+            String contentType = "application/pdf".equals(mediaType)
+                    ? mediaType
+                    : (preview ? "text/plain" : mediaType) + "; charset=UTF-8";
+            var response = Response.ok(file.bytes(), contentType);
             if (!preview) {
                 String name = URLEncoder.encode(file.handle().name(), StandardCharsets.UTF_8).replace("+", "%20");
                 response.header("Content-Disposition", "attachment; filename*=UTF-8''" + name);

@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -201,6 +202,65 @@ class ArtifactsConsoleTest {
         assertEquals("telegram", delivery.last().provider());
         assertEquals("123", delivery.last().chat());
         assertArrayEquals(REPORT.getBytes(StandardCharsets.UTF_8), delivery.last().content().bytes());
+    }
+
+    @Test
+    void servesPdfDownloadAndInlinePreviewWithoutCharsetAndDeliversBinaryBytes() throws Exception {
+        byte[] pdfBytes = ChatAttachmentTest.textPdf();
+        Path report = Files.write(fixtures.resolve("report.pdf"), pdfBytes);
+        context.set("memory", "telegram", "123");
+        String path = registerReport(report);
+
+        ConsoleAuth.session().get("/console/artifacts").then().statusCode(200)
+                .body(containsString("report.pdf"))
+                .body(containsString("application/pdf"))
+                .body(containsString("href=\"" + path + "/preview\""));
+
+        byte[] download = owner().get(path).then().statusCode(200)
+                .header("Content-Type", "application/pdf")
+                .header("Cache-Control", "private, no-store")
+                .header("Content-Disposition", "attachment; filename*=UTF-8''report.pdf")
+                .extract().asByteArray();
+        assertArrayEquals(pdfBytes, download);
+
+        byte[] preview = owner().get(path + "/preview").then().statusCode(200)
+                .header("Content-Type", "application/pdf")
+                .header("Content-Disposition", nullValue())
+                .header("Cache-Control", "private, no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .extract().asByteArray();
+        assertArrayEquals(pdfBytes, preview);
+
+        assertEquals("File delivered: report.pdf.", tool.sendArtifact(registeredId));
+        assertEquals("application/pdf", delivery.last().content().handle().mediaType());
+        assertArrayEquals(pdfBytes, delivery.last().content().bytes());
+    }
+
+    @Test
+    void refusesSpoofedCredentialBearingAndOversizedPdfs() throws Exception {
+        context.restore(new AgentDeliveryContext.Snapshot("console", "rest", null, "qlawkus"));
+        Path spoofed = Files.writeString(fixtures.resolve("spoofed.pdf"), "not a pdf");
+        assertTrue(tool.registerArtifact(workspace.getWorkspacePath().relativize(spoofed).toString())
+                .contains("valid PDF"));
+
+        Path truncated = Files.writeString(fixtures.resolve("truncated.pdf"), "%PDF-1.4\n1 0 obj\n");
+        assertTrue(tool.registerArtifact(workspace.getWorkspacePath().relativize(truncated).toString())
+                .contains("valid PDF"));
+
+        Path secretPdf = Files.writeString(fixtures.resolve("secret.pdf"),
+                "%PDF-1.4\n-----BEGIN PRIVATE KEY-----\n%%EOF\n");
+        assertTrue(tool.registerArtifact(workspace.getWorkspacePath().relativize(secretPdf).toString())
+                .contains("credential"));
+
+        byte[] oversized = new byte[2 * 1024 * 1024 + 1];
+        byte[] header = "%PDF-1.4\n".getBytes(StandardCharsets.ISO_8859_1);
+        byte[] trailer = "\n%%EOF\n".getBytes(StandardCharsets.ISO_8859_1);
+        System.arraycopy(header, 0, oversized, 0, header.length);
+        System.arraycopy(trailer, 0, oversized, oversized.length - trailer.length, trailer.length);
+        Path largePdf = Files.write(fixtures.resolve("large.pdf"), oversized);
+        assertTrue(tool.registerArtifact(workspace.getWorkspacePath().relativize(largePdf).toString())
+                .contains("2 MiB"));
     }
 
     private String registerReport(Path report) {
