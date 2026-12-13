@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Test tools that answer a call with the output {@link LongTurnFixture} scripts for the round it is in, whatever
- * the arguments are: the scripted model asks for the rounds in order, so the n-th call is round n.
+ * the arguments are: the scripted model asks for the rounds in order, so the n-th call is round n. The build
+ * starts its output with the exit code line of {@code runCommand}, so the task ledger reads it as a command.
  */
 @QlawTool
 @ApplicationScoped
@@ -44,7 +45,8 @@ public class LongTaskTools {
 
     @Tool("Test tool: runs the build of the project.")
     public String taskRunBuild(String path, @ToolMemoryId Object memoryId) {
-        return next(String.valueOf(memoryId));
+        String output = next(String.valueOf(memoryId));
+        return "Exit code: " + (output.contains(LongTurnFixture.RED_REASON) ? 1 : 0) + "\n" + output;
     }
 
     private String next(String conversation) {

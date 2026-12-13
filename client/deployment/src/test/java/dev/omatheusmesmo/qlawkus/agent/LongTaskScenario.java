@@ -36,6 +36,7 @@ final class LongTaskScenario {
     record Strategy(String id) {
 
         static final Strategy BASELINE = new Strategy("baseline");
+        static final Strategy TASK_LEDGER = new Strategy("task-ledger");
     }
 
     /**
@@ -51,6 +52,10 @@ final class LongTaskScenario {
                     .reduce("", (left, right) -> left + "\n" + right);
         }
 
+        boolean contains(String text) {
+            return context().contains(text);
+        }
+
         boolean namesTheTask() {
             return context().contains(LongTurnFixture.TASK);
         }
@@ -62,8 +67,13 @@ final class LongTaskScenario {
 
     /**
      * @param lastCall the call that follows the last tool round of the turn, the one that decides how the task ends
+     * @param calls every call of the turn in order: the n-th asked for the tool call of round n
      */
-    record Outcome(Strategy strategy, int compactions, Request lastCall) {
+    record Outcome(Strategy strategy, int compactions, Request lastCall, List<Request> calls) {
+
+        Request callOfRound(int round) {
+            return calls.get(round - 1);
+        }
 
         String row() {
             return "long-task strategy=%s compactions=%d task=%s red-reason=%s".formatted(strategy.id(), compactions,
@@ -96,7 +106,7 @@ final class LongTaskScenario {
             runner.chat(conversation, "[" + token + "] The build is red. Fix " + LongTurnFixture.TASK
                     + " and tell me when it is green.");
             assertAllRoundsRan(conversation);
-            return new Outcome(strategy, compactions.of(conversation), lastCall());
+            return new Outcome(strategy, compactions.of(conversation), lastCall(), calls(token));
         } finally {
             tools.clear(conversation);
         }
@@ -148,8 +158,23 @@ final class LongTaskScenario {
         if (requests.size() != 1) {
             throw new AssertionError("expected one request carrying '" + carrying + "', found " + requests.size());
         }
+        return request(requests.getFirst());
+    }
+
+    private List<Request> calls(String token) {
+        List<LoggedRequest> requests = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
+                .withRequestBody(WireMock.containing(token))
+                .withRequestBody(WireMock.notContaining("LANGUAGE_DECISION")));
+        if (requests.size() < LongTurnFixture.ROUNDS + 1) {
+            throw new AssertionError("expected at least " + (LongTurnFixture.ROUNDS + 1)
+                    + " calls of the turn, found " + requests.size());
+        }
+        return requests.subList(0, LongTurnFixture.ROUNDS + 1).stream().map(LongTaskScenario::request).toList();
+    }
+
+    private static Request request(LoggedRequest request) {
         List<Request.Message> messages = new ArrayList<>();
-        for (JsonNode message : JSON.readTree(requests.getFirst().getBodyAsString()).path("messages")) {
+        for (JsonNode message : JSON.readTree(request.getBodyAsString()).path("messages")) {
             messages.add(new Request.Message(message.path("role").asString(), message.path("content").asString()));
         }
         return new Request(messages);

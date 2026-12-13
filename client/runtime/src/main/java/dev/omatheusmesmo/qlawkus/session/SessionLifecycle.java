@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.session;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -73,15 +74,17 @@ public class SessionLifecycle {
     private final WorkingMemoryStore store;
     private final SessionStore sessions;
     private final SessionSummarizer summarizer;
+    private final TaskLedgers ledgers;
     private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
 
     @Inject
     public SessionLifecycle(AgentConfig config, WorkingMemoryStore store, SessionStore sessions,
-            SessionSummarizer summarizer) {
+            SessionSummarizer summarizer, TaskLedgers ledgers) {
         this.config = config;
         this.store = store;
         this.sessions = sessions;
         this.summarizer = summarizer;
+        this.ledgers = ledgers;
     }
 
     /** Starts an owner-initiated turn in {@code memoryId}: suspends and resumes or resets it when it was idle. */
@@ -140,6 +143,7 @@ public class SessionLifecycle {
             return TurnStart.NONE;
         }
         store.archiveMessages(memoryId);
+        ledgers.clear(memoryId);
         Log.infof("SessionLifecycle: conversation id=%s idle >= %d min, context reset", memoryId,
                 config.contextTtlMinutes());
         return new TurnStart(Change.EXPIRED, idle, null, 0);

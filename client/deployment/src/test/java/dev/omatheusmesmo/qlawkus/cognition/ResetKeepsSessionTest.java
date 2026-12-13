@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
@@ -36,13 +37,15 @@ class ResetKeepsSessionTest {
         WorkingMemoryStore store = mock(WorkingMemoryStore.class);
         AgentConfig config = mock(AgentConfig.class);
         when(config.contextTtlMinutes()).thenReturn(60L);
+        TaskLedgers ledgers = mock(TaskLedgers.class);
         ConversationLifecycle lifecycle = new ConversationLifecycle(store,
-                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused"));
+                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers), ledgers);
 
         ClearOutcome outcome = lifecycle.clear(ConversationId.SHARED);
 
         assertEquals(ClearOutcome.CLEARED, outcome);
         verify(store).archiveMessages(ConversationId.SHARED);
+        verify(ledgers).clear(ConversationId.SHARED);
         Session kept = sessions.findRecorded(ConversationId.SHARED).orElseThrow();
         assertNull(kept.summary());
         assertEquals(SessionStatus.ACTIVE, kept.status());
