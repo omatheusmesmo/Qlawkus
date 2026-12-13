@@ -67,6 +67,7 @@
             <div class="nav-group" data-nav-group="system">
                 <p class="nav-group-title">System</p>
             <a class="nav-item{#if active == 'config'} is-active{/if}" href="/console/config"{#if active == 'config'} aria-current="page"{/if}>Config</a>
+            <a class="nav-item{#if active == 'diagnostics'} is-active{/if}" href="/console/diagnostics"{#if active == 'diagnostics'} aria-current="page"{/if}>Diagnostics</a>
             {#if inject:consoleFeatures.mcp}
             <a class="nav-item{#if active == 'mcp'} is-active{/if}" href="/console/mcp"{#if active == 'mcp'} aria-current="page"{/if}>MCP connections</a>
             {/if}

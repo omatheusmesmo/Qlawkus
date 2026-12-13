@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.console.management.ArtifactsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.CognitionConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ConfigConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.DiagnosticsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.McpConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.MemoryConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.OverviewConsoleResource;
@@ -77,7 +78,8 @@ class ConsoleProcessor {
                         FirstRunRedirect.class, FirstRunResource.class,
                         OnboardingResource.class, MemoryConsoleResource.class, SkillsConsoleResource.class,
                         ActivityConsoleResource.class, ApprovalsConsoleResource.class,
-                        CognitionConsoleResource.class, ConfigConsoleResource.class, ScheduleConsoleResource.class,
+                        CognitionConsoleResource.class, ConfigConsoleResource.class, DiagnosticsConsoleResource.class,
+                        ScheduleConsoleResource.class,
                         ChatConsoleResource.class, SessionsConsoleResource.class, ConsoleNavigation.class,
                         ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,

@@ -2,10 +2,14 @@ package dev.omatheusmesmo.qlawkus.console;
 
 import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.StartupReport;
+import io.quarkus.logging.Log;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.Authenticated;
+import io.smallrye.common.annotation.Blocking;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -32,29 +36,46 @@ public class ConsoleResource {
     private final SetupState setupState;
     private final List<ObservabilityLink> observabilityLinks;
     private final Instance<ReadinessSource> readiness;
+    private final StartupReport startupReport;
 
     public ConsoleResource(@Location("console/index.html") Template index,
                            @Location("console/status.html") Template status,
                            ConsoleStatus consoleStatus,
                            SetupState setupState,
                            ConsoleConfig config,
-                           Instance<ReadinessSource> readiness) {
+                           Instance<ReadinessSource> readiness,
+                           StartupReport startupReport) {
         this.index = index;
         this.status = status;
         this.consoleStatus = consoleStatus;
         this.setupState = setupState;
         this.observabilityLinks = ObservabilityLinks.from(config.grafanaUrl());
         this.readiness = readiness;
+        this.startupReport = startupReport;
     }
 
     @GET
+    @Blocking
     @Produces(MediaType.TEXT_HTML)
     public TemplateInstance index() {
         return index
                 .data("active", "overview")
                 .data("needsSetup", setupState.needsSetup())
+                .data("degradedCount", degradedCount())
                 .data("health", readiness.isResolvable() && readiness.get().available())
                 .data("observability", observabilityLinks);
+    }
+
+    private int degradedCount() {
+        try {
+            return (int) startupReport.collect().stream()
+                    .filter(line -> line.severity() == DiagnosticLine.Severity.DEGRADED)
+                    .count();
+        } catch (RuntimeException e) {
+            Log.warnf("Overview could not read the startup report, so the degraded banner is hidden: %s",
+                    e.getClass().getSimpleName());
+            return 0;
+        }
     }
 
     @GET

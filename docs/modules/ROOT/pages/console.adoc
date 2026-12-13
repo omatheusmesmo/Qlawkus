@@ -290,6 +290,18 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 
 `/console/config` is the full configuration editor: one section per documented config root, generated from the same `quarkus-config-doc` metadata that builds xref:config-reference.adoc[the config reference], never a hand-maintained list. Each property shows its live effective value and a short source label (`application.properties`, `env`, `keystore`, `default`, ...; the full source name is the tooltip); secrets never appear. Apply routes by config phase - `RUN_TIME` properties to `/api/admin/runtime-toggles` (apply on restart), `BUILD_TIME` ones to `/api/admin/config-overrides` (staged, apply on the next rebuild) - and the outcome shows beside the row it came from, with a note that the change waits for a restart or a rebuild. A toolbar searches names and descriptions (press `/`), narrows to the properties changed from their default, and to one phase. Sections start collapsed: only a section holding something you set (an entry in the override file, a staged build-time value, an environment variable, a system property, the keystore or `agent.yml`) starts open, never the defaults the distribution ships in its own property files. The search, the filters and the opened sections live in the URL hash, so a view can be shared, and a section index (a list on wide screens, a jump menu on narrow ones) goes straight to a root. See xref:composition.adoc#_the_configuration_editor[Composition > the configuration editor].
 
+=== Diagnostics
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/diagnostics-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/diagnostics-light.png" alt="The Diagnostics page showing subsystem state, summaries and next-step actions" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/diagnostics` reads the same live `StartupReport` probes as the chat `diagnostics` tool and sorts every `Degraded` subsystem to the top, paired with a summary of what failed or fell back and a concrete action (including direct links to the relevant console page such as `/console/config`, `/console/cognition` or `/console/mcp` when applicable). Clicking *Check again* refreshes the table through HTMX without reloading the page. When one or more subsystems are degraded, `/console` also shows a banner linking straight to `/console/diagnostics` so problems stand out from Overview without adding noise when everything is green. See xref:operations.adoc#_troubleshooting[Operations > Troubleshooting].
+
 === MCP connections
 
 [subs=attributes]

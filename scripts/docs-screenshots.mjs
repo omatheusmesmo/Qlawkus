@@ -57,6 +57,7 @@ const PAGES = [
     ["skills", "/console/skills"],
     ["cognition", "/console/cognition"],
     ["config", "/console/config"],
+    ["diagnostics", "/console/diagnostics"],
     ["mcp", "/console/mcp"],
     ["schedule", "/console/schedule"],
 ].filter(([slug]) => !only || only.has(slug));
