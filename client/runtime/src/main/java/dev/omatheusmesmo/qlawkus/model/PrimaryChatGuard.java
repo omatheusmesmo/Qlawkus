@@ -13,6 +13,7 @@ import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -92,14 +93,15 @@ public class PrimaryChatGuard {
      * unique - the library will not object if they collide.
      */
     private TypedGuard<ChatResponse> buildGuard(ModelFallbackConfig config, String workload) {
+        Duration budget = RetryBudget.of(config);
         TypedGuard.Builder<ChatResponse> builder = TypedGuard.create(ChatResponse.class)
                 .withRetry()
                 .maxRetries(config.retryMaxAttempts())
-                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
+                .maxDuration(budget.toMillis(), ChronoUnit.MILLIS)
                 .abortOn(RETRY_ABORTS_ON)
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
-                .withExponentialBackoff()
-                .maxDelay(config.retryMaxDelay().toMillis(), ChronoUnit.MILLIS)
+                .withCustomBackoff()
+                .strategy(() -> new RateLimitAwareBackoff(config.retryInitialDelay(), config.retryMaxDelay(), budget))
                 .done()
                 .done()
                 .withCircuitBreaker()
