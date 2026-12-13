@@ -20,6 +20,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -207,5 +209,81 @@ class MarkdownWorkingMemoryStoreTest {
 
     assertEquals(1, hits.size());
     assertEquals("owner", ((UserMessage) hits.get(0)).singleText());
+  }
+
+  @Test
+  void windowEvictionKeepsAllFortyFiveTodaysMessagesForTheJournal() {
+    MarkdownWorkingMemoryStore store = store();
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 45; i++) {
+      window.add(UserMessage.from("evict-md-" + i));
+      if (window.size() > 40) {
+        window.removeFirst();
+      }
+      store.updateMessages(ConversationId.SHARED, List.copyOf(window));
+    }
+
+    List<ChatMessage> active = store.getMessages(ConversationId.SHARED);
+    assertEquals(40, active.size());
+    assertEquals("evict-md-6", ((UserMessage) active.getFirst()).singleText());
+
+    Set<String> todaysTexts = store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).stream()
+        .map(m -> ((UserMessage) m).singleText())
+        .collect(Collectors.toSet());
+    assertEquals(45, todaysTexts.size());
+    for (int i = 1; i <= 45; i++) {
+      assertTrue(todaysTexts.contains("evict-md-" + i), "missing message " + i);
+    }
+  }
+
+  @Test
+  void yesterdayMessageSurvivingTodaysEvictionKeepsItsYesterdayTimestamp() {
+    MarkdownWorkingMemoryStore store = store();
+    MarkdownWorkingMemoryFiles files = new MarkdownWorkingMemoryFiles(tempDir);
+    LocalDate today = LocalDate.now(ZoneOffset.UTC);
+    LocalDate yesterday = today.minusDays(1);
+    Instant yesterdayAt = yesterday.atTime(15, 0).toInstant(ZoneOffset.UTC);
+
+    List<MarkdownWorkingMemoryFiles.StoredMessage> seed = new ArrayList<>();
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 5; i++) {
+      UserMessage msg = UserMessage.from("yest-md-" + i);
+      seed.add(new MarkdownWorkingMemoryFiles.StoredMessage(yesterdayAt, ChatMessageJson.serialize(msg)));
+      window.add(msg);
+    }
+    files.appendStored(ConversationId.SHARED, seed);
+
+    for (int i = 1; i <= 3; i++) {
+      window.removeFirst();
+      window.add(UserMessage.from("today-md-" + i));
+      store.updateMessages(ConversationId.SHARED, List.copyOf(window));
+    }
+
+    Set<String> todaysTexts = store.findByDateRange(today).stream()
+        .map(m -> ((UserMessage) m).singleText())
+        .collect(Collectors.toSet());
+    assertEquals(Set.of("today-md-1", "today-md-2", "today-md-3"), todaysTexts);
+
+    List<String> yesterdaysTexts = store.findByDateRange(yesterday).stream()
+        .map(m -> ((UserMessage) m).singleText())
+        .toList();
+    assertEquals(List.of("yest-md-1", "yest-md-2", "yest-md-3", "yest-md-4", "yest-md-5"), yesterdaysTexts);
+  }
+
+  @Test
+  void crewWorkerEvictionDoesNotArchiveIntoTodaysJournal() {
+    MarkdownWorkingMemoryStore store = store();
+    String crewId = ConversationId.crew("0123456789abcdef", "research");
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 45; i++) {
+      window.add(UserMessage.from("crew-evict-" + i));
+      if (window.size() > 40) {
+        window.removeFirst();
+      }
+      store.updateMessages(crewId, List.copyOf(window));
+    }
+
+    assertEquals(40, store.getMessages(crewId).size());
+    assertTrue(store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).isEmpty());
   }
 }

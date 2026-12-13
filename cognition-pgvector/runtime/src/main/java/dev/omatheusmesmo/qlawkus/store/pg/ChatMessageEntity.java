@@ -40,7 +40,7 @@ public class ChatMessageEntity extends PanacheEntityBase {
   public Instant createdAt;
 
   public static List<ChatMessageEntity> findByMemoryIdOrdered(String memoryId) {
-    return list("memoryId = ?1 order by createdAt", memoryId);
+    return list("memoryId = ?1 order by id", memoryId);
   }
 
   public static long deleteByMemoryId(String memoryId) {
@@ -82,7 +82,7 @@ public class ChatMessageEntity extends PanacheEntityBase {
     public static List<ChatMessageEntity> findByDateRange(LocalDate date) {
     Instant start = date.atStartOfDay(ZoneOffset.UTC).toInstant();
     Instant end = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-    return list("createdAt >= ?1 and createdAt < ?2 and memoryId not like ?3 order by createdAt", start, end,
+    return list("createdAt >= ?1 and createdAt < ?2 and memoryId not like ?3 order by createdAt, id", start, end,
         ConversationId.CREW_PREFIX + "%");
   }
 
@@ -94,10 +94,16 @@ public class ChatMessageEntity extends PanacheEntityBase {
   }
 
   public static ChatMessageEntity fromChatMessage(String memoryId, ChatMessage message) {
+    return fromChatMessage(memoryId, message, null);
+  }
+
+  /** Creates a new message entity, using {@code createdAt} when supplied or leaving it for {@code @PrePersist}. */
+  public static ChatMessageEntity fromChatMessage(String memoryId, ChatMessage message, Instant createdAt) {
     ChatMessageEntity entity = new ChatMessageEntity();
     entity.memoryId = memoryId;
     entity.type = message.type();
     entity.content = ChatMessageJson.serialize(message);
+    entity.createdAt = createdAt;
     return entity;
   }
 
