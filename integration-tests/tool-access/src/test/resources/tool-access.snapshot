@@ -9,6 +9,7 @@ cancelScheduledTask	DELETE	INFERRED
 cancelWorker	DELETE	DECLARED
 checkAvailability	READ	INFERRED
 checkGoogleAuthorization	READ	INFERRED
+checkMyHealth	READ	DECLARED
 checkSecurity	READ	INFERRED
 closeSession	EXECUTE	FALLBACK
 configureHeartbeat	UPDATE	DECLARED
