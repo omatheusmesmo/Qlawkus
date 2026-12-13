@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -14,6 +16,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,5 +62,31 @@ class TelegramFileDeliveryTest {
                 .sendFile("123", "report.csv", "text/csv", REPORT.getBytes(StandardCharsets.UTF_8))
                 .await().atMost(Duration.ofSeconds(5)));
         wiremock.verifyThat(1, postRequestedFor(urlEqualTo(SEND_DOCUMENT)));
+    }
+
+    @Test
+    void sendsBinaryPdfBytesWithoutTextMangling() {
+        wiremock.register(post(urlEqualTo(SEND_DOCUMENT))
+                .willReturn(okJson("{\"ok\":true,\"result\":{\"message_id\":8}}")));
+        byte[] pdfBytes = new byte[] {'%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
+                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n'};
+
+        adapter.sendFile("123", "report.pdf", "application/pdf", pdfBytes)
+                .await().atMost(Duration.ofSeconds(5));
+
+        wiremock.verifyThat(postRequestedFor(urlEqualTo(SEND_DOCUMENT))
+                .withRequestBody(containing("name=\"document\"; filename=\"report.pdf\""))
+                .withRequestBody(matching("(?is).*content-type:\\s*application/pdf.*")));
+        byte[] body = wiremock.find(postRequestedFor(urlEqualTo(SEND_DOCUMENT))).getFirst().getBody();
+        assertTrue(containsBytes(body, pdfBytes));
+    }
+
+    private static boolean containsBytes(byte[] haystack, byte[] needle) {
+        for (int i = 0; i <= haystack.length - needle.length; i++) {
+            if (Arrays.equals(haystack, i, i + needle.length, needle, 0, needle.length)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

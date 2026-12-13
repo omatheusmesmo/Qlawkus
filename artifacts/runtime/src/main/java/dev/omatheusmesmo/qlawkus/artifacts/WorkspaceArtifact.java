@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -20,6 +21,9 @@ import java.util.regex.Pattern;
 class WorkspaceArtifact {
 
     static final int MAX_BYTES = 2 * 1024 * 1024;
+    private static final String PDF_MEDIA_TYPE = "application/pdf";
+    private static final byte[] PDF_HEADER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] PDF_EOF = "%%EOF".getBytes(StandardCharsets.US_ASCII);
     private static final Pattern SAFE_NAME = Pattern.compile("[\\p{L}\\p{M}\\p{N}][\\p{L}\\p{M}\\p{N} _.-]{0,127}");
     private static final Pattern PRIVATE_KEY = Pattern.compile("-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----");
 
@@ -35,7 +39,7 @@ class WorkspaceArtifact {
 
     File read(String input) throws IOException {
         if (input == null || input.isBlank() || input.length() > 4096) {
-            throw new IllegalArgumentException("Give a Markdown, text or CSV file in the workspace.");
+            throw new IllegalArgumentException("Give a Markdown, text, CSV or PDF file in the workspace.");
         }
         Path root = workspace.getWorkspacePath();
         Path requested;
@@ -77,11 +81,19 @@ class WorkspaceArtifact {
         if (bytes.length > MAX_BYTES) {
             throw new IllegalArgumentException("The artifact exceeds 2 MiB.");
         }
-        String text = decode(bytes);
-        if (text.chars().anyMatch(ch -> Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t')) {
-            throw new IllegalArgumentException("The artifact must contain plain UTF-8 text.");
+        String contentToInspect;
+        if (PDF_MEDIA_TYPE.equals(mediaType)) {
+            if (!isValidPdf(bytes)) {
+                throw new IllegalArgumentException("The artifact must be a valid PDF file.");
+            }
+            contentToInspect = new String(bytes, StandardCharsets.ISO_8859_1);
+        } else {
+            contentToInspect = decode(bytes);
+            if (contentToInspect.chars().anyMatch(ch -> Character.isISOControl(ch) && ch != '\n' && ch != '\r' && ch != '\t')) {
+                throw new IllegalArgumentException("The artifact must contain plain UTF-8 text.");
+            }
         }
-        if (!text.equals(redactor.redact(text)) || PRIVATE_KEY.matcher(text).find()) {
+        if (!contentToInspect.equals(redactor.redact(contentToInspect)) || PRIVATE_KEY.matcher(contentToInspect).find()) {
             throw new IllegalArgumentException("The file contains a credential pattern and was refused.");
         }
         return new File(name, mediaType, bytes);
@@ -98,7 +110,28 @@ class WorkspaceArtifact {
         if (lower.endsWith(".csv")) {
             return "text/csv";
         }
-        throw new IllegalArgumentException("Supported artifact types are .md, .txt and .csv.");
+        if (lower.endsWith(".pdf")) {
+            return PDF_MEDIA_TYPE;
+        }
+        throw new IllegalArgumentException("Supported artifact types are .md, .txt, .csv and .pdf.");
+    }
+
+    private static boolean isValidPdf(byte[] bytes) {
+        if (!startsWith(bytes, PDF_HEADER)) {
+            return false;
+        }
+        int searchStart = Math.max(PDF_HEADER.length, bytes.length - 1024);
+        for (int i = searchStart; i <= bytes.length - PDF_EOF.length; i++) {
+            if (Arrays.equals(bytes, i, i + PDF_EOF.length, PDF_EOF, 0, PDF_EOF.length)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] prefix) {
+        return bytes.length >= prefix.length
+                && Arrays.equals(bytes, 0, prefix.length, prefix, 0, prefix.length);
     }
 
     private static String decode(byte[] bytes) {

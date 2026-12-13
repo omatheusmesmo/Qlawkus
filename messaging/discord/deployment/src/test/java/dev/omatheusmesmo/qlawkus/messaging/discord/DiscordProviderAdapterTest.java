@@ -665,6 +665,28 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void sendFile_deliversBinaryPdfBytesWithoutTextMangling() throws IOException {
+        var gateway = mockGateway();
+        MessageChannel channel = Mockito.mock(MessageChannel.class);
+        when(gateway.getChannelById(Snowflake.of("123"))).thenReturn(Mono.just(channel));
+        when(channel.createMessage(any(MessageCreateSpec.class)))
+                .thenReturn(Mono.just(Mockito.mock(Message.class)));
+        byte[] pdfBytes = new byte[] {'%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
+                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n'};
+        adapter.connect(Mono.just(gateway));
+
+        adapter.sendFile("123", "report.pdf", "application/pdf", pdfBytes).await().atMost(Duration.ofSeconds(5));
+
+        var spec = ArgumentCaptor.forClass(MessageCreateSpec.class);
+        verify(channel).createMessage(spec.capture());
+        var file = spec.getValue().files().getFirst();
+        assertEquals("report.pdf", file.name());
+        try (var stream = file.inputStream()) {
+            assertArrayEquals(pdfBytes, stream.readAllBytes());
+        }
+    }
+
+    @Test
     void send_treatsAnEmptyAcknowledgementAsAFailure() {
         RestChannel channel = mockRestChannel();
         when(channel.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.empty());
