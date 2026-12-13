@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -114,6 +115,9 @@ public class MessagingOrchestrator {
     VoiceTranscriptionService transcriptionService;
 
     @Inject
+    TaskStatusService taskStatus;
+
+    @Inject
     VoiceResponsePreference voicePreference;
 
     @Inject
@@ -177,6 +181,14 @@ public class MessagingOrchestrator {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
                     .replaceWith(TurnOutcome.ANSWERED);
+        }
+
+        if (taskStatus != null) {
+            Optional<String> statusReply = taskStatus.tryAnswer(conversation, message.text());
+            if (statusReply.isPresent()) {
+                String text = statusReply.get();
+                return sendReply(channel, message, text, conversation).replaceWith(TurnOutcome.ANSWERED);
+            }
         }
 
         String commandText = message.text();

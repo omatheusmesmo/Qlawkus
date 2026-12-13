@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentStream;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
@@ -96,6 +97,9 @@ public class ApiResource {
     @Inject
     ConversationLifecycle lifecycle;
 
+    @Inject
+    TaskStatusService taskStatus;
+
     @POST
     @Path("/chat/sync")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -108,6 +112,10 @@ public class ApiResource {
         String conversation = resolved.id();
         if (ConversationLifecycle.isResetCommand(request.message())) {
             return lifecycle.clear(conversation).reply();
+        }
+        Optional<String> statusReply = taskStatus.tryAnswer(conversation, request.message());
+        if (statusReply.isPresent()) {
+            return statusReply.get();
         }
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
@@ -143,6 +151,12 @@ public class ApiResource {
         String conversation = resolved.id();
         if (ConversationLifecycle.isResetCommand(request.message())) {
             return Uni.createFrom().item(() -> lifecycle.clear(conversation).reply())
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
+        }
+        Optional<String> statusReply = taskStatus.tryAnswer(conversation, request.message());
+        if (statusReply.isPresent()) {
+            return Uni.createFrom().item(statusReply::get)
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }

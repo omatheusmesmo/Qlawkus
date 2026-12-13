@@ -22,10 +22,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class LongTaskTools {
 
     private final Map<String, AtomicInteger> callsByConversation = new ConcurrentHashMap<>();
+    private final Map<String, Runnable> beforeLastRound = new ConcurrentHashMap<>();
     private final List<LongTurnFixture.Round> script = List.copyOf(LongTurnFixture.script(LongTurnFixture.FEW_FILES));
 
     void clear(String conversation) {
         callsByConversation.remove(conversation);
+        beforeLastRound.remove(conversation);
+    }
+
+    void beforeFinalRoundResult(String conversation, Runnable hook) {
+        beforeLastRound.put(conversation, hook);
     }
 
     int calls(String conversation) {
@@ -54,6 +60,12 @@ public class LongTaskTools {
         if (index >= script.size()) {
             throw new IllegalStateException("LongTaskTools called " + (index + 1)
                     + " times, but script has only " + script.size() + " rounds");
+        }
+        if (index + 1 == script.size()) {
+            Runnable hook = beforeLastRound.remove(conversation);
+            if (hook != null) {
+                hook.run();
+            }
         }
         return LongTurnFixture.output(script.get(index));
     }

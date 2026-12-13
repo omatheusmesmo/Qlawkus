@@ -427,6 +427,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++256+++`
 
+a| [[qlawkus-client_qlawkus-agent-status-phrases]] [.property-path]##link:#qlawkus-client_qlawkus-agent-status-phrases[`+++qlawkus.agent.status.phrases+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.status.phrases+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Comma-separated list of natural-language phrases treated as `/status` while a turn is running for that conversation. Matching is case-insensitive and ignores surrounding whitespace and trailing punctuation. When no turn is running, these phrases go through as normal messages.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_STATUS_PHRASES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_STATUS_PHRASES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++what are you doing+++`, `+++what's the status+++`, `+++whats the status+++`, `+++status+++`, `+++status?+++`, `+++o que voce esta fazendo+++`, `+++o que você está fazendo+++`, `+++como está+++`, `+++como esta+++`
+
 a| [[qlawkus-client_qlawkus-agent-active-memory-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-enabled[`+++qlawkus.agent.active-memory.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.active-memory.enabled+++[]

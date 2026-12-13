@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
@@ -33,6 +34,9 @@ class AgentLogInterceptor {
     @Inject
     ReplyLanguageResolver languages;
 
+    @Inject
+    TaskLedgers ledgers;
+
     @AroundInvoke
     Object logInvocation(InvocationContext context) throws Exception {
         if (!TURN_METHODS.contains(context.getMethod().getName())) {
@@ -45,20 +49,25 @@ class AgentLogInterceptor {
         AgentReplyStyle style = languages.resolve(conversation, message, AgentReplyStyle.DEFAULT);
         AgentTurn turn = AgentTurn.open(conversation, AgentTurn.channelOf(conversation, delivery), streamed, style)
                 .request(message);
+        ledgers.turnStarted(conversation, message);
         Object result;
         try (AgentTurn.Binding ignored = turn.bind()) {
             result = context.proceed();
         } catch (Exception e) {
             turn.close("error", FailureSummary.of(e, redactor::redact));
+            ledgers.turnFinished(conversation, "error");
             Log.errorf(e, "Agent turn failed");
             throw e;
         }
         if (result instanceof Multi<?> text) {
-            return text.onTermination().invoke((failure, cancelled) -> turn.close(
-                    AgentTurn.outcomeOf(failure, cancelled), failure == null ? null
-                            : FailureSummary.of(failure, redactor::redact)));
+            return text.onTermination().invoke((failure, cancelled) -> {
+                String outcome = AgentTurn.outcomeOf(failure, cancelled);
+                turn.close(outcome, failure == null ? null : FailureSummary.of(failure, redactor::redact));
+                ledgers.turnFinished(conversation, outcome);
+            });
         }
         turn.close("ok");
+        ledgers.turnFinished(conversation, "ok");
         return result;
     }
 }

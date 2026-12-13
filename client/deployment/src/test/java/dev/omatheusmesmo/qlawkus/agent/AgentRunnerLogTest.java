@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
@@ -60,6 +61,7 @@ class AgentRunnerLogTest {
     private static AgentRunner runner(QlawkusAgent agent) {
         AgentRunner runner = new AgentRunner();
         runner.lifecycle = mock(ConversationLifecycle.class);
+        runner.ledgers = mock(TaskLedgers.class);
         runner.agent = agent;
         runner.soulEngine = mock(SoulEngine.class);
         runner.delivery = mock(AgentDeliveryContext.class);
