@@ -10,7 +10,7 @@ import java.util.List;
 public class GoogleDiagnostics implements DiagnosticsContributor {
 
     private static final String LOST_ACTION = "Google tokens are lost on restart: the secrets keystore could not be "
-            + "read or written (see the log).";
+            + "read or written (see the log). To keep it: ";
 
     private static final String AUTHORIZE_ACTION =
             "Google is not authorized: authorize it from the console or with startGoogleAuthorization.";
@@ -46,7 +46,8 @@ public class GoogleDiagnostics implements DiagnosticsContributor {
                     renewalFailing));
         }
         boolean authorized = hasCredential && !reauthRequired && !renewalFailing;
-        return List.of(degraded(datasource + " vault=memory authorized=" + (authorized ? "yes" : "no"), LOST_ACTION));
+        return List.of(degraded(datasource + " vault=memory authorized=" + (authorized ? "yes" : "no"),
+                LOST_ACTION + vault.howToPersist()));
     }
 
     private DiagnosticLine storedLine(String store, boolean hasCredential, boolean usable, boolean reauthRequired,

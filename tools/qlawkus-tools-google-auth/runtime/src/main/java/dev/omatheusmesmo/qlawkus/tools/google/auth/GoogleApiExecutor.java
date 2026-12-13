@@ -51,7 +51,13 @@ public class GoogleApiExecutor {
             Log.info("Google call skipped: this build has no credential vault. Rebuild with qlawkus.google.vault.enabled=true.");
             throw GoogleNotConnectedException.vaultMissing();
         }
-        if (!vaultInstance.get().hasCredential()) {
+        CredentialVaultService vault = vaultInstance.get();
+        if (!vault.hasCredential()) {
+            if (!vault.persistent()) {
+                Log.info("Google call skipped: not connected, and any credential would be kept in memory only (lost "
+                        + "at restart). Store the keystore aliases named in the reply to keep it.");
+                throw GoogleNotConnectedException.notPersisted(vault.howToPersist());
+            }
             Log.info("Google call skipped: not connected (no credential). Authorize Google to enable the Google tools.");
             throw new GoogleNotConnectedException();
         }

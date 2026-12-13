@@ -87,6 +87,9 @@ public class GoogleAuthorizationService {
     @Inject
     Event<OAuthCallbackCompletedEvent> callbackCompletedEvent;
 
+    @Inject
+    CredentialVaultService vault;
+
     /**
      * Completes the authorization from the address the owner's browser ended on. Only an address whose
      * path is the configured redirect path is accepted; its host is whatever the browser used.
@@ -176,9 +179,23 @@ public class GoogleAuthorizationService {
         Log.infof("GoogleAuthorization: via=%s code=present state=valid outcome=%s resuming=%s",
                 via, Status.AUTHORIZED, resuming);
         boolean toldToChat = resuming && issued.providerId != null && issued.chatId != null;
-        return new Outcome(Status.AUTHORIZED, toldToChat
+        return new Outcome(Status.AUTHORIZED,
+                authorizedMessage(toldToChat, vault.persistent(), vault.howToPersist()));
+    }
+
+    /**
+     * The owner's confirmation. A credential that only the memory holds is said so, with the aliases that keep
+     * it; a kept one gets the unchanged text.
+     */
+    static String authorizedMessage(boolean toldToChat, boolean persistent, String howToPersist) {
+        String confirmation = toldToChat
                 ? "Google is authorized. I am picking up your earlier request."
-                : "Google is authorized.");
+                : "Google is authorized.";
+        if (persistent) {
+            return confirmation;
+        }
+        return confirmation + " It is kept in memory only and will be lost at the next restart. To keep it: "
+                + howToPersist;
     }
 
     private String resolveGrantedScopes(TokenResponse response, GoogleOAuthState issued) {

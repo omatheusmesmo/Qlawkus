@@ -97,6 +97,9 @@ class GoogleDiagnosticsTest {
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("datasource=off vault=memory authorized=yes", line.summary());
         assertTrue(line.action().startsWith("Google tokens are lost on restart"), line.action());
+        assertTrue(line.action().contains("quarkus.datasource.\"google-auth\".jdbc.url"), line.action());
+        assertTrue(line.action().contains("qlawkus.google.vault.encryption-passphrase"), line.action());
+        assertFalse(line.action().contains("QLAWKUS_"), line.action());
     }
 
     @Test
@@ -148,6 +151,7 @@ class GoogleDiagnosticsTest {
         doReturn(reauthRequired).when(vaults).reauthorizationRequired();
         doReturn(true).when(vaults).keptInKeystore();
         vaults.database = database;
+        vaults.storage = new GoogleTokenStorage(database, vaultConfig);
         return vaults;
     }
 }

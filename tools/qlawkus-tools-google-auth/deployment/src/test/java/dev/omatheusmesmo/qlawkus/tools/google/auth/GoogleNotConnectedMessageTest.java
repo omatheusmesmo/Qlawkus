@@ -4,11 +4,13 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,6 +21,8 @@ import static org.mockito.Mockito.when;
  * has nowhere to keep one, so it must say what to change instead of sending the owner round in circles.
  */
 class GoogleNotConnectedMessageTest {
+
+    private static final String PASSPHRASE = "planted-passphrase-value";
 
     @Test
     void aBuildWithoutTheVaultSaysSoInsteadOfAskingForAnAuthorization() {
@@ -35,11 +39,35 @@ class GoogleNotConnectedMessageTest {
     void aVaultWithoutACredentialAsksForAnAuthorization() {
         CredentialVaultService vault = mock(CredentialVaultService.class);
         when(vault.hasCredential()).thenReturn(false);
+        when(vault.persistent()).thenReturn(true);
         AtomicBoolean called = new AtomicBoolean();
 
         String text = GoogleApiDiagnostics.diagnose("list events", refusal(executorWithVault(vault), called));
 
         assertFalse(called.get());
+        assertEquals(GoogleNotConnectedException.MESSAGE, text);
+    }
+
+    @Test
+    void aCredentialThatWouldBeLostAtTheNextRestartSaysSoAndNamesWhatToStore() {
+        CredentialVaultService vault = VaultFixture.vault(false, true, Optional.of(PASSPHRASE), false);
+        AtomicBoolean called = new AtomicBoolean();
+
+        String text = GoogleApiDiagnostics.diagnose("list events", refusal(executorWithVault(vault), called));
+
+        assertFalse(called.get());
+        assertTrue(text.contains("lost at the next restart"), text);
+        assertTrue(text.contains("store quarkus.datasource.\"google-auth\".jdbc.url"), text);
+        assertFalse(text.contains(PASSPHRASE), text);
+    }
+
+    @Test
+    void aDatabaseVaultWithoutACredentialKeepsTheUnchangedMessage() {
+        CredentialVaultService vault = VaultFixture.vault(true, true, Optional.of(PASSPHRASE), false);
+        AtomicBoolean called = new AtomicBoolean();
+
+        String text = GoogleApiDiagnostics.diagnose("list events", refusal(executorWithVault(vault), called));
+
         assertEquals(GoogleNotConnectedException.MESSAGE, text);
     }
 

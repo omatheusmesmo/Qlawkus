@@ -30,6 +30,13 @@ public class GoogleAuthTool {
     private volatile String lastAuthorizationStatus;
     private volatile Instant lastAuthorizationAt;
 
+    private String persistedNote(boolean hasRefreshToken) {
+        if (!hasRefreshToken || vault.persistent()) {
+            return String.valueOf(hasRefreshToken);
+        }
+        return "false, kept in memory only and lost at the next restart. To keep it: " + vault.howToPersist();
+    }
+
     void onRefreshTokenCaptured(@ObservesAsync RefreshTokenCapturedEvent event) {
         lastAuthorizationStatus = "authorized";
         lastAuthorizationAt = Instant.now();
@@ -56,7 +63,7 @@ public class GoogleAuthTool {
         if (lastAuthorizationStatus != null) {
             return String.format(
                     "Google authorization status: %s (confirmed at %s). Access token available: %s. Refresh token persisted: %s.",
-                    lastAuthorizationStatus, lastAuthorizationAt, hasToken, hasRefreshToken);
+                    lastAuthorizationStatus, lastAuthorizationAt, hasToken, persistedNote(hasRefreshToken));
         }
 
         if (hasRefreshToken) {

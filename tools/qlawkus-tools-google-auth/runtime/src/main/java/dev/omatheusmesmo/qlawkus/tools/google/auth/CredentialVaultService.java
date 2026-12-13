@@ -47,6 +47,9 @@ public class CredentialVaultService {
     @Inject
     GoogleKeystoreCredential keystoreCredential;
 
+    @Inject
+    GoogleTokenStorage storage;
+
     private volatile Clock clock = Clock.systemUTC();
 
     public void useClock(Clock clock) {
@@ -65,8 +68,7 @@ public class CredentialVaultService {
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
     boolean useVault() {
-        return database.isActive() && vaultConfig.enabled() && vaultConfig.encryptionPassphrase().isPresent()
-                && !vaultConfig.encryptionPassphrase().get().isBlank();
+        return storage.databaseVaultReady();
     }
 
     public void onStartup(@Observes StartupEvent event) {
@@ -263,6 +265,16 @@ public class CredentialVaultService {
         return !keystoreFailed;
     }
 
+    /** Whether a credential survives a restart: in the database vault, or in the keystore while it works. */
+    public boolean persistent() {
+        return useVault() || keptInKeystore();
+    }
+
+    /** The sentence that names the keystore aliases to store to keep the credential, see {@link GoogleTokenStorage}. */
+    public String howToPersist() {
+        return storage.howToPersist();
+    }
+
     private String mode() {
         if (useVault()) {
             return "vault";
@@ -302,8 +314,8 @@ public class CredentialVaultService {
             Log.info("Google refresh token stored in the secrets keystore");
         } catch (RuntimeException e) {
             keystoreFailed = true;
-            Log.warnf(e, "The Google credential could not be stored in the secrets keystore, so it is lost on "
-                    + "restart: %s", Problems.explain(e));
+            Log.warnf("The Google credential could not be stored in the secrets keystore, so it is lost on "
+                    + "restart: %s To keep it: %s", Problems.explain(e), storage.howToPersist());
         }
     }
 
