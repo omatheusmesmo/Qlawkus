@@ -30,17 +30,34 @@ public class RunAsGitHubCredentials {
 
     /** Refuses same-user token access and prepares broker clients when run-as is active. */
     public Optional<String> reconcile() {
+        return reconcile(null);
+    }
+
+    /**
+     * Reconciles GitHub credentials knowing whether the run-as launcher probe reported a problem.
+     * When the launcher cannot run commands, boots without a GitHub token stay up so shell tools
+     * keep failing closed under run-as; a configured GitHub token still stops boot naming the
+     * launcher failure.
+     */
+    public Optional<String> reconcile(String launcherProblem) {
         String token = childEnvironment.configuredSecrets().get(ChildEnvironment.GH_TOKEN);
+        boolean hasToken = token != null && !token.isBlank();
         if (!runAs.enabled()) {
-            if (token != null && !token.isBlank()) {
+            if (hasToken) {
                 return Optional.of("A GitHub token requires qlawkus.shell.run-as so shell commands cannot read it");
             }
             return Optional.empty();
         }
+        if (launcherProblem != null) {
+            if (!hasToken) {
+                return Optional.empty();
+            }
+            return Optional.of("Run-as launcher is not working: " + launcherProblem);
+        }
         if (!removeLegacyCredentials()) {
             return Optional.of("Credentials from the former GitHub CLI login could not be removed from the run-as home");
         }
-        if (token == null || token.isBlank()) {
+        if (!hasToken) {
             return Optional.empty();
         }
         return broker.configure();
