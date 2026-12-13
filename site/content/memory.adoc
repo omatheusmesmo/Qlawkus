@@ -24,6 +24,7 @@ The result is recall that is both *reliable* (always runs) and *bounded* (only w
 
 |*Persona* |The agent's own `Soul` (identity, mood, focus), rendered into the system prompt by `SoulEngine`. Framing, not retrieval.
 |*Owner profile* |A single `UserProfile` describing the person served, injected on every turn by `SoulEngine`. Stable framing maintained by the `updateUserProfile` tool and refreshed nightly.
+|*Task ledger* |A program-maintained record (`<task-ledger>`) of what the running task's tools did (request, last verification run, files edited, recent commands, created PRs/issues, files read as SHA-256 hashes), appended after the persona on every round of a turn so compaction never drops it.
 |*Active memory (facts)* |Query-relevant facts retrieved before each reply by the `ActiveMemoryAugmentor` (a RAG retrieval augmentor) and injected into the prompt. This is the RAG path described above. The facts are shown for that turn only: the conversation history keeps your message as you wrote it, so a later turn never resends facts recalled earlier, including ones corrected or deleted since.
 |===
 
@@ -41,6 +42,16 @@ Owner conversations keep full turn history in `WorkingMemoryStore` while compact
 On messaging channels, `/context` reports the *current session's* compacted window: estimated tokens in the view the primary model will see next, as a share of the owner profile's context window, plus how many compaction passes ran on that session. It is counts and labels only, never transcript text. Task sessions keep their own transcript in `WorkingMemoryStore`; facts, the owner profile and persona stay global on every session. Closed session records are kept for `qlawkus.agent.session.closed-retention-days` (default `30` days) and dropped on the working-memory archive sweep that also removes old transcript archives.
 
 Background crew worker conversations (`qlawkus-crew-*`) are single-task tool loops that are deleted when the worker exits, and often fetch large pages across several rounds. Crew conversations therefore compact their context view automatically once estimated tokens exceed 50% of `qlawkus.specialists.crew.context-tokens` (default `32000`, target 30%): older large tool outputs (1500+ chars) become 200-char previews while the most recent tool round stays full, repeated identical tool calls collapse, and older history drops via token window only if still over target. No extra LLM summary call runs inside crew compaction.
+
+=== Task ledger
+
+Compaction summarizes conversation prose, so a long tool loop can lose why a build went red or which files were already edited once earlier rounds roll into a summary. When `qlawkus.agent.ledger.enabled` is `true` (the default), Qlawkus keeps a bounded per-conversation ledger written strictly from executed tool events, never from model text:
+
+* *What it tracks* - The latest user request, the last build or test command matched by `qlawkus.agent.ledger.verification-commands` (a comma-separated list of command prefixes, recording pass/fail status, step number and the first failing line, cleared to pass only by a later passing run of the same command prefix), recently edited file paths, recent commands with exit codes and first failing line, created pull request or issue URLs, and recently read files with a short SHA-256 hash of the result (never raw file contents).
+* *Secret scrubbing and delimiter safety* - Requests, command lines and failing lines pass through `SecretRedactor` before entering the ledger, and any `<task-ledger>` or `</task-ledger>` tag in dynamic values is defused before rendering.
+* *Per-round visibility without polluting stored history* - The ledger is rendered as a delimited `<task-ledger>` block appended after the persona in the outgoing model view on every tool round of a turn, after compaction runs, so compaction never summarizes it away and `WorkingMemoryStore` never stores it.
+* *Bounds and lifecycle* - Each list is capped by `qlawkus.agent.ledger.max-entries` (default `8`), fields by `qlawkus.agent.ledger.max-field-chars` (`200`), the rendered block by `qlawkus.agent.ledger.max-render-chars` (`1600`, prioritized by request, verification, edits, commands, created URLs, reads) and tracked conversations by `qlawkus.agent.ledger.max-conversations` (`256`, LRU eviction). The ledger is cleared when the memory clears, on `/reset` or `clearContext`, when an ephemeral session expires, or when a task session is closed.
+* *Tool mapping* - Tools are classified by name via comma-separated lists: `qlawkus.agent.ledger.read-tools` (`readFile`), `qlawkus.agent.ledger.edit-tools` (`writeFile,editFile,deleteFile`) and `qlawkus.agent.ledger.command-tools` (`runCommand`).
 
 == Where facts come from
 

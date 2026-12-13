@@ -15,6 +15,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.Change;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.TurnStart;
@@ -66,7 +67,7 @@ class SessionLifecycleTest {
             return "Plan: migrate the schema first.";
         };
         lifecycle = new SessionLifecycle(config, transcript, sessions, (previous, history) ->
-                summarizer.summarize(previous, history));
+                summarizer.summarize(previous, history), mock(TaskLedgers.class));
     }
 
     private Session recorded(String id, SessionStatus status, Duration idle) {

@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
@@ -57,12 +58,14 @@ public class ConversationLifecycle {
 
     private final WorkingMemoryStore store;
     private final SessionLifecycle sessions;
+    private final TaskLedgers ledgers;
     private final Set<String> clearRequests = ConcurrentHashMap.newKeySet();
 
     @Inject
-    public ConversationLifecycle(WorkingMemoryStore store, SessionLifecycle sessions) {
+    public ConversationLifecycle(WorkingMemoryStore store, SessionLifecycle sessions, TaskLedgers ledgers) {
         this.store = store;
         this.sessions = sessions;
+        this.ledgers = ledgers;
     }
 
     /**
@@ -94,6 +97,7 @@ public class ConversationLifecycle {
         if (clearRequests.remove(memoryId)) {
             store.archiveMessages(memoryId);
             sessions.forgetSummary(memoryId);
+            ledgers.clear(memoryId);
             Log.infof("ConversationLifecycle: conversation id=%s cleared on request", memoryId);
         }
     }
@@ -114,6 +118,7 @@ public class ConversationLifecycle {
         }
         store.archiveMessages(memoryId);
         sessions.forgetSummary(memoryId);
+        ledgers.clear(memoryId);
         Log.infof("ConversationLifecycle: conversation id=%s cleared by /reset", memoryId);
         return ClearOutcome.CLEARED;
     }

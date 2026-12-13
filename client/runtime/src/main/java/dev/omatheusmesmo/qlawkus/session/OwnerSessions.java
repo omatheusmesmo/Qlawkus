@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.session;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.SessionContextItem;
 import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
@@ -30,6 +31,7 @@ public class OwnerSessions {
     private final AgentConfig config;
     private final WorkingMemoryStore transcripts;
     private final SessionCompactionTracker compaction;
+    private final TaskLedgers ledgers;
     private final int ownerContextWindow;
 
     @Inject
@@ -38,6 +40,7 @@ public class OwnerSessions {
             AgentConfig config,
             WorkingMemoryStore transcripts,
             SessionCompactionTracker compaction,
+            TaskLedgers ledgers,
             @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window",
                     defaultValue = "32000")
             int ownerContextWindow) {
@@ -45,6 +48,7 @@ public class OwnerSessions {
         this.config = config;
         this.transcripts = transcripts;
         this.compaction = compaction;
+        this.ledgers = ledgers;
         this.ownerContextWindow = ownerContextWindow;
     }
 
@@ -94,6 +98,7 @@ public class OwnerSessions {
         }
         Instant now = Instant.now();
         transcripts.archiveMessages(session.id());
+        ledgers.clear(session.id());
         store.save(session.closed("owner", now));
     }
 

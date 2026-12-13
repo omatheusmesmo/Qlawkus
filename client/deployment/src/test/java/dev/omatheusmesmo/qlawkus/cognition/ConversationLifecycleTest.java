@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
@@ -27,6 +28,7 @@ class ConversationLifecycleTest {
     private final WorkingMemoryStore store = mock(WorkingMemoryStore.class);
     private final AgentConfig config = mock(AgentConfig.class);
     private final AgentConfig.SessionSettings settings = mock(AgentConfig.SessionSettings.class);
+    private final TaskLedgers ledgers = mock(TaskLedgers.class);
     private ConversationLifecycle lifecycle;
 
     @BeforeEach
@@ -35,7 +37,9 @@ class ConversationLifecycleTest {
         when(config.session()).thenReturn(settings);
         when(settings.mainLifetime()).thenReturn(Lifetime.EPHEMERAL);
         lifecycle = new ConversationLifecycle(store,
-                new SessionLifecycle(config, store, mock(SessionStore.class), (previous, history) -> "unused"));
+                new SessionLifecycle(config, store, mock(SessionStore.class), (previous, history) -> "unused",
+                        ledgers),
+                ledgers);
     }
 
     private void lastActivityAgo(String memoryId, Duration ago) {

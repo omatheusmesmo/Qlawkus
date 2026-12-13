@@ -5,6 +5,7 @@ import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.util.List;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.agent")
@@ -54,6 +55,79 @@ public interface AgentConfig {
      * The {@code searchMemories} tool: explicit retrieval over long-term facts.
      */
     Memory memory();
+
+    /**
+     * The task ledger: what the tools of a running task did, kept by the program and shown to the model on every
+     * round of a turn.
+     */
+    Ledger ledger();
+
+    interface Ledger {
+
+        /**
+         * Whether to keep a task ledger per conversation, written from the tool events of its turns, and to append
+         * it to the system message of every request to the model.
+         */
+        @WithDefault("true")
+        boolean enabled();
+
+        /**
+         * Comma-separated list of tools whose {@code path} argument is a file read. The ledger keeps the path and a
+         * hash of the result, never the content.
+         */
+        @WithDefault("readFile")
+        List<String> readTools();
+
+        /**
+         * Comma-separated list of tools whose {@code path} argument is a file edit.
+         */
+        @WithDefault("writeFile,editFile,deleteFile")
+        List<String> editTools();
+
+        /**
+         * Comma-separated list of tools that run a command. The command line is the {@code command} argument, or the
+         * tool name followed by its arguments; the exit code is read from the {@code Exit code: N} line of the result,
+         * or taken as {@code 1} when the tool failed.
+         */
+        @WithDefault("runCommand")
+        List<String> commandTools();
+
+        /**
+         * Comma-separated list of command line prefixes that mark a command as a build or test run. A command is one
+         * when any part of it (split on {@code &&}, {@code ||}, {@code ;} and {@code |}) starts with a prefix, and
+         * the prefix is its kind: a failing run is cleared only by a later passing run of the same kind.
+         */
+        @WithDefault("mvn,./mvnw,mvnw,gradle,./gradlew,gradlew,npm test,npm run test,yarn test,pnpm test,pytest,"
+                + "python -m pytest,go test,cargo test,make test")
+        List<String> verificationCommands();
+
+        /**
+         * Maximum entries kept in each list of the ledger (files read, files edited, commands, created); the oldest
+         * entry is dropped first.
+         */
+        @WithDefault("8")
+        int maxEntries();
+
+        /**
+         * Maximum characters kept for each field of an entry (a path, a command line, a failing line, the request).
+         */
+        @WithDefault("200")
+        int maxFieldChars();
+
+        /**
+         * Maximum characters of the rendered {@code <task-ledger>} block, about 400 tokens by default. Lines are
+         * added by priority (request, last verification, files edited, commands, created, files read) until the
+         * budget is reached.
+         */
+        @WithDefault("1600")
+        int maxRenderChars();
+
+        /**
+         * Maximum conversations whose ledger is kept in memory; the least recently used is dropped first.
+         */
+        @WithDefault("256")
+        int maxConversations();
+    }
 
     /**
      * Active memory: query-relevant facts injected before every reply, with no tool call needed.
