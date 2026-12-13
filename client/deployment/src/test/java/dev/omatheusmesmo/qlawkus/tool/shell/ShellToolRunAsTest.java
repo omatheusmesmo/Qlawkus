@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.dto.EnvironmentResult;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,6 +67,20 @@ class ShellToolRunAsTest {
         assertTrue(invocations.get(0).startsWith("-n -u agentdev /usr/bin/env -i HOME=/home/agentdev "),
                 invocations.get(0));
         assertTrue(invocations.get(0).endsWith(" sh -c echo routed"), invocations.get(0));
+    }
+
+    @Test
+    void aCommandRunForAConversationExportsATokenThatNamesNoConversation() throws Exception {
+        ShellTool tool = tool(launcher(FakeSudo.working(directory, log), "/usr/bin:/bin"));
+
+        try (AgentDeliveryContext.Scope ignored = tool.delivery.scoped("task-0f8e2a6c", "telegram", "chat-1", false)) {
+            tool.runCommand("echo routed", null, 20);
+        }
+
+        String invocation = FakeSudo.invocations(log).get(0);
+        assertTrue(invocation.contains("sh -c export QLAWKUS_CONVERSATION_TOKEN='"), invocation);
+        assertTrue(invocation.endsWith("; echo routed"), invocation);
+        assertFalse(invocation.contains("task-0f8e2a6c"), invocation);
     }
 
     @Test

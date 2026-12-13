@@ -25,6 +25,8 @@ import java.util.Base64;
 @ApplicationScoped
 public class GitHubCommandResource {
 
+    static final String CONVERSATION_HEADER = "X-Qlawkus-Conversation-Token";
+
     @Inject
     GitHubCommandBroker broker;
 
@@ -39,7 +41,8 @@ public class GitHubCommandResource {
         if (!authorizedRequest()) {
             return Response.status(Response.Status.FORBIDDEN).entity("GitHub broker access is denied\n").build();
         }
-        return commandResult(request, broker::gh);
+        String token = conversationToken();
+        return commandResult(request, body -> broker.gh(body, token));
     }
 
     @POST
@@ -62,6 +65,10 @@ public class GitHubCommandResource {
                     .build();
         }
         return result(command.apply(body));
+    }
+
+    private String conversationToken() {
+        return routingContext.request().getHeader(CONVERSATION_HEADER);
     }
 
     private boolean authorizedRequest() {

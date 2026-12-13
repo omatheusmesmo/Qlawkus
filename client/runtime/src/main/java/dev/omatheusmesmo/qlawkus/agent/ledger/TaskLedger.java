@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.agent.ledger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -57,6 +58,7 @@ public final class TaskLedger {
     private String lastOutcome;
     private TaskCheckpoint latestCheckpoint;
     private int steps;
+    private boolean durableChanged;
 
     TaskLedger(int maxEntries) {
         this.maxEntries = maxEntries;
@@ -73,6 +75,48 @@ public final class TaskLedger {
     synchronized void recordCheckpoint(TaskCheckpoint checkpoint) {
         this.latestCheckpoint = checkpoint;
         checkpointRounds.add(checkpoint.round());
+        this.durableChanged = true;
+    }
+
+    /**
+     * Loads the durable part saved for this conversation: its created items, last verification and latest
+     * checkpoint. Step numbering continues from the checkpoint round so later entries sort after restored ones.
+     */
+    synchronized void restore(DurableTaskState state) {
+        state.created().forEach(url -> add(created, url));
+        this.lastVerification = state.lastVerification();
+        this.latestCheckpoint = state.checkpoint();
+        if (state.checkpoint() != null) {
+            this.steps = Math.max(this.steps, state.checkpoint().round());
+        }
+        this.durableChanged = false;
+    }
+
+    synchronized DurableTaskState durable(Instant now) {
+        return new DurableTaskState(List.copyOf(created), lastVerification, latestCheckpoint, now);
+    }
+
+    /** Whether a created item, a verification or a checkpoint changed since the last call, and resets the flag. */
+    synchronized boolean takeDurableChange() {
+        boolean changed = durableChanged;
+        durableChanged = false;
+        return changed;
+    }
+
+    /**
+     * Drops what a reset clears: files, commands, the last verification and the turn metadata. The created items
+     * and the latest checkpoint stay, as the owner's record of what the task produced.
+     */
+    synchronized void resetTransient() {
+        filesRead.clear();
+        filesEdited.clear();
+        commands.clear();
+        if (lastVerification != null) {
+            lastVerification = null;
+            durableChanged = true;
+        }
+        lastRequest = null;
+        lastOutcome = null;
     }
 
     synchronized Optional<TaskCheckpoint> latestCheckpoint() {
@@ -108,11 +152,13 @@ public final class TaskLedger {
             return;
         }
         lastVerification = run;
+        durableChanged = true;
     }
 
     synchronized void created(String url) {
         if (!created.contains(url)) {
             add(created, url);
+            durableChanged = true;
         }
     }
 

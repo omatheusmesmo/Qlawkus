@@ -92,7 +92,7 @@ class OnboardingWizardTest {
 
   @Test
   void loopbackBrokerEndpointReturnsTheBrokerCommandResult() {
-    when(githubBroker.gh(Mockito.any(byte[].class)))
+    when(githubBroker.gh(Mockito.any(byte[].class), Mockito.any()))
         .thenReturn(new GitHubCommandBroker.CommandResult("broker ok", "", 0, false));
 
     given().contentType("application/octet-stream")
@@ -109,7 +109,7 @@ class OnboardingWizardTest {
         .then().statusCode(200)
         .body(containsString("broker ok"));
 
-    Mockito.verify(githubBroker).gh(Mockito.any(byte[].class));
+    Mockito.verify(githubBroker).gh(Mockito.any(byte[].class), Mockito.any());
     Mockito.verify(githubBroker).authorized("Bearer integration-test-capability");
   }
 

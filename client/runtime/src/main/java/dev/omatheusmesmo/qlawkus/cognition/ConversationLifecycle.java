@@ -42,6 +42,8 @@ public class ConversationLifecycle {
     /** What {@link #clear} did, with the reply every channel shows the owner. */
     public enum ClearOutcome {
         CLEARED("Context cleared. The conversation starts fresh from your next message."),
+        CLEARED_KEEPING_TASK_STATE("Context cleared. The conversation starts fresh from your next message. "
+                + "The items this task created and its latest checkpoint are kept; should they be cleared too?"),
         AFTER_TURN("Context will be cleared as soon as the current reply finishes."),
         UNATTENDED("This conversation manages its own context, so there is nothing to clear.");
 
@@ -97,7 +99,7 @@ public class ConversationLifecycle {
         if (clearRequests.remove(memoryId)) {
             store.archiveMessages(memoryId);
             sessions.forgetSummary(memoryId);
-            ledgers.clear(memoryId);
+            ledgers.reset(memoryId);
             Log.infof("ConversationLifecycle: conversation id=%s cleared on request", memoryId);
         }
     }
@@ -118,9 +120,9 @@ public class ConversationLifecycle {
         }
         store.archiveMessages(memoryId);
         sessions.forgetSummary(memoryId);
-        ledgers.clear(memoryId);
+        ledgers.reset(memoryId);
         Log.infof("ConversationLifecycle: conversation id=%s cleared by /reset", memoryId);
-        return ClearOutcome.CLEARED;
+        return ledgers.keepsTaskState(memoryId) ? ClearOutcome.CLEARED_KEEPING_TASK_STATE : ClearOutcome.CLEARED;
     }
 
     /** Whether {@code text} is the {@code /reset} command, alone, in any case, with or without a bot suffix. */

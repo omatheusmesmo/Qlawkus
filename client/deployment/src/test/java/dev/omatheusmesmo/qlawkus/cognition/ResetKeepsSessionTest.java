@@ -45,7 +45,7 @@ class ResetKeepsSessionTest {
 
         assertEquals(ClearOutcome.CLEARED, outcome);
         verify(store).archiveMessages(ConversationId.SHARED);
-        verify(ledgers).clear(ConversationId.SHARED);
+        verify(ledgers).reset(ConversationId.SHARED);
         Session kept = sessions.findRecorded(ConversationId.SHARED).orElseThrow();
         assertNull(kept.summary());
         assertEquals(SessionStatus.ACTIVE, kept.status());

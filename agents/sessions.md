@@ -90,6 +90,18 @@ The decision rests on the first table, not on these four checks: even if all fou
 - **Session commands live in `messaging.session.SessionCommands`, wired in `MessagingOrchestrator` right after `/reset`.** There is no "during compaction" chat indicator yet: compaction completes only after `CompactionReport`, not at `RoutingChatMemoryProvider.get`, so only the after-turn notice ships in #999.
 - **Announcements are one fixed line**, built by `SessionLifecycle.TurnStart.announcement` (idle time and counts, no message text) and sent by `MessagingOrchestrator` to the chat that sent the message (`replyChatId`), fire and forget: a failed announcement is logged and never stops the turn. REST, the stream and the console do not show it yet.
 
+## Durable task state (#1003)
+
+The work a task produced survives suspend, reset, restart and compaction without the model remembering it. The task ledger (`agent.ledger.TaskLedgers`) is the only model; its durable part is `DurableTaskState`, stored by `DurableTaskStateStore` under the session id, beside the `Session` record and not inside it.
+
+- **Why not a field on `Session`.** A turn's tool writes and the lifecycle's per-turn `touched()` each save the whole record, and `SessionStore.save` keeps one copy, so the later save would silently drop the other's change. The lifecycle's per-id lock covers only transitions. The state has its own `updatedAt`, and every save merges with the stored copy, so created items from two JVMs both survive.
+- **Only the program writes it.** Created items come from the GitHub broker's successful `gh pr create` and `gh issue create` results, never from a tool's output: `echo <url>; gh pr create --help` must record nothing (`ForgedCreatedRegressionTest`). The plan and the objective are not stored: the owner chose a program-only record, and a model-written plan would be a second writer.
+- **Reset keeps the record, close and expiry forget it.** `/reset` and `clearContext` call `TaskLedgers.reset`, which drops files, commands and the last verification but keeps created items and the latest checkpoint. Closing a task session and the expiry of an ephemeral one call `TaskLedgers.clear`, which also deletes the stored state. A reset therefore never erases what the owner can still see in the record; clearing it on request is not a command yet.
+- **Loaded on demand.** The first access per conversation loads the stored state into the in-memory ledger, so a conversation evicted from the LRU or a restarted process gets its created items back without a model call. A conversation with nothing stored starts empty, and an unstorable id (`provider:chat` with `shared-context.enabled=false`) is never persisted.
+- **A failing store never stops a turn.** Saves and loads are caught and logged by exception class only, and the item stays in memory.
+- **Trust of the conversation attribution.** The broker learns the conversation from `QLAWKUS_CONVERSATION_TOKEN`, a random per-command token that `ConversationTokens` maps back to the conversation. The command can rewrite it, so a created item can be filed under another session. It is always a real creation, never an invented one; the value is an attribution hint, not a credential. Background jobs (`startJob`) do not export it, so their creations are not recorded.
+- **Not covered.** Branches and commits are not recorded yet; the issue's `WorkItemType` for them is open. Without run-as and a GitHub connection the broker does not run, and nothing is recorded.
+
 ## Invariants for the sessions work
 
 - The session id is the `memoryId`. The main session keeps `qlawkus-shared` and crews keep `qlawkus-crew-...`, so no transcript file moves on upgrade.
@@ -97,3 +109,4 @@ The decision rests on the first table, not on these four checks: even if all fou
 - The owner creates and closes sessions. The agent may suggest one and never creates, switches or closes one.
 - A persistent session is suspended with a stored summary and never archived without one. If the summary cannot be produced the session stays active.
 - No entry point builds a memory id by itself; the resolver does.
+- A reset clears the transient part of the task ledger and keeps the created items and the latest checkpoint; a close or an ephemeral expiry forgets the stored state too.

@@ -63,7 +63,7 @@ public final class LedgerChatMemory implements HistoryViewChatMemory {
 
     @Override
     public void clear() {
-        ledgers.clear(delegate.id());
+        ledgers.reset(delegate.id());
         delegate.clear();
     }
 

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays.Outcome;
@@ -51,6 +52,7 @@ class JournalHealthTest {
         check.scheduledTaskStore = mock(ScheduledTaskStore.class);
         check.ownerChatStore = mock(OwnerChatStore.class);
         check.sessionStore = mock(SessionStore.class);
+        check.durableTaskStateStore = mock(DurableTaskStateStore.class);
         check.skillsConfig = mock(SkillsConfig.class);
         when(check.skillsConfig.enabled()).thenReturn(false);
         check.journalDays = days;
