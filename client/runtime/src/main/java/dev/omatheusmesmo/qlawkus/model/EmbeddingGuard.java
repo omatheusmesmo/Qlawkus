@@ -12,6 +12,7 @@ import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -63,14 +64,15 @@ public class EmbeddingGuard {
         abortsOn.add(CircuitBreakerOpenException.class);
         abortsOn.add(ModelTimeoutException.class);
 
+        Duration budget = RetryBudget.of(config);
         TypedGuard.Builder<Object> builder = TypedGuard.create(Object.class)
                 .withRetry()
                 .maxRetries(config.retryMaxAttempts())
-                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
+                .maxDuration(budget.toMillis(), ChronoUnit.MILLIS)
                 .abortOn(List.copyOf(abortsOn))
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
-                .withExponentialBackoff()
-                .maxDelay(config.retryMaxDelay().toMillis(), ChronoUnit.MILLIS)
+                .withCustomBackoff()
+                .strategy(() -> new RateLimitAwareBackoff(config.retryInitialDelay(), config.retryMaxDelay(), budget))
                 .done()
                 .done()
                 .withCircuitBreaker()

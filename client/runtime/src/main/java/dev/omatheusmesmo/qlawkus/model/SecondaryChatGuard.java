@@ -8,6 +8,7 @@ import io.smallrye.faulttolerance.api.TypedGuard;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -53,14 +54,15 @@ public class SecondaryChatGuard {
     }
 
     private TypedGuard<ChatResponse> buildGuard(ModelFallbackConfig config, String workload) {
+        Duration budget = RetryBudget.of(config);
         return TypedGuard.create(ChatResponse.class)
                 .withRetry()
                 .maxRetries(RETRIES)
-                .maxDuration(RetryBudget.of(config).toMillis(), ChronoUnit.MILLIS)
+                .maxDuration(budget.toMillis(), ChronoUnit.MILLIS)
                 .abortOn(PrimaryChatGuard.RETRY_ABORTS_ON)
                 .delay(config.retryInitialDelay().toMillis(), ChronoUnit.MILLIS)
-                .withExponentialBackoff()
-                .maxDelay(config.retryMaxDelay().toMillis(), ChronoUnit.MILLIS)
+                .withCustomBackoff()
+                .strategy(() -> new RateLimitAwareBackoff(config.retryInitialDelay(), config.retryMaxDelay(), budget))
                 .done()
                 .done()
                 .withCircuitBreaker()
