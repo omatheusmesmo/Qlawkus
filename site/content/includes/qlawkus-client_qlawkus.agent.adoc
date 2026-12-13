@@ -448,6 +448,27 @@ endif::add-copy-button-to-env-var[]
 |list of string
 |`+++what are you doing+++`, `+++what's the status+++`, `+++whats the status+++`, `+++status+++`, `+++status?+++`, `+++o que voce esta fazendo+++`, `+++o que você está fazendo+++`, `+++como está+++`, `+++como esta+++`
 
+a| [[qlawkus-client_qlawkus-agent-checkpoint-every-rounds]] [.property-path]##link:#qlawkus-client_qlawkus-agent-checkpoint-every-rounds[`+++qlawkus.agent.checkpoint.every-rounds+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.checkpoint.every-rounds+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Write a deterministic checkpoint from the task ledger every N tool rounds inside one turn and keep its mandatory sections through owner compaction. Set to `0` to disable periodic checkpoints.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_CHECKPOINT_EVERY_ROUNDS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_CHECKPOINT_EVERY_ROUNDS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++25+++`
+
 a| [[qlawkus-client_qlawkus-agent-active-memory-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-enabled[`+++qlawkus.agent.active-memory.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.active-memory.enabled+++[]

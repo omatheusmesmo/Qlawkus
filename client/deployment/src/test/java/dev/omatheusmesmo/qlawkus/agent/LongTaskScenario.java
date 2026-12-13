@@ -38,6 +38,8 @@ final class LongTaskScenario {
 
         static final Strategy BASELINE = new Strategy("baseline");
         static final Strategy TASK_LEDGER = new Strategy("task-ledger");
+        static final Strategy CHECKPOINT = new Strategy("checkpoint");
+        static final Strategy CHECKPOINT_AND_LEDGER = new Strategy("task-ledger+checkpoint");
     }
 
     /**
