@@ -7,17 +7,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** Launches a Linux child with a controlling terminal supplied by util-linux. */
 final class LinuxScriptPty {
     private static final String SCRIPT = "/usr/bin/script";
     private static final String STTY = "/usr/bin/stty";
-    private static final Pattern SLAVE_DEVICE = Pattern.compile("/dev/pts/[0-9]+");
+    private static final String SHELL = "/bin/sh";
+    private static final Pattern SLAVE_DEVICE = Pattern.compile("([0-9]{1,10}) (/dev/pts/[0-9]+)");
     private static final int START_TIMEOUT_SECONDS = 5;
 
     private LinuxScriptPty() {
@@ -42,12 +45,12 @@ final class LinuxScriptPty {
         // caller's environment before executing their command, including an intentionally unset SHELL.
         String shell = environment.get("SHELL");
         String restoreShell = shell == null ? "unset SHELL" : "export SHELL=" + quote(shell);
-        // Frame the device name ourselves so the reader gets one line with either GNU or uutils tty.
+        // Frame the shell's pid and the device name ourselves so the reader gets one line with either GNU or uutils tty.
         String launched = runAs.enabled()
                 ? runAs.shellLine(runAs.command(List.of("/bin/sh", "-c", command), Map.of("TERM", environment.getOrDefault("TERM", "xterm-256color"))))
                 : "/bin/sh -c " + quote(command);
         String bootstrap = STTY + " rows " + rows + " cols " + columns
-                + " && terminal=$(/usr/bin/tty) && printf '%s\\n' \"$terminal\" && "
+                + " && terminal=$(/usr/bin/tty) && printf '%s %s\\n' \"$$\" \"$terminal\" && "
                 + restoreShell + " && exec " + launched;
         var builder = new ProcessBuilder(SCRIPT, "--quiet", "--return", "--flush", "--command", bootstrap, "/dev/null")
                 .directory(directory).redirectErrorStream(true);
@@ -61,13 +64,16 @@ final class LinuxScriptPty {
         Thread.startVirtualThread(handshake);
         boolean started = false;
         try {
-            String device = handshake.get(START_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (device == null || !SLAVE_DEVICE.matcher(device).matches()) {
+            String line = handshake.get(START_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            Matcher framed = SLAVE_DEVICE.matcher(line == null ? "" : line);
+            if (!framed.matches()) {
                 throw new IOException("Native PTY did not allocate a Linux terminal.");
             }
+            String device = framed.group(2);
+            OptionalLong shellPid = OptionalLong.of(Long.parseLong(framed.group(1)));
             started = true;
             return new PtyConnection(process, output, (width, height) -> resize(process, device, width, height),
-                    () -> stop(process, runAs));
+                    () -> stop(process, shellPid, runAs));
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while starting the terminal.", failure);
@@ -75,7 +81,7 @@ final class LinuxScriptPty {
             throw new IOException("Could not read the native terminal during startup.", failure);
         } finally {
             if (!started) {
-                stop(process, runAs);
+                stop(process, OptionalLong.empty(), runAs);
                 handshake.cancel(true);
             }
         }
@@ -103,13 +109,60 @@ final class LinuxScriptPty {
         }
     }
 
-    private static void stop(Process process, RunAsLauncher runAs) {
+    private static void stop(Process process, OptionalLong shell, RunAsLauncher runAs) {
         if (runAs.enabled()) {
             runAs.destroyTree(process);
             return;
         }
-        process.descendants().forEach(ProcessHandle::destroyForcibly);
-        process.destroyForcibly();
+        List<ProcessHandle> descendants = process.descendants().toList();
+        boolean grouped = shell.isPresent() && isChildOf(process, shell.getAsLong())
+                && killProcessGroup(shell.getAsLong());
+        if (grouped) {
+            descendants.forEach(ProcessHandle::destroyForcibly);
+            process.destroyForcibly();
+        } else {
+            ProcessTree.destroyTree(process);
+        }
+    }
+
+    /**
+     * Whether {@code pid} is alive and still a child of {@code terminal}. While the shell is alive its pid
+     * cannot be reused, so the group id that equals it names the shell's own group; once it is gone the id may
+     * belong to another session, and the group is not signalled.
+     */
+    private static boolean isChildOf(Process terminal, long pid) {
+        return ProcessHandle.of(pid)
+                .filter(ProcessHandle::isAlive)
+                .flatMap(ProcessHandle::parent)
+                .filter(parent -> parent.pid() == terminal.pid())
+                .isPresent();
+    }
+
+    /**
+     * Kills every process whose process group is {@code group}. The shell is its session and group leader
+     * (script runs it with setsid), so the group holds the shell's jobs and any child whose parent exited: that
+     * child is reparented to init or a subreaper, outside the tree of {@code script}, so the walk cannot reach it.
+     * A group id that names no group makes {@code kill} fail, and
+     * the caller falls back to the tree walk.
+     */
+    private static boolean killProcessGroup(long group) {
+        var builder = new ProcessBuilder(SHELL, "-c", "kill -KILL -\"$1\"", "sh", Long.toString(group))
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD);
+        builder.environment().clear();
+        builder.environment().put("PATH", "/usr/bin:/bin");
+        try {
+            Process kill = builder.start();
+            if (!kill.waitFor(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                kill.destroyForcibly();
+                return false;
+            }
+            return kill.exitValue() == 0;
+        } catch (IOException failure) {
+            return false;
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     private static String quote(String value) {
