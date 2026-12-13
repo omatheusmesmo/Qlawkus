@@ -64,6 +64,15 @@ class ToolDescriptionTest {
         assertTrue(description.contains("startCrew"), description);
     }
 
+    @Test
+    void noteToCrewClarifiesAgentAttributionAndDoesNotAnswerAskOwner() throws NoSuchMethodException {
+        String description = description(CrewTools.class.getMethod("noteToCrew", String.class, String.class, String.class));
+
+        assertTrue(description.contains("agent note"), description);
+        assertTrue(description.contains("not an owner note"), description);
+        assertTrue(description.contains("askOwner"), description);
+    }
+
     private static Method method(Class<?> type, String name) {
         for (Method method : type.getDeclaredMethods()) {
             if (method.getName().equals(name)) {

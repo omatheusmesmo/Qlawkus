@@ -17,7 +17,10 @@ public class SpecialistsCrewNoteDelivery implements CrewNoteDelivery {
     }
 
     @Override
-    public List<String> drainPendingNotes(String conversationId) {
-        return crews.drainPendingNotes(conversationId);
+    public List<CrewNoteDelivery.Note> drainPendingNotes(String conversationId) {
+        return crews.drainPendingNotes(conversationId).stream()
+                .map(note -> new CrewNoteDelivery.Note(note.text(),
+                        CrewNoteDelivery.Note.normalizeActor(note.actor())))
+                .toList();
     }
 }

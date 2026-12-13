@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
@@ -1900,10 +1901,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 : Optional.empty();
     }
 
-    /** Adds an owner note to a specific worker or to all active workers of a crew. */
+    /** Adds a note to a specific worker or to all active workers of a crew. */
     public String addNote(String crewId, String workerName, String note, String actor) {
         String clean = validateNoteText(note);
-        String who = actor == null || actor.isBlank() ? Principals.OWNER : actor;
+        String who = CrewNoteDelivery.Note.normalizeActor(actor);
         synchronized (this) {
             Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
             if (crew == null) {
@@ -1978,8 +1979,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
-    /** Atomically drains queued owner notes for a running worker at its next tool boundary. */
-    public List<String> drainPendingNotes(String conversationId) {
+    /** Atomically drains queued notes for a running worker at its next tool boundary. */
+    public List<CrewNoteDelivery.Note> drainPendingNotes(String conversationId) {
         if (!ConversationId.isCrew(conversationId)) {
             return List.of();
         }
@@ -1998,9 +1999,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (worker == null) {
                 return List.of();
             }
-            List<String> pending = worker.notes().stream()
+            List<CrewNoteDelivery.Note> pending = worker.notes().stream()
                     .filter(note -> note.status() == NoteStatus.QUEUED)
-                    .map(CrewNote::text)
+                    .map(note -> new CrewNoteDelivery.Note(note.text(),
+                            CrewNoteDelivery.Note.normalizeActor(note.actor())))
                     .toList();
             if (pending.isEmpty()) {
                 return List.of();

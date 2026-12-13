@@ -9,6 +9,9 @@ public final class Principals {
     /** The single owner of this agent. */
     public static final String OWNER = "owner";
 
+    /** The coordinator agent acting on the owner's behalf, not the owner directly. */
+    public static final String AGENT = "agent";
+
     private Principals() {
     }
 }
