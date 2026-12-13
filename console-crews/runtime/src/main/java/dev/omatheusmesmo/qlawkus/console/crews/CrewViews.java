@@ -49,12 +49,8 @@ final class CrewViews {
     }
 
     static CrewView view(Crew crew, Instant now, ZoneId zone) {
-        return view(crew, now, zone, 0L);
-    }
-
-    static CrewView view(Crew crew, Instant now, ZoneId zone, long workerShare) {
         List<WorkerView> workers = crew.workers().stream()
-                .map(worker -> worker(worker, now, zone, workerShare)).toList();
+                .map(worker -> worker(worker, now, zone)).toList();
         return new CrewView(crew.id(), crew.title(), stateOf(crew), active(crew), TimeLabel.of(crew.createdAt(), zone),
                 duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()), workers,
                 crewNotes(crew, zone));
@@ -98,7 +94,7 @@ final class CrewViews {
                 duration(crewDuration(crew, now)), summary(crew), origin(crew.origin()));
     }
 
-    private static WorkerView worker(CrewWorker worker, Instant now, ZoneId zone, long workerShare) {
+    private static WorkerView worker(CrewWorker worker, Instant now, ZoneId zone) {
         List<ApprovalLine> approvals = worker.approvals().stream().map(approval -> approval(approval, zone)).toList();
         QuestionView openQuestion = !finished(worker.state())
                 ? worker.questions().stream()
@@ -119,7 +115,7 @@ final class CrewViews {
         return new WorkerView(worker.name(), worker.brief(), label(worker.state()), tone(worker.state()),
                 grant(worker.grant()), TimeLabel.of(worker.startedAt(), zone), TimeLabel.of(worker.finishedAt(), zone),
                 workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals,
-                worker.tokens(), workerShare, openQuestion, pastQuestions, notes, cancellable, retryable);
+                worker.tokens(), openQuestion, pastQuestions, notes, cancellable, retryable);
     }
 
     private static List<NoteView> crewNotes(Crew crew, ZoneId zone) {

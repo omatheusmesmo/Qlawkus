@@ -160,7 +160,7 @@ class CrewsConsoleTest {
     }
 
     @Test
-    void aCrewShowsEachWorkersTokensUsedAndShareAndShareStopReason() throws IOException {
+    void aCrewShowsEachWorkersTokensUsed() throws IOException {
         String id = "0123456789abcde1";
         Path board = Path.of(BOARD);
         Files.createDirectories(board);
@@ -169,9 +169,9 @@ class CrewsConsoleTest {
                  "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
                  "tokens":310000,
                  "workers":[
-                   {"name":"heavy","brief":"Read lots.","grant":{"access":"READ","tools":[]},"state":"CANCELLED",
+                   {"name":"heavy","brief":"Read lots.","grant":{"access":"READ","tools":[]},"state":"DONE",
                     "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
-                    "finishedAt":"2020-01-01T10:00:25Z","result":"partial findings","error":"budget",
+                    "finishedAt":"2020-01-01T10:00:25Z","result":"full findings","error":null,
                     "tokens":260000,"approvals":[]},
                    {"name":"light","brief":"Read one.","grant":{"access":"READ","tools":[]},"state":"DONE",
                     "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
@@ -180,15 +180,13 @@ class CrewsConsoleTest {
                 """.formatted(id));
 
         console().get(PAGE + "/" + id).then().statusCode(200)
-                .body(containsString("260000 / 250000"))
-                .body(containsString("50000 / 250000"))
-                .body(containsString("Stopped: token share reached (260000 of 250000)."))
-                .body(containsString("partial findings"));
+                .body(containsString("260000"))
+                .body(containsString("50000"))
+                .body(containsString("full findings"));
 
         console().get(PAGE + "/" + id + "/live").then().statusCode(200)
-                .body(containsString("260000 / 250000"))
-                .body(containsString("50000 / 250000"))
-                .body(containsString("Stopped: token share reached (260000 of 250000)."));
+                .body(containsString("260000"))
+                .body(containsString("50000"));
     }
 
     @Test

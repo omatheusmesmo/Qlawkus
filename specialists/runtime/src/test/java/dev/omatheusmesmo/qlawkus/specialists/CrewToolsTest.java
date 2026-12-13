@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -14,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -112,8 +116,6 @@ class CrewToolsTest {
         assertEquals("10m", defaultOf("workerTimeout"));
         assertEquals("4000", defaultOf("maxResultChars"));
         assertEquals("20", defaultOf("retention"));
-        assertEquals("500000", defaultOf("maxTokens"));
-        assertEquals("0", defaultOf("workerMaxTokens"));
         assertEquals("30", defaultOf("maxToolCalls"));
         assertEquals("reply", defaultOf("onFinish"));
         assertEquals("60s", defaultOf("replyTimeout"));
@@ -305,14 +307,19 @@ class CrewToolsTest {
         String status = tools.crewStatus(id);
 
         assertTrue(status.contains("model fallback"), status);
-        assertFalse(status.contains("stopped"), status);
     }
 
     @Test
-    void theStatusShowsWorkerTokensAndShare() {
+    void theStatusShowsWorkerTokens() {
         CrewService service = crews = new CrewService(
-                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 100_000, 30),
-                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> "result text", executor,
+                settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20, 30),
+                new CrewStore(state.resolve("crews")), (conversation, prompt, origin) -> {
+                    ServedTier.answered(ServedTier.FALLBACK, ChatResponse.builder()
+                            .aiMessage(AiMessage.from("ok"))
+                            .tokenUsage(new TokenUsage(120, 30))
+                            .build());
+                    return "result text";
+                }, executor,
                 notice -> {
                 }, text -> text, Clock.systemUTC());
         CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
@@ -325,7 +332,7 @@ class CrewToolsTest {
         await(() -> service.status(id).settled());
 
         String status = tools.crewStatus(id);
-        assertTrue(status.contains("tokens 0/50000"), status);
+        assertTrue(status.contains("tokens 150"), status);
     }
 
     @Test

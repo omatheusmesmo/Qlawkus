@@ -31,7 +31,7 @@ class CrewStoreTest {
                 new CrewGrant(CrewAccess.WRITE, List.of("writeFile")), SpecialistsConfig.Tier.FALLBACK,
                 List.of("fetch"), true, T0);
         Crew crew = new Crew("0123456789abcdef", "research", Principals.OWNER, T0,
-                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(first, second), 0, null,
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(first, second), 0,
                 "Compare them.", null);
 
         store.save(crew);
@@ -50,7 +50,7 @@ class CrewStoreTest {
                 new CrewGrant(CrewAccess.READ, List.of(), Set.of(MemorySlice.PROFILE, MemorySlice.FACTS)),
                 SpecialistsConfig.Tier.DEFAULT, List.of(), false, T0);
         Crew crew = new Crew("0123456789abcdee", "trip", Principals.OWNER, T0,
-                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 0, null, null, null);
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 0, null, null);
 
         store.save(crew);
 
@@ -94,7 +94,7 @@ class CrewStoreTest {
                 .withNote(note)
                 .retried(T0.plusSeconds(10));
         Crew crew = new Crew("0123456789abcdfa", "talk", Principals.OWNER, T0,
-                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 0L, null, null, null);
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 0L, null, null);
 
         store.save(crew);
         Crew loaded = store.find("0123456789abcdfa").orElseThrow();
@@ -111,7 +111,7 @@ class CrewStoreTest {
         CrewWorker worker = CrewWorker.queued("scan", "Scan files", CrewGrant.READ_ONLY,
                 SpecialistsConfig.Tier.DEFAULT, List.of(), false, T0).withTokens(12_345L);
         Crew crew = new Crew("0123456789abcdff", "tokens", Principals.OWNER, T0,
-                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 12_345L, null, null, null);
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(worker), 12_345L, null, null);
 
         store.save(crew);
         Crew loaded = store.find("0123456789abcdff").orElseThrow();

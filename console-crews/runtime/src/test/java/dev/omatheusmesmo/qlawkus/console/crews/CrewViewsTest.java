@@ -155,15 +155,14 @@ class CrewViewsTest {
     }
 
     @Test
-    void workerViewsExposeTokensUsedAndWorkerShare() {
-        CrewWorker heavy = new CrewWorker("heavy", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.CANCELLED,
-                T0, T0, T0.plusSeconds(10), "partial", "budget", List.of(), 60_000);
+    void workerViewsExposeTokensUsed() {
+        CrewWorker heavy = new CrewWorker("heavy", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.DONE,
+                T0, T0, T0.plusSeconds(10), "done", null, List.of(), 60_000);
         Crew crew = crew("n".repeat(16), T0, heavy);
 
-        WorkerView view = CrewViews.view(crew, T0, ZONE, 50_000).workers().get(0);
+        WorkerView view = CrewViews.view(crew, T0, ZONE).workers().get(0);
 
         assertEquals(60_000L, view.tokens());
-        assertEquals(50_000L, view.share());
     }
 
     @Test
@@ -243,11 +242,11 @@ class CrewViewsTest {
     }
 
     private static Crew crew(String id, Instant createdAt, CrewWorker... workers) {
-        return new Crew(id, "title " + id.charAt(0), "owner", createdAt, REST, false, List.of(workers), 0, null, null, null);
+        return new Crew(id, "title " + id.charAt(0), "owner", createdAt, REST, false, List.of(workers), 0, null, null);
     }
 
     private static Crew crew(String id, Instant createdAt, CrewOrigin origin) {
-        return new Crew(id, "title", "owner", createdAt, origin, false, List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null, null, null);
+        return new Crew(id, "title", "owner", createdAt, origin, false, List.of(worker("one", WorkerState.DONE, createdAt, createdAt.plusSeconds(1))), 0, null, null);
     }
 
     private static CrewWorker worker(String name, WorkerState state, Instant started, Instant finished) {

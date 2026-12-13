@@ -115,7 +115,7 @@ class CrewStore {
                     instant(node, "createdAt"),
                     new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId")),
                     node.path("notified").asBoolean(false), workers, node.path("tokens").asLong(0),
-                    stopReason(node), text(node, "request"), text(node, "summary")));
+                    text(node, "request"), text(node, "summary")));
         } catch (IOException | RuntimeException failure) {
             Log.warnf("Skipping unreadable crew file (%s)", failure.getClass().getSimpleName());
             return Optional.empty();
@@ -134,7 +134,6 @@ class CrewStore {
                 .put("chatId", crew.origin().chatId());
         node.put("notified", crew.notified());
         node.put("tokens", crew.tokens());
-        node.put("stopReason", crew.stopReason() == null ? null : crew.stopReason().name());
         node.put("request", crew.request());
         node.put("summary", crew.summary());
         var workers = node.putArray("workers");
@@ -209,18 +208,6 @@ class CrewStore {
             }
         }
         return SpecialistsConfig.Tier.DEFAULT;
-    }
-
-    private static Crew.StopReason stopReason(JsonNode node) {
-        String value = text(node, "stopReason");
-        if (value == null) {
-            return null;
-        }
-        try {
-            return Crew.StopReason.valueOf(value);
-        } catch (IllegalArgumentException unknown) {
-            return null;
-        }
     }
 
     private static List<String> after(JsonNode node) {

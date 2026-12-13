@@ -89,24 +89,6 @@ public interface SpecialistsConfig {
         int retention();
 
         /**
-         * Tokens a crew may use in all, summed over the model responses of its workers. Once the sum passes this,
-         * queued workers are cancelled and running ones stop after the model call they are in. {@code 0} means no
-         * budget.
-         */
-        @WithDefault("500000")
-        @Min(0)
-        long maxTokens();
-
-        /**
-         * Tokens one worker may use on its own before stopping after its current model call while the rest of the
-         * crew keeps running. {@code 0} derives the share by dividing {@code max-tokens} across all workers in the
-         * crew, including workers waiting on {@code after}. A positive value sets a fixed per-worker share.
-         */
-        @WithDefault("0")
-        @Min(0)
-        long workerMaxTokens();
-
-        /**
          * Tool calls one worker may make. The call after the last one allowed is refused and the worker ends as
          * failed.
          */
@@ -116,8 +98,8 @@ public interface SpecialistsConfig {
 
         /**
          * Largest result returned to a crew worker by web fetch and web search, in characters (clamped to at
-         * least 512 and never above the tool's own cap). Keeps tool-loop history inside the worker's token
-         * budget.
+         * least 512 and never above the tool's own cap). Keeps tool-loop history compact inside the worker's
+         * context window.
          */
         @WithDefault("6000")
         int maxToolResultChars();

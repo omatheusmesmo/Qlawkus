@@ -649,7 +649,7 @@ class CrewTalkTest {
 
     private static SpecialistsConfig.CrewSettings settings(Duration workerTimeout, Duration askTimeout,
             int maxQuestions, int maxWorkers) {
-        return CrewFixtures.settings(true, maxWorkers, 2, workerTimeout, 4000, 20, 0, 0, 30,
+        return CrewFixtures.settings(true, maxWorkers, 2, workerTimeout, 4000, 20, 30,
                 SpecialistsConfig.OnFinish.NOTICE, Duration.ofMinutes(1), 2, 2, false, 3, Duration.ofMinutes(30),
                 askTimeout, maxQuestions);
     }
