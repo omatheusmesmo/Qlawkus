@@ -30,6 +30,18 @@ public class GoogleNotConnectedException extends RuntimeException {
             VAULT_MISSING_MESSAGE);
     }
 
+    /**
+     * The refusal of a credential that would be lost at the next restart: the keystore cannot keep it and the
+     * database vault is not set up. It names the keystore aliases that would keep it.
+     */
+    public static GoogleNotConnectedException notPersisted(String howToPersist) {
+        return new GoogleNotConnectedException("Google is not connected: the credential is kept in memory only",
+            "Google is not connected. This instance keeps the Google authorization in memory only, because the "
+                + "secrets keystore cannot be read or written (see the log), so it is lost at the next restart. "
+                + "To keep it: " + howToPersist + " Until then, authorizing again with startGoogleAuthorization "
+                + "works, but it does not survive the next restart.");
+    }
+
     /** The text the tool returns to the model. */
     public String getOwnerMessage() {
         return ownerMessage;
