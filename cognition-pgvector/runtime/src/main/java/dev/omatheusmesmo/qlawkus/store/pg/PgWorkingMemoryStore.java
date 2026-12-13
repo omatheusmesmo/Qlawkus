@@ -6,6 +6,10 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Entry;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Kept;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Reconciled;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.session.SessionRetention;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -48,23 +52,69 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
   public void updateMessages(String memoryId, List<ChatMessage> incoming) {
     List<ChatMessage> messages = RecalledMemory.withoutRecall(incoming);
     List<ChatMessageEntity> existing = ChatMessageEntity.findByMemoryIdOrdered(memoryId);
-    Set<String> existingJson = existing.stream().map(ChatMessageEntity::jsonWithType).collect(Collectors.toSet());
+    List<Entry> existingEntries = existing.stream()
+        .map(row -> new Entry(row.createdAt, row.jsonWithType()))
+        .toList();
+    List<String> incomingJson = messages.stream().map(ChatMessageJson::serialize).toList();
+    Instant now = Instant.now();
+    Reconciled reconciled = WorkingMemoryReconciler.reconcile(existingEntries, incomingJson, now);
 
-    if (isAppendOf(existing, messages)) {
-      for (ChatMessage message : messages.subList(existing.size(), messages.size())) {
-        ChatMessageEntity.fromChatMessage(memoryId, message).persist();
+    if (reconciled.appendOnly()) {
+      for (int idx : reconciled.appendedIncomingIndices()) {
+        ChatMessageEntity.fromChatMessage(memoryId, messages.get(idx), now).persist();
       }
     } else {
-      ChatMessageEntity.deleteByMemoryId(memoryId);
-      for (ChatMessage message : messages) {
-        ChatMessageEntity.fromChatMessage(memoryId, message).persist();
+      rewriteDivergent(memoryId, existing, messages, reconciled, now);
+    }
+
+    List<ChatMessage> appended = reconciled.appendedIncomingIndices().stream()
+        .map(messages::get)
+        .toList();
+    publishAppended(memoryId, appended, true);
+  }
+
+  private void rewriteDivergent(
+      String memoryId,
+      List<ChatMessageEntity> existing,
+      List<ChatMessage> messages,
+      Reconciled reconciled,
+      Instant now) {
+    Set<Integer> matchedExisting = reconciled.kept().stream()
+        .map(Kept::existingIndex)
+        .filter(idx -> idx >= 0)
+        .collect(Collectors.toSet());
+    boolean archiveEvicted = !reconciled.evicted().isEmpty()
+        && !ConversationId.isUnattended(memoryId)
+        && !ConversationId.isArchived(memoryId);
+    String archiveId = archiveEvicted ? ConversationId.archived(memoryId, now) : null;
+    if (archiveEvicted) {
+      purgeExpiredArchives(now);
+    }
+
+    for (int i = 0; i < existing.size(); i++) {
+      if (!matchedExisting.contains(i)) {
+        ChatMessageEntity evicted = existing.get(i);
+        if (archiveEvicted) {
+          evicted.memoryId = archiveId;
+        } else {
+          evicted.delete();
+        }
       }
     }
 
-    List<ChatMessage> appended = messages.stream()
-        .filter(m -> !existingJson.contains(ChatMessageJson.serialize(m)))
-        .toList();
-    publishAppended(memoryId, appended, true);
+    if (reconciled.survivingInOrderWithoutPrecedingNew()) {
+      for (int idx : reconciled.appendedIncomingIndices()) {
+        ChatMessageEntity.fromChatMessage(memoryId, messages.get(idx), now).persist();
+      }
+    } else {
+      for (int idx : matchedExisting) {
+        existing.get(idx).delete();
+      }
+      ChatMessageEntity.flush();
+      for (Kept entry : reconciled.kept()) {
+        ChatMessageEntity.fromChatMessage(memoryId, messages.get(entry.incomingIndex()), entry.createdAt()).persist();
+      }
+    }
   }
 
   @Override
@@ -86,26 +136,6 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
     }
   }
 
-  /**
-   * True when {@code incoming} is the already-stored history plus new trailing messages.
-   * In that common case only the new messages are persisted, preserving the original
-   * {@code createdAt} of existing rows (which the episodic consolidator relies on) and
-   * avoiding a full rewrite every turn. A divergence (e.g. memory-window eviction) falls
-   * back to a full replace.
-   */
-  private static boolean isAppendOf(List<ChatMessageEntity> existing, List<ChatMessage> incoming) {
-    if (incoming.size() < existing.size()) {
-      return false;
-    }
-    for (int i = 0; i < existing.size(); i++) {
-      String incomingJson = ChatMessageJson.serialize(incoming.get(i));
-      if (!existing.get(i).jsonWithType().equals(incomingJson)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   @Override
   @Transactional
   public void deleteMessages(String memoryId) {
@@ -116,13 +146,17 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
   @Transactional
   public void archiveMessages(String memoryId) {
     Instant now = Instant.now();
-    ChatMessageEntity.findArchivedMemoryIds().stream()
-        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
-        .forEach(ChatMessageEntity::deleteByMemoryId);
+    purgeExpiredArchives(now);
     ChatMessageEntity.renameMemoryId(memoryId, ConversationId.archived(memoryId, now));
     if (sessionRetention.isResolvable()) {
       sessionRetention.get().purgeClosedSessions();
     }
+  }
+
+  private static void purgeExpiredArchives(Instant now) {
+    ChatMessageEntity.findArchivedMemoryIds().stream()
+        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
+        .forEach(ChatMessageEntity::deleteByMemoryId);
   }
 
   @Override

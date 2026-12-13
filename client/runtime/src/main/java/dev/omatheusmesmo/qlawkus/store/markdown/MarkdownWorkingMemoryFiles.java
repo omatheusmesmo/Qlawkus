@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,35 +56,51 @@ public class MarkdownWorkingMemoryFiles {
 
   /** Appends new messages with the current timestamp, preserving existing lines. */
   public void append(String memoryId, List<String> messageJsons) {
-    Path file = fileFor(memoryId);
-    StringBuilder sb = new StringBuilder();
-    Instant now = Instant.now();
-    for (String json : messageJsons) {
-      sb.append(now).append(SEP).append(json).append('\n');
+    appendStored(memoryId, stampNow(messageJsons));
+  }
+
+  /** Appends stored messages while preserving each entry's timestamp. */
+  public void appendStored(String memoryId, List<StoredMessage> messages) {
+    if (messages.isEmpty()) {
+      return;
     }
+    Path file = fileFor(memoryId);
     try {
       Files.createDirectories(root);
-      Files.writeString(file, sb.toString(), StandardCharsets.UTF_8,
-          java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+      Files.writeString(file, formatLines(messages), StandardCharsets.UTF_8,
+          StandardOpenOption.CREATE, StandardOpenOption.APPEND);
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to append working memory " + memoryId, e);
     }
   }
 
-  /** Rewrites the whole log (used when the incoming history diverges from what is stored). */
+  /** Rewrites the whole log with the current timestamp (for un-reconciled replacements). */
   public void replace(String memoryId, List<String> messageJsons) {
+    replaceStored(memoryId, stampNow(messageJsons));
+  }
+
+  /** Rewrites the whole log while preserving each entry's timestamp. */
+  public void replaceStored(String memoryId, List<StoredMessage> messages) {
     Path file = fileFor(memoryId);
-    StringBuilder sb = new StringBuilder();
-    Instant now = Instant.now();
-    for (String json : messageJsons) {
-      sb.append(now).append(SEP).append(json).append('\n');
-    }
     try {
       Files.createDirectories(root);
-      Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
+      Files.writeString(file, formatLines(messages), StandardCharsets.UTF_8);
     } catch (IOException e) {
       throw new UncheckedIOException("Failed to write working memory " + memoryId, e);
     }
+  }
+
+  private static List<StoredMessage> stampNow(List<String> messageJsons) {
+    Instant now = Instant.now();
+    return messageJsons.stream().map(json -> new StoredMessage(now, json)).toList();
+  }
+
+  private static String formatLines(List<StoredMessage> messages) {
+    StringBuilder sb = new StringBuilder();
+    for (StoredMessage message : messages) {
+      sb.append(message.createdAt()).append(SEP).append(message.messageJson()).append('\n');
+    }
+    return sb.toString();
   }
 
   /** Moves the log of {@code from} to {@code to}, replacing nothing: {@code to} must be a fresh id. */

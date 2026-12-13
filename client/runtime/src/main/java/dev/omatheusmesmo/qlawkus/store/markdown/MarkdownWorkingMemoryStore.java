@@ -8,6 +8,10 @@ import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Entry;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Kept;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryReconciler.Reconciled;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryFiles.StoredMessage;
 import io.quarkus.arc.DefaultBean;
@@ -76,25 +80,38 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
   @Override
   public void updateMessages(String memoryId, List<ChatMessage> incoming) {
     List<ChatMessage> messages = RecalledMemory.withoutRecall(incoming);
-    List<StoredMessage> existing = files.read(memoryId);
-    List<String> existingJson = existing.stream().map(StoredMessage::messageJson).toList();
+    List<Entry> existing = files.read(memoryId).stream()
+        .map(stored -> new Entry(stored.createdAt(), stored.messageJson()))
+        .toList();
     List<String> incomingJson = messages.stream().map(ChatMessageJson::serialize).toList();
+    Instant now = Instant.now();
+    Reconciled reconciled = WorkingMemoryReconciler.reconcile(existing, incomingJson, now);
 
-    List<ChatMessage> appended;
-    if (isAppendOf(existingJson, incomingJson)) {
-      List<String> tail = incomingJson.subList(existingJson.size(), incomingJson.size());
-      if (!tail.isEmpty()) {
-        files.append(memoryId, tail);
-      }
-      appended = messages.subList(existingJson.size(), messages.size());
+    if (reconciled.appendOnly()) {
+      List<String> tail = incomingJson.subList(existing.size(), incomingJson.size());
+      files.append(memoryId, tail);
     } else {
-      files.replace(memoryId, incomingJson);
-      appended = messages.stream()
-          .filter(m -> !existingJson.contains(ChatMessageJson.serialize(m)))
-          .toList();
+      if (!reconciled.evicted().isEmpty()
+          && !ConversationId.isUnattended(memoryId)
+          && !ConversationId.isArchived(memoryId)) {
+        purgeExpiredArchives(now);
+        files.appendStored(ConversationId.archived(memoryId, now), toStoredEntries(reconciled.evicted()));
+      }
+      files.replaceStored(memoryId, toStoredKept(reconciled.kept()));
     }
 
+    List<ChatMessage> appended = reconciled.appendedIncomingIndices().stream()
+        .map(messages::get)
+        .toList();
     publishAppended(memoryId, appended, true);
+  }
+
+  private static List<StoredMessage> toStoredEntries(List<Entry> entries) {
+    return entries.stream().map(entry -> new StoredMessage(entry.createdAt(), entry.json())).toList();
+  }
+
+  private static List<StoredMessage> toStoredKept(List<Kept> entries) {
+    return entries.stream().map(entry -> new StoredMessage(entry.createdAt(), entry.json())).toList();
   }
 
   @Override
@@ -114,23 +131,6 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
     }
   }
 
-  /**
-   * True when {@code incoming} is the already-stored history plus new trailing messages, mirroring
-   * {@code PgWorkingMemoryStore.isAppendOf}. Lets the common case append only the new messages and
-   * keep earlier timestamps intact; a divergence (window eviction) falls back to a full rewrite.
-   */
-  private static boolean isAppendOf(List<String> existing, List<String> incoming) {
-    if (incoming.size() < existing.size()) {
-      return false;
-    }
-    for (int i = 0; i < existing.size(); i++) {
-      if (!existing.get(i).equals(incoming.get(i))) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   @Override
   public void deleteMessages(String memoryId) {
     files.delete(memoryId);
@@ -139,15 +139,19 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
   @Override
   public void archiveMessages(String memoryId) {
     Instant now = Instant.now();
-    files.listMemoryIds().stream()
-        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
-        .forEach(files::delete);
+    purgeExpiredArchives(now);
     if (files.exists(memoryId)) {
       files.move(memoryId, ConversationId.archived(memoryId, now));
     }
     if (sessionRetention != null && sessionRetention.isResolvable()) {
       sessionRetention.get().purgeClosedSessions();
     }
+  }
+
+  private void purgeExpiredArchives(Instant now) {
+    files.listMemoryIds().stream()
+        .filter(id -> ConversationId.archivedAt(id).map(at -> at.isBefore(now.minus(ARCHIVE_RETENTION))).orElse(false))
+        .forEach(files::delete);
   }
 
   @Override
@@ -162,6 +166,7 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
     Instant end = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
     return files.listMemoryIds().stream()
         .filter(memoryId -> !ConversationId.isCrew(memoryId))
+        .sorted(Comparator.comparing(memoryId -> ConversationId.archivedAt(memoryId).orElse(Instant.MAX)))
         .flatMap(memoryId -> files.read(memoryId).stream())
         .sorted(Comparator.comparing(StoredMessage::createdAt))
         .filter(m -> !m.createdAt().isBefore(start) && m.createdAt().isBefore(end))

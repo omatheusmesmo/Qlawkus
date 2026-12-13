@@ -15,6 +15,8 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -187,5 +189,96 @@ class PgWorkingMemoryStoreTest {
     assertEquals(1600, stored.size());
     assertEquals("user-251", ((UserMessage) stored.getFirst()).singleText());
     assertEquals("ai-1050", ((AiMessage) stored.getLast()).text());
+  }
+
+  @Test
+  @Transactional
+  void windowEvictionKeepsAllFortyFiveTodaysMessagesForTheJournal() {
+    String sessionId = "eviction-journal-session";
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 45; i++) {
+      window.add(new UserMessage("evict-pg-" + i));
+      if (window.size() > 40) {
+        window.removeFirst();
+      }
+      store.updateMessages(sessionId, List.copyOf(window));
+    }
+
+    List<ChatMessage> active = store.getMessages(sessionId);
+    assertEquals(40, active.size());
+    assertEquals("evict-pg-6", ((UserMessage) active.getFirst()).singleText());
+
+    Set<String> todays = store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).stream()
+        .filter(UserMessage.class::isInstance)
+        .map(m -> ((UserMessage) m).singleText())
+        .filter(text -> text.startsWith("evict-pg-"))
+        .collect(Collectors.toSet());
+    assertEquals(45, todays.size());
+    for (int i = 1; i <= 45; i++) {
+      assertTrue(todays.contains("evict-pg-" + i), "missing message " + i);
+    }
+  }
+
+  @Test
+  @Transactional
+  void yesterdayMessageSurvivingTodaysEvictionKeepsItsYesterdayTimestamp() {
+    String sessionId = "yesterday-surviving-session";
+    LocalDate today = LocalDate.now(ZoneOffset.UTC);
+    LocalDate yesterday = today.minusDays(1);
+    Instant yesterdayAt = yesterday.atTime(15, 0).toInstant(ZoneOffset.UTC);
+
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 5; i++) {
+      UserMessage msg = new UserMessage("yest-pg-" + i);
+      ChatMessageEntity.fromChatMessage(sessionId, msg, yesterdayAt).persist();
+      window.add(msg);
+    }
+    ChatMessageEntity.flush();
+
+    for (int i = 1; i <= 3; i++) {
+      window.removeFirst();
+      window.add(new UserMessage("today-pg-" + i));
+      store.updateMessages(sessionId, List.copyOf(window));
+    }
+
+    Set<String> todays = store.findByDateRange(today).stream()
+        .filter(UserMessage.class::isInstance)
+        .map(m -> ((UserMessage) m).singleText())
+        .filter(text -> text.startsWith("yest-pg-") || text.startsWith("today-pg-"))
+        .collect(Collectors.toSet());
+    assertEquals(Set.of("today-pg-1", "today-pg-2", "today-pg-3"), todays);
+
+    List<String> yesterdays = store.findByDateRange(yesterday).stream()
+        .filter(UserMessage.class::isInstance)
+        .map(m -> ((UserMessage) m).singleText())
+        .filter(text -> text.startsWith("yest-pg-"))
+        .toList();
+    assertEquals(List.of("yest-pg-1", "yest-pg-2", "yest-pg-3", "yest-pg-4", "yest-pg-5"), yesterdays);
+
+    List<ChatMessageEntity> remainingRows = ChatMessageEntity.findByMemoryIdOrdered(sessionId);
+    assertEquals(5, remainingRows.size());
+    assertEquals(yesterdayAt, remainingRows.getFirst().createdAt);
+  }
+
+  @Test
+  @Transactional
+  void crewWorkerEvictionDoesNotArchiveIntoTodaysJournal() {
+    String crewId = ConversationId.crew("abcdef0123456789", "research");
+    List<ChatMessage> window = new ArrayList<>();
+    for (int i = 1; i <= 45; i++) {
+      window.add(new UserMessage("crew-pg-" + i));
+      if (window.size() > 40) {
+        window.removeFirst();
+      }
+      store.updateMessages(crewId, List.copyOf(window));
+    }
+
+    assertEquals(40, store.getMessages(crewId).size());
+    Set<String> leaked = store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).stream()
+        .filter(UserMessage.class::isInstance)
+        .map(m -> ((UserMessage) m).singleText())
+        .filter(text -> text.startsWith("crew-pg-"))
+        .collect(Collectors.toSet());
+    assertTrue(leaked.isEmpty());
   }
 }
