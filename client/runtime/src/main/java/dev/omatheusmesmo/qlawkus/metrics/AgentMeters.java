@@ -200,6 +200,7 @@ public class AgentMeters {
     public static final String MEMORY_COMPACTION_TOKENS_SAVED = "qlawkus.memory.compaction.tokens.saved";
     public static final String MEMORY_COMPACTION_DURATION = "qlawkus.memory.compaction.duration";
     public static final String MEMORY_COMPACTION_STEP_TOKENS_SAVED = "qlawkus.memory.compaction.step.tokens.saved";
+    public static final String MEMORY_FACTS_UNINDEXED = "qlawkus.memory.facts.unindexed";
 
     private static final Map<Stage, String> TASK_FIRING_OUTCOMES = Map.of(
             Stage.QUEUED, "queued", Stage.NO_REPLY, "no_reply", Stage.EXECUTION_FAILED, "execution_failed");
@@ -705,6 +706,13 @@ public class AgentMeters {
 
     private static String safeTag(String value) {
         return value == null || value.isBlank() ? "unknown" : value;
+    }
+
+    /** Publishes the number of stored facts that currently have no vector, read on every scrape. */
+    public <T> void memoryFactsUnindexed(T source, ToDoubleFunction<T> unindexed) {
+        if (registry != null) {
+            Gauge.builder(MEMORY_FACTS_UNINDEXED, source, unindexed).register(registry);
+        }
     }
 
     /** Publishes the seconds since the last successful redeploy, {@code NaN} before the first one. */

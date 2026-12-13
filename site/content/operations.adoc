@@ -593,6 +593,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 `qlawkus.memory.compaction.step.tokens.saved`
 |How often conversation context compaction ran (including `degraded` or `fallback` passes), how long each pass took, and how many estimated tokens it removed from the outgoing model view. `step.tokens.saved` splits that saving by the pipeline step that removed it (`tool-output-pruning`, `duplicate-collapse`, `anchored-summary`, `token-window`), so a long conversation that compacts again and again shows which step is doing the work; the same figures are on the `Compacted memory` log line as `steps=[...]`. Only step names and counts are recorded, never message text. Owner summary compaction delegates to the `compaction-summary` model (`secondary` tier when enabled, otherwise Ollama `fallback`) under the `batch` workload so primary quota is untouched; degraded runs fall back to `token-window`, and the in-memory summary cache is recomputed after restarts from retained history.
 |`profile`, `strategy`, `degraded`, `fallback` (`duration` and `tokens.saved`: `profile`; `step.tokens.saved`: `profile`, `step`)
+
+|`qlawkus.memory.facts.unindexed`
+|Stored facts that currently lack an embedding vector and cannot match retrieval; returns to `0` once rebuilt.
+|untagged
 |===
 
 A Grafana dashboard for all of these, plus the upstream turn and model meters, ships under `examples/observability/grafana/qlawkus-agent.json`. It is versioned with the code and checked against it: the build fails when a panel queries a series the agent does not publish, or when a meter is charted nowhere.
@@ -676,6 +680,7 @@ Qlawkus ready
   crews            specialists=2 active=0
   google           datasource=off vault=keystore authorized=no
   heartbeat        enabled=true every=30m
+  memory           facts=120 indexed=120
   messaging        adapters=discord,telegram enabled=2
   model            kind=nvidia primary=nvidia/nemotron-3-ultra-550b-a55b secondary=on fallback=on
   storage          backend=markdown
@@ -692,7 +697,7 @@ Two warnings are expected at boot and need no action. Quarkus logs `Deprecated c
 
 The `model` line is `DEGRADED` while the API key is missing and while the primary model's circuit is open, that is, while another tier is answering. The action then says to check the provider or to raise `LLM_TIMEOUT` if it only answers slowly.
 
-The report covers the core, storage, model, messaging, crews, heartbeat, Google and Brag subsystems today. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet.
+The report covers the core, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
 
 === How to read an agent turn
 

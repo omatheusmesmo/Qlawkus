@@ -48,6 +48,9 @@ public class PgFactStore implements FactStore {
   @Inject
   AgentMeters meters;
 
+  @Inject
+  EmbeddingBackfill backfill;
+
   private FactChunker chunker;
 
   @PostConstruct
@@ -142,6 +145,16 @@ public class PgFactStore implements FactStore {
   @Override
   public long purgeAll() {
     return embeddingRepository.deleteAll();
+  }
+
+  @Override
+  public IndexStatus indexStatus() {
+    EmbeddingRepository.EmbeddingCounts counts = embeddingRepository.counts();
+    boolean indexing = backfill != null && backfill.isRunning();
+    boolean clean = counts.unindexed() == 0;
+    long refused = clean || backfill == null ? 0 : backfill.refusedCount();
+    String failure = clean || backfill == null ? null : backfill.lastFailure();
+    return new IndexStatus(counts.total(), counts.indexed(), counts.unindexed(), indexing, refused, failure);
   }
 
   @Override

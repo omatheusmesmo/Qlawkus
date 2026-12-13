@@ -4,6 +4,7 @@ import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
@@ -11,6 +12,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -27,6 +29,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
@@ -54,6 +58,11 @@ public class MarkdownFactStore implements FactStore {
   private final FactChunker chunker;
   private final AgentMeters meters;
   private final InMemoryEmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
+  private final Set<String> indexedFactIds = ConcurrentHashMap.newKeySet();
+  private final Set<String> unindexedFactIds = ConcurrentHashMap.newKeySet();
+  private final Set<String> refusedFactIds = ConcurrentHashMap.newKeySet();
+  private volatile boolean indexing;
+  private volatile String lastFailure;
 
   @Inject
   public MarkdownFactStore(AgentConfig config, EmbeddingModel embeddingModel, AgentMeters meters,
@@ -103,36 +112,51 @@ public class MarkdownFactStore implements FactStore {
    */
   @PostConstruct
   public void load() {
-    Map<String, float[]> cache = files.loadCache();
-    Map<String, float[]> refreshed = new LinkedHashMap<>();
-    boolean changed = false;
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
-      try {
-        for (FactChunker.Chunk chunk : chunker.chunk(fact.content(), fact.metadata())) {
-          float[] vector = cache.get(entryId(fact.id(), chunk));
-          if (vector != null) {
-            embedded.add(Map.entry(chunk, Embedding.from(vector)));
-          } else {
-            embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
-            changed = true;
+    indexing = true;
+    indexedFactIds.clear();
+    unindexedFactIds.clear();
+    refusedFactIds.clear();
+    lastFailure = null;
+    try {
+      Map<String, float[]> cache = files.loadCache();
+      Map<String, float[]> refreshed = new LinkedHashMap<>();
+      boolean changed = false;
+      for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+        List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
+        try {
+          for (FactChunker.Chunk chunk : chunker.chunk(fact.content(), fact.metadata())) {
+            float[] vector = cache.get(entryId(fact.id(), chunk));
+            if (vector != null) {
+              embedded.add(Map.entry(chunk, Embedding.from(vector)));
+            } else {
+              embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
+              changed = true;
+            }
           }
+        } catch (RuntimeException e) {
+          Log.warnf(e, "Could not embed fact %s; it is not retrievable until the next boot", fact.id());
+          unindexedFactIds.add(fact.id());
+          lastFailure = Problems.describe(e);
+          if (e instanceof InvalidRequestException) {
+            refusedFactIds.add(fact.id());
+          }
+          continue;
         }
-      } catch (RuntimeException e) {
-        Log.warnf(e, "Could not embed fact %s; it is not retrievable until the next boot", fact.id());
-        continue;
+        for (Map.Entry<FactChunker.Chunk, Embedding> entry : embedded) {
+          FactChunker.Chunk chunk = entry.getKey();
+          String entryId = entryId(fact.id(), chunk);
+          refreshed.put(entryId, entry.getValue().vector());
+          store.add(entryId, entry.getValue(), segment(chunk.text(), chunk.metadata()));
+        }
+        indexedFactIds.add(fact.id());
       }
-      for (Map.Entry<FactChunker.Chunk, Embedding> entry : embedded) {
-        FactChunker.Chunk chunk = entry.getKey();
-        String entryId = entryId(fact.id(), chunk);
-        refreshed.put(entryId, entry.getValue().vector());
-        store.add(entryId, entry.getValue(), segment(chunk.text(), chunk.metadata()));
+      if (changed || refreshed.size() != cache.size()) {
+        files.saveCache(refreshed);
       }
+      Log.infof("Markdown fact store loaded %d segments", refreshed.size());
+    } finally {
+      indexing = false;
     }
-    if (changed || refreshed.size() != cache.size()) {
-      files.saveCache(refreshed);
-    }
-    Log.infof("Markdown fact store loaded %d segments", refreshed.size());
   }
 
   @Override
@@ -144,17 +168,31 @@ public class MarkdownFactStore implements FactStore {
     }
     Map<String, String> stringMetadata = stringify(metadata);
     files.write(id, content, stringMetadata);
-    Map<String, float[]> cache = files.loadCache();
-    List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
-    meters.embedFact(chunks.size(), () -> {
-      for (FactChunker.Chunk chunk : chunks) {
-        String entryId = entryId(id, chunk);
-        Embedding embedding = embeddingModel.embed(chunk.text()).content();
-        store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
-        cache.put(entryId, embedding.vector());
+    try {
+      Map<String, float[]> cache = files.loadCache();
+      List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
+      meters.embedFact(chunks.size(), () -> {
+        for (FactChunker.Chunk chunk : chunks) {
+          String entryId = entryId(id, chunk);
+          Embedding embedding = embeddingModel.embed(chunk.text()).content();
+          store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
+          cache.put(entryId, embedding.vector());
+        }
+      });
+      files.saveCache(cache);
+      unindexedFactIds.remove(id);
+      refusedFactIds.remove(id);
+      indexedFactIds.add(id);
+    } catch (RuntimeException e) {
+      unindexedFactIds.add(id);
+      lastFailure = Problems.describe(e);
+      if (e instanceof InvalidRequestException) {
+        refusedFactIds.add(id);
+      } else {
+        refusedFactIds.remove(id);
       }
-    });
-    files.saveCache(cache);
+      throw e;
+    }
   }
 
   @Override
@@ -261,7 +299,20 @@ public class MarkdownFactStore implements FactStore {
     all.forEach(fact -> files.delete(fact.id()));
     store.removeAll();
     files.saveCache(new LinkedHashMap<>());
+    indexedFactIds.clear();
+    unindexedFactIds.clear();
+    refusedFactIds.clear();
+    lastFailure = null;
     return all.size();
+  }
+
+  @Override
+  public IndexStatus indexStatus() {
+    long indexed = indexedFactIds.size();
+    long unindexed = unindexedFactIds.size();
+    boolean empty = unindexed == 0;
+    return new IndexStatus(indexed + unindexed, indexed, unindexed, indexing,
+        empty ? 0 : refusedFactIds.size(), empty ? null : lastFailure);
   }
 
   /** The in-process index rebuilt from the {@code .md} files; no database is involved. */
@@ -276,6 +327,12 @@ public class MarkdownFactStore implements FactStore {
       return;
     }
     factIds.forEach(files::delete);
+    indexedFactIds.removeAll(factIds);
+    unindexedFactIds.removeAll(factIds);
+    refusedFactIds.removeAll(factIds);
+    if (unindexedFactIds.isEmpty()) {
+      lastFailure = null;
+    }
     Map<String, float[]> cache = files.loadCache();
     List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
     store.removeAll(entryIds);
