@@ -684,6 +684,8 @@ Each line is a subsystem and its state as `key=value` pairs. The values are stat
 
 The same lines are served as JSON at `GET /api/admin/diagnostics`, behind Basic auth like the other admin endpoints. Each entry has `subsystem`, `summary`, `severity` (`OK` or `DEGRADED`) and `action` (null when there is nothing to do). A subsystem whose check throws shows up as `unknown (<exception class>)` and does not stop the boot.
 
+The model also has a read-only `checkMyHealth` tool (`qlawkus.diagnostics.tool-enabled`, default `true`) that returns those same `DiagnosticLine` entries sorted with `DEGRADED` subsystems first, including the remediation action verbatim so the agent can report why a subsystem failed instead of guessing (even with no external telemetry stack).
+
 The `model` line is `DEGRADED` while the API key is missing and while the primary model's circuit is open, that is, while another tier is answering. The action then says to check the provider or to raise `LLM_TIMEOUT` if it only answers slowly.
 
 The report covers the core, storage, model, messaging, crews, heartbeat, Google and Brag subsystems today. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet.

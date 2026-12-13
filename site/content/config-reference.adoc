@@ -88,6 +88,9 @@ include::includes/qlawkus-client_qlawkus.secrets.adoc[]
 === Admin authentication
 include::includes/qlawkus-client_qlawkus.admin.adoc[]
 
+=== Diagnostics tool
+include::includes/qlawkus-client_qlawkus.diagnostics.adoc[]
+
 === Composition
 include::includes/qlawkus-client_qlawkus.composition.adoc[]
 

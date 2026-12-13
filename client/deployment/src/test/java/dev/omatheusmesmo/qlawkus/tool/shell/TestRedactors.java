@@ -12,8 +12,12 @@ public final class TestRedactors {
     }
 
     public static SecretRedactor withNoConfiguredSecrets() {
+        return withSecrets(Map.of());
+    }
+
+    public static SecretRedactor withSecrets(Map<String, String> secrets) {
         ChildEnvironment environment = mock(ChildEnvironment.class);
-        when(environment.configuredSecrets()).thenReturn(Map.of());
+        when(environment.configuredSecrets()).thenReturn(secrets);
         SecretRedactor redactor = new SecretRedactor();
         redactor.childEnvironment = environment;
         return redactor;
