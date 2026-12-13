@@ -1,0 +1,17 @@
+{#include console/base}
+{#title}Qlawkus Console - Diagnostics{/title}
+<header class="content-head diag-bar">
+    <div>
+        <h1>Diagnostics</h1>
+        <p class="lede">Live subsystem checks and what to change when something is degraded.</p>
+    </div>
+    <button type="button" class="btn btn-secondary"
+            hx-get="/console/diagnostics" hx-target="#diagnostics-results" hx-swap="innerHTML">
+        Check again
+    </button>
+</header>
+
+<section class="panel" id="diagnostics-results">
+    {#include console/diagnostics-table /}
+</section>
+{/include}

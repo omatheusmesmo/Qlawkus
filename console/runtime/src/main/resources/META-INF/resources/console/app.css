@@ -1050,3 +1050,8 @@ body {
 .activity-filter-check { padding-bottom: 7px; }
 .activity-filter-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .activity-waiting { font-weight: 600; }
+
+.diag-bar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; justify-content: space-between; }
+.diag-summary { overflow-wrap: anywhere; }
+.diag-action { overflow-wrap: anywhere; }
+.diag-action div { margin-top: 4px; }
