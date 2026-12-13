@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -59,6 +60,18 @@ class RenewalFailureDiagnosticsTest {
         DiagnosticLine line = diagnostics.lines().get(0);
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("datasource=on vault=db authorized=no renew=invalid_grant", line.summary());
+        assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
+    }
+
+    @Test
+    void aStoredCredentialTheVaultPassphraseCannotDecryptIsDegradedNotAuthorized() {
+        QuarkusTransaction.requiringNew().run(() -> GoogleCredential.findByProvider("google").encryptedRefreshToken =
+                new AesEncryptor("another-passphrase").encrypt("refresh-token-value"));
+
+        DiagnosticLine line = diagnostics.lines().get(0);
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("datasource=on vault=db authorized=no decrypt=failed", line.summary());
         assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
     }
 

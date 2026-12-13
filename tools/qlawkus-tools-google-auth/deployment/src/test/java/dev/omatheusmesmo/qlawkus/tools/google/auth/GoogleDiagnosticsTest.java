@@ -47,6 +47,18 @@ class GoogleDiagnosticsTest {
     }
 
     @Test
+    void aStoredCredentialThatCannotBeDecryptedIsDegradedWithTheAuthorizeAction() {
+        CredentialVaultService vault = vault(true, true, Optional.of(PASSPHRASE), true, false, false);
+        doReturn(false).when(vault).hasUsableRefreshToken();
+
+        DiagnosticLine line = new GoogleDiagnostics(vault.database, vault).lines().get(0);
+
+        assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
+        assertEquals("datasource=on vault=db authorized=no decrypt=failed", line.summary());
+        assertTrue(line.action().contains("startGoogleAuthorization"), line.action());
+    }
+
+    @Test
     void aStoredCredentialWithInvalidGrantReportsDegradedAndNotAuthorizedYes() {
         DiagnosticLine dbLine = line(true, true, Optional.of(PASSPHRASE), true, true, true);
         assertEquals(DiagnosticLine.Severity.DEGRADED, dbLine.severity());
@@ -131,6 +143,7 @@ class GoogleDiagnosticsTest {
         vault.vaultConfig = vaultConfig;
         CredentialVaultService vaults = spy(vault);
         doReturn(authorized).when(vaults).hasCredential();
+        doReturn(authorized).when(vaults).hasUsableRefreshToken();
         doReturn(renewalFailing).when(vaults).renewalFailing();
         doReturn(reauthRequired).when(vaults).reauthorizationRequired();
         doReturn(true).when(vaults).keptInKeystore();
