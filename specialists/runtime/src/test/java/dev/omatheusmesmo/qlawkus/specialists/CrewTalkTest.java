@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -419,15 +421,19 @@ class CrewTalkTest {
 
         String noteReply = tools.noteToCrew(id, "b", "Skip archived repos.");
         assertFalse(noteReply.startsWith("Error"), noteReply);
-        assertEquals(NoteStatus.QUEUED, service.status(id).workers().get(1).notes().getFirst().status());
-        assertTrue(tools.crewStatus(id).contains("queued"));
+        CrewNote storedNote = service.status(id).workers().get(1).notes().getFirst();
+        assertEquals(NoteStatus.QUEUED, storedNote.status());
+        assertEquals(Principals.AGENT, storedNote.actor());
+        assertTrue(tools.crewStatus(id).contains("queued, agent"), tools.crewStatus(id));
 
         releaseFirst.countDown();
         await(() -> service.status(id).settled());
 
+        assertTrue(secondPrompt.get().contains("<agent-note>"), secondPrompt.get());
+        assertFalse(secondPrompt.get().contains("<owner-note>"), secondPrompt.get());
         assertTrue(secondPrompt.get().contains("Skip archived repos."), secondPrompt.get());
         assertEquals(NoteStatus.DELIVERED, service.status(id).workers().get(1).notes().getFirst().status());
-        assertTrue(tools.crewStatus(id).contains("delivered"));
+        assertTrue(tools.crewStatus(id).contains("delivered, agent"), tools.crewStatus(id));
     }
 
     @Test
@@ -460,7 +466,7 @@ class CrewTalkTest {
     void noteToRunningWorkerDrainedAtNextToolBoundaryBecomesDelivered() {
         CountDownLatch running = new CountDownLatch(1);
         CountDownLatch noteSent = new CountDownLatch(1);
-        AtomicReference<List<String>> drained = new AtomicReference<>();
+        AtomicReference<List<CrewNoteDelivery.Note>> drained = new AtomicReference<>();
         AtomicReference<CrewService> serviceRef = new AtomicReference<>();
         CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
                 (conversation, prompt, origin) -> {
@@ -482,8 +488,67 @@ class CrewTalkTest {
         noteSent.countDown();
         await(() -> service.status(id).settled());
 
-        assertEquals(List.of("Focus on pricing."), drained.get());
+        assertEquals(List.of(new CrewNoteDelivery.Note("Focus on pricing.", Principals.AGENT)), drained.get());
+        assertFalse(drained.get().getFirst().isOwner());
         assertEquals(NoteStatus.DELIVERED, service.status(id).workers().getFirst().notes().getFirst().status());
+    }
+
+    @Test
+    void ownerNoteCommandAttributesToOwnerAndDeliversAsOwnerNote() {
+        CountDownLatch runningA = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        CountDownLatch runningNoteSent = new CountDownLatch(1);
+        AtomicReference<List<CrewNoteDelivery.Note>> drained = new AtomicReference<>();
+        AtomicReference<String> secondPrompt = new AtomicReference<>();
+        AtomicReference<CrewService> serviceRef = new AtomicReference<>();
+        SpecialistsConfig.CrewSettings settings = CrewFixtures.settings(true, 4, 1, Duration.ofSeconds(10),
+                4000, 20);
+        CrewService service = new CrewService(settings, new CrewStore(state.resolve("crews")),
+                (conversation, prompt, origin) -> {
+                    if (conversation.endsWith("-a")) {
+                        runningA.countDown();
+                        try {
+                            runningNoteSent.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException ignored) {
+                        }
+                        drained.set(new SpecialistsCrewNoteDelivery(serviceRef.get()).drainPendingNotes(conversation));
+                        try {
+                            releaseA.await(5, TimeUnit.SECONDS);
+                        } catch (InterruptedException ignored) {
+                        }
+                        return "a-done";
+                    }
+                    secondPrompt.set(prompt);
+                    return "b-done";
+                }, executor, notice -> {
+                }, text -> text, Clock.systemUTC());
+        serviceRef.set(service);
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("owner-notes", List.of(
+                new CrewTask("a", "first"),
+                new CrewTask("b", "second"))));
+
+        await(() -> runningA.getCount() == 0);
+        CrewInteraction.Outcome runningOutcome = service.addNoteCommand(id, "a Focus on pricing.", Principals.OWNER);
+        assertTrue(runningOutcome.accepted());
+        runningNoteSent.countDown();
+
+        CrewInteraction.Outcome queuedOutcome = service.addNoteCommand(id, "b Skip archived repos.",
+                "messaging:telegram:42");
+        assertTrue(queuedOutcome.accepted());
+        CrewNote queuedNote = service.status(id).workers().get(1).notes().getFirst();
+        assertEquals("messaging:telegram:42", queuedNote.actor());
+        assertTrue(tools.crewStatus(id).contains("queued, owner"), tools.crewStatus(id));
+
+        releaseA.countDown();
+        await(() -> service.status(id).settled());
+
+        assertEquals(List.of(new CrewNoteDelivery.Note("Focus on pricing.", Principals.OWNER)), drained.get());
+        assertTrue(drained.get().getFirst().isOwner());
+        assertTrue(secondPrompt.get().contains("<owner-note>"), secondPrompt.get());
+        assertFalse(secondPrompt.get().contains("<agent-note>"), secondPrompt.get());
+        assertTrue(secondPrompt.get().contains("Skip archived repos."), secondPrompt.get());
     }
 
     @Test

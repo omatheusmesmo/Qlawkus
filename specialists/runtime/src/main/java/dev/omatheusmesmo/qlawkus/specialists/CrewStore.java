@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import io.quarkus.logging.Log;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -276,7 +277,8 @@ class CrewStore {
             String statusText = text(item, "status");
             NoteStatus status = statusText == null ? NoteStatus.UNDELIVERED : NoteStatus.valueOf(statusText);
             notes.add(new CrewNote(text(item, "id"), text(item, "text"), status,
-                    instant(item, "createdAt"), instant(item, "deliveredAt"), text(item, "actor")));
+                    instant(item, "createdAt"), instant(item, "deliveredAt"),
+                    CrewNoteDelivery.Note.normalizeActor(text(item, "actor"))));
         }
         return notes;
     }

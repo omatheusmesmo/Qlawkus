@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
@@ -106,7 +107,9 @@ public class CrewTools {
     }
 
     @ToolAccess(AccessClass.UPDATE)
-    @Tool("Send an owner note to a running or queued crew, or to one worker in it. Never widens a worker's grant.")
+    @Tool("Send an agent-attributed note from the coordinator to a running or queued crew, or to one worker in it. "
+            + "Delivered as an agent note (not an owner note), never answers a pending askOwner question, "
+            + "and never widens a worker's grant.")
     public String noteToCrew(
             @P("The crew id.") String id,
             @P(value = "Optional worker name. Omit to send to all active workers.", required = false) String worker,
@@ -114,7 +117,7 @@ public class CrewTools {
         if (insideWorker()) {
             return NO_NESTING;
         }
-        return authorized(() -> crews.addNote(id, worker, note, Principals.OWNER));
+        return authorized(() -> crews.addNote(id, worker, note, Principals.AGENT));
     }
 
     @ToolAccess(AccessClass.DELETE)
@@ -204,7 +207,12 @@ public class CrewTools {
                 }
             }
             for (CrewNote note : worker.notes()) {
-                text.append("\n  note [").append(note.status().word()).append("]: ").append(note.text());
+                String normalizedActor = CrewNoteDelivery.Note.normalizeActor(note.actor());
+                String attribution = CrewNoteDelivery.Note.isOwnerActor(normalizedActor)
+                        ? Principals.OWNER
+                        : normalizedActor;
+                text.append("\n  note [").append(note.status().word()).append(", ").append(attribution)
+                        .append("]: ").append(note.text());
             }
             if (worker.result() != null) {
                 text.append("\n  result: ").append(worker.result());

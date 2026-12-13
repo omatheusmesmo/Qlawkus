@@ -3,7 +3,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
 
-/** One bounded owner note targeted at a crew worker and persisted on the crew board. */
+/** One bounded note targeted at a crew worker and persisted on the crew board. */
 @RegisterForReflection
 public record CrewNote(String id, String text, NoteStatus status, Instant createdAt, Instant deliveredAt,
         String actor) {

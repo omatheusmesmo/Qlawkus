@@ -118,4 +118,28 @@ class CrewStoreTest {
 
         assertEquals(12_345L, loaded.workers().get(0).tokens());
     }
+
+    @Test
+    void normalizesLegacyBlankOrMissingNoteActorToOwner() throws IOException {
+        Files.writeString(state.resolve("0123456789abcde0.json"), """
+                {"id":"0123456789abcde0","title":"legacy-notes","principal":"owner","createdAt":"2026-11-20T10:00:00Z",
+                 "origin":{"memoryId":"m","providerId":"p","chatId":"c"},"notified":false,
+                 "workers":[{"name":"a","brief":"b","grant":{"access":"READ","tools":[]},"model":"DEFAULT",
+                  "state":"QUEUED","queuedAt":"2026-11-20T10:00:00Z","startedAt":null,"finishedAt":null,
+                  "result":null,"error":null,"approvals":[],
+                  "notes":[{"id":"n1","text":"from owner","status":"QUEUED","createdAt":"2026-11-20T10:00:00Z",
+                            "deliveredAt":null},
+                           {"id":"n2","text":"from blank","status":"QUEUED","createdAt":"2026-11-20T10:00:01Z",
+                            "deliveredAt":null,"actor":"  "},
+                           {"id":"n3","text":"from agent","status":"QUEUED","createdAt":"2026-11-20T10:00:02Z",
+                            "deliveredAt":null,"actor":"agent"}]}]}
+                """);
+        CrewStore store = new CrewStore(state);
+
+        List<CrewNote> notes = store.find("0123456789abcde0").orElseThrow().workers().getFirst().notes();
+
+        assertEquals(Principals.OWNER, notes.get(0).actor());
+        assertEquals(Principals.OWNER, notes.get(1).actor());
+        assertEquals(Principals.AGENT, notes.get(2).actor());
+    }
 }

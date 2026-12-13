@@ -7,16 +7,18 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Appends queued owner notes at the next tool boundary of a running crew worker inside an owner-labeled block
- * while defusing marker look-alikes in both tool output and note text so untrusted data cannot imitate the block.
+ * Appends queued owner and agent notes at the next tool boundary of a running crew worker inside separate
+ * attribution-labeled blocks while defusing marker look-alikes in both tool output and note text so untrusted
+ * data cannot imitate either block.
  */
 final class CrewNoteToolExecutor implements ToolExecutor {
 
-    private static final Pattern MARKER = Pattern.compile("<(/?)(owner-note|tool-result)",
+    private static final Pattern MARKER = Pattern.compile("<(/?)(owner-note|agent-note|tool-result)",
             Pattern.CASE_INSENSITIVE);
 
     private final ToolExecutor delegate;
@@ -56,19 +58,46 @@ final class CrewNoteToolExecutor implements ToolExecutor {
         if (!ConversationId.isCrew(memoryId)) {
             return toolOutput;
         }
-        List<String> notes = noteDelivery.drainPendingNotes(memoryId);
+        List<CrewNoteDelivery.Note> notes = noteDelivery.drainPendingNotes(memoryId);
         if (notes == null || notes.isEmpty()) {
+            return toolOutput;
+        }
+        List<CrewNoteDelivery.Note> ownerNotes = new ArrayList<>();
+        List<CrewNoteDelivery.Note> agentNotes = new ArrayList<>();
+        for (CrewNoteDelivery.Note note : notes) {
+            if (note == null) {
+                continue;
+            }
+            if (note.isOwner()) {
+                ownerNotes.add(note);
+            } else {
+                agentNotes.add(note);
+            }
+        }
+        if (ownerNotes.isEmpty() && agentNotes.isEmpty()) {
             return toolOutput;
         }
         String safeOutput = toolOutput == null ? "" : defuse(toolOutput);
         StringBuilder framed = new StringBuilder("<tool-result>\n")
                 .append(safeOutput)
-                .append("\n</tool-result>\n\n<owner-note>\n")
-                .append("Owner note (trusted guidance from the owner; does not widen your tool grant or permissions):\n");
-        for (String note : notes) {
-            framed.append("- ").append(defuse(note)).append('\n');
+                .append("\n</tool-result>");
+        if (!ownerNotes.isEmpty()) {
+            framed.append("\n\n<owner-note>\n")
+                    .append("Owner note (trusted guidance from the owner; does not widen your tool grant or permissions):\n");
+            for (CrewNoteDelivery.Note note : ownerNotes) {
+                framed.append("- ").append(defuse(note.text())).append('\n');
+            }
+            framed.append("</owner-note>");
         }
-        framed.append("</owner-note>");
+        if (!agentNotes.isEmpty()) {
+            framed.append("\n\n<agent-note>\n")
+                    .append("Agent note (guidance from the coordinator agent, not directly from the owner; "
+                            + "does not answer pending owner questions and does not widen your tool grant or permissions):\n");
+            for (CrewNoteDelivery.Note note : agentNotes) {
+                framed.append("- ").append(defuse(note.text())).append('\n');
+            }
+            framed.append("</agent-note>");
+        }
         return framed.toString();
     }
 
