@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentStream;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.TurnRegistry;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
@@ -35,6 +36,7 @@ import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Consumes;
@@ -49,6 +51,7 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -67,6 +70,7 @@ public class ApiResource {
     static final String TOOL_START = "tool-start";
     static final String TOOL_END = "tool-end";
     static final String DONE = "done";
+    static final String CANCELLED = "cancelled";
     static final String SESSION = "session";
     static final String REST_PROVIDER = "rest";
 
@@ -75,6 +79,9 @@ public class ApiResource {
 
     @Inject
     AgentStream agentStream;
+
+    @Inject
+    TurnRegistry turnRegistry;
 
     @Inject
     SessionResolver sessions;
@@ -160,11 +167,23 @@ public class ApiResource {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }
-        Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(), restOrigin(conversation))
+        String turnId = UUID.randomUUID().toString();
+        Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(),
+                        restOrigin(conversation), turnId)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
         return Multi.createBy().concatenating().streams(
-                Multi.createFrom().item(sessionEvent(sse, resolved)), reply);
+                Multi.createFrom().item(sessionEvent(sse, resolved, turnId)), reply);
+    }
+
+    @POST
+    @Path("/chat/turns/{turnId}/cancel")
+    public Response cancelTurn(@PathParam("turnId") String turnId) {
+        if (!turnRegistry.cancel(turnId)) {
+            return Response.status(Response.Status.NOT_FOUND).type(MediaType.APPLICATION_JSON)
+                    .entity(Map.of("error", "No running turn with that id.")).build();
+        }
+        return Response.noContent().build();
     }
 
     @POST
@@ -265,6 +284,8 @@ public class ApiResource {
             case AgentEvent.ToolEnd end when mode.showsTools() -> List.of(named(sse, TOOL_END,
                     toolEndNode(end)));
             case AgentEvent.Done done -> List.of(named(sse, DONE, doneNode(done)));
+            case AgentEvent.Cancelled cancelled -> List.of(named(sse, CANCELLED,
+                    json.createObjectNode().put("durationMs", cancelled.durationMs())));
             case AgentEvent.ToolEvent ignored -> List.of();
         };
     }
@@ -326,6 +347,12 @@ public class ApiResource {
 
     private OutboundSseEvent sessionEvent(Sse sse, ResolvedSession resolved) {
         ObjectNode node = json.createObjectNode().put("id", resolved.id()).put("title", resolved.title());
+        return named(sse, SESSION, node);
+    }
+
+    private OutboundSseEvent sessionEvent(Sse sse, ResolvedSession resolved, String turnId) {
+        ObjectNode node = json.createObjectNode().put("id", resolved.id()).put("title", resolved.title())
+                .put("turnId", turnId);
         return named(sse, SESSION, node);
     }
 

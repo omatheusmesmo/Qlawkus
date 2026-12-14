@@ -29,6 +29,10 @@ public sealed interface AgentEvent {
     record ToolEnd(String id, String name, boolean ok, long durationMs) implements ToolEvent {
     }
 
+    /** The owner stopped the turn: nothing more runs in it, and its conversation stays usable. */
+    record Cancelled(long durationMs) implements AgentEvent {
+    }
+
     /**
      * The turn finished without error. Token counts are {@code null} when the provider did not report
      * them.

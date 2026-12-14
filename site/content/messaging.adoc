@@ -92,7 +92,8 @@ The authenticated HTTP API mirrors the owner session commands for scripts and th
 * `GET /api/sessions` lists sessions (`?status=ACTIVE`, `SUSPENDED` or `CLOSED`). The list omits crew and system sessions.
 * `POST /api/sessions` with JSON `{"title":"...", "lifetime":"persistent"}` (or `ephemeral`) creates a task session. Any other lifetime is rejected with `400`.
 * `GET /api/sessions/{id}`, `GET /api/sessions/{id}/context`, and `POST /api/sessions/{id}/close` return one row, the `/context` counts, or close the session. Unknown or closed ids answer `404` with `{"error":"..."}`; the main session close answers `409`.
-* `POST /api/chat` and `POST /api/chat/sync` accept optional JSON `sessionId`. When set, the turn uses that transcript; when absent, the REST origin's main session is used. The streamed `POST /api/chat` response emits a named `session` event (`id`, `title`) before text or tool events.
+* `POST /api/chat` and `POST /api/chat/sync` accept optional JSON `sessionId`. When set, the turn uses that transcript; when absent, the REST origin's main session is used. The streamed `POST /api/chat` response emits a named `session` event (`id`, `title`, `turnId`) before text or tool events.
+* `POST /api/chat/turns/{turnId}/cancel` stops the running turn whose `turnId` came in the `session` event, and answers `204`; an id that is not running answers `404`. Closing the stream does the same. No further tool call starts after the cancel; a tool that is already running finishes and its result stays in the conversation, so the next message works. A cancelled turn ends its stream with a named `cancelled` event (`durationMs`) in place of `done`, and is logged with the outcome `cancelled`.
 
 == Discord Bot
 
