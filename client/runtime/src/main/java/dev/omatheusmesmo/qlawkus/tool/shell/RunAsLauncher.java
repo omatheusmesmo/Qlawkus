@@ -488,7 +488,7 @@ public class RunAsLauncher {
             ProcessTree.destroyTree(process);
             return;
         }
-        Optional<ProcessHandle> root = handleOf(process);
+        Optional<ProcessHandle> root = ProcessTree.handleOf(process);
         Set<Long> signalled = new HashSet<>();
         for (int round = 0; round < KILL_ROUNDS && root.isPresent(); round++) {
             List<Long> members = root.get().descendants().filter(ProcessHandle::isAlive).map(ProcessHandle::pid)
@@ -507,18 +507,6 @@ public class RunAsLauncher {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             process.destroyForcibly();
-        }
-    }
-
-    private static Optional<ProcessHandle> handleOf(Process process) {
-        try {
-            return Optional.of(process.toHandle());
-        } catch (UnsupportedOperationException unsupported) {
-            try {
-                return ProcessHandle.of(process.pid());
-            } catch (UnsupportedOperationException noPid) {
-                return Optional.empty();
-            }
         }
     }
 
