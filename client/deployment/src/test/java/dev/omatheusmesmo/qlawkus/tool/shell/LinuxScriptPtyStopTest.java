@@ -23,7 +23,8 @@ class LinuxScriptPtyStopTest {
 
     static boolean scriptIsInstalled() {
         return "Linux".equals(System.getProperty("os.name")) && Files.isExecutable(Path.of("/usr/bin/script"))
-                && Files.isExecutable(Path.of("/usr/bin/stty")) && Files.isExecutable(Path.of("/usr/bin/tty"));
+                && Files.isExecutable(Path.of("/usr/bin/stty")) && Files.isExecutable(Path.of("/usr/bin/tty"))
+                && Files.isExecutable(Path.of("/usr/bin/bash"));
     }
 
     @TempDir
@@ -35,6 +36,26 @@ class LinuxScriptPtyStopTest {
         AtomicLong orphan = new AtomicLong(-1);
         PtyConnection connection = LinuxScriptPty.start(
                 "(nohup sleep 300 >/dev/null 2>&1 & echo $! > " + pidFile + "); sleep 300",
+                directory.toFile(), Map.of("PATH", "/usr/bin:/bin", "TERM", "xterm-256color"), 80, 24);
+        try {
+            await().atMost(10, TimeUnit.SECONDS)
+                    .until(() -> readPid(pidFile, orphan) && !descendsFrom(connection, orphan.get()));
+            connection.stop().run();
+            await().atMost(5, TimeUnit.SECONDS).until(() -> !isAlive(orphan.get()));
+        } finally {
+            connection.stop().run();
+            if (orphan.get() > 0) {
+                ProcessHandle.of(orphan.get()).ifPresent(ProcessHandle::destroyForcibly);
+            }
+        }
+    }
+
+    @Test
+    void stopKillsAProcessLeftInTheGroupOfABackgroundJobOfAnInteractiveShell() throws Exception {
+        Path pidFile = directory.resolve("job-orphan.pid");
+        AtomicLong orphan = new AtomicLong(-1);
+        PtyConnection connection = LinuxScriptPty.start(
+                "bash -ic '(nohup sleep 300 >/dev/null 2>&1 & echo $! > " + pidFile + "); sleep 300'",
                 directory.toFile(), Map.of("PATH", "/usr/bin:/bin", "TERM", "xterm-256color"), 80, 24);
         try {
             await().atMost(10, TimeUnit.SECONDS)
