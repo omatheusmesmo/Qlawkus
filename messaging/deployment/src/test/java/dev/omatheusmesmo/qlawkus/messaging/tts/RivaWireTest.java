@@ -21,6 +21,9 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.inject.Inject;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -100,14 +103,24 @@ class RivaWireTest {
     }
 
     @Test
-    void opusCarriesASampleRateTheNimAccepts() {
-        reply(200);
+    void opusCarriesASampleRateTheNimAcceptsAndComesBackAsOggOpus() {
+        WIREMOCK.register(post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "audio/opus").withBody(opusRecords())));
 
-        client.synthesize(provider("tts-secret", "opus"), "ola mundo");
+        byte[] result = client.synthesize(provider("tts-secret", "opus"), "ola mundo");
 
+        assertEquals("OggS", new String(result, 0, 4, StandardCharsets.US_ASCII));
         WIREMOCK.verifyThat(postRequestedFor(urlEqualTo(PATH))
                 .withRequestBodyPart(aMultipart().withName("encoding").withBody(equalTo("OGG_OPUS")).build())
                 .withRequestBodyPart(aMultipart().withName("sample_rate_hz").withBody(equalTo("48000")).build()));
+    }
+
+    private static byte[] opusRecords() {
+        byte[] packet = {(byte) 0xFB, 0x03, 1, 2, 3, 4, 5, 6, 7, 8};
+        return ByteBuffer.allocate(4 + packet.length).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(packet.length)
+                .put(packet)
+                .array();
     }
 
     @Test

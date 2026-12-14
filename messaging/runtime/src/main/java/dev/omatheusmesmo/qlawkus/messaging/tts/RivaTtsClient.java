@@ -8,10 +8,14 @@ import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
 
 /**
  * Speaks through a Riva speech NIM, the HTTP API every NVIDIA text-to-speech NIM exposes and the one
- * the hosted {@code nvidia/magpie-tts-multilingual} answers on. The NIM returns a WAV file or an Ogg
- * Opus file and never MP3, so the provider's {@code response-format} has to be {@code wav} or
- * {@code opus}. The whole text goes out in one request, and the NIM refuses more than 2000 normalized
- * characters, which leaves the provider's {@code fallback} to speak a longer reply.
+ * the hosted {@code nvidia/magpie-tts-multilingual} answers on. The NIM never answers MP3, so the
+ * provider's {@code response-format} has to be {@code wav} or {@code opus}. A {@code wav} answer is a
+ * RIFF file and is returned as it is. An {@code opus} answer is not an Ogg file: it is a sequence of
+ * records, each a 4-byte little-endian length and one raw Opus packet. The client wraps those packets in
+ * an Ogg Opus stream so the platforms receive a playable {@code .ogg}, and an answer that already is Ogg
+ * passes through. Any other answer fails the call, which leaves the provider's {@code fallback} to speak.
+ * The whole text goes out in one request, and the NIM refuses more than 2000 normalized characters,
+ * which leaves the provider's {@code fallback} to speak a longer reply.
  */
 @ApplicationScoped
 public class RivaTtsClient implements TtsClient {
@@ -61,7 +65,15 @@ public class RivaTtsClient implements TtsClient {
                 .filter(key -> !key.isBlank())
                 .map(key -> "Bearer " + key)
                 .orElse(null);
-        return api.speech(provider.baseUrl(), authorization, form);
+        byte[] answer = api.speech(provider.baseUrl(), authorization, form);
+        return OGG_OPUS.equals(encoding) ? oggOpus(answer) : answer;
+    }
+
+    private static byte[] oggOpus(byte[] answer) {
+        if ("ogg".equals(VoiceAudio.extension(answer))) {
+            return answer;
+        }
+        return OggOpusWriter.write(LengthPrefixedOpus.parse(answer));
     }
 
     private static String encoding(String responseFormat) {

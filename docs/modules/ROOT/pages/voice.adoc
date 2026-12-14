@@ -115,7 +115,8 @@ export TTS_PT_FALLBACK=pt_local                       # a local Piper provider w
 ----
 
 * `language` is a BCP-47 tag and is required. `GET /v1/audio/list_voices` lists the locales and voices the NIM serves; the hosted Magpie speaks `en-US`, `es-US`, `fr-FR`, `de-DE`, `zh-CN`, `vi-VN`, `it-IT`, `hi-IN`, `ja-JP`, `ko-KR`, `ar-XA` and `pt-BR`, and no other language.
-* `response-format` has to be `wav` or `opus`. An Opus request carries 48 kHz, because the NIM's default rate (22050 Hz) is not a valid Opus rate and fails. The file name and media type sent to the platform follow the bytes the provider returned, so an Opus reply is delivered as `.ogg` and a WAV reply as `.wav`.
+* `response-format` has to be `wav` or `opus`. An Opus request carries 48 kHz, because the NIM's default rate (22050 Hz) is not a valid Opus rate and fails.
+* A `wav` answer is a RIFF file and is sent as `.wav`. An `opus` answer is not an Ogg file: the NIM sends a sequence of records, each a 4-byte little-endian length and one raw Opus packet. Qlawkus wraps those packets in an Ogg Opus stream (OpusHead, OpusTags, pages whose granule positions count the 48 kHz samples, CRC-checked, end-of-stream flagged), so an Opus reply is sent as a playable `.ogg`, the container Telegram voice notes use. An answer that already is Ogg is sent unchanged. An answer that is neither Ogg nor those records fails the call, so the `fallback` speaks instead of an unplayable file.
 * The NIM refuses a reply whose audio is larger than 4 MB, which a long WAV can reach, so `opus` is the safer format for a long reply.
 * The whole text goes out in one request and the NIM refuses more than 2000 normalized characters, so a longer reply is spoken by the provider's `fallback`. A local Piper provider (`en_local`, `pt_local`, ...) is the usual fallback and keeps voice working without the network.
 * Each language needs its own provider entry: `TTS_PT_*` and `TTS_EN_*` for Portuguese and English, `QLAWKUS_MESSAGING_TTS_PROVIDERS_<LANG>_*` for any other.
@@ -354,7 +355,7 @@ The test profile sets small frame and utterance budgets, so the command raises t
 | Voice request answered as text | Set `TTS_ENABLED=true` and configure the provider for that language
 | TTS provider not configured | Set `TTS_<LANG>_*` for the requested language, or point it at `TTS_DEFAULT_LANGUAGE`
 | Wrong language voice | The agent must pass the right language code to `respondWithVoice`. In the live session, leave the Language selector on Auto or choose the language explicitly. In messaging, set `qlawkus.reply-language.enabled=true` so the reply language is detected from the text
-| Audio format errors | Set the provider's `response-format` to `mp3`. The `riva` kind is the exception: a Riva NIM returns `wav` or `opus` only
+| Audio format errors | Set the provider's `response-format` to `mp3`. The `riva` kind is the exception: a Riva NIM returns `wav` or `opus` only, and Qlawkus wraps its `opus` packets in Ogg (see NVIDIA speech NIMs above). A reply that the log shows as delivered but a player rejects is a bug to report with the provider's `response-format`
 |===
 
 See xref:config-reference.adoc[Configuration] for all voice-related environment variables.
