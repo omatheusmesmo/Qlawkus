@@ -10,8 +10,11 @@ import java.util.Locale;
  */
 public final class ToolProgressWindow {
 
+    static final int TRACE_LIMIT = 200;
+
     private final int maxLines;
     private final List<Line> lines = new ArrayList<>();
+    private final List<Line> history = new ArrayList<>();
     private int total;
 
     public ToolProgressWindow(int maxLines) {
@@ -22,22 +25,37 @@ public final class ToolProgressWindow {
     }
 
     public void started(String id, String name, String detail) {
-        lines.add(new Line(id, name, detail, null, true));
+        Line line = new Line(id, name, detail, null, true);
+        lines.add(line);
+        history.add(line);
         total++;
         while (lines.size() > maxLines) {
             lines.remove(0);
+        }
+        while (history.size() > TRACE_LIMIT) {
+            history.remove(0);
         }
     }
 
     /** Completes the line of a call that started earlier; a call that already scrolled off stays off. */
     public void ended(String id, String name, boolean ok, long durationMs) {
-        for (int i = lines.size() - 1; i >= 0; i--) {
-            Line line = lines.get(i);
+        complete(lines, id, ok, durationMs);
+        complete(history, id, ok, durationMs);
+    }
+
+    private static void complete(List<Line> target, String id, boolean ok, long durationMs) {
+        for (int i = target.size() - 1; i >= 0; i--) {
+            Line line = target.get(i);
             if (line.id().equals(id)) {
-                lines.set(i, new Line(id, line.name(), line.detail(), durationMs, ok));
+                target.set(i, new Line(id, line.name(), line.detail(), durationMs, ok));
                 return;
             }
         }
+    }
+
+    /** Every call of the turn that the bounded history still holds, including those the window scrolled off. */
+    public ToolTrace trace() {
+        return new ToolTrace(history.stream().map(Line::render).toList(), total - history.size());
     }
 
     public int total() {

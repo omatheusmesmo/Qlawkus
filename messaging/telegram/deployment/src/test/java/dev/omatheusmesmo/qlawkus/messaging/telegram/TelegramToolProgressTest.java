@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -9,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -28,6 +31,7 @@ class TelegramToolProgressTest {
 
     private static final String SEND = "/bottest-token/sendMessage";
     private static final String EDIT = "/bottest-token/editMessageText";
+    private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String GITHUB_TOKEN = "ghp_AbC123AbC123AbC123AbC123AbC123AbC123";
 
     WireMock wiremock;
@@ -67,11 +71,34 @@ class TelegramToolProgressTest {
         assertTrue(status.get(0).contains("📊 queryMetrics"));
         List<String> edits = editsFor("101");
         assertEquals(1, edits.size(), "the throttle lets the two quick calls collapse into one edit");
-        assertTrue(edits.get(0).matches(".*2 tools, \\d+\\.\\ds.*"), edits.get(0));
+        assertTrue(edits.get(0).matches("(?s)2 tools, \\d+\\\\\\.\\ds\n\\*\\*>.*"), edits.get(0));
+        assertTrue(edits.get(0).contains("📊 queryMetrics") && edits.get(0).contains("\n>🔎 webSearch"),
+                "the whole trace sits in the expandable blockquote: " + edits.get(0));
+        assertTrue(edits.get(0).endsWith("||"));
+        assertTrue(editBodiesFor("101").get(0).contains("\"parse_mode\":\"MarkdownV2\""));
         assertEquals(1, replies("101").size());
         assertTrue(replies("101").get(0).contains("sunny"));
         assertFalse(bodiesFor("101").stream().anyMatch(body -> body.contains(ProgressProbeTools.RESULT)),
                 "tool results are never posted");
+    }
+
+    @Test
+    void whenTelegramRefusesTheTraceTheSummaryAloneIsSent() {
+        wiremock.register(post(urlEqualTo(EDIT)).withRequestBody(containing("MarkdownV2")).willReturn(aResponse()
+                .withStatus(400)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"ok\":false,\"description\":\"Bad Request: can't parse entities\"}")));
+        ModelStubs.script(wiremock, token,
+                ModelStubs.toolCall("webSearch", "{\"q\":\"x\"}"),
+                ModelStubs.text("Answer."));
+
+        run("107");
+
+        List<String> bodies = editBodiesFor("107");
+        assertEquals(2, bodies.size());
+        assertFalse(bodies.get(1).contains("parse_mode"), "the fallback is plain text");
+        assertTrue(editsFor("107").get(1).matches("1 tool, \\d+\\.\\ds"), editsFor("107").get(1));
+        assertEquals(1, replies("107").size());
     }
 
     @Test
@@ -127,7 +154,8 @@ class TelegramToolProgressTest {
         assertDoesNotThrow(() -> run("105"));
 
         assertEquals(1, statusPosts("105").size());
-        assertEquals(1, editsFor("105").size(), "the failed edit is attempted once, then progress stops");
+        assertEquals(2, editsFor("105").size(),
+                "the trace edit and its plain summary fallback are each attempted once, then progress stops");
         assertEquals(1, replies("105").size());
     }
 
@@ -162,11 +190,22 @@ class TelegramToolProgressTest {
     }
 
     private List<String> editsFor(String chatId) {
+        return editBodiesFor(chatId).stream().map(TelegramToolProgressTest::textOf).toList();
+    }
+
+    private List<String> editBodiesFor(String chatId) {
         return wiremock.findAll(postRequestedFor(urlEqualTo(EDIT))).stream()
                 .map(LoggedRequest::getBodyAsString)
                 .filter(body -> body.contains("\"chat_id\":\"" + chatId + "\""))
-                .map(body -> body.replaceAll(".*\"text\":\"", "").replaceAll("\"}$", ""))
                 .toList();
+    }
+
+    private static String textOf(String body) {
+        try {
+            return MAPPER.readTree(body).get("text").asText();
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<String> bodiesFor(String chatId) {

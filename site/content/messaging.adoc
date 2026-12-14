@@ -407,6 +407,8 @@ While a turn runs, Discord and Telegram show what the agent is doing in one stat
 
 When the reply arrives, the status message becomes a one-line summary such as `2 tools, 1.6s`, or is deleted. The reply itself is an ordinary message and is delivered as before.
 
+On Telegram the summary keeps the trace one tap away: the lines of every tool call of the turn sit below the summary in an expandable quote that Telegram collapses by default. A long trace keeps the newest calls and opens with a count of the earlier ones, so it stays inside the message limit. If Telegram refuses the formatted message, the summary line alone is sent. Discord shows the summary line only.
+
 Each line has a category emoji (shell, search, telemetry, calendar, mail, files, memory, or a default), the tool name, a detail and the duration. A line appears when the model asks for a tool and is completed when that tool returns. Tool results are never shown.
 
 [cols="1,3",options="header"]

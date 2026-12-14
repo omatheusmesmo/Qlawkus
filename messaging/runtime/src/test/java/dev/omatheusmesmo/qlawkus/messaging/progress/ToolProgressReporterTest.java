@@ -56,6 +56,34 @@ class ToolProgressReporterTest {
     }
 
     @Test
+    void completingWithSummaryHandsTheWholeTraceToTheSink() {
+        TraceSink traceSink = new TraceSink();
+        ToolProgressReporter reporter = reporter(ToolProgress.STATUS, traceSink);
+        reporter.toolStarted("c1", "webSearch", null);
+        reporter.toolEnded("c1", "webSearch", true, 200);
+        reporter.toolStarted("c2", "readFile", null);
+        reporter.toolEnded("c2", "readFile", true, 300);
+
+        reporter.complete(ProgressCompletion.SUMMARY, 2, 4200);
+
+        assertEquals("2 tools, 4.2s", traceSink.summary);
+        assertEquals(List.of("🔎 webSearch (0.2s)", "📄 readFile (0.3s)"), traceSink.trace.lines());
+        assertEquals(0, traceSink.edits(), "the summary goes through editSummary, not edit");
+    }
+
+    private static final class TraceSink extends FakeSink {
+
+        private String summary;
+        private ToolTrace trace;
+
+        @Override
+        public void editSummary(String chatId, String messageId, String summary, ToolTrace trace) {
+            this.summary = summary;
+            this.trace = trace;
+        }
+    }
+
+    @Test
     void completingWithDeleteRemovesTheMessage() {
         ToolProgressReporter reporter = reporter(ToolProgress.STATUS, sink);
         reporter.toolStarted("c1", "webSearch", null);
@@ -138,7 +166,7 @@ class ToolProgressReporterTest {
         });
     }
 
-    private static final class FakeSink implements ToolProgressSink {
+    private static class FakeSink implements ToolProgressSink {
 
         final List<String> log = new ArrayList<>();
         int attempts;

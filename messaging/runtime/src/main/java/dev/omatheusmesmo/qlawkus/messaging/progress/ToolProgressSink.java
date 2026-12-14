@@ -12,5 +12,13 @@ public interface ToolProgressSink {
 
     void edit(String chatId, String messageId, String text);
 
+    /**
+     * Replaces the status message with its closing summary. A platform that can keep the trace one tap away
+     * overrides this; the default drops the trace and edits in the summary line alone.
+     */
+    default void editSummary(String chatId, String messageId, String summary, ToolTrace trace) {
+        edit(chatId, messageId, summary);
+    }
+
     void delete(String chatId, String messageId);
 }
