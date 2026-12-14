@@ -73,3 +73,6 @@ groups:
       - path: config-reference
         file: config-reference.adoc
         title: Configuration
+      - path: versioning
+        file: versioning.adoc
+        title: Versioning and compatibility
