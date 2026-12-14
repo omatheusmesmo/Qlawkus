@@ -19,9 +19,10 @@ import java.util.regex.Pattern;
 final class LinuxScriptPty {
     private static final String SCRIPT = "/usr/bin/script";
     private static final String STTY = "/usr/bin/stty";
-    private static final String SHELL = "/bin/sh";
     private static final Pattern SLAVE_DEVICE = Pattern.compile("([0-9]{1,10}) (/dev/pts/[0-9]+)");
     private static final int START_TIMEOUT_SECONDS = 5;
+    private static final int KILL_ROUNDS = 5;
+    private static final long KILL_ROUND_PAUSE_MILLIS = 50;
 
     private LinuxScriptPty() {
     }
@@ -116,7 +117,7 @@ final class LinuxScriptPty {
         }
         List<ProcessHandle> descendants = process.descendants().toList();
         boolean grouped = shell.isPresent() && isChildOf(process, shell.getAsLong())
-                && killProcessGroup(shell.getAsLong());
+                && killSession(shell.getAsLong());
         if (grouped) {
             descendants.forEach(ProcessHandle::destroyForcibly);
             process.destroyForcibly();
@@ -139,29 +140,47 @@ final class LinuxScriptPty {
     }
 
     /**
-     * Kills every process whose process group is {@code group}. The shell is its session and group leader
-     * (script runs it with setsid), so the group holds the shell's jobs and any child whose parent exited: that
-     * child is reparented to init or a subreaper, outside the tree of {@code script}, so the walk cannot reach it.
-     * A group id that names no group makes {@code kill} fail, and
-     * the caller falls back to the tree walk.
+     * Kills every process of the shell's session. The shell is the session leader (script runs it with setsid), so
+     * the session holds its own group and the group of each job an interactive shell started with job control,
+     * including a process that outlived its parent: it is reparented outside the tree of {@code script}, so the
+     * walk cannot reach it, and it is not in the shell's group, so the group kill cannot either. A session id
+     * cannot name another session while any member lives, so enumerating by it is safe. Members are signalled in
+     * rounds, because one may fork while the others are being killed; a session that still has members after the
+     * last round makes the caller fall back to the tree walk.
      */
-    private static boolean killProcessGroup(long group) {
-        var builder = new ProcessBuilder(SHELL, "-c", "kill -KILL -\"$1\"", "sh", Long.toString(group))
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD);
-        builder.environment().clear();
-        builder.environment().put("PATH", "/usr/bin:/bin");
-        try {
-            Process kill = builder.start();
-            if (!kill.waitFor(START_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-                kill.destroyForcibly();
+    private static boolean killSession(long session) {
+        for (int round = 0; round < KILL_ROUNDS; round++) {
+            List<ProcessHandle> members = sessionMembers(session);
+            if (members.isEmpty()) {
+                return round > 0;
+            }
+            members.forEach(ProcessHandle::destroyForcibly);
+            try {
+                Thread.sleep(KILL_ROUND_PAUSE_MILLIS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
                 return false;
             }
-            return kill.exitValue() == 0;
-        } catch (IOException failure) {
-            return false;
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            return false;
+        }
+        return sessionMembers(session).isEmpty();
+    }
+
+    private static List<ProcessHandle> sessionMembers(long session) {
+        return ProcessHandle.allProcesses().filter(handle -> sessionOf(handle.pid()) == session).toList();
+    }
+
+    /**
+     * The session id of {@code pid} read from {@code /proc/<pid>/stat}, or {@code -1} when the process is gone. The
+     * command name sits in parentheses and may hold spaces, so the fields are read after the last {@code )}: state,
+     * parent, group, session.
+     */
+    private static long sessionOf(long pid) {
+        try {
+            String stat = Files.readString(Path.of("/proc", Long.toString(pid), "stat"));
+            String[] fields = stat.substring(stat.lastIndexOf(')') + 2).split(" ");
+            return Long.parseLong(fields[3]);
+        } catch (IOException | RuntimeException unreadable) {
+            return -1;
         }
     }
 
