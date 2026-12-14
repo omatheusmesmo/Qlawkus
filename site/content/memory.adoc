@@ -91,7 +91,7 @@ The Memory page of the xref:console.adoc[console] lists each fact with its sourc
 
 The nightly memory review removes every fact whose `valid_until` has passed, before it looks for duplicates, and logs how many in the run's `expired` count. A fact written before these keys existed has neither, so it loads, is recalled and is never removed by this rule. An `origin` the model invents is treated as `owner`, so a typo never makes a fact expire.
 
-Two limits to know about. An expired fact is still recalled until the next review runs (03:30 by default), so a short TTL does not mean a fact vanishes on the minute. And storing the same text again while it is still in memory does not extend its expiry, because the store recognises the text and skips the write.
+An expired fact is never injected into a reply and never returned by `searchMemories`, even in the hours before the review deletes it. The cut-off is applied after the search, so a search that matched an expired fact returns one result fewer rather than a replacement. One limit to know about: storing the same text again while it is still in memory does not extend its expiry, because the store recognises the text and skips the write.
 
 === Transient state is not a fact
 

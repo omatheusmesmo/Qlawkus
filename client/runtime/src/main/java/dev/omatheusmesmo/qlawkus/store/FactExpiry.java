@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.store;
 
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.store.embedding.EmbeddingMatch;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -22,7 +25,20 @@ public final class FactExpiry {
   }
 
   public static Optional<Instant> validUntil(Map<String, String> metadata) {
-    String value = metadata.get(KEY);
+    return parse(metadata.get(KEY));
+  }
+
+  /** Whether a retrieved segment has expired; a segment with no readable value never has. */
+  public static boolean expired(TextSegment segment, Instant now) {
+    return parse(segment.metadata().getString(KEY)).map(until -> !until.isAfter(now)).orElse(false);
+  }
+
+  /** The matches that are still valid at {@code now}. */
+  public static List<EmbeddingMatch<TextSegment>> dropExpired(List<EmbeddingMatch<TextSegment>> matches, Instant now) {
+    return matches.stream().filter(match -> !expired(match.embedded(), now)).toList();
+  }
+
+  private static Optional<Instant> parse(String value) {
     if (value == null || value.isBlank()) {
       return Optional.empty();
     }
