@@ -26,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
+import dev.omatheusmesmo.qlawkus.session.CrewSessionId;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
@@ -1204,7 +1205,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 count(crew, WorkerState.CANCELLED), count(crew, WorkerState.INTERRUPTED));
         ActivityRecorder.recordSafely(activityLog, new ActivityEntry(at, ActivityKind.CREW, crew.id(), outcome,
                 took.toMillis(), crew.origin() == null ? null : crew.origin().providerId(),
-                ConversationId.CREW_PREFIX + crew.id()));
+                CrewSessionId.of(crew.id())));
     }
 
     private void meterWorker(Instant startedAt, WorkerState outcome, Instant at) {

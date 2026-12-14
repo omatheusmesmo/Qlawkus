@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.session.CrewSessionId;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
@@ -72,10 +72,11 @@ public class DiscordCrewSessions {
     void warm() {
         try {
             for (Session recorded : store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED)) {
-                if (recorded.kind() != SessionKind.CREW || !recorded.id().startsWith(ConversationId.CREW_PREFIX)) {
+                Optional<String> recordedCrew = CrewSessionId.crewIdOf(recorded.id());
+                if (recorded.kind() != SessionKind.CREW || recordedCrew.isEmpty()) {
                     continue;
                 }
-                String crewId = recorded.id().substring(ConversationId.CREW_PREFIX.length());
+                String crewId = recordedCrew.get();
                 recorded.bindings().stream()
                         .filter(binding -> PROVIDER.equals(binding.providerId()) && binding.threadId() != null)
                         .findFirst()
@@ -140,7 +141,7 @@ public class DiscordCrewSessions {
         SessionBinding binding = new SessionBinding(PROVIDER, place.get().parentChannelId(),
                 place.get().threadId().get());
         try {
-            String id = ConversationId.CREW_PREFIX + crewId;
+            String id = CrewSessionId.of(crewId);
             Optional<Session> previous = store.findRecorded(id);
             if (previous.filter(saved -> saved.bindings().equals(List.of(binding))).isPresent()) {
                 return;
