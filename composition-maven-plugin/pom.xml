@@ -20,7 +20,7 @@
     <properties>
         <!-- Plain module (no Quarkus plugin) - give the parent's @{argLine} an empty default. -->
         <argLine></argLine>
-        <maven.version>3.10.2</maven.version>
+        <maven.version>3.10.3</maven.version>
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
         <woodstox.version>7.3.0</woodstox.version>
         <!-- slf4j-api (test only): instantiating MavenProject in the reactor-catalog test triggers
