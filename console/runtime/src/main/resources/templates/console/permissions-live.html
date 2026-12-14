@@ -1,0 +1,141 @@
+<div id="permissions-live" hx-get="/console/permissions/live" hx-trigger="qk-refresh" hx-swap="outerHTML">
+
+<section class="panel permission-presets" aria-labelledby="permission-preset-title">
+    <div>
+        <p class="eyebrow">Starting point</p>
+        <h2 id="permission-preset-title">Policy preset</h2>
+        <p class="muted">Current: <strong>{currentPreset}</strong>. Applying a preset replaces runtime overrides. Reset drops every runtime change and keeps the configuration.</p>
+    </div>
+    <div class="permission-preset-actions" aria-label="Apply a permission preset">
+        {#for preset in presets}
+        <form hx-post="/api/admin/permissions/presets/{preset}" hx-target="#permission-result" hx-swap="none"
+              data-confirm-action="Apply preset" data-confirm-target="{preset}"
+              data-confirm="This replaces all runtime group and tool overrides." data-refresh-target="#permissions-live">
+            <button class="btn {#if preset == currentPreset}btn-primary{#else}btn-secondary{/if}" type="submit"
+                    data-ok="Applied the {preset} preset.">{preset}</button>
+        </form>
+        {/for}
+        <form hx-post="/api/admin/permissions/reset" hx-target="#permission-result" hx-swap="none"
+              data-confirm-action="Reset permissions" data-confirm-target="runtime changes"
+              data-confirm="This drops every runtime group cell, operation default and tool exception, and the preset they came from." data-refresh-target="#permissions-live">
+            <button class="btn btn-danger" type="submit" data-ok="Reset every runtime permission change.">reset</button>
+        </form>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="permission-matrix-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Live policy</p>
+            <h2 id="permission-matrix-title">Operation matrix</h2>
+        </div>
+        <div class="permission-legend" aria-label="Permission levels">
+            <span class="permission-level level-allow">allow</span>
+            <span class="permission-level level-ask">ask</span>
+            <span class="permission-level level-deny">deny</span>
+        </div>
+    </div>
+    <p class="muted">The first row sets the default for every group. A group cell overrides that operation for tools in the group. Tool-specific exceptions take precedence over both. The pressed level is the one in force.</p>
+    <div class="permission-table-wrap" role="region" aria-label="Permission matrix" tabindex="0">
+        <table class="tbl permissions-table">
+            <thead>
+            <tr>
+                <th scope="col">Group</th>
+                {#for operation in operations}
+                <th scope="col">{operation.label}</th>
+                {/for}
+            </tr>
+            </thead>
+            <tbody>
+            {#for row in rows}
+            <tr class="{#if row.defaults}permission-default-row{/if}">
+                <th scope="row">
+                    <span>{row.label}</span>
+                    {#if row.defaults}<span class="pill pill-warn">fallback</span>{/if}
+                </th>
+                {#for cell in row.cells}
+                <td>
+                    <form class="permission-cell-form" role="group" aria-label="{row.label} {cell.label}"
+                          hx-put="/api/admin/permissions/cells/{cell.group}/{cell.operation}"
+                          hx-target="#permission-result" hx-swap="none" data-refresh-target="#permissions-live">
+                        <div class="permission-segments">
+                            {#for choice in cell.choices}
+                            <button class="permission-segment level-{choice.level}" type="submit" name="level"
+                                    value="{choice.level}" aria-pressed="{choice.current}"
+                                    aria-label="Set {row.label} {cell.label} to {choice.level}"
+                                    {#if choice.current}disabled{/if}>{choice.level}</button>
+                            {/for}
+                        </div>
+                    </form>
+                    <details class="permission-why">
+                        <summary>Why?</summary>
+                        <p>{cell.source}</p>
+                        {#if row.defaults}
+                        <p>Used when no group cell or tool exception is set.</p>
+                        {#else}
+                        <p>{cell.tools} classified tools in this group and operation. A tool-specific exception can override this cell.</p>
+                        {/if}
+                    </details>
+                </td>
+                {/for}
+            </tr>
+            {/for}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel" aria-labelledby="permission-tools-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Exact-name rules</p>
+            <h2 id="permission-tools-title">Tool exceptions</h2>
+        </div>
+        <span class="pill">{toolOverrides.size} overrides</span>
+    </div>
+    <p class="muted">Per-tool exceptions can be changed with `/permissions tool &lt;name&gt; &lt;allow|ask|deny&gt;` or the admin API.</p>
+    <table class="tbl tbl-stack">
+        <thead><tr><th scope="col">Tool</th><th scope="col">Group</th><th scope="col">Operation</th><th scope="col">Level</th><th scope="col">Why?</th></tr></thead>
+        <tbody>
+        {#for tool in toolOverrides}
+            <tr>
+                <td class="mono" data-label="Tool">{tool.tool}</td>
+                <td data-label="Group">{tool.group}</td>
+                <td data-label="Operation">{tool.operation}</td>
+                <td data-label="Level"><span class="permission-level level-{tool.level}">{tool.level}</span></td>
+                <td data-label="Why?">{tool.explanation}</td>
+            </tr>
+        {#else}
+            <tr><td colspan="5" class="muted">No per-tool exceptions are configured.</td></tr>
+        {/for}
+        </tbody>
+    </table>
+</section>
+
+<section class="panel" aria-labelledby="permission-audit-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Recent decisions</p>
+            <h2 id="permission-audit-title">Change history</h2>
+        </div>
+        <span class="pill">latest 100</span>
+    </div>
+    <table class="tbl tbl-stack">
+        <thead><tr><th scope="col">When</th><th scope="col">Actor</th><th scope="col">Channel</th><th scope="col">Change</th><th scope="col">Approval</th></tr></thead>
+        <tbody>
+        {#for entry in audit}
+            <tr>
+                <td data-label="When"><time datetime="{entry.at}">{entry.at}</time></td>
+                <td class="mono" data-label="Actor">{entry.actor}</td>
+                <td data-label="Channel">{entry.channel}</td>
+                <td data-label="Change"><span class="mono">{entry.target}</span><br><span class="muted">{entry.before} &rarr; {entry.after}</span></td>
+                <td class="mono" data-label="Approval">{#if entry.requestId}{entry.requestId}{#else}-{/if}</td>
+            </tr>
+        {#else}
+            <tr><td colspan="5" class="muted">No permission changes yet.</td></tr>
+        {/for}
+        </tbody>
+    </table>
+</section>
+
+</div>

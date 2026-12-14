@@ -112,6 +112,22 @@
       return;
     }
     var successful = xhr.status >= 200 && xhr.status < 300;
+    var refreshSelector = source && source.getAttribute("data-refresh-target");
+    if (successful && refreshSelector) {
+      var refreshed = document.querySelector(refreshSelector);
+      var outcome = null;
+      try {
+        outcome = JSON.parse(xhr.responseText);
+      } catch (ignored) {
+      }
+      var announced = source.hasAttribute("data-ok") ? source : source.querySelector("[data-ok]");
+      var done = (outcome && outcome.message) || (announced && announced.getAttribute("data-ok")) || "Done.";
+      window.qlawkusToast(done, "ok");
+      if (refreshed) {
+        htmx.trigger(refreshed, "qk-refresh");
+      }
+      return;
+    }
     if (successful && source && source.hasAttribute("data-refresh-on-success")) {
       window.location.reload();
       return;
