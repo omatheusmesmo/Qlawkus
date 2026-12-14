@@ -1,0 +1,27 @@
+name: Smoke Script
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/smoke-image.sh'
+      - 'scripts/test-smoke-image.sh'
+      - '.github/workflows/smoke-image-script.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-script:
+    name: Image smoke script test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the smoke against fake images
+        run: scripts/test-smoke-image.sh
