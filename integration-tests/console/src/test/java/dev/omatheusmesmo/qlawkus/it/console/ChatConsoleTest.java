@@ -65,4 +65,25 @@ class ChatConsoleTest {
     assertTrue(script.contains("toolProgress: mode"), "the JSON body carries the mode");
     assertTrue(script.contains("body.append('toolProgress', mode)"), "the multipart body carries the mode");
   }
+
+  @Test
+  void script_turnsSendIntoStopAndCancelsTheTurnById() {
+    String script = given().when().get("/console/chat.js")
+        .then().statusCode(200)
+        .extract().asString();
+    assertTrue(script.contains("'/turns/' + turnId + '/cancel'"), "Stop calls the cancel endpoint with the turn id");
+    assertTrue(script.contains("event === 'session'"), "the turn id is read from the session event");
+    assertTrue(script.contains("send.textContent = on ? 'Stop' : 'Send'"), "Send turns into Stop while streaming");
+  }
+
+  @Test
+  void script_stopsOnEscapeAndKeepsThePartialReplyMarkedAsStopped() {
+    String script = given().when().get("/console/chat.js")
+        .then().statusCode(200)
+        .extract().asString();
+    assertTrue(script.contains("event.key === 'Escape'"), "Escape does the same as the button");
+    assertTrue(script.contains("event === 'cancelled'"), "the cancelled event ends the turn as stopped");
+    assertTrue(script.contains("is-stopped"), "the partial reply is marked as stopped");
+    assertTrue(script.contains("AbortController"), "a turn stopped before its id arrives is aborted locally");
+  }
 }
