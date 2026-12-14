@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2
-          key: m2-${{ runner.os }}-build-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          key: m2-${{ runner.os }}-build-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.mvn/extensions.xml') }}
           restore-keys: |
             m2-${{ runner.os }}-build-
             m2-${{ runner.os }}-
