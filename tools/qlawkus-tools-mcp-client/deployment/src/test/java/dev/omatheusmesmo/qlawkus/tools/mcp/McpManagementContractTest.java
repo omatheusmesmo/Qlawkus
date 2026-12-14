@@ -143,6 +143,42 @@ class McpManagementContractTest {
     }
 
     @Test
+    void aServerThatIsGoneIsReportedWithTheStepThatFailed() throws Exception {
+        String url;
+        try (var server = new FakeMcpHttpServer()) {
+            url = server.url();
+        }
+        var gone = new McpConnection("gone", McpTransport.HTTP, true, url, List.of(), Map.of(), Map.of(), null);
+
+        var failure = assertThrows(McpRegistryException.class, () -> registry.put(gone));
+
+        assertTrue(failure.getMessage().contains("previous connection preserved"), failure.getMessage());
+        assertTrue(failure.getMessage().matches(".*failed during (initialization|tool listing): \\w+.*"),
+                failure.getMessage());
+    }
+
+    @Test
+    void anOAuthServerThatIsGoneIsReportedAsATokenRequest() throws Exception {
+        String tokenEndpoint;
+        try (var provider = new FakeMcpOAuthServer()) {
+            tokenEndpoint = provider.tokenEndpoint();
+        }
+        try (var server = new FakeMcpHttpServer()) {
+            String alias = "qlawkus.mcp.servers.gone-oauth.oauth.client-secret";
+            secrets.setSecret(alias, FakeMcpOAuthServer.CLIENT_SECRET);
+            var oauth = new McpOAuth(McpOAuthGrant.CLIENT_CREDENTIALS, tokenEndpoint, null, null,
+                    "fixture-client", alias, List.of("tools:read"), null, server.url());
+            var gone = new McpConnection("gone-oauth", McpTransport.HTTP, true, server.url(), List.of(), Map.of(),
+                    Map.of(), null, oauth);
+
+            var failure = assertThrows(McpRegistryException.class, () -> registry.put(gone));
+
+            assertTrue(failure.getMessage().contains("failed during token request"), failure.getMessage());
+            assertFalse(failure.getMessage().contains(FakeMcpOAuthServer.CLIENT_SECRET));
+        }
+    }
+
+    @Test
     void upstreamStderrAndCredentialValuesStayOutOfApplicationLogs() throws Exception {
         var records = new CopyOnWriteArrayList<String>();
         Handler capture = new Handler() {

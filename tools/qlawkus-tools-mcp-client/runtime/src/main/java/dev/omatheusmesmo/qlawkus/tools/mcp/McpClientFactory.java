@@ -46,8 +46,10 @@ final class McpClientFactory {
     McpClient client = null;
     Runnable stopServer = () -> { };
     Runnable afterStart = () -> { };
+    McpDiscoveryProgress progress = new McpDiscoveryProgress();
     try {
       endpoints.require(connection);
+      progress.enter("transport setup");
       if (isHttp(connection)) {
         McpHttpClientBuilder http = new McpHttpClientBuilder(vertx, endpoints)
             .connectTimeout(config.discoveryTimeout());
@@ -55,7 +57,7 @@ final class McpClientFactory {
             .url(connection.url())
             .httpClientBuilder(http)
             .executor(ioExecutor)
-            .customHeaders((Supplier<Map<String, String>>) () -> headers(connection))
+            .customHeaders((Supplier<Map<String, String>>) () -> headers(connection, progress))
             .logRequests(false).logResponses(false)
             .subsidiaryChannel(false).build();
       } else {
@@ -85,8 +87,11 @@ final class McpClientFactory {
           .subscribeToPromptListChanges(false).logHandler(message -> {})
           .toolExecutionTimeoutErrorMessage("MCP_TOOL_TIMEOUT");
       if (connection.protocolVersion() != null) builder.protocolVersion(connection.protocolVersion());
+      progress.enter("initialization");
       client = builder.build();
+      progress.enter("tool listing");
       List<ToolSpecification> tools = client.listTools();
+      progress.enter("tool validation");
       McpConnectionValidator.require(tools.size() <= config.maxToolsPerServer(), "MCP server tool limit exceeded");
       Set<String> names = new HashSet<>();
       List<ToolSpecification> validated = new ArrayList<>();
@@ -104,7 +109,7 @@ final class McpClientFactory {
     } catch (Exception failure) {
       if (client != null) close(client);
       else if (transport != null) close(transport);
-      throw new McpRegistryException("MCP connection failed validation or discovery");
+      throw McpDiscoveryFailure.of(connection.id(), progress, failure);
     }
   }
 
@@ -128,11 +133,16 @@ final class McpClientFactory {
     };
   }
 
-  private Map<String, String> headers(McpConnection connection) {
+  private Map<String, String> headers(McpConnection connection, McpDiscoveryProgress progress) {
     Map<String, String> headers = new HashMap<>(resolve(connection.headerSecretRefs(), true));
     if (connection.oauth() != null) {
       McpConnectionValidator.require(oauth != null, "MCP OAuth support is unavailable");
-      headers.put("Authorization", oauth.authorizationHeader(connection));
+      try {
+        headers.put("Authorization", oauth.authorizationHeader(connection));
+      } catch (RuntimeException failure) {
+        progress.tokenFailed(failure);
+        throw failure;
+      }
     }
     return headers;
   }
