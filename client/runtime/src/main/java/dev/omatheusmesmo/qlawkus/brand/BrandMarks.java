@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.brand;
 
+import dev.omatheusmesmo.qlawkus.card.CardState;
+
 /**
  * The status marks every surface renders the same way, so a state reads alike on each platform and a system
  * message is recognisable without colour (Telegram and WhatsApp have none). The marks are plain Unicode, not
@@ -19,6 +21,17 @@ public final class BrandMarks {
     private static final int MAX_SEGMENTS = 10;
 
     private BrandMarks() {
+    }
+
+    /** The mark of a card state, the one every surface shows before the card's title. */
+    public static String of(CardState state) {
+        return switch (state) {
+            case WORKING -> WORKING;
+            case DONE -> DONE;
+            case NEEDS_YOU -> NEEDS_YOU;
+            case FAILED -> FAILED;
+            case WAITING -> WAITING;
+        };
     }
 
     /**

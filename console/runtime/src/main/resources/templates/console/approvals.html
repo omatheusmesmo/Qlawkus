@@ -7,12 +7,14 @@
 
 <section class="panel">
     <table class="tbl tbl-stack">
-        <thead><tr><th>Tool</th><th>Preview</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Request</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
         <tbody>
         {#for r in requests}
             <tr id="approval-{r.id}">
-                <td class="mono" data-label="Tool">{r.toolName}</td>
-                <td class="mono" data-label="Preview">{r.preview}</td>
+                <td data-label="Request">
+                    {#include console/card card=r.card /}
+                    <p class="approval-detail mono muted">{r.toolName}: {r.preview}</p>
+                </td>
                 <td data-label="Status">{r.status}</td>
                 <td data-label="Expires">{r.expiresAt}</td>
                 <td data-label="Actions">
@@ -27,7 +29,7 @@
                 </td>
             </tr>
         {#else}
-            <tr><td colspan="5" class="muted">No approval requests yet.</td></tr>
+            <tr><td colspan="4" class="muted">No approval requests yet.</td></tr>
         {/for}
         </tbody>
     </table>

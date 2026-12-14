@@ -56,6 +56,47 @@ class ApprovalsConsoleTest {
   }
 
   @Test
+  void aPendingRequestIsDrawnAsTheSameCardTheChannelsShow() {
+    String id = pendingId("card-owner@example.com");
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("class=\"msg-card msg-card-needs-you\""))
+        .body(containsString("data-card-kind=\"approval\""))
+        .body(containsString("Approval needed"))
+        .body(containsString("Request " + id))
+        .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\""));
+  }
+
+  @Test
+  void aDecidedRequestShowsItsSettledCardWithoutTheDecisionButtons() {
+    String id = pendingId("settled-owner@example.com");
+    approvals.deny(id, "console-test");
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("class=\"msg-card msg-card-done\""))
+        .body(containsString("Denied, so nothing ran."))
+        .body(not(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\"")));
+  }
+
+  @Test
+  void markupAndLinksFromAToolReachThePageAsText() {
+    approvals.requestApproval("<img src=x onerror=alert(1)> [x](http://e.test)",
+        "{\"to\":\"markup-owner@example.com\"}", "console-test",
+        new AgentDeliveryContext.Snapshot(null, null, null));
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("&lt;img src=x onerror=alert(1)&gt; [x](http://e.test)"))
+        .body(not(containsString("<img src=x")))
+        .body(not(containsString("href=\"http://e.test\"")));
+  }
+
+  @Test
   void sharedNav_linksTheApprovalsPage() {
     ConsoleAuth.session()
         .when().get("/console/skills")

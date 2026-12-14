@@ -15,6 +15,7 @@ import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -275,6 +276,18 @@ public class ApprovalService implements ApprovalGate {
 
     public List<ApprovalRequest> list() {
         return store.list();
+    }
+
+    /**
+     * The card that shows {@code request} to the owner on a surface that draws it later, such as the console: the
+     * prompt as it was sent while the request waits, and the settled card once it is decided. The hold's context
+     * line is not stored, so a card rebuilt here can lack that one line.
+     */
+    public MessageCard cardFor(ApprovalRequest request) {
+        boolean matrixAsks = !request.isOwnerAction()
+                && permissions.levelOf(request.toolName()) == PermissionLevel.ASK;
+        MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks);
+        return request.status() == ApprovalStatus.PENDING ? prompt : ApprovalCards.settled(prompt, request);
     }
 
     public Optional<ApprovalRequest> find(String id) {
