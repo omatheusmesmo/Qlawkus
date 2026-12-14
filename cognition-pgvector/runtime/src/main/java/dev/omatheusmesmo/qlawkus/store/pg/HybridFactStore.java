@@ -170,7 +170,8 @@ public class HybridFactStore implements FactStore {
 
   private List<String> texts(EmbeddingSearchRequest request) {
     EmbeddingSearchResult<TextSegment> result = embeddingStore.search(request);
-    return result.matches().stream().map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
+    return FactExpiry.dropExpired(result.matches(), Instant.now()).stream()
+        .map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
   }
 
   private static Map<String, String> stringify(Map<String, Object> metadata) {

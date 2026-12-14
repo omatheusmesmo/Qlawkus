@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
@@ -101,7 +102,7 @@ public class PgFactStore implements FactStore {
         .build()
     );
 
-        return results.matches().stream()
+        return FactExpiry.dropExpired(results.matches(), Instant.now()).stream()
                 .map(EmbeddingMatch::embedded)
                 .map(TextSegment::text)
                 .toList();
@@ -118,7 +119,7 @@ public class PgFactStore implements FactStore {
             .filter(metadataKey("source").isEqualTo(source))
             .build());
 
-    return results.matches().stream()
+    return FactExpiry.dropExpired(results.matches(), Instant.now()).stream()
         .map(EmbeddingMatch::embedded)
         .map(TextSegment::text)
         .toList();

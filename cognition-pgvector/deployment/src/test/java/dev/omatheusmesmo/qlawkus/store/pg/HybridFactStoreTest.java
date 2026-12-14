@@ -122,6 +122,19 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
     assertEquals(1, removed);
   }
 
+  @Test
+  void anExpiredFactIsNotRecalledByASearch() {
+    HybridFactStore store = store(new FakeRepo());
+    Instant now = Instant.now();
+    store.store("stale", Map.of("source", MemorySource.REMEMBER_TOOL.value(),
+        FactExpiry.KEY, FactExpiry.stamp(now.minusSeconds(60))));
+    store.store("fresh", Map.of("source", MemorySource.REMEMBER_TOOL.value(),
+        FactExpiry.KEY, FactExpiry.stamp(now.plusSeconds(3600))));
+
+    assertEquals(List.of("fresh"), store.search("anything", 10, 0.0));
+    assertEquals(List.of("fresh"), store.searchBySource("anything", MemorySource.REMEMBER_TOOL.value(), 10, 0.0));
+  }
+
   /** Fake repository: in-memory flags, no EntityManager, overrides only what the store calls. */
   private static final class FakeRepo extends EmbeddingRepository {
 

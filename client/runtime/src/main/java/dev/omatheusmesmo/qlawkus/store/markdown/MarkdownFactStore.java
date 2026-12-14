@@ -388,7 +388,8 @@ public class MarkdownFactStore implements FactStore {
 
   private List<String> texts(EmbeddingSearchRequest request) {
     EmbeddingSearchResult<TextSegment> result = store.search(request);
-    return result.matches().stream().map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
+    return FactExpiry.dropExpired(result.matches(), Instant.now()).stream()
+        .map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
   }
 
   private static TextSegment segment(String content, Map<String, String> metadata) {

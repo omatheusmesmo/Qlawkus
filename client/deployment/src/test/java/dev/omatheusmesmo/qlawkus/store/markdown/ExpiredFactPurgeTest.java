@@ -64,6 +64,17 @@ class ExpiredFactPurgeTest {
   }
 
   @Test
+  void anExpiredFactIsNotRecalledByASearchBeforeTheReviewRemovesIt() {
+    MarkdownFactStore store = store();
+    Instant now = Instant.now();
+    store.store("The staging server listens on port 5433", validUntil(now.minusSeconds(60)));
+    store.store("The build agent has Java 25", validUntil(now.plusSeconds(3600)));
+
+    assertEquals(List.of("The build agent has Java 25"), store.search("anything", 10, 0.0));
+    assertEquals(List.of("The build agent has Java 25"), store.searchBySource("anything", "remember-tool", 10, 0.0));
+  }
+
+  @Test
   void aSecondPurgeFindsNothingLeftToRemove() {
     MarkdownFactStore store = store();
     store.store("The staging server listens on port 5433", validUntil(NOW.minusSeconds(60)));
