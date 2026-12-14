@@ -18,6 +18,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -46,11 +47,12 @@ public class AgentStream {
     private final ReplyLanguageResolver languages;
     private final ConversationLifecycle lifecycle;
     private final TaskLedgers ledgers;
+    private final TurnRegistry turns;
 
     @Inject
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
-            ConversationLifecycle lifecycle, TaskLedgers ledgers) {
+            ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns) {
         this.agent = agent;
         this.activity = activity;
         this.redactor = redactor;
@@ -59,6 +61,7 @@ public class AgentStream {
         this.languages = languages;
         this.lifecycle = lifecycle;
         this.ledgers = ledgers;
+        this.turns = turns;
     }
 
     public Multi<AgentEvent> stream(String conversationId, String message) {
@@ -82,14 +85,26 @@ public class AgentStream {
      * that subscribes is left as it was found.
      */
     public Multi<AgentEvent> stream(String conversationId, String message, AgentDeliveryContext.Snapshot origin) {
-        return Multi.createFrom().deferred(() -> openFrom(origin, conversationId, message));
+        return stream(conversationId, message, origin, UUID.randomUUID().toString());
     }
 
-    private Multi<AgentEvent> openFrom(AgentDeliveryContext.Snapshot origin, String conversationId, String message) {
+    /**
+     * Like {@link #stream(String, String, AgentDeliveryContext.Snapshot)}, with a turn id the caller chose, so
+     * {@link TurnRegistry#cancel} can stop the turn while it runs. A turn that is cancelled ends with an
+     * {@link AgentEvent.Cancelled} in place of the {@link AgentEvent.Done}.
+     */
+    public Multi<AgentEvent> stream(String conversationId, String message, AgentDeliveryContext.Snapshot origin,
+            String turnId) {
+        return Multi.createFrom().deferred(() -> openFrom(origin, conversationId, message, turnId));
+    }
+
+    private Multi<AgentEvent> openFrom(AgentDeliveryContext.Snapshot origin, String conversationId, String message,
+            String turnId) {
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(origin);
         try {
-            return open(conversationId, message);
+            return open(conversationId, message, languages.resolve(conversationId, message, AgentReplyStyle.DEFAULT),
+                    turnId);
         } finally {
             delivery.restore(previous);
         }
@@ -100,6 +115,10 @@ public class AgentStream {
     }
 
     private Multi<AgentEvent> open(String conversationId, String message, AgentReplyStyle replyStyle) {
+        return open(conversationId, message, replyStyle, UUID.randomUUID().toString());
+    }
+
+    private Multi<AgentEvent> open(String conversationId, String message, AgentReplyStyle replyStyle, String turnId) {
         AgentTurn logged = AgentTurn.open(conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
                 .request(message);
         ledgers.turnStarted(conversationId, message);
@@ -122,10 +141,24 @@ public class AgentStream {
             }
             throw e;
         }
-        return events.onItem().transformToIterable(turn::translate)
-                .onCompletion().continueWith(turn::done)
+        TurnRegistry.Handle handle = turns.open(turnId);
+        AtomicReference<Boolean> stopped = new AtomicReference<>(Boolean.FALSE);
+        Multi<Optional<ChatEvent>> merged = Multi.createBy().merging().streams(
+                events.map(Optional::of).onCompletion().continueWith(Optional.empty()),
+                handle.cancellation().map(signal -> Optional.<ChatEvent>empty()));
+        return merged.select().first(item -> {
+                    if (item.isPresent()) {
+                        return true;
+                    }
+                    stopped.set(handle.cancelled());
+                    return false;
+                })
+                .map(Optional::get)
+                .onItem().transformToIterable(turn::translate)
+                .onCompletion().continueWith(() -> stopped.get() ? turn.cancelled() : turn.done())
                 .onTermination().invoke((failure, cancelled) -> {
-                    String outcome = AgentTurn.outcomeOf(failure, cancelled);
+                    turns.close(turnId);
+                    String outcome = AgentTurn.outcomeOf(failure, cancelled || handle.cancelled());
                     logged.close(outcome, failure == null ? null : FailureSummary.of(failure, redactor::redact));
                     ledgers.turnFinished(conversationId, outcome);
                     streamedTools.release(conversationId);
@@ -171,6 +204,10 @@ public class AgentStream {
                 recordUsage(completed);
             }
             return out;
+        }
+
+        List<AgentEvent> cancelled() {
+            return List.of(new AgentEvent.Cancelled(millisSince(startedAt)));
         }
 
         List<AgentEvent> done() {

@@ -74,6 +74,8 @@ class ApiResourceToolEventsTest {
 
     assertEquals(List.of("session", "tool-start", "tool-end", "message", "done"), names(events),
         "a turn that calls one tool emits session, then tool-start, tool-end, the reply, then done: " + events);
+    assertFalse(json(events.get(0)).path("turnId").asString().isBlank(),
+        "the session event carries the id that cancels this turn: " + events.get(0));
     SseEvent text = events.get(3);
     assertEquals("All done.", text.data(), "the text event keeps the bare data: line and no event name");
 

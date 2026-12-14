@@ -98,7 +98,7 @@ It is counted when the model requests a tool (`ToolProgressRouter` observes the 
 The class comes from `PermissionPolicy.matrix().resolve(tool)`, the lookup the approval gate uses, so a build-time tool and a dynamic MCP tool are classified here as everywhere else; `TurnWork.highest` orders the classes explicitly.
 `ModelProblems.isToolCeiling` recognizes the ceiling by message, since neither library raises a type of its own (a plain `RuntimeException` from quarkus-langchain4j's "exceeded N sequential tool executions" and langchain4j's "exceeded N tool calling round trips").
 `ToolCeilingRecognitionTest` drives the real ceiling, so a library that rewords it fails there.
-Nothing else retries a turn: `ApiResource.chatSync` and `AgentStream` make one call.
+Nothing else retries a turn: `ApiResource.chatSync` and `AgentStream` make one call. A streamed turn can be stopped by id: `AgentStream` registers each turn in `TurnRegistry` and merges a cancel signal into the model stream, so `TurnRegistry.cancel` (the `POST /api/chat/turns/{turnId}/cancel` endpoint) ends it with `AgentEvent.Cancelled` and the outcome `cancelled`; the cancel reaches the model and tool loop through the same upstream cancel that closing the stream sends, which `AgentStreamCancellationTest` pins. A tool already running finishes and its result is stored, which is why the conversation stays valid (`TurnCancellationTest`, #867).
 Pinned by `MessagingOrchestratorTest`, `MessagingOrchestratorLogTest`, `ToolProgressRouterWorkTest` and `ToolCeilingRecognitionTest`; the owner-facing text is under "When a turn stops at the limit" in `site/content/messaging.adoc`.
 
 ## Tool quarantine

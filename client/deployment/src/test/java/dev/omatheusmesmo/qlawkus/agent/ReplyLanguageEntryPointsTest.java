@@ -77,7 +77,7 @@ class ReplyLanguageEntryPointsTest {
         Event<ToolActivityEvent> activity = mock(Event.class);
         AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class), resolver,
-                mock(ConversationLifecycle.class), mock(TaskLedgers.class));
+                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry());
         stream.stream("rest-stream", "olá").collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals(1, decisions.get());
         AgentReplyStyle voice = resolver.resolve("voice", "olá", AgentReplyStyle.speech(null));
@@ -120,7 +120,7 @@ class ReplyLanguageEntryPointsTest {
         AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class),
                 new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
-                mock(ConversationLifecycle.class), mock(TaskLedgers.class));
+                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry());
         stream.stream("rest-stream", "check the release").collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals("check the release", seen.get());
     }
