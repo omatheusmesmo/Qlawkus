@@ -33,13 +33,27 @@ public final class CardTextRenderer {
                 + dialect.escape(field.label() + ": " + field.value().value())));
         card.progress().ifPresent(progress ->
                 lines.add(dialect.escape(BrandMarks.progress(progress.done(), progress.total()))));
-        card.footer().ifPresent(footer -> lines.add(dialect.escape(footer)));
         List<String> commands = card.actions().stream().map(CardAction::command).filter(command -> !command.isEmpty())
                 .toList();
+        card.footer().filter(footer -> !footerNamedByCommand(footer, commands))
+                .ifPresent(footer -> lines.add(dialect.escape(footer)));
         if (!commands.isEmpty()) {
             lines.add(dialect.escape("Reply " + String.join(" or ", commands) + "."));
         }
         return String.join("\n", lines);
+    }
+
+    /**
+     * Whether the footer's last word (the request id in "Request 7f3a") is a whole word of a typed command, so the
+     * reply line already shows it and the footer would repeat it.
+     */
+    private static boolean footerNamedByCommand(String footer, List<String> commands) {
+        if (footer.isBlank()) {
+            return false;
+        }
+        String[] words = footer.strip().split("\\s+");
+        String lastWord = words[words.length - 1];
+        return commands.stream().anyMatch(command -> List.of(command.split("\\s+")).contains(lastWord));
     }
 
     /** The mark of the state a field carries and a space, or nothing for a field without one. */

@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -18,7 +21,7 @@ import java.util.function.Supplier;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
-public class CrewTools {
+public class CrewTools implements ApprovalSummary {
 
     static final String NO_NESTING = "Not run: a crew worker cannot start or cancel a crew.";
     static final String UNATTENDED_REFUSAL = "Not run: unattended runs start crews from a saved template.";
@@ -216,5 +219,10 @@ public class CrewTools {
                     .append(crew.summary());
         }
         return text.toString();
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return CrewSummaries.TABLE.describe(toolName, arguments);
     }
 }

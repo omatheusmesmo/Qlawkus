@@ -67,6 +67,18 @@ class ShellApprovalSummaryTest {
     }
 
     @Test
+    void applyingAPatchNamesTheWorkspaceAndNeverShowsItsText() throws Exception {
+        ApprovalEffect effect = describe("applyPatch",
+                "{\"patch\":\"*** Begin Patch\\n*** Add File: notes.md\\n+SECRET-123\\n*** End Patch\"}");
+
+        assertEquals("Approve applying a workspace patch?", effect.title());
+        assertEquals("Apply a multi-file patch to the workspace files", effect.summary());
+        assertEquals("Apply", effect.approveLabel());
+        assertEquals("Don't apply", effect.denyLabel());
+        assertFalse(effect.summary().contains("SECRET"));
+    }
+
+    @Test
     void anotherToolIsNotDescribed() throws Exception {
         assertEquals(Optional.empty(), ShellSummaries.TABLE.describe("readFile", JSON.readTree("{}")));
     }

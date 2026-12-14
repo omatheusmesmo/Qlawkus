@@ -185,7 +185,7 @@ When the model calls a gated tool:
 1. The arguments are canonicalised (keys sorted, whitespace removed) and checked. If they look like a credential, no request is created and the model is told so: pass the secret through the vault instead of an argument.
 2. A request is persisted with the exact arguments, a SHA-256 binding over the tool name and those arguments, a bounded redacted preview, and the conversation it came from.
 3. The tool does **not** run. The model receives a result saying the action was not run, that approval request `<id>` is pending, and that it must not retry or ask for confirmation in chat.
-4. If the conversation has a chat behind it (Telegram, Discord, Slack), the owner is told the id, the tool, the preview, and how to decide. On Telegram and Discord the notice carries Approve and Deny buttons; elsewhere it names the two commands. A request raised inside a thread is shown in that thread; if the thread cannot be reached, the notice goes to the chat instead.
+4. If the conversation has a chat behind it (Telegram, Discord, Slack), the owner gets the approval card: what the call will do, who asked and why it was held, the request id, and how to decide. On Telegram and Discord the notice carries Approve and Deny buttons; elsewhere it names the two commands. A request raised inside a thread is shown in that thread; if the thread cannot be reached, the notice goes to the chat instead.
 
 == Lifecycle
 
@@ -223,7 +223,7 @@ The notice for a new request is a card that says what will happen, in plain word
 
 ----
 Approve deleting an event?
-Delete the event "Call teste Meet"
+Delete the event "Example meeting"
 Asked in chat. Held by your permission settings.
 Expires in 24 h
 [Delete] [Keep]
@@ -231,11 +231,11 @@ Request 5a1f...
 ----
 
 * **Title.** Names the effect and ends in a question. A call with no summary reads "Approval needed".
-* **Summary.** One line, the sentence the tool wrote for the call. A call with no summary reads "Run <tool>"; the raw JSON of the arguments is never the headline. The exact arguments stay one step away: `GET /api/admin/approvals/{id}` and the `/console/approvals` page show them.
+* **Summary.** One line, the sentence the tool wrote for the call. Every tool that deletes, sends, cancels, disconnects, applies a patch or submits a review writes one. A call with no summary reads "Run <tool>"; the raw JSON of the arguments is never the headline. The exact arguments stay one step away: `GET /api/admin/approvals/{id}` and the `/console/approvals` page show them.
 * **Context.** Who asked (a chat turn, the heartbeat or a crew worker) and why the call was held (your permission settings, the unattended floor that holds deleting and sending when nobody is watching, a read-only conversation, or a tool that is not classified).
-* **Expiry.** Relative to when the request was made: "Expires in 24 h", "Expires in 90 min", "Expires in 3 days".
+* **Expiry.** Relative to when the request was made: "Expires in 24 h", "Expires in 90 min", "Expires in 3 days". The model is told the same lifetime ("pending for up to 24 h"), never a UTC timestamp.
 * **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card.
-* **Request id.** Shown once, in the footer, so it can be typed. On a channel without buttons the card is sent as text and ends with the two commands.
+* **Request id.** Shown once, so it can be typed. On a channel with buttons it is the footer. On a channel without buttons the card is sent as text, and its closing line names the two commands with the id, so the footer is left out and the id still reads once.
 
 The summary is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
 

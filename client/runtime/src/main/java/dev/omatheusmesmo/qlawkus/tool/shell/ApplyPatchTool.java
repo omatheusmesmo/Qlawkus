@@ -4,6 +4,9 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import com.fasterxml.jackson.databind.JsonNode;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.config.FileConfig;
 import dev.omatheusmesmo.qlawkus.dto.FileEdit;
 import dev.omatheusmesmo.qlawkus.dto.FileResult;
@@ -21,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Multi-file workspace patch in one call. Paths stay confined to the workspace; each changed file
@@ -28,7 +32,7 @@ import java.util.List;
  */
 @QlawTool
 @ApplicationScoped
-public class ApplyPatchTool {
+public class ApplyPatchTool implements ApprovalSummary {
 
     @Inject
     FileConfig config;
@@ -171,5 +175,10 @@ public class ApplyPatchTool {
 
     private String workspaceRelative(Path absolute) {
         return confinement.getWorkspacePath().relativize(absolute).toString().replace('\\', '/');
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ShellSummaries.TABLE.describe(toolName, arguments);
     }
 }

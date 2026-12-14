@@ -25,6 +25,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
@@ -418,7 +419,9 @@ public class ApprovalService implements ApprovalGate {
 
     private String modelNotice(ApprovalRequest request) {
         return "Not run: the tool " + request.toolName() + " needs owner approval. Approval request "
-                + request.id() + " is pending until " + request.expiresAt() + ". The action has NOT been executed. "
+                + request.id() + " is pending for up to "
+                + ApprovalCards.relative(Duration.between(request.createdAt(), request.expiresAt()))
+                + ". The action has NOT been executed. "
                 + "Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
                 + "conversation, and the outcome is passed back to you when this task resumes.";
     }

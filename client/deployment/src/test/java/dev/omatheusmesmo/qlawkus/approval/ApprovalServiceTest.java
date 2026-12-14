@@ -399,6 +399,14 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void theModelIsToldTheLifetimeInWordsNotAsAUtcInstant() {
+        String text = service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertTrue(text.contains("pending for up to 24 h"), text);
+        assertFalse(text.matches("(?s).*\\d{4}-\\d{2}-\\d{2}T.*"), text);
+    }
+
+    @Test
     void maxPendingRefusesTheRequestBeyondTheLimit() {
         service = newService(store, new TestConfig(Duration.ofHours(24), 1, 200));
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);

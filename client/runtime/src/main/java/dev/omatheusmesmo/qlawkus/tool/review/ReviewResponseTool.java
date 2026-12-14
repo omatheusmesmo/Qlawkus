@@ -2,8 +2,11 @@ package dev.omatheusmesmo.qlawkus.tool.review;
 
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -30,7 +33,7 @@ import java.util.regex.Pattern;
  */
 @QlawTool
 @ApplicationScoped
-public class ReviewResponseTool {
+public class ReviewResponseTool implements ApprovalSummary {
 
     static final int TIMEOUT_SECONDS = 30;
 
@@ -131,6 +134,11 @@ public class ReviewResponseTool {
     private CommandResult reject(String reason) {
         Log.warnf("REVIEW_RESPONSE | rejected — %s", reason);
         return new CommandResult("", reason, -10, 0L, false);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ReviewSummaries.TABLE.describe(toolName, arguments);
     }
 
     enum ReviewType {

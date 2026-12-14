@@ -4,19 +4,23 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.Optional;
 
 /** The agent can initiate consent, while the owner completes the provider's login in a browser. */
 @QlawTool(capturePayload = false)
 @ApplicationScoped
-public class McpOAuthTool {
+public class McpOAuthTool implements ApprovalSummary {
     @Inject McpRegistry registry;
     @Inject McpOAuthService oauth;
     @Inject ObjectMapper json;
@@ -57,5 +61,10 @@ public class McpOAuthTool {
     private McpConnection connection(String id) {
         return registry.list().stream().filter(connection -> connection.id().equals(id)).findFirst()
                 .orElseThrow(() -> new McpRegistryException("Unknown MCP connection"));
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return McpOAuthSummaries.TABLE.describe(toolName, arguments);
     }
 }
