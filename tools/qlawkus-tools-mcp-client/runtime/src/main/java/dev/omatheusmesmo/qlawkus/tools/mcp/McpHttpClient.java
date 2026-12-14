@@ -49,6 +49,10 @@ import java.util.concurrent.TimeoutException;
  * A non-2xx answer is an {@link HttpErrorResponseReceived} followed by an {@link HttpException} that carries
  * at most {@value #ERROR_BODY_LIMIT} bytes of the body. The synchronous and callback calls are refused,
  * because nothing in the MCP transports uses them and an untested second path would sit beside the guarded one.
+ *
+ * <p>Every exchange starts on one Vert.x context, the one that owns the connections of this client. A response
+ * callback that runs on another context can run after a small response has already ended, and Vert.x then
+ * refuses every handler and drops the body, which surfaces as a failed discovery under load.
  */
 final class McpHttpClient implements HttpClient, AutoCloseable {
   static final int ERROR_BODY_LIMIT = 64 * 1024;
@@ -56,10 +60,12 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
 
   private final HttpClientAgent client;
   private final Duration readTimeout;
+  private final Context context;
 
-  McpHttpClient(HttpClientAgent client, Duration readTimeout) {
+  McpHttpClient(HttpClientAgent client, Duration readTimeout, Context context) {
     this.client = client;
     this.readTimeout = readTimeout;
+    this.context = context;
   }
 
   @Override
@@ -76,7 +82,8 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
   public Flow.Publisher<HttpStreamingEvent> stream(HttpRequest request, ServerSentEventParser parser) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(parser, "parser");
-    return subscriber -> new Exchange(subscriber, request, parser.incremental()).start();
+    return subscriber -> context.runOnContext(
+        ignored -> new Exchange(subscriber, request, parser.incremental()).start());
   }
 
   @Override

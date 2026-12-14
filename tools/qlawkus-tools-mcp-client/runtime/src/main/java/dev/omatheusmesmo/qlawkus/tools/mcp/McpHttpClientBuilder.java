@@ -52,6 +52,6 @@ final class McpHttpClientBuilder implements HttpClientBuilder {
         .setDecompressionSupported(true)
         .setConnectTimeout((int) Math.min(Integer.MAX_VALUE, connectTimeout.toMillis()));
     HttpClientAgent agent = endpoints.guard(vertx.httpClientBuilder().with(options)).build();
-    return new McpHttpClient(agent, readTimeout);
+    return new McpHttpClient(agent, readTimeout, vertx.getOrCreateContext());
   }
 }
