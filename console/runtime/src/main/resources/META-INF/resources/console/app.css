@@ -571,14 +571,15 @@ body {
 .permissions-table tr:last-child td, .permissions-table tr:last-child th { border-bottom: 0; }
 .permission-default-row { background: var(--accent-soft); }
 .permission-default-row th { color: var(--text); }
-.permission-toggle { display: grid; width: 100%; gap: 3px; min-height: 58px; padding: 8px 9px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
-.permission-toggle:hover { border-color: var(--accent); box-shadow: 0 3px 10px rgba(35, 32, 39, 0.08); transform: translateY(-1px); }
-.permission-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.permission-toggle.level-allow { border-left: 3px solid var(--up); }
-.permission-toggle.level-ask { border-left: 3px solid var(--warn); }
-.permission-toggle.level-deny { border-left: 3px solid var(--danger); }
-.permission-toggle-level { font-weight: 700; text-transform: uppercase; font-size: 12px; }
-.permission-toggle-next { color: var(--muted); font-size: 11px; }
+.permission-segments { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+.permission-segment { min-height: 30px; padding: 4px 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+.permission-segment:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.permission-segment:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.permission-segment[aria-pressed="true"] { color: var(--text); }
+.permission-segment.level-allow[aria-pressed="true"] { background: var(--up-soft); color: var(--up); }
+.permission-segment.level-ask[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.permission-segment.level-deny[aria-pressed="true"] { background: var(--danger-soft); color: var(--danger); }
+.permission-segment:disabled { cursor: default; }
 .permission-why { margin-top: 7px; color: var(--muted); font-size: 11px; line-height: 1.45; }
 .permission-why summary { color: var(--accent-ink); cursor: pointer; font-weight: 700; }
 .permission-why p { margin: 6px 0 0; }

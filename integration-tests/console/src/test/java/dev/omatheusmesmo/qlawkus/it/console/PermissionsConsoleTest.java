@@ -1,11 +1,14 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.test.junit.QuarkusTest;
@@ -18,13 +21,14 @@ class PermissionsConsoleTest {
 
     private static final AgentDeliveryContext.Snapshot NO_ORIGIN =
             new AgentDeliveryContext.Snapshot(null, null, null);
+    private static final PermissionService.Actor OWNER = PermissionService.Actor.admin("permissions-console-test");
 
     @Inject
     PermissionService permissions;
 
     @BeforeEach
     void resetRuntimePolicy() {
-        permissions.reset(PermissionService.Actor.admin("permissions-console-test"), NO_ORIGIN);
+        permissions.reset(OWNER, NO_ORIGIN);
     }
 
     @Test
@@ -47,6 +51,42 @@ class PermissionsConsoleTest {
     }
 
     @Test
+    void pageOffersResetBehindTheConfirmationDialog() {
+        ConsoleAuth.session()
+                .when().get("/console/permissions")
+                .then().statusCode(200)
+                .body(containsString("hx-post=\"/api/admin/permissions/reset\""))
+                .body(containsString("data-confirm-action=\"Reset permissions\""));
+    }
+
+    @Test
+    void liveGridRequiresAuthentication() {
+        ConsoleAuth.assertRequiresLogin("/console/permissions/live");
+    }
+
+    @Test
+    void liveGridIsAFragmentThatRefreshesItselfInPlace() {
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("id=\"permissions-live\""))
+                .body(containsString("hx-get=\"/console/permissions/live\""))
+                .body(containsString("Operation matrix"))
+                .body(containsString("Change history"))
+                .body(not(containsString("<html")));
+    }
+
+    @Test
+    void gridMarksTheLevelInForceInEachCell() {
+        permissions.set("shell", "read", "deny", OWNER, NO_ORIGIN);
+
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("value=\"deny\" aria-pressed=\"true\""));
+    }
+
+    @Test
     void cellToggleUpdatesTheLivePolicyAndAuditLog() {
         ConsoleAuth.session()
                 .contentType("application/x-www-form-urlencoded")
@@ -57,7 +97,41 @@ class PermissionsConsoleTest {
 
         assertEquals(PermissionLevel.ASK, permissions.overview().defaults().get(AccessClass.READ).level());
         assertEquals("default.read", permissions.audit().getFirst().target());
-        org.junit.jupiter.api.Assertions.assertTrue(permissions.audit().getFirst().actor().contains("qlawkus"));
+        assertEquals("admin-api:qlawkus", permissions.audit().getFirst().actor());
+    }
+
+    @Test
+    void cellChangeAppearsInTheRefreshedGridAndAuditLog() {
+        ConsoleAuth.session()
+                .contentType("application/x-www-form-urlencoded")
+                .formParam("level", "ask")
+                .when().put("/api/admin/permissions/cells/default/read")
+                .then().statusCode(200);
+
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("<span class=\"mono\">default.read</span>"))
+                .body(containsString("admin-api:qlawkus"));
+    }
+
+    @Test
+    void resetDropsTheRuntimeChangesAndShowsInTheAuditLog() {
+        PermissionLevel configured = shellDeleteLevel();
+        assertNotEquals(PermissionLevel.DENY, configured);
+        permissions.set("shell", "delete", "deny", OWNER, NO_ORIGIN);
+        assertEquals(PermissionLevel.DENY, shellDeleteLevel());
+
+        ConsoleAuth.session()
+                .when().post("/api/admin/permissions/reset")
+                .then().statusCode(200);
+
+        assertEquals(configured, shellDeleteLevel());
+        assertEquals("reset", permissions.audit().getFirst().target());
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("<span class=\"mono\">reset</span>"));
     }
 
     @Test
@@ -82,5 +156,17 @@ class PermissionsConsoleTest {
                 .when().get("/console/approvals")
                 .then().statusCode(200)
                 .body(containsString("href=\"/console/permissions\""));
+    }
+
+    private PermissionLevel shellDeleteLevel() {
+        PermissionOverview overview = permissions.overview();
+        assertTrue(overview.groups().stream().anyMatch(group -> group.group().equals("shell")));
+        return overview.groups().stream()
+                .filter(group -> group.group().equals("shell"))
+                .findFirst()
+                .orElseThrow()
+                .cells()
+                .get(AccessClass.DELETE)
+                .level();
     }
 }

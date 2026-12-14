@@ -182,7 +182,7 @@ The page sends the mode with each message, so the endpoint itself leaves out wha
 </picture>
 ++++
 
-`/console/permissions` is the live view of the tool permission matrix. Each default or group cell button shows its current level and the level it will cycle to; *Why?* expands to show where the decision came from and how many tools it covers. The page also lists configured tool exceptions and the latest 100 permission changes. Applying one of the three presets asks for confirmation because it replaces all runtime overrides. All writes use the authenticated `/api/admin/permissions` endpoints; see xref:approvals.adoc#_tool_permissions[Tool permissions] for how the matrix is resolved and what a change does.
+`/console/permissions` is the live view of the tool permission matrix. Each default or group cell offers three segments, allow, ask and deny; the pressed segment is the level in force, and *Why?* expands to show the layer that decided it and how many tools the cell covers. Choosing another segment changes the cell at once and the grid refreshes in place, without a page reload. The reset button drops every runtime change (group cells, operation defaults and tool exceptions) and keeps the configuration. Applying one of the three presets and reset both ask for confirmation first, because they replace runtime overrides. The page also lists configured tool exceptions and the latest 100 permission changes. All writes use the authenticated `/api/admin/permissions` endpoints; see xref:approvals.adoc#_tool_permissions[Tool permissions] for how the matrix is resolved and what a change does.
 
 === Crews
 

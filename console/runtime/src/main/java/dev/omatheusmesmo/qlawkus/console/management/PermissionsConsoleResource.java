@@ -20,7 +20,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Owner-facing permission matrix and audit history. Writes go through the single PermissionService. */
+/**
+ * Owner-facing permission matrix and audit history. The page and its live fragment only read
+ * {@link PermissionService}; every write is an HTMX request to the admin API, the single writer.
+ */
 @Path("/console/permissions")
 @Authenticated
 @Produces(MediaType.TEXT_HTML)
@@ -29,21 +32,30 @@ public class PermissionsConsoleResource {
     private static final List<String> PRESETS = List.of("readonly", "ask-writes", "trusted");
 
     private final Template page;
+    private final Template live;
     private final PermissionService permissions;
 
     @Inject
     public PermissionsConsoleResource(@Location("console/permissions.html") Template page,
-            PermissionService permissions) {
+            @Location("console/permissions-live.html") Template live, PermissionService permissions) {
         this.page = page;
+        this.live = live;
         this.permissions = permissions;
     }
 
     @GET
     public TemplateInstance page() {
-        return render();
+        return render(page).data("active", "permissions");
     }
 
-    private TemplateInstance render() {
+    /** The grid, presets, tool exceptions and audit history, re-read in place after a change. */
+    @GET
+    @Path("live")
+    public TemplateInstance live() {
+        return render(live);
+    }
+
+    private TemplateInstance render(Template template) {
         PermissionOverview overview = permissions.overview();
         List<MatrixRow> rows = new ArrayList<>();
         rows.add(row("default", "Operation defaults", true, overview.defaults()));
@@ -57,7 +69,7 @@ public class PermissionsConsoleResource {
                 .toList();
         List<PermissionAuditView> audit = permissions.audit().stream().limit(100)
                 .map(PermissionAuditView::of).toList();
-        return page.data("active", "permissions")
+        return template
                 .data("operations", Arrays.stream(AccessClass.values())
                         .map(operation -> new OperationColumn(label(operation.name()))).toList())
                 .data("rows", rows)
@@ -73,9 +85,11 @@ public class PermissionsConsoleResource {
         for (AccessClass operation : AccessClass.values()) {
             PermissionOverview.Cell cell = cells.get(operation);
             PermissionLevel current = cell.level();
-            PermissionLevel next = PermissionLevel.values()[(current.ordinal() + 1) % PermissionLevel.values().length];
+            List<LevelChoice> choices = Arrays.stream(PermissionLevel.values())
+                    .map(level -> new LevelChoice(level.label(), level == current))
+                    .toList();
             values.add(new MatrixCell(operation.name().toLowerCase(Locale.ROOT), label(operation.name()), group,
-                    current.label(), next.label(), cell.source(), cell.tools()));
+                    current.label(), choices, cell.source(), cell.tools()));
         }
         return new MatrixRow(group, label, defaults, values);
     }
@@ -88,8 +102,11 @@ public class PermissionsConsoleResource {
     public record MatrixRow(String group, String label, boolean defaults, List<MatrixCell> cells) {
     }
 
-    public record MatrixCell(String operation, String label, String group, String level, String nextLevel,
-            String source, int tools) {
+    public record MatrixCell(String operation, String label, String group, String level,
+            List<LevelChoice> choices, String source, int tools) {
+    }
+
+    public record LevelChoice(String level, boolean current) {
     }
 
     public record OperationColumn(String label) {
