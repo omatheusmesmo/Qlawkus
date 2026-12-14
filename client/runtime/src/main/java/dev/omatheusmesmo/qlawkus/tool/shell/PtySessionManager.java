@@ -206,11 +206,7 @@ public class PtySessionManager {
     }
 
     private void stopPty4j(PtyProcess process) {
-        if (runAs.enabled()) {
-            runAs.destroyTree(process);
-        } else {
-            process.destroyForcibly();
-        }
+        runAs.destroyTree(process);
     }
 
     public SessionOutput readSession(String sessionId, int offset) {
