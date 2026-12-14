@@ -74,6 +74,23 @@ public interface AgentConfig {
      */
     Checkpoint checkpoint();
 
+    /**
+     * What the program adds to a reply when the last build or test run of the conversation is still red.
+     */
+    Verification verification();
+
+    interface Verification {
+
+        /**
+         * Whether a turn that ends while the conversation's last build or test run is failing gets a closing line
+         * from the program: {@code Last verification still failing: <command>: <first failing line>.} The line is
+         * written by the program after the model's text, so it does not depend on what the model said. The commands
+         * that count as a verification are the ones in {@code qlawkus.agent.ledger.verification-commands}.
+         */
+        @WithDefault("true")
+        boolean appendFailure();
+    }
+
     interface Status {
 
         /**

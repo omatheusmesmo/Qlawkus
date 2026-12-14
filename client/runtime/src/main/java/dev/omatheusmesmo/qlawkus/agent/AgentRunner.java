@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
@@ -41,6 +42,9 @@ public class AgentRunner {
     @Inject
     TaskLedgers ledgers;
 
+    @Inject
+    VerificationNotice notice;
+
     public String chat(String memoryId, String message) {
         AgentReplyStyle style = ConversationId.isCrew(memoryId)
                 ? AgentReplyStyle.DEFAULT
@@ -50,7 +54,7 @@ public class AgentRunner {
         FailureSummary failure = null;
         try (AgentTurn.Binding ignored = turn.bind()) {
             String soul = soulEngine.getSystemMessage(memoryId).orElse("");
-            return agent.chat(memoryId, soul, message);
+            return notice.append(memoryId, agent.chat(memoryId, soul, message));
         } catch (RuntimeException e) {
             failure = FailureSummary.of(e, redactor::redact);
             if (!ConversationId.isCrew(memoryId)) {

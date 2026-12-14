@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -48,11 +49,13 @@ public class AgentStream {
     private final ConversationLifecycle lifecycle;
     private final TaskLedgers ledgers;
     private final TurnRegistry turns;
+    private final VerificationNotice notice;
 
     @Inject
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
-            ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns) {
+            ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
+            VerificationNotice notice) {
         this.agent = agent;
         this.activity = activity;
         this.redactor = redactor;
@@ -62,6 +65,7 @@ public class AgentStream {
         this.lifecycle = lifecycle;
         this.ledgers = ledgers;
         this.turns = turns;
+        this.notice = notice;
     }
 
     public Multi<AgentEvent> stream(String conversationId, String message) {
@@ -155,7 +159,7 @@ public class AgentStream {
                 })
                 .map(Optional::get)
                 .onItem().transformToIterable(turn::translate)
-                .onCompletion().continueWith(() -> stopped.get() ? turn.cancelled() : turn.done())
+                .onCompletion().continueWith(() -> stopped.get() ? turn.cancelled() : turn.closing())
                 .onTermination().invoke((failure, cancelled) -> {
                     turns.close(turnId);
                     String outcome = AgentTurn.outcomeOf(failure, cancelled || handle.cancelled());
@@ -208,6 +212,13 @@ public class AgentStream {
 
         List<AgentEvent> cancelled() {
             return List.of(new AgentEvent.Cancelled(millisSince(startedAt)));
+        }
+
+        List<AgentEvent> closing() {
+            List<AgentEvent> events = new ArrayList<>(2);
+            notice.line(conversationId).ifPresent(line -> events.add(new AgentEvent.Text("\n\n" + line)));
+            events.addAll(done());
+            return events;
         }
 
         List<AgentEvent> done() {

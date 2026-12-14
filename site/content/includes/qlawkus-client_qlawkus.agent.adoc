@@ -469,6 +469,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++25+++`
 
+a| [[qlawkus-client_qlawkus-agent-verification-append-failure]] [.property-path]##link:#qlawkus-client_qlawkus-agent-verification-append-failure[`+++qlawkus.agent.verification.append-failure+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.verification.append-failure+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether a turn that ends while the conversation's last build or test run is failing gets a closing line from the program: `Last verification still failing: <command>: <first failing line>.` The line is written by the program after the model's text, so it does not depend on what the model said. The commands that count as a verification are the ones in `qlawkus.agent.ledger.verification-commands`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_VERIFICATION_APPEND_FAILURE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_VERIFICATION_APPEND_FAILURE+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 a| [[qlawkus-client_qlawkus-agent-active-memory-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-enabled[`+++qlawkus.agent.active-memory.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.active-memory.enabled+++[]
