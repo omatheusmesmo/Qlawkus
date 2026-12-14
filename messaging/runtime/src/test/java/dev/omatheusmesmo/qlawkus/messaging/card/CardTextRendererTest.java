@@ -57,6 +57,19 @@ class CardTextRendererTest {
     }
 
     @Test
+    void aFooterWhoseIdTheTypedCommandsAlreadyNameIsLeftOut() {
+        MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
+                .footer("Request 7f3a")
+                .action(new CardAction("Approve", "qa:approve:7f3a", "/approve 7f3a", CardTone.POSITIVE))
+                .action(new CardAction("Deny", "qa:deny:7f3a", "/deny 7f3a", CardTone.NEGATIVE))
+                .build();
+
+        assertEquals("◆ Approval needed\n"
+                + "Reply /approve 7f3a or /deny 7f3a.",
+                CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT));
+    }
+
+    @Test
     void approvalCardAsPlainTextIsTheFallbackGoldenString() {
         assertEquals("◆ Approval needed\n"
                 + "Tool: shell\n"

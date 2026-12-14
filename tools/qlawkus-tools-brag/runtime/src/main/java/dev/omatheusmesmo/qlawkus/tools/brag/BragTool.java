@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
@@ -9,12 +12,13 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @QlawTool
 @ApplicationScoped
 @Logged
-public class BragTool {
+public class BragTool implements ApprovalSummary {
 
     @Inject
     BragConfig config;
@@ -125,5 +129,10 @@ public class BragTool {
         }
         entry.deleted = true;
         return "Achievement " + id + " marked as deleted.";
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return BragSummaries.TABLE.describe(toolName, arguments);
     }
 }

@@ -2,8 +2,11 @@ package dev.omatheusmesmo.qlawkus.artifacts;
 
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
 import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
@@ -14,11 +17,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 @QlawTool
 @ApplicationScoped
-public class ArtifactTool {
+public class ArtifactTool implements ApprovalSummary {
 
     private final WorkspaceArtifact workspace;
     private final LocalArtifactStore store;
@@ -88,5 +92,10 @@ public class ArtifactTool {
     private static Destination destination(AgentDeliveryContext.Snapshot origin) {
         return origin.memoryId() != null && origin.providerId() != null && origin.chatId() != null
                 ? new Destination(origin.providerId(), origin.chatId()) : null;
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ArtifactSummaries.TABLE.describe(toolName, arguments);
     }
 }

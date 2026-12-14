@@ -1,0 +1,26 @@
+package dev.omatheusmesmo.qlawkus.specialists;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import org.junit.jupiter.api.Test;
+
+class CrewSummariesTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @Test
+    void cancellingAWorkerNamesTheWorkerAndTheCrew() throws Exception {
+        ApprovalEffect effect = describe("cancelWorker", "{\"id\":\"crew-7\",\"worker\":\"researcher\"}");
+
+        assertEquals("Approve cancelling a crew worker?", effect.title());
+        assertEquals("Cancel the worker \"researcher\" of the crew \"crew-7\"", effect.summary());
+        assertEquals("Cancel", effect.approveLabel());
+        assertEquals("Keep running", effect.denyLabel());
+    }
+
+    private static ApprovalEffect describe(String tool, String arguments) throws Exception {
+        return CrewSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
+    }
+}

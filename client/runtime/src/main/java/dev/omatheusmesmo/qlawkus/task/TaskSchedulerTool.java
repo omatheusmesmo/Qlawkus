@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.task;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -14,12 +17,13 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.function.Supplier;
 
 @QlawTool
 @ApplicationScoped
-public class TaskSchedulerTool {
+public class TaskSchedulerTool implements ApprovalSummary {
 
     private static final String DURABILITY = "Schedules survive a restart, redeploy or crash. A one-time task "
             + "that was due while the agent was down is reported as missed and is not run; it stays listed until "
@@ -273,6 +277,11 @@ public class TaskSchedulerTool {
     /** Keeps null entries so {@link DynamicTaskScheduler} refuses them, rather than dropping a placeholder quietly. */
     private static Map<String, String> valuesOrEmpty(Map<String, String> raw) {
         return raw == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(raw));
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return TaskSummaries.TABLE.describe(toolName, arguments);
     }
 
     private record ScheduleRequest(String originProvider, String originChat, String task, String cron,

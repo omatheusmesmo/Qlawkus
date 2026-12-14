@@ -21,6 +21,8 @@ final class ShellSummaries {
                     "Start", "Don't start"))
             .tool("runInstalledSkillScript", ShellSummaries::skillScript)
             .tool("runSkillScript", ShellSummaries::skillScript)
+            .tool("applyPatch", args -> new ApprovalEffect("Approve applying a workspace patch?",
+                    "Apply a multi-file patch to the workspace files", "Apply", "Don't apply"))
             .tool("deleteFile", args -> new ApprovalEffect("Approve deleting a file?",
                     "Delete the file " + ApprovalText.quoted(args, "path", "a file") + " in the workspace",
                     "Delete", "Keep"))
