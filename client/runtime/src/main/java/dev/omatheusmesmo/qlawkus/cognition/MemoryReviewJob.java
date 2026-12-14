@@ -11,6 +11,7 @@ import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.time.Instant;
 
 /**
  * Background self-review of long-term memory (inspired by Hermes' self-improvement loop). The
@@ -51,8 +52,9 @@ public class MemoryReviewJob {
     JobLog.Run run = JobLog.start("memory-review");
     String outcome = "failed";
     try {
+      long expired = factStore.purgeExpired(Instant.now());
       long removed = factStore.purgeNearDuplicates(maxCosineDistance, judges::sameFact);
-      run.count("removed", removed).count("threshold", similarityThreshold);
+      run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold);
       run.finish();
       outcome = "ok";
       return removed;

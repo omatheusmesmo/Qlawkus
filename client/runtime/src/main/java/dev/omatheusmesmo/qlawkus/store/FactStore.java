@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store;
 
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import java.time.Instant;
 import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.Map;
@@ -55,6 +56,13 @@ public interface FactStore {
   long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact);
 
   long purgeBySource(String source);
+
+  /**
+   * Removes every fact whose {@code valid_until} metadata ({@link FactExpiry}) is at or before {@code now}, and
+   * returns how many went. A fact with no value, or one that cannot be read, never expires. Every backend must
+   * implement it: a silent no-op would leave expired facts recalled as true.
+   */
+  long purgeExpired(Instant now);
 
   long purgeAll();
 

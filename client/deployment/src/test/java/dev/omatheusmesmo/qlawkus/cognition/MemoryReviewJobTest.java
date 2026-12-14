@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -10,9 +11,11 @@ import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +79,23 @@ class MemoryReviewJobTest {
     long removed = jobOver(store, (kept, candidate) -> true).reviewNow();
 
     assertEquals(1, removed);
+  }
+
+  @Test
+  void anExpiredFactIsDroppedBeforeAnyJudgeIsAsked() {
+    MarkdownFactStore store = storeWithPair();
+    store.store("The staging server listens on port 5433", Map.of("source", MemorySource.REMEMBER_TOOL.value(),
+        FactExpiry.KEY, FactExpiry.stamp(Instant.now().minusSeconds(60))));
+    List<String> asked = new ArrayList<>();
+
+    jobOver(store, (kept, candidate) -> {
+      asked.add(kept);
+      return false;
+    }).reviewNow();
+
+    assertEquals(2, store.listFactTexts(10).size());
+    assertTrue(store.listFactTexts(10).stream().noneMatch(text -> text.contains("staging")));
+    assertTrue(asked.stream().noneMatch(text -> text.contains("staging")));
   }
 
   /** The two facts have 0.971 cosine similarity (0.029 distance): a correction a hair over the 0.97 similarity threshold. */

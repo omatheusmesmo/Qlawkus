@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
@@ -23,6 +24,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -286,6 +288,18 @@ public class MarkdownFactStore implements FactStore {
     List<String> ids = new ArrayList<>();
     for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
       if (source.equals(fact.metadata().get("source"))) {
+        ids.add(fact.id());
+      }
+    }
+    removeFacts(ids);
+    return ids.size();
+  }
+
+  @Override
+  public long purgeExpired(Instant now) {
+    List<String> ids = new ArrayList<>();
+    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+      if (FactExpiry.expired(fact.metadata(), now)) {
         ids.add(fact.id());
       }
     }

@@ -4,6 +4,7 @@ import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
+import java.time.Duration;
 import java.util.List;
 
 /** What counts as a fact worth keeping, for both the remember tool and the post-turn extractor. */
@@ -33,4 +34,12 @@ public interface FactsConfig {
      */
     @WithDefault(DEFAULT_STATES)
     List<String> transientStates();
+
+    /**
+     * How long a fact the agent recorded as {@code observed} (something it saw in the environment while working,
+     * such as a version or a port) stays valid. The memory review drops it afterwards instead of letting it be
+     * read as true. A fact the owner stated, or the extractor inferred, does not expire.
+     */
+    @WithDefault("PT72H")
+    Duration observedTtl();
 }
