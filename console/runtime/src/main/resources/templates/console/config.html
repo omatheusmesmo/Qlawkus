@@ -14,6 +14,12 @@
 </section>
 {/if}
 
+{#if staleOverrides}
+<section class="panel">
+    <p><span class="pill pill-warn">Stale override</span> Not a property of this release, so ignored: {#for key in staleOverrides}<code>{key}</code>{#if key_hasNext}, {/if}{/for}. Saving any setting here removes them from the override file.</p>
+</section>
+{/if}
+
 <div class="cfg-toolbar" id="cfg-toolbar" role="search" hidden>
     <label class="cfg-search-field">
         <span class="sr-only">Search properties by name or description</span>
