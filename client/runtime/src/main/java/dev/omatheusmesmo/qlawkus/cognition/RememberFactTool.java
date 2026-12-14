@@ -15,11 +15,18 @@ import java.util.Map;
 @ApplicationScoped
 public class RememberFactTool {
 
+    static final String REFUSED_TRANSIENT = "Not stored as a fact: it says whether a tool, credential, service or "
+            + "build works right now, which can change within the task. Keep it in mind for this task only, and "
+            + "remember what is durable about the owner instead.";
+
     @Inject
     FactStore factStore;
 
     @Inject
     AgentDeliveryContext delivery;
+
+    @Inject
+    TransientStateGuard transientState;
 
     @Tool("""
             Save a fact about the user to long-term memory so it persists across conversations. \
@@ -33,8 +40,8 @@ public class RememberFactTool {
             semantic search. \
             \
             Only store durable facts that will still matter later. Do NOT store ephemeral details — \
-            task progress, PR/issue numbers, commit hashes, "fixed bug X", or anything that goes stale \
-            within a week. Write declarative facts ("User prefers dark mode"), not instructions to \
+            task progress, PR/issue numbers, commit hashes, "fixed bug X", whether a tool, login or \
+            service is working right now, or anything that goes stale within a week. Write declarative facts ("User prefers dark mode"), not instructions to \
             yourself ("Always use dark mode").""")
     public String rememberFact(@P("The fact to remember, as a complete third-person statement") String fact) {
         if (CrewWorkerRefusal.applies(delivery)) {
@@ -42,6 +49,10 @@ public class RememberFactTool {
         }
         if (fact == null || fact.isBlank()) {
             return "Cannot store an empty fact.";
+        }
+        if (transientState.isTransient(fact)) {
+            Log.info("RememberFactTool: refused a statement about transient state");
+            return REFUSED_TRANSIENT;
         }
         try {
             factStore.store(fact, Map.of(

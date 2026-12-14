@@ -77,6 +77,13 @@ What the `semantic-extractor` stores is deliberately narrow:
 * It reads only the latest exchange: the newest user message and the final answer that followed it. Earlier turns are not mined again, and tool results and system messages are never part of its input, so a listing returned by a tool or injected text cannot become a fact about the owner.
 * It stores only the lines the model returns as bullets (a `- ` prefix) that read as a sentence: at least 3 and at most 300 characters, containing a letter, and not starting with a bracket, brace, quote or backtick. A preamble, a code fence or a JSON reply therefore stores nothing, or only the bullets it contains.
 * It stores at most 10 facts per turn. Any further bullets are dropped, and the log counts them.
+* It does not store a statement about whether a tool, login, service or build works right now. "The gh command line tool is not authenticated" is true for one moment of one task, and as a fact it would read as permanent truth in every later conversation.
+
+=== Transient state is not a fact
+
+The extractor's prompt tells the model to leave such statements out, and a check in the program applies the same rule to the `rememberFact` tool and to the extractor, so a model that ignores the instruction is still stopped. A statement is rejected when a word from `qlawkus.facts.transient-subjects` (a tool, credential, service or build) is followed within a few words by a form of "to be" or "to have" and a word from `qlawkus.facts.transient-states` (such as `authenticated`, `running` or `failing`). Both lists are configurable and an empty list turns the check off. It is a backstop, not a classifier, so a durable fact that happens to match ("User works with Docker and is available on weekdays") is refused too: the tool says why, and the model can restate it.
+
+When the remember tool refuses, the answer goes back to the model inside the turn, so it stays in that conversation for the task and nowhere else. The extractor only logs the count it dropped.
 
 == Background curation
 

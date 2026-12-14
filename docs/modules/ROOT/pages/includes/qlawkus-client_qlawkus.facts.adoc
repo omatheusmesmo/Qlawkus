@@ -1,0 +1,53 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-facts-transient-subjects]] [.property-path]##link:#qlawkus-client_qlawkus-facts-transient-subjects[`+++qlawkus.facts.transient-subjects+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.facts.transient-subjects+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Words that name a tool, credential, service or build. A statement is not stored as a fact when one of these is followed, within the same sentence, by one of `transient-states` (for example "the gh command line tool is not authenticated"): it describes the environment at one moment of one task, not something durable about the owner. An empty list turns the check off.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_FACTS_TRANSIENT_SUBJECTS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_FACTS_TRANSIENT_SUBJECTS+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++gh+++`, `+++git+++`, `+++cli+++`, `+++command line+++`, `+++command-line+++`, `+++tool+++`, `+++token+++`, `+++credential+++`, `+++credentials+++`, `+++api key+++`, `+++login+++`, `+++session+++`, `+++service+++`, `+++server+++`, `+++build+++`, `+++pipeline+++`, `+++ci+++`, `+++test suite+++`, `+++docker+++`, `+++container+++`, `+++database+++`, `+++connection+++`, `+++network+++`, `+++vpn+++`, `+++deployment+++`
+
+a| [[qlawkus-client_qlawkus-facts-transient-states]] [.property-path]##link:#qlawkus-client_qlawkus-facts-transient-states[`+++qlawkus.facts.transient-states+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.facts.transient-states+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Words that say whether something works right now, such as `authenticated`, `running` or `failing`. Paired with `transient-subjects`; an empty list turns the check off.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_FACTS_TRANSIENT_STATES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_FACTS_TRANSIENT_STATES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++authenticated+++`, `+++logged in+++`, `+++signed in+++`, `+++authorized+++`, `+++installed+++`, `+++configured+++`, `+++available+++`, `+++reachable+++`, `+++unreachable+++`, `+++running+++`, `+++working+++`, `+++down+++`, `+++broken+++`, `+++failing+++`, `+++failed+++`, `+++passing+++`, `+++expired+++`, `+++unavailable+++`, `+++offline+++`, `+++online+++`
+
+|===
+

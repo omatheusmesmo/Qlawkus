@@ -44,6 +44,9 @@ public class SemanticExtractorObserver {
   @Inject
   TurnGates turnGates;
 
+  @Inject
+  TransientStateGuard transientState;
+
   void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
     if (!agentConfig.semanticExtractor().enabled()) return;
     List<ChatMessage> exchange = latestExchange(event.messages());
@@ -63,6 +66,7 @@ public class SemanticExtractorObserver {
       String extractionPrompt = """
         Extract factual information and user preferences from this conversation.
         Return each fact as a separate line prefixed with '- '. If no facts or preferences are present, return nothing.
+        Do not return statements about whether a tool, login, service or build is currently working or authenticated: they describe one moment of one task, not the user.
 
         Examples:
         - User prefers dark theme in IDE
@@ -75,7 +79,9 @@ public class SemanticExtractorObserver {
 
       String response = WorkloadContext.callAs(WorkloadContext.BATCH,
           () -> chatModel.chat(extractionPrompt));
-      List<String> facts = parseFacts(response);
+      List<String> facts = parseFacts(response).stream()
+          .filter(fact -> !transientState.isTransient(fact))
+          .toList();
       List<String> kept = facts.subList(0, Math.min(facts.size(), MAX_FACTS_PER_EXTRACTION));
       int dropped = facts.size() - kept.size();
 
