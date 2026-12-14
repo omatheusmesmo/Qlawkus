@@ -89,7 +89,7 @@ public final class ToolProgressReporter {
         if (completion == ProgressCompletion.DELETE) {
             attempt(() -> sink.delete(chatId, messageId));
         } else {
-            attempt(() -> sink.edit(chatId, messageId, summary(toolCalls, elapsedMs)));
+            attempt(() -> sink.editSummary(chatId, messageId, summary(toolCalls, elapsedMs), window.trace()));
         }
         stopped = true;
     }

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.progress;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ToolProgressWindowTest {
@@ -57,5 +58,33 @@ class ToolProgressWindowTest {
     @Test
     void theWindowMustKeepAtLeastOneLine() {
         assertThrows(IllegalArgumentException.class, () -> new ToolProgressWindow(0));
+    }
+
+    @Test
+    void theTraceKeepsEveryCallEvenAfterTheWindowScrolledOff() {
+        ToolProgressWindow window = new ToolProgressWindow(2);
+        window.started("c1", "webSearch", null);
+        window.started("c2", "readFile", null);
+        window.started("c3", "queryMetrics", null);
+        window.ended("c2", "readFile", true, 300);
+
+        ToolTrace trace = window.trace();
+
+        assertEquals(List.of("🔎 webSearch", "📄 readFile (0.3s)", "📊 queryMetrics"), trace.lines());
+        assertEquals(0, trace.earlier());
+    }
+
+    @Test
+    void theTraceIsBoundedAndCountsTheCallsItDropped() {
+        ToolProgressWindow window = new ToolProgressWindow(2);
+        int calls = ToolProgressWindow.TRACE_LIMIT + 5;
+        for (int i = 0; i < calls; i++) {
+            window.started("c" + i, "webSearch", null);
+        }
+
+        ToolTrace trace = window.trace();
+
+        assertEquals(ToolProgressWindow.TRACE_LIMIT, trace.lines().size());
+        assertEquals(5, trace.earlier());
     }
 }

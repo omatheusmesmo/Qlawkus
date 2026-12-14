@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
+import dev.omatheusmesmo.qlawkus.messaging.progress.ToolTrace;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
@@ -447,6 +448,18 @@ public class TelegramProviderAdapter implements MessagingProvider {
         public void edit(String chatId, String messageId, String text) {
             botClient.editMessageText(token,
                     new TelegramBotClient.EditMessageTextRequest(chatId, Long.parseLong(messageId), text));
+        }
+
+        @Override
+        public void editSummary(String chatId, String messageId, String summary, ToolTrace trace) {
+            try {
+                botClient.editMessageText(token, new TelegramBotClient.EditMessageTextRequest(chatId,
+                        Long.parseLong(messageId), TelegramToolTrace.render(summary, trace), MARKDOWN_V2, null));
+            } catch (RuntimeException refused) {
+                Log.debugf("Telegram: the tool trace was refused for chatId=%s, sending the summary alone: %s",
+                        chatId, refused.getMessage());
+                edit(chatId, messageId, summary);
+            }
         }
 
         @Override
