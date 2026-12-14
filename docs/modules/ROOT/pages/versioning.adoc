@@ -1,0 +1,64 @@
+= Versioning and compatibility
+:page-nav-group: Reference
+:page-nav-order: 410
+:page-title: Versioning and compatibility
+:page-description: What you can count on when you upgrade: which surfaces are public, what counts as breaking and how long a deprecated setting keeps working.
+
+Releases carry a three part version number, `MAJOR.MINOR.PATCH`. This page says what each part promises, so you can tell from the number whether an upgrade needs action.
+
+== The public surfaces
+
+These are the things the promise below covers. Anything else, including class names, Qute templates and the shape of log lines, can change in any release.
+
+[cols="2,3"]
+|===
+|Surface |What it is
+
+|Configuration keys
+|The `qlawkus.*` properties in xref:config-reference.adoc[Configuration], their names, types and meaning, and the environment variables that map to them.
+
+|REST endpoints
+|`/api/chat`, `/api/chat/sync` and the `/api/admin` resources: paths, request and response fields, status codes.
+
+|Stored state layouts
+|The files under the workspace volume (facts, journals, sessions, the secrets keystore) and the owner state kept in them.
+
+|Database migrations
+|The Flyway migrations of the PostgreSQL databases, see xref:storage.adoc[Storage]. A newer release may apply them to your data, and the data is then in a shape the newer release expects.
+
+|`agent.yml`
+|The composition manifest and its schema version, see xref:composition.adoc[Composition].
+
+|Extension SPI
+|The interfaces an extension implements or overrides: stores, tools, messaging providers.
+|===
+
+== What a release may change
+
+[cols="1,3"]
+|===
+|Release |May change
+
+|Patch (`0.11.2` to `0.11.3`)
+|Fixes and internal changes only. It never breaks a public surface, so upgrading needs no action.
+
+|Minor (`0.11.3` to `0.12.0`)
+|Adds to every surface: a new key with a default, a new endpoint, a new optional field, a new migration. Before 1.0 a minor release may also break a surface, and when it does the release notes say so under an `Upgrade notes` heading with what to do.
+
+|Major (from 1.0)
+|May break a surface. Until 1.0 there is no major release, and the rule for minor releases above applies.
+|===
+
+Before 1.0, read the release notes of every minor release between yours and the one you are going to. After 1.0 a minor release only adds, and the notes of a major release are the ones to read.
+
+== Deprecation
+
+A setting or endpoint that is going away is announced in the release notes of the release that deprecates it, and keeps working for one minor release after that. It is removed in the minor release after the one that announced it, and that release's notes list the removal.
+
+A setting saved through the console that a release has removed does not stop the upgrade: the boot skips the key with one warning that names it, and the Config page lists it. See xref:composition.adoc[Composition], runtime overrides.
+
+== Database migrations only add
+
+A release only adds to the database: new tables, new columns with a default, relaxed constraints. A rename or a drop is announced in one release and done in the following one, once no release that is still supported reads the old shape. This is what lets you go back to the previous release after an upgrade.
+
+Going back is still not a guarantee. Data written in a shape the older release does not know, and the secrets keystore aliases the older release does not know, can stop it. Back up before an upgrade, and see the warning in xref:operations.adoc[Operations] about moving state backward.
