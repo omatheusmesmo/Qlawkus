@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.brand;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.omatheusmesmo.qlawkus.card.CardState;
 import org.junit.jupiter.api.Test;
 
 class BrandMarksTest {
@@ -13,6 +14,15 @@ class BrandMarksTest {
         assertEquals("◆", BrandMarks.NEEDS_YOU);
         assertEquals("✕", BrandMarks.FAILED);
         assertEquals("○", BrandMarks.WAITING);
+    }
+
+    @Test
+    void everyCardStateHasItsOwnMark() {
+        assertEquals(BrandMarks.WORKING, BrandMarks.of(CardState.WORKING));
+        assertEquals(BrandMarks.DONE, BrandMarks.of(CardState.DONE));
+        assertEquals(BrandMarks.NEEDS_YOU, BrandMarks.of(CardState.NEEDS_YOU));
+        assertEquals(BrandMarks.FAILED, BrandMarks.of(CardState.FAILED));
+        assertEquals(BrandMarks.WAITING, BrandMarks.of(CardState.WAITING));
     }
 
     @Test

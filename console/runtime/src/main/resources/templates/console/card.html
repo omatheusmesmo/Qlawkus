@@ -1,0 +1,20 @@
+<article class="msg-card msg-card-{card.stateClass}" data-card-kind="{card.kind}">
+    <header class="msg-card-head"><span class="msg-card-mark" aria-hidden="true">{card.mark}</span> <strong class="msg-card-title">{card.title}</strong></header>
+    {#for line in card.lines}
+    <p class="msg-card-line">{line}</p>
+    {/for}
+    {#if card.fields}
+    <dl class="msg-card-fields">
+        {#for field in card.fields}
+        <dt>{#if field.mark}<span aria-hidden="true">{field.mark}</span> {/if}{field.label}</dt>
+        <dd class="mono">{field.value}</dd>
+        {/for}
+    </dl>
+    {/if}
+    {#if card.progress}
+    <p class="msg-card-progress mono">{card.progress}</p>
+    {/if}
+    {#if card.footer}
+    <footer class="msg-card-foot muted mono">{card.footer}</footer>
+    {/if}
+</article>

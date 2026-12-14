@@ -1057,3 +1057,22 @@ body {
 .diag-summary { overflow-wrap: anywhere; }
 .diag-action { overflow-wrap: anywhere; }
 .diag-action div { margin-top: 4px; }
+
+.msg-card { border: 1px solid var(--border); border-left: 4px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+.msg-card-head { display: flex; align-items: baseline; gap: 6px; }
+.msg-card-mark { font-weight: 700; }
+.msg-card-line { margin: 6px 0 0; overflow-wrap: anywhere; }
+.msg-card-fields { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 8px 0 0; }
+.msg-card-fields dt { color: var(--muted); }
+.msg-card-fields dd { margin: 0; overflow-wrap: anywhere; }
+.msg-card-progress { margin: 8px 0 0; }
+.msg-card-foot { margin-top: 8px; font-size: 12px; }
+.msg-card-needs-you { border-left-color: var(--accent); }
+.msg-card-needs-you .msg-card-mark { color: var(--accent); }
+.msg-card-working { border-left-color: var(--accent-soft); }
+.msg-card-done { border-left-color: var(--up); }
+.msg-card-done .msg-card-mark { color: var(--up); }
+.msg-card-failed { border-left-color: var(--danger); }
+.msg-card-failed .msg-card-mark { color: var(--danger); }
+.msg-card-waiting { border-left-color: var(--border-strong); }
+.approval-detail { margin: 6px 0 0; font-size: 12px; overflow-wrap: anywhere; }

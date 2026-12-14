@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
@@ -82,6 +83,30 @@ class ApprovalServiceTest {
         assertTrue(text.contains(requests.get(0).id()));
         assertTrue(text.contains("NOT been executed"));
         assertFalse(text.contains("/approve"), "the model must never be handed a way to approve");
+    }
+
+    @Test
+    void aPendingRequestIsShownAsTheCardTheOwnerWasSent() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = service.cardFor(store.list().get(0));
+
+        assertEquals(notifier.cards.get(0), card);
+        assertEquals(CardState.NEEDS_YOU, card.state());
+        assertEquals(2, card.actions().size());
+    }
+
+    @Test
+    void aDecidedRequestIsShownAsItsSettledCardWithoutButtons() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        String id = store.list().get(0).id();
+        service.deny(id, "owner");
+
+        MessageCard card = service.cardFor(store.find(id).orElseThrow());
+
+        assertEquals(CardState.DONE, card.state());
+        assertTrue(card.actions().isEmpty());
+        assertEquals("Denied, so nothing ran.", card.lines().get(card.lines().size() - 1).value());
     }
 
     @Test
@@ -603,6 +628,7 @@ class ApprovalServiceTest {
     private static final class RecordingNotifier implements ApprovalNotifier {
 
         final List<String> origin = new ArrayList<>();
+        final List<MessageCard> cards = new ArrayList<>();
         final List<ApprovalRequest> decided = new ArrayList<>();
         final List<ApprovalStatus> changed = new ArrayList<>();
 
@@ -613,6 +639,7 @@ class ApprovalServiceTest {
 
         @Override
         public void prompt(ApprovalRequest request, MessageCard card) {
+            cards.add(card);
             List<String> parts = new ArrayList<>();
             parts.add(card.title());
             card.lines().forEach(line -> parts.add(line.value()));

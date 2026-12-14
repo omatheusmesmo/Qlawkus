@@ -62,13 +62,7 @@ public final class CardTextRenderer {
     }
 
     public static String mark(CardState state) {
-        return switch (state) {
-            case WORKING -> BrandMarks.WORKING;
-            case DONE -> BrandMarks.DONE;
-            case NEEDS_YOU -> BrandMarks.NEEDS_YOU;
-            case FAILED -> BrandMarks.FAILED;
-            case WAITING -> BrandMarks.WAITING;
-        };
+        return BrandMarks.of(state);
     }
 
     private enum Dialect {
