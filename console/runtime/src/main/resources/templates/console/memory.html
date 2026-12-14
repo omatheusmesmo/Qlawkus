@@ -9,7 +9,9 @@
     <h2 class="panel-title">Facts (recent, up to 20)</h2>
     {#if sources}<p class="muted">Sources: {#for s in sources}{s}{#if s_hasNext}, {/if}{/for}</p>{/if}
     <ul class="mem-list">
-        {#for f in facts}<li>{f}</li>{#else}<li class="muted">No facts stored yet.</li>{/for}
+        {#for f in facts}<li>{f.text}
+            <span class="muted">({f.source}, {f.origin}, {#if f.expired}<strong>{f.expiry}</strong>{#else}{f.expiry}{/if})</span>
+        </li>{#else}<li class="muted">No facts stored yet.</li>{/for}
     </ul>
 </section>
 

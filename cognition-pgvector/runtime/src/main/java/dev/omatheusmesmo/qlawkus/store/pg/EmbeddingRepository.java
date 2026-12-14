@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import dev.omatheusmesmo.qlawkus.dto.FactView;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -7,9 +9,11 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class EmbeddingRepository {
@@ -136,6 +140,30 @@ public class EmbeddingRepository {
             + "ORDER BY embedding_id LIMIT ?1")
         .setParameter(1, limit)
         .getResultList();
+  }
+
+  /**
+   * The facts {@link #listFactTexts} lists, each with its source, origin and expiry. Every segment of a fact
+   * carries the same metadata, so segment 0 speaks for the whole fact. An expiry that is not a number reads as none.
+   */
+  @Transactional
+  @SuppressWarnings("unchecked")
+  public List<FactView> listFacts(int limit) {
+    List<Object[]> rows = entityManagers.get().createNativeQuery(
+        "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', metadata->>'origin', "
+            + "metadata->>'valid_until' FROM embeddings "
+            + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
+            + "AND COALESCE(metadata->>'chunkIndex', '0') = '0' "
+            + "ORDER BY embedding_id LIMIT ?1")
+        .setParameter(1, limit)
+        .getResultList();
+    return rows.stream()
+        .map(row -> new FactView((String) row[0], (String) row[1], (String) row[2], validUntil((String) row[3])))
+        .toList();
+  }
+
+  private static Instant validUntil(String stored) {
+    return stored == null ? null : FactExpiry.validUntil(Map.of(FactExpiry.KEY, stored)).orElse(null);
   }
 
   /** A stored fact in raw form, for reconciling/migrating pgvector facts back to markdown files. */

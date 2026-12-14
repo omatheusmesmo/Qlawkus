@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
@@ -131,6 +132,11 @@ public class PgFactStore implements FactStore {
   @Override
   public List<String> listFactTexts(int limit) {
     return embeddingRepository.listFactTexts(limit);
+  }
+
+  @Override
+  public List<FactView> listFacts(int limit) {
+    return embeddingRepository.listFacts(limit);
   }
 
   @Override

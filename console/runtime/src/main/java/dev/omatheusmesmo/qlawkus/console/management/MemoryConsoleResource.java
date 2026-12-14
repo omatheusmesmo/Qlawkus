@@ -12,6 +12,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -41,7 +42,8 @@ public class MemoryConsoleResource {
 
     @GET
     public TemplateInstance page() {
-        List<String> facts = factStore.listFactTexts(RECENT_FACTS);
+        Instant now = Instant.now();
+        List<FactRow> facts = factStore.listFacts(RECENT_FACTS).stream().map(fact -> FactRow.from(fact, now)).toList();
         List<JournalSummary> journals = episodicStore.listJournals();
         return memory
                 .data("active", "memory")
