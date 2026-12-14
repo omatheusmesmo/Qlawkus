@@ -43,6 +43,21 @@ A request that carries neither header is accepted: that is `curl`, a script or a
 
 Behind a reverse proxy that rewrites the host, enable `quarkus.http.proxy.proxy-address-forwarding` and `quarkus.http.proxy.allow-x-forwarded-host` (or `allow-forwarded`) so the request's own origin is the public one; otherwise a same-origin browser call is refused.
 
+=== Publishing the console over HTTPS
+
+A reverse proxy or tunnel that terminates TLS and keeps the public `Host` header hands the agent plain HTTP, so the agent cannot tell that the owner is on HTTPS. Without further setting, the console redirects to `http://` after sign-in and when there is no session, and the `quarkus-credential` session cookie is issued without the `Secure` flag.
+
+Set `QUARKUS_HTTP_PROXY_PROXY_ADDRESS_FORWARDING=true` (the environment form of `quarkus.http.proxy.proxy-address-forwarding`) and have the proxy send `X-Forwarded-Proto: https`. The agent then:
+
+* redirects to `https://`;
+* issues the session cookie with `Secure`;
+* keeps accepting same-origin console actions, while a cross-site action is still refused with 403.
+
+[WARNING]
+====
+Once forwarded headers are trusted, any client that can reach the agent port directly can forge them. Publish port `8742` only through the proxy: bind it to the loopback interface or to a private network, and do not expose it on a public address.
+====
+
 == Navigation
 
 The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Activity, Voice), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
