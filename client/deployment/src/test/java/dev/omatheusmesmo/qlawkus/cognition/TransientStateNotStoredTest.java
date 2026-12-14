@@ -16,6 +16,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class TransientStateNotStoredTest {
   void theRememberToolRefusesAStatementAboutTransientStateAndSaysWhy() {
     RememberFactTool tool = rememberTool();
 
-    String answer = tool.rememberFact(TRANSIENT);
+    String answer = tool.rememberFact(TRANSIENT, null);
 
     verify(factStore, never()).store(anyString(), anyMap());
     assertTrue(answer.startsWith("Not stored as a fact"), answer);
@@ -47,7 +48,7 @@ class TransientStateNotStoredTest {
 
   @Test
   void theRememberToolStillStoresADurableFact() {
-    rememberTool().rememberFact(DURABLE);
+    rememberTool().rememberFact(DURABLE, null);
 
     verify(factStore).store(eq(DURABLE), anyMap());
   }
@@ -87,6 +88,7 @@ class TransientStateNotStoredTest {
     tool.factStore = factStore;
     tool.delivery = mock(AgentDeliveryContext.class);
     tool.transientState = TransientStateGuard.withDefaults();
+    tool.lifetimes = new FactLifetimes(Duration.ofHours(72));
     return tool;
   }
 }

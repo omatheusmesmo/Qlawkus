@@ -60,6 +60,15 @@ public class EmbeddingRepository {
   }
 
   @Transactional
+  public long deleteExpired(long nowMillis) {
+    return entityManagers.get().createNativeQuery(
+        "DELETE FROM embeddings WHERE CASE WHEN metadata->>'valid_until' ~ '^[0-9]{1,18}$' "
+            + "THEN (metadata->>'valid_until')::bigint END <= ?1")
+        .setParameter(1, nowMillis)
+        .executeUpdate();
+  }
+
+  @Transactional
   public long deleteAll() {
     return entityManagers.get().createNativeQuery("DELETE FROM embeddings")
         .executeUpdate();

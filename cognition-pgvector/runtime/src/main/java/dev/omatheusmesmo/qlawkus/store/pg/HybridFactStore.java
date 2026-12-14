@@ -12,6 +12,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkus.logging.Log;
@@ -20,6 +21,7 @@ import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -142,6 +144,16 @@ public class HybridFactStore implements FactStore {
         .filter(fact -> source.equals(fact.metadata().get("source")))
         .forEach(fact -> files.delete(fact.id()));
     return embeddingRepository.deleteBySource(source);
+  }
+
+  @Override
+  public long purgeExpired(Instant now) {
+    List<MarkdownFactFiles.FactRecord> expired = files.loadAll().stream()
+        .filter(fact -> FactExpiry.expired(fact.metadata(), now))
+        .toList();
+    expired.forEach(fact -> files.delete(fact.id()));
+    embeddingRepository.deleteExpired(now.toEpochMilli());
+    return expired.size();
   }
 
   @Override

@@ -52,7 +52,7 @@ class CrewWorkerCognitionTest {
     tool.factStore = mock(FactStore.class);
     tool.delivery = delivery;
 
-    assertTrue(tool.rememberFact("User likes tea").startsWith("Not run"));
+    assertTrue(tool.rememberFact("User likes tea", null).startsWith("Not run"));
     verifyNoInteractions(tool.factStore);
   }
 

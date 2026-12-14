@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.logging.Log;
@@ -89,7 +90,9 @@ public class SemanticExtractorObserver {
       int failed = 0;
       for (String fact : kept) {
         try {
-          factStore.store(fact, Map.of("source", MemorySource.SEMANTIC_EXTRACTOR.value()));
+          factStore.store(fact, Map.of(
+              "source", MemorySource.SEMANTIC_EXTRACTOR.value(),
+              FactOrigin.KEY, FactOrigin.INFERRED.value()));
           stored++;
           Log.debugf("Semantic fact extracted: %s", fact);
         } catch (Exception e) {

@@ -18,6 +18,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
@@ -140,6 +141,11 @@ public class PgFactStore implements FactStore {
   @Override
   public long purgeBySource(String source) {
     return embeddingRepository.deleteBySource(source);
+  }
+
+  @Override
+  public long purgeExpired(Instant now) {
+    return embeddingRepository.deleteExpired(now.toEpochMilli());
   }
 
   @Override

@@ -11,12 +11,14 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -102,12 +104,31 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
     assertEquals(1, markdownFileCount());
   }
 
+  @Test
+  void purgeExpiredDeletesTheExpiredFilesAndAsksTheDatabaseTheSameInstant() throws IOException {
+    FakeRepo repo = new FakeRepo();
+    HybridFactStore store = store(repo);
+    Instant now = Instant.parse("2026-12-14T12:00:00Z");
+    store.store("stale", Map.of("source", MemorySource.REMEMBER_TOOL.value(),
+        FactExpiry.KEY, FactExpiry.stamp(now.minusSeconds(60))));
+    store.store("fresh", Map.of("source", MemorySource.REMEMBER_TOOL.value(),
+        FactExpiry.KEY, FactExpiry.stamp(now.plusSeconds(3600))));
+    store.store("durable", source(MemorySource.REMEMBER_TOOL));
+
+    long removed = store.purgeExpired(now);
+
+    assertEquals(now.toEpochMilli(), repo.expiredBefore);
+    assertEquals(2, markdownFileCount());
+    assertEquals(1, removed);
+  }
+
   /** Fake repository: in-memory flags, no EntityManager, overrides only what the store calls. */
   private static final class FakeRepo extends EmbeddingRepository {
 
     boolean exists = false;
     int deleteAllCalls = 0;
     String deletedSource = null;
+    long expiredBefore = -1;
 
     @Override
     public boolean existsByContentHash(String hash) {
@@ -118,6 +139,12 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
     public long deleteAll() {
       deleteAllCalls++;
       return 2;
+    }
+
+    @Override
+    public long deleteExpired(long nowMillis) {
+      expiredBefore = nowMillis;
+      return 5;
     }
 
     @Override
