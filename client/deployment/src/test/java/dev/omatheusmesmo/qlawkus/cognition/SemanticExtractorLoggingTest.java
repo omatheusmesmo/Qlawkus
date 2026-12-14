@@ -57,6 +57,7 @@ class SemanticExtractorLoggingTest {
         SemanticExtractorObserver observer = new SemanticExtractorObserver();
         observer.chatModel = chatModel;
         observer.factStore = mock(FactStore.class);
+        observer.transientState = TransientStateGuard.withDefaults();
         return observer;
     }
 }

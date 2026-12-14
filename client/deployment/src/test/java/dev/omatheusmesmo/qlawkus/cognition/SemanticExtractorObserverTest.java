@@ -38,6 +38,7 @@ class SemanticExtractorObserverTest {
     observer = new SemanticExtractorObserver();
     observer.chatModel = chatModel;
     observer.factStore = factStore;
+    observer.transientState = TransientStateGuard.withDefaults();
   }
 
   @Test

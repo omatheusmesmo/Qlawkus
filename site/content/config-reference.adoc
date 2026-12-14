@@ -64,6 +64,9 @@ include::includes/qlawkus-client_qlawkus.routines.adoc[]
 === Memory review
 include::includes/qlawkus-client_qlawkus.memory-review.adoc[]
 
+=== Facts
+include::includes/qlawkus-client_qlawkus.facts.adoc[]
+
 === Memory curation
 include::includes/qlawkus-client_qlawkus.memory-curation.adoc[]
 
