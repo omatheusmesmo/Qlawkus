@@ -87,6 +87,8 @@ Every fact carries an `origin` next to its `source`. The `source` names the code
 * `observed` - the agent saw it in the environment while working, such as a version, a path or a port. The model passes `origin: observed` to `rememberFact` for these. They are true when seen and false later, so each one gets a `valid_until` instant of now plus `qlawkus.facts.observed-ttl` (72 hours by default).
 * `inferred` - the extractor concluded it from a conversation. It does not expire.
 
+The Memory page of the xref:console.adoc[console] lists each fact with its source, its origin and its expiry, so you can tell a durable fact from one that has gone stale: an expired fact that the review has not removed yet is labelled `expired`, and a fact written before these keys existed reads `unknown` origin and `no expiry`.
+
 The nightly memory review removes every fact whose `valid_until` has passed, before it looks for duplicates, and logs how many in the run's `expired` count. A fact written before these keys existed has neither, so it loads, is recalled and is never removed by this rule. An `origin` the model invents is treated as `owner`, so a typo never makes a fact expire.
 
 Two limits to know about. An expired fact is still recalled until the next review runs (03:30 by default), so a short TTL does not mean a fact vanishes on the minute. And storing the same text again while it is still in memory does not extend its expiry, because the store recognises the text and skips the write.

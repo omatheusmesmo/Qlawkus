@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store;
 
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.BiPredicate;
@@ -35,6 +36,12 @@ public interface FactStore {
    * capped at {@code limit}. Used by profile curation. Excludes transcripts and journals.
    */
   List<String> listFactTexts(int limit);
+
+  /**
+   * The same facts as {@link #listFactTexts}, each with its source, origin and expiry, for the owner's review.
+   * A fact written before origin and expiry existed has neither.
+   */
+  List<FactView> listFacts(int limit);
 
   /**
    * Removes semantically near-duplicate facts, keeping one per cluster. The write-time hash dedup

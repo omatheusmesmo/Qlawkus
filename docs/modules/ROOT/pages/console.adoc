@@ -267,7 +267,7 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 </picture>
 ++++
 
-`/console/memory` shows the most recent facts, the fact sources in use, and the episodic journals. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
+`/console/memory` shows the most recent facts, each with its source, its origin (`owner`, `observed`, `inferred`, or `unknown` for a fact written before origin was recorded) and when it stops being valid (`no expiry`, `expires <time>` or `expired <time>`), the fact sources in use, and the episodic journals. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
 
 === Skills
 

@@ -16,7 +16,9 @@ import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
@@ -235,6 +237,23 @@ public class MarkdownFactStore implements FactStore {
       }
     }
     return texts;
+  }
+
+  @Override
+  public List<FactView> listFacts(int limit) {
+    List<FactView> facts = new ArrayList<>();
+    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+      String source = fact.metadata().get("source");
+      if (MemorySource.REMEMBER_TOOL.value().equals(source)
+          || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source)) {
+        facts.add(new FactView(fact.content(), source, fact.metadata().get(FactOrigin.KEY),
+            FactExpiry.validUntil(fact.metadata()).orElse(null)));
+        if (facts.size() >= limit) {
+          break;
+        }
+      }
+    }
+    return facts;
   }
 
   @Override
