@@ -45,6 +45,11 @@ class RuntimeToggleTest {
         assertTrue(config.getOptionalValue("qlawkus.rt.missing", String.class).isEmpty());
     }
 
+    @Test
+    void aKeyAnEarlierReleaseSavedAndThisOneRemovedDoesNotStopTheBoot() {
+        assertTrue(config.getOptionalValue("qlawkus.agent.removed-in-this-release", String.class).isEmpty());
+    }
+
     private int ordinalOf(String sourceName) {
         for (ConfigSource source : config.getConfigSources()) {
             if (source.getName().contains(sourceName)) {

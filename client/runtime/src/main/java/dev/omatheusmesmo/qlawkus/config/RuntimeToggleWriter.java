@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.config;
 import dev.omatheusmesmo.qlawkus.composition.RuntimeToggles;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 import dev.omatheusmesmo.qlawkus.config.metadata.ConfigPropertyMetadata;
+import dev.omatheusmesmo.qlawkus.secrets.MappedConfigNames;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -12,6 +13,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -83,6 +85,15 @@ public class RuntimeToggleWriter {
         return readAll();
     }
 
+    /**
+     * The keys of the override file that this release no longer maps to any property, in file order.
+     * The config source skips them at boot; the next write drops them from the file.
+     */
+    public List<String> stale() {
+        MappedConfigNames mapped = MappedConfigNames.classpath();
+        return readAll().keySet().stream().filter(mapped::rejects).toList();
+    }
+
     private Map<String, String> readAll() {
         Path file = overridePath();
         if (!Files.isRegularFile(file)) {
@@ -101,7 +112,9 @@ public class RuntimeToggleWriter {
             if (file.getParent() != null) {
                 Files.createDirectories(file.getParent());
             }
-            Files.writeString(file, RuntimeToggles.renderOverride(toggles));
+            Map<String, String> current = new LinkedHashMap<>(toggles);
+            current.keySet().removeIf(MappedConfigNames.classpath()::rejects);
+            Files.writeString(file, RuntimeToggles.renderOverride(current));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to write runtime override file: " + file, e);
         }

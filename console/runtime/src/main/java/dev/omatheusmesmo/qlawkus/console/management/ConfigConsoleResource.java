@@ -82,7 +82,8 @@ public class ConfigConsoleResource {
         return configTemplate
                 .data("active", "config")
                 .data("roots", roots)
-                .data("rebuildPending", overridesState.staged() != null);
+                .data("rebuildPending", overridesState.staged() != null)
+                .data("staleOverrides", runtimeToggleWriter.stale());
     }
 
     private ConfigPropertyView toView(ConfigPropertyMetadata metadata, Set<String> pendingRuntime,

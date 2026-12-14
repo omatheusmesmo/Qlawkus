@@ -5,6 +5,9 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
 import io.quarkus.test.junit.QuarkusTest;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -67,6 +70,35 @@ class ConfigEditorTest {
         .body(containsString("class=\"btn btn-primary\""))
         .body(containsString("class=\"btn btn-secondary\""))
         .body(containsString("class=\"btn btn-danger\""));
+  }
+
+  @Test
+  void page_namesAnOverrideKeyThatThisReleaseNoLongerKnows() throws IOException {
+    Path file = Path.of("target/console/agent.runtime.yml");
+    String before = Files.exists(file) ? Files.readString(file) : null;
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, "qlawkus.memory-curation.removed-in-this-release: 5\n");
+    try {
+      ConsoleAuth.session()
+          .when().get("/console/config")
+          .then().statusCode(200)
+          .body(containsString("qlawkus.memory-curation.removed-in-this-release"))
+          .body(containsString("a property of this release"));
+    } finally {
+      if (before == null) {
+        Files.deleteIfExists(file);
+      } else {
+        Files.writeString(file, before);
+      }
+    }
+  }
+
+  @Test
+  void page_saysNothingWhenEveryOverrideKeyIsKnown() {
+    ConsoleAuth.session()
+        .when().get("/console/config")
+        .then().statusCode(200)
+        .body(not(containsString("a property of this release")));
   }
 
   @Test

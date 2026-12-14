@@ -122,6 +122,8 @@ qlawkus.skill-hub.approval-mode: yolo
 
 Live changes persist here, never back into the baked artifact. At boot the agent logs which overrides are in effect (or that none are), and a missing or malformed override is reported, not fatal.
 
+A release can remove a property that the console saved earlier. An override key that sits under a `qlawkus.*` root but is no longer one of its properties is skipped at boot with one warning that names the key and the file, so the upgrade starts instead of stopping on `SRCFG00050`. The file is left as it is until the next save in the console, which writes it back without those keys, and the Config page lists them under "Stale override" meanwhile. Only this file is forgiving: the same key in the environment, in a system property or in `application.properties` still stops the boot, because there it is a typo you want to hear about.
+
 Knobs (`qlawkus.runtime.*`): `enabled` (default `true`), `override-path` (default `~/.qlawkus/agent.runtime.yml`), `manifest` (classpath location of the baked manifest, default `qlawkus/agent.yml`), and `baked-ordinal` / `override-ordinal` to retune the layering. Lower `override-ordinal` below 300 is already the default; raise it above 300 only if you want a persisted toggle to outrank the environment.
 
 == Staging a rebuild over the API

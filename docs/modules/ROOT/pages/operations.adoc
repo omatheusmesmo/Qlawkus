@@ -165,6 +165,8 @@ The reference stack sets `quarkus.shutdown.delay=3s` (so load balancers can stop
 ./run.sh image-native up --replace             # switch back to latest release
 ----
 
+A setting saved earlier through the console does not block the upgrade: when a release removes a property that the override file still holds, the boot skips that key with a warning and the Config page lists it (see xref:composition.adoc[Composition], runtime overrides).
+
 WARNING: State moves forward, not backward. A `dev` image (or a newer release) may apply new Flyway migrations to PostgreSQL and write newer file formats or configuration schemas into `qlawkus_workspace`. An older release image booted against that upgraded database or workspace can fail Flyway schema validation (`qlawkus-migrations`) or fail to parse the newer state files.
 
 Back up both the workspace volume and PostgreSQL before switching to a `dev` image over live release state. Stop the agent container first so files are idle, while leaving `postgres` running for `pg_dump`:

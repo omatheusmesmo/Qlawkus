@@ -4,15 +4,18 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.eclipse.microprofile.config.spi.ConfigSource;
+import org.jboss.logging.Logger;
 
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
 import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
 import dev.omatheusmesmo.qlawkus.composition.RuntimeToggles;
+import dev.omatheusmesmo.qlawkus.secrets.MappedConfigNames;
 import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
 import io.smallrye.config.ConfigValue;
@@ -28,8 +31,16 @@ import io.smallrye.config.PropertiesConfigSource;
  * <p>Lenient by design: a missing or malformed manifest, or a missing override file, contributes
  * nothing and never stops boot. The toggle keys are used verbatim as configuration property names
  * (see {@link RuntimeToggles}).
+ *
+ * <p>An override key that sits under a {@code @ConfigMapping} root but matches none of its properties
+ * is skipped with a warning that names the key and the file, because SmallRye would otherwise stop the
+ * boot with {@code SRCFG00050}: a release that removes a property must not lock out an instance whose
+ * console saved it earlier. Only this source is forgiving; the same name set in the environment or in
+ * {@code application.properties} is still rejected as the typo it is.
  */
 public final class RuntimeToggleConfigSourceFactory implements ConfigSourceFactory {
+
+    private static final Logger LOG = Logger.getLogger(RuntimeToggleConfigSourceFactory.class);
 
     private static final String ENABLED = "qlawkus.runtime.enabled";
     private static final String MANIFEST = "qlawkus.runtime.manifest";
@@ -84,10 +95,24 @@ public final class RuntimeToggleConfigSourceFactory implements ConfigSourceFacto
             return Map.of();
         }
         try {
-            return RuntimeToggles.parseOverride(Files.readString(file));
+            return known(file, RuntimeToggles.parseOverride(Files.readString(file)));
         } catch (Exception e) {
             return Map.of();
         }
+    }
+
+    private static Map<String, String> known(Path file, Map<String, String> override) {
+        MappedConfigNames mapped = MappedConfigNames.classpath();
+        Map<String, String> usable = new LinkedHashMap<>();
+        override.forEach((key, value) -> {
+            if (mapped.rejects(key)) {
+                LOG.warnf("The runtime override %s holds '%s', which is not a property of this release. "
+                        + "It is ignored; saving another setting in the console removes it.", file, key);
+            } else {
+                usable.put(key, value);
+            }
+        });
+        return usable;
     }
 
     private static int ordinal(ConfigSourceContext context, String name, int fallback) {
