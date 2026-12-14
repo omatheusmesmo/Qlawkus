@@ -3,14 +3,17 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.http.client.HttpMethod;
 import dev.langchain4j.http.client.HttpRequest;
 import dev.langchain4j.http.client.sse.DefaultServerSentEventParser;
 import dev.langchain4j.http.client.sse.HttpStreamingEvent;
+import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.Promise;
+import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClientAgent;
 import io.vertx.core.http.HttpClientRequest;
 import io.vertx.core.http.HttpClientResponse;
@@ -24,6 +27,7 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -33,6 +37,8 @@ import org.junit.jupiter.api.Test;
 class McpHttpClientEndedResponseTest {
 
     private final Promise<HttpClientResponse> sent = Promise.promise();
+    private final AtomicReference<Context> requestedOn = new AtomicReference<>();
+    private final CountDownLatch requested = new CountDownLatch(1);
     private final AtomicInteger resets = new AtomicInteger();
     private final HttpClientRequest request = proxy(HttpClientRequest.class, (self, method, args) -> {
         return switch (method.getName()) {
@@ -55,15 +61,26 @@ class McpHttpClientEndedResponseTest {
     });
     private final HttpClientAgent agent = proxy(HttpClientAgent.class, (self, method, args) -> {
         return switch (method.getName()) {
-            case "request" -> Future.succeededFuture(request);
+            case "request" -> {
+                requestedOn.set(Vertx.currentContext());
+                requested.countDown();
+                yield Future.succeededFuture(request);
+            }
             case "close" -> Future.succeededFuture();
             default -> defaultFor(method.getReturnType());
         };
     });
-    private final McpHttpClient client = new McpHttpClient(agent, Duration.ofSeconds(5));
+    private final Vertx vertx = Vertx.vertx();
+    private final Context context = vertx.getOrCreateContext();
+    private final McpHttpClient client = new McpHttpClient(agent, Duration.ofSeconds(5), context);
+
+    @AfterEach
+    void close() throws Exception {
+        vertx.close().toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
+    }
 
     @Test
-    void aResponseThatEndedAfterTheExchangeWasCancelledIsDroppedQuietly() {
+    void aResponseThatEndedAfterTheExchangeWasCancelledIsDroppedQuietly() throws Exception {
         Observer observer = subscribe();
         observer.subscription.get().cancel();
 
@@ -71,6 +88,14 @@ class McpHttpClientEndedResponseTest {
 
         assertEquals(2, resets.get(), "the cancel resets the request and the late response resets it again");
         assertEquals(0, observer.events.get());
+    }
+
+    @Test
+    void theRequestIsIssuedOnTheContextThatReceivesItsResponse() throws Exception {
+        subscribe();
+
+        assertTrue(requested.await(5, TimeUnit.SECONDS), "the request must be issued");
+        assertSame(context, requestedOn.get(), "a callback on another context can run after the response ended");
     }
 
     @Test
@@ -84,10 +109,11 @@ class McpHttpClientEndedResponseTest {
         assertEquals(0, observer.events.get());
     }
 
-    private Observer subscribe() {
+    private Observer subscribe() throws InterruptedException {
         Observer observer = new Observer();
         HttpRequest get = HttpRequest.builder().method(HttpMethod.GET).url("http://127.0.0.1:1/mcp").build();
         client.stream(get, new DefaultServerSentEventParser()).subscribe(observer);
+        assertTrue(observer.subscribed.await(5, TimeUnit.SECONDS), "the exchange must subscribe");
         return observer;
     }
 
@@ -96,10 +122,12 @@ class McpHttpClientEndedResponseTest {
         final AtomicReference<Throwable> error = new AtomicReference<>();
         final AtomicInteger events = new AtomicInteger();
         final CountDownLatch done = new CountDownLatch(1);
+        final CountDownLatch subscribed = new CountDownLatch(1);
 
         @Override
         public void onSubscribe(Flow.Subscription value) {
             subscription.set(value);
+            subscribed.countDown();
             value.request(Long.MAX_VALUE);
         }
 
