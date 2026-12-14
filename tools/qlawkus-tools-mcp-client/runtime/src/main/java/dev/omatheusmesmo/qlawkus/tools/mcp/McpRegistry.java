@@ -165,7 +165,9 @@ public class McpRegistry implements AutoCloseable {
     }
     if (connection.enabled() && !authorizationRequired && await(replacement, deadline()) == null) {
       replacement.close();
-      throw new McpRegistryException("MCP connection could not be discovered; previous connection preserved");
+      String problem = replacement.problem;
+      throw new McpRegistryException("MCP connection could not be discovered"
+          + (problem == null ? "" : " (" + problem + ")") + "; previous connection preserved");
     }
     List<McpConnection> next = new ArrayList<>(list());
     next.removeIf(current -> current.id().equals(connection.id()));
@@ -415,6 +417,7 @@ public class McpRegistry implements AutoCloseable {
     private volatile McpClientFactory.Handle ready;
     private volatile Map<String, DynamicToolAccess> toolHints = Map.of();
     private volatile long retryAfter;
+    private volatile String problem;
     private CompletableFuture<McpClientFactory.Handle> pending;
 
     private Entry(McpConnection connection) { this.connection = connection; }
@@ -434,10 +437,14 @@ public class McpRegistry implements AutoCloseable {
             }
             ready = handle;
             toolHints = discovered;
+            problem = null;
           }
           return handle;
         } catch (RuntimeException failure) {
           retryAfter = System.nanoTime() + config.retryBackoff().toNanos();
+          if (failure instanceof McpDiscoveryFailure discovery) {
+            problem = "failed during " + discovery.step() + ": " + discovery.detail();
+          }
           Log.warnf("MCP connection %s discovery unavailable: %s", connection.id(),
               McpProblems.explain(connection.id(), failure));
           throw new McpRegistryException("MCP connection unavailable");

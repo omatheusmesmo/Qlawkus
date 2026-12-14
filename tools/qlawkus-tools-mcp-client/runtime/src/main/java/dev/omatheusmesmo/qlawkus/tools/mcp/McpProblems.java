@@ -13,12 +13,16 @@ final class McpProblems {
     }
 
     static String explain(String server, Throwable failure) {
+        if (failure instanceof McpDiscoveryFailure discovery) {
+            String line = "Failed during " + discovery.step() + ": " + discovery.detail() + ".";
+            return discovery.action().isEmpty() ? line : line + " " + discovery.action();
+        }
         String cause = Problems.describe(failure) + ".";
         String action = action(server, failure);
         return action.isEmpty() ? cause : cause + " " + action;
     }
 
-    private static String action(String server, Throwable failure) {
+    static String action(String server, Throwable failure) {
         Integer status = Problems.httpStatus(failure);
         if (status != null && (status == 401 || status == 403)) {
             return "Check the credentials of MCP server " + server + ".";
