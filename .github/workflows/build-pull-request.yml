@@ -9,6 +9,7 @@ on:
       - '*.md'
       - '*.adoc'
       - '*.txt'
+      - 'agents/**'
 
 permissions:
   contents: read
@@ -25,11 +26,17 @@ jobs:
   quick-build:
     name: Quick Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       all_modules: ${{ steps.matrices.outputs.all_modules }}
       it_modules: ${{ steps.matrices.outputs.it_modules }}
+      scalpel_impacted: ${{ steps.matrices.outputs.scalpel_impacted }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Reclaim Disk Space
         run: .github/ci-prerequisites.sh
@@ -51,9 +58,71 @@ jobs:
             m2-${{ runner.os }}-
 
       - name: Build with Maven
-        run: ./mvnw -B clean install -DskipTests -Dno-format -ntp
+        run: ./mvnw -B -T 1C clean install -DskipTests -Dno-format -ntp
+
+      - name: Test the impacted-module scripts
+        run: scripts/test-impacted-modules.sh
+
+      - name: Compute impacted set
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -uo pipefail
+          IMPACTED="$GITHUB_WORKSPACE/impacted.txt"
+          rm -f target/scalpel-report.json
+
+          LABELS=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" --jq '[.[].name]' 2>/dev/null || echo '[]')
+          if echo "$LABELS" | jq -e 'index("ci/disable-scalpel")' >/dev/null 2>&1; then
+            echo "Scalpel disabled by the ci/disable-scalpel label -> full build"
+            echo "ALL" > "$IMPACTED"
+            exit 0
+          fi
+
+          ./mvnw -B -ntp -q -Dscalpel.enabled=true -Dincremental -Dscalpel.mode=report \
+            -Dscalpel.baseBranch="origin/${BASE_REF}" \
+            -Dscalpel.disableOnBaseBranch='\d+\.\d+' \
+            -Dscalpel.reportFile=target/scalpel-report.json validate \
+            || echo "Scalpel report generation failed; falling back to a full build"
+
+          if [ ! -f target/scalpel-report.json ] || \
+             [ "$(jq -r '.fullBuildTriggered // false' target/scalpel-report.json)" = "true" ]; then
+            echo "ALL" > "$IMPACTED"
+            echo "Impacted set: ALL"
+            exit 0
+          fi
+
+          UNOWNED=$(.github/unowned-changes.sh target/scalpel-report.json .)
+          if [ -n "$UNOWNED" ]; then
+            echo "Changed files that belong to no module -> full build:"
+            echo "$UNOWNED"
+            echo "ALL" > "$IMPACTED"
+            exit 0
+          fi
+
+          COMBINED=$(jq -r '.affectedModules[] | select(.category != "UPSTREAM") | .path' target/scalpel-report.json \
+            | sed '/^$/d' | sort -u)
+          if [ -z "$COMBINED" ]; then
+            echo "ALL" > "$IMPACTED"
+          else
+            printf '%s\n' "$COMBINED" > "$IMPACTED"
+          fi
+          echo "Impacted set:"; cat "$IMPACTED"
+
+      - name: Decide whether the native reflection check applies
+        id: reflection
+        run: |
+          IMPACTED="$GITHUB_WORKSPACE/impacted.txt"
+          if [ "$(cat "$IMPACTED")" = "ALL" ] || grep -qE '^(client|messaging|integration-tests/messaging)(/|$)' "$IMPACTED"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing the reflection registry or the messaging native image depends on is impacted"
+          fi
 
       - name: Check native reflection
+        if: steps.reflection.outputs.run == 'true'
         run: |
           ./mvnw -B -ntp -f integration-tests/messaging/pom.xml package -DskipTests \
             -Dquarkus.native.enabled=true -Dquarkus.native.sources-only=true
@@ -77,22 +146,34 @@ jobs:
       - name: Compute matrices
         id: matrices
         run: |
+          IMPACTED="$GITHUB_WORKSPACE/impacted.txt"
+          FILTER="$GITHUB_WORKSPACE/.github/filter-modules.sh"
+
           ALL_MODULES=$(find . -mindepth 2 -maxdepth 2 -type f -name 'pom.xml' -exec dirname {} \; \
             | sed 's|^\./||' \
             | sort -u \
             | jq -R -s -c 'split("\n")[:-1]')
+          ALL_MODULES=$(bash "$FILTER" "$IMPACTED" "" "$ALL_MODULES")
 
-          cd integration-tests
-          IT_MODULES=$(find . -mindepth 1 -maxdepth 1 -type d \
+          IT_MODULES=$(cd integration-tests && find . -mindepth 1 -maxdepth 1 -type d \
             | sed 's|^\./||' \
             | sort -u \
             | jq -R -s -c 'split("\n")[:-1]')
+          IT_MODULES=$(bash "$FILTER" "$IMPACTED" "integration-tests" "$IT_MODULES")
+
+          if [ "$(cat "$IMPACTED")" = "ALL" ]; then
+            SCALPEL_IMPACTED=ALL
+          else
+            SCALPEL_IMPACTED=$(tr '\n' ' ' < "$IMPACTED")
+          fi
 
           echo "all_modules=${ALL_MODULES}" >> $GITHUB_OUTPUT
           echo "it_modules=${IT_MODULES}" >> $GITHUB_OUTPUT
+          echo "scalpel_impacted=${SCALPEL_IMPACTED}" >> $GITHUB_OUTPUT
 
   jvm-tests:
     needs: quick-build
+    if: needs.quick-build.outputs.all_modules != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -128,7 +209,13 @@ jobs:
         run: tar -xzf ../maven-repo.tgz -C ~
 
       - name: Run tests of ${{ matrix.module }}
-        run: cd ${{ matrix.module }} && ../mvnw -B verify -Dci=true -Dno-format -ntp
+        env:
+          SCALPEL_IMPACTED: ${{ needs.quick-build.outputs.scalpel_impacted }}
+          MODULE: ${{ matrix.module }}
+        run: |
+          PL_ARGS=$(.github/impacted-pl.sh "$MODULE" "$SCALPEL_IMPACTED")
+          echo "Running: cd $MODULE && mvnw verify ${PL_ARGS:-(whole module)}"
+          cd "$MODULE" && ../mvnw -B verify -Dci=true -Dno-format -ntp $PL_ARGS
 
       - name: Upload test reports
         uses: actions/upload-artifact@v6
@@ -140,6 +227,7 @@ jobs:
 
   native-tests:
     needs: quick-build
+    if: needs.quick-build.outputs.it_modules != '[]'
     name: Native tests - ${{ matrix.module }}
     strategy:
       fail-fast: false
