@@ -216,59 +216,8 @@ jobs:
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}
         run: |
-          # The shell runs with pipefail, and grep -q (or head) leaves a pipe as soon as it matches, so
-          # `docker logs | grep -q` fails with SIGPIPE whenever the log is longer than the pipe buffer, even
-          # though the line is there. Each check therefore reads a snapshot file.
-          snapshot() { docker logs "$1" > "${RUNNER_TEMP}/$1.log" 2>&1; }
-          logged() { snapshot "$1"; grep -q -E "$2" "${RUNNER_TEMP}/$1.log"; }
           IMAGE="$(head -n1 <<< "${IMAGE}")"
-          docker run -d --name qlawkus-smoke -p 8742:8080 "${IMAGE}"
-          for _ in $(seq 1 90); do
-            if logged qlawkus-smoke "setup token"; then break; fi
-            sleep 2
-          done
-          curl -fsS http://localhost:8742/q/health/live
-          logged qlawkus-smoke "setup token" \
-            || { cat "${RUNNER_TEMP}/qlawkus-smoke.log"; echo "no setup token in the log" >&2; exit 1; }
-          status="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8742/console/first-run)"
-          [ "${status}" = "200" ] || { echo "first-run page answered ${status}" >&2; exit 1; }
-          token="$(grep -o -m1 'setup token [A-Za-z0-9_-]*' "${RUNNER_TEMP}/qlawkus-smoke.log" | awk '{print $3}')"
-          password="smoke-test-password-1"
-          status="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8742/console/first-run \
-            -d "token=${token}" --data-urlencode "password=${password}" --data-urlencode "confirm=${password}")"
-          [ "${status}" = "200" ] || { echo "setting the password answered ${status}" >&2; exit 1; }
-          docker exec qlawkus-smoke test -f /home/default/.qlawkus/secrets.p12 \
-            || { snapshot qlawkus-smoke; grep -E "instance lock on" "${RUNNER_TEMP}/qlawkus-smoke.log" >&2; echo "the keystore is not under /home/default, so it would not survive a new container" >&2; exit 1; }
-          curl -s -o /dev/null -m 60 -u "qlawkus:${password}" -X POST http://localhost:8742/api/chat/sync \
-            -H 'Content-Type: application/json' -d '{"message":"ping"}' || true
-          if logged qlawkus-smoke "is not writable|Error injecting"; then
-            grep -m3 -E "is not writable|Error injecting" "${RUNNER_TEMP}/qlawkus-smoke.log" >&2
-            echo "an agent turn failed before reaching the model" >&2
-            exit 1
-          fi
-          # What a native image says when it lacks a reflection registration: the JVM image never does.
-          native_failure="MissingReflectionRegistrationError|CreationException|No agent method found|no default \(no arg\) constructor"
-          if logged qlawkus-smoke "${native_failure}"; then
-            grep -m3 -E "${native_failure}" "${RUNNER_TEMP}/qlawkus-smoke.log" | cut -c1-400 >&2
-            echo "the image reports a missing reflection registration or a bean it cannot create" >&2
-            exit 1
-          fi
-          docker exec --user 185 qlawkus-smoke sh -c 'test "$(sudo -n -u agentdev /usr/bin/env -i /usr/bin/id -un)" = agentdev' \
-            || { echo "uid 185 cannot run a command as agentdev through sudo" >&2; exit 1; }
-          if docker exec --user 185 qlawkus-smoke sudo -n -u agentdev /usr/bin/env -i /usr/bin/cat /home/default/.qlawkus/secrets.p12 > /dev/null 2>&1; then
-            echo "the run-as user can read the agent's keystore" >&2
-            exit 1
-          fi
-          docker rm -f qlawkus-smoke
-          # An arbitrary uid has no sudo rule, so the run-as user is switched off for it explicitly.
-          docker run -d --name qlawkus-uid --user 4321:0 -e QLAWKUS_SHELL_RUN_AS= "${IMAGE}"
-          for _ in $(seq 1 90); do
-            if logged qlawkus-uid "instance lock on"; then break; fi
-            sleep 2
-          done
-          logged qlawkus-uid "instance lock on /home/default/.qlawkus" \
-            || { grep -E "instance lock on" "${RUNNER_TEMP}/qlawkus-uid.log" >&2; echo "with another uid the state is not under /home/default" >&2; exit 1; }
-          docker rm -f qlawkus-uid
+          scripts/smoke-image.sh "${IMAGE}"
 
       - name: Container isolation canary
         env:
@@ -291,7 +240,12 @@ jobs:
           IMAGE: ${{ steps.meta.outputs.tags }}
         run: |
           IMAGE="$(head -n1 <<< "${IMAGE}")"
-          docker push "${IMAGE}"
+          for attempt in 1 2 3; do
+            if docker push "${IMAGE}"; then exit 0; fi
+            echo "push attempt ${attempt} failed" >&2
+            sleep $((attempt * 15))
+          done
+          exit 1
 
   manifest:
     name: Manifest ${{ matrix.name }}
