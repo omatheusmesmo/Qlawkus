@@ -2,19 +2,14 @@
 set -e
 
 echo "::group::Reclaiming disk space"
-sudo docker image prune --all --force || true
-sudo rm -rf /usr/share/dotnet || true
-sudo rm -rf /usr/share/swift || true
-sudo rm -rf /usr/local/lib/android || true
-sudo rm -rf /opt/ghc || true
-sudo rm -rf /usr/local/.ghcup || true
-sudo rm -rf /opt/pipx || true
-sudo rm -rf /usr/share/rust || true
-sudo rm -rf /usr/local/go || true
-sudo rm -rf /usr/share/miniconda || true
-sudo rm -rf /usr/local/share/powershell || true
-sudo rm -rf /usr/lib/google-cloud-sdk || true
-sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+sudo docker image prune --all --force > /dev/null 2>&1 &
+for dir in \
+  /usr/share/dotnet /usr/share/swift /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/pipx \
+  /usr/share/rust /usr/local/go /usr/share/miniconda /usr/local/share/powershell \
+  /usr/lib/google-cloud-sdk /opt/hostedtoolcache/CodeQL; do
+  sudo rm -rf "${dir}" > /dev/null 2>&1 &
+done
+wait
 echo "::endgroup::"
 
 echo "Disk space after cleanup:"
