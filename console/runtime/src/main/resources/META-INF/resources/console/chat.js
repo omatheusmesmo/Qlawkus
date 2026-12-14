@@ -25,6 +25,9 @@
     });
   }
   var streaming = false;
+  var controller = null;
+  var turnId = '';
+  var stopped = false;
   var stick = true;
   var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 3;
   var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 2 * 1024 * 1024;
@@ -372,6 +375,12 @@
     group();
   };
 
+  Reply.prototype.stopped = function () {
+    this.bubble.classList.add('is-stopped');
+    var node = make('span', 'msg-stopped', 'Stopped');
+    this.meta.insertBefore(node, this.meta.firstChild.nextSibling);
+  };
+
   Reply.prototype.finish = function (summary) {
     this.settle();
     for (var id in this.tools) {
@@ -404,7 +413,10 @@
 
   function setStreaming(on) {
     streaming = on;
-    send.disabled = on;
+    send.textContent = on ? 'Stop' : 'Send';
+    send.type = on ? 'button' : 'submit';
+    send.classList.toggle('btn-danger', on);
+    send.classList.toggle('btn-primary', !on);
     input.disabled = on;
     if (attachButton) attachButton.disabled = on;
     Array.prototype.forEach.call(form.querySelectorAll('.chat-file-remove'), function (button) {
@@ -549,9 +561,25 @@
     }
   }
 
+  function stop() {
+    if (!streaming || stopped) {
+      return;
+    }
+    stopped = true;
+    if (turnId) {
+      fetch(endpoint + '/turns/' + turnId + '/cancel', { method: 'POST', credentials: 'same-origin' })
+        .catch(function () {});
+    } else if (controller) {
+      controller.abort();
+    }
+  }
+
   function ask(message, files) {
     clearError();
     stick = true;
+    stopped = false;
+    turnId = '';
+    controller = new AbortController();
     var mine = addMessage('user');
     mine.bubble.textContent = files.length
       ? [message, files.map(function (file) { return file.name; }).join(', ')].filter(Boolean).join('\n')
@@ -584,7 +612,8 @@
       method: 'POST',
       credentials: 'same-origin',
       headers: headers,
-      body: body
+      body: body,
+      signal: controller.signal
     }).then(function (response) {
       if (!response.ok) {
         failed = true;
@@ -610,7 +639,11 @@
         if (!body) {
           return;
         }
-        if (event === 'tool-start') {
+        if (event === 'session') {
+          turnId = body.turnId || '';
+        } else if (event === 'cancelled') {
+          stopped = true;
+        } else if (event === 'tool-start') {
           reply.toolStart(body);
         } else if (event === 'tool-end') {
           reply.toolEnd(body);
@@ -619,19 +652,25 @@
         }
       });
     }).catch(function () {
-      failed = true;
-      showError('Lost the connection to the agent. Check your network and try again.');
+      if (!stopped) {
+        failed = true;
+        showError('Lost the connection to the agent. Check your network and try again.');
+      }
     }).then(function () {
       reply.finish(summary);
       var worked = Object.keys(reply.tools).length > 0 || (summary && summary.toolCalls > 0);
       if (!reply.hasText() && !worked) {
-        if (!failed) {
+        if (!failed && !stopped) {
           showError('The agent sent no reply.');
         }
         reply.root.parentNode.removeChild(reply.root);
+      } else if (stopped && !summary) {
+        reply.stopped();
       } else if (failed) {
         reply.bubble.classList.add('is-cut');
       }
+      controller = null;
+      turnId = '';
       setStreaming(false);
       follow();
     });
@@ -660,6 +699,19 @@
       attachmentInput.value = '';
     });
   }
+
+  send.addEventListener('click', function () {
+    if (streaming) {
+      stop();
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && streaming && !event.defaultPrevented) {
+      event.preventDefault();
+      stop();
+    }
+  });
 
   input.addEventListener('keydown', function (event) {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
