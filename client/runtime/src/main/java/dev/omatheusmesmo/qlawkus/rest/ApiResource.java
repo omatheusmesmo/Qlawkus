@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.TurnRegistry;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
@@ -107,6 +108,9 @@ public class ApiResource {
     @Inject
     TaskStatusService taskStatus;
 
+    @Inject
+    VerificationNotice verificationNotice;
+
     @POST
     @Path("/chat/sync")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -128,7 +132,7 @@ public class ApiResource {
         delivery.restore(restOrigin(conversation));
         lifecycle.beforeTurn(conversation);
         try {
-            return agentService.chatSync(conversation, request.message());
+            return verificationNotice.append(conversation, agentService.chatSync(conversation, request.message()));
         } catch (RuntimeException e) {
             if (!ConversationId.isCrew(conversation)) {
                 Optional<CompactionException> compaction = ModelProblems.compactionException(e);

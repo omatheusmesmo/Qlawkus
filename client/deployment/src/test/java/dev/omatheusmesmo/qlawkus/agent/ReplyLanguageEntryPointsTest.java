@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -22,6 +23,7 @@ class ReplyLanguageEntryPointsTest {
         AgentRunner runner = new AgentRunner();
         runner.lifecycle = mock(ConversationLifecycle.class);
         runner.ledgers = mock(TaskLedgers.class);
+        runner.notice = new VerificationNotice(runner.ledgers, true);
         runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
         runner.agent = mock(QlawkusAgent.class);
         runner.soulEngine = mock(SoulEngine.class);
@@ -39,6 +41,7 @@ class ReplyLanguageEntryPointsTest {
         AgentRunner runner = new AgentRunner();
         runner.lifecycle = mock(ConversationLifecycle.class);
         runner.ledgers = mock(TaskLedgers.class);
+        runner.notice = new VerificationNotice(runner.ledgers, true);
         runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             decisions.incrementAndGet();
             return "pt";
@@ -77,7 +80,8 @@ class ReplyLanguageEntryPointsTest {
         Event<ToolActivityEvent> activity = mock(Event.class);
         AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class), resolver,
-                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry());
+                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry(),
+                new VerificationNotice(mock(TaskLedgers.class), true));
         stream.stream("rest-stream", "olá").collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals(1, decisions.get());
         AgentReplyStyle voice = resolver.resolve("voice", "olá", AgentReplyStyle.speech(null));
@@ -90,6 +94,7 @@ class ReplyLanguageEntryPointsTest {
         AgentRunner runner = new AgentRunner();
         runner.lifecycle = mock(ConversationLifecycle.class);
         runner.ledgers = mock(TaskLedgers.class);
+        runner.notice = new VerificationNotice(runner.ledgers, true);
         runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
         runner.agent = mock(QlawkusAgent.class);
         runner.soulEngine = mock(SoulEngine.class);
@@ -120,7 +125,8 @@ class ReplyLanguageEntryPointsTest {
         AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class),
                 new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
-                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry());
+                mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry(),
+                new VerificationNotice(mock(TaskLedgers.class), true));
         stream.stream("rest-stream", "check the release").collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals("check the release", seen.get());
     }

@@ -197,6 +197,9 @@ public final class TaskLedger {
         ledger.lastVerification().ifPresent(run -> lines.add("last verification: `" + defuse(run.kind()) + "` "
                 + (run.passed() ? "passed" : "failed") + " at step " + run.step()
                 + (run.failingLine().isEmpty() ? "" : ": " + defuse(run.failingLine()))));
+        if (ledger.lastVerification().filter(run -> !run.passed()).isPresent()) {
+            lines.add("Do not report the task as complete while the last verification is failed.");
+        }
         if (!ledger.filesEdited().isEmpty()) {
             lines.add("files edited:");
             ledger.filesEdited().reversed()
