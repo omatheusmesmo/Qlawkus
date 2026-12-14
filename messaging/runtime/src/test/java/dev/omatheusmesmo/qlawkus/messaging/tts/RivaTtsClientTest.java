@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Optional;
 import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 class RivaTtsClientTest {
 
     private static final byte[] AUDIO = {1, 2, 3};
+    private static final byte[] RIVA_OPUS_RECORDS = OpusFixtures.rivaRecords();
 
     private String baseUrl;
     private String authorization;
@@ -64,6 +67,33 @@ class RivaTtsClientTest {
                 () -> client.synthesize(provider("pt-BR", "mp3", "k"), "ola"));
 
         assertTrue(failure.getMessage().contains("mp3"), failure.getMessage());
+    }
+
+    @Test
+    void wrapsTheOpusPacketsInAnOggOpusStreamSoThePlatformsNameAndPlayItAsOgg() {
+        RivaTtsClient opus = new RivaTtsClient((url, key, sentForm) -> RIVA_OPUS_RECORDS);
+
+        byte[] audio = opus.synthesize(provider("pt-BR", "opus", "k"), "ola");
+
+        assertEquals("OggS", new String(audio, 0, 4, StandardCharsets.US_ASCII));
+        assertEquals("ogg", VoiceAudio.extension(audio));
+        assertEquals("audio/ogg", VoiceAudio.mediaType(audio));
+    }
+
+    @Test
+    void passesAnOpusAnswerThatIsAlreadyOggThroughUnchanged() {
+        byte[] ogg = Arrays.copyOf("OggS\0\2".getBytes(StandardCharsets.US_ASCII), 27);
+        RivaTtsClient opus = new RivaTtsClient((url, key, sentForm) -> ogg);
+
+        assertArrayEquals(ogg, opus.synthesize(provider("pt-BR", "opus", "k"), "ola"));
+    }
+
+    @Test
+    void failsLoudlyOnAnOpusAnswerThatIsNeitherOggNorOpusPackets() {
+        RivaTtsClient garbage = new RivaTtsClient((url, key, sentForm) -> new byte[] {1, 2, 3, 4, 5});
+
+        assertThrows(IllegalStateException.class,
+                () -> garbage.synthesize(provider("pt-BR", "opus", "k"), "ola"));
     }
 
     private TtsConfig.TtsProvider provider(String language, String responseFormat, String apiKey) {
