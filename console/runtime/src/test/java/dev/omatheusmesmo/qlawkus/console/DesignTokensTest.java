@@ -77,6 +77,15 @@ class DesignTokensTest {
     }
 
     @Test
+    void aLinkWithoutAClassUsesTheReadableAccentInkInEveryTheme() throws IOException {
+        Matcher rule = Pattern.compile(":where\\(a:not\\(\\[class\\]\\)\\)\\s*\\{([^}]*)\\}").matcher(Files.readString(CONSOLE_CSS));
+        assertTrue(rule.find(), "A bare link has no base rule, so it takes the browser blue, unreadable on the dark theme.");
+        Map<String, String> properties = properties(rule.group(1));
+        assertEquals("var(--accent-ink)", properties.get("color"));
+        assertEquals("underline", properties.get("text-decoration"));
+    }
+
+    @Test
     void neitherSurfaceLoadsAFontOrStyleFromAThirdParty() throws IOException {
         for (Path css : List.of(CONSOLE_CSS, SITE_CSS)) {
             String text = Files.readString(css);
@@ -123,6 +132,17 @@ class DesignTokensTest {
         Matcher matcher = DECLARATION.matcher(body);
         while (matcher.find()) {
             values.put(matcher.group(1), matcher.group(2).strip());
+        }
+        return values;
+    }
+
+    private static Map<String, String> properties(String body) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String declaration : body.split(";")) {
+            int colon = declaration.indexOf(':');
+            if (colon > 0) {
+                values.put(declaration.substring(0, colon).strip(), declaration.substring(colon + 1).strip());
+            }
         }
         return values;
     }
