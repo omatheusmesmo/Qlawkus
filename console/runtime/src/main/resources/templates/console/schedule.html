@@ -6,19 +6,19 @@
 </header>
 
 <section class="panel">
-    <h2 class="panel-title">Agent-scheduled tasks</h2>
-    <details>
+    <div class="sched-heading"><h2 class="panel-title">Agent-scheduled tasks</h2><span class="sched-count" title="Tasks scheduled by the agent">{agentTasks.size}</span></div>
+    <details class="sched-new">
         <summary>New from template</summary>
-        <form hx-post="/console/schedule/from-template" hx-target="#agent-tasks-result"
+        <form class="sched-form" hx-post="/console/schedule/from-template" hx-target="#agent-tasks-result"
               data-refresh-on-success data-ok="Task created.">
-            <label>
+            <label class="sched-wide">
                 Template
                 <select id="task-template" class="select" name="template" required aria-describedby="task-template-description">
                     <option value="">Choose a template</option>
                     {#for template in taskTemplates}
                         <option value="{template.id}" data-time="{template.time}" data-prompt="{template.prompt}"
                                 data-days="{template.days}" data-description="{template.description}" {#if template.unavailable}disabled{/if}>
-                            {template.title}{#if template.unavailable} — Needs {template.reason}{/if}
+                            {template.title}{#if template.unavailable} (Needs {template.reason}){/if}
                         </option>
                     {/for}
                 </select>
@@ -28,7 +28,7 @@
                 Time
                 <input id="task-template-time" class="input" type="time" name="time" required>
             </label>
-            <fieldset>
+            <fieldset class="sched-days">
                     <legend>Repeat on</legend>
                     <label><input type="checkbox" name="days" value="MON"> Mon</label>
                     <label><input type="checkbox" name="days" value="TUE"> Tue</label>
@@ -47,7 +47,7 @@
                     {/for}
                 </select>
             </label>
-            <label>
+            <label class="sched-wide">
                 Prompt
                 <textarea id="task-template-prompt" class="textarea" name="prompt" required></textarea>
             </label>
@@ -58,7 +58,7 @@
     <p class="muted">Next runs use {taskZone}.</p>
     <div id="agent-tasks-result" class="result"></div>
     {#if agentTasks.isEmpty}
-        <p class="muted">No tasks are scheduled by the agent.</p>
+        <p class="sched-empty">No tasks are scheduled by the agent.</p>
     {#else}
         <table class="tbl tbl-stack">
             <thead><tr><th>Task</th><th>Schedule</th><th>Destination</th><th>Next run</th><th>Status</th><th>Actions</th></tr></thead>
@@ -121,16 +121,14 @@
 <section class="panel" id="heartbeat" aria-labelledby="heartbeat-title">
     <h2 class="panel-title" id="heartbeat-title">Heartbeat</h2>
     <p class="muted">Check schedule health and curated memory on an interval. Enable notifications by choosing an accepted owner chat.</p>
-    <table class="tbl">
-        <tbody>
-        <tr><th scope="row">State</th><td data-heartbeat="state">Loading…</td></tr>
-        <tr><th scope="row">Next run</th><td data-heartbeat="next">—</td></tr>
-        <tr><th scope="row">Last run</th><td data-heartbeat="last">—</td></tr>
-        <tr><th scope="row">Notifications</th><td data-heartbeat="destination">—</td></tr>
-        <tr><th scope="row">Observations</th><td data-heartbeat="observations">—</td></tr>
-        <tr><th scope="row">Budget</th><td data-heartbeat="budget">—</td></tr>
-        </tbody>
-    </table>
+    <dl class="sched-facts">
+        <div><dt>State</dt><dd data-heartbeat="state">Loading…</dd></div>
+        <div><dt>Next run</dt><dd data-heartbeat="next">Loading…</dd></div>
+        <div><dt>Last run</dt><dd data-heartbeat="last">Loading…</dd></div>
+        <div><dt>Notifications</dt><dd data-heartbeat="destination">Loading…</dd></div>
+        <div><dt>Observations</dt><dd data-heartbeat="observations">Loading…</dd></div>
+        <div><dt>Budget</dt><dd data-heartbeat="budget">Loading…</dd></div>
+    </dl>
     <form>
         <fieldset disabled>
             <div class="form">

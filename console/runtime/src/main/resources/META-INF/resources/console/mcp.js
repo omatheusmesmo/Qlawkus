@@ -113,6 +113,20 @@
     byId("mcp-transport").focus();
   }
 
+  const GRANTS = {CLIENT_CREDENTIALS: "Service credentials", AUTHORIZATION_CODE: "Browser sign-in"};
+
+  function chip(text) {
+    const node = document.createElement("span");
+    node.className = "mcp-chip";
+    node.textContent = text;
+    return node;
+  }
+
+  function setStatus(line, text, tone) {
+    line.className = "mcp-status" + (tone ? " is-" + tone : "");
+    line.textContent = text;
+  }
+
   function button(text, work, variant) {
     const node = document.createElement("button");
     node.type = "button";
@@ -131,24 +145,47 @@
       container.replaceChildren();
       if (!connections.length) {
         const empty = document.createElement("p");
-        empty.className = "muted";
+        empty.className = "mcp-empty";
         empty.textContent = "No connections yet. Add a local server or a remote endpoint below.";
         container.append(empty);
+        return;
       }
+      const list = document.createElement("div");
+      list.className = "mcp-list";
+      container.append(list);
       for (const connection of connections) {
         const row = document.createElement("article");
         row.className = "mcp-connection";
+        row.dataset.enabled = String(connection.enabled);
+        const head = document.createElement("div");
+        head.className = "mcp-card-head";
         const title = document.createElement("h3");
         title.textContent = connection.id;
-        const detail = document.createElement("p");
-        detail.className = "muted";
-        detail.textContent = connection.transport + " · " + (connection.enabled ? "Enabled" : "Disabled");
+        const state = document.createElement("span");
+        state.className = connection.enabled ? "pill pill-ok" : "pill";
+        state.textContent = connection.enabled ? "Enabled" : "Disabled";
+        head.append(title, state);
+        const meta = document.createElement("p");
+        meta.className = "mcp-meta";
+        meta.append(chip(connection.transport === "HTTP" ? "Remote HTTP" : "Local process"));
+        const grant = connection.oauth && GRANTS[connection.oauth.grant];
+        if (grant) meta.append(chip(grant));
+        const endpointLine = document.createElement("p");
+        endpointLine.className = "mcp-endpoint";
+        endpointLine.textContent = connection.transport === "HTTP"
+          ? (connection.url || "No endpoint set")
+          : ((connection.command || [])[0] || "No executable set");
+        const line = document.createElement("p");
+        line.className = "mcp-status";
+        line.textContent = "Not tested since this page loaded.";
         const actions = document.createElement("div");
         actions.className = "mcp-actions";
         const path = endpoint + "/" + encodeURIComponent(connection.id);
         actions.append(button("Edit", () => edit(connection)), button("Test", async () => {
           const status = await request(path + "/test", "POST");
-          feedback(connection.id + ": " + status.state + " · " + status.toolCount + " tools", status.state === "UNAVAILABLE");
+          const unavailable = status.state === "UNAVAILABLE";
+          setStatus(line, status.state + " · " + status.toolCount + " tools", unavailable ? "error" : "ok");
+          feedback(connection.id + ": " + status.state + " · " + status.toolCount + " tools", unavailable);
         }), button(connection.enabled ? "Disable" : "Enable", async () => {
           const status = await request(path, "PUT", {...connection, enabled: !connection.enabled});
           await load(); feedback(connection.id + ": " + status.state, false);
@@ -175,7 +212,7 @@
             message: "The connection and its tools are removed from the agent, and any sign-in stored for it is forgotten."})) return;
           await request(path, "DELETE"); await load(); feedback("Connection removed.", false);
         }, "danger");
-        actions.append(remove); row.append(title, detail, actions); container.append(row);
+        actions.append(remove); row.append(head, meta, endpointLine, line, actions); list.append(row);
       }
     } finally { container.setAttribute("aria-busy", "false"); }
   }

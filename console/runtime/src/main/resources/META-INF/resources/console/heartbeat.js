@@ -12,7 +12,7 @@
     const refreshButton = panel.querySelector("[data-heartbeat-refresh]");
     const result = panel.querySelector("[data-heartbeat-result]");
     const output = (id, value) => panel.querySelector('[data-heartbeat="' + id + '"]').textContent = value;
-    const formatTime = value => value ? new Date(value).toLocaleString() : "—";
+    const formatTime = (value, fallback) => value ? new Date(value).toLocaleString() : fallback;
 
     function display(status) {
         const settings = status.settings;
@@ -32,14 +32,14 @@
         const last = status.lastRun;
         const localStatus = status.storageAvailable ? (settings.enabled ? "Enabled" : "Disabled") : "Storage unavailable";
         output("state", localStatus);
-        output("next", formatTime(status.nextRun));
+        output("next", formatTime(status.nextRun, "Not scheduled"));
         output("last", last ? String(last.outcome).toLowerCase().replaceAll("_", " ") + " · "
-            + formatTime(last.finishedAt || last.startedAt) : "—");
+            + formatTime(last.finishedAt || last.startedAt, "time unknown") : "Never run");
         output("destination", !settings.provider ? "Silent" : status.destinationAvailable
             ? settings.provider : "Unavailable · choose an accepted conversation and save");
         output("observations", last && last.taskIssues !== null
             ? last.taskIssues + " schedule issues · " + (last.hasCuratedMemory ? "curated memory present" : "no curated memory")
-            : "—");
+            : "Not reported yet");
         output("budget", status.remainingDailyRuns + " of " + status.maximumDailyRuns
             + " turns left today · " + status.deadlineSeconds + " second limit per turn");
     }

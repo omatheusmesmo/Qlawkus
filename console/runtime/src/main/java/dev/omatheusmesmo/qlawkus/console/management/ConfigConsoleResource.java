@@ -79,9 +79,16 @@ public class ConfigConsoleResource {
             }
             roots.add(ConfigRootView.of(anchors, root.prefix(), root.extensionName(), properties));
         }
+        List<ConfigPropertyView> everyProperty = roots.stream()
+                .flatMap(root -> root.properties().stream())
+                .toList();
         return configTemplate
                 .data("active", "config")
                 .data("roots", roots)
+                .data("propertyCount", everyProperty.size())
+                .data("changedCount", everyProperty.stream().filter(ConfigPropertyView::changed).count())
+                .data("ownerCount", everyProperty.stream().filter(ConfigPropertyView::ownerSet).count())
+                .data("pendingCount", everyProperty.stream().filter(property -> property.pending() != null).count())
                 .data("rebuildPending", overridesState.staged() != null)
                 .data("staleOverrides", runtimeToggleWriter.stale());
     }
