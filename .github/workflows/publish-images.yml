@@ -282,6 +282,11 @@ jobs:
     needs: [prepare, images]
     if: needs.prepare.outputs.push == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -315,3 +320,43 @@ jobs:
               "${REPO}:${VERSION}-amd64" "${REPO}:${VERSION}-arm64"
           fi
           docker buildx imagetools inspect "${REPO}:${VERSION}"
+
+      - name: Resolve the digest of the joined manifest
+        id: digest
+        env:
+          REPO: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus
+          VERSION: ${{ needs.prepare.outputs.version }}${{ matrix.suffix }}
+        run: |
+          DIGEST="$(docker buildx imagetools inspect "${REPO}:${VERSION}" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          if [[ ! "${DIGEST}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Unexpected manifest digest: ${DIGEST}" >&2
+            exit 1
+          fi
+          echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
+
+      - uses: sigstore/cosign-installer@v4
+
+      - name: Sign the manifest with cosign (keyless)
+        env:
+          IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus@${{ steps.digest.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}"
+
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus
+          subject-digest: ${{ steps.digest.outputs.digest }}
+          push-to-registry: true
+
+      - name: Verify what was just published with the documented commands
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/${{ needs.prepare.outputs.owner }}/qlawkus@${{ steps.digest.outputs.digest }}
+          OWNER: ${{ needs.prepare.outputs.owner }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          cosign verify "${IMAGE}" \
+            --certificate-identity-regexp "^https://github.com/${REPOSITORY}/\.github/workflows/publish-images\.yml@refs/(heads/main|tags/.+)$" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          gh attestation verify "oci://${IMAGE}" --owner "${OWNER}" > /dev/null
+          echo "signature and provenance verified for ${IMAGE}"

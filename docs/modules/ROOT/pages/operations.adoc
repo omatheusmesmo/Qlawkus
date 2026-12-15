@@ -219,7 +219,7 @@ With `--storage files`, the services the app reaches by name (PostgreSQL, the Ol
 
 == What an image contains, and what it is scanned for
 
-Every published image is scanned with Trivy before it is pushed, and the run keeps two files per image and architecture as the workflow artifact `image-scan-<jvm|native>-<arch>` (30 days): `image.cdx.json`, the CycloneDX SBOM of everything in the image (operating system packages, the JDK, the application libraries and the tools of the agent's shell), and `vulnerabilities.json`, the findings. A release also carries `qlawkus-app-<version>.cdx.json`, the SBOM of the application's own libraries, as a release asset.
+Every published image is scanned with Trivy before it is pushed, and the run keeps two files per image and architecture as the workflow artifact `image-scan-<jvm|native>-<arch>` (30 days): `image.cdx.json`, the CycloneDX SBOM of everything in the image (operating system packages, the JDK, the application libraries and the tools of the agent's shell), and `vulnerabilities.json`, the findings. A release also carries `qlawkus-app-<version>.cdx.json`, the SBOM of the application distribution itself: every library and file the JVM zip contains, each with its license and its location in the zip (it is the `quarkus-cyclonedx` extension's own report of what the build packaged, so build tools are not in it).
 
 The policy is written in `scripts/scan-image.sh`: the publish fails on a vulnerability of severity `CRITICAL` that has a fixed version. Findings of severity `HIGH` with a fix are printed in the log and kept in the report without failing the publish, and a finding with no fix yet is left out of both. To accept a finding, add it to `.trivyignore.yaml` in the repository with the reason and an expiry date:
 
@@ -232,6 +232,30 @@ vulnerabilities:
 ----
 
 After the date the finding fails the scan again, so an exception is reviewed instead of forgotten. The same scan runs on your machine, on any local image, with `scripts/scan-image.sh <image> [output-directory]` (Docker and network access to download the vulnerability database); `SCAN_FAIL_SEVERITY=HIGH` applies a stricter policy.
+
+=== Licenses
+
+A release fails before it is created when a library of that SBOM carries a license that `.license-allowlist.txt` does not list, or none: `scripts/check-licenses.sh <sbom.json>` names each such library. The list holds one license name per line with the reason it is acceptable; the weak copyleft ones (LGPL for JNA and Discord4J, EPL, GPL with the Classpath exception) say that the library is linked dynamically and used unmodified. A new license is a decision written in that file.
+
+== Verify an image
+
+Every image published after 0.11.1 is signed with cosign (keyless, by the workflow that built it) and carries a signed build provenance attestation. Releases up to 0.11.1 are not signed. The signature belongs to the joined tag you pull (`<version>`, `<version>-native`, `latest`, `dev`); the two per-architecture tags under it are not signed on their own. To verify one, with the GitHub CLI:
+
+[source,bash]
+----
+gh attestation verify oci://ghcr.io/omatheusmesmo/qlawkus:0.11.2 --owner omatheusmesmo
+----
+
+It succeeds only for an image that this repository's workflow built, and prints the commit and workflow that did. Without the GitHub CLI, check the signature with cosign:
+
+[source,bash]
+----
+cosign verify ghcr.io/omatheusmesmo/qlawkus:0.11.2 \
+  --certificate-identity-regexp '^https://github.com/omatheusmesmo/Qlawkus/\.github/workflows/publish-images\.yml@refs/(heads/main|tags/.+)$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+----
+
+The publish runs both commands on the digest it has just pushed and fails if either does.
 
 == PostgreSQL debug history
 

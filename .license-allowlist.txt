@@ -1,0 +1,20 @@
+# Licenses the application SBOM may contain, one exact license name per line, then a bar and the reason.
+# scripts/check-licenses.sh fails the release on any other license, and on a library with none, so a new
+# license is a decision written down here. Copyleft entries say why linking is acceptable.
+Apache-2.0|permissive
+MIT|permissive
+MIT-0|permissive
+BSD-2-Clause|permissive
+BSD-3-Clause|permissive
+CC0-1.0|public domain dedication
+Public Domain|public domain
+Go License|BSD-3-Clause text (re2j)
+Bouncy Castle Licence|MIT based
+EPL-1.0|weak copyleft on the library files only, used unmodified
+EPL-2.0|weak copyleft on the library files only, used unmodified
+GPL-2.0-with-classpath-exception|the Classpath exception allows linking from any license (Jakarta and JDK related jars)
+GNU General Public License, version 2 with the GNU Classpath Exception|the Classpath exception allows linking from any license
+LGPL-2.1-only|weak copyleft, a library linked dynamically and used unmodified (JNA)
+LGPL-2.1-or-later|weak copyleft, a library linked dynamically and used unmodified (JNA)
+LGPL, version 2.1|weak copyleft, a library linked dynamically and used unmodified (JNA)
+LGPL-3.0|weak copyleft, a library linked dynamically and used unmodified (Discord4J, in the optional Discord adapter)
