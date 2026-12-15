@@ -2,33 +2,103 @@
 {#title}Qlawkus Console - Memory{/title}
 <header class="content-head">
     <h1>Memory</h1>
-    <p class="lede">Facts, journals, and the curation jobs.</p>
+    <p class="lede">What the agent remembers, where each fact came from, and the upkeep that keeps it tidy.</p>
 </header>
 
-<section class="panel">
-    <h2 class="panel-title">Facts (recent, up to 20)</h2>
-    {#if sources}<p class="muted">Sources: {#for s in sources}{s}{#if s_hasNext}, {/if}{/for}</p>{/if}
-    <ul class="mem-list">
-        {#for f in facts}<li>{f.text}
-            <span class="muted">({f.source}, {f.origin}, {#if f.expired}<strong>{f.expiry}</strong>{#else}{f.expiry}{/if})</span>
-        </li>{#else}<li class="muted">No facts stored yet.</li>{/for}
-    </ul>
-</section>
+<ul class="stat-strip mem-stats" aria-label="Memory at a glance">
+    <li class="stat"><span class="stat-value">{facts.size}</span><span class="stat-label">Facts shown</span></li>
+    <li class="stat"><span class="stat-value">{sources.size}</span><span class="stat-label">Sources</span></li>
+    <li class="stat"><span class="stat-value">{journalCount}</span><span class="stat-label">Journals</span></li>
+    <li class="stat{#if expiredCount > 0} is-warn{/if}"><span class="stat-value">{expiredCount}</span><span class="stat-label">Expired</span></li>
+</ul>
 
-<section class="panel">
-    <h2 class="panel-title">Journals ({journalCount})</h2>
-    <ul class="mem-list">
-        {#for j in journals}<li><strong>{j.date}</strong> ({j.messageCount} msgs) {j.summary}</li>{#else}<li class="muted">No journals yet.</li>{/for}
-    </ul>
-</section>
+<div class="mem-layout">
+    <section class="panel mem-facts" aria-labelledby="mem-facts-heading">
+        <div class="mem-head">
+            <div>
+                <p class="eyebrow">Recall</p>
+                <h2 id="mem-facts-heading" class="panel-title">Facts</h2>
+            </div>
+            <span class="muted">Most recent 20</span>
+        </div>
+        {#if sources}
+        <div class="mem-sources" role="group" aria-label="Fact sources">
+            <span class="field-label">Sources</span>
+            {#for s in sources}<span class="chip mono">{s}</span>{/for}
+        </div>
+        {/if}
+        {#if facts.isEmpty}
+        <div class="empty-state">
+            <p>No facts stored yet.</p>
+            <p class="muted">Facts appear here as the agent learns them, each with where it came from and when it stops being valid.</p>
+        </div>
+        {#else}
+        <ul class="mem-grid">
+            {#for f in facts}
+            <li class="mem-card" data-state="{f.state}">
+                <p class="mem-text">{f.text}</p>
+                <ul class="mem-chips" aria-label="Fact details">
+                    <li class="chip mono">{f.source}</li>
+                    <li class="chip chip-origin" data-origin="{f.origin}">{f.origin}</li>
+                    <li class="chip chip-expiry" data-state="{f.state}">{f.expiry}</li>
+                </ul>
+            </li>
+            {/for}
+        </ul>
+        {/if}
+    </section>
 
-<section class="step">
-    <h2 class="step-title">Actions</h2>
-    <div class="actions">
-        <button class="btn btn-secondary" hx-post="/api/admin/memory/review" hx-target="#mem-result" hx-swap="innerHTML" hx-indicator="#mem-result">Review (dedup facts)</button>
-        <button class="btn btn-secondary" hx-post="/api/admin/memory/curate" hx-target="#mem-result" hx-swap="innerHTML" hx-indicator="#mem-result">Curate into profile</button>
-        <button class="btn btn-danger" hx-delete="/api/admin/memory?all=true" data-confirm-action="Purge all memory" data-confirm-target="Facts, journals and chat history" data-confirm="Every stored fact and embedding, every episodic journal and all working memory are deleted. This cannot be undone." hx-target="#mem-result" hx-swap="innerHTML">Purge all</button>
-    </div>
-    <div id="mem-result" class="result"></div>
-</section>
+    <aside class="mem-side" aria-label="Journals and upkeep">
+        <section class="panel" aria-labelledby="mem-journals-heading">
+            <div class="mem-head">
+                <h2 id="mem-journals-heading" class="panel-title">Journals</h2>
+                <span class="chip">{journalCount}</span>
+            </div>
+            {#if journals.isEmpty}
+            <div class="empty-state"><p>No journals yet.</p></div>
+            {#else}
+            <ol class="mem-journals">
+                {#for j in journals}
+                <li class="mem-journal">
+                    <div class="mem-journal-meta"><time class="mono">{j.date}</time><span class="chip">{j.messageCount} msgs</span></div>
+                    <p class="mem-journal-summary">{j.summary}</p>
+                </li>
+                {/for}
+            </ol>
+            {/if}
+        </section>
+
+        <section class="panel" aria-labelledby="mem-upkeep-heading">
+            <h2 id="mem-upkeep-heading" class="panel-title">Upkeep</h2>
+            <div class="action-list">
+                <div class="action-row">
+                    <div>
+                        <strong>Review</strong>
+                        <p class="muted">Finds duplicate facts and removes the ones it confirms are the same.</p>
+                    </div>
+                    <button class="btn btn-secondary" hx-post="/api/admin/memory/review" hx-target="#mem-result" hx-swap="innerHTML" hx-indicator="#mem-result">Review (dedup facts)</button>
+                </div>
+                <div class="action-row">
+                    <div>
+                        <strong>Curate</strong>
+                        <p class="muted">Folds the stored facts into the owner profile the agent reads on every turn.</p>
+                    </div>
+                    <button class="btn btn-secondary" hx-post="/api/admin/memory/curate" hx-target="#mem-result" hx-swap="innerHTML" hx-indicator="#mem-result">Curate into profile</button>
+                </div>
+            </div>
+            <div id="mem-result" class="result"></div>
+        </section>
+
+        <section class="panel mem-danger" aria-labelledby="mem-danger-heading">
+            <h2 id="mem-danger-heading" class="panel-title">Danger zone</h2>
+            <div class="action-row">
+                <div>
+                    <strong>Purge all memory</strong>
+                    <p class="muted">Deletes every fact and embedding, every journal and all working memory. This cannot be undone.</p>
+                </div>
+                <button class="btn btn-danger" hx-delete="/api/admin/memory?all=true" data-confirm-action="Purge all memory" data-confirm-target="Facts, journals and chat history" data-confirm="Every stored fact and embedding, every episodic journal and all working memory are deleted. This cannot be undone." hx-target="#mem-result" hx-swap="innerHTML">Purge all</button>
+            </div>
+        </section>
+    </aside>
+</div>
 {/include}

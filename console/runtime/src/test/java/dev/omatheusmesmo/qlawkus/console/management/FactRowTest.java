@@ -40,6 +40,15 @@ class FactRowTest {
     }
 
     @Test
+    void theStateSeparatesDurableTemporaryAndExpiredFacts() {
+        assertEquals("permanent", FactRow.from(new FactView("User prefers dark mode", "remember-tool", "owner", null), NOW).state());
+        assertEquals("temporary", FactRow.from(new FactView("Port 5433", "remember-tool", "observed",
+                Instant.parse("2026-12-17T09:30:00Z")), NOW).state());
+        assertEquals("expired", FactRow.from(new FactView("Port 5433", "remember-tool", "observed",
+                Instant.parse("2026-12-14T08:00:00Z")), NOW).state());
+    }
+
+    @Test
     void aFactWrittenBeforeOriginAndExpiryExistedIsSaidToHaveUnknownOrigin() {
         FactRow row = FactRow.from(new FactView("User keeps bees", "remember-tool", null, null), NOW);
 

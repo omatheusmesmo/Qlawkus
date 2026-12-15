@@ -4,26 +4,28 @@
     <h1>Artifacts</h1>
     <p class="lede">Download reports and other files saved by your agent. Files expire after 24 hours.</p>
 </header>
-<section class="panel" aria-label="Saved files">
+<section class="art-section" aria-label="Saved files">
     {#if files.isEmpty}
-        <p class="muted">No files saved. Ask the agent to generate a downloadable Markdown, text, CSV or PDF file.</p>
+        <div class="empty-state">
+            <p>No files saved. Ask the agent to generate a downloadable Markdown, text, CSV or PDF file.</p>
+        </div>
     {#else}
-        <table class="tbl tbl-stack">
-            <thead><tr><th scope="col">File</th><th scope="col">Size</th><th scope="col">Expires (UTC)</th><th scope="col">Actions</th></tr></thead>
-            <tbody>
-            {#for file in files}
-                <tr>
-                    <td data-label="File"><strong>{file.name}</strong><div class="muted mono">{file.mediaType}</div></td>
-                    <td data-label="Size" class="mono nowrap">{file.size} B</td>
-                    <td data-label="Expires (UTC)" class="mono">{file.expiresAt}</td>
-                    <td data-label="Actions">
-                        <a class="btn btn-secondary btn-sm" href="{file.downloadUrl}/preview" aria-label="Preview {file.name}">Preview</a>
-                        <a class="btn btn-primary btn-sm" href="{file.downloadUrl}" aria-label="Download {file.name}">Download</a>
-                    </td>
-                </tr>
-            {/for}
-            </tbody>
-        </table>
+        <ul class="art-grid">
+        {#for file in files}
+            <li class="art-card">
+                <div class="art-top">
+                    <span class="chip mono">{file.mediaType}</span>
+                    <span class="art-size mono">{file.size}</span>
+                </div>
+                <h2 class="art-name">{file.name}</h2>
+                <p class="art-expiry muted">Expires {file.expires}</p>
+                <div class="row-actions">
+                    <a class="btn btn-secondary btn-sm" href="{file.downloadUrl}/preview" aria-label="Preview {file.name}">Preview</a>
+                    <a class="btn btn-primary btn-sm" href="{file.downloadUrl}" aria-label="Download {file.name}">Download</a>
+                </div>
+            </li>
+        {/for}
+        </ul>
     {/if}
 </section>
 {/include}

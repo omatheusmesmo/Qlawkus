@@ -11,69 +11,82 @@
 
 <div id="skill-install" data-max-installs="{maxInstalls}" data-upload-limit="{uploadLimit}">
 
-<section class="panel">
-    <h2 class="panel-title">From a link or repository</h2>
-    <form class="form" id="install-link-form">
-        <label class="field"><span class="field-label">Link, owner/repo slug, folder or gist</span>
-            <input class="input" type="text" name="source" id="install-source" autocomplete="off" required placeholder="https://github.com/owner/repo/tree/main/skills">
-        </label>
-        <button class="btn btn-primary" type="submit">Find skills</button>
-    </form>
+<section class="inst-sources" aria-label="Where to find skills">
+    <section class="panel inst-source" aria-labelledby="inst-link-heading">
+        <p class="eyebrow">Find</p>
+        <h2 id="inst-link-heading" class="panel-title">From a link or repository</h2>
+        <p class="muted">A repository, a folder, a gist or a SKILL.md link. An owner/repo slug works too.</p>
+        <form class="form" id="install-link-form">
+            <label class="field"><span class="field-label">Link, owner/repo slug, folder or gist</span>
+                <input class="input" type="text" name="source" id="install-source" autocomplete="off" required placeholder="https://github.com/owner/repo/tree/main/skills">
+            </label>
+            <button class="btn btn-primary" type="submit">Find skills</button>
+        </form>
+    </section>
+
+    <section class="panel inst-source" aria-labelledby="inst-text-heading">
+        <p class="eyebrow">Write</p>
+        <h2 id="inst-text-heading" class="panel-title">Pasted text</h2>
+        <p class="muted">Paste a complete SKILL.md, frontmatter included. It installs as one skill.</p>
+        <form class="form" id="install-text-form">
+            <label class="field"><span class="field-label">SKILL.md text, frontmatter included</span>
+                <textarea class="textarea textarea-mono" name="text" id="install-text" rows="8" required></textarea>
+            </label>
+            <button class="btn btn-primary" type="submit">Install pasted skill</button>
+        </form>
+    </section>
+
+    <section class="panel inst-source" aria-labelledby="inst-upload-heading">
+        <p class="eyebrow">Upload</p>
+        <h2 id="inst-upload-heading" class="panel-title">From a file</h2>
+        <p class="muted">A SKILL.md, a .zip or a .tar.gz archive with the skills inside.</p>
+        <form class="form" id="install-upload-form">
+            <label class="field"><span class="field-label">SKILL.md, .zip or .tar.gz (up to {uploadLimitKib} KiB)</span>
+                <input class="input" type="file" name="file" id="install-file" accept=".md,.zip,.tgz,.tar.gz,application/zip,application/gzip" required>
+            </label>
+            <button class="btn btn-primary" type="submit">Find skills</button>
+        </form>
+    </section>
 </section>
 
-<section class="panel">
-    <h2 class="panel-title">Pasted text</h2>
-    <form class="form" id="install-text-form">
-        <label class="field"><span class="field-label">SKILL.md text, frontmatter included</span>
-            <textarea class="textarea textarea-mono" name="text" id="install-text" rows="8" required></textarea>
-        </label>
-        <button class="btn btn-primary" type="submit">Install pasted skill</button>
-    </form>
-</section>
-
-<section class="panel">
-    <h2 class="panel-title">Upload</h2>
-    <form class="form" id="install-upload-form">
-        <label class="field"><span class="field-label">SKILL.md, .zip or .tar.gz (up to {uploadLimitKib} KiB)</span>
-            <input class="input" type="file" name="file" id="install-file" accept=".md,.zip,.tgz,.tar.gz,application/zip,application/gzip" required>
-        </label>
-        <button class="btn btn-primary" type="submit">Find skills</button>
-    </form>
-</section>
-
-<section class="panel" id="skill-candidates" hidden>
-    <h2 class="panel-title">Skills found</h2>
+<section class="panel inst-review" id="skill-candidates" aria-labelledby="inst-review-heading" hidden>
+    <p class="eyebrow">Review</p>
+    <h2 id="inst-review-heading" class="panel-title">Skills found</h2>
+    <p class="muted">Untick any skill you do not want. Nothing is installed until you press Install selected.</p>
     <form class="form" id="candidate-form">
-        <ul class="mem-list" id="candidate-list"></ul>
+        <ul class="inst-candidates" id="candidate-list"></ul>
         <button class="btn btn-primary" type="submit">Install selected</button>
     </form>
 </section>
 
 <div id="install-result" class="result" role="status" aria-live="polite"></div>
 
-<section class="step" id="installed-skills">
-    <h2 class="step-title">Installed skills</h2>
-    <table class="tbl tbl-stack">
-        <thead><tr><th>Name</th><th>Description</th><th>Source</th><th>Installed</th><th>Actions</th></tr></thead>
-        <tbody>
+<section class="step inst-installed" id="installed-skills" aria-labelledby="inst-installed-heading">
+    <p class="eyebrow">Installed</p>
+    <h2 id="inst-installed-heading" class="step-title">Installed skills</h2>
+    {#if installed.isEmpty}
+        <div class="empty-state"><p>No skills installed yet.</p></div>
+    {#else}
+        <ul class="inst-list">
         {#for s in installed}
-            <tr>
-                <td class="mono" data-label="Name">{s.name}</td>
-                <td data-label="Description">{s.description}</td>
-                <td data-label="Source">{#if s.source}<span class="mono">{s.source}</span>{#else}<span class="muted">pasted or written by the agent</span>{/if}</td>
-                <td data-label="Installed">{#if s.installedAt}{s.installedAt}{#else}<span class="muted">-</span>{/if}</td>
-                <td data-label="Actions">
-                    <div class="row-actions">
-                        {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-ok="Updated {s.name}.">Update</button>{/if}
-                        <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Uninstall skill" data-confirm-target="{s.name}" data-confirm="The skill is removed from the owned skills and leaves the injected index from the next turn." hx-target="#install-result" hx-swap="innerHTML" data-ok="Uninstalled {s.name}." data-remove-row>Uninstall</button>
-                    </div>
-                </td>
-            </tr>
-        {#else}
-            <tr><td colspan="5" class="muted">No skills installed yet.</td></tr>
+            <li class="inst-card">
+                <div class="inst-top">
+                    <strong class="mono inst-name">{s.name}</strong>
+                    {#if s.updatable}<span class="pill pill-ok">Updatable</span>{/if}
+                </div>
+                <p class="inst-desc">{s.description}</p>
+                <dl class="inst-meta">
+                    <div><dt>Source</dt><dd>{#if s.source}<span class="mono">{s.source}</span>{#else}<span class="muted">pasted or written by the agent</span>{/if}</dd></div>
+                    <div><dt>Installed</dt><dd>{#if s.installedAt}{s.installedAt}{#else}<span class="muted">-</span>{/if}</dd></div>
+                </dl>
+                <div class="row-actions">
+                    {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-ok="Updated {s.name}.">Update</button>{/if}
+                    <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Uninstall skill" data-confirm-target="{s.name}" data-confirm="The skill is removed from the owned skills and leaves the injected index from the next turn." hx-target="#install-result" hx-swap="innerHTML" data-ok="Uninstalled {s.name}." data-remove-row>Uninstall</button>
+                </div>
+            </li>
         {/for}
-        </tbody>
-    </table>
+        </ul>
+    {/if}
 </section>
 
 </div>

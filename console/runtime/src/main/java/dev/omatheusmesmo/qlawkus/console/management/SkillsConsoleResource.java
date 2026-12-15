@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.qute.Location;
@@ -14,9 +15,9 @@ import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
 /**
- * The skills management page. Lists the agent's skills from the client-side {@link SkillStore}; the
- * per-skill (pin, delete) and maintenance (curate, lifecycle) actions are driven from the page by
- * HTMX against the existing {@code /api/admin/skills} endpoints.
+ * The skills management page. Lists the agent's skills from the client-side {@link SkillStore}, each with the
+ * source it was installed from when one is recorded; the per-skill (pin, delete) and maintenance (curate,
+ * lifecycle) actions are driven from the page by HTMX against the existing {@code /api/admin/skills} endpoints.
  */
 @Path("/console/skills")
 @Authenticated
@@ -33,10 +34,16 @@ public class SkillsConsoleResource {
 
     @GET
     public TemplateInstance page() {
-        List<SkillSummary> index = skillStore.index();
+        List<SkillRow> rows = skillStore.index().stream().map(this::row).toList();
         return skills
                 .data("active", "skills")
-                .data("skills", index)
-                .data("skillCount", index.size());
+                .data("skills", rows)
+                .data("skillCount", rows.size())
+                .data("installedCount", rows.stream().filter(row -> row.source() != null).count());
+    }
+
+    private SkillRow row(SkillSummary summary) {
+        String source = skillStore.originOf(summary.name()).map(SkillOrigin::source).orElse(null);
+        return new SkillRow(summary.name(), summary.description(), source);
     }
 }

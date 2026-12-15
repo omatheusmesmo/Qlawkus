@@ -48,6 +48,7 @@ public class MemoryConsoleResource {
         return memory
                 .data("active", "memory")
                 .data("facts", facts)
+                .data("expiredCount", facts.stream().filter(FactRow::expired).count())
                 .data("sources", factStore.listSources())
                 .data("journals", journals)
                 .data("journalCount", episodicStore.count());

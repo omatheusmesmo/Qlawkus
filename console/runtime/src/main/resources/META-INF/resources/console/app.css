@@ -135,6 +135,34 @@
 .crew-approvals { padding-left: 18px; }
 .crew-link { color: var(--accent-ink); }
 
+/* Specialists: catalogues on the left, the two editors in a column that stays in view on wide screens. */
+.spec-layout { display: grid; gap: 20px 28px; align-items: start; margin-top: 32px; }
+.spec-main, .spec-side { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.spec-main > .panel, .spec-side > .panel { margin-top: 0; }
+.spec-main > .result { margin-top: 0; }
+.spec-side .form { max-width: none; }
+.spec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.spec-head .panel-title { margin-bottom: 0; }
+.spec-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.spec-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.spec-card-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.spec-card-top .mono { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.spec-card-title { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.spec-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.spec-card-body { margin: 0; font-size: 14px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.spec-card .row-actions { margin-top: auto; }
+.spec-tasks { margin: 0; padding-left: 22px; font-size: 13px; }
+.spec-task { padding-left: 2px; line-height: 2; }
+.spec-task-name { font-weight: 700; color: var(--text); margin-right: 4px; }
+.spec-task .chip { margin-right: 4px; padding: 0 8px; font-size: 11.5px; line-height: 1.6; }
+.spec-access { text-transform: uppercase; letter-spacing: 0.04em; font-size: 10.5px; font-weight: 700; }
+.spec-access-read { color: var(--up); }
+.spec-access-write { color: var(--warn-ink); }
+.spec-access-execute { color: var(--danger); }
+@media (min-width: 1180px) {
+  .spec-layout { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 0.9fr); }
+}
+
 /* Connection management follows the console's warm surfaces and compact control-plane rhythm. */
 .mcp-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .mcp-heading .panel-title { margin: 0; }
@@ -718,6 +746,134 @@ p.ov-label { margin: 0 0 8px; }
 @media (prefers-reduced-motion: reduce) {
   .approval-history-item summary::after { transition: none; }
 }
+
+/* Shared pieces of the knowledge pages (memory, cognition, specialists, artifacts, skills, install). */
+.stat-strip { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.stat { display: grid; gap: 2px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); }
+.stat-value { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 12.5px; color: var(--muted); }
+.stat.is-warn { border-color: var(--danger-border); }
+.stat.is-warn .stat-value { color: var(--danger); }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.pill-muted { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
+.empty-state { padding: 22px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }
+.empty-state p { margin: 0; }
+.empty-state p + p { margin-top: 6px; font-size: 14px; }
+.empty-state[hidden] { display: none; }
+.action-list { display: grid; }
+.action-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.action-row:first-child { padding-top: 0; }
+.action-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.action-row > div { min-width: 0; flex: 1 1 220px; }
+.action-row strong { display: block; }
+.action-row p { margin: 2px 0 0; font-size: 14px; }
+.action-row .btn { flex: none; }
+
+/* Memory: facts as cards with source, origin and expiry chips; expired facts are marked by their state. */
+.mem-layout { display: grid; gap: 20px 24px; margin-top: 24px; align-items: start; }
+.mem-facts, .mem-side { min-width: 0; margin-top: 0; }
+.mem-side { display: grid; gap: 20px; align-content: start; }
+.mem-side > .panel, .mem-facts { margin-top: 0; }
+.mem-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.mem-head .panel-title { margin-bottom: 0; }
+.mem-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 16px; }
+.mem-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.mem-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); }
+.mem-card[data-state="permanent"] { border-left-color: var(--up); }
+.mem-card[data-state="temporary"] { border-left-color: var(--note); }
+.mem-card[data-state="expired"] { border-left-color: var(--danger); background: var(--surface); }
+.mem-text { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.mem-card[data-state="expired"] .mem-text { color: var(--muted); }
+.mem-chips { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-origin { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.chip-origin[data-origin="owner"] { background: var(--up-soft); border-color: var(--up); color: var(--text); }
+.chip-origin[data-origin="observed"] { background: color-mix(in srgb, var(--note) 14%, transparent); border-color: var(--note); color: var(--text); }
+.chip-expiry[data-state="temporary"] { color: var(--warn-ink); }
+.chip-expiry[data-state="expired"] { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
+.mem-journals { list-style: none; margin: 0; padding: 0; }
+.mem-journal { position: relative; padding: 4px 0 16px 16px; border-left: 2px solid var(--border-strong); }
+.mem-journal:last-child { padding-bottom: 0; }
+.mem-journal::before { content: ""; position: absolute; left: -4px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.mem-journal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mem-journal-meta time { font-size: 13px; }
+.mem-journal-summary { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.mem-danger { border-color: var(--danger-border); }
+.mem-danger .panel-title { color: var(--danger); }
+@media (min-width: 1180px) {
+  .mem-layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); }
+}
+
+/* Cognition: the backend state, then one card per operation with its risk named. */
+.cog-panel { display: grid; gap: 18px; }
+.cog-status { display: flex; align-items: flex-start; gap: 12px; }
+.cog-status .dot { flex: none; margin-top: 9px; }
+.cog-status .panel-title { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.2px; text-transform: none; color: var(--text); }
+.cog-status p { margin: 0; }
+.cog-status .eyebrow { margin-bottom: 2px; }
+.cog-ops { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; }
+.cog-op { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.cog-op h3 { margin: 6px 0 0; font-size: 16px; }
+.cog-op p { margin: 0 0 6px; font-size: 14px; flex: 1 1 auto; }
+.cog-op .btn { margin-top: auto; }
+.cog-op-safe { border-top: 3px solid var(--up); }
+.cog-op-danger { border-top: 3px solid var(--danger); }
+.cog-unavailable { margin: 0; color: var(--muted); }
+
+/* Artifacts: a gallery of saved files, each with its type, size and expiry. */
+.art-section { margin-top: 28px; }
+.art-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.art-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-1); transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out); }
+.art-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); }
+.art-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.art-size { font-size: 12px; color: var(--faint); white-space: nowrap; }
+.art-name { margin: 6px 0 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.art-expiry { margin: 0 0 8px; font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
+.art-card .row-actions { margin-top: auto; }
+@media (prefers-reduced-motion: reduce) { .art-card { transition: none; } }
+
+/* Skills: a catalogue with state badges (installed from a source, or local) and a filter. */
+.skill-section { margin-top: 28px; }
+.skill-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px; }
+.skill-toolbar .panel-title { margin: 0; }
+.skill-filter { width: min(100%, 320px); }
+.skill-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.skill-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-1); }
+.skill-card[hidden] { display: none; }
+.skill-card[data-state="installed"] { border-top-color: var(--up); }
+.skill-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.skill-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.skill-desc { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.skill-source { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.skill-card .row-actions { margin-top: auto; padding-top: 4px; }
+
+/* Install panel: find, review and install as one flow, then the installed skills as cards. */
+.inst-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; align-items: start; margin-top: 28px; }
+.inst-source { margin-top: 0; }
+.inst-source > .muted { margin: 0; font-size: 14px; }
+.inst-source .form { max-width: none; margin-top: 14px; }
+.inst-review { margin-top: 20px; }
+.inst-review > .muted { margin: 0; font-size: 14px; }
+.inst-review .form { max-width: none; margin-top: 14px; }
+.inst-candidates { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.inst-choice { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); cursor: pointer; }
+.inst-choice:hover { border-color: var(--border-strong); }
+.inst-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.inst-choice input { flex: none; width: 18px; height: 18px; margin-top: 3px; accent-color: var(--accent-strong); }
+.inst-choice-text { display: grid; gap: 2px; min-width: 0; }
+.inst-choice-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.inst-choice-where { font-size: 12px; overflow-wrap: anywhere; }
+.inst-installed { margin-top: 26px; }
+.inst-installed > .eyebrow, .inst-installed > .step-title { margin-bottom: 0; }
+.inst-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+.inst-card { display: grid; gap: 8px; min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.inst-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.inst-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.inst-desc { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.inst-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 20px; margin: 0; font-size: 13px; }
+.inst-meta > div { min-width: 0; }
+.inst-meta dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--faint); }
+.inst-meta dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.inst-card .row-actions { margin-top: 2px; }
 
 /* ---------- Permission matrix ---------- */
 .eyebrow { margin: 0 0 4px; color: var(--accent-ink); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
