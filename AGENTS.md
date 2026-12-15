@@ -165,6 +165,8 @@ Up to 3 PostgreSQL databases, all managed by Flyway:
 - **`qlawkus_google_auth`** - OAuth credentials + state (Google tools extension)
 - **`qlawkus_brag`** - Career brag documents (Brag tool extension; its own named `brag` datasource, independent of cognition)
 
+**A migration only adds** (tables, columns with a default, relaxed constraints); a rename or drop waits for the next release, so the previous release still starts on the new schema with `QUARKUS_FLYWAY_IGNORE_FUTURE_MIGRATIONS` (and its `__GOOGLE_AUTH__` and `__BRAG__` forms). `scripts/smoke-rollback.sh` proves it before every image is published; a change that cannot be additive says so in its release note and in that script.
+
 In Docker, `docker/postgres-init/01-create-databases.sql` creates the extra DBs. In dev mode, Flyway `clean-at-start` resets schema on every restart.
 
 ## Documentation
@@ -210,7 +212,7 @@ scripts/check-docs-drift.sh              # nothing generated may differ from wha
 - **`pre-release.yml`** - On PR that changes `.github/project.yml`: validates version is not SNAPSHOT, blocks forks
 - **`release-prepare.yml`** - On PR merge that changes `.github/project.yml`: sets POM version, tags (no `v` prefix), pushes tag, bumps to next SNAPSHOT
 - **`release-perform.yml`** - On tag push: builds artifacts, creates draft GitHub Release with PR-based changelog, then calls `publish-images.yml`
-- **`publish-images.yml`** - Reusable (`workflow_call` from release, `workflow_dispatch` for a dry run, `push` defaults to false): builds the JVM and `-native` images in-container, smoke boots each and then upgrades it from the previous release on the same volume (`scripts/smoke-upgrade.sh`) (the `image` composition, `QLAWKUS_COMPOSITION=image`; the devtools variant is build-from-source only) and pushes them to `ghcr.io/<owner>/qlawkus` with the version tag, plus `latest` variants on a release
+- **`publish-images.yml`** - Reusable (`workflow_call` from release, `workflow_dispatch` for a dry run, `push` defaults to false): builds the JVM and `-native` images in-container, smoke boots each and then upgrades it from the previous release on the same volume (`scripts/smoke-upgrade.sh`) and boots the previous release on its migrated databases (`scripts/smoke-rollback.sh`) (the `image` composition, `QLAWKUS_COMPOSITION=image`; the devtools variant is build-from-source only) and pushes them to `ghcr.io/<owner>/qlawkus` with the version tag, plus `latest` variants on a release
 
 ### Incremental pull request builds
 

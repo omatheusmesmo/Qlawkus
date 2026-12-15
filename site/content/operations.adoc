@@ -171,6 +171,17 @@ Replacing the container and keeping the volume is the normal upgrade, so it is t
 
 WARNING: State moves forward, not backward. A `dev` image (or a newer release) may apply new Flyway migrations to PostgreSQL and write newer file formats or configuration schemas into `qlawkus_workspace`. An older release image booted against that upgraded database or workspace can fail Flyway schema validation (`qlawkus-migrations`) or fail to parse the newer state files.
 
+To start the previous release on databases that a newer image already migrated, tell Flyway to ignore the migrations the older build does not know. Without these three settings it refuses to start with `Detected applied migration not resolved locally`:
+
+[source,properties]
+----
+QUARKUS_FLYWAY_IGNORE_FUTURE_MIGRATIONS=true
+QUARKUS_FLYWAY__GOOGLE_AUTH__IGNORE_FUTURE_MIGRATIONS=true
+QUARKUS_FLYWAY__BRAG__IGNORE_FUTURE_MIGRATIONS=true
+----
+
+That is safe only while the newer schema stays usable by the older release, so a release only adds: new tables, columns with a default, relaxed constraints. A rename or a drop waits for the release after it. Before an image is published, `scripts/smoke-rollback.sh <new-image> [previous-image]` migrates a throwaway PostgreSQL with the new image, boots the previous release on it with these settings, and fails unless that release is ready, leaves the Flyway history unchanged and logs no database error. The settings are not defaults, because ignoring a migration also hides a real mismatch. The check does not cover data written in a shape the older release does not know, the embedding dimension migration or keystore aliases it does not know.
+
 Back up both the workspace volume and PostgreSQL before switching to a `dev` image over live release state. Stop the agent container first so files are idle, while leaving `postgres` running for `pg_dump`:
 
 [source,bash]
