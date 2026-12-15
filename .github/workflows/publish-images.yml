@@ -219,6 +219,13 @@ jobs:
           IMAGE="$(head -n1 <<< "${IMAGE}")"
           scripts/smoke-image.sh "${IMAGE}"
 
+      - name: Upgrade smoke on the previous release volume
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/smoke-upgrade.sh "${IMAGE}"
+
       - name: Container isolation canary
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}
