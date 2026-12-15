@@ -5,9 +5,12 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
 import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -38,6 +41,19 @@ class ChatConsoleTest {
         .body(containsString("<textarea"))
         .body(containsString("src=\"/console/chat.js\""))
         .body(not(containsString("<script>")));
+  }
+
+  @Test
+  void page_drawsTheContextWindowAsAMeterThatMatchesItsLabel() {
+    String html = ConsoleAuth.session()
+        .when().get("/console/chat")
+        .then().statusCode(200)
+        .extract().asString();
+    Matcher label = Pattern.compile("aria-label=\"Context window (\\d+) percent used\"").matcher(html);
+    Matcher fill = Pattern.compile("class=\"gauge-fill\" style=\"width: (\\d+)%\"").matcher(html);
+    assertTrue(label.find(), "the meter names its value for screen readers");
+    assertTrue(fill.find(), "the fill is drawn at the same value");
+    assertEquals(label.group(1), fill.group(1));
   }
 
   @Test

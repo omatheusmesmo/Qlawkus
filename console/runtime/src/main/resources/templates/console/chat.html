@@ -11,22 +11,24 @@
     {/if}
 </header>
 
-<section class="panel chat-toolbar">
-    <form class="field-group" id="chat-session-form" method="get" action="/console/chat">
-        <label class="field">
-            <span class="field-label">Session</span>
-            <select class="select" id="chat-session" name="sessionId" aria-describedby="chat-context-gauge">
+<section class="panel chat" id="chat">
+    <h2 class="sr-only" id="chat-title">Conversation</h2>
+    <form class="chat-head" id="chat-session-form" method="get" action="/console/chat">
+        <label class="session-pick">
+            <span class="session-label">Session</span>
+            <select class="select chat-session" id="chat-session" name="sessionId" aria-describedby="chat-context-gauge">
                 {#for option in openSessions}
                 <option value="{option.id}" {#if option.id == sessionId}selected{/if}>{option.title}</option>
                 {/for}
             </select>
         </label>
-        <p class="field-hint" id="chat-context-gauge">Context window {contextPercent}% used{#if lastCompaction != 'never'}. Last compaction at {lastCompaction}{#else}. No compaction yet{/if}.</p>
+        <div class="chat-gauge" id="chat-context-gauge">
+            <span class="chat-gauge-text">Context window <strong>{contextPercent}%</strong> used{#if lastCompaction != 'never'}. Last compaction at {lastCompaction}{#else}. No compaction yet{/if}.</span>
+            <span class="gauge-track" role="img" aria-label="Context window {contextPercent} percent used"><span class="gauge-fill" style="width: {contextPercent}%"></span></span>
+        </div>
     </form>
-</section>
 
-<section class="panel chat" id="chat">
-    <div class="chat-log" id="chat-log" role="log" aria-live="polite">
+    <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Messages">
         <p class="chat-empty" id="chat-empty">Say something to start. Enter sends, Shift+Enter adds a line, <span class="mono">/reset</span> clears the conversation.</p>
     </div>
     <div class="chat-error" id="chat-error" role="alert" hidden></div>
@@ -35,15 +37,21 @@
         <ul class="chat-files" id="chat-files" aria-label="Attached files" hidden></ul>
         {/if}
         <div class="chat-compose">
-            {#if attachmentsEnabled}
-            <button type="button" class="btn btn-secondary chat-attach" id="chat-attach" aria-label="Attach files" aria-controls="chat-attachments" aria-describedby="chat-attach-hint" title="Attach PDF, PNG or JPEG">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.4 11.1l-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></svg>
-            </button>
-            <input type="file" id="chat-attachments" name="attachments" accept=".pdf,.png,.jpg,.jpeg" multiple hidden>
-            {/if}
             <label class="sr-only" for="chat-input">Message</label>
             <textarea class="textarea chat-input" id="chat-input" name="message" rows="1" placeholder="Message the agent" autocomplete="off"></textarea>
-            <button type="submit" class="btn btn-primary" id="chat-send">Send</button>
+            <div class="chat-bar">
+                <div class="chat-tools">
+                    {#if attachmentsEnabled}
+                    <button type="button" class="btn btn-secondary chat-attach" id="chat-attach" aria-label="Attach files" aria-controls="chat-attachments" aria-describedby="chat-attach-hint" title="Attach PDF, PNG or JPEG">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21.4 11.1l-9.2 9.2a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/></svg>
+                        <span>Attach</span>
+                    </button>
+                    <input type="file" id="chat-attachments" name="attachments" accept=".pdf,.png,.jpg,.jpeg" multiple hidden>
+                    {/if}
+                    <span class="chat-keys" aria-hidden="true">Enter sends, Shift+Enter adds a line</span>
+                </div>
+                <button type="submit" class="btn btn-primary" id="chat-send">Send</button>
+            </div>
         </div>
         {#if attachmentsEnabled}
         <p class="sr-only" id="chat-attach-hint">PDF, PNG or JPEG, up to 3 files of 2 MiB each</p>

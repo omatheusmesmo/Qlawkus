@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="/console/app.css">
 </head>
 <body>
-<main class="first-run">
+<div class="auth">
+<aside class="auth-brand">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" width="27" height="27">
@@ -24,14 +25,20 @@
             <span class="brand-sub">first-run setup</span>
         </span>
     </div>
+    <div>
+        <p class="auth-tagline">Set the admin password once, then point the agent at a model.</p>
+        <p class="auth-note">The console signs in with this password from now on.</p>
+    </div>
+</aside>
+<main class="auth-main">
     {#if done}
-    <section class="step">
+    <section class="auth-card">
         <h1>Password set</h1>
         <p class="muted">Sign in as <strong>{username}</strong> with the password you just chose. The next step is the language model: the console opens its setup wizard for it.</p>
         <p><a class="btn btn-primary" href="/console/login">Sign in to the console</a></p>
     </section>
     {#else}
-    <section class="step">
+    <section class="auth-card">
         <h1>Choose the admin password</h1>
         <p class="muted">This agent has no admin password yet. Find the setup token in the agent log, for example with <code>docker logs &lt;container&gt;</code>, and enter it with the password you want. The token proves you can read the log, not just reach this page. It works once, until the password is set.</p>
         {#if error}<div class="result-msg result-err" role="alert"><strong>{error}</strong></div>{/if}
@@ -44,5 +51,6 @@
     </section>
     {/if}
 </main>
+</div>
 </body>
 </html>
