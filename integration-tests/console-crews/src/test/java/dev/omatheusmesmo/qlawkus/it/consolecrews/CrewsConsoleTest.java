@@ -103,6 +103,9 @@ class CrewsConsoleTest {
         console().get(PAGE).then().statusCode(200)
                 .body(containsString("slow report"))
                 .body(containsString("Running"))
+                .body(containsString("class=\"crew-tiles\""))
+                .body(containsString("data-tally=\"active\""))
+                .body(containsString("class=\"crew-card"))
                 .body(containsString("href=\"" + PAGE + "/" + id + "\""));
 
         console().get(PAGE + "/" + id).then().statusCode(200)
@@ -141,7 +144,8 @@ class CrewsConsoleTest {
 
         console().get(PAGE).then().statusCode(200)
                 .body(containsString("ship check"))
-                .body(containsString("Finished"));
+                .body(containsString("Finished"))
+                .body(containsString("data-tally=\"finished\""));
 
         console().get(PAGE + "/" + FINISHED_ID).then().statusCode(200)
                 .body(containsString("&lt;img src=&quot;https://evil.example/pixel.png&quot;&gt;"))
@@ -151,6 +155,7 @@ class CrewsConsoleTest {
                 .body(not(containsString("<script>alert")))
                 .body(containsString("href=\"/console/approvals#approval-req-9\""))
                 .body(not(containsString("hx-get")))
+                .body(containsString("data-tone=\"ok\""))
                 .body(containsString("Done"));
 
         console().get(PAGE + "/" + FINISHED_ID + "/live").then().statusCode(200)

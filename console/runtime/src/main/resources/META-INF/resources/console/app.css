@@ -130,8 +130,30 @@
 }
 .specialist-instructions { max-width: 42ch; overflow-wrap: anywhere; white-space: pre-wrap; }
 .crew-result { max-width: 72ch; max-height: 24rem; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; margin: 4px 0 16px; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; }
-.crew-worker { padding: 18px 0; border-top: 1px solid var(--border); }
-.crew-worker-title { font-size: 15px; margin: 0 0 6px; }
+.crew-worker { position: relative; overflow: hidden; margin-top: 14px; padding: 18px 20px 18px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-1); }
+.crew-worker::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border-strong); }
+.crew-worker[data-tone="ok"]::before { background: var(--up); }
+.crew-worker[data-tone="err"]::before { background: var(--danger); }
+.crew-worker[data-state="Running"]::before, .crew-worker[data-state="Queued"]::before { background: var(--accent); }
+.crew-worker-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; margin: 0 0 6px; }
+.crew-tiles { list-style: none; margin: 26px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; max-width: 420px; }
+.crew-tile { position: relative; overflow: hidden; margin: 0; padding: 14px 16px 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-1); }
+.crew-tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border-strong); }
+.crew-tile-active::before { background: var(--accent); }
+.crew-tile-finished::before { background: var(--up); }
+.crew-tile-label { display: block; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.crew-tile-value { display: block; margin-top: 4px; font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.crew-cards { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.crew-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-2); transition: transform 0.15s var(--ease-out), border-color 0.15s var(--ease-out); }
+.crew-card:hover { transform: translateY(-1px); border-color: var(--border-strong); }
+.crew-card[data-state="Running"], .crew-card[data-state="Queued"] { border-color: var(--accent); }
+.crew-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.crew-card-title { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.crew-card-meta { margin: 0; color: var(--muted); font-size: 14px; }
+.crew-card-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.crew-card-facts dt { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.crew-card-facts dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .crew-cards { grid-template-columns: minmax(0, 1fr); } .crew-card-facts { grid-template-columns: 1fr 1fr; } }
 .crew-approvals { padding-left: 18px; }
 .crew-link { color: var(--accent-ink); }
 

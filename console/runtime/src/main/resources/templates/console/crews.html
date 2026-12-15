@@ -5,23 +5,37 @@
     <p class="lede">Background work the agent started for you. {activeCount} active.</p>
 </header>
 
+<ul class="crew-tiles" aria-label="Summary">
+    <li class="crew-tile crew-tile-active">
+        <span class="crew-tile-label">Active</span>
+        <strong class="crew-tile-value" data-tally="active">{activeCount}</strong>
+    </li>
+    <li class="crew-tile crew-tile-finished">
+        <span class="crew-tile-label">Finished</span>
+        <strong class="crew-tile-value" data-tally="finished">{rows.size.minus(activeCount)}</strong>
+    </li>
+</ul>
+
+{#if rows.isEmpty}
 <section class="panel">
-    <table class="tbl tbl-stack">
-        <thead><tr><th>Title</th><th>State</th><th>Started</th><th>Duration</th><th>Workers</th><th>Origin</th></tr></thead>
-        <tbody>
-        {#for row in rows}
-            <tr data-crew="{row.id}" data-state="{row.state}">
-                <td data-label="Title"><a class="crew-link" href="/console/crews/{row.id}">{row.title}</a></td>
-                <td data-label="State">{row.state}</td>
-                <td data-label="Started">{#if row.started}{#include console/time t=row.started /}{/if}</td>
-                <td data-label="Duration">{row.duration}</td>
-                <td data-label="Workers">{row.summary}</td>
-                <td data-label="Origin">{row.origin}</td>
-            </tr>
-        {#else}
-            <tr><td colspan="6" class="muted">No crews yet. Ask the agent to run work in the background.</td></tr>
-        {/for}
-        </tbody>
-    </table>
+    <p class="muted">No crews yet. Ask the agent to run work in the background.</p>
 </section>
+{#else}
+<ul class="crew-cards">
+    {#for row in rows}
+    <li class="crew-card" data-crew="{row.id}" data-state="{row.state}">
+        <div class="crew-card-head">
+            <a class="crew-card-title crew-link" href="/console/crews/{row.id}">{row.title}</a>
+            <span class="pill{#if row.active} pill-warn{/if}">{row.state}</span>
+        </div>
+        <p class="crew-card-meta">{row.summary}</p>
+        <dl class="crew-card-facts">
+            <div><dt>Started</dt><dd>{#if row.started}{#include console/time t=row.started /}{/if}</dd></div>
+            <div><dt>Duration</dt><dd>{row.duration}</dd></div>
+            <div><dt>Origin</dt><dd>{row.origin}</dd></div>
+        </dl>
+    </li>
+    {/for}
+</ul>
+{/if}
 {/include}
