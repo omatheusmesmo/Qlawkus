@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="/console/app.css">
 </head>
 <body>
-<main class="first-run">
+<div class="auth">
+<aside class="auth-brand">
     <div class="brand">
         <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" width="27" height="27">
@@ -24,7 +25,13 @@
             <span class="brand-sub">console</span>
         </span>
     </div>
-    <section class="step">
+    <div>
+        <p class="auth-tagline">Your agent, its conversations and its approvals in one place.</p>
+        <p class="auth-note">Sign in with the admin account to open the console.</p>
+    </div>
+</aside>
+<main class="auth-main">
+    <section class="auth-card">
         <h1>Sign in</h1>
         <p class="muted">Enter your admin credentials to open the console.</p>
         {#if error}<div class="result-msg result-err" role="alert"><strong>{error}</strong></div>{/if}
@@ -35,5 +42,6 @@
         </form>
     </section>
 </main>
+</div>
 </body>
 </html>
