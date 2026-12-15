@@ -68,11 +68,6 @@
     </dependency>
     <dependency>
       <groupId>dev.omatheusmesmo</groupId>
-      <artifactId>qlawkus-console-skill-hub-deployment</artifactId>
-      <version>${project.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>dev.omatheusmesmo</groupId>
       <artifactId>qlawkus-console-crews-deployment</artifactId>
       <version>${project.version}</version>
     </dependency>

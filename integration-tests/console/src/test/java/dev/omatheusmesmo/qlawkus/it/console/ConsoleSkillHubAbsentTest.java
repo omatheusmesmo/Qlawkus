@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The capability-omission proof for the install panel: this distribution carries the console without the
- * console-skill-hub extension, so the install page is not served and the skills page has no link to it.
+ * skill hub extension, so the install page is not served and the skills page has no link to it.
  */
 @QuarkusTest
 class ConsoleSkillHubAbsentTest {

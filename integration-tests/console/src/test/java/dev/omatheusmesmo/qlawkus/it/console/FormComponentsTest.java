@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 class FormComponentsTest {
 
   private static final Path CONSOLE = Path.of("../../console/runtime/src/main/resources");
-  private static final Path SKILL_HUB = Path.of("../../console-skill-hub/runtime/src/main/resources");
   private static final List<Path> PAGES = List.of(
       CONSOLE.resolve("templates/console/specialists.html"), CONSOLE.resolve("templates/console/mcp.html"),
       CONSOLE.resolve("templates/console/config.html"), CONSOLE.resolve("templates/console/schedule.html"),
@@ -30,7 +29,7 @@ class FormComponentsTest {
       CONSOLE.resolve("templates/console/memory.html"), CONSOLE.resolve("templates/console/permissions.html"),
       CONSOLE.resolve("templates/console/setup.html"),
       CONSOLE.resolve("templates/console/chat.html"), CONSOLE.resolve("templates/console/login.html"),
-      SKILL_HUB.resolve("templates/console/skill-install.html"));
+      CONSOLE.resolve("templates/console/skill-install.html"));
   private static final Set<String> NOT_TEXT_ENTRY = Set.of("hidden", "checkbox", "radio", "file", "submit", "button");
   private static final Pattern TAG = Pattern.compile("<(input|select|textarea|button)\\b([^>]*)>", Pattern.DOTALL);
   private static final Pattern TYPE = Pattern.compile("\\btype=\"([a-z]+)\"");

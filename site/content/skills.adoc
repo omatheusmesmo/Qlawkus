@@ -131,7 +131,7 @@ The optional xref:console.adoc[Console] admin UI drives all of these from a `/co
 
 == The install panel
 
-The optional `qlawkus-console-skill-hub` extension (composition capability `console.skill-hub`) adds an install page to the console at `/console/skills/install`. The skills page links to it only when the extension is present, so a distribution without it has no link and no page. The panel is a front end for the endpoints above, not a second install path: it never fetches or writes a skill itself.
+When the console and the skill hub are both in the distribution (composition capabilities `console` and `skill-hub`), the console serves an install page at `/console/skills/install`. The skills page links to it only then, so a distribution without the skill hub has no link and the page answers 404. The panel is a front end for the endpoints above, not a second install path: it never fetches or writes a skill itself.
 
 * *From a link or repository* - paste a link, an `owner/repo` slug, a folder or a gist. The panel lists the skills found, with checkboxes, and installs the ones you select.
 * *Pasted text* - paste a SKILL.md and install it.

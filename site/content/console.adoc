@@ -279,7 +279,7 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 </picture>
 ++++
 
-`/console/skills` is the current skill index. Pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. With the optional `console.skill-hub` extension, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
+`/console/skills` is the current skill index. Pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. When the `skill-hub` capability is present, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
 
 === Cognition
 

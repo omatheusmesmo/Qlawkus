@@ -47,7 +47,7 @@ The response is read under a size cap through one `@Retry`-annotated `exchange` 
 Uploads are multipart and read in memory; the hub's `discoverUpload` applies `archive.max-bytes` and `max-skill-bytes`.
 Failures carry a `kind` (`refused`, `limit`, `unreachable`, `disabled`); a cap refusal is `SkillLimitException`.
 `SkillUpdates` is the one update path, shared by the `updateSkill` tool and the REST endpoint; an uploaded skill (`upload:` source) is refused.
-The console never calls these in-process: its install panel is the separate `console-skill-hub` extension (see [console.md](console.md)), which depends on the hub and the console, never the reverse.
+The console never calls these in-process: its install panel is part of the `console` module (see [console.md](console.md)), which depends on the hub as an optional dependency, never the reverse.
   - **Publish**: `publishSkill` renders an owned skill to `<publish.dir>/<name>/SKILL.md` (reusing `SkillFrontmatter.render`, now `public`).
 It **never runs git** - in a container, mount `publish.dir` to a host git working copy and the owner pushes from the host (keeps credentials out of the container and honors the manual-push rule).
 Opt-in via `publish.enabled` (default false).

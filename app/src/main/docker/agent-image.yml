@@ -27,7 +27,6 @@ build-time:
     - console.voice
     - artifacts
     - attachments
-    - console.skill-hub
     - console.crews
     - heartbeat
     - decision.nvidia
