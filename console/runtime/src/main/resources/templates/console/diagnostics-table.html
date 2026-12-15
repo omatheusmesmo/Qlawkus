@@ -1,37 +1,36 @@
-<h2 class="panel-title">
-    {#if snapshot.degradedCount == 0}All {snapshot.totalCount} subsystem{#if snapshot.totalCount != 1}s{/if} are OK{#else if snapshot.degradedCount == 1}1 subsystem needs attention ({snapshot.totalCount} checked){#else}{snapshot.degradedCount} subsystems need attention ({snapshot.totalCount} checked){/if}
-</h2>
-<table class="tbl tbl-stack">
-    <thead>
-    <tr>
-        <th>Subsystem</th>
-        <th>State</th>
-        <th>Summary</th>
-        <th>Action</th>
-    </tr>
-    </thead>
-    <tbody>
+<div class="diag-overview{#if snapshot.degradedCount > 0} is-degraded{/if}">
+    <span class="dot {#if snapshot.degradedCount > 0}dot-down{#else}dot-up{/if} diag-overview-dot" aria-hidden="true"></span>
+    <h2 class="diag-headline">
+        {#if snapshot.degradedCount == 0}All {snapshot.totalCount} subsystem{#if snapshot.totalCount != 1}s{/if} are OK{#else if snapshot.degradedCount == 1}1 subsystem needs attention{#else}{snapshot.degradedCount} subsystems need attention{/if}
+    </h2>
+    <dl class="diag-counts">
+        <div>
+            <dt>Checked</dt>
+            <dd>{snapshot.totalCount}</dd>
+        </div>
+        <div>
+            <dt>Need attention</dt>
+            <dd>{snapshot.degradedCount}</dd>
+        </div>
+    </dl>
+</div>
+<ul class="diag-list">
     {#for row in snapshot.rows}
-        <tr data-subsystem="{row.subsystem}" data-degraded="{row.degraded}">
-            <td class="mono nowrap" data-label="Subsystem">{row.subsystem}</td>
-            <td class="nowrap" data-label="State">
-                <span class="dot {#if row.degraded}dot-down{#else}dot-up{/if}" aria-hidden="true"></span>
-                <span class="pill {#if row.degraded}pill-err{#else}pill-ok{/if}">{row.state}</span>
-            </td>
-            <td class="mono diag-summary" data-label="Summary">{row.summary}</td>
-            <td class="diag-action" data-label="Action">
-                {#if row.action}
-                    <span>{row.action}</span>
-                    {#if row.actionHref}
-                        <div><a class="crew-link" href="{row.actionHref}">{row.actionLabel}</a></div>
-                    {/if}
-                {#else}
-                    <span class="muted">-</span>
-                {/if}
-            </td>
-        </tr>
+    <li class="diag-row{#if row.degraded} is-degraded{/if}" data-subsystem="{row.subsystem}" data-degraded="{row.degraded}">
+        <div class="diag-head">
+            <span class="dot {#if row.degraded}dot-down{#else}dot-up{/if}" aria-hidden="true"></span>
+            <span class="diag-name">{row.subsystem}</span>
+            <span class="pill {#if row.degraded}pill-err{#else}pill-ok{/if}">{row.state}</span>
+        </div>
+        {#if row.summary}<p class="diag-detail">{row.summary}</p>{/if}
+        {#if row.action}
+        <div class="diag-fix">
+            <p class="diag-fix-text"><span class="diag-fix-label">Next step</span> {row.action}</p>
+            {#if row.actionHref}<a class="btn btn-secondary btn-sm" href="{row.actionHref}">{row.actionLabel}</a>{/if}
+        </div>
+        {/if}
+    </li>
     {#else}
-        <tr><td colspan="4" class="muted">No diagnostic contributors reported.</td></tr>
+    <li class="diag-empty muted">No diagnostic contributors reported.</li>
     {/for}
-    </tbody>
-</table>
+</ul>

@@ -1,28 +1,24 @@
-<table class="tbl tbl-stack">
-    <thead>
-    <tr>
-        <th>When</th>
-        <th>Kind</th>
-        <th>Name</th>
-        <th>Outcome</th>
-        <th>Duration</th>
-        <th>Destination</th>
-        <th>Waiting on you</th>
-    </tr>
-    </thead>
-    <tbody>
+<ol class="act-timeline">
     {#for row in rows}
-        <tr>
-            <td class="mono nowrap" data-label="When">{#include console/time t=row.when /}</td>
-            <td data-label="Kind">{row.kindLabel}</td>
-            <td class="mono" data-label="Name">{#if row.crewHref}<a class="crew-link" href="{row.crewHref}">{row.name}</a>{#else}{row.name}{/if}</td>
-            <td data-label="Outcome"><span class="pill{#if row.outcomeTone == 'ok'} pill-ok{#else if row.outcomeTone == 'err'} pill-err{/if}">{row.outcome}</span></td>
-            <td class="mono nowrap" data-label="Duration">{row.duration}</td>
-            <td class="mono" data-label="Destination">{row.destination}</td>
-            <td data-label="Waiting on you">{#if row.waitingOnYou}<a class="crew-link activity-waiting" href="{row.approvalHref}">{row.waitingLabel}</a>{#else}<span class="muted">-</span>{/if}</td>
-        </tr>
+    <li class="act-item{#if row.waitingOnYou} is-waiting{/if}" data-outcome="{row.outcomeTone}" data-waiting="{row.waitingOnYou}">
+        <span class="act-marker {#if row.outcomeTone == 'ok'}is-ok{#else if row.outcomeTone == 'err'}is-err{/if}" aria-hidden="true"></span>
+        <div class="act-body">
+            <p class="act-title">
+                <span class="act-kind">{row.kindLabel}</span>
+                {#if row.crewHref}<a class="crew-link act-name" href="{row.crewHref}">{row.name}</a>{#else}<span class="act-name">{row.name}</span>{/if}
+            </p>
+            <p class="act-meta muted">
+                <span class="pill{#if row.outcomeTone == 'ok'} pill-ok{#else if row.outcomeTone == 'err'} pill-err{/if}">{row.outcome}</span>
+                {#if row.destination}<span class="mono">{row.destination}</span>{/if}
+                <span class="mono">{row.duration}</span>
+            </p>
+            {#if row.waitingOnYou}
+            <a class="act-waiting" href="{row.approvalHref}">{row.waitingLabel}</a>
+            {/if}
+        </div>
+        <div class="act-when mono">{#include console/time t=row.when /}</div>
+    </li>
     {#else}
-        <tr><td colspan="7" class="muted">No matching background activity recorded yet.</td></tr>
+    <li class="act-empty muted">No matching background activity recorded yet.</li>
     {/for}
-    </tbody>
-</table>
+</ol>

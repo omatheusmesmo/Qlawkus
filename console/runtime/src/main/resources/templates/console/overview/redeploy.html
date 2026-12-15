@@ -1,12 +1,24 @@
 {#if redeploy}
 <div class="redeploy-card" data-outcome="{redeploy.outcome}">
-    <p>
+    <p class="ov-outcome">
         {#if redeploy.failed}<span class="pill pill-err">{redeploy.outcome}</span> failed in {redeploy.failedPhase}{#else}<span class="pill pill-ok">{redeploy.outcome}</span>{/if}
-        <span class="muted">took <span class="mono">{redeploy.total}</span></span>
     </p>
-    <p class="muted">Reported <span class="mono">{#if redeploy.recordedAt}{#include console/time t=redeploy.recordedAt /}{#else}unknown{/if}</span></p>
+    <dl class="ov-facts">
+        <div>
+            <dt>Took</dt>
+            <dd class="mono">{redeploy.total}</dd>
+        </div>
+        <div>
+            <dt>Reported</dt>
+            <dd>{#if redeploy.recordedAt}{#include console/time t=redeploy.recordedAt /}{#else}unknown{/if}</dd>
+        </div>
+        <div>
+            <dt>Last success</dt>
+            <dd>{#if redeploy.lastSuccessAt}{#include console/time t=redeploy.lastSuccessAt /}{#else}never{/if}</dd>
+        </div>
+    </dl>
     {#if redeploy.message}<p class="mono redeploy-message">{redeploy.message}</p>{/if}
-    <p class="muted">Last success: <span class="mono">{#if redeploy.lastSuccessAt}{#include console/time t=redeploy.lastSuccessAt /}{#else}never{/if}</span>. <a href="/console/schedule">Phase timings</a></p>
+    <p class="ov-foot"><a href="/console/schedule">Phase timings</a></p>
 </div>
 {#else}
 <p class="muted">No redeploy has been reported yet.</p>

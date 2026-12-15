@@ -6,7 +6,7 @@
     <li class="upcoming-row" data-kind="{run.kind}" data-at="{run.at}">
         <span class="upcoming-when">{#if run.when}{#include console/time t=run.when /}{/if}</span>
         <span class="upcoming-label">{run.label}</span>
-        <span class="upcoming-kind">{run.kindLabel}</span>
+        <span class="ov-chip ov-chip-muted upcoming-kind">{run.kindLabel}</span>
     </li>
     {/for}
 </ul>

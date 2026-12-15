@@ -1,6 +1,25 @@
 <div class="memory-card" data-journals="{journals}" data-latest="{latest ?: ''}" data-skills="{skills}">
-    <p><span class="memory-count">{journals}</span> {#if journals == 1}journal{#else}journals{/if}{#if latest}<span class="muted">, newest {latest}</span>{/if}</p>
-    {#if sources}<p class="muted">Fact sources: {#for s in sources}{s}{#if s_hasNext}, {/if}{/for}</p>{#else}<p class="muted">No facts stored yet.</p>{/if}
-    <p>{skills} {#if skills == 1}skill{#else}skills{/if} in the index</p>
-    <p><a href="/console/memory">Open memory</a> &middot; <a href="/console/skills">Open skills</a></p>
+    <dl class="ov-stats">
+        <div class="ov-stat">
+            <dt>{#if journals == 1}Journal{#else}Journals{/if}</dt>
+            <dd class="memory-count">{journals}</dd>
+            {#if latest}<dd class="ov-stat-note">newest {latest}</dd>{/if}
+        </div>
+        <div class="ov-stat">
+            <dt>{#if skills == 1}Skill{#else}Skills{/if}</dt>
+            <dd class="memory-count">{skills}</dd>
+            <dd class="ov-stat-note">in the index</dd>
+        </div>
+    </dl>
+    {#if sources}
+    <p class="ov-label">Fact sources</p>
+    <ul class="ov-chips" aria-label="Fact sources">
+        {#for s in sources}
+        <li class="ov-chip" data-source="{s}">{s}</li>
+        {/for}
+    </ul>
+    {#else}
+    <p class="muted">No facts stored yet.</p>
+    {/if}
+    <p class="ov-foot"><a href="/console/memory">Open memory</a> &middot; <a href="/console/skills">Open skills</a></p>
 </div>

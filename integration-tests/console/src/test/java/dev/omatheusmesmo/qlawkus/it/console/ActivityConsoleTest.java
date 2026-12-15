@@ -54,6 +54,7 @@ class ActivityConsoleTest {
                 .body(containsString(crewId))
                 .body(containsString("memory-review"))
                 .body(containsString("Waiting on you"))
+                .body(containsString("data-waiting=\"true\""))
                 .body(containsString("/console/approvals#approval-" + approvalId))
                 .body(not(containsString("secret")));
 
