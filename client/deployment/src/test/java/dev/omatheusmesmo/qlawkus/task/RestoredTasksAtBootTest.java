@@ -66,7 +66,27 @@ class RestoredTasksAtBootTest {
     @Test
     void aDamagedRecordIsLeftOnDiskAndBootCarriesOn() {
         assertTrue(Files.exists(seededDirectory().resolve(SeededState.CORRUPT)));
-        assertEquals(3, tasks.list().size(), "the damaged record does not stop the other three from loading");
+        viewOf(SeededState.LIVE);
+        viewOf(SeededState.MISSED);
+        viewOf(SeededState.INVALID);
+    }
+
+    @Test
+    void aRecordWithoutADestinationIsInvalidAtBootAndNeverScheduled() {
+        TaskView view = viewOf(SeededState.NO_DESTINATION);
+
+        assertEquals(TaskStatus.INVALID, view.task().status());
+        assertNull(view.nextFire());
+        assertNull(scheduler.getScheduledJob(SeededState.NO_DESTINATION));
+        assertEquals(TaskStatus.INVALID, recordStatus(SeededState.NO_DESTINATION), "the invalid state is written back");
+    }
+
+    @Test
+    void aRecordWithoutADestinationCanBeCancelled() {
+        viewOf(SeededState.NO_DESTINATION_CANCELLED);
+
+        assertTrue(tasks.cancel(SeededState.NO_DESTINATION_CANCELLED));
+        assertTrue(Files.notExists(seededDirectory().resolve(SeededState.NO_DESTINATION_CANCELLED + ".json")));
     }
 
     private TaskView viewOf(String id) {
@@ -94,6 +114,8 @@ class RestoredTasksAtBootTest {
         static final String LIVE = "qlawkus-task-00000000-0000-4000-8000-000000000001";
         static final String MISSED = "qlawkus-task-00000000-0000-4000-8000-000000000002";
         static final String INVALID = "qlawkus-task-00000000-0000-4000-8000-000000000003";
+        static final String NO_DESTINATION = "qlawkus-task-00000000-0000-4000-8000-000000000004";
+        static final String NO_DESTINATION_CANCELLED = "qlawkus-task-00000000-0000-4000-8000-000000000005";
         static final String CORRUPT = "qlawkus-task-00000000-0000-4000-8000-0000000000ff.json";
 
         @Override
@@ -109,11 +131,18 @@ class RestoredTasksAtBootTest {
                 store.save(record(LIVE, "stretch", "0 0 9 * * ? 2099", TaskStatus.ACTIVE));
                 store.save(record(MISSED, "pay the bill", "0 0 12 15 6 ? 2020", TaskStatus.ACTIVE));
                 store.save(record(INVALID, "lunch", "every tuesday at lunch", TaskStatus.ACTIVE));
+                store.save(withoutDestination(NO_DESTINATION));
+                store.save(withoutDestination(NO_DESTINATION_CANCELLED));
                 Files.writeString(dir.resolve(CORRUPT), "{ damaged");
                 return state;
             } catch (IOException e) {
                 throw new IllegalStateException("cannot seed the restore test state", e);
             }
+        }
+
+        private static ScheduledTask withoutDestination(String id) {
+            return new ScheduledTask(id, "qlawkus-shared", null, "stretch", "0 0 9 * * ? 2099", false,
+                    Instant.parse("2026-11-01T10:00:00Z"), TaskStatus.ACTIVE);
         }
 
         private static ScheduledTask record(String id, String task, String cron, TaskStatus status) {
