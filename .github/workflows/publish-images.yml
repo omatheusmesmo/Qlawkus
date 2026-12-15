@@ -248,6 +248,22 @@ jobs:
           bash scripts/check-devtools-image.sh "${IMAGE}"
           bash scripts/check-devcontainer-image.sh "${IMAGE}"
 
+      - name: Scan the image and write its SBOM
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/scan-image.sh "${IMAGE}" "${RUNNER_TEMP}/image-scan"
+
+      - name: Keep the scan report and the SBOM
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: image-scan-${{ matrix.name }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image-scan/
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Push this architecture
         if: needs.prepare.outputs.push == 'true'
         env:

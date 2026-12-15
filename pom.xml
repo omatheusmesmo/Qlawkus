@@ -93,6 +93,16 @@
     <pluginManagement>
       <plugins>
         <plugin>
+          <groupId>org.cyclonedx</groupId>
+          <artifactId>cyclonedx-maven-plugin</artifactId>
+          <version>2.9.3</version>
+          <configuration>
+            <outputFormat>json</outputFormat>
+            <includeTestScope>false</includeTestScope>
+            <skipAttach>true</skipAttach>
+          </configuration>
+        </plugin>
+        <plugin>
           <groupId>${quarkus.platform.group-id}</groupId>
           <artifactId>quarkus-maven-plugin</artifactId>
           <version>${quarkus.platform.version}</version>

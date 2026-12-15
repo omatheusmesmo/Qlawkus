@@ -121,6 +121,11 @@ jobs:
         run: |
           (cd app/target/quarkus-app && zip -qr "${GITHUB_WORKSPACE}/qlawkus-app-${{ steps.version.outputs.version }}.zip" .)
 
+      - name: Write the SBOM of the application
+        run: |
+          ./mvnw -B -ntp -q -pl app -am org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
+          cp target/bom.json "qlawkus-app-${{ steps.version.outputs.version }}.cdx.json"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -134,11 +139,14 @@ jobs:
             ## Artifacts
 
             - **JVM**: Download `qlawkus-app-${{ steps.version.outputs.version }}.zip` and run with `java -jar quarkus-run.jar`
+            - **SBOM**: `qlawkus-app-${{ steps.version.outputs.version }}.cdx.json` lists the libraries of the application (CycloneDX)
             - **Docker (JVM)**: `docker pull ghcr.io/${{ github.repository_owner }}/qlawkus:${{ steps.version.outputs.version }}`
             - **Docker (native)**: `docker pull ghcr.io/${{ github.repository_owner }}/qlawkus:${{ steps.version.outputs.version }}-native`
 
             > _Draft release - edit and publish when ready._
-          files: qlawkus-app-${{ steps.version.outputs.version }}.zip
+          files: |
+            qlawkus-app-${{ steps.version.outputs.version }}.zip
+            qlawkus-app-${{ steps.version.outputs.version }}.cdx.json
           draft: true
           prerelease: false
         env:
