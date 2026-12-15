@@ -121,10 +121,10 @@ jobs:
         run: |
           (cd app/target/quarkus-app && zip -qr "${GITHUB_WORKSPACE}/qlawkus-app-${{ steps.version.outputs.version }}.zip" .)
 
-      - name: Write the SBOM of the application
+      - name: Check the licenses and name the SBOM of the application
         run: |
-          ./mvnw -B -ntp -q -pl app -am org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom
-          cp target/bom.json "qlawkus-app-${{ steps.version.outputs.version }}.cdx.json"
+          scripts/check-licenses.sh app/target/quarkus-run-cyclonedx.json
+          cp app/target/quarkus-run-cyclonedx.json "qlawkus-app-${{ steps.version.outputs.version }}.cdx.json"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -139,7 +139,7 @@ jobs:
             ## Artifacts
 
             - **JVM**: Download `qlawkus-app-${{ steps.version.outputs.version }}.zip` and run with `java -jar quarkus-run.jar`
-            - **SBOM**: `qlawkus-app-${{ steps.version.outputs.version }}.cdx.json` lists the libraries of the application (CycloneDX)
+            - **SBOM**: `qlawkus-app-${{ steps.version.outputs.version }}.cdx.json` lists every library in the distribution, with its license (CycloneDX)
             - **Docker (JVM)**: `docker pull ghcr.io/${{ github.repository_owner }}/qlawkus:${{ steps.version.outputs.version }}`
             - **Docker (native)**: `docker pull ghcr.io/${{ github.repository_owner }}/qlawkus:${{ steps.version.outputs.version }}-native`
 
@@ -158,6 +158,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     uses: ./.github/workflows/publish-images.yml
     with:
       version: ${{ github.event.inputs.tag || github.ref_name }}
