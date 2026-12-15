@@ -41,6 +41,13 @@ docker restart qlawkus
 
 *6. Say hello.* Open *Chat* in the sidebar and send a message. The reply streams in as it is written, and any tool the agent calls shows as a small card in the reply. Both Health cards on the Overview read `UP` once the agent can reach your provider. The same call works from a terminal:
 
+++++
+<picture>
+<source srcset="{html-image-root}console/chat-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/chat-light.png" alt="The console Chat with a question to the agent and its streamed reply" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
 [source,bash]
 ----
 curl -X POST http://localhost:8742/api/chat/sync -u qlawkus:<your password> \

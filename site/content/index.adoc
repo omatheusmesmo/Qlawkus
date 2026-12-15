@@ -49,6 +49,13 @@ An optional server-rendered admin UI at `/console`: a first-run setup wizard plu
 Resilience::
 A primary LLM, a same-provider secondary and a local Ollama fallback, each behind its own circuit breaker.
 
+++++
+<picture>
+<source srcset="{html-image-root}console/chat-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/chat-light.png" alt="The Qlawkus console Chat with a question to the agent and its streamed reply" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
 == Get started
 
 xref:quickstart.adoc[Quick Start] - Get a working agent running in minutes.
