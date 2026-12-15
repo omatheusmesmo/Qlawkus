@@ -311,9 +311,17 @@ public class DynamicTaskScheduler {
         }
     }
 
-    private ScheduledTask restoreOne(ScheduledTask stored) {
+    private ScheduledTask restoreOne(ScheduledTask loaded) {
+        ScheduledTask stored = loaded.destination() == null ? withNoDestination(loaded) : loaded;
         if (stored.status() != TaskStatus.ACTIVE) {
             return stored;
+        }
+        if (loaded.destination() == null) {
+            ScheduledTask invalid = stored.withStatus(TaskStatus.INVALID);
+            scheduler.unscheduleJob(stored.id());
+            recordStatus(invalid);
+            Log.warnf("Agent task %s has no destination to deliver to, so it is marked invalid", stored.id());
+            return invalid;
         }
         TaskStatus outcome = reschedule(stored);
         if (outcome == TaskStatus.ACTIVE) {
@@ -327,6 +335,11 @@ public class DynamicTaskScheduler {
             Log.warnf("Agent task %s has a schedule that cannot run, so it is marked invalid", stored.id());
         }
         return changed;
+    }
+
+    private static ScheduledTask withNoDestination(ScheduledTask task) {
+        return new ScheduledTask(task.id(), task.memoryId(), TaskDestination.NONE, task.task(), task.cron(),
+                task.oneShot(), task.createdAt(), task.status(), task.crewTemplate(), task.crewValues());
     }
 
     private TaskStatus reschedule(ScheduledTask stored) {

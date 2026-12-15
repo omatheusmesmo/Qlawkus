@@ -217,7 +217,7 @@ An authorized Discord `/qlawkus verbose` command also records its chat. An owner
 * A recurring task resumes.
 * A one-time task whose time is still ahead resumes.
 * A one-time task whose time passed while the agent was down is marked `missed`. It is not run. It stays listed, with a note, until it is cancelled.
-* A schedule the scheduler cannot run is marked `invalid`. It is not retried on each start, and stays listed until cancelled.
+* A schedule the scheduler cannot run is marked `invalid`. It is not retried on each start, and stays listed until cancelled. So is a stored task with no chat to deliver to, such as a hand written or very old file: it is listed with the provider `none`, never runs, and can be cancelled like any other.
 * A record that cannot be read is skipped with a warning that names only its file.
 * The restore never registers more than 20 tasks. Stored tasks beyond the cap stay stored, are counted as `held`, and register at a later boot once there is room.
 
