@@ -167,6 +167,8 @@ The reference stack sets `quarkus.shutdown.delay=3s` (so load balancers can stop
 
 A setting saved earlier through the console does not block the upgrade: when a release removes a property that the override file still holds, the boot skips that key with a warning and the Config page lists it (see xref:composition.adoc[Composition], runtime overrides).
 
+Replacing the container and keeping the volume is the normal upgrade, so it is the one that is tested. Before an image is published, `scripts/smoke-upgrade.sh` boots the previous release (`latest`, or `latest-native`) on a named volume, sets the admin password, stores a secret with a mixed case name, sets a permission rule and writes a scheduled task, then starts the new image on the same volume. The publish fails unless the password still authenticates and no setup token is printed, the secret, the rule and the task are all there, `/q/health/ready` answers and the log holds no error from reading that state. It runs for the JVM and native images on both architectures, and locally with one command: `scripts/smoke-upgrade.sh <new-image> [previous-image]`.
+
 WARNING: State moves forward, not backward. A `dev` image (or a newer release) may apply new Flyway migrations to PostgreSQL and write newer file formats or configuration schemas into `qlawkus_workspace`. An older release image booted against that upgraded database or workspace can fail Flyway schema validation (`qlawkus-migrations`) or fail to parse the newer state files.
 
 Back up both the workspace volume and PostgreSQL before switching to a `dev` image over live release state. Stop the agent container first so files are idle, while leaving `postgres` running for `pg_dump`:
