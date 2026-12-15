@@ -57,6 +57,7 @@ class JobsConsoleTest {
         .when().get("/console/activity/jobs")
         .then().statusCode(200)
         .body(containsString("build &lt;b&gt;all&lt;/b&gt;"))
+        .body(containsString("data-state=\"running\""))
         .body(not(containsString("<b>all</b>")))
         .body(containsString("hx-post=\"/api/admin/jobs/" + started.id() + "/stop\""));
   }

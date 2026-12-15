@@ -1,13 +1,18 @@
 <div class="approvals-card" data-pending="{pending}" data-gated="{gated.size}">
     {#if pending > 0}
-    <p class="approvals-waiting"><span class="memory-count">{pending}</span> {#if pending == 1}request{#else}requests{/if} waiting for you</p>
+    <p class="ov-big is-alert"><span class="ov-big-num">{pending}</span> <span class="ov-big-text">{#if pending == 1}request{#else}requests{/if} waiting for you</span></p>
     {#else}
-    <p>Nothing is waiting for you.</p>
+    <p class="ov-big"><span class="ov-big-text">Nothing is waiting for you.</span></p>
     {/if}
     {#if gated}
-    <p class="muted">Gated tools: {#for tool in gated}{tool}{#if tool_hasNext}, {/if}{/for}</p>
+    <p class="ov-label">Gated tools</p>
+    <ul class="ov-chips" aria-label="Gated tools">
+        {#for tool in gated}
+        <li class="ov-chip" data-tool="{tool}">{tool}</li>
+        {/for}
+    </ul>
     {#else}
     <p class="muted">No tool is gated, so every tool runs without asking.</p>
     {/if}
-    <p><a href="/console/approvals">Open approvals</a></p>
+    <p class="ov-foot"><a class="btn btn-secondary btn-sm" href="/console/approvals">Open approvals</a></p>
 </div>

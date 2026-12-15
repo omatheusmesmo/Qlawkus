@@ -31,8 +31,8 @@ class OverviewApprovalsGatedTest {
         .when().get("/console/overview/approvals")
         .then().statusCode(200)
         .body(containsString("data-gated=\"2\""))
-        .body(containsString("sendEmail"))
-        .body(containsString("deleteFile"))
+        .body(containsString("data-tool=\"sendEmail\""))
+        .body(containsString("data-tool=\"deleteFile\""))
         .body(not(containsString("No tool is gated")));
   }
 }

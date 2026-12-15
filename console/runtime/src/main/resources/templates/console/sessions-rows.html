@@ -1,23 +1,46 @@
 {#for row in sessions}
-<tr>
-    <td data-label="Title"><div>{row.title}</div><div class="muted mono">{row.id}</div></td>
-    <td class="nowrap" data-label="Kind">{row.kind}</td>
-    <td class="nowrap" data-label="Status">
+<article class="sess-card">
+    <header class="sess-head">
+        <div class="sess-title-block">
+            <h3 class="sess-title">{row.title}</h3>
+            <p class="sess-id mono">{row.id}</p>
+        </div>
         <span class="pill {#if row.status.name() == 'ACTIVE'}pill-ok{#else if row.status.name() == 'SUSPENDED'}pill-warn{#else}pill-err{/if}">{row.status}</span>
-    </td>
-    <td class="nowrap" data-label="Lifetime">{row.lifetime}</td>
-    <td class="nowrap" data-label="Idle">{row.idle}</td>
-    <td data-label="Bindings">
-        <ul class="list-compact">
+    </header>
+    <dl class="sess-facts">
+        <div>
+            <dt>Kind</dt>
+            <dd>{row.kind}</dd>
+        </div>
+        <div>
+            <dt>Lifetime</dt>
+            <dd>{row.lifetime}</dd>
+        </div>
+        <div>
+            <dt>Idle</dt>
+            <dd>{row.idle}</dd>
+        </div>
+        <div class="sess-context">
+            <dt>Context</dt>
+            <dd>
+                <span class="sess-meter" role="meter" aria-label="Context used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{row.contextPercent}"><span class="sess-meter-fill" style="width: {row.contextPercent}%"></span></span>
+                <span class="mono">{row.contextPercent}%</span>
+            </dd>
+        </div>
+    </dl>
+    <div class="sess-bindings">
+        {#if row.bindings.isEmpty}
+        <span class="muted">No channel bound</span>
+        {#else}
+        <ul class="sess-tags" aria-label="Bindings">
             {#for binding in row.bindings}
-            <li class="mono">{binding}</li>
+            <li class="sess-tag mono">{binding}</li>
             {/for}
         </ul>
-    </td>
-    <td class="nowrap" data-label="Context">{row.contextPercent}%</td>
-    <td class="nowrap" data-label="Actions">
-        <div class="row-actions">
-        {#if row.status.name() != 'CLOSED'}
+        {/if}
+    </div>
+    {#if row.status.name() != 'CLOSED'}
+    <div class="row-actions sess-actions">
         <a class="btn btn-secondary btn-sm" href="/console/chat?sessionId={row.id}">Resume</a>
         {#if row.kind.name() != 'MAIN'}
         <button type="button" class="btn btn-danger btn-sm"
@@ -28,8 +51,7 @@
                 hx-target="#sessions-result"
                 data-refresh-on-success>Close</button>
         {/if}
-        {/if}
-        </div>
-    </td>
-</tr>
+    </div>
+    {/if}
+</article>
 {/for}

@@ -37,6 +37,8 @@ class ConsoleSessionsPageTest {
                 .body(containsString("Console task"))
                 .body(containsString("task-"))
                 .body(containsString("href=\"/console/chat?sessionId="))
-                .body(containsString("hx-post=\"/api/sessions/"));
+                .body(containsString("hx-post=\"/api/sessions/"))
+                .body(containsString("role=\"meter\""))
+                .body(containsString("aria-valuemax=\"100\""));
     }
 }

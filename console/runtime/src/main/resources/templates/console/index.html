@@ -13,8 +13,8 @@
     <strong>{#if degradedCount == 1}1 subsystem needs attention.{#else}{degradedCount} subsystems need attention.{/if}</strong> Open Diagnostics to see what failed and what to do.
 </a>
 {/if}
-<section class="panel">
-    <h2 class="panel-title">Status</h2>
+<section class="panel ov-status" aria-labelledby="ov-status-title">
+    <h2 class="panel-title" id="ov-status-title">Status</h2>
     <div class="panel-body" hx-get="/console/status" hx-trigger="load, every 5s [document.visibilityState=='visible']" hx-swap="innerHTML">
         <p class="muted">Loading status...</p>
     </div>
@@ -29,18 +29,18 @@
         </div>
     </section>
     {/if}
-    <section class="panel card" aria-labelledby="card-model">
-        <h2 class="panel-title" id="card-model">Model</h2>
-        <div class="panel-body" hx-get="/console/overview/model"
-             hx-trigger="load, every 10s [document.visibilityState=='visible']" hx-swap="innerHTML">
-            <p class="muted">Loading model chain...</p>
-        </div>
-    </section>
     <section class="panel card" aria-labelledby="card-approvals">
         <h2 class="panel-title" id="card-approvals">Approvals</h2>
         <div class="panel-body" hx-get="/console/overview/approvals"
              hx-trigger="load, every 10s [document.visibilityState=='visible']" hx-swap="innerHTML">
             <p class="muted">Loading approvals...</p>
+        </div>
+    </section>
+    <section class="panel card" aria-labelledby="card-model">
+        <h2 class="panel-title" id="card-model">Model</h2>
+        <div class="panel-body" hx-get="/console/overview/model"
+             hx-trigger="load, every 10s [document.visibilityState=='visible']" hx-swap="innerHTML">
+            <p class="muted">Loading model chain...</p>
         </div>
     </section>
     <section class="panel card" aria-labelledby="card-upcoming">
