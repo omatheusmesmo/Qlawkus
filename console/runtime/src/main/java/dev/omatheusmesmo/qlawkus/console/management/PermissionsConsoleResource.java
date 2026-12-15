@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.console.management;
 import dev.omatheusmesmo.qlawkus.dto.PermissionAuditView;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
+import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.qute.Location;
@@ -29,7 +30,10 @@ import java.util.Map;
 @Produces(MediaType.TEXT_HTML)
 public class PermissionsConsoleResource {
 
-    private static final List<String> PRESETS = List.of("readonly", "ask-writes", "trusted");
+    private static final Map<String, String> PRESET_SUMMARIES = Map.of(
+            "readonly", "Reads run. Creating, changing, deleting, sending and running are denied.",
+            "ask-writes", "Reads and creates run. Updates, deletes, sends and executions wait for your approval.",
+            "trusted", "Everything runs without asking.");
 
     private final Template page;
     private final Template live;
@@ -73,10 +77,16 @@ public class PermissionsConsoleResource {
                 .data("operations", Arrays.stream(AccessClass.values())
                         .map(operation -> new OperationColumn(label(operation.name()))).toList())
                 .data("rows", rows)
-                .data("presets", PRESETS)
+                .data("presets", presetCards(overview.preset()))
                 .data("currentPreset", overview.preset() == null ? "custom" : overview.preset())
                 .data("toolOverrides", tools)
                 .data("audit", audit);
+    }
+
+    private static List<PresetCard> presetCards(String current) {
+        return PermissionPresets.names().stream()
+                .map(name -> new PresetCard(name, PRESET_SUMMARIES.get(name), name.equals(current)))
+                .toList();
     }
 
     private static MatrixRow row(String group, String label, boolean defaults,
@@ -110,6 +120,9 @@ public class PermissionsConsoleResource {
     }
 
     public record OperationColumn(String label) {
+    }
+
+    public record PresetCard(String name, String summary, boolean current) {
     }
 
     public record ToolOverride(String tool, String group, String operation, String level, String explanation) {

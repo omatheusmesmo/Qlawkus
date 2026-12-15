@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,11 @@ class PermissionsConsoleTest {
 
     @BeforeEach
     void resetRuntimePolicy() {
+        permissions.reset(OWNER, NO_ORIGIN);
+    }
+
+    @AfterEach
+    void leaveTheConfiguredPolicy() {
         permissions.reset(OWNER, NO_ORIGIN);
     }
 
@@ -148,6 +154,17 @@ class PermissionsConsoleTest {
         assertEquals(PermissionLevel.ALLOW, permissions.overview().defaults().get(AccessClass.READ).level());
         assertEquals(PermissionLevel.DENY, permissions.overview().defaults().get(AccessClass.CREATE).level());
         assertEquals("readonly", permissions.overview().preset());
+    }
+
+    @Test
+    void theLivePresetCardsMarkTheOneInForce() {
+        permissions.applyPreset("readonly", OWNER, NO_ORIGIN);
+
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("data-preset=\"readonly\" aria-current=\"true\""))
+                .body(not(containsString("data-preset=\"trusted\" aria-current=\"true\"")));
     }
 
     @Test
