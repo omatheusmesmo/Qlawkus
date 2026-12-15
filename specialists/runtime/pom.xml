@@ -65,6 +65,7 @@
                         <configuration>
                             <deployment>${project.groupId}:${project.artifactId}-deployment:${project.version}</deployment>
                             <capabilities>
+                                <provides>dev.omatheusmesmo.qlawkus.specialists</provides>
                                 <requires>dev.omatheusmesmo.qlawkus.agent</requires>
                             </capabilities>
                         </configuration>

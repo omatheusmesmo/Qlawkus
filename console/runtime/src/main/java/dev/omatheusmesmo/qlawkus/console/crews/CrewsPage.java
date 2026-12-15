@@ -9,16 +9,9 @@ import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
-import io.smallrye.common.annotation.Blocking;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.ForbiddenException;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -26,18 +19,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
-import org.jboss.resteasy.reactive.RestForm;
 
 /**
  * The owner's view of background crews: the list, one crew's detail, the fragment the detail polls while the
  * crew runs, and owner actions (answering worker questions, sending notes, and per-worker cancel and retry).
  * Crew-wide cancel is driven from the page against {@code /api/admin/crews/{id}/cancel}.
+ *
+ * <p>This bean exists only with the specialists extension, which owns the board it reads, and
+ * {@link CrewsConsoleResource} reaches it through {@code Instance<CrewsRoutes>}. Keeping every specialists type here lets the
+ * resource stay registered without naming one.
  */
-@Path("/console/crews")
-@Authenticated
-@Blocking
-@Produces(MediaType.TEXT_HTML)
-public class CrewsConsoleResource {
+@ApplicationScoped
+public class CrewsPage implements CrewsRoutes {
 
     private final Template listPage;
     private final Template detailPage;
@@ -48,7 +41,7 @@ public class CrewsConsoleResource {
     private final AdminAuthConfig admin;
     private final SecurityIdentity identity;
 
-    public CrewsConsoleResource(@Location("console/crews.html") Template listPage,
+    public CrewsPage(@Location("console/crews.html") Template listPage,
             @Location("console/crew.html") Template detailPage,
             @Location("console/crew-live.html") Template livePage,
             @Location("console/crew-action.html") Template actionPage, CrewService crews,
@@ -63,7 +56,7 @@ public class CrewsConsoleResource {
         this.identity = identity;
     }
 
-    @GET
+    @Override
     public TemplateInstance list() {
         requireOwner();
         List<CrewRow> rows = CrewViews.rows(board(), Instant.now(), tasks.zone());
@@ -71,24 +64,21 @@ public class CrewsConsoleResource {
         return listPage.data("active", "crews").data("rows", rows).data("activeCount", active);
     }
 
-    @GET
-    @Path("/{id}")
-    public TemplateInstance detail(@PathParam("id") String id) {
+    @Override
+    public TemplateInstance detail(String id) {
         requireOwner();
         return detailPage.data("active", "crews").data("crew", view(id)).data("notice", null).data("oob", false);
     }
 
-    @GET
-    @Path("/{id}/live")
-    public TemplateInstance live(@PathParam("id") String id) {
+    @Override
+    public TemplateInstance live(String id) {
         requireOwner();
         return livePage.data("crew", view(id)).data("oob", false);
     }
 
-    @POST
-    @Path("/{id}/questions/{questionId}/answer")
-    public Response answerQuestion(@PathParam("id") String id, @PathParam("questionId") String questionId,
-            @RestForm String answer, @RestForm String optionIndex, @HeaderParam("HX-Request") String hxRequest) {
+    @Override
+    public Response answerQuestion(String id, String questionId,
+            String answer, String optionIndex, String hxRequest) {
         requireOwner();
         Crew crew = read(() -> crews.status(id));
         if (!questionBelongsToCrew(crew, questionId)) {
@@ -116,10 +106,9 @@ public class CrewsConsoleResource {
         return actionResponse(id, outcome.message(), hxRequest);
     }
 
-    @POST
-    @Path("/{id}/notes")
-    public Response addCrewNote(@PathParam("id") String id, @RestForm String note,
-            @HeaderParam("HX-Request") String hxRequest) {
+    @Override
+    public Response addCrewNote(String id, String note,
+            String hxRequest) {
         requireOwner();
         try {
             String message = crews.addNote(id, null, note, ownerActor());
@@ -129,10 +118,9 @@ public class CrewsConsoleResource {
         }
     }
 
-    @POST
-    @Path("/{id}/workers/{worker}/notes")
-    public Response addWorkerNote(@PathParam("id") String id, @PathParam("worker") String worker,
-            @RestForm String note, @HeaderParam("HX-Request") String hxRequest) {
+    @Override
+    public Response addWorkerNote(String id, String worker,
+            String note, String hxRequest) {
         requireOwner();
         try {
             String message = crews.addNote(id, worker, note, ownerActor());
@@ -142,10 +130,9 @@ public class CrewsConsoleResource {
         }
     }
 
-    @POST
-    @Path("/{id}/workers/{worker}/cancel")
-    public Response cancelWorker(@PathParam("id") String id, @PathParam("worker") String worker,
-            @HeaderParam("HX-Request") String hxRequest) {
+    @Override
+    public Response cancelWorker(String id, String worker,
+            String hxRequest) {
         requireOwner();
         try {
             crews.cancelWorker(id, worker);
@@ -155,10 +142,9 @@ public class CrewsConsoleResource {
         }
     }
 
-    @POST
-    @Path("/{id}/workers/{worker}/retry")
-    public Response retryWorker(@PathParam("id") String id, @PathParam("worker") String worker,
-            @RestForm String note, @HeaderParam("HX-Request") String hxRequest) {
+    @Override
+    public Response retryWorker(String id, String worker,
+            String note, String hxRequest) {
         requireOwner();
         try {
             crews.retryWorker(id, worker, note);

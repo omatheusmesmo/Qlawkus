@@ -271,6 +271,7 @@ Names are namespaced where natural, and several modules may share one name (sele
 |`brag` |Career brag-document tool
 |`skill-hub` |Remote skill-registry client; with the console it also switches on the skill install panel (`/console/skills/install`)
 |`google-workspace` |The six Google modules (auth, Gmail, Calendar, Drive, Sheets, Storage)
+|`specialists` |The specialist catalog and background crews; with the console it also switches on the Crews page (`/console/crews`)
 |`console` |The optional server-rendered admin console: first-run setup wizard plus the memory, skills, cognition, configuration and schedule pages
 |===
 

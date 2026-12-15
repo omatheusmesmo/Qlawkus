@@ -14,14 +14,19 @@
   <packaging>quarkus</packaging>
 
   <!--
-    Proof of the console Crews page: depends on qlawkus-console-crews, which brings the console and the
-    specialists extension that owns the board. A worker's model call is a WireMock stub, so the crews run and
+    Proof of the console Crews page: depends on the console and on the specialists extension that owns the
+    board, which together switch the page on. A worker's model call is a WireMock stub, so the crews run and
     stay running for as long as a test needs them, and nothing reaches the network.
   -->
   <dependencies>
     <dependency>
       <groupId>dev.omatheusmesmo</groupId>
-      <artifactId>qlawkus-console-crews</artifactId>
+      <artifactId>qlawkus-console</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.omatheusmesmo</groupId>
+      <artifactId>qlawkus-specialists</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
