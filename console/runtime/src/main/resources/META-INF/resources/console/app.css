@@ -109,6 +109,9 @@
   --kumquat-glow: rgba(245, 130, 31, 0.16);
 }
 
+:where(a:not([class])) { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; }
+:where(a:not([class])):hover { text-decoration-thickness: 2px; }
+
 @font-face {
   font-family: "Manrope";
   font-style: normal;
