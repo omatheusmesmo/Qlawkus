@@ -1,0 +1,9 @@
+# Vulnerabilities the image scan accepts. Every entry needs a statement that says why the finding does not
+# apply or cannot be fixed yet, and an expiry date: after it the finding fails the scan again, so an
+# exception is reviewed instead of forgotten. See "Verify an image and read its contents" in operations.adoc.
+#
+# vulnerabilities:
+#   - id: CVE-0000-00000
+#     statement: Not reachable: the affected package is only used at build time.
+#     expired_at: 2027-01-31
+vulnerabilities: []

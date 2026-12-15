@@ -217,6 +217,22 @@ The default, `--storage postgres`, runs the whole stack as `./run.sh prod` does:
 
 With `--storage files`, the services the app reaches by name (PostgreSQL, the Ollama fallback, web search and Grafana) are not started, so the features that need them stay off until you run the full stack.
 
+== What an image contains, and what it is scanned for
+
+Every published image is scanned with Trivy before it is pushed, and the run keeps two files per image and architecture as the workflow artifact `image-scan-<jvm|native>-<arch>` (30 days): `image.cdx.json`, the CycloneDX SBOM of everything in the image (operating system packages, the JDK, the application libraries and the tools of the agent's shell), and `vulnerabilities.json`, the findings. A release also carries `qlawkus-app-<version>.cdx.json`, the SBOM of the application's own libraries, as a release asset.
+
+The policy is written in `scripts/scan-image.sh`: the publish fails on a vulnerability of severity `CRITICAL` that has a fixed version. Findings of severity `HIGH` with a fix are printed in the log and kept in the report without failing the publish, and a finding with no fix yet is left out of both. To accept a finding, add it to `.trivyignore.yaml` in the repository with the reason and an expiry date:
+
+[source,yaml]
+----
+vulnerabilities:
+  - id: CVE-0000-00000
+    statement: Not reachable, the package is only used at build time.
+    expired_at: 2027-01-31
+----
+
+After the date the finding fails the scan again, so an exception is reviewed instead of forgotten. The same scan runs on your machine, on any local image, with `scripts/scan-image.sh <image> [output-directory]` (Docker and network access to download the vulnerability database); `SCAN_FAIL_SEVERITY=HIGH` applies a stricter policy.
+
 == PostgreSQL debug history
 
 The reference app keeps an execution history in the existing Postgres database. Distributions that include `cognition.pgvector` can enable it with `qlawkus.debug-history.enabled=true`. Read it using the same credentials as the other admin endpoints. On a `markdown` boot there is no Postgres side, so the endpoint answers `409` instead of rows.
