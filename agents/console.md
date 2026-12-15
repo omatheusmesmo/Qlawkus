@@ -59,6 +59,10 @@ Docs: the install panel section of `site/content/skills.adoc`.
 
 The GitHub step of the setup wizard validates a PAT through `GitHubIdentityLookup` calling only `GET https://api.github.com/user`, then writes the token and selected Git identity through `KeystoreSecretWriter`; token values never appear in the result view. `RunAsGitHubCredentials` provisions the CLI credential at startup for run-as images. The Google step also carries a paste form (`hx-post="/api/google/oauth/paste"`, field `url`, result div `#google-paste-result`). The console does not depend on `qlawkus-tools-google-auth`: the form only knows the URL, and the endpoint answers in the console convention (204, or 400 with `{error, field}`). See `agents/secrets.md`.
 
+## Shell stylesheet
+
+`app.css` holds the console's look. Its token block between the `qlawkus-tokens` markers is shared with the docs site and `DesignTokensTest` fails when the two drift, so a token the site does not use (elevation, the focus ring, motion) goes in the "Shell tokens" block right after it, with its dark values repeated for both the media query and `data-theme="dark"`, as the shared block does. The sidebar's glow and grain, the active bar of the nav and the primary button's gradient are all CSS on the existing markup of `base.html`; a restyle that needs no new element changes only this file. The active bar sits at `left: -20px` to reach the sidebar edge, so it is hidden below 900px, where the sidebar becomes a top bar and the nav a drawer.
+
 ## Crews page
 
 The Crews page at `/console/crews` lives in `console/runtime` (`dev.omatheusmesmo.qlawkus.console.crews`) and follows the `specialists` capability, not a module of its own. `qlawkus-specialists` is an **optional** dependency of `console/runtime` and declares the Quarkus capability `dev.omatheusmesmo.qlawkus.specialists`; `ConsoleProcessor.crewsPage` registers `CrewsPage` and `CrewsConsoleFeature` when it is present and excludes them with `ExcludedTypeBuildItem` when it is not, through the same `gatePage` step the skill install panel uses. The sidebar entry is the `crews` `ConsoleFeature` bean.
