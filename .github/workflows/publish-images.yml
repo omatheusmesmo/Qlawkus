@@ -334,7 +334,7 @@ jobs:
           fi
           echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
 
-      - uses: sigstore/cosign-installer@v4
+      - uses: sigstore/cosign-installer@v4.1.4
 
       - name: Sign the manifest with cosign (keyless)
         env:
