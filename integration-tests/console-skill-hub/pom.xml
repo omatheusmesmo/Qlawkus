@@ -14,15 +14,20 @@
   <packaging>quarkus</packaging>
 
   <!--
-    Proof of the console install panel: depends on qlawkus-console-skill-hub, which brings the console and the
-    skill hub. The panel is driven against the hub's authenticated endpoints, and the install sources are
+    Proof of the console install panel: depends on qlawkus-console and qlawkus-tools-skill-hub, the pair that
+    switches the panel on. The panel is driven against the hub's authenticated endpoints, and the install sources are
     WireMock stubs served on loopback (the test profile swaps in the lenient OutboundPolicy, as the skill-hub
     integration tests do), so nothing reaches the network.
   -->
   <dependencies>
     <dependency>
       <groupId>dev.omatheusmesmo</groupId>
-      <artifactId>qlawkus-console-skill-hub</artifactId>
+      <artifactId>qlawkus-console</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.omatheusmesmo</groupId>
+      <artifactId>qlawkus-tools-skill-hub</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

@@ -32,6 +32,7 @@ import dev.omatheusmesmo.qlawkus.console.onboarding.OnboardingResource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
+import io.quarkus.arc.deployment.ExcludedTypeBuildItem;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -60,6 +61,11 @@ class ConsoleProcessor {
     private static final String FEATURE = "qlawkus-console";
 
     private static final String CONSOLE_PACKAGE = "dev.omatheusmesmo.qlawkus.console.";
+    private static final String SKILL_HUB_CAPABILITY = "dev.omatheusmesmo.qlawkus.skill-hub";
+    private static final String[] SKILL_HUB_PAGE_CLASSES = {
+        "dev.omatheusmesmo.qlawkus.console.skillhub.SkillInstallPage",
+        "dev.omatheusmesmo.qlawkus.console.skillhub.SkillHubConsoleFeature"
+    };
 
     @BuildStep
     FeatureBuildItem feature() {
@@ -109,6 +115,21 @@ class ConsoleProcessor {
                 .addBeanClass(ReadinessSource.class)
                 .setUnremovable()
                 .build();
+    }
+
+    @BuildStep
+    void skillHubPage(Capabilities capabilities, BuildProducer<AdditionalBeanBuildItem> beans,
+            BuildProducer<ExcludedTypeBuildItem> excluded) {
+        if (capabilities.isPresent(SKILL_HUB_CAPABILITY)) {
+            beans.produce(AdditionalBeanBuildItem.builder()
+                    .addBeanClasses(SKILL_HUB_PAGE_CLASSES)
+                    .setUnremovable()
+                    .build());
+            return;
+        }
+        for (String type : SKILL_HUB_PAGE_CLASSES) {
+            excluded.produce(new ExcludedTypeBuildItem(type));
+        }
     }
 
     @BuildStep

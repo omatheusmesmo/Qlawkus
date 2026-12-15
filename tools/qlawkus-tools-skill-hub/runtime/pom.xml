@@ -52,6 +52,7 @@
                             <deployment>${project.groupId}:${project.artifactId}-deployment:${project.version}</deployment>
                             <capabilities>
                                 <requires>dev.omatheusmesmo.qlawkus.agent</requires>
+                                <provides>dev.omatheusmesmo.qlawkus.skill-hub</provides>
                             </capabilities>
                         </configuration>
                     </execution>
