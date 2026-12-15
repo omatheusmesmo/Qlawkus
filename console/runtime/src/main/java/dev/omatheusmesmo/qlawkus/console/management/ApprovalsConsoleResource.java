@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.console.management;
 
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.dto.ApprovalView;
 import io.quarkus.qute.Location;
@@ -36,12 +37,21 @@ public class ApprovalsConsoleResource {
 
     @GET
     public TemplateInstance page() {
-        List<ApprovalRow> requests = store.list().stream().map(this::row).toList();
-        long pending = requests.stream().filter(request -> "PENDING".equals(request.status())).count();
+        List<ApprovalRequest> requests = store.list();
+        List<ApprovalRow> pending = requests.stream()
+                .filter(request -> request.status() == ApprovalStatus.PENDING)
+                .map(this::row)
+                .toList();
+        List<ApprovalRow> decided = requests.stream()
+                .filter(request -> request.status() != ApprovalStatus.PENDING)
+                .map(this::row)
+                .toList();
         return approvals
                 .data("active", "approvals")
-                .data("requests", requests)
-                .data("pendingCount", pending);
+                .data("pending", pending)
+                .data("decided", decided)
+                .data("pendingCount", pending.size())
+                .data("tally", ApprovalTally.of(requests.stream().map(ApprovalRequest::status).toList()));
     }
 
     private ApprovalRow row(ApprovalRequest request) {

@@ -1,38 +1,88 @@
 {#include console/base}
 {#title}Qlawkus Console - Approvals{/title}
-<header class="content-head">
-    <h1>Approvals</h1>
-    <p class="lede">Gated tool calls waiting for your decision. {pendingCount} pending.</p>
+<header class="content-head content-head-split">
+    <div>
+        <h1>Approvals</h1>
+        <p class="lede">Gated tool calls waiting for your decision. {pendingCount} pending.</p>
+    </div>
+    <a class="btn btn-secondary" href="/console/permissions">Permissions</a>
 </header>
 
-<section class="panel">
-    <table class="tbl tbl-stack">
-        <thead><tr><th>Request</th><th>Status</th><th>Expires</th><th>Actions</th></tr></thead>
-        <tbody>
-        {#for r in requests}
-            <tr id="approval-{r.id}">
-                <td data-label="Request">
-                    {#include console/card card=r.card /}
-                    <p class="approval-detail mono muted">{r.toolName}: {r.preview}</p>
-                </td>
-                <td data-label="Status">{r.status}</td>
-                <td data-label="Expires">{r.expiresAt}</td>
-                <td data-label="Actions">
-                    {#if r.status == 'PENDING'}
-                    <div class="row-actions">
-                        <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve" data-confirm-action="Approve and run" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, with the arguments shown in the preview." hx-target="#approval-result" hx-swap="innerHTML" data-ok="Approved. The agent resumes in its chat.">Approve</button>
-                        <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/deny" hx-target="#approval-result" hx-swap="innerHTML" data-ok="Denied. The action will not run.">Deny</button>
-                    </div>
-                    {#else}
-                    <span class="muted">{r.resultSummary.or('-')}</span>
-                    {/if}
-                </td>
-            </tr>
-        {#else}
-            <tr><td colspan="4" class="muted">No approval requests yet.</td></tr>
-        {/for}
-        </tbody>
-    </table>
+<ul class="approval-tiles" aria-label="Summary">
+    <li class="approval-tile approval-tile-pending">
+        <span class="approval-tile-label">Pending</span>
+        <strong class="approval-tile-value" data-tally="pending">{tally.pending}</strong>
+    </li>
+    <li class="approval-tile approval-tile-approved">
+        <span class="approval-tile-label">Approved</span>
+        <strong class="approval-tile-value" data-tally="approved">{tally.approved}</strong>
+    </li>
+    <li class="approval-tile approval-tile-denied">
+        <span class="approval-tile-label">Denied</span>
+        <strong class="approval-tile-value" data-tally="denied">{tally.denied}</strong>
+    </li>
+    <li class="approval-tile approval-tile-expired">
+        <span class="approval-tile-label">Expired</span>
+        <strong class="approval-tile-value" data-tally="expired">{tally.expired}</strong>
+    </li>
+</ul>
+
+<section class="panel" aria-labelledby="approval-queue-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Needs you</p>
+            <h2 id="approval-queue-title">Waiting for a decision</h2>
+        </div>
+        <span class="pill pill-warn">{pendingCount} pending</span>
+    </div>
+    <p class="muted">Approve runs the stored call once, with the arguments shown in its preview. Deny drops it, and nothing runs.</p>
+    <ul class="approval-grid">
+    {#for r in pending}
+        <li class="approval-item" id="approval-{r.id}">
+            {#include console/card card=r.card /}
+            <div class="approval-meta">
+                <p class="approval-tool-line"><span class="approval-label">Tool</span> <span class="mono approval-tool">{r.toolName}</span></p>
+                <pre class="approval-preview mono">{r.preview}</pre>
+                <p class="approval-expiry muted">Expires <span class="mono">{r.expiresAt}</span></p>
+            </div>
+            <div class="row-actions approval-actions">
+                <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve" data-confirm-action="Approve and run" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, with the arguments shown in the preview." hx-target="#approval-result" hx-swap="innerHTML" data-ok="Approved. The agent resumes in its chat.">Approve</button>
+                <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/deny" hx-target="#approval-result" hx-swap="innerHTML" data-ok="Denied. The action will not run.">Deny</button>
+            </div>
+        </li>
+    {#else}
+        <li class="approval-empty">
+            <p class="approval-empty-title">Nothing is waiting for you.</p>
+            <p class="muted">A tool reaches this queue only when the permission matrix or <span class="mono">qlawkus.approval.tools</span> asks before it runs. <a href="/console/permissions">Review the matrix</a>.</p>
+        </li>
+    {/for}
+    </ul>
     <div id="approval-result" class="result"></div>
+</section>
+
+<section class="panel" aria-labelledby="approval-history-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Decided</p>
+            <h2 id="approval-history-title">History</h2>
+        </div>
+        <span class="pill">{decided.size} decided</span>
+    </div>
+    <ul class="approval-history">
+    {#for r in decided}
+        <li class="approval-history-item" id="approval-{r.id}" data-status="{r.status}">
+            <details>
+                <summary>
+                    <span class="pill approval-status">{r.status}</span>
+                    <span class="approval-history-preview mono muted">{r.preview}</span>
+                </summary>
+                {#include console/card card=r.card /}
+                <p class="approval-result-line muted">Result: {r.resultSummary.or('-')}</p>
+            </details>
+        </li>
+    {#else}
+        <li class="approval-history-empty muted">Nothing has been decided yet. Each decision stays here with its outcome.</li>
+    {/for}
+    </ul>
 </section>
 {/include}

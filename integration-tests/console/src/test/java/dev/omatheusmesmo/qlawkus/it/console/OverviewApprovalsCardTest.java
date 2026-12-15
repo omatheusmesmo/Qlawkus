@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -42,7 +43,7 @@ class OverviewApprovalsCardTest {
   @Test
   void aWaitingRequestIsCountedAndPointsToTheQueue() {
     int before = gate.pendingCount();
-    gate.requestApproval("sendEmail", "{\"to\":\"card-owner@example.com\"}", "card-test",
+    gate.requestApproval("sendEmail", "{\"to\":\"card-owner-" + UUID.randomUUID() + "@example.com\"}", "card-test",
         new AgentDeliveryContext.Snapshot(null, null, null));
 
     String card = get("/console/overview/approvals");

@@ -13,6 +13,7 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.net.URL;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -94,6 +95,53 @@ class ApprovalsConsoleTest {
         .body(containsString("&lt;img src=x onerror=alert(1)&gt; [x](http://e.test)"))
         .body(not(containsString("<img src=x")))
         .body(not(containsString("href=\"http://e.test\"")));
+  }
+
+  @Test
+  void theSummaryTilesCountTheQueueByOutcome() {
+    String id = pendingId("tally-owner@example.com");
+    approvals.deny(id, "console-test");
+    long pending = countOf(ApprovalStatus.PENDING);
+    long approved = countOf(ApprovalStatus.APPROVED, ApprovalStatus.EXECUTING, ApprovalStatus.EXECUTED);
+    long denied = countOf(ApprovalStatus.DENIED);
+    long expired = countOf(ApprovalStatus.EXPIRED);
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("data-tally=\"pending\">" + pending + "</strong>"))
+        .body(containsString("data-tally=\"approved\">" + approved + "</strong>"))
+        .body(containsString("data-tally=\"denied\">" + denied + "</strong>"))
+        .body(containsString("data-tally=\"expired\">" + expired + "</strong>"));
+  }
+
+  @Test
+  void aPendingRequestNamesItsToolAboveItsPreview() {
+    String id = pendingId("named-owner@example.com");
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("id=\"approval-" + id + "\""))
+        .body(containsString("<span class=\"mono approval-tool\">sendEmail</span>"))
+        .body(containsString("<pre class=\"approval-preview mono\">"));
+  }
+
+  @Test
+  void aDecidedRequestIsListedInTheHistoryWithItsStatus() {
+    String id = pendingId("history-owner@example.com");
+    approvals.deny(id, "console-test");
+
+    ConsoleAuth.session()
+        .when().get("/console/approvals")
+        .then().statusCode(200)
+        .body(containsString("id=\"approval-" + id + "\" data-status=\"DENIED\""));
+  }
+
+  private long countOf(ApprovalStatus... statuses) {
+    return approvals.list().stream()
+        .filter(request -> List.of(statuses).contains(request.status()))
+        .count();
   }
 
   @Test
