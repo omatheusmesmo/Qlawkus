@@ -185,6 +185,38 @@ class ConfigEditorFilterTest {
     }
   }
 
+  @Test
+  void theSummaryCountsTheRowsItSummarises() {
+    given().auth().preemptive().basic(USER, PASS)
+        .contentType("application/json")
+        .body("{\"property\":\"%s\",\"value\":\"false\"}".formatted(RUN_TIME_PROPERTY))
+        .when().put("/api/admin/runtime-toggles")
+        .then().statusCode(204);
+    try {
+      String html = page();
+      List<MatchResult> rows = all(ROW, html);
+      assertEquals(rows.size(), statOf(html, "properties"));
+      assertEquals(countRows(rows, "data-changed=\"true\""), statOf(html, "changed"));
+      assertEquals(countRows(rows, "data-owner=\"true\""), statOf(html, "owner"));
+      assertEquals(countRows(rows, "class=\"pill cfg-pending\""), statOf(html, "pending"));
+      assertTrue(statOf(html, "owner") >= 1, "the saved override counts as set by the owner");
+    } finally {
+      given().auth().preemptive().basic(USER, PASS)
+          .when().delete("/api/admin/runtime-toggles?property=" + RUN_TIME_PROPERTY)
+          .then().statusCode(204);
+    }
+  }
+
+  private static long countRows(List<MatchResult> rows, String marker) {
+    return rows.stream().filter(row -> row.group(1).contains(marker) || row.group(2).contains(marker)).count();
+  }
+
+  private static int statOf(String html, String name) {
+    Matcher stat = Pattern.compile("data-stat=\"" + name + "\">(\\d+)</output>").matcher(html);
+    assertTrue(stat.find(), "no summary value named " + name);
+    return Integer.parseInt(stat.group(1));
+  }
+
   private static String rowOf(String html, String property) {
     for (MatchResult row : all(ROW, html)) {
       if (row.group(2).contains(">" + property + "<")) {

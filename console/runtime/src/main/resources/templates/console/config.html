@@ -20,6 +20,13 @@
 </section>
 {/if}
 
+<dl class="cfg-stats" aria-label="Configuration summary">
+    <div class="cfg-stat"><dt>Properties</dt><dd><output data-stat="properties">{propertyCount}</output></dd></div>
+    <div class="cfg-stat"><dt>Changed from default</dt><dd><output data-stat="changed">{changedCount}</output></dd></div>
+    <div class="cfg-stat"><dt>Set by you</dt><dd><output data-stat="owner">{ownerCount}</output></dd></div>
+    <div class="cfg-stat"><dt>Waiting for restart or rebuild</dt><dd><output data-stat="pending">{pendingCount}</output></dd></div>
+</dl>
+
 <div class="cfg-toolbar" id="cfg-toolbar" role="search" hidden>
     <label class="cfg-search-field">
         <span class="sr-only">Search properties by name or description</span>

@@ -13,8 +13,10 @@
 <section class="panel">
     <h2 class="panel-title" id="mcp-editor-title">Add a connection</h2>
     <form id="mcp-form" class="form">
-        <div class="field"><label class="field-label" for="mcp-id">Connection ID</label><input class="input" id="mcp-id" required pattern="[a-z][a-z0-9-]&#123;0,19&#125;" maxlength="20" placeholder="local-docs" autocomplete="off"></div>
-        <div class="field"><label class="field-label" for="mcp-transport">Transport</label><select class="select" id="mcp-transport"><option value="HTTP">Remote HTTP</option><option value="STDIO">Local process (stdio)</option></select></div>
+        <div class="mcp-pair">
+            <div class="field"><label class="field-label" for="mcp-id">Connection ID</label><input class="input" id="mcp-id" required pattern="[a-z][a-z0-9-]&#123;0,19&#125;" maxlength="20" placeholder="local-docs" autocomplete="off"><p class="field-hint">Lowercase letters, digits and dashes.</p></div>
+            <div class="field"><label class="field-label" for="mcp-transport">Transport</label><select class="select" id="mcp-transport"><option value="HTTP">Remote HTTP</option><option value="STDIO">Local process (stdio)</option></select></div>
+        </div>
         <div class="field-group" id="mcp-http-fields"><div class="field"><label class="field-label" for="mcp-url">MCP endpoint</label><input class="input" id="mcp-url" type="url" placeholder="http://localhost:8080/mcp" autocomplete="off"></div><p class="muted">Use a plain HTTP or HTTPS endpoint. Keep credentials out of the URL.</p></div>
         <div class="field-group" id="mcp-stdio-fields" hidden><div class="field"><label class="field-label" for="mcp-command">Command arguments (JSON array)</label><textarea class="textarea textarea-mono" id="mcp-command" rows="3" spellcheck="false" placeholder='["/usr/bin/my-mcp-server", "--stdio"]'></textarea></div><p class="muted">Use installed executables. Put credentials in the vault, rather than command arguments.</p></div>
         <details><summary>Credentials and compatibility</summary>
