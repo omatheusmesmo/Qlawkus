@@ -66,6 +66,11 @@ class ConsoleProcessor {
         "dev.omatheusmesmo.qlawkus.console.skillhub.SkillInstallPage",
         "dev.omatheusmesmo.qlawkus.console.skillhub.SkillHubConsoleFeature"
     };
+    private static final String SPECIALISTS_CAPABILITY = "dev.omatheusmesmo.qlawkus.specialists";
+    private static final String[] CREWS_PAGE_CLASSES = {
+        "dev.omatheusmesmo.qlawkus.console.crews.CrewsPage",
+        "dev.omatheusmesmo.qlawkus.console.crews.CrewsConsoleFeature"
+    };
 
     @BuildStep
     FeatureBuildItem feature() {
@@ -120,14 +125,25 @@ class ConsoleProcessor {
     @BuildStep
     void skillHubPage(Capabilities capabilities, BuildProducer<AdditionalBeanBuildItem> beans,
             BuildProducer<ExcludedTypeBuildItem> excluded) {
-        if (capabilities.isPresent(SKILL_HUB_CAPABILITY)) {
+        gatePage(capabilities, SKILL_HUB_CAPABILITY, SKILL_HUB_PAGE_CLASSES, beans, excluded);
+    }
+
+    @BuildStep
+    void crewsPage(Capabilities capabilities, BuildProducer<AdditionalBeanBuildItem> beans,
+            BuildProducer<ExcludedTypeBuildItem> excluded) {
+        gatePage(capabilities, SPECIALISTS_CAPABILITY, CREWS_PAGE_CLASSES, beans, excluded);
+    }
+
+    private static void gatePage(Capabilities capabilities, String capability, String[] classes,
+            BuildProducer<AdditionalBeanBuildItem> beans, BuildProducer<ExcludedTypeBuildItem> excluded) {
+        if (capabilities.isPresent(capability)) {
             beans.produce(AdditionalBeanBuildItem.builder()
-                    .addBeanClasses(SKILL_HUB_PAGE_CLASSES)
+                    .addBeanClasses(classes)
                     .setUnremovable()
                     .build());
             return;
         }
-        for (String type : SKILL_HUB_PAGE_CLASSES) {
+        for (String type : classes) {
             excluded.produce(new ExcludedTypeBuildItem(type));
         }
     }
