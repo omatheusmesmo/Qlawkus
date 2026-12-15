@@ -5,17 +5,48 @@
     <p class="lede">Reconcile and migrate the file and pgvector representations.</p>
 </header>
 
-<section class="panel">
-    {#if available}
-    <p class="muted">The pgvector backend is composed in. Reconcile is a safe idempotent union; migrate overwrites one side.</p>
-    <div class="actions">
-        <button class="btn btn-primary" hx-post="/api/admin/cognition/reconcile" hx-target="#cog-result" hx-swap="innerHTML">Reconcile (union)</button>
-        <button class="btn btn-secondary" hx-post="/api/admin/cognition/migrate?direction=files-to-pg" data-confirm-action="Overwrite pgvector" data-confirm-target="Files to pgvector" data-confirm="The persona and owner profile in pgvector are replaced by the file copies, and the other records are copied across." hx-target="#cog-result" hx-swap="innerHTML">Migrate files to pg</button>
-        <button class="btn btn-secondary" hx-post="/api/admin/cognition/migrate?direction=pg-to-files" data-confirm-action="Overwrite files" data-confirm-target="pgvector to files" data-confirm="The persona and owner profile files are replaced by the pgvector copies, and the other records are copied across." hx-target="#cog-result" hx-swap="innerHTML">Migrate pg to files</button>
+{#if available}
+<section class="panel cog-panel" aria-labelledby="cog-heading">
+    <div class="cog-status">
+        <span class="dot dot-up" aria-hidden="true"></span>
+        <div>
+            <p class="eyebrow">Backend</p>
+            <h2 id="cog-heading" class="panel-title">The pgvector backend is composed in</h2>
+            <p class="muted">Reconcile merges both sides and is safe to repeat. A migration overwrites one side, so choose the direction you trust.</p>
+        </div>
+    </div>
+    <div class="cog-ops">
+        <article class="cog-op cog-op-safe">
+            <span class="pill pill-ok">Safe to repeat</span>
+            <h3>Reconcile</h3>
+            <p class="muted">Takes the union of the file and pgvector records. Running it again changes nothing.</p>
+            <button class="btn btn-primary" hx-post="/api/admin/cognition/reconcile" hx-target="#cog-result" hx-swap="innerHTML">Reconcile (union)</button>
+        </article>
+        <article class="cog-op cog-op-danger">
+            <span class="pill pill-err">Overwrites pgvector</span>
+            <h3>Files to pgvector</h3>
+            <p class="muted">The persona and owner profile in pgvector are replaced by the file copies. The other records are copied across.</p>
+            <button class="btn btn-secondary" hx-post="/api/admin/cognition/migrate?direction=files-to-pg" data-confirm-action="Overwrite pgvector" data-confirm-target="Files to pgvector" data-confirm="The persona and owner profile in pgvector are replaced by the file copies, and the other records are copied across." hx-target="#cog-result" hx-swap="innerHTML">Migrate files to pg</button>
+        </article>
+        <article class="cog-op cog-op-danger">
+            <span class="pill pill-err">Overwrites files</span>
+            <h3>pgvector to files</h3>
+            <p class="muted">The persona and owner profile files are replaced by the pgvector copies. The other records are copied across.</p>
+            <button class="btn btn-secondary" hx-post="/api/admin/cognition/migrate?direction=pg-to-files" data-confirm-action="Overwrite files" data-confirm-target="pgvector to files" data-confirm="The persona and owner profile files are replaced by the pgvector copies, and the other records are copied across." hx-target="#cog-result" hx-swap="innerHTML">Migrate pg to files</button>
+        </article>
     </div>
     <div id="cog-result" class="result"></div>
-    {#else}
-    <p class="result-msg result-err">Not available: the cognition-pgvector extension is not composed into this build, so there is nothing to reconcile or migrate. Compose in <span class="mono">cognition.pgvector</span> and rebuild to enable it.</p>
-    {/if}
 </section>
+{#else}
+<section class="panel cog-panel" aria-labelledby="cog-heading">
+    <div class="cog-status">
+        <span class="dot dot-off" aria-hidden="true"></span>
+        <div>
+            <p class="eyebrow">Backend</p>
+            <h2 id="cog-heading" class="panel-title">Not composed in this build</h2>
+            <p class="cog-unavailable">Not available: the cognition-pgvector extension is not composed into this build, so there is nothing to reconcile or migrate. Compose in <span class="mono">cognition.pgvector</span> and rebuild to enable it.</p>
+        </div>
+    </div>
+</section>
+{/if}
 {/include}

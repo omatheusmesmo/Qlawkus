@@ -52,4 +52,18 @@ class MemoryFactsConsoleTest {
         .body(containsString("Console legacy fact"))
         .body(containsString("unknown"));
   }
+
+  @Test
+  void eachFactCardCarriesItsStateSoAnExpiredFactStandsOut() {
+    MarkdownFactFiles files = files();
+    files.write("console-owner", "Console owner fact", Map.of("source", "remember-tool", "origin", "owner"));
+    files.write("console-past", "Console past fact", Map.of("source", "remember-tool", "origin", "observed",
+        FactExpiry.KEY, FactExpiry.stamp(Instant.parse("2020-01-01T00:00:00Z"))));
+
+    ConsoleAuth.session()
+        .when().get("/console/memory")
+        .then().statusCode(200)
+        .body(containsString("data-state=\"permanent\""))
+        .body(containsString("data-state=\"expired\""));
+  }
 }

@@ -1,40 +1,69 @@
 {#include console/base}
 {#title}Qlawkus Console - Skills{/title}
+{#head}<script src="/console/skills.js" defer></script>{/head}
 <header class="content-head">
     <h1>Skills</h1>
-    <p class="lede">The agent's procedural memory. {skillCount} skills.</p>
+    <p class="lede">The agent's procedural memory: what it knows how to do, and where each skill came from.</p>
     {#if inject:consoleNavigation.hasFeature('skill-hub')}
     <p><a class="btn btn-primary" href="/console/skills/install">Install skills</a></p>
     {/if}
 </header>
 
-<section class="panel">
-    <table class="tbl tbl-stack">
-        <thead><tr><th>Name</th><th>Description</th><th>Actions</th></tr></thead>
-        <tbody>
+<ul class="stat-strip" aria-label="Skills at a glance">
+    <li class="stat"><span class="stat-value">{skillCount}</span><span class="stat-label">Skills</span></li>
+    <li class="stat"><span class="stat-value">{installedCount}</span><span class="stat-label">Installed from a source</span></li>
+</ul>
+
+<section class="skill-section" aria-labelledby="skill-catalogue-heading">
+    <div class="skill-toolbar">
+        <h2 id="skill-catalogue-heading" class="panel-title">Catalogue</h2>
+        {#if !skills.isEmpty}
+        <label class="field skill-filter">
+            <span class="field-label">Filter skills</span>
+            <input class="input" type="search" id="skill-filter" placeholder="Name or description" autocomplete="off" aria-controls="skill-grid">
+        </label>
+        {/if}
+    </div>
+    {#if skills.isEmpty}
+        <div class="empty-state"><p>No skills yet.</p></div>
+    {#else}
+        <ul class="skill-grid" id="skill-grid">
         {#for s in skills}
-            <tr>
-                <td class="mono" data-label="Name">{s.name}</td>
-                <td data-label="Description">{s.description}</td>
-                <td data-label="Actions">
-                    <div class="row-actions">
-                        <button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/{s.name}/pin?pinned=true" hx-target="#skill-result" hx-swap="innerHTML">Pin</button>
-                        <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Delete skill" data-confirm-target="{s.name}" data-confirm="The skill file is removed and the skill leaves the injected index from the next turn." hx-target="#skill-result" hx-swap="innerHTML">Delete</button>
-                    </div>
-                </td>
-            </tr>
-        {#else}
-            <tr><td colspan="3" class="muted">No skills yet.</td></tr>
+            <li class="skill-card" data-skill="{s.name}" data-state="{s.state}">
+                <div class="skill-top">
+                    <strong class="mono skill-name">{s.name}</strong>
+                    {#if s.source}<span class="pill pill-ok">Installed</span>{#else}<span class="pill pill-muted">Local</span>{/if}
+                </div>
+                <p class="skill-desc">{s.description}</p>
+                {#if s.source}<p class="skill-source muted">From <span class="chip mono">{s.source}</span></p>{/if}
+                <div class="row-actions">
+                    <button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/{s.name}/pin?pinned=true" hx-target="#skill-result" hx-swap="innerHTML">Pin</button>
+                    <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Delete skill" data-confirm-target="{s.name}" data-confirm="The skill file is removed and the skill leaves the injected index from the next turn." hx-target="#skill-result" hx-swap="innerHTML">Delete</button>
+                </div>
+            </li>
         {/for}
-        </tbody>
-    </table>
+        </ul>
+        <div class="empty-state" id="skill-filter-empty" hidden><p>No skill matches the filter.</p></div>
+    {/if}
 </section>
 
 <section class="step">
     <h2 class="step-title">Maintenance</h2>
-    <div class="actions">
-        <button class="btn btn-secondary" hx-post="/api/admin/skills/curate" hx-target="#skill-result" hx-swap="innerHTML">Curate (remove redundant)</button>
-        <button class="btn btn-secondary" hx-post="/api/admin/skills/lifecycle" hx-target="#skill-result" hx-swap="innerHTML">Run lifecycle aging</button>
+    <div class="action-list">
+        <div class="action-row">
+            <div>
+                <strong>Curate</strong>
+                <p class="muted">Removes redundant skills.</p>
+            </div>
+            <button class="btn btn-secondary" hx-post="/api/admin/skills/curate" hx-target="#skill-result" hx-swap="innerHTML">Curate (remove redundant)</button>
+        </div>
+        <div class="action-row">
+            <div>
+                <strong>Lifecycle aging</strong>
+                <p class="muted">Moves skills that have gone unused to stale, then to archived, by their age. Pinned skills are left alone.</p>
+            </div>
+            <button class="btn btn-secondary" hx-post="/api/admin/skills/lifecycle" hx-target="#skill-result" hx-swap="innerHTML">Run lifecycle aging</button>
+        </div>
     </div>
     <div id="skill-result" class="result"></div>
 </section>

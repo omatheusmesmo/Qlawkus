@@ -117,23 +117,27 @@
     }
     skills.forEach(function (skill) {
       var item = document.createElement("li");
+      item.className = "inst-candidate";
       var label = document.createElement("label");
-      label.className = "check";
+      label.className = "inst-choice";
       var box = document.createElement("input");
       box.type = "checkbox";
       box.value = skill.name;
       box.checked = true;
+      var text = document.createElement("span");
+      text.className = "inst-choice-text";
       var name = document.createElement("span");
-      name.className = "check-label mono";
+      name.className = "inst-choice-name mono";
       name.textContent = skill.name;
-      label.append(box, name);
-      item.append(label);
+      text.append(name);
       if (skill.location) {
         var where = document.createElement("span");
-        where.className = "muted mono";
+        where.className = "inst-choice-where muted mono";
         where.textContent = skill.location;
-        item.append(where);
+        text.append(where);
       }
+      label.append(box, text);
+      item.append(label);
       candidateList.append(item);
     });
     candidates.hidden = false;
@@ -240,7 +244,7 @@
   document.addEventListener("htmx:afterRequest", function (event) {
     var element = event.detail.elt;
     if (event.detail.successful && element && element.hasAttribute && element.hasAttribute("data-remove-row")) {
-      var row = element.closest("tr");
+      var row = element.closest("li");
       if (row) {
         row.remove();
       }

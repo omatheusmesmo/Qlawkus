@@ -96,37 +96,34 @@
         save.disabled = busy || model.options.length === 0;
     }
 
+    function emptyState(text) {
+        const box = element("div", undefined, "empty-state");
+        box.append(element("p", text, "muted"));
+        return box;
+    }
+
     function render(specialists) {
         if (!specialists.length) {
-            catalog.replaceChildren(element("p", "Specialists created by you or the agent appear here.", "muted"));
+            catalog.replaceChildren(emptyState("Specialists created by you or the agent appear here."));
             return;
         }
 
-        const table = element("table", undefined, "tbl tbl-stack");
-        const headers = table.createTHead().insertRow();
-        for (const title of ["Specialist", "Model", "Status", "Actions"]) {
-            const cell = element("th", title);
-            cell.scope = "col";
-            headers.append(cell);
-        }
-
-        const rows = table.createTBody();
+        const list = element("ul", undefined, "spec-grid");
         for (const specialist of specialists) {
-            const row = rows.insertRow();
-            const description = row.insertCell();
-            description.dataset.label = "Specialist";
-            description.append(element("strong", specialist.id, "mono"),
-                element("div", specialist.instructions, "specialist-instructions muted"));
-            const tier = row.insertCell();
-            tier.dataset.label = "Model";
-            tier.textContent = modelNames[specialist.model] ?? specialist.model;
-            const state = row.insertCell();
-            state.dataset.label = "Status";
+            const item = element("li", undefined, "spec-card");
             const usable = specialist.enabled && availableModels.includes(specialist.model);
             const label = usable ? "Enabled" : specialist.enabled ? "Model restricted" : "Disabled";
-            state.append(element("span", label, "pill " + (usable ? "pill-ok" : "pill-err")));
-            const actions = row.insertCell();
-            actions.dataset.label = "Actions";
+
+            const top = element("div", undefined, "spec-card-top");
+            top.append(element("strong", specialist.id, "mono"),
+                element("span", label, "pill " + (usable ? "pill-ok" : "pill-err")));
+
+            const meta = element("div", undefined, "spec-card-meta");
+            meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
+
+            const body = element("p", specialist.instructions, "spec-card-body");
+
+            const actions = element("div", undefined, "row-actions");
             const button = element("button", "Edit", "btn btn-secondary btn-sm");
             button.type = "button";
             button.setAttribute("aria-label", "Edit " + specialist.id);
@@ -136,8 +133,11 @@
                 instructions.focus();
             });
             actions.append(button);
+
+            item.append(top, meta, body, actions);
+            list.append(item);
         }
-        catalog.replaceChildren(table);
+        catalog.replaceChildren(list);
     }
 
     function editTemplate(template) {
@@ -157,58 +157,50 @@
         templateSave.disabled = templateBusy;
     }
 
-    function describeTask(task) {
-        const parts = [String(task.access || "read").toLowerCase()];
-        if (task.tools && task.tools.length) parts.push("only " + task.tools.join(", "));
-        if (task.after && task.after.length) parts.push("after " + task.after.join(", "));
-        if (task.requiresSuccess) parts.push("requires-success");
-        return task.name + " (" + parts.join(", ") + ")";
+    function renderTask(task) {
+        const item = element("li", undefined, "spec-task");
+        item.append(element("span", task.name, "mono spec-task-name"));
+        const access = String(task.access || "read").toLowerCase();
+        item.append(element("span", access, "chip spec-access spec-access-" + access));
+        if (task.tools && task.tools.length) item.append(element("span", "only " + task.tools.join(", "), "chip"));
+        if (task.after && task.after.length) item.append(element("span", "after " + task.after.join(", "), "chip"));
+        if (task.requiresSuccess) item.append(element("span", "requires success", "chip"));
+        return item;
     }
 
     function renderTemplates(templates) {
         if (!templates.length) {
-            templateCatalog.replaceChildren(
-                element("p", "Crew templates saved by you or proposed by the agent appear here.", "muted"));
+            templateCatalog.replaceChildren(emptyState("Crew templates saved by you or proposed by the agent appear here."));
             return;
         }
 
-        const table = element("table", undefined, "tbl tbl-stack");
-        const headers = table.createTHead().insertRow();
-        for (const title of ["Template", "Placeholders", "Status", "Actions"]) {
-            const cell = element("th", title);
-            cell.scope = "col";
-            headers.append(cell);
-        }
-
-        const rows = table.createTBody();
+        const list = element("ul", undefined, "spec-grid");
         for (const template of templates) {
-            const row = rows.insertRow();
-            const summary = row.insertCell();
-            summary.dataset.label = "Template";
-            const taskSummary = (template.tasks || []).map(describeTask).join("; ");
-            summary.append(
-                element("strong", template.id, "mono"),
-                element("div", template.title),
-                element("div", taskSummary, "specialist-instructions muted"));
+            const item = element("li", undefined, "spec-card");
 
-            const placeholders = row.insertCell();
-            placeholders.dataset.label = "Placeholders";
+            const top = element("div", undefined, "spec-card-top");
+            top.append(element("strong", template.id, "mono"),
+                element("span", template.confirmed ? "Confirmed" : "Draft",
+                    "pill " + (template.confirmed ? "pill-ok" : "pill-warn")));
+            const title = element("p", template.title, "spec-card-title");
+
+            const meta = element("div", undefined, "spec-card-meta");
             if (template.placeholders && template.placeholders.length) {
-                placeholders.append(element("span", template.placeholders.join(", "), "mono"));
+                for (const placeholder of template.placeholders) {
+                    meta.append(element("span", placeholder, "chip mono"));
+                }
             } else {
-                placeholders.append(element("span", "None", "muted"));
+                meta.append(element("span", "No placeholders", "muted"));
             }
-
-            const state = row.insertCell();
-            state.dataset.label = "Status";
-            state.append(element("span", template.confirmed ? "Confirmed" : "Draft",
-                "pill " + (template.confirmed ? "pill-ok" : "pill-warn")));
             if (template.unattended) {
-                state.append(" ", element("span", "Unattended", "pill pill-warn"));
+                meta.append(element("span", "Unattended", "pill pill-warn"));
             }
 
-            const actions = row.insertCell();
-            actions.dataset.label = "Actions";
+            const tasks = element("ol", undefined, "spec-tasks");
+            for (const task of template.tasks || []) {
+                tasks.append(renderTask(task));
+            }
+
             const actionWrap = element("div", undefined, "row-actions");
             if (!template.confirmed) {
                 const confirmBtn = element("button", "Confirm", "btn btn-primary btn-sm");
@@ -233,9 +225,10 @@
             removeBtn.addEventListener("click", () => removeTemplateById(template.id));
             actionWrap.append(removeBtn);
 
-            actions.append(actionWrap);
+            item.append(top, title, meta, tasks, actionWrap);
+            list.append(item);
         }
-        templateCatalog.replaceChildren(table);
+        templateCatalog.replaceChildren(list);
     }
 
     async function load(specialist) {

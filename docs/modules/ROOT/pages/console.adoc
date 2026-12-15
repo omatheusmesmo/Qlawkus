@@ -267,7 +267,7 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 </picture>
 ++++
 
-`/console/memory` shows the most recent facts, each with its source, its origin (`owner`, `observed`, `inferred`, or `unknown` for a fact written before origin was recorded) and when it stops being valid (`no expiry`, `expires <time>` or `expired <time>`), the fact sources in use, and the episodic journals. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
+`/console/memory` shows the most recent facts, each with its source, its origin (`owner`, `observed`, `inferred`, or `unknown` for a fact written before origin was recorded) and when it stops being valid (`no expiry`, `expires <time>` or `expired <time>`), the fact sources in use, and the episodic journals. An expired fact is marked as expired and is kept out of recall, but it stays listed until it is removed. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
 
 === Skills
 
@@ -279,7 +279,7 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 </picture>
 ++++
 
-`/console/skills` is the current skill index. Pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. When the `skill-hub` capability is present, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
+`/console/skills` is the current skill index. Each skill shows whether it was installed from a source (and names that source) or is local, and a filter narrows the list by name or description. Pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. When the `skill-hub` capability is present, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
 
 === Cognition
 

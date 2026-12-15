@@ -1,10 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateData;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
@@ -17,12 +15,12 @@ import jakarta.ws.rs.ServiceUnavailableException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.io.IOException;
+import java.util.List;
 
 @Path("/console/artifacts")
 @Authenticated
 @Produces(MediaType.TEXT_HTML)
 @Blocking
-@TemplateData(target = ArtifactHandle.class)
 public class ArtifactsConsoleResource {
 
     private final Template page;
@@ -42,7 +40,9 @@ public class ArtifactsConsoleResource {
             throw new NotFoundException();
         }
         try {
-            var files = library.get().list(identity.getPrincipal().getName());
+            List<ArtifactRow> files = library.get().list(identity.getPrincipal().getName()).stream()
+                    .map(ArtifactRow::from)
+                    .toList();
             return Response.ok(page.data("active", "artifacts", "files", files).render())
                     .header("Cache-Control", "private, no-store")
                     .build();

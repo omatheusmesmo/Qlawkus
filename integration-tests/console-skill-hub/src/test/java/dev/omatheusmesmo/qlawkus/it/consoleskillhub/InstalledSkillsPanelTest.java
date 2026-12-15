@@ -61,6 +61,19 @@ class InstalledSkillsPanelTest {
   }
 
   @Test
+  void theSkillCatalogueMarksInstalledSkillsApartFromLocalOnes() {
+    stubSkill(wiremock, "/panel/catalogue/SKILL.md", skillMd("catalogue-linked", "Linked for the catalogue"));
+    postJson("install", "{\"source\":\"" + config.baseUrl() + "/panel/catalogue/SKILL.md\"}").then().statusCode(200);
+    postText("install/text", skillMd("catalogue-local", "Pasted for the catalogue")).then().statusCode(200);
+
+    PanelSupport.consoleSession()
+        .when().get("/console/skills")
+        .then().statusCode(200)
+        .body(containsString("data-skill=\"catalogue-linked\" data-state=\"installed\""))
+        .body(containsString("data-skill=\"catalogue-local\" data-state=\"local\""));
+  }
+
+  @Test
   void skillTextIsEscapedNeverRenderedAsMarkup() {
     postText("install/text", skillMd("markup-panel", "<img src=x onerror=alert(1)>")).then().statusCode(200);
 

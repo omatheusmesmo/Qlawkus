@@ -133,7 +133,7 @@ The optional xref:console.adoc[Console] admin UI drives all of these from a `/co
 
 When the console and the skill hub are both in the distribution (composition capabilities `console` and `skill-hub`), the console serves an install page at `/console/skills/install`. The skills page links to it only then, so a distribution without the skill hub has no link and the page answers 404. The panel is a front end for the endpoints above, not a second install path: it never fetches or writes a skill itself.
 
-* *From a link or repository* - paste a link, an `owner/repo` slug, a folder or a gist. The panel lists the skills found, with checkboxes, and installs the ones you select.
+* *From a link or repository* - paste a link, an `owner/repo` slug, a folder or a gist. The panel lists the skills found, with checkboxes, for you to review; it installs only the ones you select, when you press *Install selected*.
 * *Pasted text* - paste a SKILL.md and install it.
 * *Upload* - choose a SKILL.md, or a `.zip` or `.tar.gz` archive. An archive is listed, then a selection is installed. The upload is read in memory and held to the same caps as a download: `archive.max-bytes` for an archive, `max-skill-bytes` for a SKILL.md.
 * *Installed skills* - each skill with its recorded source and install time. A skill installed from a link or repository offers *Update* (re-fetch from the same source) and *Uninstall*. A pasted skill has no source, so it offers only *Uninstall*. An uploaded skill cannot be fetched again, so it offers *Uninstall* only; upload a newer file to replace it.
