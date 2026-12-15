@@ -61,7 +61,7 @@ The GitHub step of the setup wizard validates a PAT through `GitHubIdentityLooku
 
 ## Shell stylesheet
 
-`app.css` holds the console's look. Its token block between the `qlawkus-tokens` markers is shared with the docs site and `DesignTokensTest` fails when the two drift, so a token the site does not use (elevation, the focus ring, motion) goes in the "Shell tokens" block right after it, with its dark values repeated for both the media query and `data-theme="dark"`, as the shared block does. The sidebar's glow and grain, the active bar of the nav and the primary button's gradient are all CSS on the existing markup of `base.html`; a restyle that needs no new element changes only this file. The active bar sits at `left: -20px` to reach the sidebar edge, so it is hidden below 900px, where the sidebar becomes a top bar and the nav a drawer.
+`app.css` holds the console's look. Its token block between the `qlawkus-tokens` markers is shared with the docs site and `DesignTokensTest` fails when the two drift, so a token the site does not use (elevation, the primary button gradient start, motion) goes in the "Shell tokens" block right after it, with its dark values repeated for both the media query and `data-theme="dark"`, as the shared block does. The sidebar's glow and grain, the active bar of the nav and the primary button's gradient are all CSS on the existing markup of `base.html`; a restyle that needs no new element changes only this file. The active bar sits at `left: -20px` to reach the sidebar edge, so it is hidden below 900px, where the sidebar becomes a top bar and the nav a drawer.
 
 ## Crews page
 
