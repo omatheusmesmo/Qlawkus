@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.SessionContextItem;
 import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
+import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -32,6 +33,7 @@ public class OwnerSessions {
     private final WorkingMemoryStore transcripts;
     private final SessionCompactionTracker compaction;
     private final TaskLedgers ledgers;
+    private final SessionTranscript transcript;
     private final int ownerContextWindow;
 
     @Inject
@@ -41,6 +43,7 @@ public class OwnerSessions {
             WorkingMemoryStore transcripts,
             SessionCompactionTracker compaction,
             TaskLedgers ledgers,
+            SessionTranscript transcript,
             @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window",
                     defaultValue = "32000")
             int ownerContextWindow) {
@@ -49,6 +52,7 @@ public class OwnerSessions {
         this.transcripts = transcripts;
         this.compaction = compaction;
         this.ledgers = ledgers;
+        this.transcript = transcript;
         this.ownerContextWindow = ownerContextWindow;
     }
 
@@ -85,6 +89,13 @@ public class OwnerSessions {
                 .filter(found -> found.status() != SessionStatus.CLOSED && !isInternal(found))
                 .orElseThrow(() -> new UnknownSessionException(id));
         return toContext(session);
+    }
+
+    public SessionMessagesPage messages(String id, Integer before, Integer limit) {
+        Session session = store.find(id)
+                .filter(found -> found.status() != SessionStatus.CLOSED && !isInternal(found))
+                .orElseThrow(() -> new UnknownSessionException(id));
+        return transcript.page(session.id(), before, limit);
     }
 
     public void close(String id) {
