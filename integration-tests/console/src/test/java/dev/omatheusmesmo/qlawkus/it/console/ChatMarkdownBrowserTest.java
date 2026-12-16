@@ -3,11 +3,14 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.options.BoundingBox;
+import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.Cookie;
 import io.quarkiverse.playwright.InjectPlaywright;
 import io.quarkiverse.playwright.WithPlaywright;
@@ -62,6 +65,7 @@ class ChatMarkdownBrowserTest {
 
     private Page page;
     private final List<String> requests = Collections.synchronizedList(new ArrayList<>());
+    private final List<String> failedAssets = Collections.synchronizedList(new ArrayList<>());
 
     @BeforeEach
     void signIn() {
@@ -70,6 +74,11 @@ class ChatMarkdownBrowserTest {
                 .setDomain(base.getHost()).setPath("/")));
         page = context.newPage();
         page.onRequest(request -> requests.add(request.url()));
+        page.onResponse(response -> {
+            if (response.status() >= 400 && response.url().contains("/_static/")) {
+                failedAssets.add(response.status() + " " + response.url());
+            }
+        });
     }
 
     private void reply(String markdown) {
@@ -173,6 +182,205 @@ class ChatMarkdownBrowserTest {
         assertEquals(0, page.locator(".msg-assistant .md a[href^='javascript:'], .msg-assistant .md a[href^='data:']").count());
         assertFalse(page.locator(".msg-assistant .md img").count() > 0, "a remote image must not stay an img");
         assertNoRequestLeftTheConsole();
+    }
+
+    private static final String VALID_DIAGRAM = "```mermaid\ngraph TD\n  A[Start] --> B[End]\n```";
+
+    private static final String HOSTILE_DIAGRAM = String.join("\n",
+            "```mermaid",
+            "---",
+            "config:",
+            "  themeCSS: \"svg { background: url(http://evil.invalid/css.png) } @import url(http://evil.invalid/i.css);\"",
+            "  fontFamily: \"x; background:url(http://evil.invalid/f.png)\"",
+            "---",
+            "%%{init: {\"themeCSS\": \".node{background:url(http://evil.invalid/d.png)}\", \"securityLevel\": \"loose\", "
+                    + "\"htmlLabels\": true, \"flowchart\": {\"htmlLabels\": true}}}%%",
+            "graph TD",
+            "  A[\"<img src='http://evil.invalid/x.png' onerror='window.__pwned=1'>\"] --> B[\"<script>window.__pwned=2</script>\"]",
+            "  click A href \"javascript:window.__pwned=3\"",
+            "  click B call window.__pwned=4()",
+            "  B --> C[\"<a href='javascript:window.__pwned=5'>x</a>\"]",
+            "```");
+
+    private void clickOnTheNode(int index) {
+        BoundingBox box = page.locator(".msg-assistant .md .md-diagram .node").nth(index).boundingBox();
+        assertNotNull(box, "the diagram node to click is on the page");
+        page.mouse().move(box.x + box.width / 2, box.y + box.height / 2);
+        page.mouse().click(box.x + box.width / 2, box.y + box.height / 2);
+    }
+
+    private static final String HOSTILE_STYLES = String.join("\n",
+            "```mermaid",
+            "graph TD",
+            "  A --> B",
+            "  style A fill:url(//evil.invalid/m.png)",
+            "  classDef c cursor:url(//evil.invalid/c.png)",
+            "  class B c",
+            "  linkStyle 0 stroke:url(//evil.invalid/s.svg)",
+            "```");
+
+    private void assertNoFailedAsset() {
+        assertTrue(failedAssets.isEmpty(), "assets that failed to load: " + failedAssets);
+    }
+
+    private boolean requestedMermaid() {
+        synchronized (requests) {
+            return requests.stream().anyMatch(url -> url.contains("/mermaid"));
+        }
+    }
+
+    @Test
+    void aClosedMermaidFenceRendersAsAnSvgDiagram() {
+        reply(VALID_DIAGRAM);
+
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+        assertTrue(page.locator(".msg-assistant .md .md-diagram").innerText().contains("Start"));
+        assertEquals(0, page.locator(".msg-assistant .md .md-diagram pre").count());
+        assertNoRequestLeftTheConsole();
+        assertNoFailedAsset();
+    }
+
+    @Test
+    void mermaidIsLoadedOnlyWhenAReplyHoldsADiagram() {
+        reply("Just **text**.");
+        assertFalse(requestedMermaid(), "the chat page must not fetch mermaid for a plain reply");
+
+        reply(VALID_DIAGRAM);
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+        assertTrue(requestedMermaid());
+    }
+
+    @Test
+    void aDiagramThatDoesNotParseFallsBackToItsCodeWithAnError() {
+        reply("```mermaid\nthis is not a diagram at all\n```");
+
+        assertThat(page.locator(".msg-assistant .md .md-diagram-error")).isVisible();
+        assertEquals("this is not a diagram at all", page.locator(".msg-assistant .md .md-diagram pre code").innerText().trim());
+        assertEquals(0, page.locator(".msg-assistant .md .md-diagram svg").count());
+        assertEquals(0, page.locator("body > svg, body > [id^='dmermaid']").count());
+    }
+
+    @Test
+    void aMermaidScriptThatFailsToLoadLeavesTheCodeBlockAndDoesNotFreezeThePage() {
+        page.route("**/_static/mermaid/**", route -> route.abort());
+
+        reply(VALID_DIAGRAM);
+        page.waitForTimeout(1500);
+
+        assertEquals(1, page.locator(".msg-assistant .md pre code").count());
+        assertEquals(0, page.locator(".msg-assistant .md svg").count());
+        assertEquals(2, page.evaluate("1 + 1"));
+    }
+
+    @Test
+    void aFenceStillOpenWhileStreamingStaysCode() {
+        reply("Intro\n\n```mermaid\ngraph TD\n  A --> B");
+        page.waitForTimeout(1500);
+
+        assertEquals(1, page.locator(".msg-assistant .md pre code").count());
+        assertEquals(0, page.locator(".msg-assistant .md svg").count());
+        assertFalse(requestedMermaid());
+    }
+
+    @Test
+    void aMermaidClassOnRawHtmlIsNotRendered() {
+        reply("<div class=\"mermaid\">graph TD\n  A --> B</div>");
+        page.waitForTimeout(1500);
+
+        assertEquals(0, page.locator(".msg-assistant .md svg").count());
+        assertFalse(requestedMermaid());
+    }
+
+    @Test
+    void theDiagramEngineRunsStrictWithoutHtmlLabelsAndWithItsConfigLocked() {
+        reply(VALID_DIAGRAM);
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+
+        assertEquals("strict", page.evaluate("mermaid.mermaidAPI.getConfig().securityLevel"));
+        assertEquals(Boolean.FALSE, page.evaluate("mermaid.mermaidAPI.getConfig().htmlLabels"));
+        assertEquals(Boolean.FALSE, page.evaluate("mermaid.mermaidAPI.getConfig().startOnLoad"));
+        assertEquals(Boolean.TRUE, page.evaluate(
+                "['themeCSS', 'fontFamily', 'htmlLabels', 'flowchart', 'theme'].every(k => mermaid.mermaidAPI.getConfig().secure.includes(k))"));
+    }
+
+    @Test
+    void aClickDirectiveDoesNothing() {
+        reply("```mermaid\ngraph TD\n  A[Open] --> B[Other]\n  click A href \"javascript:window.__pwned=9\"\n"
+                + "  click B call window.__pwned=8()\n```");
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+
+        clickOnTheNode(0);
+        clickOnTheNode(1);
+
+        assertEquals(Boolean.TRUE, page.evaluate("window.__pwned === undefined"));
+        assertEquals(0, page.locator(".msg-assistant .md .md-diagram a").count());
+        assertTrue(page.url().contains("/console/chat"), page.url());
+    }
+
+    @Test
+    void aHostileDiagramStaysInertAndLoadsNothing() {
+        reply(HOSTILE_DIAGRAM);
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+        page.waitForTimeout(1500);
+
+        assertEquals(Boolean.TRUE, page.evaluate("window.__pwned === undefined"));
+        assertEquals(0, page.locator(".msg-assistant .md .md-diagram script, .msg-assistant .md .md-diagram img, "
+                + ".msg-assistant .md .md-diagram foreignObject, .msg-assistant .md .md-diagram iframe, "
+                + ".msg-assistant .md .md-diagram a[href^='javascript:']").count());
+        String styles = (String) page.evaluate("Array.from(document.querySelectorAll('.md-diagram style')).map(s => s.textContent).join('')");
+        assertFalse(styles.contains("evil.invalid"), "diagram CSS must not carry a URL from the model");
+        clickOnTheNode(0);
+        assertEquals(Boolean.TRUE, page.evaluate("window.__pwned === undefined"));
+        assertNoRequestLeftTheConsole();
+        assertNoFailedAsset();
+    }
+
+    @Test
+    void aStyleStatementCannotCarryAUrlIntoTheDiagram() {
+        reply(HOSTILE_STYLES);
+        page.waitForTimeout(2000);
+
+        assertEquals(Boolean.FALSE, page.evaluate(
+                "Array.from(document.querySelectorAll('.md-diagram *')).some(e => (e.getAttribute('style') || '').includes('evil.invalid'))"));
+        assertNoRequestLeftTheConsole();
+    }
+
+    @Test
+    void theDiagramFollowsTheConsoleThemeAndReRendersWhenItChanges() {
+        page.emulateMedia(new Page.EmulateMediaOptions().setColorScheme(ColorScheme.DARK));
+        reply(VALID_DIAGRAM);
+        assertThat(page.locator(".msg-assistant .md .md-diagram")).hasAttribute("data-diagram-theme", "dark");
+
+        page.evaluate("document.documentElement.setAttribute('data-theme', 'light')");
+        assertThat(page.locator(".msg-assistant .md .md-diagram")).hasAttribute("data-diagram-theme", "light");
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+    }
+
+    @Test
+    void theDiagramCacheIsBounded() {
+        reply(VALID_DIAGRAM);
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+
+        Object size = page.evaluate("async () => {"
+                + "const c = document.createElement('div'); document.body.appendChild(c);"
+                + "for (let i = 0; i < 70; i++) {"
+                + "  QkMarkdown.render(c, '```mermaid\\ngraph TD\\n  A' + i + ' --> B\\n```');"
+                + "  while (!c.querySelector('svg')) { await new Promise(r => setTimeout(r, 20)); }"
+                + "}"
+                + "return QkDiagrams.size(); }");
+
+        assertTrue(((Number) size).intValue() <= 64, "cache holds " + size + " entries");
+    }
+
+    @Test
+    void aRenderedDiagramSurvivesTheNextStreamedChunk() {
+        reply(VALID_DIAGRAM + "\n\nAfter the diagram.");
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+
+        page.evaluate("QkMarkdown.render(document.querySelector('.msg-assistant .md'), "
+                + "'```mermaid\\ngraph TD\\n  A[Start] --> B[End]\\n```\\n\\nAfter the diagram.\\n\\nMore text.')");
+
+        assertEquals(1, page.locator(".msg-assistant .md .md-diagram svg").count(), "cached SVG is swapped in at once");
     }
 
     @Test

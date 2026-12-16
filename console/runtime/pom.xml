@@ -52,6 +52,17 @@
             <artifactId>dompurify</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.mvnpm</groupId>
+            <artifactId>mermaid</artifactId>
+            <version>${mvnpm-mermaid.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-health</artifactId>
             <optional>true</optional>

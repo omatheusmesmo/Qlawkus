@@ -37,6 +37,12 @@ class ChatMarkdownAssetsTest {
     }
 
     @Test
+    void theChatPageDoesNotLoadMermaidUpFrontButItIsServedForTheLazyLoad() {
+        assertTrue(scriptSources().stream().noneMatch(src -> src.contains("mermaid")), "mermaid loads on first use");
+        ConsoleAuth.session().get("/_static/mermaid/dist/mermaid.min.js").then().statusCode(200);
+    }
+
+    @Test
     void theRendererIsServedAsJavaScript() {
         ConsoleAuth.session().get("/console/markdown.js").then().statusCode(200)
                 .body(containsString("QkMarkdown"));
