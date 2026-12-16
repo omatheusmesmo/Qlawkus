@@ -110,7 +110,7 @@ class TelegramApprovalButtonsTest {
         TelegramBotClient.SendMessageRequest text = sent.getAllValues().get(1);
         assertNull(text.replyMarkup());
         assertNull(text.parseMode());
-        assertEquals("\u25C6 Approval needed\nRun the build.\nReply /approve " + ID + " or /deny " + ID + ".",
+        assertEquals("\u25C6 Approval needed\nRun the build.\nReply /approve or /deny followed by " + ID + ".",
                 text.text());
     }
 

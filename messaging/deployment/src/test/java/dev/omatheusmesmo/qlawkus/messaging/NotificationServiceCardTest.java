@@ -59,7 +59,7 @@ class NotificationServiceCardTest {
 
         assertEquals(NotificationService.DeliveryStatus.SENT, report.status());
         assertEquals(List.of("42|◆ *Approval needed*\nRun the build\\.\n"
-                + "Reply /approve " + ID + " or /deny " + ID + "\\."), sent);
+                + "Reply /approve or /deny followed by " + ID + "\\."), sent);
     }
 
     @Test

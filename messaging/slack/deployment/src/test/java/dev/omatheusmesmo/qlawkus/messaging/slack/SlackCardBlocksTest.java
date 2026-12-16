@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.messaging.slack;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -14,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,15 +30,43 @@ class SlackCardBlocksTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Test
+    void aRealApprovalPromptWithButtonsNamesItsRequestIdOnceInItsFooter() throws Exception {
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        ApprovalRequest request = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "send mail", "slack:C1",
+                "slack", "C1", ApprovalStatus.PENDING, now, now.plusSeconds(3600), null, null, null);
+
+        JsonNode blocks = JSON.valueToTree(SlackCardBlocks.attachments(ApprovalCards.prompt(request), BRAND, true));
+
+        long visible = 0;
+        for (JsonNode block : blocks.get(0).get("blocks")) {
+            if (!"actions".equals(block.get("type").asText())) {
+                visible += block.toString().split(ID, -1).length - 1;
+            }
+        }
+        assertEquals(1, visible, blocks.toString());
+    }
+
+    @Test
+    void aRealApprovalPromptNamesItsRequestIdOnce() throws Exception {
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        ApprovalRequest request = new ApprovalRequest(ID, "sendEmail", "{}", "hash", "send mail", "slack:C1",
+                "slack", "C1", ApprovalStatus.PENDING, now, now.plusSeconds(3600), null, null, null);
+
+        String json = JSON.writeValueAsString(SlackCardBlocks.attachments(ApprovalCards.prompt(request), BRAND, false));
+
+        assertEquals(1, json.split(ID, -1).length - 1, json);
+    }
+
+    @Test
     void anApprovalCardIsOneAttachmentWithItsColourHeaderFieldsAndCommandLineAndNoButtons() throws Exception {
         JsonNode expected = JSON.readTree("""
                 [{"color":"#C0392B","blocks":[
                   {"type":"header","text":{"type":"plain_text","text":"%s Approval needed"}},
                   {"type":"section","text":{"type":"mrkdwn","text":"Qlawkus wants to run a shell command."}},
                   {"type":"section","fields":[{"type":"mrkdwn","text":"*Tool*\\nsendEmail"},{"type":"mrkdwn","text":"*Expires*\\n10:01"}]},
-                  {"type":"section","text":{"type":"mrkdwn","text":"Reply /approve %s or /deny %s."}}
+                  {"type":"section","text":{"type":"mrkdwn","text":"Reply /approve or /deny followed by %s."}}
                 ]}]
-                """.formatted(BrandMarks.NEEDS_YOU, ID, ID));
+                """.formatted(BrandMarks.NEEDS_YOU, ID));
         MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
                 .line(new UntrustedText("Qlawkus wants to run a shell command."))
                 .field("Tool", new OwnedText("sendEmail"))

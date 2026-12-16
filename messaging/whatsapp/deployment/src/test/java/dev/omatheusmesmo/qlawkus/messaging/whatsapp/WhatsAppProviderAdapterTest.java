@@ -151,7 +151,7 @@ class WhatsAppProviderAdapterTest {
 
         verify(apiClient).sendMessage(any(), any(),
                 argThat(req -> "text".equals(req.type())
-                        && req.text().body().endsWith("Reply /approve " + ID + " or /deny " + ID + ".")));
+                        && req.text().body().endsWith("Reply /approve or /deny followed by " + ID + ".")));
     }
 
     @Test

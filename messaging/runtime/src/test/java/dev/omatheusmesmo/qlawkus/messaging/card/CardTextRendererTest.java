@@ -2,6 +2,9 @@ package dev.omatheusmesmo.qlawkus.messaging.card;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -10,10 +13,12 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CardTextRendererTest {
 
@@ -65,8 +70,40 @@ class CardTextRendererTest {
                 .build();
 
         assertEquals("◆ Approval needed\n"
-                + "Reply /approve 7f3a or /deny 7f3a.",
+                + "Reply /approve or /deny followed by 7f3a.",
                 CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT));
+    }
+
+    @ParameterizedTest
+    @EnumSource(MessagingFormat.class)
+    void aRealApprovalPromptNamesItsRequestIdOnceInEveryFormat(MessagingFormat format) {
+        String id = "0123456789abcdef0123456789abcdef";
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        ApprovalRequest request = new ApprovalRequest(id, "sendEmail", "{}", "hash", "send mail", "telegram:42",
+                "telegram", "42", ApprovalStatus.PENDING, now, now.plusSeconds(3600), null, null, null);
+
+        String text = CardTextRenderer.render(ApprovalCards.prompt(request), format);
+
+        assertEquals(1, text.split(id, -1).length - 1, text);
+    }
+
+    @Test
+    void commandsThatShareNoArgumentAreNamedInFull() {
+        MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Choose")
+                .action(new CardAction("Keep", "k", "/keep a", CardTone.POSITIVE))
+                .action(new CardAction("Drop", "d", "/drop b", CardTone.NEGATIVE))
+                .build();
+
+        assertEquals("◆ Choose\nReply /keep a or /drop b.", CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT));
+    }
+
+    @Test
+    void aSingleCommandIsNamedInFull() {
+        MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Choose")
+                .action(new CardAction("Keep", "k", "/keep a", CardTone.POSITIVE))
+                .build();
+
+        assertEquals("◆ Choose\nReply /keep a.", CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT));
     }
 
     @Test
@@ -75,7 +112,7 @@ class CardTextRendererTest {
                 + "Tool: shell\n"
                 + "Preview: rm -rf build\n"
                 + "Expires: 2026-12-02T10:00:00Z\n"
-                + "Reply /approve 7f3a or /deny 7f3a.",
+                + "Reply /approve or /deny followed by 7f3a.",
                 CardTextRenderer.render(APPROVAL, MessagingFormat.PLAIN_TEXT));
     }
 
@@ -85,7 +122,7 @@ class CardTextRendererTest {
                 + "Tool: shell\n"
                 + "Preview: rm \\-rf build\n"
                 + "Expires: 2026\\-12\\-02T10:00:00Z\n"
-                + "Reply /approve 7f3a or /deny 7f3a\\.",
+                + "Reply /approve or /deny followed by 7f3a\\.",
                 CardTextRenderer.render(APPROVAL, MessagingFormat.TELEGRAM_MARKDOWN_V2));
     }
 

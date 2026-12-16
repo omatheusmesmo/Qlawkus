@@ -117,7 +117,7 @@ For example, an approval notice might read:
 ----
 ◆ **Approval needed**
 Qlawkus wants to run a shell command on this machine.
-Reply /approve 7f3a or /deny 7f3a.
+Reply /approve or /deny followed by 7f3a.
 ----
 
 == Cards per platform

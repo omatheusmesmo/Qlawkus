@@ -41,9 +41,12 @@ final class SlackCardBlocks {
                             + escape(field.value().value()))
                     .toList()));
         }
+        List<String> commands = card.actions().stream().map(CardAction::command).filter(command -> !command.isEmpty())
+                .toList();
         List<String> context = new ArrayList<>();
         card.progress().ifPresent(progress -> context.add(escape(BrandMarks.progress(progress.done(), progress.total()))));
-        card.footer().ifPresent(footer -> context.add(escape(footer)));
+        card.footer().filter(footer -> buttons || !CardTextRenderer.footerNamedByCommand(footer, commands))
+                .ifPresent(footer -> context.add(escape(footer)));
         if (!context.isEmpty()) {
             blocks.add(SlackBlock.context(context));
         }
@@ -52,12 +55,8 @@ final class SlackCardBlocks {
             if (!pressable.isEmpty()) {
                 blocks.add(SlackBlock.actions(pressable));
             }
-        } else {
-            List<String> commands = card.actions().stream().map(CardAction::command)
-                    .filter(command -> !command.isEmpty()).toList();
-            if (!commands.isEmpty()) {
-                blocks.add(SlackBlock.section(escape("Reply " + String.join(" or ", commands) + ".")));
-            }
+        } else if (!commands.isEmpty()) {
+            blocks.add(SlackBlock.section(escape(CardTextRenderer.replyLine(commands))));
         }
         return List.of(new SlackApiClient.Attachment(colour(card.state(), brand), blocks));
     }

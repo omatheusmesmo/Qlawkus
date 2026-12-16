@@ -60,7 +60,7 @@ class MessagingProviderCardDefaultsTest {
 
         Optional<String> ref = provider.sendCard("42", APPROVAL).await().indefinitely();
 
-        assertEquals(List.of("42: ◆ Approval needed\nRun the build.\nReply /approve 7f3a or /deny 7f3a."),
+        assertEquals(List.of("42: ◆ Approval needed\nRun the build.\nReply /approve or /deny followed by 7f3a."),
                 provider.sent);
         assertTrue(ref.isEmpty());
     }
