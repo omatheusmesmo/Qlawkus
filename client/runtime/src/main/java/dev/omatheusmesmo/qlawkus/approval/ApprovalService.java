@@ -92,6 +92,7 @@ public class ApprovalService implements ApprovalGate {
     private final ToolPermissions permissions;
     private final ApprovalCardFactory cards;
     private final Function<String, String> languages;
+    private final HeldPrompts heldPrompts;
     private final SecureRandom random = new SecureRandom();
 
     @Inject
@@ -129,6 +130,7 @@ public class ApprovalService implements ApprovalGate {
         this.config = config;
         this.tools = tools;
         this.notifier = notifier;
+        this.heldPrompts = new HeldPrompts(notifier);
         this.redactor = redactor;
         this.executor = executor;
         this.delivery = delivery;
@@ -177,8 +179,10 @@ public class ApprovalService implements ApprovalGate {
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         logHeld(hold, toolName, request.id(), false);
         String language = languages.apply(memoryId);
-        notifier.prompt(request, cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK,
-                language), language);
+        MessageCard card = cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK, language);
+        if (!heldPrompts.hold(new HeldPrompts.Held(request, card, language))) {
+            notifier.prompt(request, card, language);
+        }
         return modelNotice(request);
     }
 
@@ -452,7 +456,9 @@ public class ApprovalService implements ApprovalGate {
                 + ApprovalCards.relative(Duration.between(request.createdAt(), request.expiresAt()))
                 + ". The action has NOT been executed. "
                 + "Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
-                + "conversation, and the outcome is passed back to you when this task resumes.";
+                + "conversation, and the outcome is passed back to you when this task resumes. If several actions "
+                + "are held in this turn, the owner is shown them together once the turn ends and decides them "
+                + "together, so do not describe them one at a time or in an order.";
     }
 
     private static String expiredNotice(ApprovalRequest request) {

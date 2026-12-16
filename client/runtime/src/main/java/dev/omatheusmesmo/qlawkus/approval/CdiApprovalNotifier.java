@@ -6,6 +6,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -23,6 +24,9 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
 
     @Inject
     Event<ApprovalPromptEvent> promptEvent;
+
+    @Inject
+    Event<ApprovalBatchPromptEvent> batchPromptEvent;
 
     @Inject
     Event<ApprovalOutcomeEvent> outcomeEvent;
@@ -50,6 +54,17 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
         }
         promptEvent.fireAsync(new ApprovalPromptEvent(request.providerId(), request.chatId(), request.id(), card,
                 Optional.ofNullable(ConversationId.crewId(request.memoryId())), request.threadId(), language));
+    }
+
+    @Override
+    public void promptBatch(List<ApprovalRequest> requests, List<MessageCard> cards, MessageCard batchCard,
+            String language) {
+        ApprovalRequest lead = requests.get(0);
+        if (lead.providerId() == null || lead.chatId() == null) {
+            return;
+        }
+        batchPromptEvent.fireAsync(new ApprovalBatchPromptEvent(lead.providerId(), lead.chatId(), requests, batchCard,
+                Optional.ofNullable(ConversationId.crewId(lead.memoryId())), lead.threadId(), language));
     }
 
     @Override

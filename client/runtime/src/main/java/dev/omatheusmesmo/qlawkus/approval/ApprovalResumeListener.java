@@ -62,11 +62,16 @@ public class ApprovalResumeListener {
         AgentDeliveryContext.Snapshot previous = deliveryContext.snapshot();
         deliveryContext.set(request.memoryId(), request.providerId(), request.chatId(), request.threadId(), false);
         try {
-            List<ApprovalRequest> related = approvals.list().stream()
+            List<ApprovalRequest> siblings = approvals.list().stream()
                     .filter(other -> !other.id().equals(request.id())
                             && Objects.equals(request.memoryId(), other.memoryId()))
-                    .limit(ApprovalResumePrompt.RELATED_MAX)
                     .toList();
+            if (siblings.stream().anyMatch(ApprovalResumeListener::stillRunning)) {
+                Log.infof("Approval request %s decided while others of its conversation still run; the last one "
+                        + "to finish resumes the agent", request.id());
+                return;
+            }
+            List<ApprovalRequest> related = siblings.stream().limit(ApprovalResumePrompt.RELATED_MAX).toList();
             String prompt = ApprovalResumePrompt.render(request, related);
             String response = gate.exclusively(request.memoryId(), () -> agentRunner.chat(request.memoryId(), prompt));
             if (response != null && !response.isBlank()) {
@@ -80,6 +85,10 @@ public class ApprovalResumeListener {
         } finally {
             deliveryContext.restore(previous);
         }
+    }
+
+    private static boolean stillRunning(ApprovalRequest other) {
+        return other.status() == ApprovalStatus.APPROVED || other.status() == ApprovalStatus.EXECUTING;
     }
 
     private void reportCrewOutcome(ApprovalRequest request) {

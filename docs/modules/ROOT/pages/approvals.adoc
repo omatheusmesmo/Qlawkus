@@ -239,6 +239,25 @@ Request 5a1f...
 
 The card follows the language of the conversation. When the conversation has settled on Portuguese (the same detection that picks the language of the agent's replies), the words code writes are Portuguese: "Aprovação necessária", "Executar <tool>", "Expira em 24 h", "Pedido <id>", the Aprovar and Negar buttons, who asked and why the call was held, and the outcome sentence that replaces the expiry once the request is decided ("Negado, então nada foi executado."). Any other language, or a conversation with none settled yet (a heartbeat, a crew worker, the first message after a restart), reads English. The language is taken when the card is sent and the card that replaces it keeps it. The commands and the button payloads never change with the language.
 
+==== Several calls in one turn
+
+When a turn holds two or more calls, the owner is not sent one card at a time. The cards wait until the turn is over and arrive together as one card, up to eight actions on a card (a longer run is split):
+
+----
+Approve 3 actions?
+Asked in chat. Held by your approval settings.
+Expires in 24 h
+1: Delete the event "Example meeting"
+2: Delete the event "Example review"
+3: Send an email to ana@example.com
+[Approve all] [Deny all]
+3 requests
+----
+
+Each request keeps its own record, binding and decision: Approve all and Deny all are one decision per request, made from the account that pressed, with the same allowlist, and a request already decided by hand is reported and skipped. A channel without buttons names the same thing as `/approve <id> <id> ...` and `/deny <id> <id> ...`, which take up to 12 ids. As each request moves on, the card is edited in place, every line showing its own outcome, and the buttons go once none waits. A turn that holds a single call, and a call made outside any turn, get the card above, unchanged.
+
+The buttons carry only the first request's id, and the group they stand for is kept in memory (the 256 most recent): after a restart an old batch card answers with the individual commands instead of deciding anything. The model is told that held calls are decided together, so it does not narrate them one at a time. When the owner decides several calls of a turn in one go, the agent is resumed once, after the last one finishes, and told what each one did. The console keeps one card per request.
+
 The summary a tool writes, with its title and its own button labels, is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
 
 ==== Giving a tool a summary
