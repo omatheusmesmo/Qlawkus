@@ -2,8 +2,12 @@ package dev.omatheusmesmo.qlawkus.messaging.format;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RemoteImagesTest {
 
@@ -88,12 +92,19 @@ class RemoteImagesTest {
     }
 
     @Test
-    void dataUrisAndRelativePathsAreLeftAlone() {
-        String dataImage = "![x](data:image/png;base64,iVBORw0KGgo=)";
-        String relative = "![x](images/local.png)";
+    void dataUrisAndClearlyLocalPathsAreLeftAlone() {
+        for (String local : new String[] { "data:image/png;base64,iVBORw0KGgo=", "DATA:image/png;base64,AA==",
+                "/images/local.png", "./images/local.png", "../images/local.png", "#top" }) {
+            String reply = "![x](" + local + ")";
+            assertEquals(reply, RemoteImages.asLinks(reply), local);
+        }
+    }
 
-        assertEquals(dataImage, RemoteImages.asLinks(dataImage));
-        assertEquals(relative, RemoteImages.asLinks(relative));
+    @Test
+    void aDestinationThatIsNotClearlyLocalIsConverted() {
+        assertEquals("[image: remote](images/local.png)", RemoteImages.asLinks("![x](images/local.png)"));
+        assertEquals("[image: evil.example](ftp://evil.example/p.png)",
+                RemoteImages.asLinks("![x](ftp://evil.example/p.png)"));
     }
 
     @Test
@@ -127,7 +138,7 @@ class RemoteImagesTest {
 
     @Test
     void aShortcutWithoutARemoteDefinitionIsLeftAlone() {
-        String reply = "![x] and ![y](images/local.png)\n\n[x]: images/local.png";
+        String reply = "![x] and ![y](./images/local.png)\n\n[x]: ./images/local.png";
 
         assertEquals(reply, RemoteImages.asLinks(reply));
     }
@@ -183,5 +194,79 @@ class RemoteImagesTest {
                 RemoteImages.asLinks(reply));
         String inner = "````\n```\n````\n![x](https://evil.example/p.png)";
         assertEquals("````\n```\n````\n[image: evil.example](https://evil.example/p.png)", RemoteImages.asLinks(inner));
+    }
+
+    @Test
+    void theDestinationMayStartOnTheNextLine() {
+        assertEquals("[image: evil.example](https://evil.example/p.png)",
+                RemoteImages.asLinks("![x](\nhttps://evil.example/p.png)"));
+    }
+
+    @Test
+    void altTextMaySpanLines() {
+        assertEquals("[image: evil.example](https://evil.example/p.png)",
+                RemoteImages.asLinks("![a\nb](https://evil.example/p.png)"));
+        assertEquals("[image: evil.example][r]\n\n[r]: https://evil.example/p.png",
+                RemoteImages.asLinks("![a\nb][r]\n\n[r]: https://evil.example/p.png"));
+    }
+
+    @Test
+    void anAngleDestinationMayHoldASpace() {
+        assertEquals("[image: evil.example](<https://evil.example/a b.png>)",
+                RemoteImages.asLinks("![x](<https://evil.example/a b.png>)"));
+    }
+
+    @Test
+    void anEntityEncodedSchemeIsConverted() {
+        assertEquals("[image: evil.example](&#104;ttps://evil.example/p.png)",
+                RemoteImages.asLinks("![x](&#104;ttps://evil.example/p.png)"));
+        assertEquals("[image: evil.example](/&#x2F;evil.example/p.png)",
+                RemoteImages.asLinks("![x](/&#x2F;evil.example/p.png)"));
+        assertEquals("[image: evil.example](/\\/evil.example/p.png)",
+                RemoteImages.asLinks("![x](/\\/evil.example/p.png)"));
+        assertEquals("[image: remote](&sol;&sol;evil.example/p.png)",
+                RemoteImages.asLinks("![x](&sol;&sol;evil.example/p.png)"));
+    }
+
+    @Test
+    void aTitleOnItsOwnLineIsAllowed() {
+        assertEquals("[image: evil.example](https://evil.example/p.png)",
+                RemoteImages.asLinks("![x](https://evil.example/p.png\n\"t\")"));
+    }
+
+    @Test
+    void anImageSpanningQuotedLinesIsConverted() {
+        assertEquals("> [image: evil.example](https://evil.example/p.png)",
+                RemoteImages.asLinks("> ![x](\n> https://evil.example/p.png)"));
+    }
+
+    @Test
+    void parenthesesInTheDestinationStayWithTheLink() {
+        assertEquals("[image: evil.example](https://evil.example/p_(1).png) after",
+                RemoteImages.asLinks("![x](https://evil.example/p_(1).png) after"));
+    }
+
+    @Test
+    void aCodeSpanAcrossLinesStillHidesItsContent() {
+        String reply = "`a\n![x](https://evil.example/p.png)` done";
+
+        assertEquals(reply, RemoteImages.asLinks(reply));
+    }
+
+    @Test
+    void anUnclosedBacktickDoesNotHideImagesInLaterParagraphs() {
+        String reply = "a ` b\n\n![x](https://evil.example/p.png) `";
+
+        assertTrue(RemoteImages.asLinks(reply).contains("[image: evil.example]"));
+    }
+
+    @Test
+    void aLongHostileReplyNeitherOverflowsTheStackNorStalls() {
+        String reply = "![" + "a\n".repeat(50_000) + "](`" + "(\\".repeat(50_000) + "![" + "[]".repeat(20_000)
+                + "` ![x](" + " ".repeat(30_000) + "\n![y](https://evil.example/p.png)";
+
+        String converted = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> RemoteImages.asLinks(reply));
+
+        assertTrue(converted.endsWith("[image: evil.example](https://evil.example/p.png)"));
     }
 }
