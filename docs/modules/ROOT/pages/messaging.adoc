@@ -318,6 +318,12 @@ While a turn runs, the owner's message carries a reaction, so the owner sees tha
 
 When the turn fails, the owner gets the failure notice and the reaction is removed, so 👌 marks only the messages that were answered. A message from someone outside the allowlist loses its reaction too. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, so the brand marks Discord reacts with are not available here, and Qlawkus uses only the three above.
 
+=== Crew card
+
+A background crew started from a Telegram chat is one message, not a stream of notices. The bot posts the crew card with the title, the progress bar and each worker with its mark (done, working, waiting or failed), and edits that same message as workers settle, until it shows how the crew ended. If Telegram refuses an edit, the card is sent again as a new message and the following edits go to it. The completion notice and the approval prompts a worker raises are still their own messages. The card message is remembered in memory only, so a crew that is still running when the agent restarts is no longer edited, and its completion notice still arrives.
+
+image::{image-root}diagrams/telegram-crew-card.svg[Telegram: one crew message edited in place and an expandable tool trace,600,align="center"]
+
 === Link previews
 
 Every message and edit the bot sends, including the agent's replies and the tool progress message, goes out with link previews turned off. Telegram builds a preview by fetching each URL in a message from its own servers as soon as the message is delivered, without any tool call, so a reply containing a link such as `https://example.invalid/?d=<private data>` would hand that data to the link's owner even if nobody opens it. With previews off, a link is only fetched when someone taps it.

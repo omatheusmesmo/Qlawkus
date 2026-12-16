@@ -31,6 +31,8 @@ import io.smallrye.mutiny.subscription.Cancellable;
 import io.vertx.core.buffer.Buffer;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
 
@@ -256,8 +258,24 @@ public class TelegramProviderAdapter implements MessagingProvider {
     private void editCard(String token, String chatId, long messageId, MessageCard card) {
         botClient.editMessageText(token, new TelegramBotClient.EditMessageTextRequest(chatId, messageId,
                 TelegramCardRenderer.render(card), MARKDOWN_V2, NO_LINK_PREVIEW));
-        botClient.editMessageReplyMarkup(token, new TelegramBotClient.EditMessageReplyMarkupRequest(chatId, messageId,
-                TelegramCardRenderer.keyboard(card)));
+        replaceKeyboard(token, chatId, messageId, card);
+    }
+
+    /**
+     * Sets the card's keyboard after its text was edited. Telegram answers 400 when the keyboard is the one the
+     * message already has, which is every edit of a card that never had buttons; the text edit is what mattered,
+     * so that answer must not send the card again as a new message.
+     */
+    private void replaceKeyboard(String token, String chatId, long messageId, MessageCard card) {
+        try {
+            botClient.editMessageReplyMarkup(token, new TelegramBotClient.EditMessageReplyMarkupRequest(chatId,
+                    messageId, TelegramCardRenderer.keyboard(card)));
+        } catch (WebApplicationException failure) {
+            if (failure.getResponse().getStatus() != Response.Status.BAD_REQUEST.getStatusCode()) {
+                throw failure;
+            }
+            Log.debugf("Telegram: keyboard of message %d left as it was", messageId);
+        }
     }
 
     private Uni<Optional<String>> sendCardText(String chatId, Optional<String> threadId, MessageCard card) {
