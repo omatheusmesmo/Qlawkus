@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.rest;
 import dev.omatheusmesmo.qlawkus.dto.CreateSessionRequest;
 import dev.omatheusmesmo.qlawkus.dto.SessionContextItem;
 import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
+import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
@@ -74,6 +75,13 @@ public class SessionsResource {
     @Path("{id}/context")
     public SessionContextItem context(@PathParam("id") String id) {
         return sessions.context(id);
+    }
+
+    @GET
+    @Path("{id}/messages")
+    public SessionMessagesPage messages(@PathParam("id") String id, @QueryParam("before") Integer before,
+            @QueryParam("limit") Integer limit) {
+        return sessions.messages(id, before, limit);
     }
 
     @ServerExceptionMapper
