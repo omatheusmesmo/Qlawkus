@@ -6,6 +6,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -46,6 +47,9 @@ public class RoutineRunner {
 
     @Inject
     AgentRunner agent;
+
+    @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
 
     @Inject
     ConversationLifecycle lifecycle;
@@ -106,9 +110,10 @@ public class RoutineRunner {
         }
         delivery.set(memoryId, destination.providerId(), destination.chatId(), true);
         try {
-            lifecycle.beforeBackgroundTurn(memoryId);
-            String reply = WorkloadContext.callAs(WorkloadContext.BATCH,
-                    () -> agent.chat(memoryId, prompt(routine)));
+            String reply = gate.exclusively(memoryId, () -> {
+                lifecycle.beforeBackgroundTurn(memoryId);
+                return WorkloadContext.callAs(WorkloadContext.BATCH, () -> agent.chat(memoryId, prompt(routine)));
+            });
             if (reply == null || reply.isBlank()) {
                 send(destination, "Your " + routine.title() + " ran, but I came back with nothing to report. "
                         + "Ask me for it and I will try again.");

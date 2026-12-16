@@ -25,6 +25,9 @@ public class OAuthRetryListener {
     AgentRunner agentRunner;
 
     @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
+
+    @Inject
     AgentDeliveryContext deliveryContext;
 
     @Inject
@@ -64,7 +67,7 @@ public class OAuthRetryListener {
 
         deliveryContext.set(memoryId, event.providerId(), event.chatId());
         try {
-            String response = agentRunner.chat(memoryId, RETRY_PROMPT);
+            String response = gate.exclusively(memoryId, () -> agentRunner.chat(memoryId, RETRY_PROMPT));
             Log.infof("OAuthRetryListener: agent resumed for memoryId=%s, responseLen=%d",
                     memoryId, response != null ? response.length() : 0);
 

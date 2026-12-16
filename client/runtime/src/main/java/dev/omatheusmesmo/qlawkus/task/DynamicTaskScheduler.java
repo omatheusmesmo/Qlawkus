@@ -6,6 +6,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
@@ -78,6 +79,9 @@ public class DynamicTaskScheduler {
     private final AgentDeliveryContext delivery;
     private final Event<WorkflowResultReadyEvent> resultEvent;
     private final Event<ScheduledTaskFailedEvent> failedEvent;
+
+    @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
     private final ScheduledTaskStore store;
     private final TaskAudit audit;
     private final ActivityLog activityLog;
@@ -460,9 +464,11 @@ public class DynamicTaskScheduler {
                 activityOutcome = "queued";
                 return;
             }
-            lifecycle.beforeBackgroundTurn(task.memoryId());
-            String response = TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
-                    () -> agentRunner.chat(task.memoryId(), prompt(task))));
+            String response = gate.exclusively(task.memoryId(), () -> {
+                lifecycle.beforeBackgroundTurn(task.memoryId());
+                return TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
+                        () -> agentRunner.chat(task.memoryId(), prompt(task))));
+            });
             if (response == null || response.isBlank()) {
                 record(task, runId, Stage.NO_REPLY, null, null);
                 run.count("outcome", "no-reply").finish();

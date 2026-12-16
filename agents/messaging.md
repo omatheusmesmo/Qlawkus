@@ -111,6 +111,16 @@ The conversation a message belongs to is decided by `SessionResolver`, never by 
 
 **Live status without a model turn (`/status`, #1033).** `TaskStatusService.tryAnswer(conversation, text)` runs right after `/reset` in `MessagingOrchestrator.processAuthorized` and both `ApiResource.chatSync` and `ApiResource.chat`, before any model call or working-memory append, so `/status` (plus bare `/btw`) and configured phrases (`qlawkus.agent.status.phrases`, matched only while `AgentTurn.forConversation(conversation)` is present) answer immediately from `AgentTurn` and `TaskLedgers` without consuming tokens or entering the transcript. Replies in `MessagingOrchestrator` route through `sendReply` so platform session threads receive the status inside the bound thread.
 
+## One turn per conversation (#1029)
+
+`ConversationTurnGate` (client, `agent` package) keeps one turn at a time per conversation id, FIFO, with an async `acquire` (a `Uni<Permit>`, idempotent `release`) and a blocking `exclusively` for a caller that already runs on a worker thread. It is not reentrant and it has no timeout: turns end on their own deadlines, and a caller that starts a turn inside a turn on the same id would wait for itself.
+
+- **Gate at the entry points, never inside `AgentRunner.chat`.** The gate must enclose the per-conversation work done before the model call (`beginTurn`, `sessionCompaction.beginTurn`, `ledgers.turnStarted`, `lifecycle.beforeTurn`), and messaging calls `AgentRunner.chat` from inside `runAgentWithContext`, so a gate in `chat` would deadlock every messaging turn on itself. The entry points are the orchestrator's model path (after every pre-model branch), `AgentStream.open`, `ApiResource.chatSync` and the background resumes on an owner id (`ApprovalResumeListener`, `OAuthRetryListener`, `RoutineRunner`, `DynamicTaskScheduler`). Heartbeat, crew workers and the startup thought use their own ids and skip it.
+- **Commands must never take it.** `/approve`, `/deny`, `/stop`, permission, session and crew commands and button presses are answered before the gate, or an owner answering an approval prompt would wait behind the very turn that asked.
+- **No thread parks on an event loop.** Messaging runs on the worker pool and hops back to it after a wait; `AgentStream` acquires asynchronously (the console subscription can land on an event loop) and starts a queued turn on a worker thread, restoring the delivery context it captured when it subscribed. The webhooks answer 200 before the turn ends (Slack, Telegram, WhatsApp subscribe and return), so a queued message never holds an HTTP response open.
+- **Why the resume listeners cannot deadlock.** Both `ApprovalOutcomeEvent` and `OAuthCallbackCompletedEvent` are observed with `@ObservesAsync` on a worker thread, never inside the turn that caused them, so a resume only waits for a turn that is already running.
+- **Release exactly once.** Messaging releases on termination of the whole chain including the reply delivery, so replies keep the order of the messages; the stream releases in its `onTermination` after `lifecycle.afterTurn`, and on the early failure paths.
+
 ## artifacts/
 
 **`artifacts/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `artifacts`).

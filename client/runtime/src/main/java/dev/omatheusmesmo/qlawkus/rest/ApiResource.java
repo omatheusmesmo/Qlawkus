@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
@@ -111,6 +112,9 @@ public class ApiResource {
     @Inject
     VerificationNotice verificationNotice;
 
+    @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
+
     @POST
     @Path("/chat/sync")
     @Consumes(MediaType.APPLICATION_JSON)
@@ -130,9 +134,17 @@ public class ApiResource {
         }
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
+        try {
+            return gate.exclusively(conversation, () -> syncTurn(conversation, request.message()));
+        } finally {
+            delivery.restore(previous);
+        }
+    }
+
+    private String syncTurn(String conversation, String message) {
         lifecycle.beforeTurn(conversation);
         try {
-            return verificationNotice.append(conversation, agentService.chatSync(conversation, request.message()));
+            return verificationNotice.append(conversation, agentService.chatSync(conversation, message));
         } catch (RuntimeException e) {
             if (!ConversationId.isCrew(conversation)) {
                 Optional<CompactionException> compaction = ModelProblems.compactionException(e);
@@ -143,7 +155,6 @@ public class ApiResource {
             throw e;
         } finally {
             lifecycle.afterTurn(conversation);
-            delivery.restore(previous);
         }
     }
 
