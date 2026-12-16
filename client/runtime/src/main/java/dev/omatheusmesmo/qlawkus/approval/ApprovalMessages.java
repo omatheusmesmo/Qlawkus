@@ -51,6 +51,22 @@ final class ApprovalMessages {
         return portuguese ? "Negar" : ApprovalEffect.DENY;
     }
 
+    String batchTitle(int count) {
+        return portuguese ? "Aprovar " + count + " ações?" : "Approve " + count + " actions?";
+    }
+
+    String approveAllLabel() {
+        return portuguese ? "Aprovar tudo" : "Approve all";
+    }
+
+    String denyAllLabel() {
+        return portuguese ? "Negar tudo" : "Deny all";
+    }
+
+    String requestCount(int count) {
+        return count + (portuguese ? " pedidos" : " requests");
+    }
+
     String askedByHeartbeat() {
         return portuguese ? "Solicitado pelo heartbeat" : "Asked by the heartbeat";
     }

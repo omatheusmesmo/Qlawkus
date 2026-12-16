@@ -7,8 +7,13 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+import dev.omatheusmesmo.qlawkus.card.CardField;
+import dev.omatheusmesmo.qlawkus.card.CardText;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * The owner prompt for a request that waits for a decision, and the payloads of its two decision buttons.
@@ -20,6 +25,8 @@ public final class ApprovalCards {
     public static final String PAYLOAD_PREFIX = "qa";
     public static final String APPROVE = "approve";
     public static final String DENY = "deny";
+    public static final String APPROVE_ALL = "approveall";
+    public static final String DENY_ALL = "denyall";
 
     private ApprovalCards() {
     }
@@ -82,6 +89,93 @@ public final class ApprovalCards {
         card.line(new OwnedText(ApprovalMessages.of(language).outcome(request.status())));
         prompt.footer().ifPresent(card::footer);
         return card.build();
+    }
+
+    /**
+     * One card for requests held in the same turn: a line per request (the summary its own card carries), one shared
+     * context line when every request has the same one, the earliest expiry, and two buttons that decide every
+     * request. {@code prompts} are the individual cards of {@code requests}, in the same order. The buttons carry
+     * the first request's id, which {@code ApprovalBatches} maps back to the group, and their typed form names every
+     * id, so a channel without buttons or a restart loses nothing.
+     */
+    public static MessageCard batch(List<ApprovalRequest> requests, List<MessageCard> prompts, String language) {
+        ApprovalMessages messages = ApprovalMessages.of(language);
+        String lead = requests.get(0).id();
+        String ids = requests.stream().map(ApprovalRequest::id).collect(Collectors.joining(" "));
+        MessageCard.Builder card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU,
+                messages.batchTitle(requests.size()));
+        sharedContext(prompts).ifPresent(context -> card.line(new OwnedText(context)));
+        Instant earliest = requests.stream().map(ApprovalRequest::expiresAt).min(Instant::compareTo).orElseThrow();
+        card.line(new OwnedText(messages.expiresIn(messages.lifetime(Duration.between(requests.get(0).createdAt(),
+                earliest)))));
+        for (int item = 0; item < prompts.size(); item++) {
+            card.field(CardState.NEEDS_YOU, String.valueOf(item + 1), prompts.get(item).lines().get(0));
+        }
+        return card.footer(messages.requestCount(requests.size()))
+                .action(new CardAction(messages.approveAllLabel(), approveAllPayload(lead), "/" + APPROVE + " " + ids,
+                        CardTone.POSITIVE))
+                .action(new CardAction(messages.denyAllLabel(), denyAllPayload(lead), "/" + DENY + " " + ids,
+                        CardTone.NEGATIVE))
+                .build();
+    }
+
+    /**
+     * The batch card {@code prompt} with each line showing where its request is now. The buttons and the expiry stay
+     * while any request still waits; the card as a whole takes the state of the request that needs the owner most.
+     * {@code requests} are the current requests, in the order {@link #batch} was given them.
+     */
+    public static MessageCard settledBatch(MessageCard prompt, List<ApprovalRequest> requests, String language) {
+        ApprovalMessages messages = ApprovalMessages.of(language);
+        boolean waiting = requests.stream().anyMatch(request -> request.status() == ApprovalStatus.PENDING);
+        MessageCard.Builder card = MessageCard.builder(prompt.kind(), batchState(requests), prompt.title());
+        List<CardText> lines = prompt.lines();
+        lines.subList(0, waiting ? lines.size() : lines.size() - 1).forEach(card::line);
+        for (int item = 0; item < requests.size(); item++) {
+            CardField field = prompt.fields().get(item);
+            ApprovalStatus status = requests.get(item).status();
+            CardText value = status == ApprovalStatus.PENDING ? field.value()
+                    : new UntrustedText(field.value().value() + " - " + messages.outcome(status));
+            card.field(stateOf(status), field.label(), value);
+        }
+        prompt.footer().ifPresent(card::footer);
+        if (waiting) {
+            prompt.actions().forEach(card::action);
+        }
+        return card.build();
+    }
+
+    private static CardState batchState(List<ApprovalRequest> requests) {
+        if (requests.stream().anyMatch(request -> request.status() == ApprovalStatus.PENDING)) {
+            return CardState.NEEDS_YOU;
+        }
+        if (requests.stream().anyMatch(request -> request.status() == ApprovalStatus.APPROVED
+                || request.status() == ApprovalStatus.EXECUTING)) {
+            return CardState.WORKING;
+        }
+        if (requests.stream().anyMatch(request -> request.status() == ApprovalStatus.NEEDS_REVIEW)) {
+            return CardState.NEEDS_YOU;
+        }
+        if (requests.stream().anyMatch(request -> stateOf(request.status()) == CardState.FAILED)) {
+            return CardState.FAILED;
+        }
+        return CardState.DONE;
+    }
+
+    private static Optional<String> sharedContext(List<MessageCard> prompts) {
+        List<String> contexts = prompts.stream()
+                .map(prompt -> prompt.lines().size() > 2 ? prompt.lines().get(1).value() : "")
+                .distinct().toList();
+        return contexts.size() == 1 && !contexts.get(0).isBlank() ? Optional.of(contexts.get(0)) : Optional.empty();
+    }
+
+    /** The payload of the Approve all button of a batch whose first request is {@code leadId}. */
+    public static String approveAllPayload(String leadId) {
+        return PAYLOAD_PREFIX + ":" + APPROVE_ALL + ":" + leadId;
+    }
+
+    /** The payload of the Deny all button of a batch whose first request is {@code leadId}. */
+    public static String denyAllPayload(String leadId) {
+        return PAYLOAD_PREFIX + ":" + DENY_ALL + ":" + leadId;
     }
 
     private static CardState stateOf(ApprovalStatus status) {

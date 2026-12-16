@@ -11,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import jakarta.enterprise.event.Event;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ class CdiApprovalNotifierTest {
     private Event<WorkflowResultReadyEvent> results;
     private Event<ApprovalPromptEvent> prompts;
     private Event<ApprovalOutcomeEvent> outcomes;
+    private Event<ApprovalBatchPromptEvent> batches;
 
     @BeforeEach
     @SuppressWarnings("unchecked")
@@ -36,6 +38,37 @@ class CdiApprovalNotifierTest {
         notifier.resultEvent = results;
         notifier.promptEvent = prompts;
         notifier.outcomeEvent = outcomes;
+        batches = mock(Event.class);
+        notifier.batchPromptEvent = batches;
+    }
+
+    @Test
+    void requestsHeldTogetherAreOfferedAsOneBatchEventLedByTheFirstRequest() {
+        ApprovalRequest first = request(ApprovalStatus.PENDING, "telegram", "42");
+        ApprovalRequest second = new ApprovalRequest("fedcba9876543210fedcba9876543210", "sendEmail", "{}", "hash2",
+                "sendEmail {}", "telegram:42", "telegram", "42", ApprovalStatus.PENDING, NOW, NOW.plusSeconds(60), null,
+                null, null);
+        MessageCard card = ApprovalCards.batch(List.of(first, second),
+                List.of(ApprovalCards.prompt(first), ApprovalCards.prompt(second)), "pt");
+
+        notifier.promptBatch(List.of(first, second), List.of(), card, "pt");
+
+        ArgumentCaptor<ApprovalBatchPromptEvent> event = ArgumentCaptor.forClass(ApprovalBatchPromptEvent.class);
+        verify(batches).fireAsync(event.capture());
+        assertEquals(ID, event.getValue().leadId());
+        assertEquals(2, event.getValue().requests().size());
+        assertEquals(card, event.getValue().card());
+        assertEquals("pt", event.getValue().language());
+        verify(prompts, never()).fireAsync(any());
+    }
+
+    @Test
+    void aBatchWithNoOriginChatIsDroppedLikeASinglePrompt() {
+        ApprovalRequest first = request(ApprovalStatus.PENDING, null, null);
+
+        notifier.promptBatch(List.of(first, first), List.of(), ApprovalCards.prompt(first), null);
+
+        verify(batches, never()).fireAsync(any());
     }
 
     @Test

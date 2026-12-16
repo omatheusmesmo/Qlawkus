@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalOutcomeEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
 import discord4j.core.GatewayDiscordClient;
@@ -124,6 +125,10 @@ public class DiscordPresence {
 
     void onPrompt(@ObservesAsync ApprovalPromptEvent event) {
         approvalPending(event.requestId());
+    }
+
+    void onBatchPrompt(@ObservesAsync ApprovalBatchPromptEvent event) {
+        event.requests().forEach(request -> approvalPending(request.id()));
     }
 
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {

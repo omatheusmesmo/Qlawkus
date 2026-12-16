@@ -250,6 +250,42 @@ class ApprovalResumeListenerTest {
         assertEquals(3, store.list().size(), "the resumed turn must not open a second request for the other call");
     }
 
+    private static ApprovalRequest request(String id, ApprovalStatus status, String summary) {
+        return new ApprovalRequest(id, "sendEmail", "{}", "hash" + id, "send", "telegram:42", "telegram", "42", status,
+                START, START.plus(Duration.ofHours(24)), null, null, summary);
+    }
+
+    @Test
+    void aCallDecidedWhileTheOthersOfItsGroupStillRunLeavesTheResumeToTheLastOne() {
+        String first = "0123456789abcdef0123456789abcdef";
+        String second = "fedcba9876543210fedcba9876543210";
+        ApprovalService approvals = mock(ApprovalService.class);
+        when(approvals.list()).thenReturn(List.of(request(first, ApprovalStatus.EXECUTED, "sent to Ana"),
+                request(second, ApprovalStatus.EXECUTING, "running")));
+        listener.approvals = approvals;
+
+        listener.resume(request(first, ApprovalStatus.EXECUTED, "sent to Ana"));
+
+        verify(agent, never()).chat(any(), any());
+    }
+
+    @Test
+    void theLastCallOfAGroupResumesOnceAndCarriesTheResultOfTheOnesThatFinishedBefore() {
+        String first = "0123456789abcdef0123456789abcdef";
+        String second = "fedcba9876543210fedcba9876543210";
+        ApprovalService approvals = mock(ApprovalService.class);
+        when(approvals.list()).thenReturn(List.of(request(first, ApprovalStatus.EXECUTED, "sent to Ana"),
+                request(second, ApprovalStatus.EXECUTED, "sent to Bo")));
+        listener.approvals = approvals;
+
+        listener.resume(request(second, ApprovalStatus.EXECUTED, "sent to Bo"));
+
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(agent, times(1)).chat(eq("telegram:42"), prompt.capture());
+        assertTrue(prompt.getValue().contains("sent to Bo"), prompt.getValue());
+        assertTrue(prompt.getValue().contains("sent to Ana"), prompt.getValue());
+    }
+
     private String idOf(String canonicalArguments) {
         return store.list().stream()
                 .filter(request -> request.arguments().equals(canonicalArguments))
