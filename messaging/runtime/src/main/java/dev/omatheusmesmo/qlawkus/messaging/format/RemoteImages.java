@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.format;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
@@ -57,8 +59,26 @@ public final class RemoteImages {
         if (text == null || text.isEmpty() || !text.contains("![")) {
             return text;
         }
-        Map<String, String> remoteDefinitions = remoteDefinitions(text);
+        List<Part> parts = split(text);
+        Map<String, String> remoteDefinitions = new HashMap<>();
+        for (Part part : parts) {
+            if (part.prose()) {
+                collectRemoteDefinitions(part.text(), remoteDefinitions);
+            }
+        }
         StringBuilder out = new StringBuilder();
+        for (Part part : parts) {
+            out.append(part.prose() ? rewriteOutsideCodeSpans(part.text(), remoteDefinitions) : part.text());
+        }
+        return out.toString();
+    }
+
+    /** A paragraph of prose, or a run of text that is left as written: fenced code and blank lines. */
+    private record Part(String text, boolean prose) {
+    }
+
+    private static List<Part> split(String text) {
+        List<Part> parts = new ArrayList<>();
         StringBuilder open = new StringBuilder();
         Fence fence = null;
         String[] lines = text.split("\n", -1);
@@ -78,10 +98,16 @@ public final class RemoteImages {
             } else if (fence.closedBy(stripQuotes(line, fence.depth))) {
                 fence = null;
             }
-            out.append(rewriteOutsideCodeSpans(open.toString(), remoteDefinitions)).append(line).append(ending);
-            open.setLength(0);
+            if (!open.isEmpty()) {
+                parts.add(new Part(open.toString(), true));
+                open.setLength(0);
+            }
+            parts.add(new Part(line + ending, false));
         }
-        return out.append(rewriteOutsideCodeSpans(open.toString(), remoteDefinitions)).toString();
+        if (!open.isEmpty()) {
+            parts.add(new Part(open.toString(), true));
+        }
+        return parts;
     }
 
     private record Fence(char marker, int length, int depth) {
@@ -141,16 +167,14 @@ public final class RemoteImages {
         return line.substring(Math.min(at, line.length()));
     }
 
-    private static Map<String, String> remoteDefinitions(String text) {
-        Map<String, String> definitions = new HashMap<>();
-        Matcher matcher = DEFINITION.matcher(text);
+    private static void collectRemoteDefinitions(String prose, Map<String, String> definitions) {
+        Matcher matcher = DEFINITION.matcher(prose);
         while (matcher.find()) {
             String url = unwrap(matcher.group(2));
             if (!isLocal(url)) {
                 definitions.putIfAbsent(normalizeLabel(matcher.group(1)), url);
             }
         }
-        return definitions;
     }
 
     private static String normalizeLabel(String label) {
