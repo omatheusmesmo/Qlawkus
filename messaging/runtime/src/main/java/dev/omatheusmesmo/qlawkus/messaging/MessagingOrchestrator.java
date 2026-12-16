@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
@@ -54,6 +55,9 @@ import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class MessagingOrchestrator {
+
+    static final String QUEUED_NOTICE =
+            "Queued: I am still answering your earlier message, and I will reply to this one next.";
 
     private static final String EMOJI_REGEX =
             "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2190}-\\x{21FF}"
@@ -125,6 +129,9 @@ public class MessagingOrchestrator {
 
     @Inject
     ConversationLifecycle conversationLifecycle;
+
+    @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
 
     @Inject
     TtsRouter ttsRouter;
@@ -262,6 +269,14 @@ public class MessagingOrchestrator {
             }
         }
 
+        return gate.acquire(conversation, () -> announce(Optional.of(QUEUED_NOTICE), message, conversation))
+                .emitOn(Infrastructure.getDefaultWorkerPool())
+                .flatMap(permit -> answerWithAgent(message, conversation, permit));
+    }
+
+    private Uni<TurnOutcome> answerWithAgent(MessagingMessage message, String conversation,
+            ConversationTurnGate.Permit permit) {
+        String channel = message.providerId();
         long startMs = System.currentTimeMillis();
         return Uni.createFrom()
                 .item(() -> resolveText(message, conversation))
@@ -279,7 +294,8 @@ public class MessagingOrchestrator {
                 .map(result -> new AgentReply(result, TurnOutcome.ANSWERED))
                 .onFailure().recoverWithItem(err -> new AgentReply(AgentResult.textOnly(
                         "⚠️ Failed to process your message: " + summarizeError(err)), TurnOutcome.FAILED))
-                .flatMap(turn -> deliver(message, turn.result(), conversation).replaceWith(turn.outcome()));
+                .flatMap(turn -> deliver(message, turn.result(), conversation).replaceWith(turn.outcome()))
+                .onTermination().invoke(permit::release);
     }
 
     private Uni<Void> analyzeAttachments(MessagingMessage message, String conversation) {

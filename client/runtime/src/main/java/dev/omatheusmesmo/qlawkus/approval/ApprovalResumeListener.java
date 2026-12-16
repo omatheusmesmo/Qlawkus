@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import io.quarkus.arc.Arc;
@@ -29,6 +30,9 @@ public class ApprovalResumeListener {
 
     @Inject
     AgentRunner agentRunner;
+
+    @Inject
+    ConversationTurnGate gate = new ConversationTurnGate();
 
     @Inject
     AgentDeliveryContext deliveryContext;
@@ -63,7 +67,8 @@ public class ApprovalResumeListener {
                             && Objects.equals(request.memoryId(), other.memoryId()))
                     .limit(ApprovalResumePrompt.RELATED_MAX)
                     .toList();
-            String response = agentRunner.chat(request.memoryId(), ApprovalResumePrompt.render(request, related));
+            String prompt = ApprovalResumePrompt.render(request, related);
+            String response = gate.exclusively(request.memoryId(), () -> agentRunner.chat(request.memoryId(), prompt));
             if (response != null && !response.isBlank()) {
                 resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(),
                         response));

@@ -11,6 +11,7 @@ import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -50,12 +51,14 @@ public class AgentStream {
     private final TaskLedgers ledgers;
     private final TurnRegistry turns;
     private final VerificationNotice notice;
+    private final ConversationTurnGate gate;
 
     @Inject
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
             ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
-            VerificationNotice notice) {
+            VerificationNotice notice, ConversationTurnGate gate) {
+        this.gate = gate;
         this.agent = agent;
         this.activity = activity;
         this.redactor = redactor;
@@ -66,6 +69,14 @@ public class AgentStream {
         this.ledgers = ledgers;
         this.turns = turns;
         this.notice = notice;
+    }
+
+    public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
+            AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
+            ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
+            VerificationNotice notice) {
+        this(agent, activity, redactor, delivery, streamedTools, languages, lifecycle, ledgers, turns, notice,
+                new ConversationTurnGate());
     }
 
     public Multi<AgentEvent> stream(String conversationId, String message) {
@@ -123,6 +134,30 @@ public class AgentStream {
     }
 
     private Multi<AgentEvent> open(String conversationId, String message, AgentReplyStyle replyStyle, String turnId) {
+        AgentDeliveryContext.Snapshot ambient = delivery.snapshot();
+        return gate.acquire(conversationId).onItem().transformToMulti(permit -> (permit.queued()
+                ? Multi.createFrom().deferred(() -> startTurn(conversationId, message, replyStyle, turnId, permit,
+                        ambient)).runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                : startTurn(conversationId, message, replyStyle, turnId, permit, ambient))
+                .onTermination().invoke(permit::release));
+    }
+
+    private Multi<AgentEvent> startTurn(String conversationId, String message, AgentReplyStyle replyStyle,
+            String turnId, ConversationTurnGate.Permit permit, AgentDeliveryContext.Snapshot ambient) {
+        AgentDeliveryContext.Snapshot previous = delivery.snapshot();
+        delivery.restore(ambient);
+        try {
+            return openNow(conversationId, message, replyStyle, turnId, permit);
+        } catch (RuntimeException e) {
+            permit.release();
+            throw e;
+        } finally {
+            delivery.restore(previous);
+        }
+    }
+
+    private Multi<AgentEvent> openNow(String conversationId, String message, AgentReplyStyle replyStyle,
+            String turnId, ConversationTurnGate.Permit permit) {
         AgentTurn logged = AgentTurn.open(conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
                 .request(message);
         ledgers.turnStarted(conversationId, message);
@@ -137,6 +172,7 @@ public class AgentStream {
             ledgers.turnFinished(conversationId, "error");
             streamedTools.release(conversationId);
             lifecycle.afterTurn(conversationId);
+            permit.release();
             if (!ConversationId.isCrew(conversationId)) {
                 Optional<CompactionException> compaction = ModelProblems.compactionException(e);
                 if (compaction.isPresent()) {
@@ -167,6 +203,7 @@ public class AgentStream {
                     ledgers.turnFinished(conversationId, outcome);
                     streamedTools.release(conversationId);
                     lifecycle.afterTurn(conversationId);
+                    permit.release();
                 })
                 .onFailure(failure -> !ConversationId.isCrew(conversationId)
                         && ModelProblems.compactionException(failure).isPresent())
