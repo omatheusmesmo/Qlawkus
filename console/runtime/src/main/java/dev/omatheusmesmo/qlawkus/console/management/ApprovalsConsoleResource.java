@@ -12,6 +12,7 @@ import io.quarkus.security.Authenticated;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
 
@@ -25,12 +26,15 @@ import java.util.List;
 public class ApprovalsConsoleResource {
 
     private final Template approvals;
+    private final Template chatApprovals;
     private final ApprovalStore store;
     private final ApprovalService service;
 
-    public ApprovalsConsoleResource(@Location("console/approvals.html") Template approvals, ApprovalStore store,
+    public ApprovalsConsoleResource(@Location("console/approvals.html") Template approvals,
+            @Location("console/approvals-chat.html") Template chatApprovals, ApprovalStore store,
             ApprovalService service) {
         this.approvals = approvals;
+        this.chatApprovals = chatApprovals;
         this.store = store;
         this.service = service;
     }
@@ -52,6 +56,23 @@ public class ApprovalsConsoleResource {
                 .data("decided", decided)
                 .data("pendingCount", pending.size())
                 .data("tally", ApprovalTally.of(requests.stream().map(ApprovalRequest::status).toList()));
+    }
+
+    /**
+     * The requests still waiting on the owner that were raised in one conversation, drawn for the chat page that
+     * polls it. A request is bound to a session by its working memory id, which is the session id.
+     */
+    @GET
+    @Path("chat")
+    public TemplateInstance chat(@QueryParam("sessionId") String sessionId) {
+        List<ApprovalRow> pending = sessionId == null || sessionId.isBlank()
+                ? List.of()
+                : store.list().stream()
+                        .filter(request -> request.status() == ApprovalStatus.PENDING)
+                        .filter(request -> sessionId.strip().equals(request.memoryId()))
+                        .map(this::row)
+                        .toList();
+        return chatApprovals.data("pending", pending);
     }
 
     private ApprovalRow row(ApprovalRequest request) {

@@ -1735,3 +1735,7 @@ p.ov-label { margin: 0 0 8px; }
 .bubble .md .md-diagram svg { max-width: 100%; height: auto; }
 .bubble .md .md-diagram .code-block { text-align: left; }
 .bubble .md .md-diagram-error { margin: 0 0 8px; font-size: 13px; color: var(--warn-ink); text-align: left; }
+.chat-approvals:empty { display: none; }
+.chat-approvals { display: grid; gap: 12px; margin: 12px 0; }
+.chat-approval { display: grid; gap: 8px; }
+.chat-approval-result:empty { display: none; }

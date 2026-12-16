@@ -213,7 +213,7 @@ Decisions are owner-only and never reachable from the model:
 
 * **Chat commands.** `/approve <id>` and `/deny <id>` in any chat the owner's account is allowlisted for (see xref:messaging.adoc[Messaging]). The command is read before the model runs, and the sender must pass the same allowlist as every other message.
 * **Admin REST.** `GET /api/admin/approvals` lists requests, `GET /api/admin/approvals/{id}` shows one with its exact arguments, and `POST /api/admin/approvals/{id}/approve` or `/deny` decides it. A decision that takes effect answers `204`; a refused one answers `409`, and an unknown id `404`, each with an `error` message. Every endpoint is authenticated with the admin credential.
-* **Console.** The `/console/approvals` page lists the queue and drives the same two decisions over HTMX.
+* **Console.** The `/console/approvals` page lists the queue and drives the same two decisions over HTMX. The chat page of a session shows the pending requests raised in that session as the same card, with the same two buttons.
 
 There is no endpoint that runs a tool directly, so a decision can only release a call the owner already saw recorded.
 
