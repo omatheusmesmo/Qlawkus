@@ -76,7 +76,7 @@ class OverviewUpcomingCardTest {
     @Test
     void anAgentTaskDueSoonComesFirstAndIsEscaped() {
         var task = tasks.create("overview-upcoming", new TaskDestination("discord", "upcoming-chat"),
-                "Send the <agenda> summary", "0 * * * * ? *");
+                "Send the <agenda> summary", "* * * * * ? *");
         try {
             String card = get("/console/overview/upcoming");
 
