@@ -70,7 +70,6 @@ const SAMPLE_REPLY = [
     "| Step | Owner | Status |",
     "| --- | --- | --- |",
     "| Run the smoke boot | Agent | In progress |",
-    "| Publish the notes | You | Waiting |",
     "",
     "```bash",
     "scripts/smoke-image.sh ghcr.io/example/agent:dev",
@@ -85,12 +84,19 @@ const SAMPLE_REPLY = [
 ].join("\n");
 
 async function chatWithSampleReply(page) {
-    const body = SAMPLE_REPLY.split("\n").map((line) => `data:${line}\n`).join("") + "\nevent: done\ndata: {}\n\n";
-    await page.route("**/api/chat", (route) =>
-        route.fulfill({ status: 200, contentType: "text/event-stream", body }));
-    await page.fill("#chat-input", "Plan the release checklist");
-    await page.click("#chat-send");
-    await page.waitForSelector(".msg-assistant .md table");
+    const history = JSON.stringify({
+        sessionId: "example",
+        messages: [
+            { role: "user", text: "Plan the release checklist" },
+            { role: "assistant", text: SAMPLE_REPLY },
+        ],
+        before: null,
+        compacted: false,
+        truncated: false,
+    });
+    await page.route("**/api/sessions/*/messages*", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: history }));
+    await page.reload({ waitUntil: "load" });
     await page.waitForSelector(".msg-assistant .md .md-diagram svg");
 }
 

@@ -122,6 +122,130 @@
     return { root: message, bubble: bubble, meta: meta };
   }
 
+  var liveStarted = false;
+  var history = null;
+  var older = null;
+  var olderButton = null;
+  var historyNote = null;
+  var cursor = null;
+
+  function historyMessage(item) {
+    var message = make('div', 'msg msg-' + item.role);
+    var bubble = make('div', 'bubble bubble-' + item.role);
+    if (item.role === 'assistant') {
+      var body = make('div', 'md');
+      QkMarkdown.render(body, item.text);
+      bubble.appendChild(body);
+    } else {
+      bubble.textContent = item.text;
+    }
+    message.appendChild(bubble);
+    return message;
+  }
+
+  function historyContainer() {
+    if (history) {
+      return history;
+    }
+    history = make('div', 'chat-history');
+    history.id = 'chat-history';
+    history.setAttribute('aria-live', 'off');
+    historyNote = make('p', 'chat-history-note');
+    historyNote.id = 'chat-history-note';
+    historyNote.hidden = true;
+    older = make('div', 'chat-history-items');
+    history.appendChild(historyNote);
+    history.appendChild(older);
+    log.insertBefore(history, log.firstChild);
+    return history;
+  }
+
+  function offerEarlier() {
+    if (olderButton) {
+      olderButton.remove();
+      olderButton = null;
+    }
+    if (cursor === null) {
+      return;
+    }
+    olderButton = make('button', 'btn btn-secondary chat-load-earlier', 'Load earlier messages');
+    olderButton.id = 'chat-load-earlier';
+    olderButton.type = 'button';
+    olderButton.addEventListener('click', function () {
+      olderButton.disabled = true;
+      olderButton.setAttribute('aria-busy', 'true');
+      loadHistory(cursor);
+    });
+    history.insertBefore(olderButton, older);
+  }
+
+  function explain(page) {
+    var parts = [];
+    if (page.compacted) {
+      parts.push('Earlier messages were summarized to save context.');
+    }
+    if (page.truncated) {
+      parts.push('Older messages were dropped by the retention limit.');
+    }
+    historyNote.textContent = parts.join(' ');
+    historyNote.hidden = parts.length === 0;
+  }
+
+  function showHistory(page, appended) {
+    var items = page.messages.slice();
+    if (liveStarted && !appended && items.length && items[items.length - 1].role === 'user') {
+      items.pop();
+    }
+    if (!appended && !items.length) {
+      return;
+    }
+    historyContainer();
+    if (empty && empty.parentNode && items.length) {
+      empty.parentNode.removeChild(empty);
+      empty = null;
+    }
+    var height = log.scrollHeight;
+    var fragment = document.createDocumentFragment();
+    items.forEach(function (item) {
+      fragment.appendChild(historyMessage(item));
+    });
+    older.insertBefore(fragment, older.firstChild);
+    cursor = page.before === null || page.before === undefined ? null : page.before;
+    explain(page);
+    offerEarlier();
+    if (appended) {
+      log.scrollTop += log.scrollHeight - height;
+    } else {
+      follow();
+    }
+  }
+
+  function loadHistory(before) {
+    if (!sessionId || !window.QkMarkdown) {
+      return;
+    }
+    var url = '/api/sessions/' + encodeURIComponent(sessionId) + '/messages?limit=50'
+      + (before === undefined ? '' : '&before=' + encodeURIComponent(before));
+    fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+      .then(function (response) {
+        return response.ok ? response.json() : null;
+      })
+      .then(function (page) {
+        if (page && Array.isArray(page.messages)) {
+          showHistory(page, before !== undefined);
+        } else if (olderButton) {
+          olderButton.disabled = false;
+          olderButton.removeAttribute('aria-busy');
+        }
+      })
+      .catch(function () {
+        if (olderButton) {
+          olderButton.disabled = false;
+          olderButton.removeAttribute('aria-busy');
+        }
+      });
+  }
+
   function copyText(text, button) {
     function done() {
       button.textContent = 'Copied';
@@ -498,6 +622,7 @@
     stopped = false;
     turnId = '';
     controller = new AbortController();
+    liveStarted = true;
     var mine = addMessage('user');
     mine.bubble.textContent = files.length
       ? [message, files.map(function (file) { return file.name; }).join(', ')].filter(Boolean).join('\n')
@@ -640,4 +765,5 @@
 
   input.addEventListener('input', fitInput);
   input.focus({ preventScroll: true });
+  loadHistory();
 })();
