@@ -1739,3 +1739,5 @@ p.ov-label { margin: 0 0 8px; }
 .chat-approvals { display: grid; gap: 12px; margin: 12px 0; }
 .chat-approval { display: grid; gap: 8px; }
 .chat-approval-result:empty { display: none; }
+.chat-history-note { margin: 0 0 10px; text-align: center; font-size: 13px; color: var(--muted); }
+.chat-load-earlier { display: block; margin: 0 auto 12px; }
