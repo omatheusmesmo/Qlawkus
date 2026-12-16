@@ -82,6 +82,17 @@ class ApprovalPromptDeliveryListenerTest {
     }
 
     @Test
+    void theLanguageOfTheCardSurvivesTheMoveToItsThreadSoItsOutcomeReadsTheSame() {
+        ApprovalPromptEvent inThread = new ApprovalPromptEvent("discord", "42", ID, CARD, Optional.empty(), "777",
+                "pt");
+
+        listener.deliver(inThread);
+
+        verify(updater).shown(new ApprovalPromptEvent("discord", "777", ID, CARD, Optional.empty(), null, "pt"),
+                "m1");
+    }
+
+    @Test
     void aPromptWhoseThreadCannotBeReachedFallsBackToItsChatAndIsEditedThere() {
         when(notifications.sendCardTracked(eq("discord"), eq("777"), any(), any()))
                 .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(

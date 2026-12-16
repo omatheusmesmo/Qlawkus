@@ -54,19 +54,19 @@ public class ApprovalPromptDeliveryListener {
 
     private static ApprovalPromptEvent inChat(ApprovalPromptEvent placed) {
         return new ApprovalPromptEvent(placed.providerId(), placed.chatId(), placed.requestId(), placed.card(),
-                placed.crewId(), null);
+                placed.crewId(), null, placed.language());
     }
 
     private static ApprovalPromptEvent inThread(ApprovalPromptEvent placed) {
         return new ApprovalPromptEvent(placed.providerId(), placed.threadId(), placed.requestId(), placed.card(),
-                placed.crewId(), null);
+                placed.crewId(), null, placed.language());
     }
 
     private ApprovalPromptEvent placed(ApprovalPromptEvent event) {
         return event.crewId()
                 .flatMap(crewId -> targets.crewChatId(event.providerId(), crewId))
                 .map(chatId -> new ApprovalPromptEvent(event.providerId(), chatId, event.requestId(), event.card(),
-                        event.crewId(), null))
+                        event.crewId(), null, event.language()))
                 .orElse(event);
     }
 }

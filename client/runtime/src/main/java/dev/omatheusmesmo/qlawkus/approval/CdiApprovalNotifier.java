@@ -40,11 +40,16 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
 
     @Override
     public void prompt(ApprovalRequest request, MessageCard card) {
+        prompt(request, card, null);
+    }
+
+    @Override
+    public void prompt(ApprovalRequest request, MessageCard card, String language) {
         if (request.providerId() == null || request.chatId() == null) {
             return;
         }
         promptEvent.fireAsync(new ApprovalPromptEvent(request.providerId(), request.chatId(), request.id(), card,
-                Optional.ofNullable(ConversationId.crewId(request.memoryId())), request.threadId()));
+                Optional.ofNullable(ConversationId.crewId(request.memoryId())), request.threadId(), language));
     }
 
     @Override
