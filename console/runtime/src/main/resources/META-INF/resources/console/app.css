@@ -1730,3 +1730,8 @@ p.ov-label { margin: 0 0 8px; }
 .msg-card-failed { border-left-color: var(--danger); }
 .msg-card-failed .msg-card-mark { color: var(--danger); }
 .msg-card-waiting { border-left-color: var(--border-strong); }
+
+.bubble .md .md-diagram { margin: 8px 0; padding: 12px; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); text-align: center; }
+.bubble .md .md-diagram svg { max-width: 100%; height: auto; }
+.bubble .md .md-diagram .code-block { text-align: left; }
+.bubble .md .md-diagram-error { margin: 0 0 8px; font-size: 13px; color: var(--warn-ink); text-align: left; }

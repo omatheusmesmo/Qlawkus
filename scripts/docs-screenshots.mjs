@@ -76,6 +76,11 @@ const SAMPLE_REPLY = [
     "scripts/smoke-image.sh ghcr.io/example/agent:dev",
     "```",
     "",
+    "```mermaid",
+    "graph LR",
+    "  A[Smoke boot] --> B[Notes] --> C[Publish]",
+    "```",
+    "",
     "See the [operations guide](https://example.org/operations) for the details.",
 ].join("\n");
 
@@ -86,6 +91,7 @@ async function chatWithSampleReply(page) {
     await page.fill("#chat-input", "Plan the release checklist");
     await page.click("#chat-send");
     await page.waitForSelector(".msg-assistant .md table");
+    await page.waitForSelector(".msg-assistant .md .md-diagram svg");
 }
 
 const auth = "Basic " + Buffer.from(`${user}:${password}`).toString("base64");

@@ -128,6 +128,9 @@
     var html = root.marked.parse(text, { gfm: true, breaks: true, async: false });
     var fragment = root.DOMPurify.sanitize(html, CONFIG);
     container.replaceChildren(secure(fragment));
+    if (root.QkDiagrams) {
+      root.QkDiagrams.enhance(container, text);
+    }
   }
 
   root.QkMarkdown = { render: render, ready: ready };
