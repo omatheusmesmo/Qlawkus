@@ -107,97 +107,6 @@
     return (ms / 1000).toFixed(1) + ' s';
   }
 
-  function inline(parent, text) {
-    var parts = text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/);
-    for (var i = 0; i < parts.length; i++) {
-      var part = parts[i];
-      if (!part) {
-        continue;
-      }
-      if (i % 2 === 1) {
-        if (part.charAt(0) === '`') {
-          parent.appendChild(make('code', '', part.slice(1, -1)));
-        } else {
-          parent.appendChild(make('strong', '', part.slice(2, -2)));
-        }
-      } else {
-        parent.appendChild(document.createTextNode(part));
-      }
-    }
-  }
-
-  var FENCE = /^\s*```([\w+#.-]*)\s*$/;
-  var CLOSE = /^\s*```\s*$/;
-  var ITEM = /^\s*([-*+]|\d+[.)])\s+(.*)$/;
-  var HEADING = /^#{1,6}\s+(.*)$/;
-
-  function markdown(container, text) {
-    clear(container);
-    var lines = text.split('\n');
-    var paragraph = [];
-    var i = 0;
-
-    function flush() {
-      if (paragraph.length) {
-        var p = make('p');
-        inline(p, paragraph.join('\n'));
-        container.appendChild(p);
-        paragraph = [];
-      }
-    }
-
-    while (i < lines.length) {
-      var line = lines[i];
-      if (FENCE.test(line)) {
-        flush();
-        i++;
-        var code = [];
-        while (i < lines.length && !CLOSE.test(lines[i])) {
-          code.push(lines[i]);
-          i++;
-        }
-        i++;
-        var pre = make('pre');
-        pre.appendChild(make('code', '', code.join('\n')));
-        container.appendChild(pre);
-        continue;
-      }
-      var item = ITEM.exec(line);
-      if (item) {
-        flush();
-        var list = make(/\d/.test(item[1]) ? 'ol' : 'ul');
-        while (i < lines.length) {
-          var next = ITEM.exec(lines[i]);
-          if (!next) {
-            break;
-          }
-          var li = make('li');
-          inline(li, next[2]);
-          list.appendChild(li);
-          i++;
-        }
-        container.appendChild(list);
-        continue;
-      }
-      var heading = HEADING.exec(line);
-      if (heading) {
-        flush();
-        var h = make('p', 'md-heading');
-        inline(h, heading[1]);
-        container.appendChild(h);
-        i++;
-        continue;
-      }
-      if (line.trim() === '') {
-        flush();
-      } else {
-        paragraph.push(line);
-      }
-      i++;
-    }
-    flush();
-  }
-
   function addMessage(role) {
     if (empty && empty.parentNode) {
       empty.parentNode.removeChild(empty);
@@ -239,6 +148,15 @@
     }
     document.body.removeChild(area);
   }
+
+  log.addEventListener('click', function (event) {
+    var button = event.target.closest ? event.target.closest('.code-copy') : null;
+    if (!button || !log.contains(button)) {
+      return;
+    }
+    var code = button.parentNode.querySelector('pre code, pre');
+    copyText(code ? code.textContent : '', button);
+  });
 
   function Reply() {
     var message = addMessage('assistant');
@@ -284,7 +202,7 @@
       this.bubble.appendChild(this.current.node);
     }
     this.current.text += chunk;
-    markdown(this.current.node, this.current.text);
+    QkMarkdown.render(this.current.node, this.current.text);
     this.offerCopy();
     follow();
   };

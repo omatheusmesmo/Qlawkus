@@ -64,6 +64,30 @@ const PAGES = [
 const THEMES = ["light", "dark"];
 const VIEWPORT = { width: 1280, height: 800 };
 
+const SAMPLE_REPLY = [
+    "Here is the plan for the **release checklist**:",
+    "",
+    "| Step | Owner | Status |",
+    "| --- | --- | --- |",
+    "| Run the smoke boot | Agent | In progress |",
+    "| Publish the notes | You | Waiting |",
+    "",
+    "```bash",
+    "scripts/smoke-image.sh ghcr.io/example/agent:dev",
+    "```",
+    "",
+    "See the [operations guide](https://example.org/operations) for the details.",
+].join("\n");
+
+async function chatWithSampleReply(page) {
+    const body = SAMPLE_REPLY.split("\n").map((line) => `data:${line}\n`).join("") + "\nevent: done\ndata: {}\n\n";
+    await page.route("**/api/chat", (route) =>
+        route.fulfill({ status: 200, contentType: "text/event-stream", body }));
+    await page.fill("#chat-input", "Plan the release checklist");
+    await page.click("#chat-send");
+    await page.waitForSelector(".msg-assistant .md table");
+}
+
 const auth = "Basic " + Buffer.from(`${user}:${password}`).toString("base64");
 
 async function seed() {
@@ -156,6 +180,9 @@ try {
                 continue;
             }
             await page.waitForTimeout(1500);
+            if (slug === "chat") {
+                await chatWithSampleReply(page);
+            }
             if (slug === "permissions") {
                 await page.locator(".permission-why summary").first().click();
             }
