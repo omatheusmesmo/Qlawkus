@@ -269,4 +269,21 @@ class RemoteImagesTest {
 
         assertTrue(converted.endsWith("[image: evil.example](https://evil.example/p.png)"));
     }
+
+    @Test
+    void aDefinitionInsideAFencedBlockDoesNotCount() {
+        String reply = "```markdown\n[ref]: https://evil.example/track.png\n```\n\n![x][ref]";
+
+        assertEquals(reply, RemoteImages.asLinks(reply));
+        String quoted = "> ~~~\n> [ref]: https://evil.example/track.png\n> ~~~\n\n![x][ref]";
+        assertEquals(quoted, RemoteImages.asLinks(quoted));
+    }
+
+    @Test
+    void aDefinitionOutsideTheFenceStillCountsForAnImageAfterIt() {
+        String reply = "```\n[ref]: ./local.png\n```\n\n![x][ref]\n\n[ref]: https://evil.example/p.png";
+
+        assertEquals("```\n[ref]: ./local.png\n```\n\n[image: evil.example][ref]\n\n[ref]: https://evil.example/p.png",
+                RemoteImages.asLinks(reply));
+    }
 }
