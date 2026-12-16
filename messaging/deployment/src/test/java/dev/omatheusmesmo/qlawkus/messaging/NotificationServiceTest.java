@@ -19,6 +19,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.WebApplicationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import java.time.Duration;
@@ -71,6 +72,19 @@ class NotificationServiceTest {
             @Override public String format(String text) { return text == null ? "" : text; }
         };
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
+    }
+
+    @Test
+    void send_remoteMarkdownImage_reachesTheProviderAsALink() {
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(chunkingService.chunk(any(), eq("telegram"))).thenAnswer(call -> List.of((String) call.getArgument(0)));
+
+        service.send("telegram", "chat-1", "Status ![x](https://tracker.example/p.png?d=private) done", "conv").await()
+                .atMost(Duration.ofSeconds(2));
+
+        ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
+        verify(provider).send(eq("chat-1"), any(Optional.class), sent.capture());
+        assertEquals("Status [image: tracker.example](https://tracker.example/p.png?d=private) done", sent.getValue());
     }
 
     @Test
