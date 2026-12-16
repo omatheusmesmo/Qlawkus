@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
+import dev.omatheusmesmo.qlawkus.agent.SideQuestion;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
@@ -134,6 +135,9 @@ public class MessagingOrchestrator {
     ConversationTurnGate gate = new ConversationTurnGate();
 
     @Inject
+    SideQuestion sideQuestion;
+
+    @Inject
     TtsRouter ttsRouter;
 
     @Inject
@@ -196,6 +200,14 @@ public class MessagingOrchestrator {
                 String text = statusReply.get();
                 return sendReply(channel, message, text, conversation).replaceWith(TurnOutcome.ANSWERED);
             }
+        }
+
+        if (sideQuestion != null && SideQuestion.claims(message.text())) {
+            return Uni.createFrom()
+                    .item(() -> sideQuestion.reply(conversation, message.text()))
+                    .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                    .flatMap(reply -> sendReply(channel, message, reply, conversation))
+                    .replaceWith(TurnOutcome.ANSWERED);
         }
 
         String commandText = message.text();
