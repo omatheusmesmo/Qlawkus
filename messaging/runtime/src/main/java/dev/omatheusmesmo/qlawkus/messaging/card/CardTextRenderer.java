@@ -56,6 +56,15 @@ public final class CardTextRenderer {
         return commands.stream().anyMatch(command -> List.of(command.split("\\s+")).contains(lastWord));
     }
 
+    /**
+     * Escapes untrusted text for Slack's mrkdwn: the three characters Slack treats as control characters become
+     * entities, so the text cannot mention a channel or open a link, and a marker character is followed by a
+     * zero-width space so it cannot format what follows.
+     */
+    public static String escapeSlack(String text) {
+        return Dialect.SLACK.escape(text);
+    }
+
     /** The mark of the state a field carries and a space, or nothing for a field without one. */
     public static String markPrefix(CardField field) {
         return field.mark().map(state -> mark(state) + " ").orElse("");

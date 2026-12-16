@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import io.quarkus.runtime.annotations.RegisterForReflection;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
+@RegisterForReflection
 public record SlackEvent(
         String type,
         String challenge,
@@ -14,6 +16,7 @@ public record SlackEvent(
     public static final String TYPE_EVENT_CALLBACK = "event_callback";
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+@RegisterForReflection
     public record InnerEvent(
             String type,
             String user,

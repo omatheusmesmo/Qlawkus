@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
@@ -14,18 +15,23 @@ import java.util.List;
 /**
  * Builds a system card as Block Kit inside a legacy attachment, whose colour bar shows the card's state in
  * notifications. Every text from the model or a tool is escaped for mrkdwn, so it cannot mention a channel,
- * link or format the message. The card has no buttons: a press needs an interactivity endpoint, which the
- * adapter does not have yet, so the commands are written out as text.
+ * link or format the message. With buttons on, the card's actions are one {@code actions} block whose presses the
+ * interactivity endpoint verifies; with them off (no signing secret to verify a press with) the commands are
+ * written out as text.
  */
 final class SlackCardBlocks {
 
-    private static final String ZERO_WIDTH_SPACE = "​";
-    private static final String NEUTRALISED_MARKERS = "*_~`";
+    private static final int MAX_LABEL = 75;
+    private static final int MAX_PAYLOAD = 255;
 
     private SlackCardBlocks() {
     }
 
     static List<SlackApiClient.Attachment> attachments(MessageCard card, BrandTokens brand) {
+        return attachments(card, brand, false);
+    }
+
+    static List<SlackApiClient.Attachment> attachments(MessageCard card, BrandTokens brand, boolean buttons) {
         List<SlackBlock> blocks = new ArrayList<>();
         blocks.add(SlackBlock.header(mark(card.state()) + " " + card.title()));
         card.lines().forEach(line -> blocks.add(SlackBlock.section(escape(line.value()))));
@@ -41,10 +47,17 @@ final class SlackCardBlocks {
         if (!context.isEmpty()) {
             blocks.add(SlackBlock.context(context));
         }
-        List<String> commands = card.actions().stream().map(CardAction::command).filter(command -> !command.isEmpty())
-                .toList();
-        if (!commands.isEmpty()) {
-            blocks.add(SlackBlock.section(escape("Reply " + String.join(" or ", commands) + ".")));
+        if (buttons) {
+            List<SlackBlock.Button> pressable = buttons(card);
+            if (!pressable.isEmpty()) {
+                blocks.add(SlackBlock.actions(pressable));
+            }
+        } else {
+            List<String> commands = card.actions().stream().map(CardAction::command)
+                    .filter(command -> !command.isEmpty()).toList();
+            if (!commands.isEmpty()) {
+                blocks.add(SlackBlock.section(escape("Reply " + String.join(" or ", commands) + ".")));
+            }
         }
         return List.of(new SlackApiClient.Attachment(colour(card.state(), brand), blocks));
     }
@@ -62,19 +75,26 @@ final class SlackCardBlocks {
     }
 
     static String escape(String text) {
-        StringBuilder escaped = new StringBuilder(text.length() * 2);
-        for (char character : text.toCharArray()) {
-            switch (character) {
-                case '&' -> escaped.append("&amp;");
-                case '<' -> escaped.append("&lt;");
-                case '>' -> escaped.append("&gt;");
-                default -> escaped.append(character);
-            }
-            if (NEUTRALISED_MARKERS.indexOf(character) >= 0) {
-                escaped.append(ZERO_WIDTH_SPACE);
-            }
-        }
-        return escaped.toString();
+        return CardTextRenderer.escapeSlack(text);
+    }
+
+    private static List<SlackBlock.Button> buttons(MessageCard card) {
+        return card.actions().stream()
+                .filter(action -> !action.payload().isEmpty() && action.payload().length() <= MAX_PAYLOAD)
+                .map(action -> SlackBlock.Button.of(label(action.label()), action.payload(), style(action.tone())))
+                .toList();
+    }
+
+    private static String label(String label) {
+        return label.length() <= MAX_LABEL ? label : label.substring(0, MAX_LABEL);
+    }
+
+    private static String style(CardTone tone) {
+        return switch (tone) {
+            case POSITIVE -> "primary";
+            case NEGATIVE -> "danger";
+            default -> null;
+        };
     }
 
     private static String mark(CardState state) {
