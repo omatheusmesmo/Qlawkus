@@ -1,0 +1,9 @@
+{#for r in pending}
+<div class="chat-approval" id="chat-approval-{r.id}">
+    {#include console/card card=r.card /}
+    <div class="row-actions approval-actions">
+        <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve" data-confirm-action="Approve and run" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, with the arguments shown in the card." hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="Approved. The agent resumes in this chat.">Approve</button>
+        <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/deny" hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="Denied. The action will not run.">Deny</button>
+    </div>
+</div>
+{/for}

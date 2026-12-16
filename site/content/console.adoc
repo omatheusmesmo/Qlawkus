@@ -170,6 +170,8 @@ The page sends the mode with each message, so the endpoint itself leaves out wha
 </picture>
 ++++
 
+The chat page shows the same cards for the conversation it is on: a request raised in that session appears under the messages as a card with Approve and Deny, so the owner decides without leaving the chat, and it leaves the chat when it is decided. The card is refreshed every few seconds and is not refreshed while a confirmation dialog is open. Requests of other sessions stay on this page.
+
 `/console/approvals` is the owner's queue: tool calls the agent was not allowed to run on its own. Four tiles count the requests that are pending, approved (including those still running or already run), denied and expired. Each pending request is a card in a grid: the same card the chat channels send, with the state mark, the title and what will happen, then the tool name, a bounded redacted preview of the arguments and when it expires. *Approve* and *Deny* drive the same two decisions as the chat commands and the REST endpoints. Below the queue, the history lists every decided request with its status; expanding one shows its settled card (the outcome in words, no buttons) and the result summary. The card can lack the line that says why the call was held, because that line is not stored. The queue is empty until a tool is gated (see xref:approvals.adoc[Owner Approvals] for how a tool becomes gated and what happens after a decision), and the *Permissions* button in the page head opens the matrix that decides which calls are gated.
 
 === Permissions
