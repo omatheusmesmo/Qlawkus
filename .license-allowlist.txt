@@ -2,6 +2,7 @@
 # scripts/check-licenses.sh fails the release on any other license, and on a library with none, so a new
 # license is a decision written down here. Copyleft entries say why linking is acceptable.
 Apache-2.0|permissive
+(MPL-2.0 OR Apache-2.0)|dual license of DOMPurify, the console chat sanitizer; it is used under Apache-2.0
 MIT|permissive
 MIT-0|permissive
 BSD-2-Clause|permissive
