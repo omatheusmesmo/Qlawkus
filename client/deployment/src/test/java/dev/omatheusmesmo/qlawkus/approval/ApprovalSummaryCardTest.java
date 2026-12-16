@@ -42,7 +42,9 @@ class ApprovalSummaryCardTest {
     private final List<MessageCard> cards = new ArrayList<>();
     private final List<ApprovalSummary> summaries = new ArrayList<>();
     private final List<OwnerAction> ownerActions = new ArrayList<>();
+    private final List<String> languagesSeen = new ArrayList<>();
     private PermissionLevel level = PermissionLevel.ASK;
+    private Function<String, String> languages = memoryId -> null;
     private ApprovalService service;
 
     @BeforeEach
@@ -55,6 +57,12 @@ class ApprovalSummaryCardTest {
             @Override
             public void prompt(ApprovalRequest request, MessageCard card) {
                 cards.add(card);
+            }
+
+            @Override
+            public void prompt(ApprovalRequest request, MessageCard card, String language) {
+                languagesSeen.add(String.valueOf(language));
+                prompt(request, card);
             }
 
             @Override
@@ -86,12 +94,44 @@ class ApprovalSummaryCardTest {
         service = new ApprovalService(new FileApprovalStore(root, 100), config, tools, notifier,
                 text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),
                 AgentMeters.disabled(), Clock.fixed(Instant.parse("2026-11-20T10:00:00Z"), ZoneOffset.UTC),
-                ownerActions, tool -> level, summaries);
+                ownerActions, tool -> level, summaries, memoryId -> languages.apply(memoryId));
     }
 
     @AfterEach
     void clearHold() {
         UnattendedHolds.clear();
+    }
+
+    @Test
+    void aPortugueseConversationGetsAPortugueseCardAndTheNotifierLearnsTheLanguage() {
+        languages = memoryId -> "telegram:42".equals(memoryId) ? "pt" : null;
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Aprovação necessária", card.title());
+        assertEquals("Aprovar", card.actions().get(0).label());
+        assertEquals(true, card.actions().get(0).command().startsWith("/approve "));
+        assertEquals(List.of("pt"), languagesSeen);
+    }
+
+    @Test
+    void aConversationWithNoSettledLanguageGetsTheEnglishCard() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertEquals("Approval needed", cards.get(0).title());
+        assertEquals(List.of("null"), languagesSeen);
+    }
+
+    @Test
+    void theCardAConsoleDrawsLaterFollowsTheConversationLanguageToo() {
+        languages = memoryId -> "pt";
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        ApprovalRequest pending = service.list().get(0);
+
+        MessageCard card = service.cardFor(pending);
+
+        assertEquals("Aprovação necessária", card.title());
     }
 
     @Test
@@ -190,6 +230,20 @@ class ApprovalSummaryCardTest {
         assertEquals("calendar delete: deny -> ask", card.lines().get(0).value());
         assertEquals("Apply", card.actions().get(0).label());
         assertEquals("Don't change", card.actions().get(1).label());
+    }
+
+    @Test
+    void anOwnerActionProposedInAPortugueseConversationGetsAPortugueseCard() {
+        languages = memoryId -> "telegram:42".equals(memoryId) ? "pt" : null;
+
+        service.requestOwnerAction(OwnerAction.PREFIX + "permissions", "{\"x\":1}",
+                "calendar delete: deny -> ask", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Aprovação necessária", card.title());
+        assertEquals("Uma mudança como essa sempre espera por você.",
+                card.lines().get(1).value().substring(card.lines().get(1).value().indexOf(". ") + 2));
+        assertEquals(List.of("pt"), languagesSeen);
     }
 
     private static ApprovalSummary describing(String tool, Function<JsonNode, ApprovalEffect> effect) {

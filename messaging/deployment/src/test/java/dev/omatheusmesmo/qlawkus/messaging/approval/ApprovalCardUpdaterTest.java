@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import io.smallrye.mutiny.Uni;
 import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -55,6 +56,19 @@ class ApprovalCardUpdaterTest {
         assertEquals(CardState.DONE, card.getValue().state());
         assertEquals(PROMPT.title(), card.getValue().title());
         assertTrue(card.getValue().actions().isEmpty());
+    }
+
+    @Test
+    void aPortuguesePromptIsSettledInPortuguese() {
+        MessageCard portuguese = ApprovalCards.prompt(PENDING, Optional.empty(), "", "pt");
+        updater.shown(new ApprovalPromptEvent("discord", "7", ID, portuguese, Optional.empty(), null, "pt"),
+                "m1");
+
+        updater.update(PENDING.settle(ApprovalStatus.DENIED, "denied"));
+
+        ArgumentCaptor<MessageCard> card = ArgumentCaptor.forClass(MessageCard.class);
+        verify(notifications).updateCard(eq("discord"), eq("7"), eq("m1"), card.capture(), any());
+        assertEquals("Negado, então nada foi executado.", card.getValue().lines().get(1).value());
     }
 
     @Test

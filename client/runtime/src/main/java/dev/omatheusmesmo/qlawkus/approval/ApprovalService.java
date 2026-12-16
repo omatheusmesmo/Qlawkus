@@ -5,6 +5,7 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
@@ -33,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.APPROVED;
@@ -89,15 +91,16 @@ public class ApprovalService implements ApprovalGate {
     private final Iterable<OwnerAction> ownerActions;
     private final ToolPermissions permissions;
     private final ApprovalCardFactory cards;
+    private final Function<String, String> languages;
     private final SecureRandom random = new SecureRandom();
 
     @Inject
     public ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
             ApprovalNotifier notifier, SecretRedactor redactor, AgentDeliveryContext delivery, AgentMeters meters,
             Instance<OwnerAction> ownerActions, ToolPermissions permissions,
-            @Any Instance<ApprovalSummary> summaries) {
+            @Any Instance<ApprovalSummary> summaries, ReplyLanguageResolver replyLanguages) {
         this(store, config, tools, notifier, redactor::redact, ApprovalService::runOnWorker, delivery, meters,
-                Clock.systemUTC(), ownerActions, permissions, summaries);
+                Clock.systemUTC(), ownerActions, permissions, summaries, replyLanguages::settledLanguage);
     }
 
     ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
@@ -112,6 +115,15 @@ public class ApprovalService implements ApprovalGate {
             ApprovalNotifier notifier, UnaryOperator<String> redactor, Executor executor,
             AgentDeliveryContext delivery, AgentMeters meters, Clock clock, Iterable<OwnerAction> ownerActions,
             ToolPermissions permissions, Iterable<ApprovalSummary> summaries) {
+        this(store, config, tools, notifier, redactor, executor, delivery, meters, clock, ownerActions, permissions,
+                summaries, memoryId -> null);
+    }
+
+    ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
+            ApprovalNotifier notifier, UnaryOperator<String> redactor, Executor executor,
+            AgentDeliveryContext delivery, AgentMeters meters, Clock clock, Iterable<OwnerAction> ownerActions,
+            ToolPermissions permissions, Iterable<ApprovalSummary> summaries, Function<String, String> languages) {
+        this.languages = languages;
         this.cards = new ApprovalCardFactory(summaries, ownerActions, redactor, SUMMARY_MAX_CHARS);
         this.store = store;
         this.config = config;
@@ -164,7 +176,9 @@ public class ApprovalService implements ApprovalGate {
         ToolCallOutcome.report(ToolOutcome.HELD);
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         logHeld(hold, toolName, request.id(), false);
-        notifier.prompt(request, cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK));
+        String language = languages.apply(memoryId);
+        notifier.prompt(request, cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK,
+                language), language);
         return modelNotice(request);
     }
 
@@ -204,7 +218,8 @@ public class ApprovalService implements ApprovalGate {
         store.create(request);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for owner action %s", request.id(), action);
-        notifier.prompt(request, cards.prompt(request, Optional.empty(), false));
+        String language = languages.apply(origin.memoryId());
+        notifier.prompt(request, cards.prompt(request, Optional.empty(), false, language), language);
         return Optional.of(request.id());
     }
 
@@ -286,8 +301,9 @@ public class ApprovalService implements ApprovalGate {
     public MessageCard cardFor(ApprovalRequest request) {
         boolean matrixAsks = !request.isOwnerAction()
                 && permissions.levelOf(request.toolName()) == PermissionLevel.ASK;
-        MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks);
-        return request.status() == ApprovalStatus.PENDING ? prompt : ApprovalCards.settled(prompt, request);
+        String language = languages.apply(request.memoryId());
+        MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks, language);
+        return request.status() == ApprovalStatus.PENDING ? prompt : ApprovalCards.settled(prompt, request, language);
     }
 
     public Optional<ApprovalRequest> find(String id) {

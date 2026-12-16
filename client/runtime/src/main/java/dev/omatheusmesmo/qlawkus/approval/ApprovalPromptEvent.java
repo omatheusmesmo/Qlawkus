@@ -10,9 +10,16 @@ import java.util.Optional;
  * same allowlist. {@code crewId} names the crew whose worker asked, so a channel that gives a crew a place of its
  * own (a Discord thread) can show the prompt there. {@code threadId} is the thread of {@code chatId} the
  * request was raised in, or {@code null}; the prompt goes there so the owner sees it where they asked.
+ * {@code language} is the language the card was written in, or {@code null}, so the card that replaces it once the
+ * request is decided is written in the same one.
  */
 public record ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
-        Optional<String> crewId, String threadId) {
+        Optional<String> crewId, String threadId, String language) {
+
+    public ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
+            Optional<String> crewId, String threadId) {
+        this(providerId, chatId, requestId, card, crewId, threadId, null);
+    }
 
     public ApprovalPromptEvent(String providerId, String chatId, String requestId, MessageCard card,
             Optional<String> crewId) {

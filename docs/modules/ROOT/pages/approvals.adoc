@@ -237,7 +237,9 @@ Request 5a1f...
 * **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card.
 * **Request id.** Shown once, so it can be typed. On a channel with buttons it is the footer. On a channel without buttons the card is sent as text, and its closing line names the two commands with the id, so the footer is left out and the id still reads once.
 
-The summary is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
+The card follows the language of the conversation. When the conversation has settled on Portuguese (the same detection that picks the language of the agent's replies), the words code writes are Portuguese: "Aprovação necessária", "Executar <tool>", "Expira em 24 h", "Pedido <id>", the Aprovar and Negar buttons, who asked and why the call was held, and the outcome sentence that replaces the expiry once the request is decided ("Negado, então nada foi executado."). Any other language, or a conversation with none settled yet (a heartbeat, a crew worker, the first message after a restart), reads English. The language is taken when the card is sent and the card that replaces it keeps it. The commands and the button payloads never change with the language.
+
+The summary a tool writes, with its title and its own button labels, is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
 
 ==== Giving a tool a summary
 

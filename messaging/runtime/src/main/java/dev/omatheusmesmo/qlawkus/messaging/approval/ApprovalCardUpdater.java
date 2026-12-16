@@ -27,7 +27,7 @@ public class ApprovalCardUpdater {
     static final int MAX_CARDS = 256;
     private static final Duration EDIT_WAIT = Duration.ofSeconds(30);
 
-    private record Shown(String providerId, String chatId, String messageRef, MessageCard prompt) {
+    private record Shown(String providerId, String chatId, String messageRef, MessageCard prompt, String language) {
     }
 
     private final NotificationService notifications;
@@ -45,7 +45,8 @@ public class ApprovalCardUpdater {
 
     /** Remembers that the prompt for {@code event} is shown as {@code messageRef}. */
     public synchronized void shown(ApprovalPromptEvent event, String messageRef) {
-        shown.put(event.requestId(), new Shown(event.providerId(), event.chatId(), messageRef, event.card()));
+        shown.put(event.requestId(), new Shown(event.providerId(), event.chatId(), messageRef, event.card(),
+                event.language()));
     }
 
     void onChanged(@ObservesAsync ApprovalChangedEvent event) {
@@ -61,7 +62,7 @@ public class ApprovalCardUpdater {
             shown.remove(request.id());
         }
         notifications.updateCard(card.providerId(), card.chatId(), card.messageRef(),
-                ApprovalCards.settled(card.prompt(), request), request.memoryId()).await().atMost(EDIT_WAIT);
+                ApprovalCards.settled(card.prompt(), request, card.language()), request.memoryId()).await().atMost(EDIT_WAIT);
     }
 
     private static boolean isFinal(ApprovalStatus status) {

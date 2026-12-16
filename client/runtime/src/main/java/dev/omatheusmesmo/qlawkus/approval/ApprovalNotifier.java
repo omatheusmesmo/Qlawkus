@@ -14,6 +14,15 @@ public interface ApprovalNotifier {
     /** Offers a request that waits for the owner, as its approval card, to the chat it came from. */
     void prompt(ApprovalRequest request, MessageCard card);
 
+    /**
+     * Offers the request as {@link #prompt(ApprovalRequest, MessageCard)} does and says in which language the card
+     * was written ({@code null} when the conversation has none settled), so its later states are written in the
+     * same one. A notifier that does not care about the language keeps its two-argument form.
+     */
+    default void prompt(ApprovalRequest request, MessageCard card, String language) {
+        prompt(request, card);
+    }
+
     /** Reports an owner decision whose outcome the agent should be told about so it can continue. */
     void decided(ApprovalRequest request);
 
