@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.format;
 
-import java.net.URI;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -9,33 +8,50 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Turns Markdown images that point at a remote address into plain links. A client that renders images loads them
- * without a click, so an image URL can carry private data out in its query string. The image becomes a link the
- * reader has to choose to follow. Fenced code blocks, inline code, data URIs and relative paths are left unchanged.
+ * Turns Markdown images that do not clearly point at a local resource into plain links. A client that renders images
+ * loads them without a click, so an image URL can carry private data out in its query string. The image becomes a link
+ * the reader has to choose to follow. Fenced code blocks and code spans are left unchanged, and so are destinations
+ * that start with {@code /} (but not {@code //}), {@code ./}, {@code ../}, {@code #} or {@code data:}. Every other
+ * destination, including bare relative paths and anything a renderer would only resolve after decoding entities or
+ * escapes, is converted. Raw HTML such as {@code <img>} is not rewritten.
+ *
+ * <p>The patterns run on one paragraph at a time, use possessive quantifiers and avoid loops over alternations,
+ * which the JDK matcher recurses into once per character, so a long reply can neither exhaust the stack nor make the
+ * matcher backtrack for long.
  */
 public final class RemoteImages {
 
-    /** An absolute http(s) URL, or a protocol-relative one that a client resolves to a remote host. */
-    private static final Pattern REMOTE = Pattern.compile("(?i)(?:https?:)?[/\\\\]{2}\\S+");
-    /** Alt text may hold one level of balanced brackets, as in {@code ![a [b]](url)}. */
-    private static final String ALT = "((?:[^\\[\\]]|\\[[^\\[\\]]*\\])*)";
+    /** Spaces and tabs, with at most one line ending and the blockquote markers that continue the container. */
+    private static final String SPACE = "[ \\t\\r]*+(?:\\n(?:[ ]{0,3}>){0,16}+[ \\t\\r]*+)?+";
+    /** Alt text may span lines and hold balanced brackets one level deep, as in {@code ![a [b]](url)}. */
+    private static final String ALT = "([^\\[\\]]*+(?:\\[[^\\[\\]]*+\\][^\\[\\]]*+){0,16}+)";
+    /** An angle destination, which may hold spaces, or a bare one with escapes and balanced parentheses. */
+    private static final String DESTINATION =
+            "(<[^<>\\n]*+>|[^\\s()\\\\]*+(?:(?:\\\\\\S|\\([^\\s()]*+\\))[^\\s()\\\\]*+){0,64}+)";
+    private static final String TITLE = "(?:(?=\\s)" + SPACE + "(?:\"[^\"]*+\"|'[^']*+'|\\([^)]*+\\)))?+";
     private static final Pattern INLINE_IMAGE = Pattern.compile(
-            "!\\[" + ALT + "\\]\\(\\s*<?(\\S+?)>?(?:\\s+(?:\"[^\"]*\"|'[^']*'|\\([^)]*\\)))?\\s*\\)");
+            "!\\[" + ALT + "\\]\\(" + SPACE + DESTINATION + TITLE + SPACE + "\\)");
     /** Full {@code ![alt][ref]}, collapsed {@code ![alt][]} and shortcut {@code ![alt]} references. */
     private static final Pattern REFERENCE_IMAGE = Pattern.compile("!\\[" + ALT + "\\](?:\\[([^\\]]*)\\]|(?![(\\[]))");
     /** A definition, also inside a blockquote, with the destination on the same or the next line. */
     private static final Pattern DEFINITION = Pattern.compile(
-            "^(?:\\s{0,3}>)*\\s{0,3}\\[([^\\]]+)\\]:(?:\\s|>)*<?(\\S+?)>?(?=\\s|$)", Pattern.MULTILINE);
+            "^(?:[ ]{0,3}>){0,16}[ ]{0,3}\\[([^\\]]+)\\]:[\\s>]*(<[^<>\\n]*>|\\S+)", Pattern.MULTILINE);
     private static final Pattern FENCE_OPEN = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})(.*)$");
-    private static final Pattern CODE_SPAN = Pattern.compile("(`+)(.+?)\\1");
+    /** A code span ends at the first backtick run of the same length; paragraphs are split before it is matched. */
+    private static final Pattern CODE_SPAN = Pattern.compile("(?<!`)(`+)(?!`)(.+?)(?<!`)\\1(?!`)", Pattern.DOTALL);
+    private static final Pattern BLANK = Pattern.compile("[ \\t\\r>]*");
+    private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]{1,6})|([0-9]{1,7}));");
+    private static final Pattern NAMED_ENTITY = Pattern.compile("&[A-Za-z][A-Za-z0-9]*;");
+    private static final Pattern ESCAPE = Pattern.compile("\\\\(\\p{Punct})");
+    private static final Pattern HOST = Pattern.compile("^(?i:[a-z][a-z0-9+.-]*:)?[/\\\\]{2}([^/\\\\?#\\s:@]+@)?([^/\\\\?#\\s:]+)");
 
     private RemoteImages() {
     }
 
     /**
-     * Returns the reply with every remote Markdown image replaced by a link that names the host. Text without a
-     * remote image, including null and empty input, is returned unchanged. When the structure is unclear the image is
-     * converted: the cost is a changed code sample, the benefit is a closed leak.
+     * Returns the reply with every image that is not clearly local replaced by a link that names the host. Text
+     * without such an image, including null and empty input, is returned unchanged. When the structure is unclear the
+     * image is converted: the cost is a changed code sample, the benefit is a closed leak.
      */
     public static String asLinks(String text) {
         if (text == null || text.isEmpty() || !text.contains("![")) {
@@ -43,35 +59,34 @@ public final class RemoteImages {
         }
         Map<String, String> remoteDefinitions = remoteDefinitions(text);
         StringBuilder out = new StringBuilder();
+        StringBuilder open = new StringBuilder();
         Fence fence = null;
         String[] lines = text.split("\n", -1);
         for (int index = 0; index < lines.length; index++) {
             String line = lines[index];
+            String ending = index < lines.length - 1 ? "\n" : "";
             int depth = quoteDepth(line);
             if (fence != null && depth < fence.depth) {
-                // A fenced block cannot continue lazily, so a line that leaves the quote ends it
                 fence = null;
             }
-            if (fence != null) {
-                if (fence.closedBy(stripQuotes(line, fence.depth))) {
-                    fence = null;
-                }
-            } else {
+            if (fence == null) {
                 fence = Fence.opening(stripQuotes(line, depth), depth);
-                if (fence == null) {
-                    line = rewriteOutsideCodeSpans(line, remoteDefinitions);
+                if (fence == null && !BLANK.matcher(line).matches()) {
+                    open.append(line).append(ending);
+                    continue;
                 }
+            } else if (fence.closedBy(stripQuotes(line, fence.depth))) {
+                fence = null;
             }
-            out.append(line);
-            if (index < lines.length - 1) {
-                out.append('\n');
-            }
+            out.append(rewriteOutsideCodeSpans(open.toString(), remoteDefinitions)).append(line).append(ending);
+            open.setLength(0);
         }
-        return out.toString();
+        return out.append(rewriteOutsideCodeSpans(open.toString(), remoteDefinitions)).toString();
     }
 
     private record Fence(char marker, int length, int depth) {
 
+        /** {@code ```x```} on one line is a code span, not a fence. */
         static Fence opening(String line, int depth) {
             Matcher matcher = FENCE_OPEN.matcher(line);
             if (!matcher.matches()) {
@@ -79,7 +94,6 @@ public final class RemoteImages {
             }
             String run = matcher.group(1);
             if (run.charAt(0) == '`' && matcher.group(2).indexOf('`') >= 0) {
-                // ```x``` on one line is a code span, not a fence
                 return null;
             }
             return new Fence(run.charAt(0), run.length(), depth);
@@ -131,8 +145,9 @@ public final class RemoteImages {
         Map<String, String> definitions = new HashMap<>();
         Matcher matcher = DEFINITION.matcher(text);
         while (matcher.find()) {
-            if (isRemote(matcher.group(2))) {
-                definitions.put(normalizeLabel(matcher.group(1)), matcher.group(2));
+            String url = unwrap(matcher.group(2));
+            if (!isLocal(url)) {
+                definitions.putIfAbsent(normalizeLabel(matcher.group(1)), url);
             }
         }
         return definitions;
@@ -142,30 +157,71 @@ public final class RemoteImages {
         return label.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    private static boolean isRemote(String url) {
-        return REMOTE.matcher(url).matches();
+    private static String unwrap(String destination) {
+        if (destination.length() >= 2 && destination.startsWith("<") && destination.endsWith(">")) {
+            return destination.substring(1, destination.length() - 1);
+        }
+        return destination;
     }
 
-    private static String rewriteOutsideCodeSpans(String line, Map<String, String> remoteDefinitions) {
+    /**
+     * Decides on the address a renderer would request: entities and backslash escapes are decoded, and tabs and line
+     * breaks dropped, as a browser does. A named entity is not decoded here, so its destination counts as not local.
+     */
+    private static boolean isLocal(String destination) {
+        String url = decode(destination).replaceAll("[\\t\\n\\r]", "").replaceFirst("^[\\x00-\\x20]+", "");
+        if (url.isEmpty() || NAMED_ENTITY.matcher(url).find()) {
+            return url.isEmpty();
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("data:") || url.startsWith("#") || url.startsWith("./") || url.startsWith("../")) {
+            return true;
+        }
+        return url.startsWith("/") && !url.startsWith("//") && !url.startsWith("/\\");
+    }
+
+    private static String decode(String destination) {
+        String escapes = ESCAPE.matcher(destination).replaceAll(match -> Matcher.quoteReplacement(match.group(1)));
+        return NUMERIC_ENTITY.matcher(escapes).replaceAll(match -> {
+            int codePoint;
+            try {
+                codePoint = match.group(1) != null ? Integer.parseInt(match.group(1), 16)
+                        : Integer.parseInt(match.group(2));
+            } catch (NumberFormatException invalid) {
+                codePoint = 0xFFFD;
+            }
+            if (codePoint == 0 || !Character.isValidCodePoint(codePoint)) {
+                codePoint = 0xFFFD;
+            }
+            return Matcher.quoteReplacement(new String(Character.toChars(codePoint)));
+        });
+    }
+
+    private static String rewriteOutsideCodeSpans(String text, Map<String, String> remoteDefinitions) {
+        if (text.isEmpty()) {
+            return text;
+        }
         StringBuilder out = new StringBuilder();
-        Matcher codeSpan = CODE_SPAN.matcher(line);
+        Matcher codeSpan = CODE_SPAN.matcher(text);
         int last = 0;
         while (codeSpan.find()) {
-            out.append(rewriteImages(line.substring(last, codeSpan.start()), remoteDefinitions));
+            out.append(rewriteImages(text.substring(last, codeSpan.start()), remoteDefinitions));
             out.append(codeSpan.group());
             last = codeSpan.end();
         }
-        out.append(rewriteImages(line.substring(last), remoteDefinitions));
+        out.append(rewriteImages(text.substring(last), remoteDefinitions));
         return out.toString();
     }
 
     private static String rewriteImages(String segment, Map<String, String> remoteDefinitions) {
         String inline = replaceAll(INLINE_IMAGE, segment, matcher -> {
-            String url = matcher.group(2);
-            if (!isRemote(url)) {
+            String destination = matcher.group(2);
+            String url = unwrap(destination);
+            if (isLocal(url)) {
                 return matcher.group();
             }
-            return "[image: " + host(url) + "](" + url + ")";
+            String target = url.chars().anyMatch(Character::isWhitespace) ? "<" + url + ">" : url;
+            return "[image: " + host(url) + "](" + target + ")";
         });
         return replaceAll(REFERENCE_IMAGE, inline, matcher -> {
             String ref = matcher.group(2);
@@ -192,11 +248,7 @@ public final class RemoteImages {
     }
 
     private static String host(String url) {
-        try {
-            String host = URI.create(url.startsWith("//") ? "https:" + url : url).getHost();
-            return host == null ? "remote" : host;
-        } catch (IllegalArgumentException invalid) {
-            return "remote";
-        }
+        Matcher matcher = HOST.matcher(decode(url).replaceAll("[\\t\\n\\r]", "").strip());
+        return matcher.find() ? matcher.group(2).toLowerCase(Locale.ROOT) : "remote";
     }
 }
