@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -8,7 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -16,6 +20,8 @@ import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.smallrye.mutiny.Uni;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,5 +119,46 @@ class ApprovalPromptDeliveryListenerTest {
         listener.deliver(workers);
 
         verify(notifications).sendCardTracked(eq("telegram"), eq("42"), eq(CARD), isNull());
+    }
+
+    private static final String ID2 = "fedcba9876543210fedcba9876543210";
+
+    private static ApprovalBatchPromptEvent batch(String chatId, String threadId) {
+        Instant now = Instant.parse("2026-12-01T10:00:00Z");
+        List<ApprovalRequest> requests = List.of(ID, ID2).stream().map(id -> new ApprovalRequest(id, "deleteEvent",
+                "{}", "hash" + id, "delete", "discord:42", "discord", chatId, ApprovalStatus.PENDING, now,
+                now.plusSeconds(60), null, null, null)).toList();
+        return new ApprovalBatchPromptEvent("discord", chatId, requests, CARD, Optional.empty(), threadId, "pt");
+    }
+
+    @Test
+    void aBatchCardIsSentOnceAndHandedToTheUpdaterWithAllItsRequests() {
+        ApprovalBatchPromptEvent event = batch("42", null);
+
+        listener.deliverBatch(event);
+
+        verify(notifications).sendCardTracked(eq("discord"), eq("42"), eq(CARD), isNull());
+        verify(updater).shownBatch(event, "m1");
+    }
+
+    @Test
+    void aBatchIsRegisteredSoItsButtonsCanBeExpandedIntoOneDecisionPerRequest() {
+        ApprovalBatches batches = new ApprovalBatches();
+        listener = new ApprovalPromptDeliveryListener(notifications, updater, targets, batches);
+
+        listener.deliverBatch(batch("42", null));
+
+        assertEquals(List.of(ID, ID2), batches.members(ID));
+    }
+
+    @Test
+    void aBatchRaisedInAThreadIsSentThereAndEditedThere() {
+        ApprovalBatchPromptEvent event = batch("42", "777");
+
+        listener.deliverBatch(event);
+
+        verify(notifications).sendCardTracked(eq("discord"), eq("777"), eq(CARD), isNull());
+        verify(updater).shownBatch(new ApprovalBatchPromptEvent("discord", "777", event.requests(), CARD,
+                Optional.empty(), null, "pt"), "m1");
     }
 }

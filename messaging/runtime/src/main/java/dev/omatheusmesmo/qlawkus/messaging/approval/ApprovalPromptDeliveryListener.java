@@ -1,12 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+import java.util.Optional;
 
 /**
  * Delivers an approval prompt to the chat the request came from, as its approval card. The platform draws the
@@ -21,20 +24,52 @@ public class ApprovalPromptDeliveryListener {
     private final NotificationService notifications;
     private final ApprovalCardUpdater updater;
     private final CompositeCardDeliveryTarget targets;
+    private final ApprovalBatches batches;
 
     @Inject
     public ApprovalPromptDeliveryListener(NotificationService notifications, ApprovalCardUpdater updater,
-            CompositeCardDeliveryTarget targets) {
+            CompositeCardDeliveryTarget targets, ApprovalBatches batches) {
         this.notifications = notifications;
         this.updater = updater;
         this.targets = targets;
+        this.batches = batches;
+    }
+
+    public ApprovalPromptDeliveryListener(NotificationService notifications, ApprovalCardUpdater updater,
+            CompositeCardDeliveryTarget targets) {
+        this(notifications, updater, targets, new ApprovalBatches());
     }
 
     void onPrompt(@ObservesAsync ApprovalPromptEvent event) {
         deliver(event);
     }
 
+    void onBatchPrompt(@ObservesAsync ApprovalBatchPromptEvent event) {
+        deliverBatch(event);
+    }
+
+    /**
+     * Delivers a batch card the way a single one is delivered, led by the first request: the same crew thread, the
+     * same fall back to the chat. The group is registered before the card is sent, since a button can only be
+     * pressed once it is on screen, and the card is handed to the updater under every request it covers.
+     */
+    void deliverBatch(ApprovalBatchPromptEvent event) {
+        batches.register(event.leadId(), event.requests().stream().map(ApprovalRequest::id).toList());
+        ApprovalPromptEvent lead = new ApprovalPromptEvent(event.providerId(), event.chatId(), event.leadId(),
+                event.card(), event.crewId(), event.threadId(), event.language());
+        place(lead).ifPresent(shown -> updater.shownBatch(new ApprovalBatchPromptEvent(shown.event().providerId(),
+                shown.event().chatId(), event.requests(), event.card(), event.crewId(), null, event.language()),
+                shown.messageRef()));
+    }
+
     void deliver(ApprovalPromptEvent event) {
+        place(event).ifPresent(delivered -> updater.shown(delivered.event(), delivered.messageRef()));
+    }
+
+    private record Delivered(ApprovalPromptEvent event, String messageRef) {
+    }
+
+    private Optional<Delivered> place(ApprovalPromptEvent event) {
         ApprovalPromptEvent placed = placed(event);
         NotificationService.DeliveryReport report = send(placed);
         if (report.status() == NotificationService.DeliveryStatus.FAILED && placed.threadId() != null) {
@@ -44,7 +79,7 @@ public class ApprovalPromptDeliveryListener {
             report = send(placed);
         }
         ApprovalPromptEvent shown = placed.threadId() == null ? placed : inThread(placed);
-        report.messageRef().ifPresent(messageRef -> updater.shown(shown, messageRef));
+        return report.messageRef().map(messageRef -> new Delivered(shown, messageRef));
     }
 
     private NotificationService.DeliveryReport send(ApprovalPromptEvent placed) {

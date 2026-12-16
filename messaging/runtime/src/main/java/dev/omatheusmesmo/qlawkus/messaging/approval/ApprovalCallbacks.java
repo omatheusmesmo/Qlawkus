@@ -10,13 +10,15 @@ import java.util.Optional;
  * owner would have typed. A press is never a decision by itself: it is turned into
  * {@code /approve <id>} or {@code /deny <id>} for the pressing user and handed to the orchestrator, so
  * the allowlist, the owner attribution and the model-free handling are exactly those of the typed
- * commands. Anything that is not a well-formed payload for a real request id is ignored.
+ * commands. A batch button becomes {@code /approve batch <id>} or {@code /deny batch <id>}, which
+ * {@link ApprovalCommands} expands into one decision per request. Anything that is not a well-formed payload for a real request id is ignored.
  */
 public final class ApprovalCallbacks {
 
     private static final String PREFIX = ApprovalCards.PAYLOAD_PREFIX;
     private static final String APPROVE = ApprovalCards.APPROVE;
     private static final String DENY = ApprovalCards.DENY;
+    static final String BATCH = "batch";
 
     private ApprovalCallbacks() {
     }
@@ -42,6 +44,12 @@ public final class ApprovalCallbacks {
         String[] parts = data.split(":", -1);
         if (parts.length != 3 || !PREFIX.equals(parts[0]) || !ApprovalRequest.isValidId(parts[2])) {
             return Optional.empty();
+        }
+        if (ApprovalCards.APPROVE_ALL.equals(parts[1])) {
+            return Optional.of(MessagingMessage.text(providerId, chatId, userId, "/" + APPROVE + " " + BATCH + " " + parts[2]));
+        }
+        if (ApprovalCards.DENY_ALL.equals(parts[1])) {
+            return Optional.of(MessagingMessage.text(providerId, chatId, userId, "/" + DENY + " " + BATCH + " " + parts[2]));
         }
         if (!APPROVE.equals(parts[1]) && !DENY.equals(parts[1])) {
             return Optional.empty();

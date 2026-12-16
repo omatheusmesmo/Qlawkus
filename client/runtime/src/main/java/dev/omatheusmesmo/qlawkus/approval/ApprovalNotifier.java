@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import java.util.List;
 
 /**
  * Tells the owner about a request and hands a decided request back to the agent. The approval service
@@ -21,6 +22,18 @@ public interface ApprovalNotifier {
      */
     default void prompt(ApprovalRequest request, MessageCard card, String language) {
         prompt(request, card);
+    }
+
+    /**
+     * Offers requests held in the same turn as one card. {@code cards} are the individual cards of {@code requests},
+     * in the same order, and {@code batchCard} is the single card that decides all of them. The default offers each
+     * request its own card, for a notifier that has no batch form.
+     */
+    default void promptBatch(List<ApprovalRequest> requests, List<MessageCard> cards, MessageCard batchCard,
+            String language) {
+        for (int item = 0; item < requests.size(); item++) {
+            prompt(requests.get(item), cards.get(item), language);
+        }
     }
 
     /** Reports an owner decision whose outcome the agent should be told about so it can continue. */

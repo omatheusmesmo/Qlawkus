@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.approval;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -55,5 +56,30 @@ class ApprovalCallbacksTest {
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:" + ID.toUpperCase()).isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:" + ID + "\n/deny " + ID).isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:../../etc/passwd").isEmpty());
+    }
+
+    @Test
+    void anApproveAllButtonBecomesTheBatchCommandNamingTheGroupByItsFirstRequest() {
+        MessagingMessage message = ApprovalCallbacks.toCommand("telegram", "42", "7",
+                ApprovalCards.approveAllPayload(ID)).orElseThrow();
+
+        assertEquals("/approve batch " + ID, message.text());
+        assertEquals("7", message.userId());
+        assertTrue(ApprovalCommands.isCommand(message.text()));
+    }
+
+    @Test
+    void aDenyAllButtonBecomesTheBatchDenyCommand() {
+        MessagingMessage message = ApprovalCallbacks.toCommand("telegram", "42", "7",
+                ApprovalCards.denyAllPayload(ID)).orElseThrow();
+
+        assertEquals("/deny batch " + ID, message.text());
+    }
+
+    @Test
+    void aForgedBatchPayloadNeverBecomesACommand() {
+        assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approveall:short").isEmpty());
+        assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approveall:" + ID + ":x").isEmpty());
+        assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:denyall:" + ID + "\n/approve " + ID).isEmpty());
     }
 }

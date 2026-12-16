@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.logging.Log;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +50,7 @@ public final class AgentTurn {
     private final List<String> tools = new CopyOnWriteArrayList<>();
     private final AtomicInteger facts = new AtomicInteger();
     private final AtomicBoolean closed = new AtomicBoolean();
+    private final List<Runnable> afterClose = new ArrayList<>();
     private final Map<Object, String> toolResults = new ConcurrentHashMap<>();
     private volatile Integer inputTokens;
     private volatile Integer outputTokens;
@@ -196,6 +198,45 @@ public final class AgentTurn {
             return;
         }
         OPEN.remove(conversation, this);
+        try {
+            logClosed(outcome, failure);
+        } finally {
+            runAfterClose();
+        }
+    }
+
+    /**
+     * Registers work to run once this turn has closed, in registration order, whatever the outcome. Returns
+     * {@code false} without registering when the turn is already closed, so the caller does the work itself. The
+     * check and the registration are one step against {@link #close(String, FailureSummary)}, so work is never
+     * left behind by a turn that closes at the same moment.
+     */
+    public boolean afterClose(Runnable action) {
+        synchronized (afterClose) {
+            if (closed.get()) {
+                return false;
+            }
+            afterClose.add(action);
+            return true;
+        }
+    }
+
+    private void runAfterClose() {
+        List<Runnable> actions;
+        synchronized (afterClose) {
+            actions = List.copyOf(afterClose);
+            afterClose.clear();
+        }
+        for (Runnable action : actions) {
+            try {
+                action.run();
+            } catch (RuntimeException failure) {
+                Log.warnf("Work registered on a closed agent turn failed (%s)", failure.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private void logClosed(String outcome, FailureSummary failure) {
         long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
         putMdc();
         try {
