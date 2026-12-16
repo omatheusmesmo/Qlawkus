@@ -114,4 +114,47 @@ class SlackCardBlocksTest {
         MessageCard card = MessageCard.builder(CardKind.NOTICE, state, "Title").build();
         return SlackCardBlocks.attachments(card, BRAND).getFirst().color();
     }
+
+    @Test
+    void withButtonsTheCardCarriesOneActionsBlockAndNoCommandLine() throws Exception {
+        JsonNode expected = JSON.readTree("""
+                [{"color":"#C0392B","blocks":[
+                  {"type":"header","text":{"type":"plain_text","text":"%s Approval needed"}},
+                  {"type":"section","text":{"type":"mrkdwn","text":"Qlawkus wants to run a shell command."}},
+                  {"type":"actions","elements":[
+                    {"type":"button","text":{"type":"plain_text","text":"Approve"},"style":"primary",
+                     "action_id":"qa:approve:%s","value":"qa:approve:%s"},
+                    {"type":"button","text":{"type":"plain_text","text":"Deny"},"style":"danger",
+                     "action_id":"qa:deny:%s","value":"qa:deny:%s"}]}
+                ]}]
+                """.formatted(BrandMarks.NEEDS_YOU, ID, ID, ID, ID));
+        MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
+                .line(new UntrustedText("Qlawkus wants to run a shell command."))
+                .action(new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE))
+                .action(new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE))
+                .build();
+
+        assertEquals(expected, JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND, true)));
+    }
+
+    @Test
+    void aNeutralButtonHasNoStyleAndAButtonLabelIsPlainText() {
+        MessageCard card = MessageCard.builder(CardKind.QUESTION, CardState.NEEDS_YOU, "Question")
+                .action(new CardAction("repo *a*", "qc:0123456789abcdef:0", "/answer x", CardTone.NEUTRAL))
+                .build();
+
+        JsonNode button = JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND, true)).get(0).get("blocks").get(1)
+                .get("elements").get(0);
+
+        assertEquals(null, button.get("style"));
+        assertEquals("plain_text", button.get("text").get("type").asText());
+        assertEquals("repo *a*", button.get("text").get("text").asText());
+    }
+
+    @Test
+    void aCardWithoutActionsGetsNoActionsBlockEvenWithButtonsOn() {
+        MessageCard card = MessageCard.builder(CardKind.NOTICE, CardState.DONE, "Done").build();
+
+        assertEquals(1, JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND, true)).get(0).get("blocks").size());
+    }
 }

@@ -14,12 +14,14 @@ import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import io.smallrye.mutiny.Uni;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -37,6 +39,7 @@ class SlackProviderAdapterTest {
     private SlackApiClient apiClient;
     private SlackConfig config;
     private MessagingOrchestrator orchestrator;
+    private MessagingAuthService authService;
 
     @BeforeEach
     void setUp() {
@@ -48,6 +51,8 @@ class SlackProviderAdapterTest {
         adapter.apiClient = apiClient;
         adapter.config = config;
         adapter.orchestrator = orchestrator;
+        authService = Mockito.mock(MessagingAuthService.class);
+        adapter.authService = authService;
         adapter.brand = BRAND;
         adapter.sessionThreads = new SlackSessionThreads(new InMemorySessionStore(), apiClient, config);
 
@@ -188,5 +193,67 @@ class SlackProviderAdapterTest {
         ChannelCapabilities expected = ChannelCapabilities.of(40000, Feature.NATIVE_THREADS, Feature.MESSAGE_EDITING);
 
         assertEquals(expected, adapter.capabilities());
+    }
+
+    @Test
+    void declaresButtonsOnlyWhenASigningSecretLetsAPressBeVerified() {
+        when(config.signingSecret()).thenReturn(Optional.of("secret"));
+
+        assertEquals(ChannelCapabilities.of(40000, Feature.NATIVE_THREADS, Feature.BUTTONS, Feature.MESSAGE_EDITING),
+                adapter.capabilities());
+    }
+
+    @Test
+    void anApprovalCardGetsButtonsOnlyWithASigningSecret() throws Exception {
+        when(apiClient.postCard(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
+        ArgumentCaptor<SlackApiClient.CardMessageRequest> sent = ArgumentCaptor.forClass(
+                SlackApiClient.CardMessageRequest.class);
+
+        adapter.sendCard("C1", approvalCard()).await().indefinitely();
+        when(config.signingSecret()).thenReturn(Optional.of("secret"));
+        adapter.sendCard("C1", approvalCard()).await().indefinitely();
+
+        verify(apiClient, times(2)).postCard(any(), sent.capture());
+        String without = new ObjectMapper().writeValueAsString(sent.getAllValues().get(0).attachments());
+        String with = new ObjectMapper().writeValueAsString(sent.getAllValues().get(1).attachments());
+        assertFalse(without.contains("\"actions\""));
+        assertTrue(with.contains("\"actions\""));
+    }
+
+    @Test
+    void aPressOnApproveBecomesTheTypedCommandFromThePresser() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+
+        adapter.handlePress(press("U1", "C1", ApprovalCards.approvePayload(ID))).await().indefinitely();
+
+        ArgumentCaptor<MessagingMessage> processed = ArgumentCaptor.forClass(MessagingMessage.class);
+        verify(orchestrator).process(processed.capture());
+        assertEquals("/approve " + ID, processed.getValue().text());
+        assertEquals("U1", processed.getValue().userId());
+        assertEquals("C1", processed.getValue().chatId());
+    }
+
+    @Test
+    void aPressFromSomeoneOutsideTheAllowlistIsRefused() {
+        when(authService.isAuthorized(any())).thenReturn(false);
+
+        adapter.handlePress(press("U9", "C1", ApprovalCards.approvePayload(ID))).await().indefinitely();
+
+        verify(orchestrator, never()).process(any());
+    }
+
+    @Test
+    void aPressWithAPayloadThisFeatureDidNotCreateIsIgnored() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+
+        adapter.handlePress(press("U1", "C1", "something-else")).await().indefinitely();
+        adapter.handlePress(new SlackInteraction("view_submission", null, null, null)).await().indefinitely();
+
+        verify(orchestrator, never()).process(any());
+    }
+
+    private static SlackInteraction press(String user, String channel, String value) {
+        return new SlackInteraction("block_actions", new SlackInteraction.User(user),
+                new SlackInteraction.Channel(channel), List.of(new SlackInteraction.Action(value, value)));
     }
 }

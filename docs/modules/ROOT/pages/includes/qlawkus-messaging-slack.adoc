@@ -28,5 +28,26 @@ endif::add-copy-button-to-env-var[]
 |string
 |required icon:exclamation-circle[title=Configuration property is required]
 
+a| [[qlawkus-messaging-slack_qlawkus-messaging-slack-signing-secret]] [.property-path]##link:#qlawkus-messaging-slack_qlawkus-messaging-slack-signing-secret[`+++qlawkus.messaging.slack.signing-secret+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.slack.signing-secret+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Signing secret of the Slack App (Basic Information, App Credentials). When set, every request to the events endpoint and to the interactivity endpoint must carry a valid `X-Slack-Signature` made within the last 5 minutes, and cards carry real Approve and Deny buttons. Without it the events endpoint accepts unsigned requests as before, button presses are refused, and cards name the typed commands instead.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_SLACK_SIGNING_SECRET+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_SLACK_SIGNING_SECRET+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 |===
 
