@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The capability-omission proof: this distribution carries the console without the voice extension, so the
- * voice page is not served and the navigation has no Voice entry to link to it.
+ * voice URL is not served, the chat page offers no voice layer and the navigation has no Voice entry.
  */
 @QuarkusTest
 class ConsoleVoiceAbsentTest {
@@ -31,5 +31,22 @@ class ConsoleVoiceAbsentTest {
                 .then().statusCode(200)
                 .body(not(containsString("href=\"/console/voice\"")))
                 .body(containsString("href=\"/console/chat\""));
+    }
+
+    @Test
+    void theChatPageOffersNoVoiceLayerWithoutTheExtension() {
+        ConsoleAuth.session()
+                .when().get("/console/chat")
+                .then().statusCode(200)
+                .body(not(containsString("id=\"chat-voice\"")))
+                .body(not(containsString("voice-layer")))
+                .body(not(containsString("/console/voice.js")));
+    }
+
+    @Test
+    void theVoiceLayerFragmentIsNotServedWithoutTheExtension() {
+        ConsoleAuth.session()
+                .when().get("/console/voice/layer")
+                .then().statusCode(404);
     }
 }

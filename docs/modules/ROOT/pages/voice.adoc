@@ -151,18 +151,18 @@ From there:
 
 == Live voice sessions (console)
 
-The console can hold a live, two-way voice conversation with the agent. It is optional: it ships in the `qlawkus-console-voice` extension (composition capability `console.voice`), and a distribution without it has no Voice page and no navigation entry for one. The page is at `/console/voice`, behind the same credentials as the rest of the console.
+The console can hold a live, two-way voice conversation with the agent. It is optional: it ships in the `qlawkus-console-voice` extension (composition capability `console.voice`), and a distribution without it has no Voice button on the chat page. Voice is a full-screen layer on `/console/chat`, behind the same credentials as the rest of the console; `/console/voice` redirects to `/console/chat?mode=voice`.
 
 This is separate from the voice notes above. Voice notes transcribe one complete audio message from a chat channel. A live session streams your microphone from the browser and speaks the replies back as they are produced.
 
-=== Using the page
+=== Using the layer
 
-1. Open *Voice* in the console navigation and press *Start*. The browser asks for microphone permission once.
+1. Open *Chat*, press *Voice* and then *Start*. The browser asks for microphone permission once.
 2. Speak. In hands-free mode the page detects speech and sends the utterance when you stop; after the quiet time (`hangover`, 0.8 seconds by default) the transcript appears and the agent answers. In push-to-talk mode, hold *Space* or the *Hold to talk* button while you speak.
-3. The reply is spoken sentence by sentence and typed into the conversation as it streams. Speak, press *Interrupt*, or press *Escape* to stop it.
-4. *Mute* keeps the session open without sending audio. *Stop* ends the session: the microphone is released and the server closes it.
+3. The reply is spoken sentence by sentence and typed into the conversation as it streams. Speak, press *Interrupt*, or press *Escape* to stop it. When nothing is playing, *Escape* closes the layer.
+4. *Mute* keeps the session open without sending audio. *Stop* ends the session: the microphone is released and the server closes it. Closing the layer ends the session the same way.
 
-The centre of the page is a visual that needs no text to read:
+The centre of the layer is a visual that needs no text to read:
 
 * *Idle* and *muted* breathe quietly.
 * *Listening* (warm orange) follows the microphone's frequency spectrum, so your voice shows as it arrives.
@@ -177,7 +177,7 @@ Use headphones. Without them the agent's voice can reach the microphone and be t
 
 If the microphone cannot be used (permission denied, no device, a page that is not served over HTTPS or localhost, or a browser without AudioWorklet), the page says why and keeps the session open for the text box below the conversation.
 
-Turns use the session you choose on the voice page. Open `/console/voice?sessionId=<id>` (or start from *Sessions* or *Chat*) so the WebSocket carries that id; with no parameter the resolver picks the voice origin's default, the same main session `/api/chat` uses when shared context is on. The page heading shows the session title. An unknown or closed id is refused at connect time with a clear error, like the per-owner session limit.
+Turns use the session the chat shows. Pick it in the chat's session selector (or open `/console/chat?sessionId=<id>&mode=voice`, or start from *Sessions*) so the WebSocket carries that id; with no parameter the resolver picks the voice origin's default, the same main session `/api/chat` uses when shared context is on. The page heading shows the session title. An unknown or closed id is refused at connect time with a clear error, like the per-owner session limit.
 
 === Languages
 

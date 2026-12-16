@@ -50,7 +50,7 @@ const PAGES = [
     ["permissions", "/console/permissions"],
     ["crews", "/console/crews"],
     ["activity", "/console/activity"],
-    ["voice", "/console/voice"],
+    ["voice", "/console/chat?mode=voice"],
     ["specialists", "/console/specialists"],
     ["artifacts", "/console/artifacts"],
     ["memory", "/console/memory"],
@@ -194,6 +194,9 @@ try {
             await page.waitForTimeout(1500);
             if (slug === "chat") {
                 await chatWithSampleReply(page);
+            }
+            if (slug === "voice") {
+                await page.waitForSelector("#voice-toggle");
             }
             if (slug === "permissions") {
                 await page.locator(".permission-why summary").first().click();

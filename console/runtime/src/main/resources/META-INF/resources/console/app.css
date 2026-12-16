@@ -1741,3 +1741,11 @@ p.ov-label { margin: 0 0 8px; }
 .chat-approval-result:empty { display: none; }
 .chat-history-note { margin: 0 0 10px; text-align: center; font-size: 13px; color: var(--muted); }
 .chat-load-earlier { display: block; margin: 0 auto 12px; }
+.chat-voice { display: inline-flex; align-items: center; gap: 8px; }
+.voice-layer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: var(--text); background: var(--bg); overflow-y: auto; }
+.voice-layer[open] { display: flex; flex-direction: column; }
+.voice-layer::backdrop { background: rgb(0 0 0 / 0.6); }
+.voice-layer-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--border); }
+.voice-layer-head h2 { margin: 0; font-size: 18px; }
+.voice-layer-body { flex: 1; padding: 0 28px 28px; }
+.voice-layer .voice { margin-top: 20px; }

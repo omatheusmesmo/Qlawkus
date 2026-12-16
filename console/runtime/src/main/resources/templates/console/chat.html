@@ -6,6 +6,11 @@
     <script src="/console/markdown.js" defer></script>
     <script src="/console/diagrams.js" defer></script>
     <script src="/console/chat.js" defer></script>
+    {#if inject:consoleNavigation.voiceEnabled}
+    <script src="/console/voice-orb.js" defer></script>
+    <script src="/console/voice.js" defer></script>
+    <script src="/console/chat-voice.js" defer></script>
+    {/if}
 {/head}
 <header class="content-head">
     <h1>Chat</h1>
@@ -54,6 +59,12 @@
                     </button>
                     <input type="file" id="chat-attachments" name="attachments" accept=".pdf,.png,.jpg,.jpeg" multiple hidden>
                     {/if}
+                    {#if inject:consoleNavigation.voiceEnabled}
+                    <button type="button" class="btn btn-secondary chat-voice" id="chat-voice" aria-haspopup="dialog" aria-controls="voice-layer">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 15a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v5.6A3.2 3.2 0 0 0 12 15Zm6.2-3.2a6.2 6.2 0 0 1-12.4 0M12 18.8V22"/></svg>
+                        <span>Voice</span>
+                    </button>
+                    {/if}
                     <span class="chat-keys" aria-hidden="true">Enter sends, Shift+Enter adds a line</span>
                 </div>
                 <button type="submit" class="btn btn-primary" id="chat-send">Send</button>
@@ -64,4 +75,13 @@
         {/if}
     </form>
 </section>
+{#if inject:consoleNavigation.voiceEnabled}
+<dialog class="voice-layer" id="voice-layer" aria-labelledby="voice-layer-title" data-layer="/console/voice/layer">
+    <header class="voice-layer-head">
+        <h2 id="voice-layer-title">Voice</h2>
+        <button type="button" class="btn btn-secondary" id="voice-layer-close">Close</button>
+    </header>
+    <div class="voice-layer-body" id="voice-layer-body"></div>
+</dialog>
+{/if}
 {/include}

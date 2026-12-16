@@ -11,6 +11,7 @@
 
   var log = document.getElementById('chat-log');
   var empty = document.getElementById('chat-empty');
+  var emptyNode = empty;
   var errorLine = document.getElementById('chat-error');
   var input = document.getElementById('chat-input');
   var send = document.getElementById('chat-send');
@@ -244,6 +245,28 @@
           olderButton.removeAttribute('aria-busy');
         }
       });
+  }
+
+  function reloadHistory() {
+    if (streaming) {
+      return;
+    }
+    Array.prototype.slice.call(log.children).forEach(function (node) {
+      if (node !== emptyNode) {
+        log.removeChild(node);
+      }
+    });
+    if (emptyNode && !emptyNode.parentNode) {
+      log.appendChild(emptyNode);
+    }
+    empty = emptyNode;
+    history = null;
+    older = null;
+    olderButton = null;
+    historyNote = null;
+    cursor = null;
+    liveStarted = false;
+    loadHistory();
   }
 
   function copyText(text, button) {
@@ -766,4 +789,13 @@
   input.addEventListener('input', fitInput);
   input.focus({ preventScroll: true });
   loadHistory();
+
+  window.QkChat = {
+    stopTurn: function () {
+      if (streaming) {
+        stop();
+      }
+    },
+    reloadHistory: reloadHistory
+  };
 })();

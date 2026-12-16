@@ -1,9 +1,8 @@
-(function () {
-    "use strict";
+"use strict";
 
-    var panel = document.getElementById("voice");
+function mountVoice(panel) {
     if (!panel) {
-        return;
+        return null;
     }
     function $(id) {
         return document.getElementById(id);
@@ -1071,12 +1070,13 @@
     pttButton.addEventListener("pointerleave", releaseToTalk);
     pttButton.addEventListener("pointercancel", releaseToTalk);
 
+    function layerOpen() {
+        var layer = panel.closest("dialog");
+        return !layer || layer.open;
+    }
+
     window.addEventListener("keydown", function (event) {
-        if (event.code === "Escape" && (busy() || playing)) {
-            interruptReply();
-            return;
-        }
-        if (event.code !== "Space" || mode !== "ptt" || isTypingTarget(event.target)) {
+        if (event.code !== "Space" || mode !== "ptt" || !layerOpen() || isTypingTarget(event.target)) {
             return;
         }
         event.preventDefault();
@@ -1086,7 +1086,7 @@
     });
 
     window.addEventListener("keyup", function (event) {
-        if (event.code === "Space" && mode === "ptt" && !isTypingTarget(event.target)) {
+        if (event.code === "Space" && mode === "ptt" && layerOpen() && !isTypingTarget(event.target)) {
             event.preventDefault();
             releaseToTalk();
         }
@@ -1120,4 +1120,17 @@
     showThreshold();
     refreshDevices();
     render();
-})();
+
+    return {
+        stop: stop,
+        interrupt: function () {
+            if (!busy() && !playing) {
+                return false;
+            }
+            interruptReply();
+            return true;
+        }
+    };
+}
+
+window.QkVoice = { mount: mountVoice };

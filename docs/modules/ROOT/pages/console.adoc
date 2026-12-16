@@ -60,7 +60,7 @@ Once forwarded headers are trusted, any client that can reach the agent port dir
 
 == Navigation
 
-The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Activity, Voice), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
+The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
 
 On a narrow screen (900 px or less) the sidebar becomes a slim top bar with a menu button. The menu opens as a drawer: focus moves into it, Tab stays inside it, and Escape or a tap outside closes it and returns focus to the button. The first Tab stop on every page is a link that skips straight to the content.
 
@@ -226,11 +226,13 @@ Filter the timeline by kind, outcome, or *Only waiting on me* without leaving th
 ++++
 <picture>
 <source srcset="{html-image-root}console/voice-dark.png" media="(prefers-color-scheme: dark)">
-<img src="{html-image-root}console/voice-light.png" alt="The Voice page with the microphone controls and the live transcript" width="1280" height="800" loading="lazy">
+<img src="{html-image-root}console/voice-light.png" alt="The voice layer over the chat, with the microphone controls and the live transcript" width="1280" height="800" loading="lazy">
 </picture>
 ++++
 
-`/console/voice` holds a live, two-way voice conversation: press *Start*, speak, and the reply is spoken back sentence by sentence while it is typed into the transcript. It needs the optional `console.voice` capability and a speech-to-text and text-to-speech provider; see xref:voice.adoc#_live_voice_sessions_console[the live voice section] for the controls, the language selector and the limits.
+Voice is not a page of its own: it is a full-screen layer on the Chat page. With the optional `console.voice` capability, the chat has a *Voice* button; it opens the layer as a modal dialog (focus stays inside it and the chat behind is inert), where you press *Start*, speak, and the reply is spoken back sentence by sentence while it is typed into the transcript. `/console/chat?mode=voice` opens the layer directly, and the old `/console/voice` address redirects there (with `?sessionId=` kept). A console without the capability shows no button.
+
+*Escape* has one meaning: while the agent is replying it interrupts the reply, and when nothing is going on it closes the layer. Closing the layer, by *Close* or *Escape*, ends the voice session and cancels a turn still running; the chat log behind it then reloads and shows the spoken turns like any others. Opening the layer while a typed reply is streaming stops that reply first, the same way the *Stop* button does. It needs a speech-to-text and text-to-speech provider; see xref:voice.adoc#_live_voice_sessions_console[the live voice section] for the controls, the language selector and the limits.
 
 === Specialists
 
