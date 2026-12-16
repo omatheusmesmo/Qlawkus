@@ -38,16 +38,48 @@ public final class CardTextRenderer {
         card.footer().filter(footer -> !footerNamedByCommand(footer, commands))
                 .ifPresent(footer -> lines.add(dialect.escape(footer)));
         if (!commands.isEmpty()) {
-            lines.add(dialect.escape("Reply " + String.join(" or ", commands) + "."));
+            lines.add(dialect.escape(replyLine(commands)));
         }
         return String.join("\n", lines);
+    }
+
+    /**
+     * The line that names the typed commands. Commands that end in the same argument (the request id of
+     * {@code /approve 7f3a} and {@code /deny 7f3a}) name it once: "Reply /approve or /deny followed by 7f3a."
+     */
+    public static String replyLine(List<String> commands) {
+        String sharedArgument = sharedArgument(commands);
+        if (sharedArgument.isEmpty()) {
+            return "Reply " + String.join(" or ", commands) + ".";
+        }
+        List<String> verbs = commands.stream().map(command -> command.substring(0, command.indexOf(' '))).toList();
+        return "Reply " + String.join(" or ", verbs) + " followed by " + sharedArgument + ".";
+    }
+
+    private static String sharedArgument(List<String> commands) {
+        if (commands.size() < 2) {
+            return "";
+        }
+        String argument = null;
+        for (String command : commands) {
+            int space = command.indexOf(' ');
+            if (space < 0 || space == command.length() - 1) {
+                return "";
+            }
+            String rest = command.substring(space + 1);
+            if (argument != null && !argument.equals(rest)) {
+                return "";
+            }
+            argument = rest;
+        }
+        return argument;
     }
 
     /**
      * Whether the footer's last word (the request id in "Request 7f3a") is a whole word of a typed command, so the
      * reply line already shows it and the footer would repeat it.
      */
-    private static boolean footerNamedByCommand(String footer, List<String> commands) {
+    public static boolean footerNamedByCommand(String footer, List<String> commands) {
         if (footer.isBlank()) {
             return false;
         }
