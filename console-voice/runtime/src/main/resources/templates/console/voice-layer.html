@@ -1,17 +1,3 @@
-{#include console/base}
-{#title}Qlawkus Console - Voice{/title}
-{#head}
-    <script src="/console/voice-orb.js" defer></script>
-    <script src="/console/voice.js" defer></script>
-{/head}
-<header class="content-head">
-    <h1>Voice</h1>
-    <p class="lede">Talk with the agent out loud in <strong>{sessionTitle}</strong>. Speak, hear the reply, and interrupt whenever you like.</p>
-    {#if unknown}
-    <p class="chat-error" role="alert">That session is closed or does not exist. Showing the main session.</p>
-    {/if}
-</header>
-
 <section class="voice" id="voice" data-socket="{socketPath}" data-session-id="{sessionId}" data-worklet="/console/voice-capture.js" data-hangover-ms="{hangoverMs}" data-speech-threshold="{speechThreshold}" data-max-utterance-ms="{maxUtteranceMs}">
     <div class="voice-body">
         <div class="voice-stage">
@@ -68,4 +54,3 @@
     <p class="voice-footnote" id="voice-adapter" data-buffered="true">Speech output: buffered, one sentence at a time.</p>
     <p class="voice-footnote">Use headphones so the agent's voice is not picked up by the microphone and taken for your interruption.</p>
 </section>
-{/include}

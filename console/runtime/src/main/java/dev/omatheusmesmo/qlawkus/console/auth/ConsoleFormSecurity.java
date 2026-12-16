@@ -25,6 +25,7 @@ public class ConsoleFormSecurity {
                 "/console/time.js",
                 "/console/htmx.min.js",
                 "/console/chat.js",
+                "/console/chat-voice.js",
                 "/console/config.js",
                 "/console/mcp.js",
                 "/console/specialists.js",
