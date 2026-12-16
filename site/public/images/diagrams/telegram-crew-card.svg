@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" width="720" height="300" role="img" aria-labelledby="t d">
+  <title id="t">Telegram: one crew message and an expandable tool trace</title>
+  <desc id="d">In a Telegram chat, Qlawkus posts one crew message with the crew title, a progress bar and each worker with its mark, and edits that same message as workers settle, so the crew stays a single message. Below an answered turn, a one-line summary such as 2 tools, 1.6 seconds opens an expandable quote that lists every tool call of the turn.</desc>
+  <style>
+    svg { --bg: #faf8f6; --surface: #ffffff; --text: #232027; --muted: #5f5a64; --border: #b9b2aa;
+          --accent: #b85609; --quote: #3b6fb0; --quote-fill: #e9f0f9; }
+    @media (prefers-color-scheme: dark) {
+      svg { --bg: #15131a; --surface: #1d1a23; --text: #ece9f0; --muted: #a9a3b1; --border: #5a5466;
+            --accent: #f2a45c; --quote: #7fa8dc; --quote-fill: #1c2a3d; }
+    }
+    text { font-family: "Manrope", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; fill: var(--text); font-size: 14px; }
+    .small { font-size: 12px; fill: var(--muted); }
+    .head { font-weight: 700; font-size: 15px; }
+    .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+    .quote { fill: var(--quote-fill); stroke: var(--quote); stroke-width: 1.5; }
+    .bar { fill: var(--quote); }
+    .mark { fill: var(--accent); font-weight: 700; }
+    .c { text-anchor: middle; }
+  </style>
+  <rect class="box" x="24" y="24" width="300" height="252" rx="12"/>
+  <text x="174" y="52" class="head c">Crew message</text>
+  <rect class="box" x="44" y="72" width="260" height="120" rx="10"/>
+  <text x="60" y="98" class="head"><tspan class="mark">◆</tspan> Crew running</text>
+  <text x="60" y="122" class="small">▰▰▱▱ 2/4</text>
+  <text x="60" y="144" class="small">● changelog   ◐ build</text>
+  <text x="60" y="164" class="small">○ docs        ● tests</text>
+  <text x="174" y="226" class="small c">The same message is edited</text>
+  <text x="174" y="246" class="small c">as each worker settles</text>
+  <rect class="box" x="396" y="24" width="300" height="252" rx="12"/>
+  <text x="546" y="52" class="head c">Tool trace</text>
+  <text x="416" y="92">2 tools, 1.6s</text>
+  <rect class="bar" x="416" y="108" width="4" height="64" rx="2"/>
+  <rect class="quote" x="424" y="108" width="252" height="64" rx="6"/>
+  <text x="438" y="132" class="small">📊 queryMetrics (0.4s)</text>
+  <text x="438" y="154" class="small">🔎 webSearch (1.2s)</text>
+  <text x="546" y="206" class="small c">One tap opens the quote;</text>
+  <text x="546" y="226" class="small c">Telegram collapses it by default</text>
+</svg>

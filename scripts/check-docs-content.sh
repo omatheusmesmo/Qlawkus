@@ -23,7 +23,7 @@ for href in $pages; do
   done
 done
 
-for svg in composition-flow memory-layers model-chain redeploy-sequence shutdown-sequence; do
+for svg in composition-flow memory-layers model-chain redeploy-sequence shutdown-sequence telegram-crew-card; do
   f="$root/site/public/images/diagrams/$svg.svg"
   [ -s "$f" ] || { fail "missing diagram $f"; continue; }
   grep -q '<title' "$f" || fail "$svg.svg has no <title>"

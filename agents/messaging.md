@@ -74,7 +74,7 @@ Telegram's identity is the profile, the reactions and the native card; the behav
 - `TelegramCardRenderer` escapes every value. Outside code the full MarkdownV2 set is escaped; inside a field's code span only the backtick and the backslash are, because Telegram reads nothing else there. Adding a character to either set needs a test that pins it.
 - A card is sent with `link_preview_options.is_disabled` on every send and edit. A native send that fails falls back to plain text (no `parse_mode`), deliberately not MarkdownV2: a markup bug must not also silence the fallback that tells the owner about the request.
 - `sendCard` returns the Telegram message id, which `updateCard` edits: the text first, then the keyboard (`editMessageReplyMarkup`, empty to remove it). A failed edit sends the card again as a new message rather than dropping the update.
-- The tool trace (expandable blockquote) and the live crew card are not built yet.
+- `TelegramToolTrace` draws the closing status message (summary line plus the trace in an expandable blockquote, oldest lines dropped to fit 4096 characters). `TelegramCrewLiveCardListener` observes `CrewLiveCardEvent` for provider `telegram`: `STARTED` sends the card and keeps its message id by crew in memory only, `PROGRESS` and `SETTLED` edit it through `updateCard` (a failed edit re-sends and the new id replaces the old one), and `SETTLED` forgets the crew. A progress event for a crew with no remembered card is dropped, never sent as a new message. Telegram has no thread for a crew, so the event's `threadLine` is ignored.
 
 
 ## Discord reactions
