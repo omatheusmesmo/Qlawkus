@@ -217,7 +217,7 @@ services:
       OLLAMA_HOST: "http://ollama:11434"
 
   tts-init:
-    image: curlimages/curl:8.23.0
+    image: curlimages/curl:8.24.0
     user: "0:0"
     volumes:
       - tts-voices:/voices
