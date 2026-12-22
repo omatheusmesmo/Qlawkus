@@ -87,7 +87,7 @@ public class SecondaryChatGuard {
         String workload = resolve(WorkloadContext.current());
         currentFallback.set(new PrimaryChatGuard.Tier(AgentMeters.TIER_FALLBACK, ollama));
         try {
-            return guards.get(workload).get(() -> ModelTimeoutException.guarding(secondary));
+            return guards.get(workload).get(() -> ModelTimeoutException.guarding(() -> ProviderUnavailableException.guarding(secondary)));
         } finally {
             currentFallback.remove();
         }

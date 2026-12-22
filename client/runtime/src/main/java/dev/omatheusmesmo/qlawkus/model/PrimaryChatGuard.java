@@ -178,7 +178,7 @@ public class PrimaryChatGuard {
     public ChatResponse callWithoutFallback(Supplier<ChatResponse> primary) {
         String workload = resolve(WorkloadContext.current());
         currentFallback.remove();
-        return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(primary)));
+        return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(() -> ProviderUnavailableException.guarding(primary))));
     }
 
     /**
@@ -198,7 +198,7 @@ public class PrimaryChatGuard {
         String workload = resolve(WorkloadContext.current());
         currentFallback.set(new Tier(tier, fallback));
         try {
-            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(primary)));
+            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(() -> ProviderUnavailableException.guarding(primary))));
         } finally {
             currentFallback.remove();
         }
