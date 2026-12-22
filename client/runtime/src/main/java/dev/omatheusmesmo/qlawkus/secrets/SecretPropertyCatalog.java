@@ -31,6 +31,7 @@ public final class SecretPropertyCatalog {
             "quarkus.langfuse.secret-key",
             "quarkus.datasource.password",
             "quarkus.datasource.\"google-auth\".password",
+            "quarkus.datasource.brag.password",
             "quarkus.datasource.\"brag\".password",
             "quarkus.http.auth.session.encryption-key"
     );
