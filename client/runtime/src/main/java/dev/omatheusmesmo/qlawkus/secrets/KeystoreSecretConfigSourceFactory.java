@@ -7,7 +7,10 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.microprofile.config.spi.ConfigSource;
 import org.jboss.logging.Logger;
@@ -38,6 +41,8 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     private static final int DEFAULT_ORDINAL = 350;
     private static final String NAME = "QlawkusKeystoreSecrets";
     private static final Logger LOG = Logger.getLogger(KeystoreSecretConfigSourceFactory.class);
+    private static final Pattern QUOTED_DATASOURCE =
+            Pattern.compile("(quarkus\\.(?:datasource|flyway|hibernate-orm))\\.\"([a-z0-9]+)\"(\\..*)?");
 
     @Override
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext context) {
@@ -126,17 +131,31 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
         Map<String, String> stored = KeystoreSecrets.readAll(location, secret);
         MappedConfigNames mapped = MappedConfigNames.classpath();
         Map<String, String> usable = new LinkedHashMap<>();
+        Map<String, String> renamed = new LinkedHashMap<>();
         stored.forEach((alias, value) -> {
             if (mapped.rejects(alias)) {
                 if (!SecretPropertyCatalog.isSecret(alias)) {
                     LOG.warnf("The keystore entry '%s' is not a property of this agent and is not used. "
                             + "Remove it with keytool -delete, or check the name for a typo.", alias);
                 }
-            } else {
-                usable.put(alias, value);
+                return;
             }
+            String plain = unquotedDatasourceName(alias);
+            (plain.equals(alias) ? usable : renamed).put(plain, value);
         });
+        renamed.forEach(usable::putIfAbsent);
         return usable;
+    }
+
+    /**
+     * The alias with the quotes dropped from a datasource name that needs none. The extensions and
+     * {@code NamedDatasourceConfigSource} spell {@code brag} plain, and SmallRye warns SRCFG01009 at every boot
+     * when the same map key also exists quoted, then keeps only one spelling's values. A name with a hyphen,
+     * such as {@code google-auth}, keeps the quotes Quarkus requires for it.
+     */
+    private static String unquotedDatasourceName(String alias) {
+        Matcher quoted = QUOTED_DATASOURCE.matcher(alias);
+        return quoted.matches() ? quoted.group(1) + "." + quoted.group(2) + Objects.requireNonNullElse(quoted.group(3), "") : alias;
     }
 
     private static URL resolve(String path) {
