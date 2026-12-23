@@ -44,6 +44,22 @@ jobs:
       - name: Build with Maven (JVM)
         run: ./mvnw -B clean install -Dci=true -Dno-format -ntp
 
+      - name: Publish the token report
+        run: |
+          {
+            echo "## Tokens per turn"
+            echo ""
+            cat app/target/token-report/tokens.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the token report
+        uses: actions/upload-artifact@v6
+        with:
+          name: token-report
+          path: app/target/token-report/
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Live provider contract
         env:
           LLM_API_KEY: ${{ secrets.NVIDIA_API_KEY }}

@@ -813,7 +813,6 @@ To find the cause of each outcome:
 * `Reply delivery failed` with `HTTP 401` or `HTTP 403`: the reply never reached the platform, and the line says `Check the <platform> bot token.`. The bot token or the bot's permissions are the place to look. A `404` on Discord means the channel does not exist or is not visible to the bot. A `400` is a rejected request, and on Telegram a wrong chat id is reported that way. Discord's `providerCode` narrows the cause further.
 * `outcome=cancelled`: the caller went away before the turn finished; there is no error to find.
 
-
 == Native footprint
 
 The selling point of composing the agent from capabilities is that an unselected one never reaches the binary: the manifest decides the dependencies before the build, so a distribution that leaves a capability out carries no code for it. That claim is measured, not assumed.
@@ -907,6 +906,20 @@ What grows, and what does not:
 * *The prompt* stays about the same: recall adds at most `qlawkus.agent.active-memory.max-results` facts and the skill index at most `qlawkus.skills.max-injected` lines. The largest request grew by less than 2% from 0 to 20000 facts and by 5% from 0 to 100 skills, and was no larger at 500.
 
 xref:storage.adoc#_when_to_move_to_postgresql[When to move to PostgreSQL] turns this into a rule.
+
+== Tokens per turn
+
+The nightly build also records what each kind of turn sends to the model, by part of the prompt: the instructions and persona, the owner profile, the skill index, the tool definitions, the state and clock, the recalled memory, the earlier messages, this message, and the tool calls with their results. The scenarios are a greeting, a question answered from memory, a chain of three tools, a scheduled task and a crew worker. The table is in the run's job summary, and the `token-report` artifact, kept for 90 days, holds the same numbers as JSON, so two runs can be compared.
+
+`TokenReportTest` measures the reference distribution against a scripted model, on an empty state, so it spends no real tokens and two runs differ only by what the code changed. It runs with the other tests of `app/`:
+
+[source,bash]
+----
+mvn test -pl app -am -Dtest=TokenReportTest -Dsurefire.failIfNoSpecifiedTests=false
+cat app/target/token-report/tokens.md
+----
+
+Tokens are counted at three characters each, as the xref:architecture.adoc[context window check] does. That is high for English text, so read the numbers as a comparison between parts and between runs, not as a bill; the `Agent turn` log line has what the provider reported. A turn with several model calls sends the prompt once for each call, and the table adds them up. The last row is what the agent spends after the answer, to extract facts and skills.
 
 == What an idle agent does
 
