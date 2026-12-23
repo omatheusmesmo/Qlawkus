@@ -561,4 +561,18 @@
       </plugin>
     </plugins>
   </build>
+  <profiles>
+    <profile>
+      <id>native-report</id>
+      <activation>
+        <property>
+          <name>native.report</name>
+        </property>
+      </activation>
+      <properties>
+        <quarkus.native.enable-reports>true</quarkus.native.enable-reports>
+        <quarkus.native.additional-build-args-append>-H:+UnlockExperimentalVMOptions,-H:+GenerateEmbeddedResourcesFile,-H:-UnlockExperimentalVMOptions</quarkus.native.additional-build-args-append>
+      </properties>
+    </profile>
+  </profiles>
 </project>
