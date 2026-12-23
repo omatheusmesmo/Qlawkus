@@ -135,9 +135,8 @@ class SessionResolverTest {
     }
 
     @Test
-    void theHeartbeatAndTheStartupThoughtKeepTheirOwnConversations() {
+    void theHeartbeatKeepsItsOwnConversation() {
         assertEquals(ConversationId.HEARTBEAT, idOf(SessionRequest.of(SessionOrigin.HEARTBEAT)));
-        assertEquals(ConversationId.SYSTEM, idOf(SessionRequest.of(SessionOrigin.STARTUP)));
     }
 
     @Test

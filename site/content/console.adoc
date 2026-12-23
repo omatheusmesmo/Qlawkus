@@ -395,6 +395,8 @@ The Overview answers "is the agent all right?" without opening another page. Six
 |*Approvals* |How many tool calls wait for the owner's decision, and the names of the tools the approval gate covers (`qlawkus.approval.tools`). With no tool named it says every tool runs without asking. It shows counts and names only, never the arguments of a waiting request, and links to the Approvals page. Refreshes every 10 seconds.
 |===
 
+Above the cards, the *Thought* panel shows one sentence in which the agent reflects on its state after a start. It is written the first time the Overview is opened after a start, with one short model call that carries only the persona and the owner's profile, and it is kept until the next start: a start with nobody watching costs no tokens. Set `qlawkus.startup-thought.enabled=false` (`QLAWKUS_STARTUP_THOUGHT_ENABLED=false`) to remove it. It is hidden until the first-run setup is finished.
+
 A card whose source cannot be read answers with its own error box (what could not be read, and a one-line reason with secrets masked) instead of keeping the last good numbers, and the other cards keep working.
 
 == Observability links

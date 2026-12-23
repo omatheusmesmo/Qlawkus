@@ -19,6 +19,14 @@
         <p class="muted">Loading status...</p>
     </div>
 </section>
+{#if thought && !needsSetup}
+<section class="panel" aria-labelledby="ov-thought-title">
+    <h2 class="panel-title" id="ov-thought-title">Thought</h2>
+    <div class="panel-body" hx-get="/console/overview/thought" hx-trigger="load" hx-swap="innerHTML">
+        <p class="muted">Thinking...</p>
+    </div>
+</section>
+{/if}
 <div class="cards">
     {#if health}
     <section class="panel card" aria-labelledby="card-health">
