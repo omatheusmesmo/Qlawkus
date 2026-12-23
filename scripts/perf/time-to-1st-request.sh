@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Vendored from https://github.com/quarkusio/spring-quarkus-perf-comparison
-# at commit 9b3fb2381fb1d701f1ddb8b3996ab54eacc9148c
+# at commit 1ef8d5f8aa71e2c5dd3c6047d14abdfed347d565
 # (scripts/perf-lab/scripts/time-to-1st-request.sh), the benchmark the Quarkus team
 # publishes its startup numbers from. Method: https://quarkus.io/guides/performance-measure
 #
@@ -80,7 +80,7 @@ function _date() {
     # Try to open a TCP connection to the target host and port and use file descriptor 3 for it
     if exec 3<>/dev/tcp/"$HOST"/"$PORT"; then
       # Send HTTP GET request to the server
-      if ! echo -e "GET $URL_PATH HTTP/1.0\r\nHost: $HOST\r\nConnection: close\r\n\r\n" >&3; then
+      if ! echo -e "GET $URL_PATH HTTP/1.1\r\nHost: $HOST\r\nConnection: close\r\n\r\n" >&3; then
         exec 3>&-
         continue
       fi

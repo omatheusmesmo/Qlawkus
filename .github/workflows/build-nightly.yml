@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       LLM_API_KEY: dummy
+    outputs:
+      native: ${{ steps.native.outputs.built }}
     steps:
       - uses: actions/checkout@v7
 
@@ -60,25 +62,20 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      - name: Live provider contract
-        env:
-          LLM_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          LLM_KIND: nvidia
-        run: ./mvnw -B test -pl integration-tests/live-provider -Dci=true -Dno-format -ntp
-
-      - name: Build with Maven (Native)
-        run: |
-          set -o pipefail
-          SECONDS=0
-          ./mvnw -B install -Pnative -Dquarkus.native.container-build -Dnative.surefire.skip -Dno-format -ntp 2>&1 | tee native-build.log
-          echo "BUILD_SECONDS=${SECONDS}" > native-build.env
-
       - name: Save the Maven repository
         if: success() && github.ref_name == github.event.repository.default_branch && steps.m2.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.m2
           key: ${{ steps.m2.outputs.cache-primary-key }}
+
+      # Clean, because the tests run again and must not start on the state the JVM build left under target.
+      - name: Build with Maven (Native)
+        run: |
+          set -o pipefail
+          SECONDS=0
+          ./mvnw -B clean install -Pnative -Dquarkus.native.container-build -Dnative.surefire.skip -Dno-format -ntp 2>&1 | tee native-build.log
+          echo "BUILD_SECONDS=${SECONDS}" > native-build.env
 
       - name: Upload test reports
         uses: actions/upload-artifact@v6
@@ -100,12 +97,21 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+      - id: native
+        name: Mark the native binaries as built
+        run: echo "built=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Live provider contract
+        env:
+          LLM_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          LLM_KIND: nvidia
+        run: ./mvnw -B test -pl integration-tests/live-provider -Dci=true -Dno-format -ntp
+
   measure-native:
     name: Native footprint
     needs: build
+    if: ${{ !cancelled() && needs.build.outputs.native == 'true' }}
     runs-on: ubuntu-latest
-    # A measurement, not a gate: a flaky boot here must not turn the nightly red.
-    continue-on-error: true
     services:
       postgres:
         image: pgvector/pgvector:0.8.7-pg19
@@ -175,7 +181,7 @@ jobs:
           {
             echo "## Native footprint"
             echo ""
-            echo "Measured the way the Quarkus team measures its own startup numbers ([method](https://quarkus.io/guides/performance-measure), [benchmark](https://github.com/quarkusio/spring-quarkus-perf-comparison/tree/9b3fb2381fb1d701f1ddb8b3996ab54eacc9148c)): time to first request polls \`/q/health/ready\`, RSS is \`pmap\` at startup and after one request, 3 iterations each. GitHub runners cannot drop the filesystem cache or pin CPUs, so those two upstream steps are skipped."
+            echo "Measured the way the Quarkus team measures its own startup numbers ([method](https://quarkus.io/guides/performance-measure), [benchmark](https://github.com/quarkusio/spring-quarkus-perf-comparison/tree/1ef8d5f8aa71e2c5dd3c6047d14abdfed347d565)): time to first request polls \`/q/health/ready\`, RSS is \`pmap\` at startup and after one request, 3 iterations each. GitHub runners cannot drop the filesystem cache or pin CPUs, so those two upstream steps are skipped."
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
           jq -rs '
@@ -199,3 +205,12 @@ jobs:
           name: native-footprint
           path: measurements/
           retention-days: 90
+
+      - name: Compare with the baseline
+        run: |
+          {
+            echo ""
+            echo "### Against the baseline"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          scripts/check-footprint.sh scripts/footprint-baseline.json measurements/*.json | tee -a "$GITHUB_STEP_SUMMARY"

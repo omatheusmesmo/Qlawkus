@@ -1,0 +1,17 @@
+{
+  "source": "Nightly run 51442879025, 2026-12-24, one run of three starts on Quarkus 4 with the full app's libraries trimmed. Margins come from the 17 nightly runs on main that measured from 2026-10-29 (run 40838319192) to 2026-11-20 (run 44711167469), before the upgrade to Quarkus 4 (bc7c34ed1): they sit above the largest excess over the median of those nights, size 0.8%, RSS 0.7%, start time 57.6% (markdown-only) and 12.5% (full-app). That start time excess is about 38 ms in both, which is 28% of the full app's start here.",
+  "distributions": {
+    "markdown-only": {
+      "size_bytes": {"value": 150998088, "margin_percent": 3},
+      "ttfr_median_ms": {"value": 68, "margin_percent": 75},
+      "rss_startup_avg_mib": {"value": 120.4, "margin_percent": 3},
+      "rss_first_request_avg_mib": {"value": 124.3, "margin_percent": 3}
+    },
+    "full-app": {
+      "size_bytes": {"value": 336727112, "margin_percent": 3},
+      "ttfr_median_ms": {"value": 134, "margin_percent": 40},
+      "rss_startup_avg_mib": {"value": 207.2, "margin_percent": 3},
+      "rss_first_request_avg_mib": {"value": 213.3, "margin_percent": 3}
+    }
+  }
+}
