@@ -142,6 +142,28 @@ Omit both parameters to keep the original full-file format, including its line
 endings. Both forms enforce workspace confinement and reject binary files; valid
 text in the configured encoding, including Portuguese UTF-8 text, is readable.
 
+=== Repeated reads
+
+A long task reads the same file many times. When `readFile` is called again for a path and the
+text it would return is still in the conversation, the agent gets a short note that points to the
+earlier result instead of the text. The full text is returned whenever that is not certain:
+
+* *The file changed.* The file is read on every call and compared by content, so an edit, a shell
+command or a `git checkout` counts even when the size and the modification time stay the same.
+* *Another range.* A page never stands in for another page or for the whole file.
+* *The earlier text left the context.* Compaction, tool output pruning, truncation and the message
+window are checked on the messages of the last request sent to the model. A read from another
+conversation, before a `/reset` or before a restart does not count.
+* *The model asks for it.* `"force": true` in the tool arguments always returns the text.
+
+The earlier text can also go away after a note was given: a compaction drops it, or the call goes to
+a model with a smaller window and the text is cut to fit. The note is then replaced, in what is sent,
+by a message that says so and asks for a new read, forced or of a smaller part. The start of a
+request changes only where one of those already changed it, so the note costs nothing in the
+provider's prompt cache. Set
+`qlawkus.file.read.reread-guard=false` to return the text on every read. This applies to `readFile`
+only: a shell command such as `cat` always returns its output.
+
 == Exact file edits
 
 `editFile` changes an existing workspace text file without asking the model to rewrite it.

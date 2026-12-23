@@ -126,6 +126,15 @@ public class TaskLedgers {
      * records them through {@link #recordCreated}.
      */
     public void record(Object memoryId, ToolExecutionRequest request, String result, boolean error) {
+        record(memoryId, request, result, error, Optional.empty());
+    }
+
+    /**
+     * As {@link #record(Object, ToolExecutionRequest, String, boolean)}, with the hash of the text a read refers to when
+     * {@code result} is only a pointer to it: the hash of the pointer would show an untouched file as changed.
+     */
+    void record(Object memoryId, ToolExecutionRequest request, String result, boolean error,
+            Optional<String> textHash) {
         if (!trackingEnabled() || memoryId == null || request == null || request.name() == null) {
             return;
         }
@@ -135,7 +144,7 @@ public class TaskLedgers {
         JsonNode arguments = arguments(request.arguments());
         if (settings.readTools().contains(name)) {
             text(arguments, "path").ifPresent(path -> ledger.read(
-                    new TaskLedger.FileRead(field(path), TaskLedger.hash(result), step)));
+                    new TaskLedger.FileRead(field(path), textHash.orElseGet(() -> TaskLedger.hash(result)), step)));
         } else if (settings.editTools().contains(name)) {
             text(arguments, "path").ifPresent(path -> ledger.edited(new TaskLedger.FileEdit(field(path), step)));
         } else if (settings.commandTools().contains(name)) {

@@ -9,6 +9,7 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,7 +64,8 @@ public final class ContextBudget {
 
     /**
      * The request unchanged when it fits {@code window}, otherwise a copy whose longest tool results are cut
-     * until it does.
+     * until it does. A repeated read that points to a result cut here no longer has its text in the request, so
+     * the {@link RereadGuard} replaces it.
      *
      * @throws ContextOverflowException when it cannot fit even with every tool result cut to its minimum
      */
@@ -87,7 +89,7 @@ public final class ContextBudget {
             kept[longest] = Math.max(MIN_KEPT_CHARS, kept[longest] / 2);
             messages.set(longest, cut((ToolExecutionResultMessage) original.get(longest), kept[longest]));
         }
-        return request.toBuilder().messages(messages).build();
+        return request.toBuilder().messages(RereadGuard.withoutDanglingPointers(messages)).build();
     }
 
     private static int longestCuttable(int[] kept) {

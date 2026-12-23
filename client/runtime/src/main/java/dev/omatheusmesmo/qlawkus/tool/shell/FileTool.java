@@ -33,6 +33,9 @@ import java.util.stream.Stream;
 @QlawTool
 public class FileTool implements ApprovalSummary {
 
+    /** The name the model calls {@link #readFile(String, Integer, Integer, Boolean)} by. */
+    public static final String READ_FILE = "readFile";
+
     private static final long KB = 1024;
     private static final long MB = 1024 * KB;
 
@@ -62,15 +65,25 @@ public class FileTool implements ApprovalSummary {
         return readFile(path, null, null);
     }
 
+    public FileResult readFile(String path, Integer offset, Integer limit) {
+        return readFile(path, offset, limit, null);
+    }
+
+    /**
+     * Always reads the file. {@code force} is part of the tool's schema only: the reread guard reads it from the call's
+     * arguments, because what it turns off happens after this method returned.
+     */
     @Tool("Read a file's content within the workspace. " +
             "Parameters: path (required) — file path relative to workspace root. " +
             "Optional offset is the first line (1-indexed); limit is the maximum lines, default 2000. " +
             "Providing either returns numbered lines and a continuation offset when more remain. " +
             "Long lines are marked as truncated. Omit both for the original full-file content. " +
-            "Binary files return an error. Reads obey the configured read-size limit (default 5MB).")
+            "Binary files return an error. Reads obey the configured read-size limit (default 5MB). " +
+            "A repeated read whose text is still in the conversation returns a short note instead of the text.")
     public FileResult readFile(String path,
             @P(value = "First line to read, starting at 1", required = false) Integer offset,
-            @P(value = "Maximum lines to return; capped by max-lines-per-page", required = false) Integer limit) {
+            @P(value = "Maximum lines to return; capped by max-lines-per-page", required = false) Integer limit,
+            @P(value = "True to get the text even when it is already in the conversation", required = false) Boolean force) {
         boolean paginated = offset != null || limit != null;
         if (offset != null && offset < 1 || limit != null && limit < 1) {
             return FileResult.fail("offset and limit must be positive; offset starts at 1");

@@ -77,5 +77,13 @@ public interface FileConfig {
          */
         @WithDefault("2000")
         int maxLineLength();
+
+        /**
+         * Answer a repeated readFile whose text is already in the conversation context with a short pointer instead of
+         * the text. A changed file, another range, or an earlier result that compaction dropped or shortened always
+         * returns the text. Set to false to return the text on every read.
+         */
+        @WithDefault("true")
+        boolean rereadGuard();
     }
 }
