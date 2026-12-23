@@ -13,7 +13,10 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.model.SummaryUnavailableException;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +29,7 @@ class ModelSessionSummarizerTest {
 
     private final List<ChatRequest> requests = new ArrayList<>();
     private String answer = "Plan kept.";
+    private FinishReason finish = FinishReason.STOP;
     private ModelSessionSummarizer summarizer;
 
     @BeforeEach
@@ -38,7 +42,8 @@ class ModelSessionSummarizerTest {
             @Override
             public ChatResponse doChat(ChatRequest request) {
                 requests.add(request);
-                return ChatResponse.builder().aiMessage(AiMessage.from(answer)).build();
+                return ChatResponse.builder().aiMessage(AiMessage.from(answer)).finishReason(finish)
+                        .tokenUsage(new TokenUsage(900, 1500)).build();
             }
         };
         summarizer = new ModelSessionSummarizer(model, TestRedactors.withNoConfiguredSecrets(), config);
@@ -57,12 +62,13 @@ class ModelSessionSummarizerTest {
     }
 
     @Test
-    void theRequestAsksForTheConfiguredLengthAndCarriesThePreviousSummaryAndTheTranscript() {
+    void theRequestStatesTheConfiguredLengthLeavesRoomToReasonAndCarriesThePreviousSummaryAndTheTranscript() {
         summarizer.summarize("Earlier plan.", List.of(UserMessage.from("go on"), AiMessage.from("done")));
 
         ChatRequest request = requests.get(0);
-        assertEquals(1500, request.parameters().maxOutputTokens());
+        assertEquals(1500 + ModelSessionSummarizer.REASONING_ALLOWANCE_TOKENS, request.parameters().maxOutputTokens());
         String text = request.messages().toString();
+        assertTrue(text.contains("at most 1500 tokens"), text);
         assertTrue(text.contains("Earlier plan."));
         assertTrue(text.contains("Owner: go on"));
         assertTrue(text.contains("Assistant: done"));
@@ -83,9 +89,22 @@ class ModelSessionSummarizerTest {
     }
 
     @Test
-    void anEmptyAnswerIsAnError() {
-        answer = "   ";
+    void anAnswerLongerThanTheConfiguredLengthIsCut() {
+        answer = "x".repeat(20_000);
 
-        assertThrows(IllegalStateException.class, () -> summarizer.summarize(null, List.of(UserMessage.from("hi"))));
+        String summary = summarizer.summarize(null, List.of(UserMessage.from("hi")));
+
+        assertTrue(summary.length() <= 1500 * ModelSessionSummarizer.CHARS_PER_TOKEN, "kept " + summary.length());
+    }
+
+    @Test
+    void anEmptyAnswerSaysWhyTheModelStoppedAndWhatItSpentAndNothingOfTheConversation() {
+        answer = "   ";
+        finish = FinishReason.LENGTH;
+
+        SummaryUnavailableException failure = assertThrows(SummaryUnavailableException.class,
+                () -> summarizer.summarize(null, List.of(UserMessage.from("a private matter"))));
+
+        assertEquals("the model returned no text (finish reason LENGTH, 1500 output tokens)", failure.getMessage());
     }
 }

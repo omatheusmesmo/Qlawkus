@@ -4,16 +4,16 @@ import dev.langchain4j.data.message.ChatMessage;
 import java.util.List;
 
 /**
- * Writes the summary a persistent session keeps while it is suspended.
+ * Writes the summary a persistent session keeps after a pause.
  *
- * <p>An implementation returns a non-blank summary or throws: a session is never suspended without one.
+ * <p>An implementation returns a non-blank summary or throws, and then the session keeps the one it had.
  */
 @FunctionalInterface
 public interface SessionSummarizer {
 
     /**
-     * @param previous the summary kept from an earlier suspension, or {@code null}; it is an input so the summary
-     *        of a session suspended many times stays bounded
+     * @param previous the summary kept from an earlier pause, or {@code null}; it is an input so the summary
+     *        of a session paused many times stays bounded
      * @param transcript the stored messages of the conversation
      * @return the new summary, never blank
      */

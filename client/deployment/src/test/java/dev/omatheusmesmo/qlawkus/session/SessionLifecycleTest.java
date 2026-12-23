@@ -1,7 +1,6 @@
 package dev.omatheusmesmo.qlawkus.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -29,6 +28,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +51,7 @@ class SessionLifecycleTest {
     private SessionSummarizer summarizer;
     private SessionLifecycle lifecycle;
     private List<ChatMessage> messages;
+    private final List<Runnable> background = new ArrayList<>();
 
     @BeforeEach
     void aSixtyMinuteLimitAndAPersistentMainSession() {
@@ -67,7 +68,13 @@ class SessionLifecycleTest {
             return "Plan: migrate the schema first.";
         };
         lifecycle = new SessionLifecycle(config, transcript, sessions, (previous, history) ->
-                summarizer.summarize(previous, history), mock(TaskLedgers.class));
+                summarizer.summarize(previous, history), mock(TaskLedgers.class), background::add);
+    }
+
+    private void finishSummaries() {
+        List<Runnable> waiting = List.copyOf(background);
+        background.clear();
+        waiting.forEach(Runnable::run);
     }
 
     private Session recorded(String id, SessionStatus status, Duration idle) {
@@ -94,7 +101,7 @@ class SessionLifecycleTest {
     }
 
     @Test
-    void aPersistentSessionIdlePastTheLimitIsSuspendedWithASummaryAndResumedByTheMessage() {
+    void aPersistentSessionIdlePastTheLimitResumesBeforeItsSummaryIsWritten() {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
 
         TurnStart start = lifecycle.beginTurn(MAIN);
@@ -102,6 +109,11 @@ class SessionLifecycleTest {
         assertEquals(Change.RESUMED, start.change());
         assertTrue(start.idle().toMinutes() >= 119);
         assertEquals(3, start.messages());
+        assertTrue(summarized.isEmpty(), "the owner's message must not wait for the summary");
+        assertNull(stored(MAIN).summary());
+
+        finishSummaries();
+
         Session saved = stored(MAIN);
         assertEquals(SessionStatus.ACTIVE, saved.status());
         assertEquals("Plan: migrate the schema first.", saved.summary());
@@ -111,12 +123,59 @@ class SessionLifecycleTest {
     }
 
     @Test
+    void aResetWhileTheSummaryIsBeingWrittenIsNotUndoneByIt() {
+        recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+        lifecycle.beginTurn(MAIN);
+
+        lifecycle.forgetSummary(MAIN);
+        finishSummaries();
+
+        assertNull(stored(MAIN).summary());
+    }
+
+    @Test
+    void aSessionClosedWhileItsSummaryIsBeingWrittenStaysClosed() {
+        recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+        lifecycle.beginTurn(MAIN);
+
+        sessions.save(stored(MAIN).closed("owner", Instant.now()));
+        finishSummaries();
+
+        assertEquals(SessionStatus.CLOSED, stored(MAIN).status());
+        assertNull(stored(MAIN).summary());
+    }
+
+    @Test
+    void theSummaryKeepsTheActivityOfTheTurnsThatRanMeanwhile() {
+        recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+        lifecycle.beginTurn(MAIN);
+        lifecycle.beginTurn(MAIN);
+        Instant active = stored(MAIN).lastActivityAt();
+
+        finishSummaries();
+
+        assertEquals(active, stored(MAIN).lastActivityAt());
+        assertEquals("Plan: migrate the schema first.", stored(MAIN).summary());
+    }
+
+    @Test
+    void anExecutorThatRefusesTheSummaryDoesNotStopTheTurn() {
+        recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+        SessionLifecycle refusing = new SessionLifecycle(config, transcript, sessions, summarizer,
+                mock(TaskLedgers.class), task -> {
+                    throw new RejectedExecutionException("shutting down");
+                });
+
+        assertEquals(Change.RESUMED, refusing.beginTurn(MAIN).change());
+    }
+
+    @Test
     void theResumeLineNamesTheIdleTimeAndTheMessagesLoaded() {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofMinutes(200));
 
         String line = lifecycle.beginTurn(MAIN).announcement();
 
-        assertEquals("Resumed the conversation after 3 h 20 min. Summary kept, 3 messages in the conversation.", line);
+        assertEquals("Resumed the conversation after 3 h 20 min. 3 messages in the conversation.", line);
     }
 
     @Test
@@ -132,7 +191,7 @@ class SessionLifecycleTest {
     }
 
     @Test
-    void aFailingSummaryLeavesTheSessionActiveWithItsTranscriptAndRetriesOnTheNextTurn() {
+    void aFailingSummaryLeavesTheTranscriptAloneAndIsTriedAgainAfterTheNextPauseOnly() {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
         AtomicInteger attempts = new AtomicInteger();
         summarizer = (previous, history) -> {
@@ -141,28 +200,36 @@ class SessionLifecycleTest {
         };
 
         TurnStart first = lifecycle.beginTurn(MAIN);
+        finishSummaries();
         TurnStart second = lifecycle.beginTurn(MAIN);
+        finishSummaries();
 
-        assertEquals(Change.NONE, first.change());
+        assertEquals(Change.RESUMED, first.change());
         assertEquals(Change.NONE, second.change());
-        assertEquals(2, attempts.get(), "the next turn retries");
-        Session saved = stored(MAIN);
-        assertEquals(SessionStatus.ACTIVE, saved.status());
-        assertNull(saved.summary());
-        assertTrue(Duration.between(saved.lastActivityAt(), Instant.now()).toMinutes() >= 119,
-                "a failed attempt must not make the session look active");
+        assertEquals(1, attempts.get(), "a summary that fails is not asked for on every message");
+        assertEquals(SessionStatus.ACTIVE, stored(MAIN).status());
+        assertNull(stored(MAIN).summary());
         nothingWasRemoved();
+
+        Instant now = Instant.now();
+        sessions.save(stored(MAIN).touched(now.minus(Duration.ofHours(2))).titled("Paused again", now.plusMillis(1)));
+        lifecycle.beginTurn(MAIN);
+        finishSummaries();
+        assertEquals(2, attempts.get(), "the next pause tries again");
     }
 
     @Test
-    void aBlankSummaryIsAFailureToo() {
-        recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+    void aBlankSummaryIsAFailureTooAndKeepsTheEarlierOne() {
+        Session session = recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
+        sessions.save(new Session(session.id(), session.kind(), session.status(), session.lifetime(), null, null,
+                "First summary.", Instant.now().minus(Duration.ofDays(1)), session.createdAt(),
+                session.lastActivityAt(), Instant.now(), null, null, List.of()));
         summarizer = (previous, history) -> "  ";
 
-        TurnStart start = lifecycle.beginTurn(MAIN);
+        lifecycle.beginTurn(MAIN);
+        finishSummaries();
 
-        assertEquals(Change.NONE, start.change());
-        assertNull(stored(MAIN).summary());
+        assertEquals("First summary.", stored(MAIN).summary());
         nothingWasRemoved();
     }
 
@@ -187,6 +254,7 @@ class SessionLifecycleTest {
                 session.lastActivityAt(), Instant.now(), null, null, List.of()));
 
         lifecycle.beginTurn(MAIN);
+        finishSummaries();
 
         assertEquals(List.of("First summary."), previousSummaries);
     }
@@ -220,6 +288,7 @@ class SessionLifecycleTest {
         TurnStart start = lifecycle.beginTurn(MAIN);
 
         assertEquals(Change.RESUMED, start.change());
+        finishSummaries();
         assertEquals("Plan: migrate the schema first.", stored(MAIN).summary());
         nothingWasRemoved();
     }
@@ -328,33 +397,27 @@ class SessionLifecycleTest {
     @Test
     void twoMessagesArrivingTogetherSummarizeOnce() throws Exception {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
-        CountDownLatch inside = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        AtomicInteger calls = new AtomicInteger();
-        summarizer = (previous, history) -> {
-            calls.incrementAndGet();
-            inside.countDown();
-            try {
-                release.await(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-            return "Plan.";
-        };
+        AtomicInteger asked = new AtomicInteger();
+        SessionLifecycle shared = new SessionLifecycle(config, transcript, sessions, summarizer,
+                mock(TaskLedgers.class), task -> asked.incrementAndGet());
+        CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            var first = pool.submit(() -> lifecycle.beginTurn(MAIN));
-            assertTrue(inside.await(5, TimeUnit.SECONDS));
-            var second = pool.submit(() -> lifecycle.beginTurn(MAIN));
-            Thread.sleep(150);
-            release.countDown();
+            var first = pool.submit(() -> {
+                go.await();
+                return shared.beginTurn(MAIN);
+            });
+            var second = pool.submit(() -> {
+                go.await();
+                return shared.beginTurn(MAIN);
+            });
+            go.countDown();
             first.get(5, TimeUnit.SECONDS);
             second.get(5, TimeUnit.SECONDS);
         } finally {
             pool.shutdownNow();
         }
 
-        assertEquals(1, calls.get());
-        assertFalse(stored(MAIN).summary() == null);
+        assertEquals(1, asked.get());
     }
 }
