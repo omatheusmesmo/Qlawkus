@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tools.brag;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationFormatter;
+import dev.omatheusmesmo.qlawkus.cognition.LatestTurn;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
@@ -15,6 +17,7 @@ import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 
 @ApplicationScoped
 public class AchievementProcessor {
@@ -39,10 +42,11 @@ public class AchievementProcessor {
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
         if (!config.enabled() || !config.impactTranslationEnabled() || !database.isActive()) return;
-        if (event.messages().isEmpty()) return;
-        if (!turnGates.worthIt(QUESTION, event.messages())) return;
+        List<ChatMessage> exchange = LatestTurn.exchange(event.messages());
+        if (exchange.isEmpty()) return;
+        if (!turnGates.worthIt(QUESTION, exchange)) return;
 
-        extractAndStore(event.messages());
+        extractAndStore(exchange);
     }
 
     public void extractAndStore(Iterable<ChatMessage> messages) {
@@ -53,10 +57,7 @@ public class AchievementProcessor {
     }
 
     public String detectAchievement(Iterable<ChatMessage> messages) {
-        StringBuilder conversation = new StringBuilder();
-        for (ChatMessage m : messages) {
-            conversation.append(m.type().name()).append(": ").append(m).append("\n");
-        }
+        String conversation = ConversationFormatter.format(LatestTurn.exchange(messages));
 
         String prompt = """
                 Analyze this conversation and determine if the user completed a meaningful \

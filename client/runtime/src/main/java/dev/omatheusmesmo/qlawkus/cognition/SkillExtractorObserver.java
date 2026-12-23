@@ -13,11 +13,12 @@ import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Optional;
 
 /**
  * Passive distillation of procedural memory: after each completed turn, asks the model whether a
- * reusable procedure emerged and, if so, saves it as a skill. Mirrors
+ * reusable procedure emerged in it and, if so, saves it as a skill. Mirrors
  * {@link SemanticExtractorObserver} (which mines declarative facts); this mines actionable how-to
  * knowledge. Runs channel-agnostically on {@link ChatCompletedEvent}.
  */
@@ -43,18 +44,19 @@ public class SkillExtractorObserver {
     if (!config.extractor().enabled()) {
       return;
     }
-    if (event.messages().isEmpty()) {
+    List<ChatMessage> turn = LatestTurn.messages(event.messages());
+    if (turn.isEmpty()) {
       return;
     }
-    if (!turnGates.worthIt(QUESTION, event.messages())) {
+    if (!turnGates.worthIt(QUESTION, turn)) {
       return;
     }
-    extractAndStore(event.messages());
+    extractAndStore(turn);
   }
 
   public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
     try {
-      String conversation = ConversationFormatter.format(messages);
+      String conversation = LatestTurn.transcript(LatestTurn.messages(messages));
       String prompt = """
           You curate an agent's reusable skills (procedural how-to knowledge).
           Review the conversation and decide whether it established a REUSABLE procedure: a way to

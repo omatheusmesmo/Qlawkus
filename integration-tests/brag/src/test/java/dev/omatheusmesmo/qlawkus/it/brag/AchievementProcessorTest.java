@@ -94,6 +94,20 @@ class AchievementProcessorTest {
     }
 
     @Test
+    void detectAchievement_readsOnlyTheTurnThatJustEnded() {
+        when(chatModel.chat(anyString())).thenReturn("");
+
+        processor.detectAchievement(List.of(
+                new UserMessage("I shipped the billing module"),
+                AiMessage.from("Congratulations."),
+                new UserMessage("Tell me a joke"),
+                AiMessage.from("Why do programmers prefer dark mode?")));
+
+        verify(chatModel).chat(argThat((String prompt) -> prompt.contains("Tell me a joke")
+                && !prompt.contains("billing")));
+    }
+
+    @Test
     void detectAchievement_returnsNullForNonTaskConversation() {
         when(chatModel.chat(anyString())).thenReturn("");
 
