@@ -10,6 +10,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 /** The agent can initiate consent, while the owner completes the provider's login in a browser. */
 @QlawTool(capturePayload = false)
+@Toolkit(name = "mcp", description = "authorize an MCP connection")
 @ApplicationScoped
 public class McpOAuthTool implements ApprovalSummary {
     @Inject McpRegistry registry;

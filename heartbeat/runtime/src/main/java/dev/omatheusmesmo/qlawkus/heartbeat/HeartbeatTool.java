@@ -9,10 +9,12 @@ import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 @QlawTool(capturePayload = false)
+@Toolkit(name = "heartbeat", description = "read and change the periodic checklist run")
 @ApplicationScoped
 public class HeartbeatTool {
 

@@ -123,7 +123,7 @@ New tool modules must also be added as dependencies in `app/pom.xml`.
 
 A tool that needs an account, a backend or a switch implements `tool.ConditionalTool`, so its definition is not sent (and paid for) while it could only refuse. `isUsable()` runs on every turn, possibly on an event loop: answer from memory, never with a query. On a bean with a class level interceptor such as `@Logged`, mark it `@NoClassInterceptors`.
 
-Every tool definition is paid for in every model request, so `FixedPromptSizeTest` in `app` bounds each one (1,200 characters as JSON, with a list of longer ones that may only shrink), all of them together and the system prompt. Say in a description what the name and the parameters do not.
+Every tool definition is paid for in every model request, so `FixedPromptSizeTest` in `app` bounds each one (1,200 characters as JSON, with a list of longer ones that may only shrink), all of them together and the system prompt. Say in a description what the name and the parameters do not. A bean whose tools are used once in a while also gets `@Toolkit`: with `qlawkus.agent.toolkits.enabled` its tools are sent only after the model opens the kit. `Toolkits` stores nothing (a kit is open while the answer of `openToolkit` is among the messages), and `QlawToolProvider` is then dynamic, except for a crew worker, whose grant is read from the thread that starts the turn.
 
 A tool that makes outbound HTTP calls follows the retry contract in [agents/resilience.md](agents/resilience.md): throw `TransientHttpException` for transient failures, and annotate the single HTTP call rather than the tool method.
 

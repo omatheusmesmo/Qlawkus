@@ -60,6 +60,7 @@ makeDirectory	CREATE	DECLARED
 mcpAuthorizationStatus	READ	DECLARED
 modifyEmailLabels	UPDATE	DECLARED
 noteToCrew	UPDATE	DECLARED
+openToolkit	READ	DECLARED
 proposeCrewTemplate	READ	DECLARED
 proposePermissionChange	READ	DECLARED
 publishSkill	CREATE	DECLARED
