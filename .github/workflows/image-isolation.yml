@@ -9,6 +9,7 @@ on:
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/skill/**'
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/skills/**'
       - 'tools/qlawkus-tools-mcp-client/**'
+      - 'scripts/check-aot-cache.sh'
       - 'scripts/check-image-isolation*'
       - 'scripts/isolation-mock-llm.py'
       - '.github/workflows/image-isolation.yml'
@@ -59,6 +60,9 @@ jobs:
           push: false
           load: true
           tags: qlawkus-isolation-test:jvm
+
+      - name: Start from the ahead of time cache
+        run: scripts/check-aot-cache.sh qlawkus-isolation-test:jvm
 
       - name: Run container isolation canary
         run: scripts/check-image-isolation.sh qlawkus-isolation-test:jvm
