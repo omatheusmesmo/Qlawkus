@@ -29,11 +29,9 @@ public class PermissionProposalTool {
     }
 
     @ToolAccess(AccessClass.READ)
-    @Tool("Propose a change to tool permissions for the owner to approve or deny. Never applies a change directly, "
-            + "whether loosening or tightening: it only creates a pending owner approval request and waits for the "
-            + "owner's decision. Choose one kind: 'cell' (requires group, operation, level; use group 'default' for an "
-            + "operation default), 'tool' (requires tool and level), 'preset' (requires preset), or 'reset' (no other "
-            + "parameters).")
+    @Tool("Propose a change to tool permissions, looser or tighter, for the owner to approve or deny. Never applies it "
+            + "directly: it waits for the owner's decision. Choose one kind: 'cell' (needs group, operation, level), "
+            + "'tool' (needs tool and level), 'preset' (needs preset) or 'reset' (nothing else).")
     public String proposePermissionChange(
             @P("Kind of change: 'cell', 'tool', 'preset', or 'reset'.") String kind,
             @P(value = "For kind 'cell': tool group name (such as 'calendar', 'drive', 'gmail', 'shell') or 'default' "

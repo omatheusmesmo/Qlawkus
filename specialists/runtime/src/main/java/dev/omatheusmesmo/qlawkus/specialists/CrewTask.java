@@ -16,33 +16,26 @@ import java.util.List;
 public record CrewTask(
         @Description("Unique short name: a lowercase letter, then up to 31 lowercase letters, digits or hyphens.")
         String name,
-        @Description("Everything the worker needs to know, up to 2000 characters, excluding credentials: the "
-                + "goal, the source to use and the shape of the result. The worker sees nothing else of this "
-                + "conversation.")
+        @Description("Everything the worker needs: the goal, the source to use and the shape of the result, up to "
+                + "2000 characters, without credentials. The worker sees nothing else of this conversation.")
         String brief,
-        @Description("The most the worker may do: read (the default), write (also create and update) or execute "
-                + "(also run commands). It can only narrow what the owner already allows, and sending or "
-                + "deleting is never granted: that always waits for the owner.")
+        @Description("The most the worker may do, within what the owner allows: read (the default), write (also "
+                + "create and update) or execute (also run commands). Sending or deleting always waits for the owner.")
         String access,
-        @Description("Optional names of the only tools the worker may use. Leave out to allow every tool "
-                + "the access level covers.")
+        @Description("Optional names of the only tools the worker may use. Leave out for all the access covers.")
         List<String> tools,
-        @Description("Leave out: the worker then runs on the default model chain, which is right for almost every "
-                + "task. Name a tier (fallback, primary or secondary, as the owner permits) only when the owner "
-                + "asked for that model. A smaller tier has a smaller context window and fails on long pages or "
-                + "many tools.")
+        @Description("Leave out, for the default model chain. Name a tier (fallback, primary or secondary) only when "
+                + "the owner asked for it: a smaller tier fails on long pages or many tools.")
         String model,
-        @Description("Optional names of other tasks in this crew that must finish before this task starts.")
+        @Description("Optional names of the tasks in this crew that must finish before this one starts.")
         @JsonProperty(required = false)
         List<String> after,
-        @Description("Optional; when true, this task is cancelled without running if any task in after did not "
-                + "succeed. Default false.")
+        @Description("When true, this task is cancelled if any task in after did not succeed. Default false.")
         @JsonProperty(required = false)
         @JsonAlias("requires-success")
         boolean requiresSuccess,
-        @Description("Optional parts of the owner's memory this worker may see: profile (the owner's profile "
-                + "in its instructions), facts (searchMemories) or transcripts (searchTranscripts). Leave out "
-                + "unless the task cannot be done without them: by default a worker sees none.")
+        @Description("Optional parts of the owner's memory this worker may see, only when the task cannot be done "
+                + "without them: profile, facts (searchMemories) or transcripts (searchTranscripts).")
         @JsonProperty(required = false)
         List<String> memory) {
 

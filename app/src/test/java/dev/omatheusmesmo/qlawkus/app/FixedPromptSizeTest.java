@@ -35,21 +35,22 @@ import tools.jackson.databind.json.JsonMapper;
 class FixedPromptSizeTest {
 
     private static final int MAX_SYSTEM_PROMPT = 5_500;
-    private static final int MAX_ALL_TOOLS = 59_000;
+    private static final int MAX_ALL_TOOLS = 55_500;
     private static final int MAX_TOOL = 1_200;
 
     /** The definitions that were longer than the limit when it was set. They may only shrink. */
     private static final Map<String, Integer> LONGER_TOOLS = Map.of(
-            "startCrew", 3_600,
-            "scheduleTask", 3_600,
-            "proposeCrewTemplate", 2_800,
-            "configureMcpConnection", 2_300,
-            "rememberFact", 1_650,
-            "createEvent", 1_600,
-            "updateEvent", 1_600,
+            "startCrew", 2_900,
+            "proposeCrewTemplate", 2_500,
+            "scheduleTask", 2_300,
+            "configureMcpConnection", 2_200,
             "queryMetrics", 1_600,
-            "queryLogs", 1_450,
-            "proposePermissionChange", 1_300);
+            "updateEvent", 1_600,
+            "createEvent", 1_400,
+            "queryLogs", 1_350);
+
+    private static final String SHORTEN =
+            "Shorten the description of the tool or of its parameters: say only what the name does not";
 
     @Inject
     AgentService agent;
@@ -72,6 +73,9 @@ class FixedPromptSizeTest {
         assertTrue(system <= MAX_SYSTEM_PROMPT, "the system prompt has " + system + " characters");
         assertTrue(offered <= MAX_ALL_TOOLS,
                 turn.path("tools").size() + " tool definitions have " + offered + " characters");
+        assertEquals(List.of(), StreamSupport.stream(turn.path("tools").spliterator(), false)
+                .filter(tool -> tool.toString().length() > limit(tool.at("/function/name").asString()))
+                .map(tool -> tool.at("/function/name").asString() + " (" + tool.toString().length() + ")").toList(), SHORTEN);
     }
 
     /** Every extension tool, including those left out until an account or a backend is there. */
@@ -83,14 +87,17 @@ class FixedPromptSizeTest {
             Class<?> type = bean instanceof Subclass ? bean.getClass().getSuperclass() : bean.getClass();
             for (ToolSpecification tool : ToolSpecifications.toolSpecificationsFrom(type)) {
                 int length = json(tool).length();
-                if (length > LONGER_TOOLS.getOrDefault(tool.name(), MAX_TOOL)) {
+                if (length > limit(tool.name())) {
                     tooLong.add(tool.name() + " (" + length + ")");
                 }
             }
         }
 
-        assertEquals(List.of(), tooLong,
-                "Shorten the description of the tool or of its parameters: say only what the name does not");
+        assertEquals(List.of(), tooLong, SHORTEN);
+    }
+
+    private static int limit(String tool) {
+        return LONGER_TOOLS.getOrDefault(tool, MAX_TOOL);
     }
 
     private static String json(ToolSpecification tool) {

@@ -242,7 +242,7 @@ An extension does the same for its own `@QlawTool` bean by implementing
 `ConditionalTool`.
 
 On a new instance of the reference distribution the model receives 88 tools in about
-58,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
+55,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
 either grows past its stated size, or when a single definition does.
 
 Search uses the existing embedding model, with upstream's embedding cache. It saves

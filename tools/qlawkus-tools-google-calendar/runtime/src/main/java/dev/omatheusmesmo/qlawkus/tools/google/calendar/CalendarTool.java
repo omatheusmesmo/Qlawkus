@@ -155,8 +155,7 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
         }
     }
 
-    @Tool("Create a Google Calendar event. Provide summary, start time and end time. Optionally provide location, attendee email addresses, "
-            + "set addMeetLink to true to add a Google Meet video link, and give recurrence rules to repeat the event.")
+    @Tool("Create a Google Calendar event, once or repeating.")
     public String createEvent(
             @P("Event title or summary") String summary,
             @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00, or a plain date such as 2026-05-10 for an all-day event") String startTime,
@@ -252,7 +251,7 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
             @P("The event's current title exactly as listEvents shows it") String currentTitle,
             @P(value = "New event title", required = false) String newTitle,
             @P(value = "New start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00", required = false) String startTime,
-            @P(value = "New end time in ISO-8601 format, e.g. 2026-05-10T15:00:00-03:00", required = false) String endTime,
+            @P(value = "New end time, in the same format", required = false) String endTime,
             @P(value = "New location", required = false) String location,
             @P(value = "New description", required = false) String description,
             @P(value = "The complete new list of guest email addresses", required = false) List<String> attendeeEmails,

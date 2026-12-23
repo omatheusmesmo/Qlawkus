@@ -84,14 +84,13 @@ public class McpManagementTool implements ApprovalSummary {
         return text.substring(0, end) + " [truncated]";
     }
 
-    @Tool("Add or replace a persistent MCP connection. In HITL approval mode the call is held "
-            + "until the owner approves it in chat; nothing is saved or contacted before that, so tell the owner it is "
-            + "waiting and do not retry. In YOLO mode it applies immediately. Enabled connections are validated "
-            + "and tested before replacing the working configuration. New tools appear on subsequent discovery without "
-            + "restarting. Use HTTP for a remote MCP endpoint or STDIO with a command argument list. Credentials must be "
-            + "vault alias references in that connection's own namespace; never put tokens or passwords in URLs or command "
-            + "arguments. You cannot move an existing credentialed connection to another endpoint or command; the owner "
-            + "does that in the console.")
+    @Tool("Add or replace a persistent MCP connection: HTTP for a remote endpoint, STDIO for a command argument list. "
+            + "In HITL approval mode the call is held until the owner approves it in chat, so tell the owner it is "
+            + "waiting and do not retry; in YOLO mode it applies immediately. An enabled connection is tested before it "
+            + "replaces the working one, and its tools appear without a restart. Credentials must be vault alias "
+            + "references in that connection's own namespace; never put tokens or passwords in URLs or command "
+            + "arguments. Only the owner, in the console, can move a credentialed connection to another endpoint or "
+            + "command.")
     public String configureMcpConnection(@P("Connection definition, including its stable id, transport, enabled flag and credential references")
             McpConnection connection,
             @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {

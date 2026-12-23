@@ -33,26 +33,21 @@ public class RememberFactTool {
     FactLifetimes lifetimes;
 
     @Tool("""
-            Save a fact about the user to long-term memory so it persists across conversations. \
-            Use this whenever the user explicitly asks you to remember something ("lembre-se que...", \
-            "remember X", "registra isso", "anota aí") OR when you learn an important piece of context \
-            about them (their name, GitHub handle, role, preferences, projects, contact info, etc) \
-            that would be useful in future conversations. \
+            Save a durable fact about the user to long-term memory. Use it whenever the user asks you to \
+            remember something ("lembre-se que...", "remember X", "registra isso", "anota aí") or you learn \
+            something about them that will still matter in future conversations (name, GitHub handle, role, \
+            preferences, projects). \
             \
-            Phrase the fact as a complete statement in third person, e.g. "User's GitHub handle is \
-            octocat" instead of just "octocat". This makes the fact retrievable later via \
-            semantic search. \
+            Write a complete declarative statement in third person, so a search finds it later: "User's GitHub \
+            handle is octocat", not "octocat"; "User prefers dark mode", not "Always use dark mode". \
             \
-            Only store durable facts that will still matter later. Do NOT store ephemeral details: \
-            task progress, PR/issue numbers, commit hashes, "fixed bug X", whether a tool, login or \
-            service is working right now, or anything that goes stale within a week. Write declarative facts ("User prefers dark mode"), not instructions to \
-            yourself ("Always use dark mode"). \
+            Do NOT store what goes stale within a week: task progress, PR/issue numbers, commit hashes, \
+            or whether a tool, login or service is working right now. \
             \
-            Pass origin "observed" for something you saw in the environment while working (a version, \
-            a path, a port) rather than something the user told you: it expires after a few days and is \
-            then dropped by the memory review. Leave origin out for anything the user said.""")
+            Pass origin "observed" for something you saw in the environment (a version, a path, \
+            a port): it expires after a few days. Leave origin out for anything the user said.""")
     public String rememberFact(@P("The fact to remember, as a complete third-person statement") String fact,
-            @P(value = "Where the fact comes from: owner (the user said it, the default) or observed "
+            @P(value = "owner (the user said it, the default) or observed "
                     + "(you saw it in the environment)", required = false) String origin) {
         if (CrewWorkerRefusal.applies(delivery)) {
             return CrewWorkerRefusal.MESSAGE;
