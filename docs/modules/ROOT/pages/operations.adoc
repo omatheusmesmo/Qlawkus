@@ -854,6 +854,24 @@ To accept a change in size, start time or memory, update the baseline in a revie
 scripts/check-footprint.sh scripts/footprint-baseline.json measurements/*.json
 ----
 
+=== What is in the binary
+
+The same nightly build keeps a report of what went into both binaries, as the `native-build-report` artifact (30 days). To get it from a build of your own, add `-Dnative.report` to a native build of `app` or `integration-tests/markdown-only`; the files are left in `target/<name>-native-image-source-jar/`:
+
+[cols="2,3"]
+|===
+| File | What it answers
+
+| `<name>-build-output-stats.json` | Totals: code area, image heap, resources, and the types, fields and methods that are reachable or registered for reflection
+| `embedded-resources.json` | Every bundled resource with its size and the jar it came from
+| `reports/used_packages_*`, `used_classes_*`, `used_methods_*` | What is reachable; compare two nights to see what a change pulled in
+| `reports/call_tree_*.csv` | Why a method is in the binary: who calls it
+|===
+
+The build log, in the `native-binaries` artifact, prints the ten largest origins of code and object types of the image heap next to these totals. The HTML report of `--emit build-report` is not among them, because it needs Oracle GraalVM and the build uses Mandrel.
+
+`-Dnative.report` turns on two options, for those two modules only: `quarkus.native.enable-reports` and the Mandrel option `-H:+GenerateEmbeddedResourcesFile`. Both write files next to the binary and neither changes what is compiled or how, so the report comes from the binary that is measured. They do cost the compiler time and memory, so read _native build peak RSS_ and the build time as numbers of a build with the report on.
+
 [#_as_the_state_grows]
 == As the state grows
 

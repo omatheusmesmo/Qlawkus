@@ -74,7 +74,7 @@ jobs:
         run: |
           set -o pipefail
           SECONDS=0
-          ./mvnw -B clean install -Pnative -Dquarkus.native.container-build -Dnative.surefire.skip -Dno-format -ntp 2>&1 | tee native-build.log
+          ./mvnw -B clean install -Pnative -Dnative.report -Dquarkus.native.container-build -Dnative.surefire.skip -Dno-format -ntp 2>&1 | tee native-build.log
           echo "BUILD_SECONDS=${SECONDS}" > native-build.env
 
       - name: Upload test reports
@@ -106,6 +106,26 @@ jobs:
           LLM_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           LLM_KIND: nvidia
         run: ./mvnw -B test -pl integration-tests/live-provider -Dci=true -Dno-format -ntp
+
+      # Last, so a missing report fails the job without costing the measurement or the live contract.
+      # The call tree files without a date are links to the dated ones and would double the artifact.
+      - name: Upload the native build report
+        if: ${{ !cancelled() && steps.native.outputs.built == 'true' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: native-build-report
+          path: |
+            integration-tests/markdown-only/target/*-native-image-source-jar/reports/
+            integration-tests/markdown-only/target/*-native-image-source-jar/embedded-resources.json
+            integration-tests/markdown-only/target/*-native-image-source-jar/*-build-output-stats.json
+            app/target/*-native-image-source-jar/reports/
+            app/target/*-native-image-source-jar/embedded-resources.json
+            app/target/*-native-image-source-jar/*-build-output-stats.json
+            !**/reports/call_tree_methods.csv
+            !**/reports/call_tree_invokes.csv
+            !**/reports/call_tree_targets.csv
+          retention-days: 30
+          if-no-files-found: error
 
   measure-native:
     name: Native footprint
