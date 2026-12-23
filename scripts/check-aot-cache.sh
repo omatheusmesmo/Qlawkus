@@ -29,6 +29,8 @@ wait_for_live() {
   return 1
 }
 
+# Loaded from the cache at boot only when the training run had a chat turn.
+chat_class="dev.langchain4j.model.openai.internal.chat.ChatCompletionRequest"
 strict="-XX:AOTMode=on -Xlog:class+load=info:file=/tmp/classes.log"
 
 for limits in "" "--memory=1g --cpus=1"; do
@@ -40,6 +42,8 @@ for limits in "" "--memory=1g --cpus=1"; do
     echo "limits: ${limits:-none}, ${package}* classes from the cache: ${cached}"
     [ "${cached}" -ge 100 ] || fail "only ${cached} ${package}* classes came from the cache"
   done
+  docker exec "${name}" grep -F "${chat_class} " /tmp/classes.log | grep -q 'source: shared objects file' \
+    || fail "${chat_class} is not in the cache, so the training run had no chat turn"
 done
 
 boot "${image}"
