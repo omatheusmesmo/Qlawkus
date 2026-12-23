@@ -12,6 +12,7 @@ import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import java.util.Objects;
  * {@code confirm} parameter is kept for schema compatibility and ignored.
  */
 @QlawTool(capturePayload = false)
+@Toolkit(name = "mcp", description = "add, test and remove MCP connections")
 @ApplicationScoped
 public class McpManagementTool implements ApprovalSummary {
     private static final int DESCRIPTION_LIMIT = 512;

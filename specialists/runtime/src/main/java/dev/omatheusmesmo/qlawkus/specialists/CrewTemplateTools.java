@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,6 +20,7 @@ import java.util.function.Supplier;
  * unconfirmed draft and require owner confirmation; only confirmed templates can be run.
  */
 @QlawTool(capturePayload = false)
+@Toolkit(name = "crew-templates", description = "list, propose and run saved crews")
 @ApplicationScoped
 public class CrewTemplateTools {
 

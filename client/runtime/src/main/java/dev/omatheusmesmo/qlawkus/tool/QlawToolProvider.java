@@ -35,9 +35,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
+import java.util.SortedSet;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @ApplicationScoped
@@ -84,6 +90,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     AgentDeliveryContext delivery;
 
     @Inject
+    Toolkits toolkits;
+
+    @Inject
     Instance<Tracer> tracer;
 
     @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-arguments", defaultValue = "false")
@@ -108,7 +117,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      *
      * <p>The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
      * part of the prefix a provider caches, neither CDI nor reflection promises an order, and an MCP server that
-     * comes and goes must not move the tools that stay.
+     * comes and goes must not move the tools that stay. The tools of a {@link Toolkit} the model opened come last, in
+     * the order it opened them, which is where a round of the turn that opened them adds them.
      */
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
@@ -116,6 +126,12 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         Set<String> names = new HashSet<>();
         List<OfferedTool> own = new ArrayList<>();
         List<OfferedTool> contributed = new ArrayList<>();
+        boolean kitted = toolkits != null && toolkits.applyTo(request);
+        Map<String, List<OfferedTool>> opened = new LinkedHashMap<>();
+        SortedMap<String, SortedSet<String>> available = new TreeMap<>();
+        if (kitted) {
+            Toolkits.openIn(request.messages()).forEach(kit -> opened.put(kit, new ArrayList<>()));
+        }
         if (!extensionTools.isUnsatisfied()) {
             for (Object proxy : extensionTools) {
                 Object tool = ClientProxy.unwrap(proxy);
@@ -124,6 +140,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                 }
                 Class<?> beanClass = resolveBeanClass(tool);
                 List<ToolSpecification> specs = ToolSpecifications.toolSpecificationsFrom(beanClass);
+                Toolkit kit = kitted ? beanClass.getAnnotation(Toolkit.class) : null;
+                List<OfferedTool> target = kit == null ? own : opened.get(kit.name());
                 for (ToolSpecification spec : specs) {
                     if (quarantine != null && quarantine.isQuarantined(spec.name())) {
                         continue;
@@ -131,11 +149,17 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (isDenied(spec.name()) || isWithheld(spec.name())) {
                         continue;
                     }
+                    if (kit != null) {
+                        available.computeIfAbsent(kit.name(), name -> new TreeSet<>()).add(kit.description());
+                    }
+                    if (target == null) {
+                        continue;
+                    }
                     Method toolMethod = findToolMethod(beanClass, spec);
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
                     ToolExecutor invoker = new DefaultToolExecutor(tool, toolMethod);
-                    own.add(offered(names, spec, gated(spec.name(), invoker), capture));
+                    target.add(offered(names, spec, gated(spec.name(), invoker), capture));
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
             }
@@ -160,12 +184,34 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                 });
             }
         }
-        addSorted(builder, own);
+        addSorted(builder, withOpener(own, available));
         addSorted(builder, contributed);
+        opened.values().forEach(tools -> addSorted(builder, tools));
         return builder.build();
     }
 
+    /** The opening tool names the toolkits there are, and is left out when there is none to open. */
+    private static List<OfferedTool> withOpener(List<OfferedTool> own, SortedMap<String, SortedSet<String>> kits) {
+        return own.stream().filter(tool -> !kits.isEmpty() || !isOpener(tool))
+                .map(tool -> isOpener(tool) ? tool.describedWith(" Toolkits: " + Toolkits.describe(kits) + ".") : tool)
+                .toList();
+    }
+
+    private static boolean isOpener(OfferedTool tool) {
+        return OpenToolkitTool.NAME.equals(tool.spec().name());
+    }
+
+    /** With toolkits on, a round of a turn sees the tools of the kits opened in the rounds before it. */
+    @Override
+    public boolean isDynamic() {
+        return toolkits != null && toolkits.applyToThisTurn();
+    }
+
     private record OfferedTool(ToolSpecification spec, ToolExecutor executor) {
+
+        OfferedTool describedWith(String more) {
+            return new OfferedTool(spec.toBuilder().description(spec.description() + more).build(), executor);
+        }
     }
 
     private static void addSorted(ToolProviderResult.Builder builder, List<OfferedTool> tools) {
@@ -266,7 +312,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                 capturePayload && includeToolArguments, capturePayload && includeToolResult);
     }
 
-    private Class<?> resolveBeanClass(Object tool) {
+    static Class<?> resolveBeanClass(Object tool) {
         Class<?> clazz = tool.getClass();
         while (clazz.getName().contains("_Subclass")) {
             clazz = clazz.getSuperclass();

@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -39,6 +40,7 @@ import java.util.stream.Collectors;
  * only (never {@code git push}); the owner pushes from the host.
  */
 @QlawTool
+@Toolkit(name = "skill-hub", description = "search, install, update and publish skills")
 @ApplicationScoped
 public class SkillHubTool implements ApprovalSummary {
 

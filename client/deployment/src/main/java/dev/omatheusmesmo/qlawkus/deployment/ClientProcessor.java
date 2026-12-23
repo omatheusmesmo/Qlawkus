@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.PromptReplyLanguageDecision;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProviderSupplier;
+import dev.omatheusmesmo.qlawkus.tool.Toolkits;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -366,6 +367,7 @@ class ClientProcessor {
     AdditionalBeanBuildItem registerQlawToolInfrastructure() {
         return AdditionalBeanBuildItem.builder()
                 .addBeanClass(QlawToolProvider.class)
+                .addBeanClass(Toolkits.class)
                 .addBeanClass(ReplyLanguageResolver.class)
                 .addBeanClass(PromptReplyLanguageDecision.class)
                 .addBeanClass(ReplyLanguageModel.class)
