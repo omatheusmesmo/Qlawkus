@@ -38,3 +38,13 @@ The goal's default phase is `generate-sources`, wired as an `<execution>` in the
 **It does not re-run inside a live `quarkus:dev` session**: dev mode notices the changed `agent.yml` and logs "Files changed but restart not needed" without re-entering `generate-sources`, so a manifest edit applies on the *next* build - restart dev mode, or run `mvn qlawkus:generate`.
 Capability resolution reads `${reactorProjects}`, so the generator needs the reactor visible (`mvn -pl app -am quarkus:dev` from the root, not a lone `cd app && mvn quarkus:dev`).
 End-to-end proof is the `maven-invoker` IT under `src/it/` (a real two-capability reactor + agent app), gated by the `composition-invoker-it` profile (off under `-Pnative`, honors `skipITs`); its post-build hooks are **BeanShell** (`.bsh`), not Groovy, because Groovy's shaded ASM cannot read Java 25 class files.
+
+## Dependency cost
+
+The sizes per capability are in the "What each capability costs" section of the user page. `RuntimeDependenciesTest` in `integration-tests/markdown-only` pins the libraries of the database-free distribution by `groupId:artifactId`, read from the application model Quarkus serializes for tests, so a version bump passes and a new or missing library fails with its name. Rerun it with `-Dqlawkus.runtime-dependencies.update=true` to accept a change, and update the cost table when the library is a large one.
+
+Exclusions that look safe and are not:
+
+- `opennlp-tools`: nothing here calls the LangChain4j sentence splitter, but quarkus-langchain4j ships a GraalVM substitution whose `@TargetClass` names an OpenNLP class with no condition, so its absence has to be proven with a native build first.
+- `prometheus-metrics-exposition-formats`: the Quarkus scrape endpoint never answers in protobuf, but this jar is what brings `prometheus-metrics-exposition-textformats`, without which the registry does not start, and the platform BOM manages no version for it.
+- `pdfbox-tools` is excluded in `attachments`. It also brought `bcpkix`, which `PublicKeySecurityHandler` of PDFBox links against, so `attachments` declares that one itself.
