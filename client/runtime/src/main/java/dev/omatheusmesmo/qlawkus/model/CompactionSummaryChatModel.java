@@ -10,7 +10,6 @@ import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkiverse.langchain4j.ModelName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -30,8 +29,7 @@ public class CompactionSummaryChatModel implements ChatModel {
     private final PrimaryChatGuard guard;
     private final ModelFallbackConfig config;
     private final SecretRedactor redactor;
-    private final OptionalInt secondaryWindow;
-    private final OptionalInt fallbackWindow;
+    private final TierWindows windows;
 
     @Inject
     public CompactionSummaryChatModel(
@@ -45,11 +43,7 @@ public class CompactionSummaryChatModel implements ChatModel {
         this.guard = guard;
         this.config = config;
         this.redactor = redactor;
-        ModelFallbackConfig.ContextWindow windows = config.contextWindow();
-        this.secondaryWindow = windows == null ? OptionalInt.empty() : windows.secondary();
-        this.fallbackWindow = windows != null && windows.fallback().isPresent()
-                ? windows.fallback()
-                : FallbackChatModel.ollamaNumCtx();
+        this.windows = TierWindows.from(config);
     }
 
     @Override
@@ -76,14 +70,12 @@ public class CompactionSummaryChatModel implements ChatModel {
 
     private ChatResponse callSecondary(ChatRequest request) {
         ModelScope.admit();
-        return secondary.chat(FallbackChatModel.fitted(
-                FallbackRequests.forFallback(request), ServedTier.SECONDARY, secondaryWindow));
+        return secondary.chat(windows.forSecondary(request));
     }
 
     private ChatResponse callFallback(ChatRequest request) {
         ModelScope.admit();
-        return fallback.chat(FallbackChatModel.fitted(
-                FallbackChatModel.sanitizeForOllama(request), ServedTier.FALLBACK, fallbackWindow));
+        return fallback.chat(windows.forFallback(request));
     }
 
     private ChatResponse redact(ChatResponse response) {
