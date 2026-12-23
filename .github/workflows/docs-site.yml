@@ -41,11 +41,11 @@ jobs:
       # Install the extension modules so the config-doc metadata (from @ConfigMapping JavaDoc)
       # and the deployment artifacts are available in the local repository.
       - name: Build extensions
-        run: mvn -B -ntp install -DskipTests
+        run: ./mvnw -B -ntp install -DskipTests
 
       # Generate the AsciiDoc config reference for every module into site/content/_includes.
       - name: Generate config reference
-        run: mvn -B -ntp -f docs/pom.xml package -DskipTests
+        run: ./mvnw -B -ntp -f docs/pom.xml package -DskipTests
 
       # Generate the static Roq site into site/target/roq.
       - name: Generate site
@@ -53,7 +53,7 @@ jobs:
           QUARKUS_ROQ_GENERATOR_BATCH: 'true'
           SITE_URL: https://qlawkus.omatheusmesmo.dev
           SITE_PATH_PREFIX: ''
-        run: mvn -B -ntp -f site/pom.xml package quarkus:run -DskipTests
+        run: ./mvnw -B -ntp -f site/pom.xml package quarkus:run -DskipTests
 
       - uses: actions/configure-pages@v6
 

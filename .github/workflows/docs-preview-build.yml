@@ -41,7 +41,7 @@ jobs:
       # Build the extensions so the config-doc metadata (from @ConfigMapping JavaDoc)
       # is available in the local repository.
       - name: Build extensions
-        run: mvn -B -ntp install -DskipTests
+        run: ./mvnw -B -ntp install -DskipTests
 
       - name: Test the docs navigation generator and drift check
         run: scripts/test-docs-nav.sh
@@ -49,7 +49,7 @@ jobs:
       # Generate the config reference into site/content/includes, the navigation into site/data and
       # docs/modules/ROOT/nav.adoc, and mirror site/content into docs/ (the verify phase).
       - name: Generate config reference, navigation and mirror
-        run: mvn -B -ntp -f docs/pom.xml verify -DskipTests
+        run: ./mvnw -B -ntp -f docs/pom.xml verify -DskipTests
 
       - name: Check generated documentation files are committed
         run: scripts/check-docs-drift.sh
@@ -61,7 +61,7 @@ jobs:
           QUARKUS_ROQ_GENERATOR_BATCH: 'true'
           SITE_PATH_PREFIX: ''
           SITE_URL: https://qlawkus-docs-${{ github.event.number }}-preview.surge.sh
-        run: mvn -B -ntp -f site/pom.xml package quarkus:run -DskipTests
+        run: ./mvnw -B -ntp -f site/pom.xml package quarkus:run -DskipTests
 
       - name: Store PR id
         run: echo ${{ github.event.number }} > site/target/roq/pr-id.txt
