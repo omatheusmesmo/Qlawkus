@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.metrics.StoreMeterInterceptor;
 import dev.omatheusmesmo.qlawkus.model.CompactionSummaryChatModel;
 import dev.omatheusmesmo.qlawkus.model.LlmKindConfigBuilder;
 import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
+import dev.omatheusmesmo.qlawkus.ops.StartupWorkShutdownListener;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.SkillsRecorder;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -263,6 +264,12 @@ class ClientProcessor {
     @BuildStep
     ShutdownListenerBuildItem stopBackgroundJobsOnShutdown() {
         return new ShutdownListenerBuildItem(new JobShutdownListener());
+    }
+
+    /** Ends the startup work that still runs in the background, before what it uses is closed. */
+    @BuildStep
+    ShutdownListenerBuildItem endStartupWorkOnShutdown() {
+        return new ShutdownListenerBuildItem(new StartupWorkShutdownListener());
     }
 
     /**

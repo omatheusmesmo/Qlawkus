@@ -759,7 +759,7 @@ If you build your own distribution, either keep the same split or put `/q/metric
 
 === Start with the startup report
 
-When the application is ready it writes one INFO block that says what the agent runs with, one line per subsystem, and then one WARN for each subsystem that is degraded:
+At each start the application writes one INFO block that says what the agent runs with, one line per subsystem, and then one WARN for each subsystem that is degraded. The checks run in the background and never delay the start, so the port can answer before the block appears. With the Google database vault, the block waits for the renewal of an expired Google token, so that it reports the result: a slow network to Google delays the block, not the agent.
 
 ----
 Qlawkus ready

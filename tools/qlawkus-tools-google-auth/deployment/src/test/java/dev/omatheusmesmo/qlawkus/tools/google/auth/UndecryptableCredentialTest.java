@@ -1,7 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.runtime.StartupEvent;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
@@ -41,12 +40,12 @@ class UndecryptableCredentialTest {
 
     @Test
     void startupWithUndecryptableCredentialDoesNotThrow() {
-        assertDoesNotThrow(() -> vault.onStartup(new StartupEvent()));
+        assertDoesNotThrow(() -> vault.resumeStoredCredential());
     }
 
     @Test
     void undecryptableCredentialIsReportedAsNotAuthorized() {
-        vault.onStartup(new StartupEvent());
+        vault.resumeStoredCredential();
 
         assertNull(vault.getAccessToken());
         assertNull(vault.getDecryptedRefreshToken());
@@ -63,7 +62,7 @@ class UndecryptableCredentialTest {
 
     @Test
     void undecryptableCredentialIsKeptForALaterCorrectPassphrase() {
-        vault.onStartup(new StartupEvent());
+        vault.resumeStoredCredential();
 
         assertNotNull(GoogleCredential.findByProvider("google"));
     }

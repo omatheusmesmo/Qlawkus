@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import dev.omatheusmesmo.qlawkus.ops.StartupWork;
 import io.quarkus.logging.Log;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
@@ -50,6 +51,9 @@ public class CredentialVaultService {
     @Inject
     GoogleTokenStorage storage;
 
+    @Inject
+    StartupWork startupWork;
+
     private volatile Clock clock = Clock.systemUTC();
 
     public void useClock(Clock clock) {
@@ -73,6 +77,14 @@ public class CredentialVaultService {
     }
 
     public void onStartup(@Observes StartupEvent event) {
+        startupWork.start("google-credential", this::resumeStoredCredential);
+    }
+
+    /**
+     * Schedules the renewal of a credential kept from an earlier run and, in the database vault, renews an expired
+     * access token. It reads the store and calls Google, so the start does not wait for it.
+     */
+    public void resumeStoredCredential() {
         boolean hasExistingCredential;
         if (useVault()) {
             hasExistingCredential = database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
@@ -205,6 +217,10 @@ public class CredentialVaultService {
 
             Log.infof("Google access token renewed (encrypted), expires in %ds", response.expiresIn());
         } catch (Exception e) {
+            if (startupWork.stopping()) {
+                Log.debug("Google access token renewal interrupted by the shutdown");
+                return;
+            }
             String code = Problems.code(e);
             vaultRenewalFailing = true;
             Log.errorf(e, "Failed to renew Google access token: %s", Problems.explain(e));

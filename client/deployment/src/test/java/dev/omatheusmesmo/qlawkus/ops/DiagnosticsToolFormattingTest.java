@@ -71,6 +71,6 @@ class DiagnosticsToolFormattingTest {
     private static StartupReport reportOf(DiagnosticsContributor... contributors) {
         Instance<DiagnosticsContributor> instance = mock(Instance.class);
         when(instance.iterator()).thenAnswer(ignored -> List.of(contributors).iterator());
-        return new StartupReport(instance);
+        return new StartupReport(instance, new StartupWork());
     }
 }

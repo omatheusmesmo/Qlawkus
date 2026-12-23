@@ -21,15 +21,24 @@ import java.util.stream.Stream;
 public class StartupReport {
 
     private final Instance<DiagnosticsContributor> contributors;
+    private final StartupWork startupWork;
 
     @Inject
-    StartupReport(Instance<DiagnosticsContributor> contributors) {
+    public StartupReport(Instance<DiagnosticsContributor> contributors, StartupWork startupWork) {
         this.contributors = contributors;
+        this.startupWork = startupWork;
     }
 
-    void onStart(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER + 1000) StartupEvent event) {
+    public void onStart(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER + 1000) StartupEvent event) {
+        startupWork.startAfterOthers("startup-report", this::write);
+    }
+
+    private void write() {
         try {
             List<DiagnosticLine> lines = collect();
+            if (startupWork.stopping()) {
+                return;
+            }
             Log.info(block(lines));
             lines.stream().filter(line -> line.severity() == DEGRADED).map(StartupReport::warning)
                     .forEach(warning -> Log.warn(warning));
