@@ -6,6 +6,8 @@ import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
+import dev.langchain4j.model.output.TokenUsage;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
 import io.quarkiverse.langchain4j.ModelName;
@@ -74,6 +76,21 @@ public class FallbackChatModel implements ChatModel {
 
     @Override
     public ChatResponse doChat(ChatRequest request) {
+        ChatResponse response = answer(request);
+        recordUsage(response);
+        return response;
+    }
+
+    /** A streamed turn is left alone: its last event already carries the sum of its calls. */
+    private static void recordUsage(ChatResponse response) {
+        AgentTurn turn = AgentTurn.current();
+        TokenUsage usage = response == null ? null : response.tokenUsage();
+        if (turn != null && !turn.streamed() && usage != null) {
+            turn.addUsage(usage.inputTokenCount(), CachedInputTokens.of(usage), usage.outputTokenCount());
+        }
+    }
+
+    private ChatResponse answer(ChatRequest request) {
         ModelScope.admit();
         Optional<String> pinned = ModelScope.pinnedTier();
         if (pinned.isPresent()) {
