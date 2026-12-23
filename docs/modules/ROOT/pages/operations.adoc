@@ -326,7 +326,7 @@ build-time:
     - observability
 ----
 
-The build then puts the `qlawkus-observability` extension on the classpath, and a Prometheus scrape endpoint appears at `/q/metrics`. The agent's model meters need no instrumentation: `langchain4j_aiservices_timed` and `_counted` (tagged with the AI service, method, result and exception), plus `gen_ai_client_token_usage` split by `input` and `output`, follow the https://opentelemetry.io/docs/specs/semconv/gen-ai/[GenAI semantic conventions] and appear from the registry's presence alone.
+The build then puts the `qlawkus-observability` extension on the classpath, and a Prometheus scrape endpoint appears at `/q/metrics`. The agent's model meters need no instrumentation: `langchain4j_aiservices_timed` and `_counted` (tagged with the AI service, method, result and exception), plus `gen_ai_client_token_usage` split by `input` and `output` (and `cache_read`, the part of the input served from the prompt cache, when the provider reports it), follow the https://opentelemetry.io/docs/specs/semconv/gen-ai/[GenAI semantic conventions] and appear from the registry's presence alone.
 
 Prometheus is what this distribution ships, not a locked choice. Exclude it and add `quarkus-micrometer-registry-otlp` or any other registry the ordinary Maven way.
 
@@ -471,10 +471,10 @@ At INFO the agent writes a short account of what it did, and never what was said
 Each turn ends with one line, whatever channel it came from (REST, Discord, Telegram, the startup reflection):
 
 ----
-Agent turn channel=telegram conversation=qlawkus-shared workload=interactive outcome=ok tier=primary duration=2310ms tools=2 [searchMemories,remember] facts=3 tokens=1204/233
+Agent turn channel=rest conversation=qlawkus-shared workload=interactive outcome=ok tier=primary duration=2310ms tools=2 [searchMemories,remember] facts=3 tokens=1204/233 cachedInput=903 (75%)
 ----
 
-`tier` is the model that produced the reply (`primary`, `secondary` or `fallback`), or `unknown` when the path does not report it. `tools` is the count and the names, `facts` is how many memories active memory injected, and `tokens` is `unknown` when the provider did not report them. A turn that was cut short by an error or a disconnect ends with `outcome=error` or `outcome=cancelled`. An `outcome=error` line ends with two more fields, `error` and `cause`, which say what failed (see the troubleshooting section below).
+`tier` is the model that produced the reply (`primary`, `secondary` or `fallback`), or `unknown` when the path does not report it. `tools` is the count and the names, `facts` is how many memories active memory injected, and `tokens` is `unknown` when the provider did not report them. `cachedInput` is the part of the input tokens the provider served from its prompt cache, with its share of the input, or `unknown` when the provider reports none (see <<_what_the_model_calls_cost,What the model calls cost>>). Both are read from streamed turns only, so a turn answered in one piece, as the messaging channels do, shows `unknown` for them; the metrics count every call. A turn that was cut short by an error or a disconnect ends with `outcome=error` or `outcome=cancelled`. An `outcome=error` line ends with two more fields, `error` and `cause`, which say what failed (see the troubleshooting section below).
 
 Each `@QlawTool` call ends with one line that names the tool and says how it went:
 
@@ -672,6 +672,25 @@ A Grafana dashboard for all of these, plus the upstream turn and model meters, s
 
 The instrumentation lives in `qlawkus-client` and compiles against the Micrometer API, which opens no socket and exports nothing. With the `observability` capability deselected there is no registry bean, every meter call is a no-op, and nothing is published: telemetry is omitted at module level, not merely silenced by a flag.
 
+=== What the model calls cost
+
+Cost estimation is off until you enter real prices, because a default price would look like a measurement. With it on, every model call adds to `gen_ai_client_estimated_cost_total`:
+
+[source,properties]
+----
+qlawkus.cost.enabled=true
+qlawkus.cost.input-per-million=2.00
+qlawkus.cost.cached-input-per-million=0.20
+qlawkus.cost.output-per-million=10.00
+
+qlawkus.cost.models."local-model".input-per-million=0
+qlawkus.cost.models."local-model".output-per-million=0
+----
+
+Many providers charge less for input tokens they serve from a prompt cache. `cached-input-per-million` is that rate, and only the rest of the input is priced at `input-per-million`. Leave it unset and cached tokens cost what other input costs. A model with its own entry uses only its own prices: without a cached rate there, its cached tokens are priced at its own input rate.
+
+The cached count comes from the OpenAI-compatible usage field `prompt_tokens_details.cached_tokens`. Every provider kind is read this way, but a provider that does not send the field leaves the count unknown, and its calls are priced as if nothing was cached. The Ollama fallback never reports one. xref:architecture.adoc#_what_a_provider_can_cache[What a provider can cache] says what keeps the prompt cacheable.
+
 === The agent reading its own telemetry
 
 Everything above is written for a person at a dashboard. The `self-observe` capability hands the same signals to the agent, so "why was my last answer slow", "which tool failed today" or "did memory recall anything" are questions it can answer by looking rather than guessing. It adds four tools:
@@ -779,7 +798,7 @@ The `Agent turn` line carries these fields:
 * `workload`: `interactive` for the owner's turns, `batch` for background work.
 * `outcome`: `ok`, `error` or `cancelled`.
 * `tier`: the model that answered (`primary`, `secondary`, `fallback`), or `unknown`.
-* `duration`, `tools` (count and names), `facts` and `tokens`, as described above.
+* `duration`, `tools` (count and names), `facts`, `tokens` and `cachedInput`, as described above.
 * `error` and `cause`, only when `outcome=error`: the class and the message of the root exception.
 
 The `Tool call` line carries `tool` in the MDC and in its text, with `duration` and an `outcome` of `ok`, `held`, `refused` or `error`. `held` is a call the approval gate is waiting on from you. `refused` is a call stopped before it ran: a path outside the workspace, a command the filter blocks, a web search while search is disabled, a call made for a crew worker that was cancelled or timed out, or a call that needs your approval inside an unattended turn. `error` is a call that threw or returned a failure it reports. A failed call is a warning with `error` and `cause` appended. A tool that reports a failure in its returned text instead of throwing gets no `cause`, because there is no exception to read; its text is content, and content is logged only at DEBUG.

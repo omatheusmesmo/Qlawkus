@@ -17,6 +17,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -31,6 +32,13 @@ public class SoulEngine implements SystemMessageProvider {
   private static final DateTimeFormatter NOW_FORMAT =
       DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd HH:mm:ss zzz (XXX)", Locale.ENGLISH);
 
+  Clock clock = Clock.systemUTC();
+
+  /**
+   * The sections run from what never changes, through what the agent learns and what belongs to the conversation, to
+   * what changes on every turn, with the clock last. A provider's prompt cache reuses only a byte-identical prefix,
+   * so a section placed ahead of a more stable one makes every turn pay for that one again.
+   */
   @Override
   public Optional<String> getSystemMessage(Object memoryId) {
     if (memoryId != null && ConversationId.isCrew(memoryId.toString())) {
@@ -45,9 +53,10 @@ public class SoulEngine implements SystemMessageProvider {
       return Optional.of(workspaceContext() + earlier + languagePolicy + replyStyle);
     }
 
-    return Optional.of(soul.toSystemMessage() + ownerContext() + skillsContext() + executionBias()
-        + workspaceContext() + currentDateTimeContext() + earlier + voiceCapabilityContext() + languagePolicy
-        + replyStyle);
+    return Optional.of(soul.identityBlock() + executionBias() + workspaceContext() + voiceCapabilityContext()
+        + ownerContext() + skillsContext()
+        + soul.stateBlock() + earlier
+        + languagePolicy + replyStyle + currentDateTimeContext());
   }
 
   /**
@@ -84,7 +93,7 @@ public class SoulEngine implements SystemMessageProvider {
         + "The owner's memory reaches you only when it was shared for this task; a memory tool that answers "
         + "\"Not run\" was not shared, so go on without it. Keep the result short and factual, in the language "
         + "of the brief, and say plainly what you could not do."
-        + owner + executionBias() + workspaceContext() + currentDateTimeContext();
+        + executionBias() + workspaceContext() + owner + currentDateTimeContext();
   }
 
   private String languagePolicyContext() {
@@ -173,7 +182,7 @@ public class SoulEngine implements SystemMessageProvider {
 
   private String currentDateTimeContext() {
     String timezone = Arc.container().instance(AgentConfig.class).get().timezone();
-    ZonedDateTime now = ZonedDateTime.now(ZoneId.of(timezone));
+    ZonedDateTime now = ZonedDateTime.now(clock.withZone(ZoneId.of(timezone)));
     return "\n\n## Current Date & Time\n\n"
         + "Right now it is **" + now.format(NOW_FORMAT) + "**.\n"
         + "Always use this as the reference for relative expressions like "

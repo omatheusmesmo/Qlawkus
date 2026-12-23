@@ -9,6 +9,9 @@ Its guiding principle: **relevant memory is injected into the prompt automatical
 Automatic injection is the reliable default; tool-based search is available on top.
 Understanding it means reading several files together:
 
+**The order of the system prompt is a cost decision.** A provider's prompt cache matches a byte-identical prefix, so `SoulEngine` concatenates from stable to volatile and the clock comes last; a new section goes where its rate of change puts it, never simply at the end. `CacheablePromptTest` pins the order and compares the requests two turns really send. `Soul` is split for this: `identityBlock()` opens the prompt and `stateBlock()` (state, mood) comes after the owner and the skills. Lists follow the same rule: `MarkdownSkillFiles` sorts each root, since `Files.list` promises no order, and `QlawToolProvider` sorts the extension tools and the contributed tools separately, since neither CDI nor `getDeclaredMethods` promises one.
+Known limits: the time and the `<task-ledger>` block (`LedgerChatMemory`) sit in the system message, ahead of the history, so the history is never reused across turns, nor across tool rounds once the ledger changes. Reusing it means moving both behind the history.
+
 Three layers, all injected each turn via `SoulEngine` (the agent's `systemMessageProviderSupplier`) and the retrieval augmentor:
 
 - **Persona** - `Soul` (a plain singleton domain object) rendered into the system message by `SoulEngine`.

@@ -46,7 +46,9 @@ class DashboardMetricsTest {
 
     private static final Path DASHBOARD = Path.of("..", "..", "examples", "observability", "grafana",
             "qlawkus-agent.json");
-    private static final Pattern SERIES = Pattern.compile("\\b(?:qlawkus|gen_ai|langchain4j)_[a-z0-9_]+\\b");
+    /** A series name, not a label such as {@code gen_ai_token_type="input"}. */
+    private static final Pattern SERIES =
+            Pattern.compile("\\b(?:qlawkus|gen_ai|langchain4j)_[a-z0-9_]+\\b(?!!?=)");
     private static final Pattern SUFFIX = Pattern.compile("(_seconds)?(_total|_count|_sum|_max)?$");
 
     WireMock wiremock;

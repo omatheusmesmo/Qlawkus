@@ -111,6 +111,17 @@ class MarkdownSkillStoreTest {
   }
 
   @Test
+  void index_isSortedWithinARootWhateverOrderTheFileSystemListsIt() throws IOException {
+    List<String> names = List.of("mail", "agenda", "zeta", "build", "notes", "review", "deploy", "triage");
+    for (String name : names) {
+      writeSkill(tempDir, name, name);
+    }
+
+    assertEquals(names.stream().sorted().toList(),
+        storeWithRoots(tempDir).index().stream().map(SkillSummary::name).toList());
+  }
+
+  @Test
   void aRecordedOriginSurvivesReopeningTheStore() {
     storeWithRoots(tempDir).save(new Skill("triage", "Triage", "body"));
     storeWithRoots(tempDir).recordOrigin("triage", new SkillOrigin("acme/skills", "triage", 1_700_000_000_000L));

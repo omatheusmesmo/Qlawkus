@@ -60,9 +60,16 @@ public class TokenPriceCostEstimator implements CostEstimator {
 
     @Override
     public CostResult estimate(CostContext context) {
-        BigDecimal input = cost(context.inputTokens(), inputPerMillion(context.model()));
+        Integer cached = CachedInputTokens.of(context.responseContext().chatResponse().tokenUsage());
+        BigDecimal input = cost(withoutCached(context.inputTokens(), cached), inputPerMillion(context.model()));
+        BigDecimal cachedInput = cost(cached, cachedInputPerMillion(context.model()));
         BigDecimal output = cost(context.outputTokens(), outputPerMillion(context.model()));
-        return new CostResult(input, output, config.currency());
+        return new CostResult(input, output, cachedInput, null, config.currency());
+    }
+
+    /** The cached tokens are a part of the input count, so they leave it before the input rate is applied. */
+    private static Integer withoutCached(Integer input, Integer cached) {
+        return input == null || cached == null ? input : Integer.valueOf(input - cached);
     }
 
     /**
@@ -79,6 +86,13 @@ public class TokenPriceCostEstimator implements CostEstimator {
     private BigDecimal inputPerMillion(String model) {
         CostConfig.ModelPrice price = config.models().get(model);
         return price == null ? config.inputPerMillion() : price.inputPerMillion();
+    }
+
+    private BigDecimal cachedInputPerMillion(String model) {
+        CostConfig.ModelPrice price = config.models().get(model);
+        return price == null
+                ? config.cachedInputPerMillion().orElseGet(config::inputPerMillion)
+                : price.cachedInputPerMillion().orElseGet(price::inputPerMillion);
     }
 
     private BigDecimal outputPerMillion(String model) {

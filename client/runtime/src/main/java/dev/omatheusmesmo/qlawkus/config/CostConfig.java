@@ -6,6 +6,7 @@ import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Token prices, used to turn the token counters quarkus-langchain4j already reports into a cost
@@ -41,6 +42,12 @@ public interface CostConfig {
     BigDecimal inputPerMillion();
 
     /**
+     * Price per million input tokens the provider served from its prompt cache, applied to any model without a
+     * specific entry in {@link #models()}. Unset, cached tokens are priced as ordinary input.
+     */
+    Optional<BigDecimal> cachedInputPerMillion();
+
+    /**
      * Price per million output (completion) tokens, applied to any model without a specific entry in
      * {@link #models()}.
      */
@@ -58,6 +65,12 @@ public interface CostConfig {
 
         /** Price per million input (prompt) tokens for this model. */
         BigDecimal inputPerMillion();
+
+        /**
+         * Price per million input tokens this model's provider served from its prompt cache. Unset, cached tokens
+         * are priced as this model's ordinary input.
+         */
+        Optional<BigDecimal> cachedInputPerMillion();
 
         /** Price per million output (completion) tokens for this model. */
         BigDecimal outputPerMillion();

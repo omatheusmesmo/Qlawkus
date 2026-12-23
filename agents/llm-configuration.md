@@ -33,6 +33,13 @@ Cost estimation is opt-in via `qlawkus.cost.enabled`.
 Off by default on purpose: an estimate is indistinguishable from a measurement once it reaches a dashboard, so a default price would be a confident wrong number.
 A distribution with tiered or committed pricing supplies its own `CostEstimator` at the default priority and is consulted first.
 
+Cached input tokens, as of quarkus-langchain4j 2.0.0 and langchain4j 1.24.0:
+
+- Every `ProviderKind` goes through the OpenAI extension, whose `OpenAiTokenUsage.inputTokensDetails().cachedTokens()` carries `usage.prompt_tokens_details.cached_tokens`, blocking and streamed. Plain `TokenUsage` has no such field, and Ollama reports only that, so the fallback tier is always unknown.
+- Upstream already meters them (`gen_ai.client.token.usage`, `gen_ai.token.type=cache_read`) through its `CacheTokenUsageExtractor` SPI. That series is a part of `input`, not an addition to it, so a sum over every type counts cached tokens twice.
+- `CachedInputTokens` reads `OpenAiTokenUsage` directly instead of using that SPI, because the SPI does not say whether the input count includes the cached tokens: it does for OpenAI and does not for Anthropic, and pricing needs to know. A provider added with its own extension needs its rule there.
+- No marker is sent. OpenAI-compatible chat completions have none in the extension; `prompt-cache-key` exists only for the OpenAI Responses mode, which Qlawkus does not use, and `cache-system-messages` only for Anthropic.
+
 ## Dependency versions (do NOT conflate the two langchain4j namespaces)
 
 | What | Version | Where set |

@@ -83,6 +83,22 @@ Each tier can have a context window, in tokens: `qlawkus.model.context-window.pr
 
 The Ollama fallback is loaded with `quarkus.langchain4j.ollama."fallback".chat-model.model-options.num-ctx` (`OLLAMA_FALLBACK_NUM_CTX`, default `16384`), and that is its window unless `qlawkus.model.context-window.fallback` says otherwise. Ollama does not refuse a prompt longer than its window: it drops the start of it, which is where the instructions and the tools are, and answers anyway. Measuring before the call is the only protection that tier has. The primary and the secondary have no window by default; a provider that refuses a long request answers with an error, which the log names as a context problem with the action to take.
 
+=== What a provider can cache
+
+Many providers keep the start of a prompt they have already read and charge less, or answer faster, when the next call begins with exactly the same text. The match is byte for byte and stops at the first difference, so the order of the prompt decides how much of it can be reused. `SoulEngine` writes the system prompt from what never changes to what changes on every turn:
+
+. The persona's identity, the rules for acting, the workspace and the voice instructions.
+. The owner profile and the skill index, which change when the agent learns something.
+. The persona's current state and mood, then the summary of a conversation that was paused.
+. The reply language and format of this turn.
+. The current date and time.
+
+Two consecutive turns therefore send the same system prompt up to the reply language or, when that did not change, up to the time. The task ledger comes after the time. The tool definitions keep one order too: the agent's own tools sorted by name, then the ones from MCP servers sorted by name, so a server that comes and goes does not move the others. The skill index lists each skill folder by name.
+
+What follows the time in the request, the conversation history included, is not reused from one turn to the next, because the time changed ahead of it. Within one turn the time stays fixed, but the task ledger is updated after each tool call and sits ahead of the history as well. Recalled facts are added to your message, after the history.
+
+No setting is needed for a provider that caches prefixes on its own. How long a prefix is kept, and the smallest one worth keeping, is the provider's choice.
+
 == Reply language across channels
 
 `ReplyLanguageResolver` is shared by streamed REST/console chat, synchronous AI-service calls,
