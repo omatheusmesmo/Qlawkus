@@ -5,6 +5,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.tool.shell.SkillScriptTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -24,6 +25,9 @@ import java.util.stream.Stream;
 @ApplicationScoped
 public class ViewSkillTool {
 
+  /** The name that lists every skill, for a library larger than the injected index. */
+  static final String ALL = "*";
+
   private static final int MAX_SCRIPT_DEPTH = 3;
   private static final int MAX_LISTED_SCRIPTS = 20;
 
@@ -41,6 +45,9 @@ public class ViewSkillTool {
   public String viewSkill(@P("The exact name of the skill to load") String name) {
     if (name == null || name.isBlank()) {
       return "Provide the exact skill name.";
+    }
+    if (ALL.equals(name.strip())) {
+      return skillStore.index().stream().map(SkillSummary::name).sorted().collect(Collectors.joining("\n"));
     }
     Skill skill = skillStore.get(name.strip()).orElse(null);
     if (skill == null || skill.body().isBlank()) {

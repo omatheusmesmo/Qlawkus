@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
+import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.store.pg.HybridSkillStore;
 import dev.omatheusmesmo.qlawkus.store.pg.PgWriteProbe;
 import dev.omatheusmesmo.qlawkus.store.pg.SkillEntity;
@@ -21,6 +23,8 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -84,6 +88,29 @@ class HybridSkillStoreTest {
         "the file should be gone after delete");
     assertFalse(mirrorExists("hybrid-it"), "the mirror row should be gone after delete");
     assertTrue(QuarkusTransaction.requiringNew().call(() -> store.get("hybrid-it").isEmpty()));
+  }
+
+  @Test
+  void index_takesUseAndPinFromTheTableAndLeavesArchivedOut() {
+    QuarkusTransaction.requiringNew().run(() -> store.save(new Skill("hybrid-it", "a hybrid skill", "1. step")));
+    Instant written = summary().orElseThrow().lastActiveAt();
+
+    QuarkusTransaction.requiringNew().run(() -> {
+      store.recordUse("hybrid-it");
+      store.setPinned("hybrid-it", true);
+    });
+
+    assertTrue(summary().orElseThrow().lastActiveAt().isAfter(written));
+    assertTrue(summary().orElseThrow().pinned());
+
+    QuarkusTransaction.requiringNew()
+        .run(() -> SkillEntity.<SkillEntity>findById("hybrid-it").state = SkillState.ARCHIVED);
+    assertTrue(summary().isEmpty());
+  }
+
+  private Optional<SkillSummary> summary() {
+    return QuarkusTransaction.requiringNew().call(() -> store.index().stream()
+        .filter(skill -> skill.name().equals("hybrid-it")).findFirst());
   }
 
   private boolean mirrorExists(String name) {

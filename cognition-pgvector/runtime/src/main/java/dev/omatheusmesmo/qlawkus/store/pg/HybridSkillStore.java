@@ -13,10 +13,10 @@ import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Hybrid {@link SkillStore}, active when {@code qlawkus.cognition.backend=hybrid}. SKILL.md files
@@ -42,10 +42,16 @@ public class HybridSkillStore implements SkillStore {
   @Override
   @Transactional
   public List<SkillSummary> index() {
-    Set<String> archived = SkillEntity.archivedNames();
-    List<SkillSummary> active = files.index().stream()
-        .filter(summary -> !archived.contains(summary.name()))
-        .toList();
+    Map<String, SkillEntity.Activity> activity = SkillEntity.activity();
+    List<SkillSummary> active = new ArrayList<>();
+    for (SkillSummary summary : files.index()) {
+      SkillEntity.Activity known = activity.get(summary.name());
+      if (known == null) {
+        active.add(summary);
+      } else if (!known.archived()) {
+        active.add(new SkillSummary(summary.name(), summary.description(), known.lastActiveAt(), known.pinned()));
+      }
+    }
     return bundled.mergedIndex(active);
   }
 

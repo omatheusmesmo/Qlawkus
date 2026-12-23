@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
+import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -12,7 +13,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Set;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -91,10 +92,21 @@ public class SkillEntity extends PanacheEntityBase {
     return (int) (archived + staled);
   }
 
-  public static Set<String> archivedNames() {
-    return SkillEntity.<SkillEntity>list("state", SkillState.ARCHIVED).stream()
-        .map(entity -> entity.name)
-        .collect(Collectors.toSet());
+  /** How each skill was used, by name, read without their bodies and descriptions. */
+  public static Map<String, Activity> activity() {
+    return getEntityManager()
+        .createQuery("select name, state, coalesce(lastUsedAt, createdAt), pinned from SkillEntity", Object[].class)
+        .getResultStream()
+        .collect(Collectors.toMap(row -> (String) row[0],
+            row -> new Activity(row[1] == SkillState.ARCHIVED, (Instant) row[2], (boolean) row[3])));
+  }
+
+  /** What the index needs to know about the use of a skill. */
+  public record Activity(boolean archived, Instant lastActiveAt, boolean pinned) {
+  }
+
+  public SkillSummary summary() {
+    return new SkillSummary(name, description, lastUsedAt == null ? createdAt : lastUsedAt, pinned);
   }
 
   @PrePersist

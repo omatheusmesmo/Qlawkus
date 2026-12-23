@@ -111,7 +111,8 @@ public class SoulEngine implements SystemMessageProvider {
       return "";
     }
     SkillStore skillStore = Arc.container().instance(SkillStore.class).get();
-    String block = SkillIndexRenderer.render(skillStore.index(), skillsConfig.maxInjected());
+    String block = SkillIndexRenderer.render(skillStore.index(), skillsConfig.maxInjected(),
+        skillsConfig.maxIndexChars());
     return block.isEmpty() ? "" : "\n\n---\n\n" + block;
   }
 

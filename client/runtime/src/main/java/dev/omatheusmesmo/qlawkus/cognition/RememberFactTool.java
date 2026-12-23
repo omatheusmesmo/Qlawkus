@@ -40,10 +40,10 @@ public class RememberFactTool {
             that would be useful in future conversations. \
             \
             Phrase the fact as a complete statement in third person, e.g. "User's GitHub handle is \
-            omatheusmesmo" instead of just "omatheusmesmo". This makes the fact retrievable later via \
+            octocat" instead of just "octocat". This makes the fact retrievable later via \
             semantic search. \
             \
-            Only store durable facts that will still matter later. Do NOT store ephemeral details — \
+            Only store durable facts that will still matter later. Do NOT store ephemeral details: \
             task progress, PR/issue numbers, commit hashes, "fixed bug X", whether a tool, login or \
             service is working right now, or anything that goes stale within a week. Write declarative facts ("User prefers dark mode"), not instructions to \
             yourself ("Always use dark mode"). \

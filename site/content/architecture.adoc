@@ -241,10 +241,15 @@ self-observe tools while `qlawkus.self-observe.enabled` is off or no backend is 
 An extension does the same for its own `@QlawTool` bean by implementing
 `ConditionalTool`.
 
+On a new instance of the reference distribution the model receives 88 tools in about
+58,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
+either grows past its stated size, or when a single definition does.
+
 Search uses the existing embedding model, with upstream's embedding cache. It saves
 tool descriptions in the initial request, but adds a search round and embedding
 work. Keep it opt-in until token usage, latency and tool selection have been
-compared on representative conversations. `AgentService` selects its supplier
+compared on representative conversations. Every search also changes the tool list, which
+opens the prefix that a provider caches, so the discount on cached input is lost each time. `AgentService` selects its supplier
 explicitly: no global `ToolSearchStrategy` bean changes other AI services through
 auto-detection. The declarative messaging `QlawkusAgent` retains the full catalog:
 the Quarkus agentic integration does not yet propagate the upstream tool-search

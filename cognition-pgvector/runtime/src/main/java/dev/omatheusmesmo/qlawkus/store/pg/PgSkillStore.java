@@ -30,7 +30,7 @@ public class PgSkillStore implements SkillStore {
   public List<SkillSummary> index() {
     List<SkillSummary> stored = SkillEntity.<SkillEntity>list("state <> ?1", SkillState.ARCHIVED)
         .stream()
-        .map(entity -> new SkillSummary(entity.name, entity.description))
+        .map(SkillEntity::summary)
         .toList();
     return bundled.mergedIndex(stored);
   }
