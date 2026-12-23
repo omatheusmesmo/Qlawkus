@@ -26,10 +26,23 @@
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
         </dependency>
+        <!-- Only the text extraction is used, so the command line tools and the Swing debugger they
+             bring stay out. The debugger was also what carried bcpkix, which the security handlers of
+             pdfbox itself link against, so that one is declared here. -->
         <dependency>
             <groupId>io.quarkiverse.pdfbox</groupId>
             <artifactId>quarkus-pdfbox</artifactId>
             <version>${quarkus-pdfbox.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.pdfbox</groupId>
+                    <artifactId>pdfbox-tools</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
         </dependency>
     </dependencies>
 
