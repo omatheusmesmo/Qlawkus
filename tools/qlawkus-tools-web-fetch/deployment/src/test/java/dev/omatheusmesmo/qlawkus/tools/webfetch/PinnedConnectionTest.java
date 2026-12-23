@@ -84,7 +84,7 @@ class PinnedConnectionTest {
         };
     }
 
-    private static final class StubConfig implements WebFetchConfig {
+    static final class StubConfig implements WebFetchConfig {
 
         @Override
         public boolean enabled() {

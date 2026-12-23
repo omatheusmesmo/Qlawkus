@@ -49,6 +49,10 @@ import org.eclipse.microprofile.faulttolerance.Retry;
  * {@link TransientHttpException} (429, 5xx or a network failure) is retried. A timeout is permanent: it
  * says the page is slow, and retrying it would multiply the wait. The caller blocks while the client's
  * event loop does the I/O, so this runs on a worker thread, as tool calls do.
+ *
+ * <p>Each exchange is sent from the Vert.x context that receives its response, never from the calling
+ * thread. A small response can end while that thread has yet to attach its callback, and Vert.x then
+ * refuses every handler and drops the body.
  */
 @ApplicationScoped
 public class PageFetcher {
@@ -66,6 +70,7 @@ public class PageFetcher {
 
     private final WebFetchConfig config;
     private final FetchPolicy policy;
+    private final Vertx vertx;
     private final HttpClient client;
     private final Duration timeout;
     private final long byteCap;
@@ -75,6 +80,7 @@ public class PageFetcher {
     public PageFetcher(WebFetchConfig config, FetchPolicy policy, Vertx vertx) {
         this.config = config;
         this.policy = policy;
+        this.vertx = vertx;
         this.timeout = Duration.ofSeconds(Math.clamp(config.timeout().toSeconds(), 1, 120));
         this.byteCap = Math.clamp(config.maxResponseBytes(), MIN_BYTES, MAX_BYTES);
         this.maxRedirects = Math.clamp(config.maxRedirects(), 0, 10);
@@ -125,15 +131,7 @@ public class PageFetcher {
                 .setURI(target(uri))
                 .setConnectTimeout(timeout.toMillis())
                 .setIdleTimeout(timeout.toMillis());
-        client.request(options)
-                .compose(request -> {
-                    inFlight.set(request);
-                    request.putHeader("User-Agent", config.userAgent());
-                    request.putHeader("Accept", "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5");
-                    return request.send();
-                })
-                .onSuccess(response -> read(uri, response, result))
-                .onFailure(result::completeExceptionally);
+        vertx.getOrCreateContext().runOnContext(ignored -> send(uri, options, inFlight, result));
         try {
             return result.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -145,6 +143,23 @@ public class PageFetcher {
             abandon(inFlight);
             Thread.currentThread().interrupt();
             throw new FetchFailure("The request to " + uri.getHost() + " was interrupted.");
+        }
+    }
+
+    private void send(URI uri, RequestOptions options, AtomicReference<HttpClientRequest> inFlight,
+            CompletableFuture<Exchange> result) {
+        try {
+            client.request(options)
+                    .compose(request -> {
+                        inFlight.set(request);
+                        request.putHeader("User-Agent", config.userAgent());
+                        request.putHeader("Accept", "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5");
+                        return request.send();
+                    })
+                    .onSuccess(response -> read(uri, response, result))
+                    .onFailure(result::completeExceptionally);
+        } catch (RuntimeException refused) {
+            result.completeExceptionally(refused);
         }
     }
 
