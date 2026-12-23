@@ -32,7 +32,7 @@
         "pattern": "com/pty4j/.*\\.properties$"
       },
       {
-        "pattern": "com/sun/jna/.*$"
+        "pattern": "com/sun/jna/linux-(x86-64|aarch64)/libjnidispatch\\.so$"
       }
     ]
   }
