@@ -205,11 +205,12 @@ scripts/check-docs-drift.sh              # nothing generated may differ from wha
 
 ## CI / Release
 
-7 GitHub Actions workflows:
+The GitHub Actions workflows:
 
 - **`build-pull-request.yml`** - On PR: quick build → impacted-module set (Scalpel) → JVM test matrix (per module) → native IT matrix (per IT module) → build report. No API key passed → LLM tests auto-skip. See "Incremental pull request builds" below
 - **`build-push.yml`** - On push to main: full `mvn clean install` with `LLM_API_KEY: dummy`, then a separate step running only `integration-tests/live-provider` with the `NVIDIA_API_KEY` secret
 - **`build-nightly.yml`** - Cron seg-sex 02:00 UTC + dispatch: JVM + native build, same `NVIDIA_API_KEY` secret
+- **`profile.yml`** - Weekdays, dispatch and PRs that touch `scripts/perf/**`: builds `markdown-only` and runs `scripts/perf/profile.sh` against a scripted model, fails on a missing or empty artifact and uploads them. The per-step start breakdown comes from profiler stacks because Quarkus 4.0.1 never calls `StepTiming.printStepTime`, so `quarkus.debug.print-startup-times` prints nothing
 - **`pre-release.yml`** - On PR that changes `.github/project.yml`: validates version is not SNAPSHOT, blocks forks
 - **`release-prepare.yml`** - On PR merge that changes `.github/project.yml`: sets POM version, tags (no `v` prefix), pushes tag, bumps to next SNAPSHOT
 - **`release-perform.yml`** - On tag push: builds artifacts, creates draft GitHub Release with PR-based changelog, then calls `publish-images.yml`

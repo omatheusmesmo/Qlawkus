@@ -814,6 +814,42 @@ The `measure-native` job of `.github/workflows/build-nightly.yml` runs after the
 
 The numbers are a record, not a gate: there is no threshold, so a regression shows up in the trend. A size or startup check would compare each run with the previous one and fail above an agreed margin.
 
+== Profiling
+
+`scripts/perf/profile.sh` shows where the time and the memory of a JVM distribution go. It boots the given `quarkus-run.jar` against a scripted model on the same machine, with an empty state root, a throwaway home directory and none of your environment variables, so it needs no provider, spends no tokens and reads nothing from a real instance.
+
+[source,bash]
+----
+scripts/perf/profile.sh integration-tests/markdown-only/target/quarkus-app/quarkus-run.jar --out target/profile
+----
+
+It needs Linux, `python3`, `curl` and a JDK (`JAVA_HOME` selects it). The flame graphs come from https://github.com/async-profiler/async-profiler[async-profiler] (Apache-2.0): the script uses `ASPROF_HOME` when set, and otherwise downloads a pinned release into `~/.cache/qlawkus` and verifies its checksum.
+
+[cols="1,3"]
+|===
+| Scenario | What runs
+
+| `start` | process start until `/q/health/ready` answers 200
+| `turn` | the first chat turn
+| `tools` | a turn that runs a command and a file search, as the scripted model asks
+| `idle` | no requests for `--idle-seconds` (60 by default, `3600` for the idle hour)
+|===
+
+`--scenario` runs one of them after the start. The output directory holds:
+
+* `summary.md` - duration and RSS per scenario, classes loaded, thread count and the ten costliest build steps.
+* `<scenario>/cpu.html`, `wall.html`, `alloc.html` - flame graphs of CPU time, wall time and allocation, with the recording they came from in `profile.jfr`. A turn mostly waits, so the wall graph is the one that shows where.
+* `start/build-steps.txt` - wall milliseconds of the main thread per Quarkus build step. The row outside any step holds class loading, JIT and the rest of the start.
+* `memory/after-start` and `memory/after-scenarios` - native memory by category, heap histogram, thread dump, threads per pool and resident memory by mapping.
+* `recording.jfr` - a Java Flight Recorder recording of the whole run.
+* `environment.txt` - JDK, CPUs, free memory and load average before and after.
+
+The profiler, the flight recording and the memory tracking all cost time and memory, so compare these figures only with other profiled runs; the plain footprint is what `scripts/measure-native.sh` records. A busy machine inflates wall time, so read the load average in `environment.txt` before trusting a run. The `--password` and `--user` options and `--env-file` adapt the run to a distribution with another login or extra settings.
+
+WARNING: a recording, a heap histogram and a thread dump hold what the process held: prompt text, tokens and secrets. Profile only with the scripted model and the throwaway state the script creates, and never attach a recording from a real instance to an issue.
+
+The `Profile` workflow (`.github/workflows/profile.yml`) runs the script against `markdown-only` every weekday and on pull requests that change it, fails when an artifact is missing or empty, and uploads the directory as `jvm-profile`, kept for 90 days.
+
 == Sizing the pod
 
 `examples/redeploy/k8s/deployment.yaml` sets requests and limits for the JVM image, from what the agent was measured to need rather than what it happens to hold:
