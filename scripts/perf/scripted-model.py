@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""OpenAI-compatible scripted model for scripts/perf/profile.sh. Standard library only.
+
+A user message holding [tool-chain] is answered with one tool call per round, then text, so a
+profile measures the agent's own work and never a provider's.
+"""
+
+import argparse
+import http.server
+import json
+import sys
+
+REPLY = "Scripted reply."
+MARKER = "[tool-chain]"
+CHAIN = [
+    ("runCommand", {"command": "ls"}),
+    ("globFiles", {"pattern": "*"}),
+]
+DEFAULT_DIMENSIONS = 1536
+
+
+def text_of(message):
+    content = message.get("content") or ""
+    if isinstance(content, list):
+        return " ".join(part.get("text", "") for part in content if isinstance(part, dict))
+    return content
+
+
+def next_message(request):
+    messages = request.get("messages", [])
+    users = [i for i, m in enumerate(messages) if m.get("role") == "user"]
+    if not users or MARKER not in text_of(messages[users[-1]]):
+        return {"role": "assistant", "content": REPLY}
+    done = sum(1 for m in messages[users[-1]:] if m.get("role") == "tool")
+    if done >= len(CHAIN):
+        return {"role": "assistant", "content": REPLY}
+    name, arguments = CHAIN[done]
+    offered = {t.get("function", {}).get("name") for t in request.get("tools", [])}
+    if name not in offered:
+        return {"role": "assistant", "content": f"tool {name} was not offered"}
+    call = {
+        "id": f"call_{done}",
+        "type": "function",
+        "function": {"name": name, "arguments": json.dumps(arguments)},
+    }
+    return {"role": "assistant", "content": None, "tool_calls": [call]}
+
+
+def completion(request):
+    message = next_message(request)
+    finish = "tool_calls" if message.get("tool_calls") else "stop"
+    return {
+        "id": "scripted",
+        "object": "chat.completion",
+        "created": 0,
+        "model": request.get("model", "scripted"),
+        "choices": [{"index": 0, "message": message, "finish_reason": finish}],
+        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+    }
+
+
+def embeddings(request):
+    inputs = request.get("input", [])
+    if isinstance(inputs, str):
+        inputs = [inputs]
+    size = request.get("dimensions") or DEFAULT_DIMENSIONS
+    vector = [1.0] + [0.0] * (size - 1)
+    return {
+        "object": "list",
+        "model": request.get("model", "scripted"),
+        "data": [{"object": "embedding", "index": i, "embedding": vector} for i in range(len(inputs))],
+        "usage": {"prompt_tokens": 1, "total_tokens": 1},
+    }
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if self.path.endswith("/chat/completions"):
+            if request.get("stream"):
+                self.send_error(400, "the profile scenarios do not stream")
+                return
+            self.send_json(completion(request))
+        elif self.path.endswith("/embeddings"):
+            self.send_json(embeddings(request))
+        else:
+            self.send_error(404)
+
+    def send_json(self, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        sys.stderr.write(f"{self.command} {self.path} {args[-2]}\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=0)
+    parser.add_argument("--port-file", required=True)
+    args = parser.parse_args()
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    with open(args.port_file, "w", encoding="utf-8") as out:
+        out.write(str(server.server_address[1]))
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

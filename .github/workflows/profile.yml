@@ -1,0 +1,65 @@
+name: Profile
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/perf/**'
+      - 'scripts/test-profile.sh'
+      - '.github/workflows/profile.yml'
+  schedule:
+    - cron: '0 4 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  jvm:
+    name: JVM profile of markdown-only
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2
+          key: m2-${{ runner.os }}-build-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.mvn/extensions.xml') }}
+          restore-keys: |
+            m2-${{ runner.os }}-build-
+            m2-${{ runner.os }}-
+
+      - name: Test the profile script
+        run: scripts/test-profile.sh
+
+      - name: Build the markdown-only distribution
+        run: ./mvnw -B -ntp install -pl integration-tests/markdown-only,client/deployment,observability/deployment -am -DskipTests -DskipITs -Dno-format
+
+      - name: Profile it
+        run: scripts/perf/profile.sh integration-tests/markdown-only/target/quarkus-app/quarkus-run.jar --out target/profile
+
+      - name: Write the job summary
+        run: cat target/profile/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jvm-profile
+          path: target/profile
+          retention-days: 90
