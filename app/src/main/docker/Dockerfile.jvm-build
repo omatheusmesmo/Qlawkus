@@ -87,6 +87,8 @@ COPY --from=build --chown=185:0 /code/app/target/quarkus-app/*.jar /deployments/
 COPY --from=build --chown=185:0 /code/app/target/quarkus-app/app/ /deployments/app/
 COPY --from=build --chown=185:0 /code/app/target/quarkus-app/quarkus/ /deployments/quarkus/
 
+COPY --from=build --chown=0:0 --chmod=0555 /code/app/src/main/docker/start-jvm.sh /usr/local/bin/start-jvm.sh
+
 EXPOSE 8080
 USER 185
 ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
@@ -106,6 +108,4 @@ COPY --from=aot-training --chown=0:0 --chmod=0444 /deployments/app.aot /deployme
 # (-XX:TieredStopAtLevel=4 brings C2 back); an empty JAVA_STARTUP_OPTS turns both off.
 ENV JAVA_STARTUP_OPTS="-XX:AOTCache=/deployments/app.aot -XX:TieredStopAtLevel=1"
 
-# umask 0007 keeps what the agent creates in the shared workspace writable by the agentdev group and
-# closed to everyone else.
-ENTRYPOINT [ "sh", "-c", "umask 0007 && exec java ${JAVA_STARTUP_OPTS:-} ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} -jar \"${JAVA_APP_JAR}\" \"$@\"", "sh" ]
+ENTRYPOINT [ "/usr/local/bin/start-jvm.sh" ]

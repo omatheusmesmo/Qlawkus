@@ -10,6 +10,7 @@ on:
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/skills/**'
       - 'tools/qlawkus-tools-mcp-client/**'
       - 'scripts/check-aot-cache.sh'
+      - 'scripts/check-jvm-memory.sh'
       - 'scripts/check-image-isolation*'
       - 'scripts/isolation-mock-llm.py'
       - '.github/workflows/image-isolation.yml'
@@ -63,6 +64,9 @@ jobs:
 
       - name: Start from the ahead of time cache
         run: scripts/check-aot-cache.sh qlawkus-isolation-test:jvm
+
+      - name: Check the heap ceiling
+        run: scripts/check-jvm-memory.sh qlawkus-isolation-test:jvm
 
       - name: Run container isolation canary
         run: scripts/check-image-isolation.sh qlawkus-isolation-test:jvm
