@@ -70,6 +70,27 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
 |`+++0+++`
 
+a| [[qlawkus-client_qlawkus-cost-cached-input-per-million]] [.property-path]##link:#qlawkus-client_qlawkus-cost-cached-input-per-million[`+++qlawkus.cost.cached-input-per-million+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.cached-input-per-million+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Price per million input tokens the provider served from its prompt cache, applied to any model without a specific entry in `models()`. Unset, cached tokens are priced as ordinary input.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_CACHED_INPUT_PER_MILLION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_CACHED_INPUT_PER_MILLION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|
+
 a| [[qlawkus-client_qlawkus-cost-output-per-million]] [.property-path]##link:#qlawkus-client_qlawkus-cost-output-per-million[`+++qlawkus.cost.output-per-million+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.cost.output-per-million+++[]
@@ -111,6 +132,27 @@ endif::add-copy-button-to-env-var[]
 --
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
 |required icon:exclamation-circle[title=Configuration property is required]
+
+a| [[qlawkus-client_qlawkus-cost-models-models-cached-input-per-million]] [.property-path]##link:#qlawkus-client_qlawkus-cost-models-models-cached-input-per-million[`+++qlawkus.cost.models."models".cached-input-per-million+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.models."models".cached-input-per-million+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Price per million input tokens this model's provider served from its prompt cache. Unset, cached tokens are priced as this model's ordinary input.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_MODELS__MODELS__CACHED_INPUT_PER_MILLION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_MODELS__MODELS__CACHED_INPUT_PER_MILLION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|
 
 a| [[qlawkus-client_qlawkus-cost-models-models-output-per-million]] [.property-path]##link:#qlawkus-client_qlawkus-cost-models-models-output-per-million[`+++qlawkus.cost.models."models".output-per-million+++`]##
 ifdef::add-copy-button-to-config-props[]

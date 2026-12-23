@@ -4,6 +4,7 @@ import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -292,6 +293,7 @@ public class AgentStream {
                 inputTokens.set(usage.inputTokenCount());
                 outputTokens.set(usage.outputTokenCount());
                 logged.usage(usage.inputTokenCount(), usage.outputTokenCount());
+                logged.cachedInput(CachedInputTokens.of(usage));
             }
             ServedTier.of(response).ifPresent(logged::tier);
         }

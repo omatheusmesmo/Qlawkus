@@ -53,6 +53,7 @@ public final class AgentTurn {
     private final List<Runnable> afterClose = new ArrayList<>();
     private final Map<Object, String> toolResults = new ConcurrentHashMap<>();
     private volatile Integer inputTokens;
+    private volatile Integer cachedInputTokens;
     private volatile Integer outputTokens;
     private volatile String tier;
     private volatile String request;
@@ -175,6 +176,13 @@ public final class AgentTurn {
         }
     }
 
+    /** Input tokens the provider served from its prompt cache, a part of the input count. */
+    public void cachedInput(Integer cached) {
+        if (cached != null) {
+            cachedInputTokens = cached;
+        }
+    }
+
     public void tier(String servedBy) {
         if (servedBy != null) {
             tier = servedBy;
@@ -241,9 +249,10 @@ public final class AgentTurn {
         putMdc();
         try {
             Log.infof("Agent turn channel=%s conversation=%s workload=%s outcome=%s tier=%s duration=%dms "
-                            + "tools=%s facts=%d tokens=%s replyLanguage=%s%s",
+                            + "tools=%s facts=%d tokens=%s cachedInput=%s replyLanguage=%s%s",
                     channel, conversation, workload, outcome, orUnknown(tier), durationMs, describeTools(),
-                    facts.get(), describeTokens(), orUnknown(replyStyle.language()), describeFailure(failure));
+                    facts.get(), describeTokens(), describeCachedInput(), orUnknown(replyStyle.language()),
+                    describeFailure(failure));
         } finally {
             clearMdc();
         }
@@ -277,6 +286,15 @@ public final class AgentTurn {
             return UNKNOWN;
         }
         return orUnknown(inputTokens) + "/" + orUnknown(outputTokens);
+    }
+
+    private String describeCachedInput() {
+        Integer cached = cachedInputTokens;
+        Integer input = inputTokens;
+        if (cached == null || input == null) {
+            return orUnknown(cached);
+        }
+        return cached + " (" + (input == 0 ? 0 : Math.round(100.0 * cached / input)) + "%)";
     }
 
     private static String orUnknown(Object value) {

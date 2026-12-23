@@ -228,9 +228,18 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(rate(gen_ai_client_token_usage_total[$__rate_interval])) * 60",
+          "expr": "sum(rate(gen_ai_client_token_usage_total{gen_ai_token_type=~\"input|output\"}[$__rate_interval])) * 60",
           "legendFormat": "tokens/min",
           "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(rate(gen_ai_client_token_usage_total{gen_ai_token_type=\"cache_read\"}[$__rate_interval])) * 60",
+          "legendFormat": "of which cached input/min",
+          "refId": "B"
         }
       ]
     },

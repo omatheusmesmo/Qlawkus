@@ -258,7 +258,7 @@ public class MarkdownSkillFiles {
         continue;
       }
       try (Stream<Path> dirs = Files.list(root)) {
-        dirs.filter(Files::isDirectory).forEach(dir -> readSkill(dir, byName));
+        dirs.filter(Files::isDirectory).sorted().forEach(dir -> readSkill(dir, byName));
       } catch (IOException e) {
         Log.warnf(e, "Failed to list skills root %s", root);
       }

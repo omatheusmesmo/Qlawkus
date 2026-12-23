@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderRequest;
@@ -10,6 +11,7 @@ import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import java.util.Map;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -17,7 +19,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -85,6 +89,33 @@ class QlawToolProviderTest {
     }
 
     @Test
+    void toolsKeepOneOrderAndContributedOnesFollowTheExtensionsOwn() {
+        QlawToolProvider bean = ClientProxy.unwrap(provider);
+        Instance<QlawToolContributor> original = bean.contributors;
+        List<String> own = orderedNames();
+        @SuppressWarnings("unchecked")
+        Instance<QlawToolContributor> remote = Mockito.mock(Instance.class);
+        QlawToolContributor last = request -> contribution("aaa_remote_b");
+        QlawToolContributor first = request -> contribution("aaa_remote_a");
+        Mockito.when(remote.iterator()).thenAnswer(ignored -> List.of(last, first).iterator());
+        try {
+            bean.contributors = remote;
+
+            List<String> expected = new ArrayList<>(own.stream().sorted().toList());
+            expected.addAll(List.of("aaa_remote_a", "aaa_remote_b"));
+            assertTrue(own.size() > 2, "too few tools to have an order: " + own);
+            assertEquals(expected, orderedNames());
+        } finally {
+            bean.contributors = original;
+        }
+    }
+
+    private static ToolProviderResult contribution(String name) {
+        return ToolProviderResult.builder().add(ToolSpecification.builder().name(name).description("test").build(),
+                (request, memoryId) -> "ok").build();
+    }
+
+    @Test
     void aQuarantinedToolLeavesTheCatalogUntilItIsReleased() {
         String name = provider.provideTools(null).tools().keySet().stream().map(spec -> spec.name()).sorted()
                 .findFirst().orElseThrow();
@@ -141,6 +172,10 @@ class QlawToolProviderTest {
         } finally {
             delivery.clear();
         }
+    }
+
+    private List<String> orderedNames() {
+        return provider.provideTools(null).tools().keySet().stream().map(ToolSpecification::name).toList();
     }
 
     private Set<String> names() {

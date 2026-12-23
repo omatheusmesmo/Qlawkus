@@ -34,12 +34,21 @@ public class Soul {
     this.coreIdentity = newCoreIdentity;
   }
 
+  /** The whole persona: {@link #identityBlock()} and {@link #stateBlock()}. */
   public String toSystemMessage() {
+    return identityBlock() + stateBlock();
+  }
+
+  /** Who the agent is, the part that opens the system prompt and hardly ever changes. */
+  public String identityBlock() {
+    return "# " + name + "\n\n" + coreIdentity;
+  }
+
+  /** The current state and mood, which the agent changes as it works, so they come after what is stable. */
+  public String stateBlock() {
     StringBuilder sb = new StringBuilder();
 
-    sb.append("# ").append(name).append("\n\n");
-    sb.append(coreIdentity).append("\n\n");
-    sb.append("---\n\n");
+    sb.append("\n\n---\n\n");
     sb.append("## Current State\n\n");
     sb.append(currentState).append("\n\n");
     sb.append("## Current Mood\n\n");

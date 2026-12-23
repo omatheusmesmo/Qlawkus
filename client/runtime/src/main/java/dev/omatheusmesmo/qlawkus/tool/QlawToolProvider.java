@@ -31,7 +31,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -102,11 +104,17 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor
      * supplies; {@code ask} is enforced by the gate for both kinds.
+     *
+     * <p>The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
+     * part of the prefix a provider caches, neither CDI nor reflection promises an order, and an MCP server that
+     * comes and goes must not move the tools that stay.
      */
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
         ToolProviderResult.Builder builder = ToolProviderResult.builder();
         Set<String> names = new HashSet<>();
+        List<OfferedTool> own = new ArrayList<>();
+        List<OfferedTool> contributed = new ArrayList<>();
         if (!extensionTools.isUnsatisfied()) {
             for (Object proxy : extensionTools) {
                 Object tool = ClientProxy.unwrap(proxy);
@@ -123,7 +131,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
                     ToolExecutor invoker = new DefaultToolExecutor(tool, toolMethod);
-                    add(builder, names, spec, gated(spec.name(), invoker), capture);
+                    own.add(offered(names, spec, gated(spec.name(), invoker), capture));
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
             }
@@ -144,11 +152,21 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (quarantine != null && quarantine.isQuarantined(spec.name())) {
                         return;
                     }
-                    add(builder, names, spec, gated(spec.name(), executor), false);
+                    contributed.add(offered(names, spec, gated(spec.name(), executor), false));
                 });
             }
         }
+        addSorted(builder, own);
+        addSorted(builder, contributed);
         return builder.build();
+    }
+
+    private record OfferedTool(ToolSpecification spec, ToolExecutor executor) {
+    }
+
+    private static void addSorted(ToolProviderResult.Builder builder, List<OfferedTool> tools) {
+        tools.stream().sorted(Comparator.comparing((OfferedTool tool) -> tool.spec().name()))
+                .forEach(tool -> builder.add(tool.spec(), tool.executor()));
     }
 
     private boolean isWithheld(String toolName) {
@@ -172,15 +190,16 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         return permissions != null && permissions.levelOf(toolName) == PermissionLevel.DENY;
     }
 
-    private void add(ToolProviderResult.Builder builder, Set<String> names, ToolSpecification spec,
-            ToolExecutor executor, boolean capturePayload) {
+    private OfferedTool offered(Set<String> names, ToolSpecification spec, ToolExecutor executor,
+            boolean capturePayload) {
         if (!names.add(spec.name())) {
             throw new IllegalStateException("Duplicate tool name: " + spec.name());
         }
         ToolExecutor noted = wrapNotes(executor);
         ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(noted, vetoes, delivery),
                 streamedTools);
-        builder.add(spec, traced(spec.name(), new MeteredToolExecutor(spec.name(), bridged, meters, redactor), capturePayload));
+        return new OfferedTool(spec,
+                traced(spec.name(), new MeteredToolExecutor(spec.name(), bridged, meters, redactor), capturePayload));
     }
 
     private ToolExecutor wrapNotes(ToolExecutor executor) {

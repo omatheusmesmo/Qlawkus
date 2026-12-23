@@ -1,10 +1,19 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.ModelProvider;
 import dev.langchain4j.model.chat.listener.ChatModelResponseContext;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.openai.OpenAiTokenUsage;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
 import io.quarkiverse.langchain4j.cost.CostEstimator;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -76,6 +85,36 @@ class TokenPriceCostEstimatorTest {
         assertEquals(0, BigDecimal.ZERO.compareTo(result.outputTokensCost()));
     }
 
+    /** OpenAI-compatible providers count the cached tokens inside the input, so they must not be billed twice. */
+    @Test
+    void cachedInputIsPricedAtItsOwnRateAndTheRestAtTheInputRate() {
+        CostEstimator.CostResult result = estimator(config(true, "2", "0.5", "10", Map.of()))
+                .estimate(context("primary", cachedUsage(1_000_000, 800_000, 100_000)));
+
+        assertEquals(0, new BigDecimal("0.4").compareTo(result.inputTokensCost()));
+        assertEquals(0, new BigDecimal("0.4").compareTo(result.cacheReadTokensCost()));
+        assertEquals(0, new BigDecimal("1").compareTo(result.outputTokensCost()));
+    }
+
+    @Test
+    void withoutACachedRateCachedInputCostsWhatInputCosts() {
+        CostEstimator.CostResult result = estimator(config(true, "2", "10", Map.of()))
+                .estimate(context("primary", cachedUsage(1_000_000, 800_000, 0)));
+
+        assertEquals(0, new BigDecimal("2").compareTo(result.inputTokensCost().add(result.cacheReadTokensCost())));
+    }
+
+    @Test
+    void aModelWithItsOwnPricesNeverBorrowsTheDefaultCachedRate() {
+        CostConfig config = config(true, "2", "0.5", "10",
+                Map.of("own", price("4", "1", "0"), "plain", price("4", "0")));
+
+        assertEquals(0, new BigDecimal("1").compareTo(estimator(config)
+                .estimate(context("own", cachedUsage(1_000_000, 1_000_000, 0))).cacheReadTokensCost()));
+        assertEquals(0, new BigDecimal("4").compareTo(estimator(config)
+                .estimate(context("plain", cachedUsage(1_000_000, 1_000_000, 0))).cacheReadTokensCost()));
+    }
+
     @Test
     void aRateOfZeroCostsNothingEvenWithTokens() {
         CostEstimator.CostResult result = estimator(config(true, "0", "0", Map.of("free", price("0", "0"))))
@@ -98,7 +137,16 @@ class TokenPriceCostEstimatorTest {
     }
 
     private static CostConfig.ModelPrice price(String input, String output) {
+        return price(input, null, output);
+    }
+
+    private static CostConfig.ModelPrice price(String input, String cached, String output) {
         return new CostConfig.ModelPrice() {
+            @Override
+            public Optional<BigDecimal> cachedInputPerMillion() {
+                return Optional.ofNullable(cached).map(BigDecimal::new);
+            }
+
             @Override
             public BigDecimal inputPerMillion() {
                 return new BigDecimal(input);
@@ -113,7 +161,17 @@ class TokenPriceCostEstimatorTest {
 
     private static CostConfig config(boolean enabled, String input, String output,
             Map<String, CostConfig.ModelPrice> models) {
+        return config(enabled, input, null, output, models);
+    }
+
+    private static CostConfig config(boolean enabled, String input, String cached, String output,
+            Map<String, CostConfig.ModelPrice> models) {
         return new CostConfig() {
+            @Override
+            public Optional<BigDecimal> cachedInputPerMillion() {
+                return Optional.ofNullable(cached).map(BigDecimal::new);
+            }
+
             @Override
             public boolean enabled() {
                 return enabled;
@@ -141,16 +199,33 @@ class TokenPriceCostEstimatorTest {
         };
     }
 
+    private static TokenUsage cachedUsage(int input, int cached, int output) {
+        return OpenAiTokenUsage.builder()
+                .inputTokenCount(input)
+                .inputTokensDetails(OpenAiTokenUsage.InputTokensDetails.builder().cachedTokens(cached).build())
+                .outputTokenCount(output)
+                .totalTokenCount(input + output)
+                .build();
+    }
+
     private static CostEstimator.CostContext context(String model, Integer input, Integer output) {
+        return context(model, new TokenUsage(input, output));
+    }
+
+    private static CostEstimator.CostContext context(String model, TokenUsage usage) {
+        ChatResponse response = ChatResponse.builder().aiMessage(AiMessage.from("ok")).tokenUsage(usage).build();
+        ChatRequest request = ChatRequest.builder().messages(UserMessage.from("hi")).build();
+        ChatModelResponseContext responseContext =
+                new ChatModelResponseContext(response, request, ModelProvider.OPEN_AI, new HashMap<>());
         return new CostEstimator.CostContext() {
             @Override
             public Integer inputTokens() {
-                return input;
+                return usage.inputTokenCount();
             }
 
             @Override
             public Integer outputTokens() {
-                return output;
+                return usage.outputTokenCount();
             }
 
             @Override
@@ -158,14 +233,9 @@ class TokenPriceCostEstimatorTest {
                 return model;
             }
 
-            /**
-             * Unused by this estimator, which prices from token counts alone. It exists on the SPI so
-             * an estimator can reach the raw response - a provider reporting prompt cache tokens, for
-             * instance - and the tests stay honest about not needing it.
-             */
             @Override
             public ChatModelResponseContext responseContext() {
-                return null;
+                return responseContext;
             }
         };
     }

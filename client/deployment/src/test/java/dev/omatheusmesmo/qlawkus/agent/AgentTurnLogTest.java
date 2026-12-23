@@ -45,6 +45,35 @@ class AgentTurnLogTest {
     }
 
     @Test
+    void cachedInputIsShownWithItsShareOfTheInput() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            AgentTurn turn = AgentTurn.open("qlawkus-rest", "rest", true);
+            turn.usage(1200, 45);
+            turn.cachedInput(900);
+            turn.close("ok");
+
+            String line = turnLines(logs).get(0);
+            assertTrue(line.contains(" tokens=1200/45 cachedInput=900 (75%) "), line);
+        }
+    }
+
+    @Test
+    void noCachedInputIsAMeasuredZeroOnlyWhenTheProviderReportedIt() {
+        try (CapturedLogs logs = new CapturedLogs()) {
+            AgentTurn reported = AgentTurn.open("qlawkus-rest", "rest", true);
+            reported.usage(0, 0);
+            reported.cachedInput(0);
+            reported.close("ok");
+            AgentTurn silent = AgentTurn.open("qlawkus-rest", "rest", true);
+            silent.usage(1200, 45);
+            silent.close("ok");
+
+            assertTrue(turnLines(logs).get(0).contains(" cachedInput=0 (0%) "), turnLines(logs).get(0));
+            assertTrue(turnLines(logs).get(1).contains(" cachedInput=unknown "), turnLines(logs).get(1));
+        }
+    }
+
+    @Test
     void unknownTokensAndTierAreSaidOutright() {
         try (CapturedLogs logs = new CapturedLogs()) {
             AgentTurn turn = AgentTurn.open("qlawkus-rest", "discord", false);
