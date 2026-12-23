@@ -23,6 +23,10 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
  * the keystore, so what the console wizard stores applies on the next restart; the keystore is not
  * visible to a plain factory (see {@link KeystoreSecretConfigSourceFactory#withStoredSecrets}).
  *
+ * <p>This factory also runs during the build, where there is no URL, and Quarkus records its {@code markdown}
+ * in the packaged application, in a source ranked below every one an operator writes to. That value is not a
+ * choice, so it never hides a URL.
+ *
  * <p>A value that is not a backend is not coerced to {@code markdown}: it is passed through untouched and
  * the datasource stays off, so the configuration error from {@code CognitionConfig} is the failure the
  * operator sees at boot rather than a database error.
@@ -31,13 +35,14 @@ public class StoreBackendConfigSourceFactory implements ConfigSourceFactory {
 
     static final String BACKEND = "qlawkus.cognition.backend";
     static final String DATASOURCE_URL = "quarkus.datasource.jdbc.url";
+    private static final String MARKDOWN = "markdown";
     private static final int ORDINAL = 90;
 
     @Override
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext plainContext) {
         ConfigSourceContext context = KeystoreSecretConfigSourceFactory.withStoredSecrets(plainContext);
-        String chosen = present(context.getValue(BACKEND));
-        String backend = chosen != null ? chosen.toLowerCase() : present(context.getValue(DATASOURCE_URL)) != null ? "pgvector" : "markdown";
+        String chosen = chosen(context.getValue(BACKEND));
+        String backend = chosen != null ? chosen.toLowerCase() : present(context.getValue(DATASOURCE_URL)) != null ? "pgvector" : MARKDOWN;
 
         Map<String, String> values = new HashMap<>();
         if (chosen == null) {
@@ -48,6 +53,12 @@ public class StoreBackendConfigSourceFactory implements ConfigSourceFactory {
         values.put("quarkus.hibernate-orm.active", active);
         values.put("quarkus.flyway.active", active);
         return List.of(new PropertiesConfigSource(values, "qlawkus-store-backend", ORDINAL));
+    }
+
+    private static String chosen(ConfigValue value) {
+        String backend = present(value);
+        boolean recordedByTheBuild = backend != null && value.getConfigSourceOrdinal() < ORDINAL;
+        return recordedByTheBuild && MARKDOWN.equalsIgnoreCase(backend) ? null : backend;
     }
 
     private static String present(ConfigValue value) {

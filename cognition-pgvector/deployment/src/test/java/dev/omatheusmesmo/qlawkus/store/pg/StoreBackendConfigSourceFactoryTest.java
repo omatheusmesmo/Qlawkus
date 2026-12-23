@@ -44,6 +44,23 @@ class StoreBackendConfigSourceFactoryTest {
         assertSwitchedOn(config);
     }
 
+    /** A packaged application carries what this factory answered during its build, in a source of ordinal 0. */
+    @Test
+    void theMarkdownRecordedByTheBuildIsNotAChoice() {
+        SmallRyeConfig config = config(Map.of(URL, "jdbc:postgresql://db:5432/qlawkus"), "markdown");
+
+        assertEquals("pgvector", config.getConfigValue(BACKEND).getValue());
+        assertSwitchedOn(config);
+    }
+
+    @Test
+    void aDatabaseBackendChosenForTheBuildIsKept() {
+        SmallRyeConfig config = config(Map.of(URL, "jdbc:postgresql://db:5432/qlawkus"), "hybrid");
+
+        assertEquals("hybrid", config.getConfigValue(BACKEND).getValue());
+        assertSwitchedOn(config);
+    }
+
     @Test
     void anExplicitChoiceWinsOverTheUrl() {
         SmallRyeConfig config = config(Map.of(BACKEND, "markdown", URL, "jdbc:postgresql://db:5432/qlawkus"));
@@ -103,6 +120,14 @@ class StoreBackendConfigSourceFactoryTest {
 
     private SmallRyeConfig config(Map<String, String> application) {
         return new SmallRyeConfigBuilder()
+                .withSources(new StoreBackendConfigSourceFactory())
+                .withSources(new PropertiesConfigSource(application, "application", 250))
+                .build();
+    }
+
+    private SmallRyeConfig config(Map<String, String> application, String recordedByTheBuild) {
+        return new SmallRyeConfigBuilder()
+                .withSources(new PropertiesConfigSource(Map.of(BACKEND, recordedByTheBuild), "Runtime Values", 0))
                 .withSources(new StoreBackendConfigSourceFactory())
                 .withSources(new PropertiesConfigSource(application, "application", 250))
                 .build();

@@ -27,6 +27,11 @@ Seven stores sit behind SPIs in `qlawkus-client`, each with interchangeable back
 
 The backend is selected when the application boots, with `qlawkus.cognition.backend`. With nothing set, a configured `quarkus.datasource.jdbc.url` means `pgvector` and no URL means `markdown`, which also switches the datasource, Hibernate ORM and Flyway off so nothing tries to reach a database. A value you set always wins. The allowed values are `markdown`, `pgvector` and `hybrid` (case-insensitive); anything else fails the boot with a configuration error. The console wizard's Storage step writes both to the keystore, and they apply on the next restart.
 
+[IMPORTANT]
+====
+Packaged applications up to 0.11.2 ignored a URL set without a backend and kept writing files, with no warning. If you run one with `QUARKUS_DATASOURCE_JDBC_URL` and no `QLAWKUS_COGNITION_BACKEND`, your memory is in the markdown files, and later releases start on Postgres. Before you upgrade, set `QLAWKUS_COGNITION_BACKEND=hybrid` to keep the files and mirror them into Postgres, or `markdown` to stay on files. The `cognition=` field of the `Agent runtime` line in the startup log names the backend in use.
+====
+
 
 
 [cols="1,3",options="header"]
