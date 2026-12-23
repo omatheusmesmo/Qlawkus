@@ -12,13 +12,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** An OpenAI compatible provider on loopback that answers every chat with one sentence, so no key is needed. */
+/** An OpenAI compatible provider on loopback that answers every chat with one sentence, or with the tool
+ * calls a test scripted, so no key is needed. */
 public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
 
     private static final int DIMENSION = 1536;
@@ -71,17 +73,33 @@ public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
             reply = embeddings(request);
         } else {
             requests.add(request.toString());
-            reply = """
-                    {"id":"scripted","object":"chat.completion","created":0,"model":"scripted",
-                     "choices":[{"index":0,"finish_reason":"stop",
-                                 "message":{"role":"assistant","content":"Scripted reply."}}],
-                     "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}""";
+            reply = chat(request);
         }
         byte[] body = reply.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
+    }
+
+    private String chat(JsonNode request) {
+        ObjectNode message = JSON.createObjectNode().put("role", "assistant");
+        Optional<RequestLog.ToolCall> call =
+                request.path("tools").isEmpty() ? Optional.empty() : requests.nextCall();
+        if (call.isPresent()) {
+            message.putNull("content");
+            message.putArray("tool_calls").addObject()
+                    .put("id", "call-" + requests.bodies().size()).put("type", "function")
+                    .putObject("function").put("name", call.get().name()).put("arguments", call.get().arguments());
+        } else {
+            message.put("content", "Scripted reply.");
+        }
+        ObjectNode reply = JSON.createObjectNode().put("id", "scripted").put("object", "chat.completion")
+                .put("created", 0).put("model", "scripted");
+        reply.putArray("choices").addObject().put("index", 0)
+                .put("finish_reason", call.isPresent() ? "tool_calls" : "stop").set("message", message);
+        reply.putObject("usage").put("prompt_tokens", 1).put("completion_tokens", 1).put("total_tokens", 2);
+        return reply.toString();
     }
 
     private static String embeddings(JsonNode request) {
