@@ -92,6 +92,6 @@ class ChatApprovalsConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("id=\"chat-approvals\""))
                 .body(containsString("hx-get=\"/console/approvals/chat?sessionId="))
-                .body(containsString("hx-trigger=\"load, every 3s [!document.querySelector('dialog[open]')]\""));
+                .body(containsString("hx-trigger=\"load, every 3s [document.visibilityState=='visible'&&!document.querySelector('dialog[open]')]\""));
     }
 }

@@ -929,7 +929,7 @@ With no message and no due task, what is left running is timers:
 |Reports a blocked event loop. `quarkus.vertx.blocked-thread-check-interval` changes the period.
 |===
 
-The heartbeat wakes at its next due time, the PostgreSQL debug history only while it has rows to write, and the terminal session and approval sweeps once a minute.
+The heartbeat wakes at its next due time, the PostgreSQL debug history only while it has rows to write, and the terminal session and approval sweeps once a minute. An open console page asks for news every 3 to 60 seconds, and stops while its browser tab is hidden.
 
 On the native 0.11.2 image three idle minutes cost 0.56 seconds of CPU, 0.41 of them in the scheduler's check.
 
