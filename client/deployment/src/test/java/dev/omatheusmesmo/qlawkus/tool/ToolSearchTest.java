@@ -72,15 +72,15 @@ class ToolSearchTest {
         });
         wiremock.resetMappings();
         wiremock.resetRequests();
-        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
                 .inScenario("tool-search").whenScenarioStateIs("Started")
                 .willReturn(WireMock.okJson(reply("tool_search_tool", "{\"query\":\"execute shell command\"}")))
                 .willSetStateTo("discovered"));
-        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
                 .inScenario("tool-search").whenScenarioStateIs("discovered")
                 .willReturn(WireMock.okJson(reply("runCommand", "{\"command\":\"echo search-ok\"}")))
                 .willSetStateTo("executed"));
-        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
                 .inScenario("tool-search").whenScenarioStateIs("executed")
                 .willReturn(WireMock.okJson(reply(null, null))));
     }
@@ -102,10 +102,11 @@ class ToolSearchTest {
     @Test
     void messagingRetainsItsCatalogUntilQuarkusPropagatesTheSearchSupplier() throws Exception {
         wiremock.resetMappings();
-        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
                 .willReturn(WireMock.okJson(reply(null, null))));
         assertEquals("done", runner.chat("search-" + UUID.randomUUID(), "execute shell command"));
-        var requests = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat")));
+        var requests = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
+                .withRequestBody(WireMock.matchingJsonPath("$.tools[0]")));
         assertEquals(1, requests.size());
         JsonNode tools = mapper.readTree(requests.getFirst().getBodyAsString()).path("tools");
         assertTrue(tools.size() > 1);
@@ -116,7 +117,8 @@ class ToolSearchTest {
 
     private void assertSearchRoundTrip() throws Exception {
         assertTrue(globalStrategies.isUnsatisfied(), "no auto-detected strategy on unrelated AI services");
-        var requests = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat")));
+        var requests = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
+                .withRequestBody(WireMock.matchingJsonPath("$.tools[0]")));
         assertEquals(3, requests.size());
         List<JsonNode> bodies = requests.stream().map(request -> {
             try {
