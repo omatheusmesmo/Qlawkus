@@ -26,9 +26,12 @@ import java.util.TreeSet;
 /**
  * Startup checks for {@code qlawkus.shell.run-as}. It refuses to start a configuration the boundary
  * cannot hold under (the file tools unconfined, the agent's state readable by other users or inside the
- * workspace), tells the owner once which configured keys the run-as user will never receive, probes
- * the launcher so a missing {@code sudo} rule shows at boot rather than on the first command, and shares
- * a workspace the run-as user cannot write, as one created by an older image is.
+ * workspace), tells the owner once which configured keys the run-as user will never receive.
+ *
+ * <p>What needs {@code sudo} runs in the background, because each round trip delays the boot, and
+ * {@link RunAsLauncher#prepareInBackground} holds back every command until it is done: it probes the
+ * launcher so a missing rule shows at boot rather than on the first command, shares a workspace the run-as
+ * user cannot write, as one created by an older image is, and prepares the GitHub connection.
  *
  * <p>Nothing here is a value: the warning names keys only.
  */
@@ -102,6 +105,13 @@ public class RunAsStartupCheck {
         protectDirectories(protectedDirectories(), workspace);
         protectHome(home, workspace);
         runAs.trustWorkspace(workspace);
+        runAs.prepareInBackground(() -> prepare(workspace));
+        Optional<String> warning = warning(ignoredKeys());
+        warning.ifPresent(message -> Log.warn(message));
+        return warning;
+    }
+
+    private void prepare(Path workspace) {
         RunAsLauncher.Startup startup = runAs.startup(RunAsGitHubCredentials.LEGACY_CLEANUP, workspace);
         Optional<String> probeProblem = startup.problem();
         probeProblem.ifPresentOrElse(
@@ -116,9 +126,6 @@ public class RunAsStartupCheck {
         githubCredentials.reconcile(probeProblem.orElse(null), startup::cleanedUp).ifPresent(problem -> {
             throw new IllegalStateException("Run-as GitHub connection is unavailable: " + problem);
         });
-        Optional<String> warning = warning(ignoredKeys());
-        warning.ifPresent(message -> Log.warn(message));
-        return warning;
     }
 
     /**

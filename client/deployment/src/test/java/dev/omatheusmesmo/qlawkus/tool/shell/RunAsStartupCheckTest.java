@@ -14,18 +14,25 @@ import java.nio.file.Files;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -120,6 +127,7 @@ class RunAsStartupCheckTest {
                 mock(GitHubCommandBroker.class));
 
         check(launcher).check();
+        prepared(launcher);
 
         assertFalse(Files.exists(legacy));
         assertEquals(1, FakeSudo.invocations(log).stream().filter(line -> line.startsWith("-n ")).count(),
@@ -127,7 +135,7 @@ class RunAsStartupCheckTest {
     }
 
     @Test
-    void legacyCredentialsThatCannotBeRemovedStillRefuseTheBoot() throws Exception {
+    void legacyCredentialsThatCannotBeRemovedRefuseEveryCommand() throws Exception {
         when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
         Path runAsHome = Files.createDirectories(directory.resolve("linked-home"));
         Files.createSymbolicLink(runAsHome.resolve(".config"), directory.resolve("elsewhere"));
@@ -137,8 +145,10 @@ class RunAsStartupCheckTest {
         githubCredentials = new RunAsGitHubCredentials(launcher, fixture.childEnvironment(launcher),
                 mock(GitHubCommandBroker.class));
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> check(launcher).check());
+        check(launcher).check();
 
+        RunAsLauncher.LauncherException refused = assertThrows(RunAsLauncher.LauncherException.class,
+                () -> prepared(launcher));
         assertTrue(refused.getMessage().contains("could not be removed"), refused.getMessage());
     }
 
@@ -170,11 +180,12 @@ class RunAsStartupCheckTest {
                 fixture.confinement, environment, realCredentials, agentConfig, secretsConfig, home);
 
         assertDoesNotThrow(startupCheck::check);
+        assertDoesNotThrow(() -> prepared(failingLauncher));
         assertTrue(failingLauncher.startup(":", directory).problem().orElseThrow().contains("effective uid is not 0"));
     }
 
     @Test
-    void brokenLauncherWithGitHubTokenRefusesToStartNamingTheLauncher() throws Exception {
+    void brokenLauncherWithGitHubTokenRefusesEveryCommandNamingTheLauncher() throws Exception {
         Path refusing = FakeSudo.refusing(directory, directory.resolve("refused-with-token.log"),
                 "sudo: effective uid is not 0, is /usr/bin/sudo on a file system with the 'nosuid' option set");
         RunAsLauncher failingLauncher = RunAsShellFixture.launcher(refusing, "/usr/bin:/bin");
@@ -184,8 +195,10 @@ class RunAsStartupCheckTest {
         RunAsStartupCheck startupCheck = new RunAsStartupCheck(failingLauncher, fixture.shellConfig,
                 fixture.confinement, environment, realCredentials, agentConfig, secretsConfig, home);
 
-        IllegalStateException refused = assertThrows(IllegalStateException.class, startupCheck::check);
+        startupCheck.check();
 
+        RunAsLauncher.LauncherException refused = assertThrows(RunAsLauncher.LauncherException.class,
+                () -> prepared(failingLauncher));
         assertTrue(refused.getMessage().contains("effective uid is not 0"), refused.getMessage());
         assertFalse(refused.getMessage().contains("former GitHub CLI login"), refused.getMessage());
     }
@@ -293,6 +306,7 @@ class RunAsStartupCheckTest {
         RunAsLauncher launcher = unableToWrite(working());
 
         check(launcher).check();
+        prepared(launcher);
 
         assertEquals("rw-rw-r--", permissions(notes));
         assertTrue(launcher.environment().containsValue(workspace + "/*"));
@@ -302,7 +316,9 @@ class RunAsStartupCheckTest {
     void aWorkspaceTheRunAsUserCanAlreadyWriteIsLeftAsItIs() throws Exception {
         Path notes = legacyFile(workspace.resolve("notes.md"));
 
-        check(working()).check();
+        RunAsLauncher launcher = working();
+        check(launcher).check();
+        prepared(launcher);
 
         assertEquals("rw-r--r--", permissions(notes));
     }
@@ -312,17 +328,48 @@ class RunAsStartupCheckTest {
         Path notes = legacyFile(workspace.resolve("notes.md"));
         home = Files.createDirectories(workspace.resolve("home"));
 
-        check(unableToWrite(working())).check();
+        RunAsLauncher launcher = unableToWrite(working());
+        check(launcher).check();
+        prepared(launcher);
 
         assertEquals("rw-r--r--", permissions(notes));
     }
 
     @Test
-    void aSharingFailureNeverStopsTheBoot() throws Exception {
+    void aSharingFailureNeverRefusesCommands() throws Exception {
         RunAsLauncher launcher = unableToWrite(working());
         doThrow(new UnsupportedOperationException("no unix attributes")).when(fixture.confinement).envFilePath();
 
-        assertDoesNotThrow(() -> check(launcher).check());
+        check(launcher).check();
+
+        assertDoesNotThrow(() -> prepared(launcher));
+    }
+
+    @Test
+    void theBootDoesNotWaitForTheRunAsUserAndACommandDoes() throws Exception {
+        CountDownLatch answered = new CountDownLatch(1);
+        RunAsLauncher launcher = spy(working());
+        doAnswer(call -> {
+            answered.await();
+            return new RunAsLauncher.Startup(Optional.empty(), true, true);
+        }).when(launcher).startup(any(), any());
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5), () -> check(launcher).check());
+        CompletableFuture<List<String>> command = CompletableFuture
+                .supplyAsync(() -> launcher.command(List.of("/bin/true")));
+        CompletableFuture<RunAsLauncher.Launch> withSecrets = CompletableFuture
+                .supplyAsync(() -> launcher.launch(List.of("/bin/true"), Map.of("SECRET", "value")));
+        assertThrows(TimeoutException.class, () -> command.get(300, TimeUnit.MILLISECONDS));
+        assertFalse(withSecrets.isDone());
+
+        answered.countDown();
+
+        assertTrue(command.get(5, TimeUnit.SECONDS).contains("/bin/true"));
+        assertTrue(withSecrets.get(5, TimeUnit.SECONDS).command().contains("/bin/true"));
+    }
+
+    private static void prepared(RunAsLauncher launcher) {
+        launcher.command(List.of("/bin/true"));
     }
 
     private RunAsLauncher unableToWrite(RunAsLauncher launcher) {
