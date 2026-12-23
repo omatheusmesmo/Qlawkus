@@ -911,12 +911,12 @@ JAVA_STARTUP_OPTS="-XX:AOTCache=/deployments/app.aot -XX:TieredStopAtLevel=1"
 
 | Bring the C2 compiler back, for an instance that spends its time on CPU and not on the model provider | `JAVA_OPTS=-XX:TieredStopAtLevel=4`
 | Turn off both the cache and the C1 limit | `JAVA_STARTUP_OPTS=` (empty)
-| See whether the cache is in use | `JAVA_OPTS=-XX:AOTMode=on`, which refuses to start without it
+| See whether the cache is in use | `JAVA_OPTS=-Xlog:aot`, which logs what the JVM does with it
 |===
 
 `JAVA_OPTS` comes after `JAVA_STARTUP_OPTS`, so it wins.
 
-The cache belongs to the exact JDK and jars of the image. When something does not match, the JVM starts without it: slower, and otherwise the same. That happens when a jar under `/deployments` is replaced or touched, and with some options, such as another object header layout or a Java agent. An image built on top of this one that changes a jar has to record its own cache, or set `JAVA_STARTUP_OPTS` without `-XX:AOTCache`.
+The cache belongs to the exact JDK and jars of the image. When something does not match, the JVM starts without it: slower, and otherwise the same. That happens when a jar under `/deployments` is replaced or touched, and with some options, such as another object header layout, a Java agent or anything that adds a module. `-XX:StartFlightRecording` is one of those: to record a running agent and keep the cache, use `jcmd <pid> JFR.start` instead. An image built on top of this one that changes a jar has to record its own cache, or set `JAVA_STARTUP_OPTS` without `-XX:AOTCache`. The steps are in the https://quarkus.io/guides/aot#manual-aot-file-generation[Quarkus AOT guide], which this image follows.
 
 == Sizing the pod
 
@@ -928,13 +928,15 @@ The cache belongs to the exact JDK and jars of the image. When something does no
 
 | Heap that survives a full GC | 59Mi | `jvm_gc_live_data_size_bytes` on the reference stack, after a day and a half of real use
 | Non-heap (metaspace, code cache) | 130Mi | `jvm_memory_used_bytes{area="nonheap"}`, same stack
-| RSS with no limit | 2.3Gi | the same process; ParallelGC grows the heap toward 80% of the host's memory when nothing caps it
+| RSS with no heap ceiling | 2.3Gi | the same process, before the image had one: the collector grows the heap toward a share of the host's memory
 | Native full app, RSS after the first request | 179Mi | the nightly "Native footprint" measurement, on an empty state
 |===
 
-The JVM pod requests 512Mi with a 1Gi limit, and sets `JAVA_MAX_MEM_RATIO=50`. The image's launcher turns that variable into `-XX:MaxRAMPercentage` (80 by default), so the heap may use half the limit, about eight times the live set, and the other half stays for non-heap, thread stacks, Netty's direct buffers and the native memory pty4j and JNA allocate. At the default 80%, that remainder would be 205Mi against a non-heap that alone measures 130Mi, which is how a pod gets OOM-killed with a heap that is nowhere near full.
+The JVM image caps its heap at half of the memory the container may use, and at 512Mi when that half is larger or there is no limit. The other half stays for non-heap, thread stacks, Netty's direct buffers and the native memory pty4j and JNA allocate. The JVM pod requests 512Mi with a 1Gi limit, so its heap may reach 512Mi, about eight times the live set.
 
-For the native image, request 256Mi with a 512Mi limit and leave `JAVA_MAX_MEM_RATIO` out: the binary sizes its own heap from the limit.
+To change the ceiling, set `JAVA_OPTS=-Xmx768m`, or a share of the limit with `JAVA_OPTS=-XX:MaxRAMPercentage=60`. The image uses the serial collector, which keeps the least memory for a heap of this size; another one named in `JAVA_OPTS`, such as `-XX:+UseG1GC`, replaces it. `JAVA_MAX_MEM_RATIO`, which earlier versions of this page named, has no effect on this image.
+
+For the native image, request 256Mi with a 512Mi limit: the binary sizes its own heap from the limit.
 
 There is a CPU request (500m) and no CPU limit. A JVM start is a burst of class loading and JIT compilation, and a limit throttles exactly that burst, which stretches a boot the startup probe gives 150 seconds. In steady use the agent mostly waits on the model provider.
 
