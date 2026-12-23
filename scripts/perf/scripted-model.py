@@ -7,6 +7,7 @@ profile measures the agent's own work and never a provider's.
 
 import argparse
 import http.server
+import itertools
 import json
 import sys
 
@@ -17,6 +18,7 @@ CHAIN = [
     ("globFiles", {"pattern": "*"}),
 ]
 DEFAULT_DIMENSIONS = 1536
+counter = itertools.count(1)
 
 
 def text_of(message):
@@ -80,8 +82,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if request.get("stream"):
                 self.send_error(400, "the profile scenarios do not stream")
                 return
-            self.send_json(completion(request))
+            response = completion(request)
+            message = response["choices"][0]["message"]
+            if self.server.unique_replies and message["content"]:
+                message["content"] += f" Number {next(counter)}."
+            self.send_json(response)
         elif self.path.endswith("/embeddings"):
+            request.setdefault("dimensions", self.server.dimensions)
             self.send_json(embeddings(request))
         else:
             self.send_error(404)
@@ -95,15 +102,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, format, *args):
-        sys.stderr.write(f"{self.command} {self.path} {args[-2]}\n")
+        sys.stderr.write(f"{self.command} {self.path} {args[-2]} {self.headers.get('Content-Length', 0)}\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--port-file", required=True)
+    parser.add_argument("--dimensions", type=int, default=DEFAULT_DIMENSIONS,
+                        help="vector size when the request names none")
+    parser.add_argument("--unique-replies", action="store_true",
+                        help="number the replies, so each one is archived as a new transcript")
     args = parser.parse_args()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server.dimensions = args.dimensions
+    server.unique_replies = args.unique_replies
     with open(args.port_file, "w", encoding="utf-8") as out:
         out.write(str(server.server_address[1]))
     server.serve_forever()

@@ -188,7 +188,7 @@ public class MarkdownFactStore implements FactStore {
           vectors.put(entryId, embedding.vector());
         }
       });
-      updateCache(cache -> cache.putAll(vectors));
+      addToCache(vectors);
       unindexedFactIds.remove(id);
       refusedFactIds.remove(id);
       indexedFactIds.add(id);
@@ -410,6 +410,11 @@ public class MarkdownFactStore implements FactStore {
     Map<String, float[]> cache = files.loadCache();
     change.accept(cache);
     files.saveCache(cache);
+  }
+
+  /** Takes the lock of {@link #updateCache}, which would otherwise drop a vector added while it runs. */
+  private synchronized void addToCache(Map<String, float[]> vectors) {
+    files.addToCache(vectors);
   }
 
   /** Deletes the {@code .md} files and drops every segment (all {@code <id>#*} entries) they own. */

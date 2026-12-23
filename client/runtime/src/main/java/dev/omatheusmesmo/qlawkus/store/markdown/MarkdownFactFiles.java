@@ -4,13 +4,17 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import io.quarkus.logging.Log;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -26,12 +30,16 @@ import java.util.stream.Stream;
  * small YAML frontmatter ({@code source}, {@code createdAt}, ...) followed by the fact text as the
  * body. The id is the MD5 of the content, so identical facts deduplicate. A sibling
  * {@code .embeddings.json} caches the embedding vector per id, so restarts re-embed only changed
- * facts. The files are the source of truth; the cache is derived and safe to delete.
+ * facts. A vector stored later is appended to {@code .embeddings.added.jsonl}, one JSON object per line, because
+ * rewriting the whole cache for each new fact costs more the more facts there are. The files are the
+ * source of truth; the cache is derived and safe to delete.
  */
 public class MarkdownFactFiles {
 
   private static final String CACHE_FILE = ".embeddings.json";
+  private static final String CACHE_ADDED_FILE = ".embeddings.added.jsonl";
   private static final String CACHE_MODEL_FILE = ".embeddings.model";
+  private static final TypeReference<LinkedHashMap<String, float[]>> VECTORS = new TypeReference<>() {};
   private static final String DELIMITER = "---";
   private final Path root;
   private final String cacheModel;
@@ -116,29 +124,46 @@ public class MarkdownFactFiles {
 
   public Map<String, float[]> loadCache() {
     Path file = root.resolve(CACHE_FILE);
-    if (!Files.isRegularFile(file)) {
-      return new LinkedHashMap<>();
+    Path added = root.resolve(CACHE_ADDED_FILE);
+    Map<String, float[]> cache = new LinkedHashMap<>();
+    if (!Files.isRegularFile(file) && !Files.isRegularFile(added)) {
+      return cache;
     }
-    if (cacheModel != null && !cacheModel.equals(readCacheModel())) {
+    if (writtenByAnotherModel()) {
       Log.infof("Embedding cache %s was not written by %s; re-embedding the facts", file, cacheModel);
-      return new LinkedHashMap<>();
+      return cache;
     }
-    try {
-      Map<String, float[]> cache = mapper.readValue(Files.readString(file, StandardCharsets.UTF_8),
-          new TypeReference<LinkedHashMap<String, float[]>>() {});
-      return cache == null ? new LinkedHashMap<>() : cache;
-    } catch (IOException | JacksonException e) {
-      Log.warnf(e, "Failed to read embedding cache %s; will re-embed", file);
-      return new LinkedHashMap<>();
+    if (Files.isRegularFile(file)) {
+      try (InputStream in = Files.newInputStream(file)) {
+        Map<String, float[]> saved = mapper.readValue(in, VECTORS);
+        if (saved != null) {
+          cache.putAll(saved);
+        }
+      } catch (IOException | JacksonException e) {
+        Log.warnf(e, "Failed to read embedding cache %s; will re-embed", file);
+      }
     }
+    if (Files.isRegularFile(added)) {
+      try (BufferedReader lines = Files.newBufferedReader(added, StandardCharsets.UTF_8)) {
+        for (String line = lines.readLine(); line != null; line = lines.readLine()) {
+          cache.putAll(mapper.readValue(line, VECTORS));
+        }
+      } catch (IOException | JacksonException e) {
+        Log.warnf(e, "Failed to read the rest of embedding cache %s; will re-embed", added);
+      }
+    }
+    return cache;
   }
 
+  /** Writes the whole cache, which absorbs the vectors added since the last time. */
   public void saveCache(Map<String, float[]> cache) {
     try {
       Files.createDirectories(root);
       Path file = root.resolve(CACHE_FILE);
       Path temp = root.resolve(CACHE_FILE + ".tmp");
-      Files.writeString(temp, mapper.writeValueAsString(cache), StandardCharsets.UTF_8);
+      try (OutputStream out = Files.newOutputStream(temp)) {
+        mapper.writeValue(out, cache);
+      }
       try {
         Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
       } catch (AtomicMoveNotSupportedException e) {
@@ -147,9 +172,31 @@ public class MarkdownFactFiles {
       if (cacheModel != null) {
         Files.writeString(root.resolve(CACHE_MODEL_FILE), cacheModel, StandardCharsets.UTF_8);
       }
-    } catch (IOException e) {
+      Files.deleteIfExists(root.resolve(CACHE_ADDED_FILE));
+    } catch (IOException | JacksonException e) {
       Log.warnf(e, "Failed to write embedding cache");
     }
+  }
+
+  /**
+   * Adds the vectors of one fact without reading or rewriting the ones already cached. A cache of another model
+   * is replaced instead, so its vectors never end up next to these.
+   */
+  public void addToCache(Map<String, float[]> vectors) {
+    if (writtenByAnotherModel()) {
+      saveCache(vectors);
+      return;
+    }
+    try {
+      Files.writeString(root.resolve(CACHE_ADDED_FILE), mapper.writeValueAsString(vectors) + "\n",
+          StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    } catch (IOException | JacksonException e) {
+      Log.warnf(e, "Failed to add to the embedding cache");
+    }
+  }
+
+  private boolean writtenByAnotherModel() {
+    return cacheModel != null && !cacheModel.equals(readCacheModel());
   }
 
   private String readCacheModel() {
