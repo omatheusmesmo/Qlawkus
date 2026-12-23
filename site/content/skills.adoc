@@ -59,7 +59,7 @@ NOTE: Bundled skills (below) are a third, read-only source merged on top of thes
 
 Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 
-* *Auto-distillation* - `SkillExtractorObserver` mines a reusable procedure from each completed turn (`ChatCompletedEvent`, fired channel-agnostically), gated by `qlawkus.skills.extractor.enabled` (default `true`). Passive authoring works on every channel (REST, Discord, Telegram).
+* *Auto-distillation* - `SkillExtractorObserver` mines a reusable procedure from each completed turn (`ChatCompletedEvent`, fired channel-agnostically), gated by `qlawkus.skills.extractor.enabled` (default `true`). It reads only the turn that just ended, with the tools it called, up to 16,000 characters: earlier turns are not mined again, so the cost of a message does not grow with the conversation. A procedure spread over several messages is kept when you ask for it, or when the agent saves it itself. Passive authoring works on every channel (REST, Discord, Telegram).
 * *Curation* - `SkillCurationJob` removes redundant skills. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
 
 == Lifecycle

@@ -1,8 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
@@ -50,7 +48,7 @@ public class SemanticExtractorObserver {
 
   void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
     if (!agentConfig.semanticExtractor().enabled()) return;
-    List<ChatMessage> exchange = latestExchange(event.messages());
+    List<ChatMessage> exchange = LatestTurn.exchange(event.messages());
     if (exchange.isEmpty()) return;
     if (!turnGates.worthIt(QUESTION, exchange)) return;
 
@@ -59,7 +57,7 @@ public class SemanticExtractorObserver {
 
   public void extractAndStore(Iterable<ChatMessage> messages) {
     try {
-      List<ChatMessage> exchange = latestExchange(messages);
+      List<ChatMessage> exchange = LatestTurn.exchange(messages);
       if (exchange.isEmpty()) return;
 
       String conversation = ConversationFormatter.format(exchange);
@@ -108,21 +106,6 @@ public class SemanticExtractorObserver {
     } catch (Exception e) {
       Log.errorf(e, "Failed to extract semantic facts");
     }
-  }
-
-  static List<ChatMessage> latestExchange(Iterable<ChatMessage> messages) {
-    ChatMessage user = null;
-    ChatMessage answer = null;
-    for (ChatMessage message : messages) {
-      if (message instanceof UserMessage) {
-        user = message;
-        answer = null;
-      } else if (message instanceof AiMessage ai && user != null && !ai.hasToolExecutionRequests()) {
-        answer = message;
-      }
-    }
-    if (user == null) return List.of();
-    return answer == null ? List.of(user) : List.of(user, answer);
   }
 
   /**
