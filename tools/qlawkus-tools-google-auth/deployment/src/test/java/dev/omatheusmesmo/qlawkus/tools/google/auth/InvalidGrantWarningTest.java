@@ -14,7 +14,6 @@ import dev.omatheusmesmo.qlawkus.ops.StartupReport;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.runtime.StartupEvent;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -224,7 +223,7 @@ class InvalidGrantWarningTest {
         assertNull(vault.getAccessToken());
         assertNull(vault.getAccessToken());
         vault.renewAccessToken();
-        vault.onStartup(new StartupEvent());
+        vault.resumeStoredCredential();
         assertTrue(authTool.checkGoogleAuthorization().contains("reauthorization_required"));
         assertEquals(0, tokenPostsCount());
 

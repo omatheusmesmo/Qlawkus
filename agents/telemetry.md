@@ -60,7 +60,7 @@ Messaging adds one line per accepted or rejected inbound message, per reply deli
 The `dev.langchain4j.agentic.agent.AgentInvocationHandler` category is held at ERROR in `client`'s `META-INF/microprofile-config.properties`, pinned by `AgentInvocationHandlerLogLevelTest`.
 The operator-facing field reference is the "How to read an agent turn" section of `site/content/operations.adoc`.
 
-**Startup report.** Extensions report their state through the `DiagnosticsContributor` SPI in `ops/`, and `StartupReport` collects every contributor for the boot block and `GET /api/admin/diagnostics`; a line carries states and key names only, never a configured value, and a throwing contributor becomes an `unknown` line rather than a failed boot.
+**Startup report.** Extensions report their state through the `DiagnosticsContributor` SPI in `ops/`, and `StartupReport` collects every contributor for the boot block and `GET /api/admin/diagnostics`; a line carries states and key names only, never a configured value, and a throwing contributor becomes an `unknown` line rather than a failed boot. The boot block is written by `StartupWork.startAfterOthers`, which waits for the other startup work so the block shows its outcome (see [resilience.md](resilience.md)).
 
 **Log lines.** Every WARN and ERROR says, by itself, what failed, the cause and the action: `<what failed>: <cause> (<ExceptionType>[, HTTP <status>][, <safe provider code>]). <action>.`
 The cause is the exception type plus one safe detail: the HTTP status or an OAuth or provider error code. Config key names belong in the action, never in the cause.

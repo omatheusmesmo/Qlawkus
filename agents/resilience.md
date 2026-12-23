@@ -155,6 +155,13 @@ Abandoning the run is safe because the jobs are re-runnable, audited when shutdo
 Two findings behind this are recorded as executable tests in `BulkheadSemanticsProbeTest`, because the documentation does not state them: a bulkhead does not offload the fallback off the calling thread, and **duplicate circuit breaker names are accepted silently** on smallrye-fault-tolerance 6.11.2.
 The second corrects an earlier assumption in this project that the library rejects them; uniqueness is our invariant, which is why `WorkloadGuards.breakerName` derives it instead of accepting one.
 
+## Startup
+
+Quarkus opens the HTTP port only after every synchronous `StartupEvent` observer has returned, so an observer keeps only what may refuse the boot or what a first request needs.
+Work nobody waits for goes to `ops.StartupWork`: `start` runs it on a named virtual thread with a request context (an observer has one, a new thread does not), and `startAfterOthers` runs it once the work started before it has ended.
+`StartupWorkShutdownListener` interrupts what still runs at shutdown and waits at most two seconds; work that logs its own failures checks `stopping()` first, so a stop is not reported as an error.
+Do not use `@ObservesAsync StartupEvent`: Quarkus fires the event with `fire`, which never notifies asynchronous observers. `HttpServerStart` covers the plain HTTP listener only (HTTPS and domain sockets fire their own events), so it is not an "application is up" signal either.
+
 ## Shutdown
 
 A SIGTERM has to drain what the process is holding, and the drain has to be *waited on*.

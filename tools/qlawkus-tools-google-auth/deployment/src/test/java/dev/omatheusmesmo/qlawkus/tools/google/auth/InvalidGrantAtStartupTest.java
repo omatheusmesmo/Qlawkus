@@ -11,7 +11,6 @@ import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.agroal.api.AgroalDataSource;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.narayana.jta.QuarkusTransaction;
-import io.quarkus.runtime.StartupEvent;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -82,7 +81,7 @@ class InvalidGrantAtStartupTest {
     void startsAndRecordsTheRefusalWhenTheOwnerChatLivesInAnotherDatabase() {
         when(ownerChats.mostRecent()).thenAnswer(call -> readFromTheMainDatabase());
 
-        assertDoesNotThrow(() -> vault.onStartup(new StartupEvent()));
+        assertDoesNotThrow(() -> vault.resumeStoredCredential());
 
         assertTrue(vault.reauthorizationRequired());
         Awaitility.await().until(() -> sent.chats.equals(List.of("4242")));
@@ -92,7 +91,7 @@ class InvalidGrantAtStartupTest {
     void startsAndRecordsTheRefusalWhenTheNoticeCannotBeSent() {
         when(ownerChats.mostRecent()).thenThrow(new IllegalStateException("chat store unavailable"));
 
-        assertDoesNotThrow(() -> vault.onStartup(new StartupEvent()));
+        assertDoesNotThrow(() -> vault.resumeStoredCredential());
 
         assertTrue(vault.reauthorizationRequired());
     }
