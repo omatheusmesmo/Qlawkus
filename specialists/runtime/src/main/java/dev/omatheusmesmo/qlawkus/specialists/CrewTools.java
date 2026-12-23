@@ -38,20 +38,17 @@ public class CrewTools implements ApprovalSummary {
 
     @ToolAccess(AccessClass.EXECUTE)
     @Tool("Start a crew: background workers, one task each, that run while this conversation goes on. "
-            + "Use it when the owner asks for work in the background, in parallel or while you talk, or when the "
-            + "work takes minutes and splits into parts that do not need each other's results. "
-            + "Do not use it for a question you can answer in this turn, for a single short tool call, or when one "
-            + "step needs another step's result: do those steps yourself, in order. "
-            + "To chain crew tasks, use after when a task needs another task's result; a task with after starts "
-            + "only when those finish. Give one page, file or question per task, so each worker's work fits its "
-            + "model, and merge the parts in a task with after. Each worker costs a full model turn. For a quick read-only second opinion on text you already have, use runSpecialists. "
-            + "To run work later or on a schedule, use scheduleTask. "
-            + "It returns at once with the crew id and notifies the owner when every worker has finished, so do not "
-            + "wait or poll. A worker sees only its own brief and none of the owner's memory unless its task lists "
-            + "memory, so put what it needs in the brief. It gets read access unless its task asks for more "
-            + "(write or execute), narrowed by an optional tools list; no worker gets more than the owner allows, "
-            + "and sending or deleting always waits for the owner. A crew started while others run waits in a "
-            + "queue and starts by itself; when the queue is full the start is refused.")
+            + "Use it when the owner asks for work in the background or in parallel, or when the work takes minutes and "
+            + "splits into parts that do not need each other's results. "
+            + "Do not use it for a question you can answer in this turn, for a single short tool call, or for steps "
+            + "that each need the one before: do those yourself, in order. "
+            + "Give one page, file or question per task, and use after when a task needs another task's result; a task "
+            + "with after starts only when those finish, so it can merge the parts. Each worker costs a full model "
+            + "turn. For a quick read-only second opinion on text you already have, use runSpecialists. To run work "
+            + "later, use scheduleTask. "
+            + "It returns at once and notifies the owner when every worker has finished, so do not wait or poll. "
+            + "A worker sees only its own brief and none of the owner's memory unless its task lists memory. "
+            + "A crew waits in a queue while others run; when the queue is full the start is refused.")
     public String startCrew(@P("Short title shown to the owner.") String title,
             @P("The tasks, one worker each.") List<CrewTask> tasks) {
         if (insideWorker()) {

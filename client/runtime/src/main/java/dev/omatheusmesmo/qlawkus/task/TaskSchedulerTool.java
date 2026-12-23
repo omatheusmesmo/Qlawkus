@@ -67,46 +67,35 @@ public class TaskSchedulerTool implements ApprovalSummary {
         return scheduleTask(task, cron, inMinutes, providerId, null, null);
     }
 
-    @Tool("Schedule a task or a confirmed crew template to run later at the owner's request, and deliver its reply "
-            + "to a chat. Use it for reminders and recurring jobs, such as \"remind me in 20 minutes\" or \"every "
-            + "weekday at nine\". Give either task (an instruction run by the agent) or crewTemplate (a confirmed "
-            + "template id started directly with zero model turn beforehand), never both. "
-            + "Give exactly one timing: inMinutes for a one-time task that many minutes from now (\"in 20 minutes\" "
-            + "is inMinutes 20), or cron for a recurring task or one fixed date. Cron is Quartz: seconds minutes "
-            + "hours day-of-month month day-of-week year, with ? in the day you do not use. Examples: every 5 "
-            + "minutes is \"0 0/5 * * * ? *\"; every weekday at nine is \"0 0 9 ? * MON-FRI *\"; once at noon on 15 "
-            + "June 2027 is \"0 0 12 15 6 ? 2027\". Cron runs in the agent's timezone (qlawkus.agent.timezone, "
-            + "America/Sao_Paulo by default), so \"at nine\" means nine in that zone. The task text runs later, "
-            + "without this conversation in view, so write it as a complete instruction with every detail it needs; "
-            + "it must not ask the owner questions, because nobody answers them there. Where the reply goes: from a "
-            + "messaging chat, back to that chat. From REST or the console, use the known owner chat on the requested "
-            + "provider. If no provider is named, use the default known chat. Use listScheduleDestinations once if "
-            + "unsure. On a destination error, ask the owner the one question implied by the result. Wait for their "
-            + "answer before calling again. Never switch to a different provider or promise console delivery. The result "
-            + "gives the task id, the next run, the timezone and the destination: tell the owner those. To confirm a "
-            + "recurring task is really set, use listScheduledTasks rather than assuming it. " + DURABILITY)
+    @Tool("Schedule a reminder, a recurring job or a confirmed crew template to run later at the owner's request, and "
+            + "deliver its reply to a chat. Give either task or crewTemplate, never both, and exactly one timing: "
+            + "inMinutes (\"in 20 minutes\" is inMinutes 20) or cron. Cron is Quartz: seconds minutes hours "
+            + "day-of-month month day-of-week year, with ? in the day you do not use. Every 5 minutes is "
+            + "\"0 0/5 * * * ? *\"; weekdays at nine is \"0 0 9 ? * MON-FRI *\"; once at noon on 15 June 2027 is "
+            + "\"0 0 12 15 6 ? 2027\". It runs in the agent's timezone (qlawkus.agent.timezone, America/Sao_Paulo by "
+            + "default). The task runs without this conversation in view and must not ask the owner questions, because "
+            + "nobody answers them there. The reply goes back to this chat, or from REST or the console to the owner's "
+            + "known chat; use listScheduleDestinations once if unsure. On a destination error, ask the owner the one "
+            + "question the result implies and wait for the answer. Never switch to a different provider or promise "
+            + "console delivery. Tell the owner the task id, next run, timezone and destination from the result. To "
+            + "confirm a recurring task is really set, use listScheduledTasks rather than assuming it.")
     public String scheduleTask(
-            @P(value = "What to do when the task runs, as a complete self-contained instruction. It runs later without "
-                    + "this conversation in view, so include every detail it needs. It must not ask the owner "
-                    + "questions. Omit it (do not send an empty string) when crewTemplate is used.", required = false)
+            @P(value = "What to do, as a complete instruction with every detail it needs. Omit it (do not send an "
+                    + "empty string) when crewTemplate is used.", required = false)
             String task,
-            @P(value = "Quartz cron for a recurring task or one fixed date, in the agent's timezone. Examples: "
-                    + "\"0 0/5 * * * ? *\" every 5 minutes, \"0 0 9 ? * MON-FRI *\" weekdays at nine. Omit it (do not "
-                    + "send an empty string or 0) when inMinutes is used.", required = false)
+            @P(value = "Quartz cron for a recurring task or one fixed date. Omit it (do not send an empty string or 0) "
+                    + "when inMinutes is used.", required = false)
             String cron,
-            @P(value = "Whole minutes from now for a one-time task, such as 20 for \"in 20 minutes\". Omit it (do not "
-                    + "send an empty string or 0) when cron is used.", required = false)
+            @P(value = "Whole minutes from now for a one-time task. Omit it (do not send an empty string or 0) when "
+                    + "cron is used.", required = false)
             String inMinutes,
-            @P(value = "Messaging provider name, telegram or discord, to deliver to the owner's most recent chat on it. "
-                    + "Omit it (do not send an empty string) to deliver to this chat, or to the owner's most recent chat "
-                    + "on any provider when this conversation is not a chat. Set it only when the owner names a provider; "
-                    + "never guess one.", required = false)
+            @P(value = "Messaging provider, telegram or discord, only when the owner names one; never guess it. "
+                    + "Otherwise omit it (do not send an empty string).", required = false)
             String providerId,
-            @P(value = "Confirmed crew template id from listCrewTemplates to start directly at the scheduled time. "
-                    + "Omit it (do not send an empty string) when task is used.", required = false)
+            @P(value = "Confirmed crew template id from listCrewTemplates. Omit it (do not send an empty string) when "
+                    + "task is used.", required = false)
             String crewTemplate,
-            @P(value = "Placeholder values keyed by placeholder name when crewTemplate is used. Omit when task is used.",
-                    required = false)
+            @P(value = "Placeholder values of the crewTemplate, by name.", required = false)
             Map<String, String> values) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return CREW_REFUSAL;
