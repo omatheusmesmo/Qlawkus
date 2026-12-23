@@ -22,6 +22,9 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.shell.FileTool;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
 import io.opentelemetry.api.trace.Tracer;
@@ -78,6 +81,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     ToolQuarantine quarantine;
 
     @Inject
+    RereadGuard rereads;
+
+    @Inject
     ToolPermissions permissions;
 
     @Inject
@@ -107,7 +113,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits under the bridge
      * because it reads the delivery values the bridge restores on the streaming path, and under the
      * meters so a gated call is still counted and traced as the call the model made, even though it does
-     * not run. Tools an external contributor supplies go through the same gate and quarantine, and an approved
+     * not run. {@code readFile} has a {@link RereadGuardToolExecutor} directly around its default executor, so the file
+     * is read and every other rule applies before a pointer can replace the text. Tools an external contributor supplies go through the same gate and quarantine, and an approved
      * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so that a call the owner
      * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
@@ -158,7 +165,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     Method toolMethod = findToolMethod(beanClass, spec);
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
-                    ToolExecutor invoker = new DefaultToolExecutor(tool, toolMethod);
+                    ToolExecutor invoker = guardRereads(tool, spec.name(), new DefaultToolExecutor(tool, toolMethod));
                     target.add(offered(names, spec, gated(spec.name(), invoker), capture));
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
@@ -234,6 +241,12 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     private ToolExecutor gated(String name, ToolExecutor invoker) {
         ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
         return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, approvals, delivery);
+    }
+
+    private ToolExecutor guardRereads(Object tool, String name, ToolExecutor invoker) {
+        return rereads != null && rereads.enabled() && tool instanceof FileTool && name.equals(FileTool.READ_FILE)
+                ? new RereadGuardToolExecutor(invoker, rereads)
+                : invoker;
     }
 
     private boolean isDenied(String toolName) {

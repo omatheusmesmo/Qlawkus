@@ -47,6 +47,7 @@ final class CrewNoteToolExecutor implements ToolExecutor {
         return ToolExecutionResult.builder()
                 .isError(result.isError())
                 .resultText(decorated)
+                .attributes(result.attributes())
                 .build();
     }
 

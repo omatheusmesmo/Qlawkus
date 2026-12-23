@@ -112,6 +112,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++2000+++`
 
+a| [[qlawkus-client_qlawkus-file-read-reread-guard]] [.property-path]##link:#qlawkus-client_qlawkus-file-read-reread-guard[`+++qlawkus.file.read.reread-guard+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.file.read.reread-guard+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Answer a repeated readFile whose text is already in the conversation context with a short pointer instead of the text. A changed file, another range, or an earlier result that compaction dropped or shortened always returns the text. Set to false to return the text on every read.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_FILE_READ_REREAD_GUARD+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_FILE_READ_REREAD_GUARD+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 a| [[qlawkus-client_qlawkus-file-edit-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-file-edit-enabled[`+++qlawkus.file.edit.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.file.edit.enabled+++[]

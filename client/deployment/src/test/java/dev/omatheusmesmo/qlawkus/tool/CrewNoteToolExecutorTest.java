@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -112,5 +113,30 @@ class CrewNoteToolExecutorTest {
         ToolExecutionRequest request = ToolExecutionRequest.builder().name("readFile").arguments("{}").build();
 
         assertEquals("plain result", executor.execute(request, delivery.memoryId()));
+    }
+
+    @Test
+    void keepsTheAttributesOfTheResultItFrames() {
+        delivery.set("qlawkus-crew-0123456789abcdef-research", "telegram", "42", true);
+        ToolExecutor delegate = new ToolExecutor() {
+            @Override
+            public String execute(ToolExecutionRequest request, Object memoryId) {
+                return "plain result";
+            }
+
+            @Override
+            public ToolExecutionResult executeWithContext(ToolExecutionRequest request, InvocationContext context) {
+                return ToolExecutionResult.builder().resultText("plain result").attributes(Map.of("k", "v")).build();
+            }
+        };
+        CrewNoteToolExecutor executor = new CrewNoteToolExecutor(delegate, delivery,
+                conversationId -> List.of(new CrewNoteDelivery.Note("Focus on pricing.", Principals.OWNER)));
+
+        ToolExecutionResult result = executor.executeWithContext(
+                ToolExecutionRequest.builder().name("readFile").arguments("{}").build(),
+                InvocationContext.builder().chatMemoryId(delivery.memoryId()).build());
+
+        assertTrue(result.resultText().contains("Focus on pricing."), result.resultText());
+        assertEquals(Map.of("k", "v"), result.attributes());
     }
 }

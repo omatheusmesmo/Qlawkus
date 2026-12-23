@@ -9,6 +9,8 @@ import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.cognition.CurrentTime;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardChatMemory;
 import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -18,6 +20,9 @@ import jakarta.inject.Inject;
  * compaction profile, while non-crew conversations use the {@code owner} compaction profile when
  * enabled or fall back to the configured message-window memory backed by {@link WorkingMemoryStore}. Every memory
  * is wrapped in a {@link TurnContextChatMemory} so the model sees the time and the task ledger on every round.
+ * A {@link RereadGuardChatMemory} sits under it, where the messages are the ones the model gets but still without that
+ * context, and learns which file reads the request shows in full. It is there with the guard off too, for the pointers
+ * a conversation already stored.
  */
 @ApplicationScoped
 public class RoutingChatMemoryProvider implements ChatMemoryProvider {
@@ -30,6 +35,7 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
     private final AgentConfig config;
     private final TaskLedgers ledgers;
     private final CurrentTime time;
+    private final RereadGuard rereads;
 
     @Inject
     public RoutingChatMemoryProvider(
@@ -37,17 +43,19 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
             ChatMemoryStore store,
             AgentConfig config,
             TaskLedgers ledgers,
-            CurrentTime time) {
+            CurrentTime time,
+            RereadGuard rereads) {
         this.compactionProfiles = compactionProfiles;
         this.store = store;
         this.config = config;
         this.ledgers = ledgers;
         this.time = time;
+        this.rereads = rereads;
     }
 
     @Override
     public ChatMemory get(Object memoryId) {
-        return new TurnContextChatMemory(route(memoryId), ledgers, time::sentence);
+        return new TurnContextChatMemory(new RereadGuardChatMemory(route(memoryId), rereads), ledgers, time::sentence);
     }
 
     private ChatMemory route(Object memoryId) {

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.agent.ledger;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.observability.api.event.ToolExecutedEvent;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -29,7 +30,7 @@ public class TaskLedgerObserver {
             return;
         }
         ledgers.record(event.invocationContext().chatMemoryId(), event.request(), text(event.resultContents()),
-                failed(event));
+                failed(event), RereadGuard.textHash(event.invocationContext(), event.request()));
     }
 
     private static String text(List<Content> contents) {
