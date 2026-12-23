@@ -1,0 +1,29 @@
+name: Footprint Gate
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/check-footprint.sh'
+      - 'scripts/footprint-baseline.json'
+      - 'scripts/perf/time-to-1st-request.sh'
+      - 'scripts/test-check-footprint.sh'
+      - '.github/workflows/footprint-gate.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  footprint-gate:
+    name: Footprint gate test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run the gate against fixture measurements
+        run: scripts/test-check-footprint.sh

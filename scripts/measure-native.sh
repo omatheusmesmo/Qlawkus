@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Startup and memory footprint of one Qlawkus build, measured the way the Quarkus team measures
 # its own (https://quarkus.io/guides/performance-measure, benchmark repo
-# quarkusio/spring-quarkus-perf-comparison at 9b3fb2381fb1d701f1ddb8b3996ab54eacc9148c).
+# quarkusio/spring-quarkus-perf-comparison at 1ef8d5f8aa71e2c5dd3c6047d14abdfed347d565).
 #
 # Thin orchestrator: time to first request comes from the vendored upstream script
 # (scripts/perf/time-to-1st-request.sh); RSS is the upstream measure-rss sequence using pmap.
@@ -223,7 +223,7 @@ json=$(jq -cn \
     native_build_peak_rss: (if $build_peak_rss == "" then null else $build_peak_rss end),
     build_seconds: (if $build_seconds == "" then null else ($build_seconds | tonumber) end),
     iterations: $iterations, pause_s: $pause_s,
-    method: "quarkusio/spring-quarkus-perf-comparison@9b3fb2381fb1d701f1ddb8b3996ab54eacc9148c",
+    method: "quarkusio/spring-quarkus-perf-comparison@1ef8d5f8aa71e2c5dd3c6047d14abdfed347d565",
     measured_at: $measured_at
   }')
 printf '%s\n' "$json"
