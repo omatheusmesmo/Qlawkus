@@ -4,6 +4,7 @@ import io.quarkus.logging.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -12,17 +13,21 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileAttribute;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.KeyStore;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
@@ -50,10 +55,61 @@ final class KeystoreSecrets {
     private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_DIRECTORY =
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
+    private static volatile Decrypted lastRead;
+
     private KeystoreSecrets() {
     }
 
+    /**
+     * Every secret of the keystore. An unchanged file is decrypted once: each entry runs its own slow key
+     * derivation, and every configuration factory that looks at the stored secrets asks for all of them at boot.
+     */
     static Map<String, String> readAll(URL location, char[] password) {
+        Optional<FileStamp> stamp = stampOf(location);
+        Decrypted known = lastRead;
+        if (known != null && stamp.isPresent() && known.matches(stamp.get(), password)) {
+            return known.secrets;
+        }
+        Map<String, String> secrets = Map.copyOf(decryptAll(location, password));
+        stamp.ifPresent(read -> lastRead = new Decrypted(read, password.clone(), secrets));
+        return secrets;
+    }
+
+    private static Optional<FileStamp> stampOf(URL location) {
+        if (!"file".equals(location.getProtocol())) {
+            return Optional.empty();
+        }
+        try {
+            Path file = Path.of(location.toURI());
+            BasicFileAttributes attributes = Files.readAttributes(file, BasicFileAttributes.class);
+            return Optional.of(new FileStamp(file, attributes.size(), attributes.lastModifiedTime()));
+        } catch (IOException | URISyntaxException e) {
+            return Optional.empty();
+        }
+    }
+
+    private record FileStamp(Path file, long size, FileTime modified) {
+    }
+
+    /** Not a record: the generated {@code toString} would print the secrets. */
+    private static final class Decrypted {
+
+        private final FileStamp stamp;
+        private final char[] password;
+        private final Map<String, String> secrets;
+
+        private Decrypted(FileStamp stamp, char[] password, Map<String, String> secrets) {
+            this.stamp = stamp;
+            this.password = password;
+            this.secrets = secrets;
+        }
+
+        boolean matches(FileStamp other, char[] otherPassword) {
+            return stamp.equals(other) && Arrays.equals(password, otherPassword);
+        }
+    }
+
+    private static Map<String, String> decryptAll(URL location, char[] password) {
         try (InputStream in = location.openStream()) {
             KeyStore keyStore = KeyStore.getInstance(TYPE);
             keyStore.load(in, password);
@@ -160,6 +216,14 @@ final class KeystoreSecrets {
     }
 
     private static void save(KeyStore keyStore, Path file, char[] password) throws Exception {
+        try {
+            write(keyStore, file, password);
+        } finally {
+            lastRead = null;
+        }
+    }
+
+    private static void write(KeyStore keyStore, Path file, char[] password) throws Exception {
         Path absolute = file.toAbsolutePath();
         Path dir = absolute.getParent();
         byte[] bytes = serialize(keyStore, password);
