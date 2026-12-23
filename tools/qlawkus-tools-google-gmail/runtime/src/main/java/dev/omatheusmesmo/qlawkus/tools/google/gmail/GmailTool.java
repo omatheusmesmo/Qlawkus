@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
@@ -19,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailMessageList;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailModifyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.model.GmailSendRequest;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -36,7 +38,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class GmailTool implements ApprovalSummary {
+public class GmailTool implements ApprovalSummary, ConditionalTool {
 
     @Inject
     GoogleGmailConfig config;
@@ -47,6 +49,12 @@ public class GmailTool implements ApprovalSummary {
 
     @Inject
     GoogleApiExecutor apiExecutor;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return apiExecutor.connected();
+    }
 
     private static final List<String> READ_SCOPES = List.of(GoogleGmailScopes.READONLY);
     private static final List<String> SEND_SCOPES = List.of(GoogleGmailScopes.SEND);

@@ -64,6 +64,7 @@ public class CredentialVaultService {
     private volatile boolean memoryReauthorizationRequired;
     private volatile Instant memoryInvalidGrantNotifiedAt;
     private volatile boolean restored;
+    private volatile boolean databaseHasCredential;
     private volatile boolean keystoreFailed;
     private final AtomicBoolean undecryptableReported = new AtomicBoolean();
 
@@ -75,6 +76,7 @@ public class CredentialVaultService {
         boolean hasExistingCredential;
         if (useVault()) {
             hasExistingCredential = database.inTransaction(() -> GoogleCredential.findByProvider("google") != null);
+            databaseHasCredential = hasExistingCredential;
         } else {
             MemoryCredential current = local();
             hasExistingCredential = current != null && current.refreshToken() != null;
@@ -128,6 +130,7 @@ public class CredentialVaultService {
         credential.reauthorizationRequired = false;
         credential.invalidGrantNotifiedAt = null;
         credential.persist();
+        databaseHasCredential = true;
         vaultRenewalFailing = false;
 
         Log.info("Google refresh token persisted (encrypted)");
@@ -445,6 +448,14 @@ public class CredentialVaultService {
         renewMemoryAccessToken();
         MemoryCredential refreshed = memoryStore;
         return !memoryReauthorizationRequired && refreshed != null ? refreshed.accessToken() : null;
+    }
+
+    /**
+     * Whether an account was connected, without a query: the tool catalog asks on every turn. A credential Google
+     * refuses still counts, so the owner hears from the tool that it has to be authorized again.
+     */
+    public boolean connected() {
+        return useVault() ? databaseHasCredential : hasCredential();
     }
 
     public boolean hasCredential() {

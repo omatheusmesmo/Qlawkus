@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
@@ -18,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermission;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermissionRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveTrashRequest;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -28,7 +30,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class DriveTool implements ApprovalSummary {
+public class DriveTool implements ApprovalSummary, ConditionalTool {
 
     @Inject
     GoogleDriveConfig config;
@@ -47,6 +49,12 @@ public class DriveTool implements ApprovalSummary {
 
     @Inject
     GoogleApiExecutor apiExecutor;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return apiExecutor.connected();
+    }
 
     @Tool("List files in Google Drive. Optionally filter by query (e.g. \"name contains 'report'\", \"mimeType='application/pdf'\").")
     public String listDriveFiles(

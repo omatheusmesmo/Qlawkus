@@ -42,6 +42,11 @@ public class GoogleApiExecutor {
     @Inject
     Instance<GoogleScopes> googleScopesInstance;
 
+    /** Whether an account was connected, so that a Google tool has something to work with. */
+    public boolean connected() {
+        return vaultInstance.isResolvable() && vaultInstance.get().connected();
+    }
+
     public <T> T executeWithAuthRetry(GoogleApiCall<T> call) throws Exception {
         return executeWithAuthRetry(List.of(), call);
     }

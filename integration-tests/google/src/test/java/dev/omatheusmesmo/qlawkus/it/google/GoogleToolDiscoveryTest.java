@@ -5,9 +5,13 @@ import dev.langchain4j.agent.tool.ToolSpecifications;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.RefreshTokenCapturedEvent;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.enterprise.event.Event;
 import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.util.AnnotationLiteral;
 import jakarta.inject.Inject;
@@ -22,7 +26,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
+@TestProfile(GoogleToolDiscoveryTest.NoAccountYet.class)
 class GoogleToolDiscoveryTest {
+
+    /** Its own application, so that no other test has connected an account before. */
+    public static class NoAccountYet implements QuarkusTestProfile {
+    }
+
+    @Inject
+    Event<RefreshTokenCapturedEvent> refreshTokens;
 
     @Inject
     QlawToolProvider clawToolProvider;
@@ -52,7 +64,17 @@ class GoogleToolDiscoveryTest {
     }
 
     @Test
-    void clawToolProvider_providesAllGoogleToolSpecs() {
+    void clawToolProvider_providesGoogleToolSpecsOnceAnAccountIsConnected() {
+        Set<String> before = clawToolProvider.provideTools(null).tools().keySet().stream()
+                .map(ToolSpecification::name)
+                .collect(Collectors.toSet());
+        assertTrue(before.contains("startGoogleAuthorization"), "the way to connect stays. Got: " + before);
+        for (String tool : List.of("listEvents", "sendEmail", "uploadFile", "readSheet", "listBuckets")) {
+            assertFalse(before.contains(tool), tool + " cannot work without an account. Got: " + before);
+        }
+
+        refreshTokens.fireAsync(new RefreshTokenCapturedEvent("test-refresh-token", "openid"))
+                .toCompletableFuture().join();
         ToolProviderResult result = clawToolProvider.provideTools(null);
 
         assertNotNull(result, "QlawToolProvider should return a non-null result");

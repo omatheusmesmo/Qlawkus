@@ -235,6 +235,12 @@ on the REST/streaming `AgentService`.
 The model initially receives a search tool; discovered tools become available in
 later tool-calling rounds. This includes extension tools from `QlawToolProvider`.
 
+A tool that cannot work now is left out of the catalog, because every definition is
+paid for in every request: the Google tools until an account is connected, and the
+self-observe tools while `qlawkus.self-observe.enabled` is off or no backend is set.
+An extension does the same for its own `@QlawTool` bean by implementing
+`ConditionalTool`.
+
 Search uses the existing embedding model, with upstream's embedding cache. It saves
 tool descriptions in the initial request, but adds a search round and embedding
 work. Keep it opt-in until token usage, latency and tool selection have been
