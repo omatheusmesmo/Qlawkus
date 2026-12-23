@@ -33,7 +33,7 @@ The backend is selected when the application boots, with `qlawkus.cognition.back
 |===
 |Backend |Behavior
 
-|`markdown` |Facts are `.md` files (editable, git-versionable); their embeddings live in a langchain4j `InMemoryEmbeddingStore` that is rebuilt at boot, with a sibling `.embeddings.json` cache on disk so unchanged facts are not re-embedded. Journals are dated `<date>.md` files; working memory is one append-only `<memoryId>.jsonl` per conversation; the persona is `soul.md` and the owner profile is `owner.md`. No database. This is the default whenever no datasource is configured, and the only backend a build without the pgvector extension has.
+|`markdown` |Facts are `.md` files (editable, git-versionable); their embeddings live in a langchain4j `InMemoryEmbeddingStore` that is rebuilt at boot, with a sibling cache on disk (`.embeddings.json`, and `.embeddings.added.jsonl` for the facts stored since it was written) so unchanged facts are not re-embedded. Journals are dated `<date>.md` files; working memory is one append-only `<memoryId>.jsonl` per conversation; the persona is `soul.md` and the owner profile is `owner.md`. No database. This is the default whenever no datasource is configured, and the only backend a build without the pgvector extension has.
 |`pgvector` |Facts are embeddings in Postgres; journals, skills, working memory, persona and owner profile are Postgres tables. The vectors are stored durably, so nothing is re-embedded at boot.
 |`hybrid` |`.md` files are the source of truth for the git-versionable knowledge (facts, dated journals, skills), mirrored into pgvector so their embeddings persist durably. The high-churn working memory and the live persona/profile singletons stay in Postgres only. The compose stacks run this one.
 |===
@@ -49,6 +49,22 @@ A provider can also refuse a particular text, for example through content screen
 === Large facts are chunked
 
 Embedding models cap the tokens they accept per input (the default NVIDIA model tops out at 512), so a long fact - a full transcript message, a daily journal - would fail to embed whole. Before embedding, the fact store therefore splits any oversized fact into overlapping segments: one fact becomes several embedding rows that share a single identity (`factHash`), while the `.md` file stays one fact. Retrieval, dedup and reconcile all key on that identity, so a chunked fact still mirrors and round-trips between files and pgvector as a single fact. The segment size is configurable with `qlawkus.agent.facts.chunk-max-chars` (default `1200`, roughly 400 tokens) and `qlawkus.agent.facts.chunk-overlap-chars` (default `120`); the budget is deliberately conservative in characters to leave headroom against the model's token count.
+
+[#_when_to_move_to_postgresql]
+=== When to move to PostgreSQL
+
+The markdown backend keeps the text and the vector of every fact in memory and compares each one with the message on every turn, so the number of facts decides how far it goes. Journals count as facts too, and so does each message of a conversation while `qlawkus.agent.transcript-archive.enabled` is on: a turn adds two. At 20 turns a day that is about 1200 facts a month.
+
+[cols="1,4",options="header"]
+|===
+|Facts |Backend
+
+|Up to 5000 |`markdown`. Against an empty agent, 5000 facts cost about 90 MiB of memory and 4 seconds of start, and a turn takes the same time.
+|5000 to 20000 |`markdown` still works if the memory is there: at 20000 facts, about 260 MiB more, 13 seconds more to start and 0.1 seconds more per turn. Move earlier when the container is small or restarts often.
+|More than 20000 |`pgvector` or `hybrid`. Larger states were not measured on `markdown`, and every cost above grows with the number of facts. On `pgvector` the start and the memory of the agent are the same at 20000 facts as at none.
+|===
+
+These figures are for vectors of 1024 numbers on an ARM board; a model with longer vectors takes more memory per fact. The number of stored facts is `facts=` in the `memory` line of the startup report. Skills, sessions and scheduled tasks hardly matter. xref:operations.adoc#_as_the_state_grows[Operations] has the measurements.
 
 == The pgvector extension and the database-free distribution
 
@@ -114,7 +130,7 @@ Everything the agent knows lives in two places, and a backup is a copy of both: 
 |The keystore password |`QLAWKUS_SECRETS_KEYSTORE_PASSWORD`. A keystore without its password cannot be read, so keep the password in a password manager, never next to the backup.
 |===
 
-Not worth backing up: the `.embeddings.json` cache (rebuilt from the facts), the `qlawkus_lgtm-data` telemetry volume and the `qlawkus_ollama-data` model cache.
+Not worth backing up: the `.embeddings.json` and `.embeddings.added.jsonl` cache (rebuilt from the facts), the `qlawkus_lgtm-data` telemetry volume and the `qlawkus_ollama-data` model cache.
 
 *Back up.* Stop the agent first, so no write is half done (it is single-instance, and the files are only consistent while it is stopped). The database is dumped while it runs:
 

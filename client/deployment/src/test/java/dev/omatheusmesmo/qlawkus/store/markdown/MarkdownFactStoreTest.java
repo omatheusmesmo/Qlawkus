@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -143,7 +144,8 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
   /** A process stopped while it wrote the cache leaves half a file, and the cache is only a derived copy. */
   @Test
   void aCacheCutShortIsRebuiltRatherThanFailingTheStore() throws IOException {
-    freshStore(new FakeEmbeddingModel()).store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+    factFile("the sky is blue");
+    freshStore(new FakeEmbeddingModel());
     Path cache = tempDir.resolve(".embeddings.json");
     String whole = Files.readString(cache);
     for (String cut : List.of("", whole.substring(0, whole.length() / 2))) {
@@ -232,6 +234,70 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     assertEquals(0, reader.embedCalls, "reload must hit the cache, not re-embed stored facts");
     assertEquals(List.of("the sky is blue"), second.search("the sky is blue", 1, 0.0));
+  }
+
+  /**
+   * Two facts are stored after every turn (the transcript of both messages), so storing one must cost one
+   * vector, not a parse and a rewrite of every vector the agent has.
+   */
+  @Test
+  void storingAFactLeavesTheExistingCacheUnreadAndUnwritten() throws IOException {
+    factFile("the sky is blue");
+    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+    Path snapshot = tempDir.resolve(".embeddings.json");
+    Files.writeString(snapshot, "whoever reads this fails, whoever writes it replaces it");
+
+    store.store("cats enjoy fish", source(MemorySource.TRANSCRIPT));
+
+    assertEquals("whoever reads this fails, whoever writes it replaces it", Files.readString(snapshot));
+  }
+
+  @Test
+  void vectorsStoredAfterTheCacheWasWrittenAreReusedToo() {
+    factFile("the sky is blue");
+    freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+    FakeEmbeddingModel reader = new FakeEmbeddingModel();
+    MarkdownFactStore reloaded = freshStore(reader);
+
+    assertEquals(0, reader.embedCalls);
+    assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
+  }
+
+  @Test
+  void aVectorCutShortByACrashCostsOnlyThatFact() throws IOException {
+    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+    store.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+    Path added = tempDir.resolve(".embeddings.added.jsonl");
+    String lines = Files.readString(added);
+    Files.writeString(added, lines.substring(0, lines.length() - 20));
+
+    FakeEmbeddingModel reader = new FakeEmbeddingModel();
+    MarkdownFactStore reloaded = freshStore(reader);
+
+    assertEquals(1, reader.embedCalls);
+    assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
+  }
+
+  @Test
+  void aVectorIsNeverAddedToTheCacheOfAnotherModel() throws IOException {
+    MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+    before.load();
+    before.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+    Files.delete(tempDir.resolve(FactChunker.factHash("the sky is blue") + ".md"));
+
+    MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48), "model-b", JSON);
+    after.load();
+    after.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+    MarkdownFactFiles files = new MarkdownFactFiles(tempDir, "model-b", JSON);
+    assertEquals(Set.of(FactChunker.factHash("cats enjoy fish") + "#0"), files.loadCache().keySet());
+  }
+
+  private void factFile(String content) {
+    new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(content), content,
+        Map.of("source", MemorySource.REMEMBER_TOOL.value()));
   }
 
   @Test

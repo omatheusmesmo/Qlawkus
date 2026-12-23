@@ -833,6 +833,81 @@ The `measure-native` job of `.github/workflows/build-nightly.yml` runs after the
 
 The numbers are a record, not a gate: there is no threshold, so a regression shows up in the trend. A size or startup check would compare each run with the previous one and fail above an agreed margin.
 
+[#_as_the_state_grows]
+== As the state grows
+
+`scripts/perf/measure-growth.py` boots an image on a synthetic state and measures it. `scripts/perf/generate-state.py` writes that state in the formats of the markdown stores, with invented text and random vectors, and `scripts/perf/scripted-model.py` answers at once, so no provider is called and what is left is the agent's own work:
+
+[source,bash]
+----
+scripts/perf/measure-growth.py ghcr.io/omatheusmesmo/qlawkus:latest --label facts-5000 -- --facts 5000
+----
+
+It needs Docker on Linux and `python3`. Each run starts a new container on a new copy of the state, waits for `/q/health/ready`, sends one warm-up turn and then five measured ones (three at 20000 facts), and waits after each for the process to go idle, because facts are stored after the reply. The tables hold medians of three runs with a 2 GiB limit, on an 8 core ARM board with an SD card that was also running other services. Vectors have 1024 numbers, the default of the `openai` kind. RSS is `VmRSS` of the process. The reply time varied by up to a third between runs of the same state, so read only its large differences.
+
+The markdown backend, on the JVM (`markdown-only`, C1 compiler, no ahead of time cache):
+
+[cols="2,1,1,1,1,1",options="header"]
+|===
+|Facts |Ready |RSS when ready |Reply |CPU per turn |RSS after the turns
+
+|0 |6.8 s |245 MiB |188 ms |0.80 s |277 MiB
+|1000 |7.7 s |248 MiB |194 ms |0.81 s |267 MiB
+|5000 |10.4 s |336 MiB |210 ms |0.81 s |357 MiB
+|20000 |19.8 s |502 MiB |312 ms |1.01 s |519 MiB
+|===
+
+Up to 0.11.2 every stored fact read and rewrote the vectors of all the others, twice per turn. The same distribution without that change, the 20000 row from a single run:
+
+[cols="2,1,1,1,1,1",options="header"]
+|===
+|Facts |Ready |RSS when ready |Reply |CPU per turn |RSS after the turns
+
+|1000 |7.4 s |279 MiB |242 ms |1.80 s |460 MiB
+|5000 |11.1 s |432 MiB |291 ms |5.77 s |914 MiB
+|20000 |26.7 s |943 MiB |323 ms |21.09 s |1247 MiB
+|===
+
+The native 0.11.2 image, one kind of state at a time:
+
+[cols="2,1,1,1,1,1",options="header"]
+|===
+|State |Ready |RSS when ready |Reply |CPU per turn |RSS after the turns
+
+|Empty |1.0 s |154 MiB |309 ms |0.33 s |223 MiB
+|1000 facts |1.9 s |223 MiB |267 ms |1.67 s |357 MiB
+|5000 facts |5.8 s |283 MiB |332 ms |7.22 s |679 MiB
+|20000 facts |19.3 s |551 MiB |killed for memory in the first turns |- |over 2 GiB
+|100 skills |1.1 s |166 MiB |316 ms |0.33 s |216 MiB
+|500 skills |1.6 s |180 MiB |408 ms |0.43 s |239 MiB
+|365 journal days |1.6 s |188 MiB |307 ms |0.83 s |294 MiB
+|730 journal days |1.8 s |209 MiB |278 ms |1.41 s |339 MiB
+|1000 sessions and 100 scheduled tasks |1.8 s |178 MiB |352 ms |0.33 s |240 MiB
+|===
+
+With the 512 MiB limit this page recommends for the native image, 0.11.2 ran 1000 facts, was killed during the turns at 5000 and did not start at 20000. With vectors of 2048 numbers, the default of the `nvidia` kind, one of two runs at 5000 facts was killed at 2 GiB. The native image was not measured with the change.
+
+The same native image on `pgvector`, with PostgreSQL in another container:
+
+[cols="2,1,1,1,1,1",options="header"]
+|===
+|Facts |Ready |RSS when ready |Reply |CPU per turn |RSS after the turns
+
+|0 |1.5 s |177 MiB |414 ms |0.35 s |218 MiB
+|1000 |1.3 s |174 MiB |397 ms |0.37 s |201 MiB
+|5000 |1.5 s |173 MiB |386 ms |0.35 s |197 MiB
+|20000 |1.5 s |173 MiB |572 ms |0.36 s |213 MiB
+|===
+
+What grows, and what does not:
+
+* *Facts* are the driver. The markdown backend holds each text and vector in memory, reads all of them at the start and compares all of them with the message on each turn. A journal day costs what a fact costs, because its text is one.
+* *Skills* are read and parsed from disk on every turn and on every readiness probe, about 0.1 seconds for 500 of them. Their text is not kept in memory.
+* *Sessions and scheduled tasks* add no work to a turn.
+* *The prompt* stays about the same: recall adds at most `qlawkus.agent.active-memory.max-results` facts and the skill index at most `qlawkus.skills.max-injected` lines. The largest request grew by less than 2% from 0 to 20000 facts and by 5% from 0 to 100 skills, and was no larger at 500.
+
+xref:storage.adoc#_when_to_move_to_postgresql[When to move to PostgreSQL] turns this into a rule.
+
 == What an idle agent does
 
 With no message and no due task, what is left running is timers:
