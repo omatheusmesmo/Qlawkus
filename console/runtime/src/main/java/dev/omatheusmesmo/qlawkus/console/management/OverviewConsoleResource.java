@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.console.management;
 
 import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.cognition.StartupThought;
 import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
@@ -49,6 +50,7 @@ public class OverviewConsoleResource {
     private final Template memory;
     private final Template model;
     private final Template approvals;
+    private final Template thought;
     private final Template failed;
     private final Instance<ReadinessSource> readiness;
     private final Scheduler scheduler;
@@ -61,6 +63,7 @@ public class OverviewConsoleResource {
     private final ApprovalGate gate;
     private final ApprovalConfig approvalConfig;
     private final SecretRedactor redactor;
+    private final StartupThought startupThought;
 
     public OverviewConsoleResource(@Location("console/overview/health.html") Template health,
             @Location("console/overview/upcoming.html") Template upcoming,
@@ -68,16 +71,19 @@ public class OverviewConsoleResource {
             @Location("console/overview/memory.html") Template memory,
             @Location("console/overview/model.html") Template model,
             @Location("console/overview/approvals.html") Template approvals,
+            @Location("console/overview/thought.html") Template thought,
             @Location("console/overview/error.html") Template failed,
             Instance<ReadinessSource> readiness, Scheduler scheduler, DynamicTaskScheduler tasks,
             RedeployHistoryService redeploys, FactStore facts, EpisodicStore journals, SkillStore skills,
-            ModelChainStatus chain, ApprovalGate gate, ApprovalConfig approvalConfig, SecretRedactor redactor) {
+            ModelChainStatus chain, ApprovalGate gate, ApprovalConfig approvalConfig, SecretRedactor redactor,
+            StartupThought startupThought) {
         this.health = health;
         this.upcoming = upcoming;
         this.redeploy = redeploy;
         this.memory = memory;
         this.model = model;
         this.approvals = approvals;
+        this.thought = thought;
         this.failed = failed;
         this.readiness = readiness;
         this.scheduler = scheduler;
@@ -90,6 +96,7 @@ public class OverviewConsoleResource {
         this.gate = gate;
         this.approvalConfig = approvalConfig;
         this.redactor = redactor;
+        this.startupThought = startupThought;
     }
 
     @GET
@@ -168,6 +175,14 @@ public class OverviewConsoleResource {
     private TemplateInstance approvalsCard() {
         List<String> gated = approvalConfig.tools().orElse(List.of());
         return approvals.data("pending", gate.pendingCount()).data("gated", gated);
+    }
+
+    /** The one card that may call the model, so the page asks for it once and never polls it. */
+    @GET
+    @Path("/thought")
+    public TemplateInstance thought() {
+        return card("The startup thought",
+                () -> thought.data("text", startupThought.enabled() ? startupThought.read() : null));
     }
 
     /**

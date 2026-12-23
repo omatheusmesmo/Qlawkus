@@ -14,8 +14,6 @@ public enum SessionOrigin {
     ROUTINE,
     /** The heartbeat turn. */
     HEARTBEAT,
-    /** The agent's reflection at startup. */
-    STARTUP,
     /** A scheduled task. */
     SCHEDULE,
     /** A crew worker, which always names its session. */

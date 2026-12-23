@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.console;
 
+import dev.omatheusmesmo.qlawkus.cognition.StartupThought;
 import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
 import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
@@ -37,6 +38,7 @@ public class ConsoleResource {
     private final List<ObservabilityLink> observabilityLinks;
     private final Instance<ReadinessSource> readiness;
     private final StartupReport startupReport;
+    private final StartupThought startupThought;
 
     public ConsoleResource(@Location("console/index.html") Template index,
                            @Location("console/status.html") Template status,
@@ -44,7 +46,8 @@ public class ConsoleResource {
                            SetupState setupState,
                            ConsoleConfig config,
                            Instance<ReadinessSource> readiness,
-                           StartupReport startupReport) {
+                           StartupReport startupReport,
+                           StartupThought startupThought) {
         this.index = index;
         this.status = status;
         this.consoleStatus = consoleStatus;
@@ -52,6 +55,7 @@ public class ConsoleResource {
         this.observabilityLinks = ObservabilityLinks.from(config.grafanaUrl());
         this.readiness = readiness;
         this.startupReport = startupReport;
+        this.startupThought = startupThought;
     }
 
     @GET
@@ -62,6 +66,7 @@ public class ConsoleResource {
                 .data("active", "overview")
                 .data("needsSetup", setupState.needsSetup())
                 .data("degradedCount", degradedCount())
+                .data("thought", startupThought.enabled())
                 .data("health", readiness.isResolvable() && readiness.get().available())
                 .data("observability", observabilityLinks);
     }

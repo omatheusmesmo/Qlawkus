@@ -17,8 +17,7 @@ import java.util.Optional;
  * binding with no thread, so a thread nobody bound never borrows the session of its chat. A crew session is
  * not one of them: its binding records the thread where the crew reports, and the owner's question there is
  * still answered in the owner's conversation;
- * <li>the conversation of the origin: the heartbeat and the startup thought keep their own system
- * conversations;
+ * <li>the conversation of the origin: the heartbeat keeps its own system conversation;
  * <li>the main session, {@link ConversationId#SHARED}. With {@code qlawkus.agent.shared-context.enabled} off,
  * each chat keeps {@code provider:chat} and the REST, console, voice and scheduled-task origins keep
  * {@link ConversationId#REST}, as before sessions existed.
@@ -54,7 +53,6 @@ public class DefaultSessionResolver implements SessionResolver {
         }
         return switch (request.origin()) {
             case HEARTBEAT -> known(ConversationId.HEARTBEAT);
-            case STARTUP -> known(ConversationId.SYSTEM);
             case CREW -> throw new IllegalArgumentException("a crew turn names its session");
             default -> main(request);
         };

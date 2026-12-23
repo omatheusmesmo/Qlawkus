@@ -10,7 +10,8 @@ import io.smallrye.config.WithDefault;
 public interface StartupConfig {
 
     /**
-     * Whether to generate a startup thought on application boot.
+     * Whether the console Overview shows a sentence in which the agent reflects on its state. The sentence is written
+     * with one short model call the first time the Overview is opened after a start, and kept until the next start.
      */
     @WithDefault("true")
     boolean enabled();
