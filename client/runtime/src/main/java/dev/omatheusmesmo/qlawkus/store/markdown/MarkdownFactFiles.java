@@ -1,13 +1,16 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import io.quarkus.logging.Log;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -124,7 +127,7 @@ public class MarkdownFactFiles {
       Map<String, float[]> cache = mapper.readValue(Files.readString(file, StandardCharsets.UTF_8),
           new TypeReference<LinkedHashMap<String, float[]>>() {});
       return cache == null ? new LinkedHashMap<>() : cache;
-    } catch (IOException e) {
+    } catch (IOException | JacksonException e) {
       Log.warnf(e, "Failed to read embedding cache %s; will re-embed", file);
       return new LinkedHashMap<>();
     }
@@ -133,8 +136,14 @@ public class MarkdownFactFiles {
   public void saveCache(Map<String, float[]> cache) {
     try {
       Files.createDirectories(root);
-      Files.writeString(root.resolve(CACHE_FILE), mapper.writeValueAsString(cache),
-          StandardCharsets.UTF_8);
+      Path file = root.resolve(CACHE_FILE);
+      Path temp = root.resolve(CACHE_FILE + ".tmp");
+      Files.writeString(temp, mapper.writeValueAsString(cache), StandardCharsets.UTF_8);
+      try {
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+      }
       if (cacheModel != null) {
         Files.writeString(root.resolve(CACHE_MODEL_FILE), cacheModel, StandardCharsets.UTF_8);
       }

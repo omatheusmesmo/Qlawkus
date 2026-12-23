@@ -23,6 +23,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -99,6 +106,54 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
     new MarkdownFactStore(tempDir.toString(), same, "model-a", JSON).load();
 
     assertEquals(0, same.embedCalls, "a restart with the same model must not call the provider again");
+  }
+
+  /**
+   * The transcript archive and the memory tools store facts from different threads, and the provider call sits
+   * between reading the cache and writing it back. A vector lost there is paid for again at every boot that follows.
+   */
+  @Test
+  void factsStoredAtTheSameTimeAllKeepTheirCachedVector() throws Exception {
+    CyclicBarrier bothEmbedding = new CyclicBarrier(2);
+    MarkdownFactStore store = freshStore(new FakeEmbeddingModel() {
+      @Override
+      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+        try {
+          bothEmbedding.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException | BrokenBarrierException | TimeoutException e) {
+          throw new IllegalStateException(e);
+        }
+        return super.embedAll(segments);
+      }
+    });
+    try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+      List<Future<?>> stored = Stream.of("the sky is blue", "cats enjoy fish")
+          .<Future<?>>map(fact -> threads.submit(() -> store.store(fact, source(MemorySource.REMEMBER_TOOL))))
+          .toList();
+      for (Future<?> one : stored) {
+        one.get(20, TimeUnit.SECONDS);
+      }
+    }
+
+    FakeEmbeddingModel reopened = new FakeEmbeddingModel();
+    assertEquals(2, freshStore(reopened).indexStatus().indexed());
+    assertEquals(0, reopened.embedCalls, "both vectors were already paid for");
+  }
+
+  /** A process stopped while it wrote the cache leaves half a file, and the cache is only a derived copy. */
+  @Test
+  void aCacheCutShortIsRebuiltRatherThanFailingTheStore() throws IOException {
+    freshStore(new FakeEmbeddingModel()).store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+    Path cache = tempDir.resolve(".embeddings.json");
+    String whole = Files.readString(cache);
+    for (String cut : List.of("", whole.substring(0, whole.length() / 2))) {
+      Files.writeString(cache, cut);
+
+      MarkdownFactStore reopened = assertDoesNotThrow(() -> freshStore(new FakeEmbeddingModel()));
+
+      assertEquals(List.of("the sky is blue"), reopened.search("the sky is blue", 1, 0.0));
+      assertEquals(whole, Files.readString(cache));
+    }
   }
 
   private long markdownFileCount() throws IOException {
@@ -248,7 +303,7 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
   }
 
   /** Deterministic, offline embedding model: same text always yields the same vector. */
-  private static final class FakeEmbeddingModel implements EmbeddingModel {
+  private static class FakeEmbeddingModel implements EmbeddingModel {
 
     int embedCalls = 0;
     private final int dimension;

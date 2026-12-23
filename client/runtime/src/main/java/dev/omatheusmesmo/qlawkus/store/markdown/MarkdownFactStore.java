@@ -40,6 +40,7 @@ import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
 
@@ -177,17 +178,17 @@ public class MarkdownFactStore implements FactStore {
     Map<String, String> stringMetadata = stringify(metadata);
     files.write(id, content, stringMetadata);
     try {
-      Map<String, float[]> cache = files.loadCache();
       List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
+      Map<String, float[]> vectors = new LinkedHashMap<>();
       meters.embedFact(chunks.size(), () -> {
         for (FactChunker.Chunk chunk : chunks) {
           String entryId = entryId(id, chunk);
           Embedding embedding = embeddingModel.embed(chunk.text()).content();
           store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
-          cache.put(entryId, embedding.vector());
+          vectors.put(entryId, embedding.vector());
         }
       });
-      files.saveCache(cache);
+      updateCache(cache -> cache.putAll(vectors));
       unindexedFactIds.remove(id);
       refusedFactIds.remove(id);
       indexedFactIds.add(id);
@@ -378,7 +379,7 @@ public class MarkdownFactStore implements FactStore {
     List<MarkdownFactFiles.FactRecord> all = files.loadAll();
     all.forEach(fact -> files.delete(fact.id()));
     store.removeAll();
-    files.saveCache(new LinkedHashMap<>());
+    updateCache(Map::clear);
     indexedFactIds.clear();
     unindexedFactIds.clear();
     refusedFactIds.clear();
@@ -401,6 +402,16 @@ public class MarkdownFactStore implements FactStore {
     return store;
   }
 
+  /**
+   * Changes the cache file as one step. Facts are stored from several threads, so a change made on a copy read
+   * earlier would drop the vectors written in between. Never call the embedding model inside it.
+   */
+  private synchronized void updateCache(Consumer<Map<String, float[]>> change) {
+    Map<String, float[]> cache = files.loadCache();
+    change.accept(cache);
+    files.saveCache(cache);
+  }
+
   /** Deletes the {@code .md} files and drops every segment (all {@code <id>#*} entries) they own. */
   private void removeFacts(Collection<String> factIds) {
     if (factIds.isEmpty()) {
@@ -413,11 +424,11 @@ public class MarkdownFactStore implements FactStore {
     if (unindexedFactIds.isEmpty()) {
       lastFailure = null;
     }
-    Map<String, float[]> cache = files.loadCache();
-    List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
-    store.removeAll(entryIds);
-    entryIds.forEach(cache::remove);
-    files.saveCache(cache);
+    updateCache(cache -> {
+      List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
+      store.removeAll(entryIds);
+      entryIds.forEach(cache::remove);
+    });
   }
 
   private static boolean belongsTo(String entryId, Collection<String> factIds) {
