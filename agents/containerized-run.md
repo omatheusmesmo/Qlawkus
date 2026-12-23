@@ -26,6 +26,11 @@ It also reads `/etc/resolv.conf` of every container (through `docker cp`, the na
 A volume written by 17 or older cannot be read by 19.
 Rollback is the old volume plus the previous compose files.
 
+**Ahead of time cache of the JVM image.** `Dockerfile.jvm-build` packages the app as `aot-jar` and boots it once in the `aot-training` stage (`train-aot.sh`), and the final stage copies only `app.aot` out of it. Quarkus can record the cache itself (`quarkus.package.jar.aot.enabled`), but it does so with the JDK of the build stage, and the JVM accepts a cache only from the same JDK and the same jars, compared by size and modification time. So nothing after the training stage may touch a file under `/deployments`.
+The training stage has no network, and its state, its log and its setup token stay in the stage; the script fails if the cache holds the token or a canary value from its environment.
+A rejected cache is silent, the image only starts slower, so a smoke boot proves nothing: `scripts/check-aot-cache.sh` boots with `-XX:AOTMode=on` and counts the Quarkus and Qlawkus classes that came from the cache. `-XX:AOTMode=on` alone is not enough either, because the JVM is satisfied by the JDK's own default archive when no cache is named.
+The options live in `JAVA_STARTUP_OPTS` and not in `JAVA_TOOL_OPTIONS`, which every JVM the agent starts in its shell would inherit.
+
 **Image pins.** Every image in the compose files and the build Dockerfiles is an exact tag (searxng also keeps its digest), so a Dependabot bump is a reviewed change; `.github/dependabot.yml` covers the compose files, `docker/lgtm`, `docker/searxng` and `app/src/main/docker`.
 Moving `grafana/otel-lgtm` means re-diffing `docker/lgtm/prometheus.yaml` against the image's own (`docker run --rm --entrypoint cat grafana/otel-lgtm:<tag> /otel-lgtm/prometheus.yaml`); at 0.41.1 the image's file matched `docker/lgtm/prometheus.yaml` above `scrape_configs`, so only the tag moved.
 

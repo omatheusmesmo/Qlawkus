@@ -219,6 +219,14 @@ jobs:
           IMAGE="$(head -n1 <<< "${IMAGE}")"
           scripts/smoke-image.sh "${IMAGE}"
 
+      - name: Start from the ahead of time cache
+        if: matrix.name == 'jvm'
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/check-aot-cache.sh "${IMAGE}"
+
       - name: Upgrade smoke on the previous release volume
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}

@@ -53,8 +53,9 @@ RUN --mount=type=cache,target=/root/.m2 \
 # *-deployment modules, so the extension-descriptor check on qlawkus-client cannot
 # resolve qlawkus-client-deployment from a fresh local repo. The dockerignore drops
 # every target/, so there is nothing stale to clean.
+# The aot-jar package leaves class loading to the JDK, which is what lets the cache below hold it.
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -e -DskipTests -DskipITs install
+    mvn -B -e -DskipTests -DskipITs -Dquarkus.package.jar.type=aot-jar install
 
 # --- Runtime base: devcontainer base image (Debian trixie + toolchain) -------
 FROM ${QLAWKUS_BASE_IMAGE} AS runtime-base
@@ -63,7 +64,7 @@ FROM ${QLAWKUS_BASE_IMAGE} AS runtime-base
 FROM runtime-base AS runtime-devtools
 
 # --- Runtime stage: the variant chosen by QLAWKUS_IMAGE_VARIANT ---------------
-FROM runtime-${QLAWKUS_IMAGE_VARIANT}
+FROM runtime-${QLAWKUS_IMAGE_VARIANT} AS runtime
 
 ENV LANGUAGE='en_US:en'
 ENV LANG=C.UTF-8
@@ -91,6 +92,20 @@ USER 185
 ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
 
+# --- Training stage: one boot that records the ahead of time cache ------------
+# The JVM takes a cache only from the same JDK and the same jars (size and modification time), so it is
+# recorded in the runtime stage itself and not in the build stage, which has another JDK.
+FROM runtime AS aot-training
+COPY --from=build /code/app/src/main/docker/train-aot.sh /tmp/train-aot.sh
+RUN --network=none sh /tmp/train-aot.sh /deployments/app.aot
+
+# --- Final image -------------------------------------------------------------
+FROM runtime
+COPY --from=aot-training --chown=0:0 --chmod=0444 /deployments/app.aot /deployments/app.aot
+# The cache and the C1 compiler alone halve the start and use less memory. JAVA_OPTS comes later and wins
+# (-XX:TieredStopAtLevel=4 brings C2 back); an empty JAVA_STARTUP_OPTS turns both off.
+ENV JAVA_STARTUP_OPTS="-XX:AOTCache=/deployments/app.aot -XX:TieredStopAtLevel=1"
+
 # umask 0007 keeps what the agent creates in the shared workspace writable by the agentdev group and
 # closed to everyone else.
-ENTRYPOINT [ "sh", "-c", "umask 0007 && exec java ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} -jar \"${JAVA_APP_JAR}\" \"$@\"", "sh" ]
+ENTRYPOINT [ "sh", "-c", "umask 0007 && exec java ${JAVA_STARTUP_OPTS:-} ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} -jar \"${JAVA_APP_JAR}\" \"$@\"", "sh" ]

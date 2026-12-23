@@ -850,6 +850,30 @@ WARNING: a recording, a heap histogram and a thread dump hold what the process h
 
 The `Profile` workflow (`.github/workflows/profile.yml`) runs the script against `markdown-only` every weekday and on pull requests that change it, fails when an artifact is missing or empty, and uploads the directory as `jvm-profile`, kept for 90 days.
 
+== Start time of the JVM image
+
+The JVM image carries an ahead of time cache of the JDK, `/deployments/app.aot`, recorded by booting the application once while the image is built. The JVM reads the classes from it already loaded and linked, instead of parsing them at every start. The image also runs with the C1 compiler alone, which compiles sooner and keeps less memory than C1 and C2 together.
+
+Both come from one variable of the image:
+
+[source,bash]
+----
+JAVA_STARTUP_OPTS="-XX:AOTCache=/deployments/app.aot -XX:TieredStopAtLevel=1"
+----
+
+[cols="1,2"]
+|===
+| To | Set
+
+| Bring the C2 compiler back, for an instance that spends its time on CPU and not on the model provider | `JAVA_OPTS=-XX:TieredStopAtLevel=4`
+| Turn off both the cache and the C1 limit | `JAVA_STARTUP_OPTS=` (empty)
+| See whether the cache is in use | `JAVA_OPTS=-XX:AOTMode=on`, which refuses to start without it
+|===
+
+`JAVA_OPTS` comes after `JAVA_STARTUP_OPTS`, so it wins.
+
+The cache belongs to the exact JDK and jars of the image. When something does not match, the JVM starts without it: slower, and otherwise the same. That happens when a jar under `/deployments` is replaced or touched, and with some options, such as another object header layout or a Java agent. An image built on top of this one that changes a jar has to record its own cache, or set `JAVA_STARTUP_OPTS` without `-XX:AOTCache`.
+
 == Sizing the pod
 
 `examples/redeploy/k8s/deployment.yaml` sets requests and limits for the JVM image, from what the agent was measured to need rather than what it happens to hold:
