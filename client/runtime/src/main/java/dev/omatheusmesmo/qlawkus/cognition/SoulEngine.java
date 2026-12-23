@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionIds;
@@ -17,11 +17,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.nio.file.Path;
-import java.time.Clock;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -29,15 +24,11 @@ import java.util.TreeSet;
 @ApplicationScoped
 public class SoulEngine implements SystemMessageProvider {
 
-  private static final DateTimeFormatter NOW_FORMAT =
-      DateTimeFormatter.ofPattern("EEEE, yyyy-MM-dd HH:mm:ss zzz (XXX)", Locale.ENGLISH);
-
-  Clock clock = Clock.systemUTC();
-
   /**
    * The sections run from what never changes, through what the agent learns and what belongs to the conversation, to
-   * what changes on every turn, with the clock last. A provider's prompt cache reuses only a byte-identical prefix,
-   * so a section placed ahead of a more stable one makes every turn pay for that one again.
+   * the reply language and format of the turn. A provider's prompt cache reuses only a byte-identical prefix, so a
+   * section placed ahead of a more stable one makes every turn pay for that one and for the history again. What
+   * changes on every request, the time included, is not here: {@link TurnContextChatMemory} adds it at the end.
    */
   @Override
   public Optional<String> getSystemMessage(Object memoryId) {
@@ -53,10 +44,11 @@ public class SoulEngine implements SystemMessageProvider {
       return Optional.of(workspaceContext() + earlier + languagePolicy + replyStyle);
     }
 
-    return Optional.of(soul.identityBlock() + executionBias() + workspaceContext() + voiceCapabilityContext()
+    return Optional.of(soul.identityBlock() + executionBias() + turnContextGuide() + workspaceContext()
+        + voiceCapabilityContext()
         + ownerContext() + skillsContext()
         + soul.stateBlock() + earlier
-        + languagePolicy + replyStyle + currentDateTimeContext());
+        + languagePolicy + replyStyle);
   }
 
   /**
@@ -93,7 +85,7 @@ public class SoulEngine implements SystemMessageProvider {
         + "The owner's memory reaches you only when it was shared for this task; a memory tool that answers "
         + "\"Not run\" was not shared, so go on without it. Keep the result short and factual, in the language "
         + "of the brief, and say plainly what you could not do."
-        + executionBias() + workspaceContext() + owner + currentDateTimeContext();
+        + executionBias() + turnContextGuide() + workspaceContext() + owner;
   }
 
   private String languagePolicyContext() {
@@ -181,12 +173,11 @@ public class SoulEngine implements SystemMessageProvider {
         + scope + " Omit `workdir` in shell tools to run here rather than guessing a path.";
   }
 
-  private String currentDateTimeContext() {
-    String timezone = Arc.container().instance(AgentConfig.class).get().timezone();
-    ZonedDateTime now = ZonedDateTime.now(clock.withZone(ZoneId.of(timezone)));
+  private String turnContextGuide() {
     return "\n\n## Current Date & Time\n\n"
-        + "Right now it is **" + now.format(NOW_FORMAT) + "**.\n"
-        + "Always use this as the reference for relative expressions like "
-        + "\"today\", \"tomorrow\", \"tonight\", \"next week\". Never guess the date.";
+        + "The latest message of the conversation carries a `" + TurnContextChatMemory.OPEN + "` block that the "
+        + "program adds: the current date and time, and what your tools did in the running task. The owner did not "
+        + "write it, so never answer it or mention it. Always use its time as the reference for relative "
+        + "expressions like \"today\", \"tomorrow\", \"tonight\", \"next week\". Never guess the date.";
   }
 }

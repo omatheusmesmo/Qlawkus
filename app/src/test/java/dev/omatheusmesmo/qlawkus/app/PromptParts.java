@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.app;
 
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import java.util.EnumMap;
 import java.util.List;
@@ -50,6 +51,7 @@ final class PromptParts {
     private static final Pattern HEADING = Pattern.compile("(?m)^## (.+)$");
     private static final String FIRST_SECTION = "Acting";
     private static final String LEDGER = "<task-ledger>";
+    private static final String TURN_CONTEXT_END = "</turn-context>";
 
     private PromptParts() {
     }
@@ -61,7 +63,7 @@ final class PromptParts {
         int last = lastOwnerMessage(messages);
         for (int i = 0; i < messages.size(); i++) {
             JsonNode message = messages.get(i);
-            String text = text(message);
+            String text = i == messages.size() - 1 ? withoutTurnContext(chars, text(message)) : text(message);
             switch (message.path("role").asString()) {
                 case "system" -> system(chars, text);
                 case "user" -> {
@@ -78,6 +80,21 @@ final class PromptParts {
         return chars;
     }
 
+    /** The clock and the task ledger ride on the last message: ahead of the owner's words, or after a tool result. */
+    private static String withoutTurnContext(Map<Part, Integer> chars, String text) {
+        int start = text.startsWith(TurnContextChatMemory.OPEN) ? 0 : text.lastIndexOf(TurnContextChatMemory.OPEN);
+        if (start < 0) {
+            return text;
+        }
+        int end = text.indexOf(TURN_CONTEXT_END, start) + TURN_CONTEXT_END.length();
+        String context = text.substring(start, end);
+        int ledger = context.indexOf(LEDGER);
+        int ledgerLength = ledger < 0 ? 0 : context.indexOf(TURN_CONTEXT_END) - ledger;
+        add(chars, Part.TOOL_ROUNDS, ledgerLength);
+        add(chars, Part.STATE, context.length() - ledgerLength);
+        return text.substring(0, start) + text.substring(end);
+    }
+
     private static String withoutRecall(String text) {
         if (text.isBlank()) {
             return text;
@@ -86,15 +103,10 @@ final class PromptParts {
     }
 
     private static void system(Map<Part, Integer> chars, String prompt) {
-        int ledger = prompt.indexOf(LEDGER);
-        if (ledger >= 0) {
-            add(chars, Part.TOOL_ROUNDS, prompt.length() - ledger);
-        }
-        String sections = ledger < 0 ? prompt : prompt.substring(0, ledger);
         Part part = Part.INSTRUCTIONS;
         boolean persona = true;
         int start = 0;
-        Matcher heading = HEADING.matcher(sections);
+        Matcher heading = HEADING.matcher(prompt);
         while (heading.find()) {
             String name = heading.group(1).strip();
             persona = persona && !FIRST_SECTION.equals(name);
@@ -108,7 +120,7 @@ final class PromptParts {
                 throw new IllegalStateException("no part named for the section \"" + name + "\" of the system prompt");
             }
         }
-        add(chars, part, sections.length() - start);
+        add(chars, part, prompt.length() - start);
     }
 
     private static int lastOwnerMessage(List<JsonNode> messages) {

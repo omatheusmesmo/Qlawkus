@@ -161,6 +161,12 @@ def tool_calls_response(calls: list, model: str) -> dict:
     }
 
 
+def without_turn_context(text: str) -> str:
+    """The agent ends the last message of a request with a <turn-context> block, which no tool wrote."""
+    start = text.rfind("\n\n<turn-context>\n")
+    return text[:start] if start >= 0 and text.endswith("</turn-context>") else text
+
+
 def extract_turn_tools(messages: list) -> tuple[str, dict]:
     last_user_idx = -1
     last_user_text = ""
@@ -172,13 +178,13 @@ def extract_turn_tools(messages: list) -> tuple[str, dict]:
                     part.get("text", "") for part in content if isinstance(part, dict)
                 )
             last_user_idx = idx
-            last_user_text = str(content or "")
+            last_user_text = without_turn_context(str(content or ""))
     turn_tools = {}
     if last_user_idx >= 0:
         for msg in messages[last_user_idx + 1 :]:
             if msg.get("role") == "tool":
                 call_id = msg.get("tool_call_id", "")
-                turn_tools[call_id] = str(msg.get("content", ""))
+                turn_tools[call_id] = without_turn_context(str(msg.get("content", "")))
     return last_user_text, turn_tools
 
 

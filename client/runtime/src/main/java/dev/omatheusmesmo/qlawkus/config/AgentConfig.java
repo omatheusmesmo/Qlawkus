@@ -12,7 +12,7 @@ import java.util.List;
 public interface AgentConfig {
 
     /**
-     * IANA timezone used to render the current date and time injected into the system prompt,
+     * IANA timezone used to render the current date and time added to the last message of every request,
      * so the agent resolves relative expressions ("today", "tomorrow") against the owner's clock.
      */
     @WithDefault("America/Sao_Paulo")
@@ -134,7 +134,7 @@ public interface AgentConfig {
 
         /**
          * Whether to keep a task ledger per conversation, written from the tool events of its turns, and to append
-         * it to the system message of every request to the model.
+         * it to the last message of every request to the model.
          */
         @WithDefault("true")
         boolean enabled();

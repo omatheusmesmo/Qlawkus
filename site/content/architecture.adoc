@@ -91,11 +91,14 @@ Many providers keep the start of a prompt they have already read and charge less
 . The owner profile and the skill index, which change when the agent learns something.
 . The persona's current state and mood, then the summary of a conversation that was paused.
 . The reply language and format of this turn.
-. The current date and time.
+. The conversation, oldest message first.
+. The current date and time and the task ledger, in a `<turn-context>` block inside the last message.
 
-Two consecutive turns therefore send the same system prompt up to the reply language or, when that did not change, up to the time. The task ledger comes after the time. The tool definitions keep one order too: the agent's own tools sorted by name, then the ones from MCP servers sorted by name, so a server that comes and goes does not move the others. The skill index lists each skill folder by name.
+Two consecutive turns therefore repeat everything up to the new message, the conversation included, unless the agent learned something, the reply language changed or the history was compacted. Inside a turn, each call after a tool repeats the call before it up to that tool's result. In a scripted task of 45 tool calls, 82% of the text sent repeats the start of the previous call; with the time and the ledger ahead of the conversation it was 13%.
 
-What follows the time in the request, the conversation history included, is not reused from one turn to the next, because the time changed ahead of it. Within one turn the time stays fixed, but the task ledger is updated after each tool call and sits ahead of the history as well. Recalled facts are added to your message, after the history.
+The tool definitions keep one order too: the agent's own tools sorted by name, then the ones from MCP servers sorted by name, so a server that comes and goes does not move the others. The skill index lists each skill folder by name.
+
+The block goes before your words in a message of yours, and after the result in a tool result. It is only sent, never stored with the conversation. Recalled facts are added to your message, after the history.
 
 No setting is needed for a provider that caches prefixes on its own. How long a prefix is kept, and the smallest one worth keeping, is the provider's choice.
 

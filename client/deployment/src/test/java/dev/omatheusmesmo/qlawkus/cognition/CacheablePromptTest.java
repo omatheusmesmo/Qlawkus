@@ -53,6 +53,7 @@ class CacheablePromptTest {
     private static final List<String> SECTIONS = List.of(
             "# ",
             "## Acting",
+            "## Current Date & Time",
             "## Workspace",
             "## Voice Replies",
             "## Your Owner",
@@ -60,11 +61,13 @@ class CacheablePromptTest {
             "## Current State",
             "## Current Mood",
             "## Earlier in this conversation",
-            "## Required language for this reply",
-            "## Current Date & Time");
+            "## Required language for this reply");
 
     @Inject
     SoulEngine soulEngine;
+
+    @Inject
+    CurrentTime time;
 
     @Inject
     AgentService agent;
@@ -112,7 +115,7 @@ class CacheablePromptTest {
             assertTrue(at > previous, section + " is missing or sits ahead of a more stable section in:\n" + prompt);
             previous = at;
         }
-        assertEquals(-1, prompt.indexOf("\n## ", prompt.indexOf(TIME)), "nothing follows the time:\n" + prompt);
+        assertEquals(-1, prompt.indexOf(TIME), "the time changes on every request, so it is not in:\n" + prompt);
     }
 
     @Test
@@ -125,7 +128,7 @@ class CacheablePromptTest {
     }
 
     @Test
-    void consecutiveTurnsSendTheSameToolsAndTheSameSystemPromptUpToTheTime() throws InterruptedException {
+    void consecutiveTurnsSendTheSameToolsAndTheSamePromptAndOnlyTheLastMessageHoldsTheTime() throws InterruptedException {
         String id = UUID.randomUUID().toString();
         String conversation = "cacheable-wire-" + id;
         String firstMessage = "[first-" + id + "] what is on my list";
@@ -142,14 +145,12 @@ class CacheablePromptTest {
         JsonNode second = turnRequest(secondMessage);
         assertFalse(lastMessage(first).contains(fact));
         assertTrue(lastMessage(second).contains(fact), "the second turn recalls something the first did not");
-        String prompt = systemMessage(first);
-        String shared = commonPrefix(prompt, systemMessage(second));
-        assertNotEquals(prompt, systemMessage(second), "the clock moved between the turns");
-        assertTrue(shared.contains(TIME), "the prompts differ before the time, after:\n" + shared);
-        int time = prompt.indexOf(TIME);
-        int ledger = prompt.indexOf("<task-ledger>");
-        String afterTime = prompt.substring(time, ledger < 0 ? prompt.length() : ledger);
-        assertFalse(afterTime.contains("\n## "), "only the task ledger may follow the time:\n" + prompt);
+        assertTrue(lastMessage(first).contains(TIME), lastMessage(first));
+        assertTrue(lastMessage(second).contains(TIME), lastMessage(second));
+        assertNotEquals(timeOf(first), timeOf(second), "the clock moved between the turns");
+        assertEquals(systemMessage(first), systemMessage(second));
+        assertFalse(second.path("messages").path(1).toString().contains("<turn-context>"),
+                "the first turn is sent again as it was stored:\n" + second);
         assertFalse(first.path("tools").isEmpty());
         assertEquals(first.path("tools").toString(), second.path("tools").toString());
     }
@@ -168,9 +169,9 @@ class CacheablePromptTest {
     /** By reflection because the test and the bean live in different class loaders, so package access is refused. */
     private void clock(Clock clock) {
         try {
-            Field field = SoulEngine.class.getDeclaredField("clock");
+            Field field = CurrentTime.class.getDeclaredField("clock");
             field.setAccessible(true);
-            field.set(ClientProxy.unwrap(soulEngine), clock);
+            field.set(ClientProxy.unwrap(time), clock);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
@@ -182,7 +183,7 @@ class CacheablePromptTest {
                         .withRequestBody(WireMock.containing(message))).stream()
                 .map(LoggedRequest::getBodyAsString)
                 .map(body -> JsonMapper.shared().readTree(body))
-                .filter(body -> systemMessage(body).contains(TIME) && lastMessage(body).startsWith(message))
+                .filter(body -> systemMessage(body).contains("## Acting") && lastMessage(body).contains(message))
                 .findFirst().orElseThrow();
     }
 
@@ -193,6 +194,12 @@ class CacheablePromptTest {
     private static String lastMessage(JsonNode request) {
         JsonNode messages = request.path("messages");
         return messages.path(messages.size() - 1).path("content").asString("");
+    }
+
+    private static String timeOf(JsonNode request) {
+        String message = lastMessage(request);
+        int at = message.indexOf(TIME);
+        return message.substring(at, message.indexOf('\n', at));
     }
 
     private static String commonPrefix(String first, String second) {

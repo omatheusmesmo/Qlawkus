@@ -116,6 +116,26 @@ class TokenReportTest {
         assertTrue(failure.getMessage().contains("Horoscope"), failure.getMessage());
     }
 
+    @Test
+    void theContextOfTheTurnIsNotPartOfTheMessageThatCarriesIt() {
+        String clock = "<turn-context>\nIt is noon.\n";
+        String ledger = "<task-ledger>\nRead A.java\n</task-ledger>\n";
+        String end = "</turn-context>";
+        ObjectNode request = JSON.createObjectNode();
+        ArrayNode messages = request.putArray("messages");
+        messages.addObject().put("role", "user").put("content", clock + end + "\n\nhi");
+
+        assertEquals(Map.of(Part.STATE, clock.length() + end.length(), Part.MESSAGE, "\n\nhi".length()),
+                PromptParts.charsOf(request));
+
+        messages.removeAll();
+        messages.addObject().put("role", "user").put("content", "hi");
+        messages.addObject().put("role", "tool").put("content", "a file\n\n" + clock + ledger + end);
+
+        assertEquals(Map.of(Part.STATE, clock.length() + end.length(), Part.MESSAGE, "hi".length(),
+                Part.TOOL_ROUNDS, "a file\n\n".length() + ledger.length()), PromptParts.charsOf(request));
+    }
+
     private Row measured(String scenario, int calls, Runnable turn) {
         Row row = row(scenario, sent(turn));
         assertEquals(calls, row.calls(), "model calls of the scenario " + scenario);

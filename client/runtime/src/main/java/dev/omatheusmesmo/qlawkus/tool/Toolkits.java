@@ -5,6 +5,7 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import io.quarkus.arc.ClientProxy;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -72,7 +73,8 @@ public class Toolkits {
         if (messages == null) {
             return Set.of();
         }
-        return messages.stream().filter(ToolExecutionResultMessage.class::isInstance)
+        return TurnContextChatMemory.withoutContext(messages).stream()
+                .filter(ToolExecutionResultMessage.class::isInstance)
                 .map(ToolExecutionResultMessage.class::cast)
                 .filter(result -> OpenToolkitTool.NAME.equals(result.toolName()))
                 .map(ToolExecutionResultMessage::text)
