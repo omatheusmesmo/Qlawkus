@@ -94,12 +94,13 @@ USER 185
 ENV JAVA_OPTS_APPEND="-Dquarkus.http.host=0.0.0.0 -Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 ENV JAVA_APP_JAR="/deployments/quarkus-run.jar"
 
-# --- Training stage: one boot that records the ahead of time cache ------------
+# --- Training stage: one boot and one chat turn that record the ahead of time cache
 # The JVM takes a cache only from the same JDK and the same jars (size and modification time), so it is
 # recorded in the runtime stage itself and not in the build stage, which has another JDK.
 FROM runtime AS aot-training
 COPY --from=build /code/app/src/main/docker/train-aot.sh /tmp/train-aot.sh
-RUN --network=none sh /tmp/train-aot.sh /deployments/app.aot
+COPY --from=build /code/scripts/perf/scripted-model.py /tmp/scripted-model.py
+RUN --network=none sh /tmp/train-aot.sh /deployments/app.aot /tmp/scripted-model.py
 
 # --- Final image -------------------------------------------------------------
 FROM runtime
