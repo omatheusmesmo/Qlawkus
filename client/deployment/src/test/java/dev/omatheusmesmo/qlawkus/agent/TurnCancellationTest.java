@@ -96,7 +96,8 @@ class TurnCancellationTest {
         CancellationProbeTool.gate = new CountDownLatch(1);
         AssertSubscriber<AgentEvent> subscriber = start(conversation, turnId, token);
         awaitEvent("start:first");
-        int chatBeforeCancel = chatCalls();
+        int chatBeforeCancel = chatCalls(token);
+        assertEquals(1, chatBeforeCancel, "the round that asked for the first tool");
         int eventsBeforeCancel = CancellationProbeTool.EVENTS.size();
 
         assertTrue(turns.cancel(turnId), "a running turn is found by its id");
@@ -107,7 +108,7 @@ class TurnCancellationTest {
         List<AgentEvent> items = subscriber.getItems();
         assertInstanceOf(AgentEvent.Cancelled.class, items.get(items.size() - 1), items.toString());
         assertFalse(items.stream().anyMatch(AgentEvent.Done.class::isInstance), items.toString());
-        assertEquals(0, chatCalls() - chatBeforeCancel, "no model round starts after the cancel");
+        assertEquals(0, chatCalls(token) - chatBeforeCancel, "no model round starts after the cancel");
         assertFalse(CancellationProbeTool.EVENTS.stream().skip(eventsBeforeCancel).anyMatch(e -> e.startsWith("start:")),
             CancellationProbeTool.EVENTS.toString());
         assertFalse(turns.cancel(turnId), "a finished turn is no longer known");
@@ -197,8 +198,9 @@ class TurnCancellationTest {
         }
     }
 
-    private int chatCalls() {
-        return wiremock.find(postRequestedFor(urlEqualTo("/api/chat"))).size();
+    /** Only the calls of the turn that carries {@code token}: the extractors of an earlier test may still be running. */
+    private int chatCalls(String token) {
+        return wiremock.find(postRequestedFor(urlEqualTo("/api/chat")).withRequestBody(WireMock.containing(token))).size();
     }
 
     private static String toolCallNdjson(String toolName, String argumentsJson) {

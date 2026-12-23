@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
  * more than the upstream default of ten sequential tool calls. Before the fix the eleventh tool round
  * raised "exceeded 10 sequential tool executions", and the orchestrator replayed the whole turn on the
  * fallback path. The model-call count pins that no replay happens: one call per tool round plus the
- * final answer.
+ * final answer. Only calls that offer tools are the agent's: the extractors of a finished turn call the
+ * same model in the background.
  */
 @QuarkusTest
 @ConnectWireMock
@@ -40,7 +41,8 @@ class MessagingTurnToolLimitTest {
 
         assertEquals(FINAL_REPLY, reply);
         wiremock.verify(TOOL_ROUNDS + 1, WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
-                .withRequestBody(WireMock.containing(token)));
+                .withRequestBody(WireMock.containing(token))
+                .withRequestBody(WireMock.matchingJsonPath("$.tools[0]")));
     }
 
     private void stubToolRounds(String token) {

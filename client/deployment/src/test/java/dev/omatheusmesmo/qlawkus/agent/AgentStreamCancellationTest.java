@@ -7,6 +7,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -47,15 +48,18 @@ class AgentStreamCancellationTest {
             .willReturn(WireMock.okJson(embedJson())));
         wiremock.register(post(urlEqualTo("/v1/embeddings"))
             .willReturn(WireMock.okJson(openAiEmbeddingJson())));
-        wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(STARTED)
+        wiremock.register(post(urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
+            .inScenario(SCENARIO).whenScenarioStateIs(STARTED)
             .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
                 .withBody(toolCallNdjson("probeStep", "{\"step\":\"first\"}")))
             .willSetStateTo(AFTER_FIRST_TOOL));
-        wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(AFTER_FIRST_TOOL)
+        wiremock.register(post(urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
+            .inScenario(SCENARIO).whenScenarioStateIs(AFTER_FIRST_TOOL)
             .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
                 .withBody(toolCallNdjson("probeStep", "{\"step\":\"second\"}")))
             .willSetStateTo(AFTER_SECOND_TOOL));
-        wiremock.register(post(urlEqualTo("/api/chat")).inScenario(SCENARIO).whenScenarioStateIs(AFTER_SECOND_TOOL)
+        wiremock.register(post(urlEqualTo("/api/chat")).withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))
+            .inScenario(SCENARIO).whenScenarioStateIs(AFTER_SECOND_TOOL)
             .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
                 .withBody(textNdjson("finished"))));
     }
@@ -86,6 +90,7 @@ class AgentStreamCancellationTest {
         CancellationProbeTool.gate = new CountDownLatch(1);
         awaitEvent(heldEvent);
         int chatBeforeCancel = chatCalls();
+        assertTrue(chatBeforeCancel > 0, "the rounds that asked for the tools");
         int eventsBeforeCancel = CancellationProbeTool.EVENTS.size();
         subscriber.cancel();
         CancellationProbeTool.gate.countDown();
@@ -109,8 +114,13 @@ class AgentStreamCancellationTest {
         }
     }
 
+    /**
+     * Only calls that offer tools are the agent's: the extractors of a finished turn call the same model
+     * in the background.
+     */
     private int chatCalls() {
-        return wiremock.find(postRequestedFor(urlEqualTo("/api/chat"))).size();
+        return wiremock.find(postRequestedFor(urlEqualTo("/api/chat"))
+            .withRequestBody(WireMock.matchingJsonPath("$.tools[0]"))).size();
     }
 
     private static String toolCallNdjson(String toolName, String argumentsJson) {
