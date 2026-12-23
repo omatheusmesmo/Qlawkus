@@ -82,6 +82,7 @@ class McpHttpClientEndedResponseTest {
     @Test
     void aResponseThatEndedAfterTheExchangeWasCancelledIsDroppedQuietly() throws Exception {
         Observer observer = subscribe();
+        awaitTheRequestSent();
         observer.subscription.get().cancel();
 
         assertDoesNotThrow(() -> sent.complete(endedResponse));
@@ -107,6 +108,14 @@ class McpHttpClientEndedResponseTest {
         assertTrue(observer.done.await(5, TimeUnit.SECONDS), "the exchange must terminate");
         assertInstanceOf(IOException.class, observer.error.get());
         assertEquals(0, observer.events.get());
+    }
+
+    /** The client issues the request on its context after it subscribes, and a cancel before that has nothing to reset. */
+    private void awaitTheRequestSent() throws InterruptedException {
+        assertTrue(requested.await(5, TimeUnit.SECONDS), "the request must be issued");
+        CountDownLatch handled = new CountDownLatch(1);
+        context.runOnContext(ignored -> handled.countDown());
+        assertTrue(handled.await(5, TimeUnit.SECONDS), "the request must be handled");
     }
 
     private Observer subscribe() throws InterruptedException {
