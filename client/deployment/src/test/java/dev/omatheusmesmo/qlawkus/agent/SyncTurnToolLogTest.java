@@ -46,6 +46,7 @@ class SyncTurnToolLogTest {
                     .toList();
             assertEquals(1, turns.size(), "one line for the turn: " + turns);
             assertTrue(turns.get(0).contains("tools=1 [viewSkill]"), turns.get(0));
+            assertTrue(turns.get(0).contains("tokens=14/7"), "the sum of both model calls: " + turns.get(0));
         }
     }
 
@@ -54,7 +55,15 @@ class SyncTurnToolLogTest {
         String token = "messaging-view-skill-" + UUID.randomUUID();
         stubOneToolTurn(token);
 
-        assertEquals("done", messagingAgent.chat("messaging-" + UUID.randomUUID(), "load the skill " + token));
+        String conversation = "messaging-" + UUID.randomUUID();
+
+        try (CapturedLogs logs = new CapturedLogs()) {
+            assertEquals("done", messagingAgent.chat(conversation, "load the skill " + token));
+
+            assertTrue(logs.info().stream().map(r -> r.getMessage())
+                    .anyMatch(m -> m.startsWith("Agent turn") && m.contains("conversation=" + conversation)
+                            && m.contains("tokens=14/7")), "the messaging turn reports the tokens it used");
+        }
 
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
                 .withRequestBody(WireMock.containing(token))

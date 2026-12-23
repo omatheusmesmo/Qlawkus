@@ -176,6 +176,22 @@ public final class AgentTurn {
         }
     }
 
+    /**
+     * Adds what one model call of this turn used, for a turn answered in one piece: nothing sums its calls the
+     * way the final event of a streamed turn does. A count the provider did not report leaves the total as it is.
+     */
+    public synchronized void addUsage(Integer input, Integer cached, Integer output) {
+        usage(plus(inputTokens, input), plus(outputTokens, output));
+        cachedInput(plus(cachedInputTokens, cached));
+    }
+
+    private static Integer plus(Integer total, Integer more) {
+        if (total == null || more == null) {
+            return total == null ? more : total;
+        }
+        return total + more;
+    }
+
     /** Input tokens the provider served from its prompt cache, a part of the input count. */
     public void cachedInput(Integer cached) {
         if (cached != null) {
