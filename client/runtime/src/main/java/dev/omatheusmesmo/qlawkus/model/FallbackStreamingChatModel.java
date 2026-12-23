@@ -63,6 +63,7 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
     private final PrimaryChatGuard guard;
     private final SecondaryChatGuard secondaryGuard;
     private final ModelFallbackConfig config;
+    private final TierWindows windows;
 
     @Inject
     public FallbackStreamingChatModel(
@@ -78,6 +79,7 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
         this.guard = guard;
         this.secondaryGuard = secondaryGuard;
         this.config = config;
+        this.windows = TierWindows.from(config);
         Log.info("FallbackStreamingChatModel initialized with @ModelName(\"primary\") delegate");
     }
 
@@ -86,12 +88,12 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
         AtomicBoolean partialSent = new AtomicBoolean(false);
         try {
             if (!config.fallbackEnabled()) {
-                guard.callPrimaryOnly(() -> runBridged(delegate, request, handler, partialSent, ServedTier.PRIMARY));
+                guard.callPrimaryOnly(() -> runBridged(delegate, windows.forPrimary(request), handler, partialSent, ServedTier.PRIMARY));
                 return;
             }
             String next = config.secondaryEnabled() ? AgentMeters.TIER_SECONDARY : AgentMeters.TIER_FALLBACK;
             guard.call(
-                    () -> runBridged(delegate, request, handler, partialSent, ServedTier.PRIMARY),
+                    () -> runBridged(delegate, windows.forPrimary(request), handler, partialSent, ServedTier.PRIMARY),
                     next,
                     () -> afterPrimary(request, handler, partialSent));
         } catch (RuntimeException e) {
@@ -109,14 +111,14 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
             return ollama(request, handler, partialSent);
         }
         return secondaryGuard.call(
-                () -> runBridged(secondary, FallbackRequests.forFallback(request), handler, partialSent,
+                () -> runBridged(secondary, windows.forSecondary(request), handler, partialSent,
                         ServedTier.SECONDARY),
                 () -> ollama(request, handler, partialSent));
     }
 
     private ChatResponse ollama(ChatRequest request, StreamingChatResponseHandler handler,
             AtomicBoolean partialSent) {
-        return runBridged(fallback, sanitizeForOllama(request), handler, partialSent, ServedTier.FALLBACK);
+        return runBridged(fallback, windows.forFallback(request), handler, partialSent, ServedTier.FALLBACK);
     }
 
     @Override
@@ -210,24 +212,5 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
             }
             throw new RuntimeException(cause);
         }
-    }
-
-    private static ChatRequest sanitizeForOllama(ChatRequest request) {
-        if (request.frequencyPenalty() == null && request.presencePenalty() == null) {
-            return request;
-        }
-        Log.debug("Stripping frequencyPenalty/presencePenalty for Ollama compatibility");
-        return ChatRequest.builder()
-                .messages(request.messages())
-                .modelName(request.modelName())
-                .temperature(request.temperature())
-                .topP(request.topP())
-                .topK(request.topK())
-                .maxOutputTokens(request.maxOutputTokens())
-                .stopSequences(request.stopSequences())
-                .toolSpecifications(request.toolSpecifications())
-                .toolChoice(request.toolChoice())
-                .responseFormat(request.responseFormat())
-                .build();
     }
 }

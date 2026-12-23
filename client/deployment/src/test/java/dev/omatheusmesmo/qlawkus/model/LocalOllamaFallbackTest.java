@@ -118,7 +118,8 @@ class LocalOllamaFallbackTest {
         assertEquals("from-ollama-stream", response.aiMessage().text());
         assertEquals(List.of("from-ollama-stream"), partials);
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo(OLLAMA_CHAT))
-                .withRequestBody(WireMock.matchingJsonPath("$.stream", WireMock.equalTo("true"))));
+                .withRequestBody(WireMock.matchingJsonPath("$.stream", WireMock.equalTo("true")))
+                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(OLLAMA))));
     }
 
     private void stubPrimaryDown() {

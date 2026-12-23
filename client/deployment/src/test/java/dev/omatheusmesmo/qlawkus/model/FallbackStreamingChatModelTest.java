@@ -1,6 +1,10 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -9,6 +13,7 @@ import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -88,6 +93,36 @@ class FallbackStreamingChatModelTest {
         assertEquals(3, delegateAttempts.get(), "1 initial attempt + 2 retries, per the test-profile config");
         assertEquals("from-ollama", text(downstream.complete));
         assertNull(downstream.error, "the fallback succeeded, so no error should ever reach the caller");
+    }
+
+    @Test
+    void aLongConversationIsCutToTheWindowOfTheFallbackAndAShortOneIsNot() {
+        List<ChatRequest> received = new ArrayList<>();
+        StreamingChatModel delegate = scripted((request, handler) ->
+                handler.onError(new ProcessingException(new TimeoutException("no first token"))));
+        StreamingChatModel fallback = scripted((request, handler) -> {
+            received.add(request);
+            handler.onCompleteResponse(response("from-ollama"));
+        });
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id("read-1").name("readFile").arguments("{}").build();
+        List<ChatMessage> start = List.of(SystemMessage.from("You are the agent."), UserMessage.from("read it"),
+                AiMessage.from(call));
+
+        for (int length : new int[] { 200, 400_000 }) {
+            List<ChatMessage> messages = new ArrayList<>(start);
+            messages.add(ToolExecutionResultMessage.from(call, "z".repeat(length)));
+            model.doChat(ChatRequest.builder().messages(messages).build(), new RecordingHandler());
+        }
+
+        assertEquals(2, received.size());
+        assertEquals("z".repeat(200), ((ToolExecutionResultMessage) received.getFirst().messages().getLast()).text());
+        ChatRequest cut = received.getLast();
+        int window = ConfigProvider.getConfig().getValue(
+                "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-options.num-ctx", Integer.class);
+        assertTrue(ContextBudget.estimate(cut) <= ContextBudget.usable(cut, window),
+                "about " + ContextBudget.estimate(cut) + " tokens went to a window of " + window);
+        assertEquals(start, cut.messages().subList(0, start.size()));
     }
 
     @Test
