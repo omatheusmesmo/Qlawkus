@@ -18,6 +18,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 @ApplicationScoped
@@ -31,23 +35,62 @@ public class PgDebugJournal {
     private static final String INSERT = "INSERT INTO debug_event (" + COLUMNS
             + ") VALUES (?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),?)";
 
-    @Inject Instance<AgroalDataSource> dataSources;
-    @Inject ObjectMapper json;
-    @Inject DebugHistoryConfig config;
-    @Inject CognitionBackendState backend;
-
+    private final Instance<AgroalDataSource> dataSources;
+    private final ObjectMapper json;
+    private final DebugHistoryConfig config;
+    private final CognitionBackendState backend;
+    private final ScheduledExecutorService timers;
     private final ArrayBlockingQueue<DebugEntry> pending = new ArrayBlockingQueue<>(QUEUE_SIZE);
     private final AtomicLong dropped = new AtomicLong();
+    private final AtomicBoolean flushRequested = new AtomicBoolean();
+
+    @Inject
+    PgDebugJournal(Instance<AgroalDataSource> dataSources, ObjectMapper json, DebugHistoryConfig config,
+            CognitionBackendState backend, ScheduledExecutorService timers) {
+        this.dataSources = dataSources;
+        this.json = json;
+        this.config = config;
+        this.backend = backend;
+        this.timers = timers;
+    }
 
     void enqueue(DebugEntry entry) {
-        if (config.enabled() && backend.usesPostgres() && !pending.offer(entry)) {
+        if (!config.enabled() || !backend.usesPostgres()) {
+            return;
+        }
+        if (!pending.offer(entry)) {
             dropped.incrementAndGet();
+        }
+        requestFlush();
+    }
+
+    /**
+     * Asks for one flush a second from now, unless one is already on its way, so an idle journal keeps no
+     * timer running.
+     */
+    private void requestFlush() {
+        if (!flushRequested.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            timers.schedule(this::flush, 1, TimeUnit.SECONDS);
+        } catch (RejectedExecutionException stopping) {
+            flushRequested.set(false);
         }
     }
 
-    @Scheduled(every = "1s", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
-    void flush() {
-        if (pending.isEmpty()) return;
+    private void flush() {
+        try {
+            writeBatch();
+        } finally {
+            flushRequested.set(false);
+            if (!pending.isEmpty()) {
+                requestFlush();
+            }
+        }
+    }
+
+    private void writeBatch() {
         List<DebugEntry> batch = new ArrayList<>(BATCH_SIZE);
         pending.drainTo(batch, BATCH_SIZE);
         if (!batch.isEmpty()) {

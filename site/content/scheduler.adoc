@@ -8,7 +8,7 @@ The agent can schedule work for later at the owner's request: a reminder in twen
 
 To choose between a scheduled task, a background crew and a blocking specialist run, see xref:architecture.adoc#_which_one_to_use[Which one to use].
 
-Agent-created tasks are kept apart from the application's own background jobs (memory review, curation, consolidation, skill lifecycle). Each task is a Quartz job registered under an id that starts with `qlawkus-task-`, so cancelling a task can never touch one of those jobs.
+Agent-created tasks are kept apart from the application's own background jobs (memory review, curation, consolidation, skill lifecycle). Each task is a job of the Quarkus scheduler registered under an id that starts with `qlawkus-task-`, so cancelling a task can never touch one of those jobs.
 
 The authenticated Schedule page at `/console/schedule` lists the same agent-scheduled tasks with their next run, status and destination. Cancelling from the page uses the same scheduler registry as `cancelScheduledTask`.
 
@@ -49,7 +49,7 @@ WARNING: In `matrix` mode a tool you have set to `allow` runs with nobody watchi
 
 A notification provider must already have an accepted owner conversation. The configuration binds to that conversation. If the provider's most recently accepted conversation changes, save the settings again to authorize the new one. Leave the provider blank to keep alerts local. An alert produces one attempted notification, including when a delivery times out and its result is uncertain.
 
-The turn goes through the same model chain as the agent. The default daily budget is 48 turns in UTC, with a 120-second deadline per beat (`qlawkus.heartbeat.deadline-seconds`, up to 600). Shorter intervals consume the adjustable daily budget sooner. A failed or timed out turn increases the delay. State, remaining budget and notification history survive restart, and overdue cycles are skipped.
+The turn goes through the same model chain as the agent. The default daily budget is 48 turns in UTC, with a 120-second deadline per beat (`qlawkus.heartbeat.deadline-seconds`, up to 600). Nothing runs between two beats: the agent wakes for the heartbeat at its next due time, within about two seconds, and saving new settings moves or cancels that wake-up. Shorter intervals consume the adjustable daily budget sooner. A failed or timed out turn increases the delay. State, remaining budget and notification history survive restart, and overdue cycles are skipped.
 
 The Schedule page shows the next run, last result and remaining daily budget. Grafana's Scheduled tasks section charts `qlawkus.heartbeat.runs` by outcome. Prompts and notification destinations are omitted from heartbeat metrics and logs.
 

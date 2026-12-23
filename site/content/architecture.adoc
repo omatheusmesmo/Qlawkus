@@ -497,7 +497,7 @@ All five are registered with an explicit `@Scheduled(identity = ...)`, which is 
 
 == Scheduled tasks
 
-The agent can schedule reminders and recurring tasks at the owner's request, through `TaskSchedulerTool` (`scheduleTask`, `listScheduledTasks`, `cancelScheduledTask`). Each task is a Quartz job under a `qlawkus-task-` id, kept in a `ScheduledTaskStore` so it is registered again after a restart, and each reply goes to a messaging chat resolved without any id from the owner. The timing forms, destination rules, persistence, logs and limits are described in xref:scheduler.adoc[Scheduler].
+The agent can schedule reminders and recurring tasks at the owner's request, through `TaskSchedulerTool` (`scheduleTask`, `listScheduledTasks`, `cancelScheduledTask`). Each task is a job of the Quarkus scheduler under a `qlawkus-task-` id, kept in a `ScheduledTaskStore` so it is registered again after a restart, and each reply goes to a messaging chat resolved without any id from the owner. The timing forms, destination rules, persistence, logs and limits are described in xref:scheduler.adoc[Scheduler].
 
 == Skills (procedural memory)
 
