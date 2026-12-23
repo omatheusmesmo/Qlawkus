@@ -57,6 +57,9 @@ jobs:
             m2-${{ runner.os }}-build-
             m2-${{ runner.os }}-
 
+      - name: Check the reactor order of the Quarkus applications
+        run: scripts/check-reactor-order.py
+
       - name: Build with Maven
         run: ./mvnw -B -T 1C clean install -DskipTests -Dno-format -ntp
 
