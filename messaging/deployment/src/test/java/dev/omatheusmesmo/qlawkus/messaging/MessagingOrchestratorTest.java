@@ -160,7 +160,7 @@ class MessagingOrchestratorTest {
 
     @Test
     void aSessionChangeIsAnnouncedInTheChatThatSentTheMessageBeforeTheAnswer() {
-        String line = "Resumed the conversation after 3 h. Summary kept, 12 messages in the conversation.";
+        String line = "Resumed the conversation after 3 h. 12 messages in the conversation.";
         when(conversationLifecycle.beginTurn(ConversationId.SHARED)).thenReturn(Optional.of(line));
         when(authService.isAuthorized(any())).thenReturn(true);
         when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("Hi there!");

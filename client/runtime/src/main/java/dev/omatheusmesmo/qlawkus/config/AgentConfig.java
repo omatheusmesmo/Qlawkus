@@ -288,15 +288,16 @@ public interface AgentConfig {
     interface SessionSettings {
 
         /**
-         * Whether the main conversation outlives its own idle time. A persistent one is suspended with a saved
-         * summary and resumed by the next message; an ephemeral one is archived and starts blank, as it did before
-         * sessions existed.
+         * Whether the main conversation outlives its own idle time. A persistent one is resumed by the next
+         * message, which also has a summary written for the turns after it; an ephemeral one is archived and
+         * starts blank, as it did before sessions existed.
          */
         @WithDefault("persistent")
         Lifetime mainLifetime();
 
         /**
-         * The most tokens the summary saved when a persistent session is suspended may take.
+         * The most tokens the summary written after a pause of a persistent session may take. The model is asked
+         * for this length and gets extra room on top of it, so one that reasons first still has tokens to answer.
          */
         @WithDefault("1500")
         int summaryMaxTokens();

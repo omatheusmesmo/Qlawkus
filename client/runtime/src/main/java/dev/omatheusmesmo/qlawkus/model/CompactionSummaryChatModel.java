@@ -63,7 +63,7 @@ public class CompactionSummaryChatModel implements ChatModel {
             return guard.callWithoutFallback(() -> callSecondary(request));
         }
         if (!config.fallbackEnabled()) {
-            throw new IllegalStateException("No compaction summary model tier is enabled.");
+            throw new SummaryUnavailableException("no compaction summary model tier is enabled");
         }
         return guard.callWithoutFallback(() -> callFallback(request));
     }

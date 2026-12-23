@@ -4,9 +4,11 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.model.SummaryUnavailableException;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
@@ -14,16 +16,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * What a conversation does when it has been idle past {@code qlawkus.agent.context-ttl-minutes}, decided by
  * the session's lifetime.
  *
- * <p>A {@link Lifetime#PERSISTENT} session is suspended with a saved summary and resumed by the message that
- * ends the silence, so the conversation, its transcript and its summary survive. The transcript is never
- * archived or rewritten here, and a suspension that cannot get a summary changes nothing: the session stays
- * active and the next turn tries again. The main conversation is persistent unless
- * {@code qlawkus.agent.session.main-lifetime} says otherwise.
+ * <p>A {@link Lifetime#PERSISTENT} session is resumed by the message that ends the silence, which is answered at
+ * once: the summary of what came before is written in the background and reaches the turns that start after it is
+ * done. The transcript is never archived or rewritten here, so a summary that fails costs nothing but the notes: the
+ * session keeps the summary it had, and the next pause asks for a new one. The main conversation is persistent
+ * unless {@code qlawkus.agent.session.main-lifetime} says otherwise.
  *
  * <p>An {@link Lifetime#EPHEMERAL} conversation, and one whose id cannot be a session id
  * ({@link SessionIds#isStorable}), is archived and starts blank, exactly as before sessions existed. Unattended
@@ -35,7 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>A session nobody has recorded yet (the main conversation after an upgrade) is judged by the stamps of its
  * messages, because its synthesized record carries the epoch; the first owner turn records it. A transition
  * runs under a lock per conversation so two messages arriving together summarize once. The summary is a model
- * call, so no store transaction is held across it.
+ * call, so neither the lock nor a store transaction is held across it: a reset that happens meanwhile withdraws the
+ * request, and the late summary is dropped.
  */
 @ApplicationScoped
 public class SessionLifecycle {
@@ -63,7 +68,7 @@ public class SessionLifecycle {
         public String announcement() {
             return switch (change) {
                 case RESUMED -> "Resumed " + (title == null ? "the conversation" : "\"" + title + "\"") + " after "
-                        + idleText(idle) + ". Summary kept, " + messages + " messages in the conversation.";
+                        + idleText(idle) + ". " + messages + " messages in the conversation.";
                 case EXPIRED -> "Context reset after " + idleText(idle) + " idle (ephemeral session).";
                 case NONE -> null;
             };
@@ -75,19 +80,28 @@ public class SessionLifecycle {
     private final SessionStore sessions;
     private final SessionSummarizer summarizer;
     private final TaskLedgers ledgers;
+    private final Executor background;
     private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Object> summaries = new ConcurrentHashMap<>();
 
     @Inject
     public SessionLifecycle(AgentConfig config, WorkingMemoryStore store, SessionStore sessions,
             SessionSummarizer summarizer, TaskLedgers ledgers) {
+        this(config, store, sessions, summarizer, ledgers,
+                task -> Infrastructure.getDefaultWorkerPool().execute(task));
+    }
+
+    SessionLifecycle(AgentConfig config, WorkingMemoryStore store, SessionStore sessions,
+            SessionSummarizer summarizer, TaskLedgers ledgers, Executor background) {
         this.config = config;
         this.store = store;
         this.sessions = sessions;
         this.summarizer = summarizer;
         this.ledgers = ledgers;
+        this.background = background;
     }
 
-    /** Starts an owner-initiated turn in {@code memoryId}: suspends and resumes or resets it when it was idle. */
+    /** Starts an owner-initiated turn in {@code memoryId}: resumes or resets it when it was idle. */
     public TurnStart beginTurn(String memoryId) {
         if (!applies(memoryId)) {
             return TurnStart.NONE;
@@ -113,6 +127,7 @@ public class SessionLifecycle {
             return;
         }
         synchronized (locks.computeIfAbsent(memoryId, id -> new Object())) {
+            summaries.remove(memoryId);
             sessions.findRecorded(memoryId)
                     .filter(session -> session.summary() != null)
                     .ifPresent(session -> sessions.save(session.withoutSummary(Instant.now())));
@@ -162,32 +177,57 @@ public class SessionLifecycle {
         if (idle.toMinutes() >= config.contextTtlMinutes()) {
             List<ChatMessage> transcript = store.getMessages(memoryId);
             if (!transcript.isEmpty()) {
-                return suspendAndResume(session, transcript, idle, now);
+                sessions.save(session.resumed(now));
+                summarizeInBackground(memoryId, session.summary(), transcript);
+                return new TurnStart(Change.RESUMED, idle, session.title(), transcript.size());
             }
         }
         sessions.save(session.touched(now));
         return TurnStart.NONE;
     }
 
-    private TurnStart suspendAndResume(Session session, List<ChatMessage> transcript, Duration idle, Instant now) {
-        String summary;
+    private void summarizeInBackground(String memoryId, String previous, List<ChatMessage> transcript) {
+        Object request = new Object();
+        if (summaries.putIfAbsent(memoryId, request) != null) {
+            return;
+        }
         try {
-            summary = summarizer.summarize(session.summary(), transcript);
+            background.execute(() -> summarize(memoryId, previous, transcript, request));
+        } catch (RejectedExecutionException e) {
+            summaries.remove(memoryId, request);
+            Log.warnf("SessionLifecycle: conversation id=%s resumed without a new summary, no worker took it",
+                    memoryId);
+        }
+    }
+
+    private void summarize(String memoryId, String previous, List<ChatMessage> transcript, Object request) {
+        try {
+            String summary = summarizer.summarize(previous, transcript);
+            if (summary == null || summary.isBlank()) {
+                throw new SummaryUnavailableException("the summary was empty");
+            }
+            saveSummary(memoryId, summary.strip(), request);
         } catch (RuntimeException e) {
-            Log.warnf("SessionLifecycle: conversation id=%s kept active, summary failed: %s", session.id(),
-                    e.getClass().getName());
-            return TurnStart.NONE;
+            Log.warnf("SessionLifecycle: conversation id=%s resumed without a new summary: %s", memoryId,
+                    e instanceof SummaryUnavailableException ? e.getMessage() : e.getClass().getName());
+        } finally {
+            summaries.remove(memoryId, request);
         }
-        if (summary == null || summary.isBlank()) {
-            Log.warnf("SessionLifecycle: conversation id=%s kept active, the summary was empty", session.id());
-            return TurnStart.NONE;
+    }
+
+    private void saveSummary(String memoryId, String summary, Object request) {
+        synchronized (locks.computeIfAbsent(memoryId, id -> new Object())) {
+            if (summaries.get(memoryId) != request) {
+                return;
+            }
+            sessions.findRecorded(memoryId)
+                    .filter(session -> session.status() == SessionStatus.ACTIVE)
+                    .ifPresent(session -> {
+                        sessions.save(session.summarized(summary, Instant.now()));
+                        Log.infof("SessionLifecycle: conversation id=%s has a new summary of the turns before its pause",
+                                memoryId);
+                    });
         }
-        Session suspended = session.suspended(summary.strip(), now);
-        sessions.save(suspended);
-        Log.infof("SessionLifecycle: conversation id=%s idle >= %d min, suspended with a summary", session.id(),
-                config.contextTtlMinutes());
-        sessions.save(suspended.resumed(Instant.now()));
-        return new TurnStart(Change.RESUMED, idle, session.title(), transcript.size());
     }
 
     private TurnStart resume(Session session, Duration idle, Instant now) {

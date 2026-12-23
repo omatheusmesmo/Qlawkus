@@ -79,9 +79,9 @@ public record Session(
                 closedAt, closeReason, bindings);
     }
 
-    /** This session set aside at {@code now} with the summary a resume starts from. */
-    public Session suspended(String savedSummary, Instant now) {
-        return new Session(id, kind, SessionStatus.SUSPENDED, lifetime, ttl, title, savedSummary, now, createdAt,
+    /** This session with the summary written at {@code now} about the turns before its last pause. */
+    public Session summarized(String savedSummary, Instant now) {
+        return new Session(id, kind, status, lifetime, ttl, title, savedSummary, now, createdAt,
                 lastActivityAt, now, closedAt, closeReason, bindings);
     }
 
