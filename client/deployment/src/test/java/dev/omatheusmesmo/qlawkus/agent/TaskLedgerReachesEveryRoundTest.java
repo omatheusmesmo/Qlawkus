@@ -39,7 +39,8 @@ class TaskLedgerReachesEveryRoundTest {
         LongTaskScenario.Outcome outcome = new LongTaskScenario(wiremock, runner, compactions, tools)
                 .play(LongTaskScenario.Strategy.TASK_LEDGER);
 
-        System.out.println(outcome.row());
+        System.out.printf("%s cacheable=%.2f%n", outcome.row(), outcome.cacheableShare());
+        assertTrue(outcome.cacheableShare() > 0.7, "only " + outcome.cacheableShare() + " of the turn is cacheable");
         assertTrue(outcome.compactions() > 0, outcome.row());
         assertTrue(outcome.lastCall().namesTheTask(), outcome.row());
         assertTrue(outcome.lastCall().namesTheRedReason(), outcome.row());

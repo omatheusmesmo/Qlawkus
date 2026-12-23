@@ -156,7 +156,7 @@ class VoiceTurnsTest {
             JsonNode messages = json.readTree(request.getBodyAsString()).path("messages");
             boolean ordinary = false;
             for (JsonNode message : messages) {
-                if ("user".equals(message.path("role").asString()) && regularMessage.equals(message.path("content").asString())) ordinary = true;
+                if ("user".equals(message.path("role").asString()) && message.path("content").asString().endsWith(regularMessage)) ordinary = true;
             }
             if (ordinary) {
                 ordinaryRequestSeen = true;

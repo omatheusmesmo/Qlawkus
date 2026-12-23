@@ -78,6 +78,28 @@ final class LongTaskScenario {
             return calls.get(round - 1);
         }
 
+        /**
+         * The share of the text sent over the whole turn that repeats the start of the call before it, which is
+         * what a provider's prompt cache can reuse.
+         */
+        double cacheableShare() {
+            long sent = 0;
+            long repeated = 0;
+            String previous = "";
+            for (Request call : calls) {
+                String text = call.context();
+                int same = 0;
+                while (same < Math.min(previous.length(), text.length())
+                        && previous.charAt(same) == text.charAt(same)) {
+                    same++;
+                }
+                sent += text.length();
+                repeated += same;
+                previous = text;
+            }
+            return (double) repeated / sent;
+        }
+
         String row() {
             return "long-task strategy=%s compactions=%d task=%s red-reason=%s".formatted(strategy.id(), compactions,
                     lastCall.namesTheTask(), lastCall.namesTheRedReason());

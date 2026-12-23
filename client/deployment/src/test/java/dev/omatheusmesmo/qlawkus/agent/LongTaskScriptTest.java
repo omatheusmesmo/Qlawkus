@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The long task has to be the same task every time, or a row of the table that changes between two strategies
  * could be the script moving and not the strategy: same rounds, same compactions, same requests for the same code.
- * The system message is left out because it carries the current time.
+ * The system message is left out, and the run id and the current time in the other messages are masked.
  */
 @QuarkusTest
 @TestProfile(LongTurnCompactionFixtureTest.Profiles.class)
@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 class LongTaskScriptTest {
 
     private static final Pattern RUN_TOKEN = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    private static final Pattern CURRENT_TIME = Pattern.compile("Right now it is \\*\\*[^*]+\\*\\*");
 
     WireMock wiremock;
 
@@ -53,6 +54,10 @@ class LongTaskScriptTest {
 
     private static List<String> withoutSystemAndRun(LongTaskScenario.Request request) {
         return request.messages().stream().filter(message -> !message.role().equals("system"))
-                .map(message -> message.role() + ":" + RUN_TOKEN.matcher(message.text()).replaceAll("<run>")).toList();
+                .map(message -> message.role() + ":" + masked(message.text())).toList();
+    }
+
+    private static String masked(String text) {
+        return CURRENT_TIME.matcher(RUN_TOKEN.matcher(text).replaceAll("<run>")).replaceAll("<now>");
     }
 }

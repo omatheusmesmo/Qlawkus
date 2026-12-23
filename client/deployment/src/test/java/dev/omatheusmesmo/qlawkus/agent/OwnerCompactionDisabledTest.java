@@ -8,7 +8,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
-import dev.omatheusmesmo.qlawkus.agent.ledger.LedgerChatMemory;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
 import io.quarkus.test.junit.QuarkusTest;
@@ -41,7 +41,7 @@ class OwnerCompactionDisabledTest {
     void compactionOffRestoresFortyMessageWindowForOwnerAndKeepsCrewCompacted() {
         String ownerId = "discord-off-" + UUID.randomUUID();
         ChatMemory ownerMemory = chatMemoryProvider.get(ownerId);
-        ChatMemory routed = ownerMemory instanceof LedgerChatMemory ledger ? ledger.delegate() : ownerMemory;
+        ChatMemory routed = ownerMemory instanceof TurnContextChatMemory context ? context.delegate() : ownerMemory;
         assertFalse(routed instanceof HistoryViewChatMemory,
                 "Owner memory must use MessageWindowChatMemory when qlawkus.agent.memory.compaction=off");
 

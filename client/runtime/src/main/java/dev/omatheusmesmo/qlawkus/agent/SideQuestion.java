@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.agent;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.cognition.CurrentTime;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -39,8 +40,8 @@ public class SideQuestion {
     private final Function<String, String> persona;
 
     @Inject
-    public SideQuestion(ChatModel model, SoulEngine soul) {
-        this(model, conversation -> soul.getSystemMessage(conversation).orElse(""));
+    public SideQuestion(ChatModel model, SoulEngine soul, CurrentTime time) {
+        this(model, conversation -> soul.getSystemMessage(conversation).orElse("") + "\n\n" + time.sentence());
     }
 
     SideQuestion(ChatModel model, Function<String, String> persona) {

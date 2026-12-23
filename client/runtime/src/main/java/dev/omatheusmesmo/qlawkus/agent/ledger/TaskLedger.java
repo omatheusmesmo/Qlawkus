@@ -22,7 +22,8 @@ public final class TaskLedger {
     static final String OPEN = "<task-ledger>";
     static final String CLOSE = "</task-ledger>";
     private static final int HASH_CHARS = 12;
-    private static final Pattern MARKER = Pattern.compile("<(/?)task-ledger", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MARKER = Pattern.compile("<(/?)(task-ledger|turn-context)",
+            Pattern.CASE_INSENSITIVE);
 
     public record FileRead(String path, String hash, int step) {
     }
@@ -245,7 +246,7 @@ public final class TaskLedger {
     }
 
     static String defuseMarkers(String text) {
-        return text == null ? "" : MARKER.matcher(text).replaceAll("[$1task-ledger");
+        return text == null ? "" : MARKER.matcher(text).replaceAll("[$1$2");
     }
 
     private static String defuse(String text) {
