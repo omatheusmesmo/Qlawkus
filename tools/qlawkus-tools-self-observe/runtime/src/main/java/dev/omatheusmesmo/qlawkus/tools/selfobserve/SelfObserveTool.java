@@ -6,6 +6,7 @@ import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -40,7 +41,7 @@ import java.util.stream.Collectors;
  */
 @QlawTool
 @ApplicationScoped
-public class SelfObserveTool {
+public class SelfObserveTool implements ConditionalTool {
 
   private static final Pattern TRACE_ID = Pattern.compile("^[0-9a-fA-F]{1,32}$");
   private static final int RANGE_POINTS = 60;
@@ -54,6 +55,12 @@ public class SelfObserveTool {
     this.config = config;
     this.mapper = mapper;
     this.http = http;
+  }
+
+  @Override
+  public boolean isUsable() {
+    return config.enabled()
+        && (config.prometheusUrl().isPresent() || config.tempoUrl().isPresent() || config.lokiUrl().isPresent());
   }
 
   @Tool("""

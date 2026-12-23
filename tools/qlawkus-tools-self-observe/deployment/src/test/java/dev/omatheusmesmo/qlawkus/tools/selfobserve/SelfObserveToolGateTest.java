@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.selfobserve;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,6 +35,17 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     results.forEach(r -> assertTrue(r.contains("qlawkus.self-observe.enabled=false"), r));
     assertEquals(List.of(), http.calls);
+  }
+
+  @Test
+  void theToolsAreOfferedOnlyWhenSwitchedOnWithABackend() {
+    assertFalse(usable(new TestConfig(false, "http://prom", "http://tempo", "http://loki")));
+    assertFalse(usable(new TestConfig(true, null, null, null)));
+    assertTrue(usable(new TestConfig(true, null, null, "http://loki")));
+  }
+
+  private static boolean usable(SelfObserveConfig config) {
+    return new SelfObserveTool(config, new RecordingHttp(), JSON).isUsable();
   }
 
   @Test

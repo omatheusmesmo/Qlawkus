@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.service.tool.ToolExecutor;
@@ -49,6 +50,36 @@ class QlawToolProviderTest {
         @Override
         public Optional<String> refusal(String memoryId) {
             return VETOED.equals(memoryId) ? Optional.of(REFUSAL) : Optional.empty();
+        }
+    }
+
+    @QlawTool
+    @ApplicationScoped
+    static class ToolWithASwitch implements ConditionalTool {
+
+        static volatile boolean usable;
+
+        @Override
+        public boolean isUsable() {
+            return usable;
+        }
+
+        @Tool("Answers only while the test says so")
+        public String switchedTool() {
+            return "on";
+        }
+    }
+
+    @Test
+    void aToolThatCannotWorkNowIsLeftOutUntilItCan() {
+        try {
+            ToolWithASwitch.usable = false;
+            assertFalse(orderedNames().contains("switchedTool"));
+
+            ToolWithASwitch.usable = true;
+            assertTrue(orderedNames().contains("switchedTool"));
+        } finally {
+            ToolWithASwitch.usable = false;
         }
     }
 

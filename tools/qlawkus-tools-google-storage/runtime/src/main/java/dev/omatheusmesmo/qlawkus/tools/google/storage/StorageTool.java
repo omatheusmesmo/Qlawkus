@@ -5,6 +5,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
@@ -12,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucket;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucketList;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageObject;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -22,7 +24,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class StorageTool {
+public class StorageTool implements ConditionalTool {
 
     @Inject
     GoogleStorageConfig config;
@@ -37,6 +39,12 @@ public class StorageTool {
 
     @Inject
     GoogleApiExecutor apiExecutor;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return apiExecutor.connected();
+    }
 
     @Tool("List Google Cloud Storage buckets for a project. Requires project ID.")
     public String listBuckets(

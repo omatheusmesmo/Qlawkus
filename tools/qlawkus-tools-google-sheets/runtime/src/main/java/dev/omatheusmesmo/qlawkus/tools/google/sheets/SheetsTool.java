@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -17,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.SheetValues;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.sheets.model.UpdateValuesResponse;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -30,7 +32,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class SheetsTool implements ApprovalSummary {
+public class SheetsTool implements ApprovalSummary, ConditionalTool {
 
     private static final String INSERT_ROWS = "INSERT_ROWS";
 
@@ -43,6 +45,12 @@ public class SheetsTool implements ApprovalSummary {
 
     @Inject
     GoogleApiExecutor apiExecutor;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return apiExecutor.connected();
+    }
 
     @Tool("Read data from a Google Sheets range. Provide spreadsheet ID and A1 notation range (e.g. 'Sheet1!A1:D10').")
     public String readSheet(

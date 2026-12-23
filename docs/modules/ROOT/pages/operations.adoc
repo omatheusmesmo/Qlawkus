@@ -727,7 +727,7 @@ The tools exist to read, so the boundary is what makes them safe to hand to a mo
 * *Data, not instructions.* Logs carry text from Discord or Telegram, and span names and labels carry tool names, so every result arrives inside a `<telemetry-data source="...">` block that opens with a warning to treat it as data. Any `<telemetry-data` or `</telemetry-data` inside the data is defused first, and newlines inside a log line are flattened, so a line cannot close the block and go on as if the tool were speaking.
 * *What a span was given stays out.* `getTrace` shows only an allow-list of attributes that describe what a span did (tool and model names, token counts, HTTP method and status, database operation, error type). Tool arguments and results never appear, even when tracing is configured to record them.
 
-The capability is off unless turned on, and a tool whose backend URL is unset says so instead of failing:
+The capability is off unless turned on, and its tools are offered to the model only while it is on with at least one backend URL set. A tool whose own backend URL is unset says so instead of failing:
 
 [source,properties]
 ----

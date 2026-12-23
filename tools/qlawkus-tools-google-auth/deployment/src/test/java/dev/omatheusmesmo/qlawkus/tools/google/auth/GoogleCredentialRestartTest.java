@@ -30,6 +30,7 @@ class GoogleCredentialRestartTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"access_token\":\"fresh-access\",\"expires_in\":3600,\"token_type\":\"Bearer\"}")));
 
+        assertTrue(vault.connected(), "known from the boot, before any call to Google");
         assertTrue(vault.hasUsableRefreshToken());
         assertEquals(Optional.of(StoredCredentialProfile.SCOPES), vault.grantedScopes());
         assertEquals("fresh-access", vault.getAccessToken());

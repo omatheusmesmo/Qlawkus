@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
@@ -19,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.EventDateTime;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.FreeBusyResponse;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -48,7 +50,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class CalendarTool implements ApprovalSummary {
+public class CalendarTool implements ApprovalSummary, ConditionalTool {
 
     private static final DateTimeFormatter RFC3339 = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'");
 
@@ -95,6 +97,12 @@ public class CalendarTool implements ApprovalSummary {
 
     @Inject
     GoogleApiExecutor apiExecutor;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return apiExecutor.connected();
+    }
 
     @Tool("List upcoming Google Calendar events for the next N days. Returns event summary, time, location and attendees.")
     public String listEvents(int days) {

@@ -79,9 +79,9 @@ public class GoogleAuthTool {
     @ToolAccess(AccessClass.CREATE)
     @Tool("""
             Builds a Google OAuth authorization URL the user must visit to grant the app access to their \
-            Google account (Calendar, Gmail, Drive, Sheets, Storage, etc). Use this when any Google API \
-            call returns 401 Unauthorized, 403 Forbidden, or an invalid_grant error indicating missing or \
-            expired authorization. \
+            Google account. Use it when the user asks for something in Google Calendar, Gmail, Drive, Sheets \
+            or Cloud Storage and you have no tool for it (those tools are offered from the next message after \
+            an account is connected), or when a Google call returns 401, 403 or invalid_grant. \
             \
             IMPORTANT: This tool returns a multi-line message containing the authorization URL. You MUST \
             relay that exact message back to the user verbatim - do not summarize, paraphrase, or omit \

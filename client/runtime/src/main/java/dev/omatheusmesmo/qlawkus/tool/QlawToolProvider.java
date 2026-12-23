@@ -103,7 +103,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor
-     * supplies; {@code ask} is enforced by the gate for both kinds.
+     * supplies; {@code ask} is enforced by the gate for both kinds. So is every tool of a {@link ConditionalTool}
+     * bean that cannot work now.
      *
      * <p>The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
      * part of the prefix a provider caches, neither CDI nor reflection promises an order, and an MCP server that
@@ -118,6 +119,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         if (!extensionTools.isUnsatisfied()) {
             for (Object proxy : extensionTools) {
                 Object tool = ClientProxy.unwrap(proxy);
+                if (tool instanceof ConditionalTool conditional && !conditional.isUsable()) {
+                    continue;
+                }
                 Class<?> beanClass = resolveBeanClass(tool);
                 List<ToolSpecification> specs = ToolSpecifications.toolSpecificationsFrom(beanClass);
                 for (ToolSpecification spec : specs) {
