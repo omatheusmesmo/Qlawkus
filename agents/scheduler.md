@@ -6,10 +6,23 @@ The Schedule console validates bundled and distribution-supplied templates in `S
 
 Behavior and configuration are documented for users in `site/content/scheduler.adoc`, which is the source of truth. This page keeps the implementation rationale and the traps worth knowing before changing the code.
 
+## The scheduler wakes every second
+
+The app uses `quarkus-scheduler` (`SimpleScheduler`), not Quartz.
+Its one trigger thread wakes every 1000 ms (`CHECK_PERIOD`, not configurable) and evaluates every running trigger, whatever its period.
+An interval costs a comparison. A cron costs `ExecutionTime.lastExecution`, which walks the calendar back to the previous run, every second, for a job that runs once a night.
+Measured on the native 0.11.2 image, that thread was about 0.41 of the 0.56 CPU seconds an idle agent spent in three minutes.
+The number of cron jobs therefore decides the idle cost, not how often they run: a job that is switched off but still registered with a cron (the routines) costs as much as one that runs. The fix belongs in `CronTrigger.evaluate` upstream, not in code here.
+
+`quarkus-quartz` was considered and not used: each worker thread of Quartz's `SimpleThreadPool` waits with a 500 ms timeout, so a pool of one thread already wakes more often than this scheduler does.
+
+Do not add a short `every` to poll for work: arm a one-time timer when the work appears, as `PgDebugJournal` does, or a delayed job at the due time, as the heartbeat does.
+The journal uses the injected `ScheduledExecutorService`, which the Quarkus scheduler guide allows with care: `Scheduler.newJob` has no one-shot form, so a job would have to unschedule itself from its own run and race with the next row. The pool is shared with Quarkus, so keep such a task short and never shut the pool down.
+
 ## Scheduled tasks
 
 **Scheduled tasks** (`client/runtime/.../task`) - `TaskSchedulerTool` (`@QlawTool`: `scheduleTask`, `listScheduledTasks`, `cancelScheduledTask`) lets the agent schedule owner-requested reminders.
-`DynamicTaskScheduler` keeps each agent-created task as a record in a `store.ScheduledTaskStore` (`store.markdown.MarkdownScheduledTaskStore` by default, one JSON file per task under `scheduled-tasks` in the state root; `store.pg.PgScheduledTaskStore` on the `scheduled_task` table for pgvector; `store.pg.HybridScheduledTaskStore` keeps files plus a table mirror) and each task is a Quartz job under a namespaced `qlawkus-task-` id, cancellable only by those ids.
+`DynamicTaskScheduler` keeps each agent-created task as a record in a `store.ScheduledTaskStore` (`store.markdown.MarkdownScheduledTaskStore` by default, one JSON file per task under `scheduled-tasks` in the state root; `store.pg.PgScheduledTaskStore` on the `scheduled_task` table for pgvector; `store.pg.HybridScheduledTaskStore` keeps files plus a table mirror) and each task is a Quarkus scheduler job under a namespaced `qlawkus-task-` id, cancellable only by those ids.
 A save happens before the task is reported as scheduled, and a cancel or one-time retirement removes the record.
 `DynamicTaskRestorer` (`@Startup`, after `InstanceLock`) registers the stored tasks again at boot: a one-time task that was due while the agent was down is marked `MISSED` and never run, a cron the scheduler cannot run is `INVALID`, and both stay listed until cancelled, never retried. A record with no `destination` is `INVALID` too, with `TaskDestination.NONE` in its place: every reader of `task.destination()` (audit, the destination resolver, the console row, the tool) dereferences it, and one record that threw in `restore()` used to stop the restore of every record after it.
 A firing restores the origin conversation and the destination around `AgentRunner` on the interactive workload with `AgentDeliveryContext.unattended() == true`, then fires `WorkflowResultReadyEvent`.
@@ -37,6 +50,11 @@ Pinned by `RoutineRunnerTest`, `RoutinePromptsTest` and `RoutinesDisabledByDefau
 ## heartbeat/
 
 **`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs the owner's checklist as an agent turn on a timer.
+`HeartbeatService.save` arms `HeartbeatAlarm` with the next due time after every state change, and at startup; a disabled heartbeat or a state file that cannot be written cancels it.
+`SchedulerHeartbeatAlarm` registers a job delayed to that time, not a cron, because a delay costs a comparison per check and follows the wall clock across a suspend.
+Quarkus starts the scheduler only when the application has a `@Scheduled` method, and `heartbeat` has none, so `HeartbeatProcessor` produces a `ForceStartSchedulerBuildItem` instead of relying on the methods in `client`. With `quarkus.scheduler.enabled=false` the heartbeat never runs and logs a warning.
+From the due time on the job repeats every 10 seconds until the state moves: a beat can be refused while a timed out turn still runs (`running` stays true), and it has to be offered again.
+A wake-up left over from an older time finds nothing due in `tick()`.
 It persists settings and a notification ledger under the agent state root.
 `AgentHeartbeatTurn` runs the prompt through `AgentRunner` in the `ConversationId.HEARTBEAT` conversation, emptied before and after each run, on the `batch` workload, with the bound owner chat as delivery context so an approval prompt reaches the owner. `ChatCompletionEmitter` skips that conversation, because the extractors would otherwise mine an unattended turn every beat.
 `HeartbeatApprovalRequirement` reads `qlawkus.heartbeat.unattended` on every call, while the delivery context names the heartbeat conversation. `matrix` (default) adds only `UnattendedFloor.mustWait` (delete and send), so the matrix decides the rest through `ApprovalPolicy`, and `qlawkus.approval.tools` and the other requirements still add. `read-only` is the old rule: every tool that is not a `READ` waits, using `ToolAccessRegistry` only (never a `DynamicToolAccessProvider`, so a remote server's hints cannot widen it), so an unclassified tool waits. It reaches contributed (MCP) tools too: they pass the same `ApprovalToolExecutor`, so a call the policy holds is queued and resumed by name; in `read-only` that is every MCP tool. The floor looks at the build-time class only, so an MCP tool is never caught by it. `ApprovalService.requestApproval` reuses a request that is still pending for the same binding hash in the heartbeat conversation (no second notice), and only there. The prompt sentence about approvals in `HeartbeatService.approvalSentence` must follow the mode.

@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.heartbeat;
 
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
+import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
@@ -11,9 +12,11 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkus.runtime.StartupEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -256,10 +259,71 @@ class HeartbeatServiceTest {
         assertEquals(1, fixture.turnCalls.get());
     }
 
+    @Test
+    void aRescheduledHeartbeatWakesOnlyAtTheNewTimeAndNeverAfterItIsDisabled() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        Instant start = fixture.clock.instant();
+        heartbeat.configure(new HeartbeatSettings(true, 20, "Inspect schedules.", null));
+        assertEquals(start.plus(Duration.ofMinutes(20)), fixture.alarm.due);
+        Runnable leftOver = fixture.alarm.beat;
+
+        fixture.idleMinutes(5);
+        heartbeat.configure(new HeartbeatSettings(true, 5, "Inspect schedules.", null));
+        assertEquals(start.plus(Duration.ofMinutes(10)), fixture.alarm.due);
+        fixture.idleMinutes(4);
+        assertEquals(0, fixture.alarm.wakeUps);
+        fixture.idleMinutes(1);
+        assertEquals(1, fixture.alarm.wakeUps);
+        assertEquals(1, fixture.turnCalls.get());
+        assertEquals(start.plus(Duration.ofMinutes(15)), fixture.alarm.due);
+
+        fixture.idleMinutes(2);
+        heartbeat.configure(new HeartbeatSettings(false, 5, "Inspect schedules.", null));
+        assertNull(fixture.alarm.due);
+        fixture.idleMinutes(30);
+        leftOver.run();
+        assertEquals(1, fixture.alarm.wakeUps);
+        assertEquals(1, fixture.turnCalls.get());
+    }
+
+    @Test
+    void theFirstWakeUpIsArmedAtStartupFromTheStoredState() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.start(new StartupEvent());
+        assertEquals(heartbeat.status().nextRun(), fixture.alarm.due);
+        fixture.idleMinutes(30);
+        assertEquals(1, fixture.turnCalls.get());
+        assertEquals(heartbeat.status().nextRun(), fixture.alarm.due);
+    }
+
+    @Test
+    void aStateThatCannotBeSavedStopsTheWakeUpsUntilNewSettingsAreSaved() throws Exception {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Inspect schedules.", null));
+        Path file = directory.resolve("heartbeat.json");
+        Files.delete(file);
+        Files.createDirectories(file.resolve("blocker"));
+
+        fixture.idleMinutes(5);
+        assertEquals(1, fixture.alarm.wakeUps);
+        assertEquals(0, fixture.turnCalls.get());
+        assertNull(fixture.alarm.due);
+
+        Files.delete(file.resolve("blocker"));
+        Files.delete(file);
+        heartbeat.configure(new HeartbeatSettings(true, 2, "Inspect schedules.", null));
+        fixture.idleMinutes(2);
+        assertEquals(1, fixture.turnCalls.get());
+    }
+
     private final class Fixture {
         final MutableClock clock = new MutableClock();
         final TestChats chats = new TestChats();
         final TestDelivery delivery = new TestDelivery();
+        final TestAlarm alarm = new TestAlarm();
         final SimpleMeterRegistry meters = new SimpleMeterRegistry();
         final HeartbeatStateFile state = new HeartbeatStateFile(directory.resolve("heartbeat.json"),
                 JsonMapper.builder().build());
@@ -281,12 +345,37 @@ class HeartbeatServiceTest {
                         destinations.add(destination);
                         beforeTurn.run();
                         return reply.get().get();
-                    }, clock, executor, new AgentMeters(meters), ignored -> {});
+                    }, clock, executor, new AgentMeters(meters), ignored -> {}, ActivityLog.NOOP, alarm);
         }
 
         void minute(HeartbeatService service) {
             clock.advance(Duration.ofMinutes(1));
             service.tick();
+        }
+
+        void idleMinutes(int minutes) {
+            for (int minute = 0; minute < minutes; minute++) {
+                clock.advance(Duration.ofMinutes(1));
+                alarm.ring(clock.instant());
+            }
+        }
+    }
+
+    private static final class TestAlarm implements HeartbeatAlarm {
+        Instant due;
+        Runnable beat;
+        int wakeUps;
+
+        public void wakeAt(Instant due, Runnable beat) {
+            this.due = due;
+            this.beat = beat;
+        }
+
+        void ring(Instant now) {
+            if (due != null && !due.isAfter(now)) {
+                wakeUps++;
+                beat.run();
+            }
         }
     }
 

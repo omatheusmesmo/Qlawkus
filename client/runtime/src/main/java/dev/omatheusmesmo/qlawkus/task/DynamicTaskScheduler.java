@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 
 /**
  * Tasks the agent schedules at the owner's request, kept apart from the application's own
- * {@code @Scheduled} jobs. A task is a record plus a Quartz job registered under a namespaced UUID, so
+ * {@code @Scheduled} jobs. A task is a record plus a scheduler job registered under a namespaced UUID, so
  * cancelling one can never touch a static job.
  *
  * <p>Every task is written to a {@link ScheduledTaskStore} before it is reported as scheduled, and

@@ -16,8 +16,10 @@ import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.virtual.threads.VirtualThreads;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
@@ -63,6 +65,7 @@ public class HeartbeatService {
     private final AgentMeters meters;
     private final Consumer<HeartbeatSettings> settingsValidator;
     private final ActivityLog activityLog;
+    private final HeartbeatAlarm alarm;
     private final AtomicBoolean running = new AtomicBoolean();
 
     private volatile HeartbeatState state;
@@ -72,24 +75,16 @@ public class HeartbeatService {
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Instance<OwnerNoticeDelivery> noticeDelivery, HeartbeatObservationSource observations,
             AgentHeartbeatTurn turn, @VirtualThreads ExecutorService executor, AgentMeters meters,
-            HeartbeatSettingsValidator settingsValidator, ActivityLog activityLog) {
+            HeartbeatSettingsValidator settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm) {
         this(config, store, chats, () -> noticeDelivery.isResolvable() ? noticeDelivery.get() : null,
                 observations::read, turn, Clock.systemUTC(), executor, meters, settingsValidator::validate,
-                activityLog);
+                activityLog, alarm);
     }
 
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Supplier<OwnerNoticeDelivery> noticeDelivery, Supplier<HeartbeatObservations> observations,
             HeartbeatTurn turn, Clock clock, Executor executor, AgentMeters meters,
-            Consumer<HeartbeatSettings> settingsValidator) {
-        this(config, store, chats, noticeDelivery, observations, turn, clock, executor, meters, settingsValidator,
-                ActivityLog.NOOP);
-    }
-
-    HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
-            Supplier<OwnerNoticeDelivery> noticeDelivery, Supplier<HeartbeatObservations> observations,
-            HeartbeatTurn turn, Clock clock, Executor executor, AgentMeters meters,
-            Consumer<HeartbeatSettings> settingsValidator, ActivityLog activityLog) {
+            Consumer<HeartbeatSettings> settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm) {
         this.config = config;
         this.store = store;
         this.chats = chats;
@@ -101,7 +96,12 @@ public class HeartbeatService {
         this.meters = meters;
         this.settingsValidator = settingsValidator;
         this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
+        this.alarm = alarm;
         state = initialState();
+    }
+
+    synchronized void start(@Observes StartupEvent event) {
+        arm();
     }
 
     public HeartbeatStatus status() {
@@ -402,7 +402,15 @@ public class HeartbeatService {
         } catch (RuntimeException failure) {
             storageAvailable = false;
             throw failure;
+        } finally {
+            arm();
         }
+    }
+
+    private void arm() {
+        HeartbeatState current = state;
+        boolean active = storageAvailable && current.settings().enabled();
+        alarm.wakeAt(active ? current.nextRun() : null, this::tick);
     }
 
     private boolean due(HeartbeatState current, Instant now) {

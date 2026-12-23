@@ -89,7 +89,7 @@ class HeartbeatActivityTest {
         HeartbeatService service = new HeartbeatService(config, state, chats, () -> delivery,
                 () -> new HeartbeatObservations(1, 0, true),
                 (prompt, destination) -> "Disk space low on rootfs",
-                clock, Runnable::run, new AgentMeters(new SimpleMeterRegistry()), ignored -> {}, activityLog);
+                clock, Runnable::run, new AgentMeters(new SimpleMeterRegistry()), ignored -> {}, activityLog, (due, beat) -> {});
 
         service.configure(new HeartbeatSettings(true, 1, "Sensitive checklist prompt", "telegram"));
         clock.advance(Duration.ofMinutes(1));
