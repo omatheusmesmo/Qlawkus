@@ -1,6 +1,6 @@
 name: Publish images
 
-run-name: Publish images ${{ github.event_name == 'push' && 'dev' || inputs.version }}
+run-name: Publish images ${{ inputs.version || 'dev' }}
 
 # Builds the JVM and native container images in-container (the Dockerfiles compile the reactor
 # themselves, so no host Maven step is needed) and pushes them to GHCR. Each one is built twice, for
@@ -12,7 +12,8 @@ run-name: Publish images ${{ github.event_name == 'push' && 'dev' || inputs.vers
 # Runs on every push to main (publishing dev and dev-native without tagging latest; back-to-back
 # pushes cancel superseded runs), is called by release-perform.yml with the release tag, and can be
 # dispatched by hand on a branch to rehearse the build (push defaults to false, so nothing leaves
-# the runner).
+# the runner). Only the release caller moves `latest`: a manual run has no such input, so to publish a
+# release again, dispatch release-perform.yml with its tag.
 
 on:
   push:
@@ -34,10 +35,15 @@ on:
         required: false
         type: boolean
         default: false
+      release:
+        description: 'Move the latest tags to this version'
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to tag the images with (dev builds are never tagged latest)'
+        description: 'Version to tag the images with (a manual run never moves latest)'
         required: true
         default: dev
         type: string
@@ -53,8 +59,8 @@ on:
         default: false
 
 concurrency:
-  group: publish-images-${{ github.event_name == 'push' && 'dev' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: publish-images-${{ !inputs.version && 'dev' || github.run_id }}
+  cancel-in-progress: ${{ !inputs.version }}
 
 permissions:
   contents: read
@@ -74,39 +80,24 @@ jobs:
       push: ${{ steps.resolve.outputs.push }}
       release: ${{ steps.resolve.outputs.release }}
     env:
-      EVENT_NAME: ${{ github.event_name }}
       INPUT_VERSION: ${{ inputs.version }}
       INPUT_PUSH: ${{ inputs.push }}
+      INPUT_RELEASE: ${{ inputs.release }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github
+
       - id: resolve
         name: Resolve owner, version, push and release flag
         run: |
-          if [[ "${EVENT_NAME}" == "push" ]]; then
-            VERSION="dev"
-            PUSH="true"
-          else
-            VERSION="${INPUT_VERSION#v}"
-            PUSH="false"
-            if [[ "${INPUT_PUSH}" == "true" ]]; then
-              PUSH="true"
-            fi
-          fi
-          if [[ ! "${VERSION}" =~ ^[A-Za-z0-9._-]+$ ]]; then
-            echo "Invalid image version: ${VERSION}" >&2
-            exit 1
-          fi
-          RELEASE=false
-          if [[ "${PUSH}" == "true" && "${VERSION}" != *-SNAPSHOT && "${VERSION}" != "dev" ]]; then
-            RELEASE=true
-          fi
           OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          TAGS="$(.github/image-tags.sh "${INPUT_VERSION}" "${INPUT_PUSH}" "${INPUT_RELEASE}")"
           {
             echo "owner=${OWNER}"
-            echo "version=${VERSION}"
-            echo "push=${PUSH}"
-            echo "release=${RELEASE}"
+            echo "${TAGS}"
           } >> "${GITHUB_OUTPUT}"
-          echo "Images: ghcr.io/${OWNER}/qlawkus:${VERSION} (push: ${PUSH}, latest tags: ${RELEASE})"
+          echo "Images: ghcr.io/${OWNER}/qlawkus" ${TAGS}
 
   images:
     name: Image ${{ matrix.name }} (${{ matrix.arch }})

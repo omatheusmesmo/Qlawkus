@@ -165,3 +165,4 @@ jobs:
       version: ${{ github.event.inputs.tag || github.ref_name }}
       ref: ${{ github.event.inputs.tag || github.ref_name }}
       push: true
+      release: true

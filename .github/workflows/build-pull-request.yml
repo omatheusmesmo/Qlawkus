@@ -66,6 +66,9 @@ jobs:
       - name: Test the impacted-module scripts
         run: scripts/test-impacted-modules.sh
 
+      - name: Test the image tag script
+        run: scripts/test-image-tags.sh
+
       - name: Compute impacted set
         env:
           GH_TOKEN: ${{ github.token }}
