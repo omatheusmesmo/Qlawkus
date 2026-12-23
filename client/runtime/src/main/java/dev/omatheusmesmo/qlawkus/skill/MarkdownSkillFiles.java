@@ -15,6 +15,7 @@ import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,7 +53,10 @@ public class MarkdownSkillFiles {
       if (entry != null && entry.state() == SkillState.ARCHIVED) {
         continue;
       }
-      summaries.add(new SkillSummary(loaded.skill().name(), loaded.skill().description()));
+      SkillUsage known = entry == null ? SkillUsage.initial() : entry;
+      long lastActive = known.lastUsedEpochMs() > 0 ? known.lastUsedEpochMs() : fileModified(loaded.file(), 0L);
+      summaries.add(new SkillSummary(loaded.skill().name(), loaded.skill().description(),
+          Instant.ofEpochMilli(lastActive), known.pinned()));
     }
     return summaries;
   }

@@ -49,7 +49,9 @@ NOTE: Bundled skills (below) are a third, read-only source merged on top of thes
 
 == How the agent uses skills
 
-* *Injection* - `SoulEngine` renders the index (`SkillIndexRenderer`) into the system prompt every turn, capped by `qlawkus.skills.max-injected`.
+* *Injection* - `SoulEngine` renders the index (`SkillIndexRenderer`) into the system prompt every turn, within two ceilings:
+** `qlawkus.skills.max-index-chars` (default `4000`) bounds the size of the list with descriptions. Above it the least recently used skills are listed by name only, and the agent can still load them with `viewSkill`. A pinned skill keeps its description longest.
+** `qlawkus.skills.max-injected` (default `50`) bounds how many skills are listed. The least recently used are left out and counted, and `viewSkill` with the name `*` lists every name.
 * *Progressive disclosure* - the `viewSkill` tool loads a single skill's full body when the agent needs the steps. This also records a use (see Lifecycle).
 * *Authoring* - the agent creates and removes its own skills with the `createOrUpdateSkill` and `deleteSkill` tools.
 

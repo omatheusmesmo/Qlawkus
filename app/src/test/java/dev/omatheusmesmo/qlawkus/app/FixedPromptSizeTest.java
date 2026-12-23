@@ -1,0 +1,113 @@
+package dev.omatheusmesmo.qlawkus.app;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.agent.tool.ToolSpecifications;
+import dev.langchain4j.internal.JsonSchemaElementUtils;
+import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.arc.Subclass;
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.StreamSupport;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The owner pays for the system prompt and for every tool definition on each round of each turn. Holds both under a
+ * stated size, in characters, as the reference distribution sends them on a new instance: no skill, no owner profile
+ * and no connected account. Raising a limit here is a decision, not a side effect.
+ */
+@QuarkusTest
+@QuarkusTestResource(value = ScriptedModel.class, restrictToAnnotatedClass = true)
+@TestProfile(FixedPromptSizeTest.Published.class)
+class FixedPromptSizeTest {
+
+    private static final int MAX_SYSTEM_PROMPT = 5_500;
+    private static final int MAX_ALL_TOOLS = 59_000;
+    private static final int MAX_TOOL = 1_200;
+
+    /** The definitions that were longer than the limit when it was set. They may only shrink. */
+    private static final Map<String, Integer> LONGER_TOOLS = Map.of(
+            "startCrew", 3_600,
+            "scheduleTask", 3_600,
+            "proposeCrewTemplate", 2_800,
+            "configureMcpConnection", 2_300,
+            "rememberFact", 1_650,
+            "createEvent", 1_600,
+            "updateEvent", 1_600,
+            "queryMetrics", 1_600,
+            "queryLogs", 1_450,
+            "proposePermissionChange", 1_300);
+
+    @Inject
+    AgentService agent;
+
+    @Inject
+    QlawToolProvider tools;
+
+    RequestLog requests;
+
+    @Test
+    void whatEveryRequestCarriesStaysUnderItsStatedSize() {
+        agent.chatSync("fixed-prompt", "what is on my list");
+
+        JsonNode turn = requests.bodies().stream().map(JsonMapper.shared()::readTree)
+                .filter(request -> !request.path("tools").isEmpty()).findFirst().orElseThrow();
+        int system = turn.path("messages").path(0).path("content").asString().length();
+        int offered = StreamSupport.stream(turn.path("tools").spliterator(), false)
+                .mapToInt(tool -> tool.toString().length()).sum();
+
+        assertTrue(system <= MAX_SYSTEM_PROMPT, "the system prompt has " + system + " characters");
+        assertTrue(offered <= MAX_ALL_TOOLS,
+                turn.path("tools").size() + " tool definitions have " + offered + " characters");
+    }
+
+    /** Every extension tool, including those left out until an account or a backend is there. */
+    @Test
+    void noToolDefinitionIsLongerThanItsLimit() {
+        List<String> tooLong = new ArrayList<>();
+        for (Object proxy : ClientProxy.unwrap(tools).extensionTools) {
+            Object bean = ClientProxy.unwrap(proxy);
+            Class<?> type = bean instanceof Subclass ? bean.getClass().getSuperclass() : bean.getClass();
+            for (ToolSpecification tool : ToolSpecifications.toolSpecificationsFrom(type)) {
+                int length = json(tool).length();
+                if (length > LONGER_TOOLS.getOrDefault(tool.name(), MAX_TOOL)) {
+                    tooLong.add(tool.name() + " (" + length + ")");
+                }
+            }
+        }
+
+        assertEquals(List.of(), tooLong,
+                "Shorten the description of the tool or of its parameters: say only what the name does not");
+    }
+
+    private static String json(ToolSpecification tool) {
+        Map<String, Object> function = new LinkedHashMap<>();
+        function.put("name", tool.name());
+        function.put("description", tool.description());
+        if (tool.parameters() != null) {
+            function.put("parameters", JsonSchemaElementUtils.toMap(tool.parameters()));
+        }
+        return JsonMapper.shared().writeValueAsString(Map.of("type", "function", "function", function));
+    }
+
+    /** The profile the image runs, on files. */
+    public static class Published implements QuarkusTestProfile {
+        @Override
+        public String getConfigProfile() {
+            return "prod";
+        }
+    }
+}

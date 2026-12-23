@@ -20,6 +20,15 @@ class SkillToolsTest {
   }
 
   @Test
+  void viewSkill_listsEveryNameOnRequest() {
+    InMemorySkillStore store = new InMemorySkillStore();
+    store.save(new Skill("bravo", "second", "b"));
+    store.save(new Skill("alpha", "first", "a"));
+
+    assertEquals("alpha\nbravo", new ViewSkillTool(store).viewSkill("*"));
+  }
+
+  @Test
   void createOrUpdateSkill_savesToStore() {
     InMemorySkillStore store = new InMemorySkillStore();
     ManageSkillTool tool = new ManageSkillTool(store);

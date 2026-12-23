@@ -57,7 +57,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Maximum number of skills whose name and description are injected into the system prompt each turn. Caps prompt growth as the library grows; the full body is always loadable on demand via the `viewSkill` tool.
+Maximum number of skills whose name and description are injected into the system prompt each turn, the most recently used first. Caps prompt growth as the library grows; the full body is always loadable on demand via the `viewSkill` tool.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -69,6 +69,27 @@ endif::add-copy-button-to-env-var[]
 --
 |int
 |`+++50+++`
+
+a| [[qlawkus-client_qlawkus-skills-max-index-chars]] [.property-path]##link:#qlawkus-client_qlawkus-skills-max-index-chars[`+++qlawkus.skills.max-index-chars+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.max-index-chars+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Size, in characters, that the injected list of skills may reach with descriptions. Above it the least recently used skills are listed by name only, and stay loadable via the `viewSkill` tool. Pinned skills keep their description longest.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_MAX_INDEX_CHARS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_MAX_INDEX_CHARS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++4000+++`
 
 a| [[qlawkus-client_qlawkus-skills-extractor-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-extractor-enabled[`+++qlawkus.skills.extractor.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]

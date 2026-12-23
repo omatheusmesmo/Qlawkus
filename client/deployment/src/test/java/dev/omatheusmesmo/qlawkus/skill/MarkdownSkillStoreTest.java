@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +39,11 @@ class MarkdownSkillStoreTest {
       @Override
       public int maxInjected() {
         return 50;
+      }
+
+      @Override
+      public int maxIndexChars() {
+        return 4000;
       }
 
       @Override
@@ -119,6 +126,24 @@ class MarkdownSkillStoreTest {
 
     assertEquals(names.stream().sorted().toList(),
         storeWithRoots(tempDir).index().stream().map(SkillSummary::name).toList());
+  }
+
+  @Test
+  void index_saysWhenASkillWasLastActiveAndWhetherItIsPinned() throws IOException {
+    writeSkill(tempDir, "never-used", "written long ago");
+    Files.setLastModifiedTime(tempDir.resolve("never-used").resolve("SKILL.md"), FileTime.from(Instant.EPOCH));
+    writeSkill(tempDir, "used", "written long ago too");
+    Files.setLastModifiedTime(tempDir.resolve("used").resolve("SKILL.md"), FileTime.from(Instant.EPOCH));
+    MarkdownSkillStore store = storeWithRoots(tempDir);
+
+    store.recordUse("used");
+    store.setPinned("used", true);
+
+    List<SkillSummary> index = store.index();
+    assertEquals(Instant.EPOCH, index.get(0).lastActiveAt());
+    assertFalse(index.get(0).pinned());
+    assertTrue(index.get(1).lastActiveAt().isAfter(Instant.EPOCH));
+    assertTrue(index.get(1).pinned());
   }
 
   @Test

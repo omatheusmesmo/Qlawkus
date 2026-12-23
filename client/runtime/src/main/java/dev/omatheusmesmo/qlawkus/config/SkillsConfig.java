@@ -31,11 +31,19 @@ public interface SkillsConfig {
 
     /**
      * Maximum number of skills whose name and description are injected into the system prompt
-     * each turn. Caps prompt growth as the library grows; the full body is always loadable on
-     * demand via the {@code viewSkill} tool.
+     * each turn, the most recently used first. Caps prompt growth as the library grows; the full
+     * body is always loadable on demand via the {@code viewSkill} tool.
      */
     @WithDefault("50")
     int maxInjected();
+
+    /**
+     * Size, in characters, that the injected list of skills may reach with descriptions. Above it the
+     * least recently used skills are listed by name only, and stay loadable via the {@code viewSkill}
+     * tool. Pinned skills keep their description longest.
+     */
+    @WithDefault("4000")
+    int maxIndexChars();
 
     /**
      * Passive distillation: after each completed turn, mine a reusable procedure from the

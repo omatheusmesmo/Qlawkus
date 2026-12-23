@@ -6,7 +6,7 @@ Behavior and configuration are documented for users in `site/content/skills.adoc
 
 Skills are the agent's **procedural** memory (how to do a recurring task), complementing the declarative memory in [cognition-memory.md](cognition-memory.md).
 Each skill is a `SKILL.md` file (YAML frontmatter `name` + `description` + Markdown body).
-Same discipline as memory: the index is **injected, not searched** - `SoulEngine` adds a `## Skills` block (name + description only, via `SkillIndexRenderer`, capped by `qlawkus.skills.max-injected`) every turn; the full body is loaded on demand with the `viewSkill` tool (progressive disclosure).
+Same discipline as memory: the index is **injected, not searched** - `SoulEngine` adds a `## Skills` block (name + description only, via `SkillIndexRenderer`, capped by `qlawkus.skills.max-injected` and `max-index-chars`: recency decides which entries keep their description, never their order, because the block is part of the prefix a provider caches) every turn; the full body is loaded on demand with the `viewSkill` tool (progressive disclosure).
 
 - **SPI**: `skill.SkillStore` (interface) with `Skill`/`SkillSummary` records.
   SKILL.md **parsing is delegated to the upstream `dev.langchain4j.skills` loaders** (`FileSystemSkillLoader`, agentskills.io spec, BOM-managed `dev.langchain4j:langchain4j-skills`); `SkillFrontmatter` owns only the **write** side (rendering a `Skill` back to frontmatter + body), which upstream does not provide.
