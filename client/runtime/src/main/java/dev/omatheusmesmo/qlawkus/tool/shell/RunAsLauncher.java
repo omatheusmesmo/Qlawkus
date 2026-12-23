@@ -19,7 +19,10 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -79,6 +82,8 @@ public class RunAsLauncher {
 
     private static final long LAUNCH_WAIT_SECONDS = 10;
 
+    private static final long PREPARATION_WAIT_SECONDS = 60;
+
     private static final List<String> USER_BIN_SUFFIXES = List.of(
             ".local/share/mise/shims",
             ".local/bin",
@@ -94,6 +99,10 @@ public class RunAsLauncher {
     private final Map<String, String> agentEnvironment;
 
     private final Function<String, Optional<String>> homeOf;
+
+    private volatile CompletableFuture<Void> preparation = CompletableFuture.completedFuture(null);
+
+    private volatile Thread preparing;
 
     private volatile Path trustedWorkspace;
 
@@ -178,6 +187,44 @@ public class RunAsLauncher {
             }
         }
         return String.join(":", directories);
+    }
+
+    /**
+     * Runs {@code work} on a thread of its own and holds back every command until it finishes, so the boot
+     * does not wait for the run-as user and no command runs before it is ready. When {@code work} throws,
+     * every command is refused with that reason until the next start.
+     */
+    public void prepareInBackground(Runnable work) {
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        preparation = done;
+        preparing = Thread.ofVirtual().name("run-as-preparation").unstarted(() -> {
+            try {
+                work.run();
+                done.complete(null);
+            } catch (RuntimeException | Error failure) {
+                Log.errorf("Run-as startup checks failed, every command is refused until the next start: %s",
+                        failure.getMessage());
+                done.completeExceptionally(failure);
+            }
+        });
+        preparing.start();
+    }
+
+    private void awaitPreparation() {
+        CompletableFuture<Void> pending = preparation;
+        if (Thread.currentThread() == preparing) {
+            return;
+        }
+        try {
+            pending.get(PREPARATION_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (ExecutionException failure) {
+            throw new LauncherException("the startup checks failed: " + failure.getCause().getMessage());
+        } catch (TimeoutException unfinished) {
+            throw new LauncherException("the startup checks are still running, try again in a moment");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new LauncherException("interrupted while waiting for the startup checks");
+        }
     }
 
     /**
@@ -361,6 +408,7 @@ public class RunAsLauncher {
         }
         validate(principalUser, agentUser);
         requireCommand(argv);
+        awaitPreparation();
         List<String> line = baseCommand(principalUser);
         environment(principalUser, overrides).forEach((variable, value) -> line.add(variable + "=" + value));
         line.addAll(argv);
@@ -389,6 +437,7 @@ public class RunAsLauncher {
             throw new IllegalStateException("run-as is not enabled");
         }
         requireCommand(argv);
+        awaitPreparation();
         StringBuilder framing = new StringBuilder();
         new TreeMap<>(secrets).forEach((variable, value) -> {
             requireVariable(variable, value);
