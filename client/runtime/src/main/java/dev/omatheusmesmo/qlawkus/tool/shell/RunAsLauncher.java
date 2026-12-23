@@ -452,29 +452,46 @@ public class RunAsLauncher {
     }
 
     /**
-     * Runs a trivial command through the launcher and returns what went wrong, or empty when it works.
+     * What one launch at startup found: why the launcher does not work, if it does not, whether
+     * {@code cleanup} succeeded and whether the run-as user can create files in the workspace.
      */
-    public Optional<String> probe() {
+    public record Startup(Optional<String> problem, boolean cleanedUp, boolean writable) {
+    }
+
+    /**
+     * Probes the launcher, runs {@code cleanup} and tests the workspace in a single launch, because each
+     * launch costs a {@code sudo} round trip that the boot would otherwise pay once per question.
+     */
+    public Startup startup(String cleanup, Path workspace) {
         if (!enabled()) {
-            return Optional.empty();
+            return new Startup(Optional.empty(), true, true);
         }
+        String script = "if ( " + cleanup + " ) >/dev/null 2>&1; then echo cleaned; fi\n"
+                + "if test -w \"$1\" && test -x \"$1\"; then echo writable; fi";
+        Process process = null;
         try {
-            Process process = start(List.of("/usr/bin/true"));
+            process = start(List.of(SHELL, "-c", script, "sh", workspace.toString()));
             if (!process.waitFor(LAUNCH_WAIT_SECONDS, TimeUnit.SECONDS)) {
-                process.destroyForcibly();
-                return Optional.of("the launcher did not answer within " + LAUNCH_WAIT_SECONDS + " seconds");
-            }
-            if (process.exitValue() == 0) {
-                return Optional.empty();
+                destroyTree(process);
+                return failed("the launcher did not answer within " + LAUNCH_WAIT_SECONDS + " seconds");
             }
             String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-            return Optional.of("exit " + process.exitValue() + (output.isEmpty() ? "" : ": " + output));
+            if (process.exitValue() != 0) {
+                return failed("exit " + process.exitValue() + (output.isEmpty() ? "" : ": " + output));
+            }
+            List<String> lines = output.lines().toList();
+            return new Startup(Optional.empty(), lines.contains("cleaned"), lines.contains("writable"));
         } catch (IOException | LauncherException failure) {
-            return Optional.of(failure.getMessage());
+            return failed(failure.getMessage());
         } catch (InterruptedException interrupted) {
+            destroyTree(process);
             Thread.currentThread().interrupt();
-            return Optional.of("interrupted while probing the launcher");
+            return failed("interrupted while probing the launcher");
         }
+    }
+
+    private static Startup failed(String problem) {
+        return new Startup(Optional.of(problem), false, false);
     }
 
     /**

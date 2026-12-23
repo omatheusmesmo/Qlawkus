@@ -102,15 +102,18 @@ public class RunAsStartupCheck {
         protectDirectories(protectedDirectories(), workspace);
         protectHome(home, workspace);
         runAs.trustWorkspace(workspace);
-        Optional<String> probeProblem = runAs.probe();
+        RunAsLauncher.Startup startup = runAs.startup(RunAsGitHubCredentials.LEGACY_CLEANUP, workspace);
+        Optional<String> probeProblem = startup.problem();
         probeProblem.ifPresentOrElse(
                 problem -> Log.errorf("Run-as launcher is not working, every command will fail until it is fixed "
                         + "(it never falls back to the agent's user): %s", problem),
                 () -> {
                     Log.infof("Commands run as '%s' through sudo", runAs.user());
-                    shareWorkspace(workspace);
+                    if (!startup.writable()) {
+                        shareWorkspace(workspace);
+                    }
                 });
-        githubCredentials.reconcile(probeProblem.orElse(null)).ifPresent(problem -> {
+        githubCredentials.reconcile(probeProblem.orElse(null), startup::cleanedUp).ifPresent(problem -> {
             throw new IllegalStateException("Run-as GitHub connection is unavailable: " + problem);
         });
         Optional<String> warning = warning(ignoredKeys());
@@ -230,7 +233,7 @@ public class RunAsStartupCheck {
     }
 
     private void shareWorkspace(Path workspace) {
-        if (!POSIX || runAs.canWrite(workspace)) {
+        if (!POSIX) {
             return;
         }
         Path real = realOf(workspace);

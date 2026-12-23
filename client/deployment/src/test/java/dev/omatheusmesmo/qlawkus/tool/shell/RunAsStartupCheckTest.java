@@ -63,6 +63,7 @@ class RunAsStartupCheckTest {
         githubCredentials = mock(RunAsGitHubCredentials.class);
         when(githubCredentials.reconcile()).thenReturn(Optional.empty());
         when(githubCredentials.reconcile(any())).thenReturn(Optional.empty());
+        when(githubCredentials.reconcile(any(), any())).thenReturn(Optional.empty());
         when(fixture.confinement.isRestrictToWorkspace()).thenReturn(true);
         agentConfig = mock(AgentConfig.class);
         AgentConfig.State stateConfig = mock(AgentConfig.State.class);
@@ -107,6 +108,41 @@ class RunAsStartupCheckTest {
     }
 
     @Test
+    void aHealthyBootLaunchesTheRunAsUserOnceAndStillRemovesLegacyCredentials() throws Exception {
+        when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
+        Path runAsHome = Files.createDirectories(directory.resolve("agentdev-home"));
+        Path legacy = Files.writeString(runAsHome.resolve(".git-credentials"), "legacy");
+        Path log = directory.resolve("once.log");
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus",
+                FakeSudo.working(directory, log).toString(), Map.of("PATH", "/usr/bin:/bin"),
+                user -> Optional.of(runAsHome.toString()));
+        githubCredentials = new RunAsGitHubCredentials(launcher, fixture.childEnvironment(launcher),
+                mock(GitHubCommandBroker.class));
+
+        check(launcher).check();
+
+        assertFalse(Files.exists(legacy));
+        assertEquals(1, FakeSudo.invocations(log).stream().filter(line -> line.startsWith("-n ")).count(),
+                FakeSudo.invocations(log).toString());
+    }
+
+    @Test
+    void legacyCredentialsThatCannotBeRemovedStillRefuseTheBoot() throws Exception {
+        when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
+        Path runAsHome = Files.createDirectories(directory.resolve("linked-home"));
+        Files.createSymbolicLink(runAsHome.resolve(".config"), directory.resolve("elsewhere"));
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus",
+                FakeSudo.working(directory, directory.resolve("linked.log")).toString(),
+                Map.of("PATH", "/usr/bin:/bin"), user -> Optional.of(runAsHome.toString()));
+        githubCredentials = new RunAsGitHubCredentials(launcher, fixture.childEnvironment(launcher),
+                mock(GitHubCommandBroker.class));
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> check(launcher).check());
+
+        assertTrue(refused.getMessage().contains("could not be removed"), refused.getMessage());
+    }
+
+    @Test
     void thereIsNoWarningWhenNothingIsIgnored() throws Exception {
         when(fixture.shellConfig.secretEnv()).thenReturn(Map.of());
         when(fixture.shellConfig.envAllowlist()).thenReturn(List.of("PATH", "HOME", "LC_*"));
@@ -134,7 +170,7 @@ class RunAsStartupCheckTest {
                 fixture.confinement, environment, realCredentials, agentConfig, secretsConfig, home);
 
         assertDoesNotThrow(startupCheck::check);
-        assertTrue(failingLauncher.probe().orElseThrow().contains("effective uid is not 0"));
+        assertTrue(failingLauncher.startup(":", directory).problem().orElseThrow().contains("effective uid is not 0"));
     }
 
     @Test
@@ -292,6 +328,7 @@ class RunAsStartupCheckTest {
     private RunAsLauncher unableToWrite(RunAsLauncher launcher) {
         RunAsLauncher spied = spy(launcher);
         doReturn(false).when(spied).canWrite(workspace);
+        doReturn(new RunAsLauncher.Startup(Optional.empty(), true, false)).when(spied).startup(any(), any());
         doReturn(workspace.resolve(".qlawkus.env")).when(fixture.confinement).envFilePath();
         return spied;
     }

@@ -113,8 +113,8 @@ class RunAsLauncherProcessTest {
     void theProbeReportsAWorkingLauncherAndNamesAFailingOne() throws Exception {
         Path log = directory.resolve("probe.log");
 
-        assertTrue(launcher(FakeSudo.working(directory, log)).probe().isEmpty());
-        Optional<String> failure = launcher(FakeSudo.refusing(directory, log, "sudo: a password is required")).probe();
+        assertTrue(launcher(FakeSudo.working(directory, log)).startup(":", directory).problem().isEmpty());
+        Optional<String> failure = launcher(FakeSudo.refusing(directory, log, "sudo: a password is required")).startup(":", directory).problem();
 
         assertTrue(failure.isPresent());
         assertTrue(failure.get().contains("a password is required"), failure.get());
@@ -122,7 +122,7 @@ class RunAsLauncherProcessTest {
 
     @Test
     void aMissingSudoBinaryFailsTheProbe() {
-        Optional<String> failure = launcher(directory.resolve("no-such-sudo")).probe();
+        Optional<String> failure = launcher(directory.resolve("no-such-sudo")).startup(":", directory).problem();
 
         assertTrue(failure.isPresent());
     }
