@@ -29,7 +29,8 @@ import java.util.function.Supplier;
  * bounded chance to surface relevant memory before the reply is generated.
  *
  * <p>Wired as the {@code retrievalAugmentor} of the agent AI service. Config-gated via
- * {@code qlawkus.agent.active-memory.*}; when disabled it injects nothing.
+ * {@code qlawkus.agent.active-memory.*}; when disabled it injects nothing, and a failed
+ * lookup costs the recalled facts and never the reply ({@link BestEffortRetriever}).
  */
 @ApplicationScoped
 public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
@@ -74,10 +75,10 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
       retriever = query -> List.of();
     }
     return DefaultRetrievalAugmentor.builder()
-        .contentRetriever(new MeteredContentRetriever(
+        .contentRetriever(new BestEffortRetriever(new MeteredContentRetriever(
             new WorkerScopedRetriever(new ExpiredFactFilter(retriever),
                 Arc.container().instance(WorkerMemoryPolicy.class).get()),
-            Arc.container().instance(AgentMeters.class).get()))
+            Arc.container().instance(AgentMeters.class).get())))
         .contentInjector(MEMORY_INJECTOR)
         .build();
   }

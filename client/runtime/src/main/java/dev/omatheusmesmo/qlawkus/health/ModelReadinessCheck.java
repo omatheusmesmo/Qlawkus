@@ -21,15 +21,18 @@ import java.time.Instant;
  * probe runs every few seconds, and an inference just to answer it would bill the owner for being
  * monitored.
  *
- * <p>Either circuit alone being open is not unreadiness. The primary failing while the secondary or the
+ * <p>An open chat circuit alone is not unreadiness. The primary failing while the secondary or the
  * Ollama fallback serves is degraded, not unable - taking the pod out of rotation there would turn a
- * provider incident into an outage. The check goes down only when a circuit is open <em>and</em> no
- * fallback is configured, which is the state where a request on that surface has nowhere left to go.
+ * provider incident into an outage. The check goes down only when the chat circuit is open <em>and</em>
+ * no fallback is configured, which is the state where a turn has nowhere left to go.
+ *
+ * <p>The embedding surface is reported as data and never decides the status: a turn whose memory lookup
+ * fails goes on without recalled facts, so the agent still answers.
  *
  * <p>A breaker never sees a permanent answer (a retired model, a revoked key, a wrong model name):
  * retrying it cannot help and falling back would hide it, so the guards skip both and the breaker
  * stays CLOSED while every turn fails. That case is read from {@link PermanentFailures} instead: a run
- * of consecutive permanent failures on either surface reports DOWN, naming the status, regardless of
+ * of consecutive permanent failures on the chat surface reports DOWN, naming the status, regardless of
  * the fallback, since a permanent failure never reaches it.
  *
  * <p>Because a breaker only opens after real failures, this reports UP on a fresh pod that has never
@@ -44,14 +47,16 @@ public class ModelReadinessCheck implements HealthCheck {
 
     static final String NAME = "qlawkus-model";
 
-    @Inject
-    ModelFallbackConfig config;
+    private final ModelFallbackConfig config;
+    private final WorkloadGuards workloads;
+    private final PermanentFailures failures;
 
     @Inject
-    WorkloadGuards workloads;
-
-    @Inject
-    PermanentFailures failures;
+    public ModelReadinessCheck(ModelFallbackConfig config, WorkloadGuards workloads, PermanentFailures failures) {
+        this.config = config;
+        this.workloads = workloads;
+        this.failures = failures;
+    }
 
     /**
      * Readiness answers whether this instance can serve, so only the interactive workload decides the
@@ -64,8 +69,7 @@ public class ModelReadinessCheck implements HealthCheck {
         CircuitBreakerState chat = stateOf(WorkloadGuards.CHAT, WorkloadContext.INTERACTIVE);
         CircuitBreakerState embedding = stateOf(WorkloadGuards.EMBEDDING, WorkloadContext.INTERACTIVE);
         boolean fallbackEnabled = config.fallbackEnabled();
-        boolean circuitBlocked =
-                (chat == CircuitBreakerState.OPEN || embedding == CircuitBreakerState.OPEN) && !fallbackEnabled;
+        boolean circuitBlocked = chat == CircuitBreakerState.OPEN && !fallbackEnabled;
 
         HealthCheckResponseBuilder response = HealthCheckResponse.named(NAME)
                 .withData("chatCircuit", chat.name())
@@ -74,8 +78,8 @@ public class ModelReadinessCheck implements HealthCheck {
                 .withData("fallbackEnabled", fallbackEnabled);
         Instant now = Instant.now();
         boolean chatBlocked = reportPermanent(response, WorkloadGuards.CHAT, now);
-        boolean embeddingBlocked = reportPermanent(response, WorkloadGuards.EMBEDDING, now);
-        response.status(!(circuitBlocked || chatBlocked || embeddingBlocked));
+        reportPermanent(response, WorkloadGuards.EMBEDDING, now);
+        response.status(!(circuitBlocked || chatBlocked));
 
         for (String workload : workloads.names()) {
             if (WorkloadContext.INTERACTIVE.equals(workload)) {
