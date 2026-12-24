@@ -51,6 +51,10 @@ public class ShellTool implements ApprovalSummary {
 
     static final Set<String> DEVTOOLS_IMAGE_EXECUTABLES = Set.of("git", "gh");
 
+    /** What mise installs for an executable whose name is not the name of the tool. */
+    static final Map<String, String> MISE_TOOLS = Map.of("mvn", "maven java", "npm", "node", "npx", "node",
+            "python3", "python", "pip", "python", "javac", "java");
+
     static final String TOOL_PERSISTENCE_NOTE =
             "User-space tools installed with mise, pip --user, or npm -g persist in the user home volume. "
                     + "System packages (apt) do not persist across container rebuilds; add them to "
@@ -477,7 +481,10 @@ public class ShellTool implements ApprovalSummary {
         }
         String message = "'" + executable + "' is not on the PATH of the Qlawkus process, so the command was not run. "
                 + "Install " + executable + " where Qlawkus runs.";
-        if (DEVTOOLS_IMAGE_EXECUTABLES.contains(executable)) {
+        if (isOnPath("mise", path)) {
+            message += " `mise use -g " + MISE_TOOLS.getOrDefault(executable, executable)
+                    + "` installs it for the agent's commands and keeps it in the home volume; ask the owner first.";
+        } else if (DEVTOOLS_IMAGE_EXECUTABLES.contains(executable)) {
             message += " In a container, build the devtools image (QLAWKUS_IMAGE_VARIANT=devtools), which ships git and gh.";
         }
         Log.warnf("ShellTool: %s", message);

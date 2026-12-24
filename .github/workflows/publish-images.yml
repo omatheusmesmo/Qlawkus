@@ -8,7 +8,8 @@ run-name: Publish images ${{ inputs.version || 'dev' }}
 # two per-architecture tags into the tag users pull. Both are the image
 # composition: they run on files with no database and switch to Postgres when a datasource is
 # configured, and carry the Google Workspace and Brag tools, whose databases stay off until their URL
-# is given. The devtools variant (git and gh) is built from source (QLAWKUS_IMAGE_VARIANT=devtools).
+# is given. The native job also puts its binary on the slim stage of the base (the -native-slim tags),
+# which leaves the developer toolchain out. The devtools variant (git and gh) is built from source (QLAWKUS_IMAGE_VARIANT=devtools).
 # Runs on every push to main (publishing dev and dev-native without tagging latest; back-to-back
 # pushes cancel superseded runs), is called by release-perform.yml with the release tag, and can be
 # dispatched by hand on a branch to rehearse the build (push defaults to false, so nothing leaves
@@ -267,6 +268,31 @@ jobs:
           bash scripts/check-devtools-image.sh "${IMAGE}"
           bash scripts/check-devcontainer-image.sh "${IMAGE}"
 
+      # The same binary on the slim stage of the base: the build stage comes from the layer cache of the
+      # image above, so this costs the runtime layers and not a second native compile.
+      - name: Build and check the slim image
+        if: matrix.name == 'native'
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+          LABELS: ${{ steps.meta.outputs.labels }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          SLIM="${IMAGE%-*}-slim-${{ matrix.arch }}"
+          labels=()
+          while IFS= read -r label; do
+            [ -z "${label}" ] || labels+=(--label "${label}")
+          done <<< "${LABELS}"
+          docker build --target slim --tag qlawkus-base:slim docker/workspace/.devcontainer
+          docker build --file "${{ matrix.dockerfile }}" "${labels[@]}" \
+            --build-arg QLAWKUS_COMPOSITION=image \
+            --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:slim \
+            --tag "${SLIM}" .
+          scripts/smoke-image.sh "${SLIM}"
+          scripts/check-image-isolation.sh "${SLIM}"
+          scripts/check-devcontainer-image.sh "${SLIM}" --slim
+          scripts/scan-image.sh "${SLIM}" "${RUNNER_TEMP}/image-scan/slim"
+          docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep qlawkus
+
       - name: Scan the image and write its SBOM
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}
@@ -289,12 +315,16 @@ jobs:
           IMAGE: ${{ steps.meta.outputs.tags }}
         run: |
           IMAGE="$(head -n1 <<< "${IMAGE}")"
-          for attempt in 1 2 3; do
-            if docker push "${IMAGE}"; then exit 0; fi
-            echo "push attempt ${attempt} failed" >&2
-            sleep $((attempt * 15))
-          done
-          exit 1
+          push() {
+            for attempt in 1 2 3; do
+              if docker push "$1"; then return 0; fi
+              echo "push attempt ${attempt} failed" >&2
+              sleep $((attempt * 15))
+            done
+            return 1
+          }
+          push "${IMAGE}"
+          if [ "${{ matrix.name }}" = native ]; then push "${IMAGE%-*}-slim-${{ matrix.arch }}"; fi
 
   manifest:
     name: Manifest ${{ matrix.name }}
@@ -314,6 +344,8 @@ jobs:
             suffix: ''
           - name: native
             suffix: -native
+          - name: native slim
+            suffix: -native-slim
     steps:
       - uses: docker/setup-buildx-action@v4
 

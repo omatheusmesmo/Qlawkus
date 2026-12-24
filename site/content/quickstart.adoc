@@ -156,19 +156,20 @@ a few minutes. A cached Maven repo (a BuildKit cache mount) makes later builds f
 
 === Prebuilt images
 
-Releases and pushes to `main` publish two images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
+Releases and pushes to `main` publish three images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
 
 * `ghcr.io/omatheusmesmo/qlawkus:latest-native` is the GraalVM binary on the Debian trixie dev container base, which starts faster than the JVM image. Start with this one.
+* `ghcr.io/omatheusmesmo/qlawkus:latest-native-slim` is the same binary without the developer toolchain: a download of 283 MiB instead of 727 MiB on `arm64`. Pick it when the agent will not work on code, or to add only the toolchains you want (see xref:workspace-image.adoc#_the_slim_image[The slim image]).
 * `ghcr.io/omatheusmesmo/qlawkus:latest` runs the same agent on a regular JVM on the same dev container base, which suits anyone who wants to attach a debugger or a Java agent.
 
-`latest` and `latest-native` follow the newest release. A version tag (for example `0.10.0`, with the
+`latest`, `latest-native` and `latest-native-slim` follow the newest release. A version tag (for example `0.10.0`, with the
 same suffix, such as `0.10.0-native`) pins a release, which is what a reproducible
-deployment should use. Every push to `main` also builds and publishes `dev` and `dev-native`
-without moving `latest`, so you can test unreleased changes without compiling locally.
+deployment should use. Every push to `main` also builds and publishes `dev`, `dev-native` and
+`dev-native-slim` without moving `latest`, so you can test unreleased changes without compiling locally.
 
 Every tag is a multi-architecture manifest for `linux/amd64` and `linux/arm64`, so the same `docker run` works on x86_64 and on aarch64 machines such as an Orange Pi 5: Docker picks the architecture for you. Add `-amd64` or `-arm64` to a tag to pin one of them.
 
-Both images keep agent state under `/home/default` (`qlawkus_workspace`) and need no database to start. They carry the Postgres backend and the Google Workspace and Brag tools too, each database switched off until you give it a JDBC URL. Both images also inherit the full developer toolchain (`git`, `gh`, `curl`, `jq`, `rg`, `build-essential`, `python3`, Node.js LTS, JDK 25, Maven, and `mise`) from `docker/workspace/.devcontainer/` and persist `agentdev` runtime tool installs under `/home/agentdev` (`qlawkus_agentdev_home`). See xref:workspace-image.adoc[Workspace Image] to add packages or runtime tools.
+All of them keep agent state under `/home/default` (`qlawkus_workspace`) and need no database to start. They carry the Postgres backend and the Google Workspace and Brag tools too, each database switched off until you give it a JDBC URL. `latest` and `latest-native` also inherit the full developer toolchain (`git`, `gh`, `curl`, `jq`, `rg`, `build-essential`, `python3`, Node.js LTS, JDK 25, Maven, and `mise`) from `docker/workspace/.devcontainer/` and persist `agentdev` runtime tool installs under `/home/agentdev` (`qlawkus_agentdev_home`). See xref:workspace-image.adoc[Workspace Image] to add packages or runtime tools.
 
 When running the native executable directly on Linux, install util-linux
 (`/usr/bin/script`) and coreutils (`/usr/bin/stty` and `/usr/bin/tty`) for PTY sessions.

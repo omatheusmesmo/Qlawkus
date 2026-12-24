@@ -6,9 +6,17 @@ set -euo pipefail
 # persists mise-installed tools across container recreates via the /home/agentdev volume,
 # and keeps booting against an existing legacy /home/default volume.
 #
-# Usage: scripts/check-devcontainer-image.sh <image>
+# With --slim it expects the slim base instead: the developer toolchain is absent, and one the owner adds
+# with mise runs and survives a new container.
+#
+# Usage: scripts/check-devcontainer-image.sh <image> [--slim]
 
-image="${1:?usage: $0 <image>}"
+image="${1:?usage: $0 <image> [--slim]}"
+variant="${2:-}"
+case "${variant}" in
+  ''|--slim) ;;
+  *) echo "usage: $0 <image> [--slim]" >&2; exit 2 ;;
+esac
 
 suffix="$$-$(date +%s)"
 agentdev_vol="qlawkus-check-agentdev-${suffix}"
@@ -50,33 +58,42 @@ fi
 echo "ok   agentdev has no sudo"
 
 echo "==> Checking required tools as agentdev"
-for check in \
-  "git --version" \
-  "gh --version" \
-  "curl --version" \
-  "jq --version" \
-  "rg --version" \
-  "gcc --version" \
-  "g++ --version" \
-  "make --version" \
-  "python3 --version" \
-  "python3 -m venv /tmp/venv-check && /tmp/venv-check/bin/python --version && rm -rf /tmp/venv-check" \
-  "pip --version" \
-  "node --version" \
-  "npm --version" \
-  "java -version 2>&1 | grep -E 'version \"25\\.'" \
-  "mvn --version" \
-  "mise --version"
-do
+checks=("git --version" "curl --version" "jq --version" "rg --version" "mise --version")
+[ -n "${variant}" ] || checks+=(
+  "gh --version"
+  "gcc --version"
+  "g++ --version"
+  "make --version"
+  "python3 --version"
+  "python3 -m venv /tmp/venv-check && /tmp/venv-check/bin/python --version && rm -rf /tmp/venv-check"
+  "pip --version"
+  "node --version"
+  "npm --version"
+  "java -version 2>&1 | grep -E 'version \"25\\.'"
+  "mvn --version"
+)
+for check in "${checks[@]}"; do
   out="$(run_as_agentdev "${check}" 2>&1)" || { echo "FAIL: ${check} -> ${out}" >&2; exit 1; }
   echo "ok   ${check%% *}: $(printf '%s\n' "${out}" | head -n 1)"
 done
 
-npm_prefix="$(run_as_agentdev 'npm config get prefix')"
-case "${npm_prefix}" in
-  /home/agentdev/*) echo "ok   npm prefix: ${npm_prefix}" ;;
-  *) echo "FAIL: expected npm prefix under /home/agentdev, got ${npm_prefix}" >&2; exit 1 ;;
-esac
+if [ -n "${variant}" ]; then
+  for tool in java mvn node npm python3 gcc make gh; do
+    if run_as_agentdev "command -v ${tool}" >/dev/null 2>&1; then
+      echo "FAIL: the slim image ships ${tool}" >&2
+      exit 1
+    fi
+  done
+  echo "ok   no developer toolchain in the image"
+  echo "==> Adding toolchains with mise"
+  run_as_agentdev 'mise use -g node@lts python@3.13 java@temurin-25 maven@3.9'
+else
+  npm_prefix="$(run_as_agentdev 'npm config get prefix')"
+  case "${npm_prefix}" in
+    /home/agentdev/*) echo "ok   npm prefix: ${npm_prefix}" ;;
+    *) echo "FAIL: expected npm prefix under /home/agentdev, got ${npm_prefix}" >&2; exit 1 ;;
+  esac
+fi
 
 echo "==> Checking mise persistence across container recreate"
 run_as_agentdev 'mise use -g shfmt@3.10.0'
@@ -87,6 +104,17 @@ shfmt_version="$(docker run --rm --entrypoint sh --user 185 -v "${agentdev_vol}:
   _ "${run_as_path}")"
 [ -n "${shfmt_version}" ] || { echo "FAIL: mise tool shfmt did not survive container recreate" >&2; exit 1; }
 echo "ok   mise tool persisted across container recreate: shfmt ${shfmt_version}"
+
+if [ -n "${variant}" ]; then
+  docker run -d --name "${probe_container}" --entrypoint sh --user 185 \
+    -v "${agentdev_vol}:/home/agentdev" "${image}" -c 'sleep 600' >/dev/null
+  for check in "node --version" "npm --version" "python3 --version" "java -version" "mvn --version"; do
+    out="$(run_as_agentdev "${check}" 2>&1)" \
+      || { echo "FAIL: ${check} after a container recreate -> ${out}" >&2; exit 1; }
+    echo "ok   added ${check%% *}: $(printf '%s\n' "${out}" | head -n 1)"
+  done
+  docker rm -f "${probe_container}" >/dev/null
+fi
 
 echo "==> Checking legacy /home/default volume compatibility and isolation"
 docker run --rm --entrypoint sh --user 0 -v "${legacy_vol}:/home/default" "${image}" -c \
