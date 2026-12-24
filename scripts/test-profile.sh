@@ -6,6 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 profile="$here/perf/profile.sh"
 model="$here/perf/scripted-model.py"
+stacks="$here/perf/native-stacks.py"
 work="$(mktemp -d)"
 model_pid=""
 failures=0
@@ -75,6 +76,54 @@ expect "a nested step counts for the outer one" 0 "40 BetaProcessor.setup" \
   "$profile" --build-steps "$work/start.collapsed"
 expect "time outside any step is named" 0 "60 (outside any build step)" \
   "$profile" --build-steps "$work/start.collapsed"
+
+expect "lists the phases of a native start" 0 "start/phases.txt" "$profile" --list-artifacts --native
+expect "lists the heap dump of a native run" 0 "memory/heap.hprof" "$profile" --list-artifacts --native
+fill "$work/native" --native
+expect "a complete native run passes" 0 "" "$profile" --check "$work/native" --native
+rm "$work/native/turn/alloc.html"
+expect "a missing native artifact is named" 1 "missing or empty: turn/alloc.html" \
+  "$profile" --check "$work/native" --native
+fill "$work/native-start" --native --scenario start
+expect "a native start needs no recording" 0 "" "$profile" --check "$work/native-start" --native --scenario start
+
+cat > "$work/start.script" <<'SAMPLES'
+sh   7 10.000000:
+	ffffffff begin_new_exec
+
+app   7 10.001000:
+	    1000 [unknown]
+	    2000 IsolateEnterStub__JavaMainWrapper__run__cXbfAhOWcF90761nQYco7L
+
+app   7 10.003000:
+	    3000 SmallRyeConfig_buildMappings_cXbfAhOWcF90761nQYco7L
+	    2500 Quarkus_run_kq1JvXqgO5mSSYGbZyLdPA
+	    2000 IsolateEnterStub__JavaMainWrapper__run__cXbfAhOWcF90761nQYco7L
+
+pool thread-1   9 10.004000:
+	    9000 Worker_run_cXbfAhOWcF90761nQYco7L
+
+app   7 10.005000:
+	    4500 Bean_create_cXbfAhOWcF90761nQYco7L
+	    4000 AlphaProcessor$setup123_deploy_0_qebFO65qNg3w6hv0y2wD6D
+	    2500 Quarkus_run_kq1JvXqgO5mSSYGbZyLdPA
+	    2000 IsolateEnterStub__JavaMainWrapper__run__cXbfAhOWcF90761nQYco7L
+
+app   7 10.007000:
+	    4000 ocessor$openSocket1360782980_deploy_0_4kMQ0nV9dXb3qkEJ0rmW2c
+	    2500 Quarkus_run_kq1JvXqgO5mSSYGbZyLdPA
+	    2000 IsolateEnterStub__JavaMainWrapper__run__cXbfAhOWcF90761nQYco7L
+SAMPLES
+expect "native stacks start at the thread and lose their hash" 0 \
+  "app;IsolateEnterStub__JavaMainWrapper__run_;Quarkus_run;SmallRyeConfig_buildMappings 1" \
+  "$stacks" collapse "$work/start.script"
+expect "a thread name with a space stays whole" 0 "pool thread-1;Worker_run 1" "$stacks" collapse "$work/start.script"
+expect "native start time is counted per build step" 0 "1.0 AlphaProcessor.setup" "$stacks" build-steps "$work/start.script"
+expect "a step whose class was cut keeps its method" 0 "1.0 openSocket" "$stacks" build-steps "$work/start.script"
+expect "the configuration phase starts with Quarkus" 0 "3.0 1.0 configuration" "$stacks" phases "$work/start.script"
+expect "the extension phase starts at the first step" 0 "5.0 2.0 extension start" "$stacks" phases "$work/start.script"
+grep -v JavaMainWrapper "$work/start.script" > "$work/stripped.script"
+expect "an image without symbols says what is missing" 1 "DeleteLocalSymbols" "$stacks" phases "$work/stripped.script"
 
 python3 "$model" --port 0 --port-file "$work/port" > "$work/model.log" 2>&1 &
 model_pid=$!

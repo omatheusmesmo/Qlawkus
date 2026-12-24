@@ -63,3 +63,59 @@ jobs:
           name: jvm-profile
           path: target/profile
           retention-days: 90
+
+  native:
+    name: Native profile of markdown-only
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim Disk Space
+        run: .github/ci-prerequisites.sh
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2
+          key: m2-${{ runner.os }}-build-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.mvn/extensions.xml') }}
+          restore-keys: |
+            m2-${{ runner.os }}-build-
+            m2-${{ runner.os }}-
+
+      - name: Build the markdown-only distribution
+        run: ./mvnw -B -ntp install -pl integration-tests/markdown-only,client/deployment,observability/deployment -am -DskipTests -DskipITs -Dno-format
+
+      # The published image keeps no symbols: https://quarkus.io/guides/native-reference#profile-runtime-behaviour
+      - name: Build its native image with symbols
+        run: >-
+          ./mvnw -B -ntp package -pl integration-tests/markdown-only -Pnative -DskipTests -DskipITs -Dno-format
+          -Dquarkus.native.container-build
+          -Dquarkus.native.monitoring=jfr,heapdump,jcmd,nmt
+          -Dquarkus.native.additional-build-args=-H:-DeleteLocalSymbols,-H:+PreserveFramePointer
+
+      - name: Allow and install perf
+        run: |
+          sudo sysctl -q kernel.perf_event_paranoid=1 kernel.kptr_restrict=0
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y "linux-tools-$(uname -r)" > /dev/null
+
+      - name: Profile it
+        run: scripts/perf/profile.sh integration-tests/markdown-only/target/*-runner --out target/profile
+
+      - name: Write the job summary
+        run: cat target/profile/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the profile
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: native-profile
+          path: target/profile
+          retention-days: 90
