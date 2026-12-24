@@ -6,8 +6,10 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * The keystore password of a deployment that configures none: a random value kept in an owner-only file
@@ -25,6 +27,7 @@ import java.util.Optional;
 final class KeystorePasswordFile {
 
     private static final int PASSWORD_BYTES = 32;
+    private static final Pattern GENERATED = Pattern.compile("[A-Za-z0-9_-]{43}");
 
     private KeystorePasswordFile() {
     }
@@ -45,6 +48,14 @@ final class KeystorePasswordFile {
         } catch (IOException e) {
             throw new IllegalStateException("Unable to read the keystore password file " + file, e);
         }
+    }
+
+    /** Whether {@code password} is the one in the file and looks like what {@link #readOrCreate} generates. */
+    static boolean generated(Path keystore, char[] password) {
+        return read(keystore)
+                .filter(stored -> Arrays.equals(stored, password))
+                .filter(stored -> GENERATED.matcher(new String(stored)).matches())
+                .isPresent();
     }
 
     static char[] readOrCreate(Path keystore) {
