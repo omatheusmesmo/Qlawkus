@@ -841,7 +841,7 @@ The job then runs `scripts/check-footprint.sh`, which compares each distribution
 | RSS at startup, RSS after first request | 3% | 3% | 0.7%
 |===
 
-The baseline is the nightly run of 2026-12-24, the first to measure both binaries on Quarkus 4 with the full app's libraries trimmed. The margins come from the 17 nightly runs on `main` that measured between 2026-10-29 and 2026-11-20. The `source` field of the file names them all. Hosted runners differ in speed from night to night, so the start time has a wide margin: it catches a start that got much slower, not one a few milliseconds slower. It uses the median because the first start reads the binary from a cold disk, and one such run moves the average of three by half. Native build peak RSS and build time are recorded and not compared.
+The baseline is the nightly run of 2026-12-24, the first to measure both binaries on Quarkus 4 with the full app's libraries trimmed. The binary sizes come from the next one, which has no unused token tables and Discord methods. The margins come from the 17 nightly runs on `main` that measured between 2026-10-29 and 2026-11-20. The `source` field of the file names them all. Hosted runners differ in speed from night to night, so the start time has a wide margin: it catches a start that got much slower, not one a few milliseconds slower. It uses the median because the first start reads the binary from a cold disk, and one such run moves the average of three by half. Native build peak RSS and build time are recorded and not compared.
 
 * A baseline measure or distribution that was not measured fails, so a binary that stops starting cannot pass unnoticed.
 * A measure or distribution with no entry in the baseline is listed as `no baseline` and does not fail. To put it under the gate, add its `value` and `margin_percent`.
@@ -871,6 +871,29 @@ The same nightly build keeps a report of what went into both binaries, as the `n
 The build log, in the `native-binaries` artifact, prints the ten largest origins of code and object types of the image heap next to these totals. The HTML report of `--emit build-report` is not among them, because it needs Oracle GraalVM and the build uses Mandrel.
 
 `-Dnative.report` turns on two options, for those two modules only: `quarkus.native.enable-reports` and the Mandrel option `-H:+GenerateEmbeddedResourcesFile`. Both write files next to the binary and neither changes what is compiled or how, so the report comes from the binary that is measured. They do cost the compiler time and memory, so read _native build peak RSS_ and the build time as numbers of a build with the report on.
+
+[#_native_build_options]
+=== Build options
+
+The native build keeps the defaults of the compiler: `-O2`, the serial collector and no heap limit of its own, so the maximum heap is 80% of the memory the container may use. The alternatives were measured on 2026-12-24 with the full app on x86-64, all on one runner: two rounds of `scripts/measure-native.sh`, each followed by 220 chat turns of three model calls and two tools against the scripted model. CPU per turn leaves out the first 20.
+
+[cols="3,1,1,1,1",options="header"]
+|===
+|Option |Binary |RSS at startup |Peak RSS after the turns |CPU per turn
+
+|`-O2` (in use) |304 MiB |207 MiB |548 MiB |223 ms
+|`-Os` |252 MiB |194 MiB |505 MiB |287 ms
+|`-O1` |304 MiB |208 MiB |571 MiB |225 ms
+|`-O2`, started with `-Xmx128m` |304 MiB |207 MiB |358 MiB |233 ms
+|`-O2`, started with `-Xmn8m` |304 MiB |180 MiB |319 MiB |345 ms
+|===
+
+* `-Os` is not used because the start gets slower with the stored facts. One boot per state, with `scripts/perf/measure-growth.py`, went from 0.9 s to 1.2 s with 1000 facts and from 10.3 s to 15.7 s with 20000 facts and a limit of 1 GiB. On an empty state it costs 13 ms.
+* `-O1` saves nothing.
+* A heap limit of 128 MiB does not hold a large state: with 20000 facts the agent was not ready after 300 seconds. Limits of 256 MiB and 512 MiB were ready, with no saving that repeated from one state to another.
+* `-Xmn8m` collects a small young generation more often, which costs about 55% more CPU per turn.
+
+The heap options are read at start, so an owner with a small state can pass one without a new build, as an argument of the container: `docker run ... ghcr.io/omatheusmesmo/qlawkus:latest-native -Xmx128m`.
 
 [#_as_the_state_grows]
 == As the state grows
