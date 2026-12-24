@@ -22,6 +22,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.KeyStore;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -34,6 +35,7 @@ import java.util.concurrent.FutureTask;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.PBEParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
@@ -49,6 +51,9 @@ import javax.crypto.spec.SecretKeySpec;
 final class KeystoreSecrets {
 
     private static final String TYPE = "PKCS12";
+    private static final String ENTRY_ALGORITHM = "PBEWithHmacSHA256AndAES_256";
+    private static final int GENERATED_PASSWORD_ITERATIONS = 1000;
+    private static final int SALT_BYTES = 20;
     private static final int MAX_READERS = 4;
     private static final int ENTRIES_PER_READER = 4;
     private static final boolean SUPPORTS_POSIX =
@@ -192,11 +197,50 @@ final class KeystoreSecrets {
     static synchronized void put(Path file, char[] password, String alias, String value) {
         try {
             KeyStore keyStore = loadOrCreate(file, password);
-            keyStore.setEntry(alias, new KeyStore.SecretKeyEntry(secretKey(value)),
-                    new KeyStore.PasswordProtection(password));
+            KeyStore.PasswordProtection protection = new KeyStore.PasswordProtection(password);
+            if (KeystorePasswordFile.generated(file, password)) {
+                GeneratedPasswordProtection lowered = new GeneratedPasswordProtection(password);
+                lowerDerivationCost(keyStore, password, lowered);
+                protection = lowered.next();
+            }
+            keyStore.setEntry(alias, new KeyStore.SecretKeyEntry(secretKey(value)), protection);
             save(keyStore, file, password);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to write secret to keystore at " + file, e);
+        }
+    }
+
+    /**
+     * The key derivation exists to slow down guessing a password a person chose. The generated one is 256 random
+     * bits, so its entries take a tenth of the JDK's 10000 rounds, which every start pays once per entry. Each
+     * entry gets a salt of its own. The random source is an instance field because a static one would be seeded
+     * while the native image is built.
+     */
+    private static final class GeneratedPasswordProtection {
+
+        private final SecureRandom random = new SecureRandom();
+        private final char[] password;
+
+        private GeneratedPasswordProtection(char[] password) {
+            this.password = password;
+        }
+
+        KeyStore.PasswordProtection next() {
+            byte[] salt = new byte[SALT_BYTES];
+            random.nextBytes(salt);
+            return new KeyStore.PasswordProtection(password, ENTRY_ALGORITHM,
+                    new PBEParameterSpec(salt, GENERATED_PASSWORD_ITERATIONS));
+        }
+    }
+
+    /** Protects every secret again, so a store written by an earlier release starts faster after one write. */
+    private static void lowerDerivationCost(KeyStore keyStore, char[] password,
+            GeneratedPasswordProtection lowered) throws GeneralSecurityException {
+        for (String alias : Collections.list(keyStore.aliases())) {
+            if (keyStore.entryInstanceOf(alias, KeyStore.SecretKeyEntry.class)
+                    && keyStore.getKey(alias, password) instanceof SecretKey key) {
+                keyStore.setEntry(alias, new KeyStore.SecretKeyEntry(key), lowered.next());
+            }
         }
     }
 
