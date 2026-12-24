@@ -126,8 +126,6 @@ public class ShellTool implements ApprovalSummary {
         this.maxOutputBytes = shellConfig.maxOutputBytes();
         this.maxOutputLines = shellConfig.maxOutputLines();
         this.defaultTimeout = shellConfig.defaultTimeout();
-        cachedPathCommands = scanPath();
-        Log.infof("ShellTool: PATH scan found %d available commands", cachedPathCommands.size());
     }
 
     @Tool("Run a shell command and return structured results: stdout, stderr, exit code, and duration. " +
@@ -320,9 +318,9 @@ public class ShellTool implements ApprovalSummary {
     @Tool("Discover the execution environment: OS, default shell, workspace path, and available CLI tools. " +
             "Set refresh=true to rescan PATH for newly installed commands.")
     public EnvironmentResult listEnvironment(boolean refresh) {
-        if (refresh) {
+        if (refresh || cachedPathCommands == null) {
             cachedPathCommands = scanPath();
-            Log.infof("ShellTool: PATH rescan found %d available commands", cachedPathCommands.size());
+            Log.infof("ShellTool: PATH scan found %d available commands", cachedPathCommands.size());
         }
 
         String os = System.getProperty("os.name", "unknown");
