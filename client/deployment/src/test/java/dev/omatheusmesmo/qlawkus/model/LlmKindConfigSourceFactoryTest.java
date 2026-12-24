@@ -101,7 +101,7 @@ class LlmKindConfigSourceFactoryTest {
     private static final String SECONDARY_CHAT_MODEL = "quarkus.langchain4j.openai.\"secondary\".chat-model.model-name";
     private static final String SECONDARY_ENABLED = "qlawkus.model.secondary-enabled";
     private static final String SUPER = "nvidia/nemotron-3.5-super-vl-120b-a12b";
-    private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
+    private static final String QWEN = "qwen/qwen4-35b-a3b";
 
     private static SmallRyeConfig configWith(Map<String, String> overrides) {
         return new SmallRyeConfigBuilder()
@@ -119,11 +119,11 @@ class LlmKindConfigSourceFactoryTest {
     }
 
     @Test
-    void nvidiaKindEnablesLightningAsSecondaryOnTheSameEndpointWithThePrimarysKey() {
+    void nvidiaKindEnablesQwenAsSecondaryOnTheSameEndpointWithThePrimarysKey() {
         SmallRyeConfig config = configWith(Map.of("LLM_KIND", "nvidia", "LLM_API_KEY", "nvapi-secret"));
 
         assertEquals("true", config.getConfigValue(SECONDARY_ENABLED).getValue());
-        assertEquals(LIGHTNING, config.getConfigValue(SECONDARY_CHAT_MODEL).getValue());
+        assertEquals(QWEN, config.getConfigValue(SECONDARY_CHAT_MODEL).getValue());
         assertEquals(NVIDIA_BASE_URL, config.getConfigValue(SECONDARY_BASE_URL).getValue());
         assertEquals("nvapi-secret", config.getConfigValue(SECONDARY_API_KEY).getValue());
     }

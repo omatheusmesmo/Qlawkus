@@ -15,13 +15,15 @@ import java.util.Optional;
  * <p>Chat model names move fast and are meant to be refreshed here periodically; they are always
  * overridable via {@code LLM_CHAT_MODEL} (and {@code LLM_SECONDARY_CHAT_MODEL} for the secondary).
  * The NVIDIA default is {@code nvidia/nemotron-3.5-super-vl-120b-a12b}, with
- * {@code nvidia/nemotron-3.5-lightning-30b-a3b} as the secondary tier on the same endpoint and key, ahead
+ * {@code qwen/qwen4-35b-a3b} as the secondary tier on the same endpoint and key, ahead
  * of the Ollama fallback. NIM stops serving a model with little notice: {@code z-ai/glm-5.3} went on
  * 2026-10-28, and its successor {@code nvidia/nemotron-3-ultra-550b-a55b} answered 404 on 2026-12-24 while still
  * listed. Measured against NIM that day on eight multi-step tool tasks, three runs each: Super finished
  * 24 of 24 at a median of 9 seconds a task and answered 40 requests in a minute with none refused;
- * {@code qwen/qwen4-35b-a3b} also finished 24 but took 16 seconds and had 10 of 40 refused; Lightning
- * finished 18 with none refused, enough for a tier that takes every turn while the primary is failing.
+ * Qwen also finished 24 but took 16 seconds and had 10 of 40 refused, which is why it comes second.
+ * {@code nvidia/nemotron-3.5-lightning-30b-a3b}, the secondary before it, had none refused but finished 18,
+ * and it acted on instructions written inside a web page although the page is marked as data; Super and Qwen
+ * did not. A tier that answers whenever the primary fails has to be one that resists that.
  * The larger candidates (Kimi K3.1 Pro, Step 5, GLM 5.3 Flash, MiniMax M3.1 Flash) gave no answer within
  * 90 seconds. Embedding
  * model/dimension/input-type are stable per provider, but not forever: NVIDIA retired {@code nv-embedqa-e5-v5} on 2026-08-25, and its successor
@@ -37,7 +39,7 @@ public enum ProviderKind {
     // REJECT it, so it must not be sent for them.
     OPENAI("https://api.openai.com/v1/", "gpt-5-mini", null, "text-embedding-3-large", 1024, null, true, 128_000),
     NVIDIA("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-super-vl-120b-a12b",
-            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "qwen/qwen4-35b-a3b",
             "nvidia/nemotron-3.5-embed-1b", 2048, "passage", false, 131_072),
     DEEPSEEK("https://api.deepseek.com", "deepseek-v4-flash", null, "deepseek-embed", 1024, null, false, 128_000),
     MISTRAL("https://api.mistral.ai/v1", "mistral-large-latest", null, "mistral-embed", 1024, null, false, 128_000),
