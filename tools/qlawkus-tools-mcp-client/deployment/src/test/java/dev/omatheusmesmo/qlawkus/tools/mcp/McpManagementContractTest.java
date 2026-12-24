@@ -5,7 +5,9 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.*;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
@@ -48,6 +50,8 @@ class McpManagementContractTest {
     QlawToolProvider provider;
     @Inject
     KeystoreSecretWriter secrets;
+    @Inject
+    UnseenAddressGuard addresses;
 
     @BeforeEach
     @AfterEach
@@ -66,6 +70,7 @@ class McpManagementContractTest {
             var connection = new McpConnection("docs", McpTransport.HTTP, true, server.url(), List.of(), Map.of(), Map.of(), null);
             var args = FakeMcpProtocol.JSON.createObjectNode().put("confirm", true);
             args.set("connection", FakeMcpProtocol.JSON.valueToTree(connection));
+            addresses.shown("mcp-contract", List.of(UserMessage.from("Connect the docs server at " + server.url())));
             String configured = McpRegistryContractTest.executor(initial, "configureMcpConnection").execute(
                     ToolExecutionRequest.builder().id("configure").name("configureMcpConnection")
                             .arguments(args.toString()).build(), "mcp-contract");

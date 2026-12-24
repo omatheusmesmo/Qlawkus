@@ -91,6 +91,11 @@ class ApprovalSummaryCardTest {
             public int previewMaxChars() {
                 return 200;
             }
+
+            @Override
+            public boolean holdUnseenAddresses() {
+                return true;
+            }
         };
         service = new ApprovalService(new FileApprovalStore(root, 100), config, tools, notifier,
                 text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),

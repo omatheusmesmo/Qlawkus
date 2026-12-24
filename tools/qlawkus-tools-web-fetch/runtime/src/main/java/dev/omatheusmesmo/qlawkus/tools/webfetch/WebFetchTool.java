@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
@@ -12,6 +15,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 import org.jboss.logging.Logger;
 
 /**
@@ -21,7 +25,7 @@ import org.jboss.logging.Logger;
  */
 @QlawTool
 @ApplicationScoped
-public class WebFetchTool {
+public class WebFetchTool implements ApprovalSummary {
 
     private static final Logger LOG = Logger.getLogger(WebFetchTool.class);
     private static final int MAX_URL_CHARS = 2000;
@@ -69,6 +73,16 @@ public class WebFetchTool {
         } catch (TransientHttpException transientFailure) {
             return "The site could not be reached after retrying (" + transientFailure.getMessage() + ").";
         }
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return WebFetchSummaries.TABLE.describe(toolName, arguments);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return WebFetchSummaries.TABLE.describe(toolName, arguments, language);
     }
 
     private String render(PageFetcher.Page page, boolean markdown) {

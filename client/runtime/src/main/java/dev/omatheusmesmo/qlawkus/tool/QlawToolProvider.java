@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -91,6 +92,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     @Inject
     ApprovalPolicy approvalPolicy;
+
+    @Inject
+    UnseenAddressGuard addresses;
 
     @Inject
     AgentDeliveryContext delivery;
@@ -240,7 +244,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
 
     private ToolExecutor gated(String name, ToolExecutor invoker) {
         ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
-        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, approvals, delivery);
+        ApprovalToolExecutor.CallHold hold = addresses == null ? ApprovalToolExecutor.CallHold.NONE : addresses::holds;
+        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, hold, approvals, delivery);
     }
 
     private ToolExecutor guardRereads(Object tool, String name, ToolExecutor invoker) {

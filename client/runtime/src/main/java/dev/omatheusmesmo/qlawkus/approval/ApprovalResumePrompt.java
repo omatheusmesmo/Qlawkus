@@ -11,12 +11,13 @@ import java.util.List;
 final class ApprovalResumePrompt {
 
     static final int RELATED_MAX = 20;
+    static final String HEADER = "Owner decision on approval request ";
 
     private ApprovalResumePrompt() {
     }
 
     static String render(ApprovalRequest request, List<ApprovalRequest> related) {
-        String header = "Owner decision on approval request " + request.id() + " for tool " + request.toolName()
+        String header = HEADER + request.id() + " for tool " + request.toolName()
                 + ": ";
         String message = header + outcome(request);
         if (related.isEmpty()) {

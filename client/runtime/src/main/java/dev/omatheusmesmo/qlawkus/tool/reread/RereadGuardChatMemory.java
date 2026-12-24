@@ -5,6 +5,7 @@ import dev.langchain4j.memory.ChatMemory;
 import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * Shows the {@link RereadGuard} what the model is about to see. The synchronous tool loop builds each request from
@@ -15,10 +16,21 @@ public final class RereadGuardChatMemory implements HistoryViewChatMemory {
 
     private final ChatMemory delegate;
     private final RereadGuard guard;
+    private final BiConsumer<Object, List<ChatMessage>> observer;
 
     public RereadGuardChatMemory(ChatMemory delegate, RereadGuard guard) {
+        this(delegate, guard, (id, context) -> {
+        });
+    }
+
+    /**
+     * The observer is given the conversation id and the messages of every request, as the model gets them.
+     */
+    public RereadGuardChatMemory(ChatMemory delegate, RereadGuard guard,
+            BiConsumer<Object, List<ChatMessage>> observer) {
         this.delegate = delegate;
         this.guard = guard;
+        this.observer = observer;
     }
 
     /**
@@ -40,7 +52,7 @@ public final class RereadGuardChatMemory implements HistoryViewChatMemory {
 
     @Override
     public List<ChatMessage> messages() {
-        return guard.outgoing(delegate.id(), delegate.messages());
+        return outgoing(delegate.messages());
     }
 
     @Override
@@ -61,8 +73,13 @@ public final class RereadGuardChatMemory implements HistoryViewChatMemory {
 
     @Override
     public List<ChatMessage> view(List<ChatMessage> history) {
-        return guard.outgoing(delegate.id(),
-                delegate instanceof HistoryViewChatMemory compacting ? compacting.view(history) : history);
+        return outgoing(delegate instanceof HistoryViewChatMemory compacting ? compacting.view(history) : history);
+    }
+
+    private List<ChatMessage> outgoing(List<ChatMessage> context) {
+        List<ChatMessage> messages = guard.outgoing(delegate.id(), context);
+        observer.accept(delegate.id(), messages);
+        return messages;
     }
 
     @Override

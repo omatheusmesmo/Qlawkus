@@ -345,5 +345,10 @@ class ApprovalResumeListenerTest {
         public int previewMaxChars() {
             return 200;
         }
+
+        @Override
+        public boolean holdUnseenAddresses() {
+            return true;
+        }
     }
 }

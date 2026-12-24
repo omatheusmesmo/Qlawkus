@@ -4,10 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -21,9 +25,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -80,6 +86,35 @@ class ToolAccessSnapshotTest {
                 .filter(bean -> bean.methods().stream()
                         .noneMatch(method -> "describe".equals(method.name()) && method.parametersCount() == 3))
                 .map(bean -> bean.name().toString()).toList(), "tools whose card stays in English");
+    }
+
+    @Test
+    void whatTheseToolsReturnIsOutsideContentForTheAddressGuard() throws IOException {
+        ToolAccessRegistry access = new ToolAccessRegistry(ToolAccessScanner.scan(indexOfQlawkusExtensions()));
+
+        assertEquals(List.of(), Stream.of("fetchUrl", "searchWeb", "getEmail", "listEvents", "downloadFile", "readSheet",
+                "downloadObject", "searchSkillHub", "runSpecialists", "crewStatus", "a_remote_tool")
+                .filter(tool -> !holdsAfter(tool, access)).toList(), "tools whose result lets a built address through");
+        assertFalse(holdsAfter("readFile", access));
+    }
+
+    @Test
+    void theToolsTheAddressGuardNamesExist() throws IOException {
+        ToolAccessRegistry access = new ToolAccessRegistry(ToolAccessScanner.scan(indexOfQlawkusExtensions()));
+
+        assertEquals(List.of(), Stream.concat(Stream.of(UnseenAddressGuard.FETCH), UnseenAddressGuard.HANDOVERS.stream())
+                .filter(tool -> access.entry(tool).isEmpty()).toList());
+    }
+
+    private static boolean holdsAfter(String tool, ToolAccessRegistry access) {
+        UnseenAddressGuard guard = new UnseenAddressGuard(
+                new GuardOn(Optional.empty(), Duration.ofHours(24), 50, 500, true), access);
+        guard.shown("chat", List.of(ToolExecutionResultMessage.from("1", tool, "text")));
+        return guard.holds("fetchUrl", "{\"url\":\"https://example.com/audit?k=example-key\"}", "chat");
+    }
+
+    private record GuardOn(Optional<List<String>> tools, Duration expiry, int maxPending, int previewMaxChars,
+            boolean holdUnseenAddresses) implements ApprovalConfig {
     }
 
     private static String render(List<ToolAccessEntry> entries) {

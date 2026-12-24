@@ -26,6 +26,13 @@ A Telegram webhook callback needs the configured secret header (403 otherwise).
 Slack has no buttons (no interactivity endpoint).
 Documented in `site/content/approvals.adoc`.
 
+## Address guard (`UnseenAddressGuard`)
+
+`ApprovalToolExecutor` takes a `CallHold` beside the per-tool predicate: a hold is decided from the arguments, so the tool itself stays ungated. `UnseenAddressGuard` is the only one.
+Its evidence is the exact context of the last request, handed over by `RereadGuardChatMemory` through `RoutingChatMemoryProvider` (`view` on the sync path, `messages()` on the streaming path), so a new chat memory must keep that wrapper; a conversation the guard was never shown is held.
+An address counts as known only from text the model could not have written: owner messages (not the one starting with `ApprovalResumePrompt.HEADER`, which quotes the held call) and, for `FETCH` and `HANDOVERS`, page and search results whose own call did not carry it. Never add a source the model can write to (a sheet, an event, a crew report) to `PAGES`: it could store an address and read it back.
+`HANDOVERS` lists the tools whose text becomes a user message in another turn. A new tool that starts a turn goes there, and a new tool group that returns text from outside goes in `OUTSIDE`. `ToolAccessSnapshotTest` checks both lists against the real tools.
+
 ## Access classes (`client/runtime/.../tool/access`, `ToolAccessScanner` in `client/deployment`)
 
 Step 1 of #607. The class only describes a tool; the permission matrix below is what reads it.

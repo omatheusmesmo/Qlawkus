@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Runtime configuration for the owner approval gate. The gate is opt-in: with no tool named in
- * {@link #tools()} every tool runs exactly as it did before the gate existed.
+ * Runtime configuration for the owner approval gate. Gating a tool is opt-in: with no tool named in
+ * {@link #tools()} no tool is gated by name. {@link #holdUnseenAddresses()} looks at single calls and is on.
  */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.approval")
@@ -43,4 +43,13 @@ public interface ApprovalConfig {
      */
     @WithDefault("500")
     int previewMaxChars();
+
+    /**
+     * Whether a call that would reach a web address waits for the owner when the conversation shows content from
+     * outside (a web page, a search result, an email, a remote MCP tool) and the address is one the model put together
+     * itself. Such an address can carry private data out, on the order of a text the model read. An address the owner
+     * wrote is never held; one that a page links to may be opened as a page, but not used in a command.
+     */
+    @WithDefault("true")
+    boolean holdUnseenAddresses();
 }

@@ -6,7 +6,7 @@
 
 An autonomous agent needs a boundary the model cannot cross on its own. Owner approvals are that boundary for the tools you name: a call to one of them is recorded, shown to the owner, and does not run until the owner approves it. The model cannot approve its own request, and a confirmation it writes into the conversation is never treated as one.
 
-The gate is **opt-in**. With no tool named, every tool runs exactly as it did before, so enabling the feature changes nothing until you choose a tool.
+Gating a tool is **opt-in**: with no tool named, tools run without asking. One check is on from the start and looks at the call instead of the tool: a web address the agent put together itself after reading content from outside (see <<Addresses the agent put together>>).
 
 == What is gated
 
@@ -20,6 +20,34 @@ qlawkus.approval.tools=sendEmail,deleteFile
 An extension asks for the gate by publishing an `ApprovalRequirement` bean (`boolean requires(String toolName)`). The Skill Hub does so for its writing tools and the MCP client for `configureMcpConnection`, both only while their own `approval-mode` is `hitl` (see <<The hitl modes of Skill Hub and MCP>>). The skill scripts do the same for `runInstalledSkillScript`: every run of a script that a Skill Hub install wrote is gated whatever the hub's mode is (see xref:skills.adoc#_skills_with_scripts[Skills with scripts]). A requirement can only add tools to the gated set, never remove one the operator named. The permission matrix (see <<Tool permissions>>) is a third source: a tool whose cell says `ask` is gated the same way, and like the other two it can only add. The Google Calendar and Drive extensions used to publish a requirement for `updateEvent`, `deleteEvent` and `trashFile`; they now suggest matrix defaults instead, with the same switches (`qlawkus.google.calendar.require-approval` and `qlawkus.google.drive.trash-needs-approval`).
 
 Tools declared directly on the AI service (the memory and skill tools, for example) are **not gated**. The gate sits in the tool chain of each `@QlawTool`, so a tool that must be approved has to be one of those. Gating is by name, not by the kind of action: nothing is gated by default, and reads and reversible local operations stay unguarded unless you name them.
+
+== Addresses the agent put together
+
+A web page, an email or a remote tool can contain text that tries to steer the agent, and an address can carry data out just by being opened. So a call that would reach a web address waits for you when both are true:
+
+* the conversation shows content from outside: a page, search results, an email, a calendar event, a Drive, Sheets or storage file, the Skill Hub, a crew's report or a remote MCP tool
+* the address is one you did not write
+
+What counts as a known address depends on what the call does:
+
+|===
+| Call | Runs without asking when every address in it
+
+| `fetchUrl` | is in one of your messages, or on a page or in a search result the agent read
+| Handing work to another turn (a crew, a specialist, a scheduled task, the heartbeat checklist) | is in one of your messages, or on a page or in a search result the agent read
+| A command, a script or a remote MCP tool of class `EXECUTE` | is in one of your messages
+|===
+
+A command is stricter because the shell can fill private data into an address a page supplied. The card shows the address, with both ends of a long one, and you decide as with any other request (see <<How the owner decides>>).
+
+The check is on by default. To turn it off:
+
+[source,properties]
+----
+qlawkus.approval.hold-unseen-addresses=false
+----
+
+It is a check on addresses and not a sandbox. It does not see an address written without `http://` or `https://`, one inside a script file the agent wrote earlier, or outside content that already left the conversation when it was compacted. To close those too, set `execute` to `ask` in the permission matrix (see <<Tool permissions>>).
 
 == Access classes
 
@@ -359,16 +387,17 @@ The files hold the exact arguments and the results of executed calls, so they ar
 
 == Configuration
 
-The full reference is in xref:config-reference.adoc#_approval[Configuration Reference] (the permission matrix has its own table under <<Tool permissions>>). The four approval properties:
+The full reference is in xref:config-reference.adoc#_approval[Configuration Reference] (the permission matrix has its own table under <<Tool permissions>>). The five approval properties:
 
 [cols="2,1,3"]
 |===
 | Property | Default | Meaning
 
-| `qlawkus.approval.tools` | none | Tool names that need approval. Empty means nothing is gated.
+| `qlawkus.approval.tools` | none | Tool names that need approval. Empty means no tool is gated by name.
 | `qlawkus.approval.expiry` | `24h` | How long a request stays decidable.
 | `qlawkus.approval.max-pending` | `50` | Requests that may wait at once. A call beyond this is refused, not queued.
 | `qlawkus.approval.preview-max-chars` | `500` | Longest argument text shown in a preview.
+| `qlawkus.approval.hold-unseen-addresses` | `true` | Hold a call that would reach an address the agent put together after reading content from outside (see <<Addresses the agent put together>>).
 |===
 
 == Limits
