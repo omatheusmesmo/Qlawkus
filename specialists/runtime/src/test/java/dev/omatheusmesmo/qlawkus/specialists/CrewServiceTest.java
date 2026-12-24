@@ -190,7 +190,8 @@ class CrewServiceTest {
     @Test
     void aWorkerPastItsDeadlineTimesOutAndKeepsItsSlotUntilItsThreadReallyEnds() {
         CountDownLatch stubborn = new CountDownLatch(1);
-        CrewService service = service(4, 1, Duration.ofMillis(100), conversation -> {
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = service(4, 1, timers, conversation -> {
             if (conversation.endsWith("-a")) {
                 enter();
                 awaitUninterruptibly(stubborn);
@@ -201,6 +202,8 @@ class CrewServiceTest {
         });
 
         Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        await(() -> running.get() == 1);
+        expireTheOnlyRunningWorker(timers);
         await(() -> states(service, started.id()).get(0) == WorkerState.TIMEOUT);
 
         assertEquals(WorkerState.QUEUED, states(service, started.id()).get(1));
@@ -336,12 +339,14 @@ class CrewServiceTest {
 
     @Test
     void aTimedOutWorkerIsRefusedItsNextModelCallAndKeepsItsTimeoutState() {
+        CountDownLatch entered = new CountDownLatch(1);
         CountDownLatch stubborn = new CountDownLatch(1);
         CountDownLatch exited = new CountDownLatch(1);
         AtomicInteger modelCallsA = new AtomicInteger();
         AtomicBoolean budgetExhaustedA = new AtomicBoolean();
         AtomicReference<CrewService> self = new AtomicReference<>();
-        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMillis(100), 4000, 20), store(),
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = new CrewService(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20), store(),
                 (conversation, prompt, origin) -> {
                     if (!conversation.endsWith("-a")) {
                         return quick(conversation);
@@ -351,6 +356,7 @@ class CrewServiceTest {
                             ModelScope.admit();
                             modelCallsA.incrementAndGet();
                             if (round == 0) {
+                                entered.countDown();
                                 awaitUninterruptibly(stubborn);
                             }
                             self.get().refusal(conversation);
@@ -362,10 +368,12 @@ class CrewServiceTest {
                     } finally {
                         exited.countDown();
                     }
-                }, executor, notices::add, text -> text, Clock.systemUTC());
+                }, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers);
         self.set(service);
 
         Crew started = service.start("research", tasks("a", "b"), ORIGIN);
+        awaitUninterruptibly(entered);
+        expireTheOnlyRunningWorker(timers);
         await(() -> states(service, started.id()).get(0) == WorkerState.TIMEOUT);
         stubborn.countDown();
         awaitUninterruptibly(exited);
@@ -1303,7 +1311,8 @@ class CrewServiceTest {
     @Test
     void requiresSuccessCancelsDependentTransitivelyWhileOptionalRunsWithMissingInputNotice() {
         List<String> ran = new CopyOnWriteArrayList<>();
-        CrewService service = service(6, 2, Duration.ofMillis(100), conversation -> {
+        ScheduledThreadPoolExecutor timers = timers();
+        CrewService service = service(6, 2, timers, conversation -> {
             String worker = conversation.substring("qlawkus-crew-".length() + 17);
             ran.add(worker);
             if ("fail-a".equals(worker)) {
@@ -1323,6 +1332,9 @@ class CrewServiceTest {
                 new CrewTask("opt-d", "tolerates b", List.of("req-b"), false),
                 new CrewTask("slow-t", "times out"),
                 new CrewTask("req-u", "needs slow", List.of("slow-t"), true)), ORIGIN);
+        await(() -> ran.contains("slow-t") && states(service, started.id()).get(3) == WorkerState.DONE);
+        expireTheOnlyRunningWorker(timers);
+        gate.countDown();
         await(() -> service.status(started.id()).settled());
 
         List<CrewWorker> workers = service.status(started.id()).workers();
@@ -1450,6 +1462,26 @@ class CrewServiceTest {
                     prompts.put(conversation, prompt);
                     return worker.apply(conversation);
                 }, executor, notices::add, text -> text, Clock.systemUTC());
+    }
+
+    private CrewService service(int maxWorkers, int concurrency, ScheduledThreadPoolExecutor timers,
+            Function<String, String> worker) {
+        return new CrewService(settings(true, maxWorkers, concurrency, Duration.ofMinutes(1), 4000, 20), store(),
+                (conversation, prompt, origin) -> {
+                    prompts.put(conversation, prompt);
+                    return worker.apply(conversation);
+                }, executor, notices::add, text -> text, Clock.systemUTC(), 0, timers);
+    }
+
+    /**
+     * Runs the deadline of the one running worker now. A short real deadline would also apply to the workers that are
+     * meant to finish, and a slow machine makes those late too. The other timer is the deadline of the whole crew, later.
+     */
+    private static void expireTheOnlyRunningWorker(ScheduledThreadPoolExecutor timers) {
+        await(() -> timers.getQueue().size() == 2);
+        Runnable deadline = timers.getQueue().peek();
+        timers.remove(deadline);
+        deadline.run();
     }
 
     private CrewStore store() {
