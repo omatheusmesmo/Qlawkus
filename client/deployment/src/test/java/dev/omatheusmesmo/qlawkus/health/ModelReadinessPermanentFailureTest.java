@@ -38,6 +38,7 @@ import org.mockito.Mockito;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -91,17 +92,47 @@ class ModelReadinessPermanentFailureTest {
 
     @Test
     void consecutivePermanentChatFailuresTakeReadinessDown() {
-        failChat(THRESHOLD, permanent(410));
+        failChat(THRESHOLD, permanent(401));
 
         HealthCheckResponse response = readiness.call();
 
         assertEquals(HealthCheckResponse.Status.DOWN, response.getStatus(),
-                "a primary that answers 410 on every turn cannot serve, whatever its breaker says");
+                "a primary that answers 401 on every turn cannot serve, whatever its breaker says");
         assertEquals("CLOSED", data(response).get("chatCircuit"),
-                "the signal must not depend on the breaker, which a permanent error never opens");
+                "the signal must not depend on the breaker, which a rejected key never opens");
         assertEquals(3L, data(response).get("chatPermanentFailures"));
-        assertTrue(String.valueOf(data(response).get("chatError")).contains("410"),
+        assertTrue(String.valueOf(data(response).get("chatError")).contains("401"),
                 "the check must name the status so the operator knows what to fix: " + data(response));
+    }
+
+    @Test
+    void aMissingPrimaryModelStaysUpWhileAnotherTierAnswers() {
+        missPrimary(THRESHOLD, () -> response("secondary"));
+
+        HealthCheckResponse response = readiness.call();
+
+        assertEquals(HealthCheckResponse.Status.UP, response.getStatus(), "the owner is still being answered");
+        assertTrue(String.valueOf(data(response).get("chatError")).contains("410"),
+                "the owner must still learn that the model is gone: " + data(response));
+    }
+
+    @Test
+    void aMissingPrimaryModelTurnsDownOnceNoTierAnswers() {
+        missPrimary(THRESHOLD, () -> response("secondary"));
+        CircuitBreakerMaintenance.get().resetAll();
+        failChat(1, permanent(410));
+
+        assertEquals(HealthCheckResponse.Status.DOWN, readiness.call().getStatus());
+    }
+
+    @Test
+    void aRejectedKeyIsNotCoveredByATierThatAnsweredBefore() {
+        missPrimary(THRESHOLD, () -> response("secondary"));
+        CircuitBreakerMaintenance.get().resetAll();
+        failChat(1, permanent(401));
+
+        assertEquals(HealthCheckResponse.Status.DOWN, readiness.call().getStatus(),
+                "a rejected key is never handed on, so the turn failed");
     }
 
     @Test
@@ -267,7 +298,17 @@ class ModelReadinessPermanentFailureTest {
         for (int i = 0; i < times; i++) {
             assertThrows(failure.getClass(), () -> chatGuard.call(() -> {
                 throw failure;
-            }, () -> response("fallback")));
+            }, () -> {
+                throw new IllegalStateException("no other tier answers");
+            }));
+        }
+    }
+
+    private void missPrimary(int times, Supplier<ChatResponse> nextTier) {
+        for (int i = 0; i < times; i++) {
+            chatGuard.call(() -> {
+                throw permanent(410);
+            }, nextTier);
         }
     }
 

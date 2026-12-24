@@ -54,7 +54,8 @@ public class PrimaryChatGuard {
      * the call wastes the backoff budget on certain rejections, so this aborts straight to fallback.
      */
     static final List<Class<? extends Throwable>> RETRY_ABORTS_ON =
-            concat(concat(NON_RETRYABLE, CircuitBreakerOpenException.class), ModelTimeoutException.class);
+            concat(concat(concat(NON_RETRYABLE, CircuitBreakerOpenException.class), ModelTimeoutException.class),
+                    MissingModelException.class);
 
     static List<Class<? extends Throwable>> concat(
             List<Class<? extends Throwable>> base, Class<? extends Throwable> extra) {
@@ -113,7 +114,7 @@ public class PrimaryChatGuard {
                 .done()
                 .withFallback()
                 .skipOn(rejectionAborts(workload))
-                .handler(cause -> onFallback(cause))
+                .handler(cause -> onFallback(cause, workload))
                 .done();
         workloads.applyBulkhead(builder, workload);
         return builder.build();
@@ -152,8 +153,12 @@ public class PrimaryChatGuard {
      * The fallback handler, and therefore the exact moment the primary provider is abandoned for this
      * call. Counting here rather than inspecting the breaker means a switch is recorded even when the
      * circuit never opens, which is the common case for a single transient failure.
+     *
+     * <p>When the primary does not serve the model and no later tier answers either, the primary's own
+     * refusal is what the caller sees: it names the setting to fix, while the last tier usually fails only
+     * because it was never set up.
      */
-    private ChatResponse onFallback(Throwable cause) {
+    private ChatResponse onFallback(Throwable cause, String workload) {
         Tier tier = currentFallback.get();
         if (tier == null) {
             if (cause instanceof RuntimeException runtime) {
@@ -162,8 +167,23 @@ public class PrimaryChatGuard {
             throw new RuntimeException(cause);
         }
         meters.fallback(AgentMeters.SURFACE_CHAT, tier.name());
-        Log.warnf("Primary chat model failed: %s Answering with the %s tier.", ModelProblems.explain(cause), tier.name());
-        return tier.serve().get();
+        RuntimeException refusal = cause instanceof MissingModelException missing ? missing.refusal() : null;
+        Log.warnf("Primary chat model failed: %s Answering with the %s tier.",
+                ModelProblems.explain(refusal == null ? cause : refusal), tier.name());
+        try {
+            ChatResponse answer = tier.serve().get();
+            failures.nextTier(WorkloadGuards.CHAT, workload, answer != null);
+            return answer;
+        } catch (ModelScope.BudgetExhausted exhausted) {
+            throw exhausted;
+        } catch (RuntimeException tierFailure) {
+            failures.nextTier(WorkloadGuards.CHAT, workload, false);
+            if (refusal == null) {
+                throw tierFailure;
+            }
+            refusal.addSuppressed(tierFailure);
+            throw refusal;
+        }
     }
 
     /** Runs the blocking primary call under the deadline described on {@link ClientDeadline}. */
@@ -184,7 +204,8 @@ public class PrimaryChatGuard {
     /**
      * Runs {@code primary}, retrying and eventually falling back to {@code fallback} per the policy
      * above. Exceptions in {@link #NON_RETRYABLE} skip both retry and fallback and propagate as-is -
-     * an auth or config error should surface, not be masked by a silent switch to the next tier.
+     * a rejected key or request should surface, not be masked by a silent switch to the next tier. A model
+     * the provider does not serve is not retried but does go to the next tier (see {@link MissingModelException}).
      */
     public ChatResponse call(Supplier<ChatResponse> primary, Supplier<ChatResponse> fallback) {
         return call(primary, AgentMeters.TIER_FALLBACK, fallback);
@@ -198,7 +219,9 @@ public class PrimaryChatGuard {
         String workload = resolve(WorkloadContext.current());
         currentFallback.set(new Tier(tier, fallback));
         try {
-            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload, () -> ModelTimeoutException.guarding(() -> ProviderUnavailableException.guarding(primary))));
+            return guards.get(workload).get(() -> failures.observe(WorkloadGuards.CHAT, workload,
+                    () -> MissingModelException.guarding(() -> ModelTimeoutException.guarding(
+                            () -> ProviderUnavailableException.guarding(primary)))));
         } finally {
             currentFallback.remove();
         }

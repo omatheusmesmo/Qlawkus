@@ -90,18 +90,18 @@ public interface ModelFallbackConfig {
     PermanentFailure permanentFailure();
 
     /**
-     * A permanent answer (a retired model, a revoked key, a wrong model name) is never retried, never
-     * opens a circuit breaker and never reaches the fallback, so without this a provider that fails
-     * every turn would leave readiness UP. Only the {@code interactive} workload decides the status;
+     * A permanent answer (a retired model, a revoked key, a wrong model name) is never retried, and a
+     * rejected key never opens a circuit breaker nor reaches the fallback, so without this a provider
+     * that fails every turn would leave readiness UP. Only the {@code interactive} workload decides the status;
      * other workloads are reported as data.
      */
     interface PermanentFailure {
 
         /**
          * Consecutive permanent failures on one surface (chat or embedding) of the interactive
-         * workload after which readiness reports the error. On chat it also turns DOWN; on embedding
-         * it stays UP, since the agent still answers without recalled facts. One success on that
-         * surface resets the count.
+         * workload after which readiness reports the error. On chat it also turns DOWN,
+         * unless another tier is answering; on embedding it stays UP, since the agent still answers
+         * without recalled facts. One success on that surface resets the count.
          */
         @WithDefault("3")
         int threshold();
