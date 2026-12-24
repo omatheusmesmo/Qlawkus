@@ -21,6 +21,18 @@ class SoulLanguagePolicyTest {
     }
 
     @Test
+    void aLanguageCarriedFromTheConversationIsNamedWithoutBeingImposed() {
+        AgentTurn turn = AgentTurn.open("language-policy-settled", "rest", true,
+                new AgentReplyStyle(AgentReplyStyle.Format.TEXT, "pt", false));
+        try (var ignored = turn.bind()) {
+            String prompt = soul.getSystemMessage("language-policy-settled").orElseThrow();
+            assertTrue(prompt.contains("Answer in the language of the owner's current request"));
+            assertTrue(prompt.contains("That language is Portuguese (pt) so far in this conversation"));
+            assertFalse(prompt.contains("## Required language for this reply"));
+        } finally { turn.close("ok"); }
+    }
+
+    @Test
     void speechUsesTheResolvedLanguageWithoutTheAutomaticPolicy() {
         AgentTurn turn = AgentTurn.open("language-policy-speech", "rest", true, AgentReplyStyle.speech("pt"));
         try (var ignored = turn.bind()) {

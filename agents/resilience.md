@@ -124,6 +124,11 @@ NVIDIA/secondary/Ollama chain remains authoritative; no parallel provider or cre
 Classification has no tools, chat memory or RAG, uses the isolated `decision` workload, and has its own
 timeout, bulkhead and breaker. The resolver's bounded 256-conversation cache stores language codes only.
 Explicit language choices bypass classification; an already prepared voice turn never classifies twice.
+A written turn of a conversation with a settled language never waits for the classification: its style
+carries that language with `languageRequired=false`, so `SoulEngine` names it without imposing it. Do not
+treat such a language as the language of the reply (a TTS path detects it from the reply text), and keep
+`SPEECH` synchronous. A late decision is dropped when a newer message settled the language or the
+conversation was forgotten.
 TTS provider availability must not constrain the language of the answer. See `site/content/voice.adoc`.
 
 `AgentReplyStyle` is presentation metadata on `AgentTurn`, never text appended to the owner's message.
