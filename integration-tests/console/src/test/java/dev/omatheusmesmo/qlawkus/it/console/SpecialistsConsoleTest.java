@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -57,12 +58,12 @@ class SpecialistsConsoleTest {
             stubWorker("Review the supplied changes.", "Missing a release note.");
             owner().body(run(id)).post(API + "/runs").then().statusCode(200)
                     .body("[0].status", equalTo("COMPLETE")).body("[0].evidence", equalTo("Missing a release note."));
-            wiremock.verifyThat(1, postRequestedFor(urlEqualTo(OLLAMA))
+            wiremock.verifyThat(1, fallbackWorkerCalls()
                     .withRequestBody(containing("Fixture release data")));
             owner().body(profile(id, "Review the revised checklist.", false)).put(API + "/" + id)
                     .then().statusCode(200).body("enabled", equalTo(false));
             owner().body(run(id)).post(API + "/runs").then().statusCode(409);
-            wiremock.verifyThat(1, postRequestedFor(urlEqualTo(OLLAMA)));
+            wiremock.verifyThat(1, fallbackWorkerCalls());
         } finally {
             owner().delete(API + "/" + id);
         }
@@ -110,7 +111,7 @@ class SpecialistsConsoleTest {
             wiremock.verifyThat(1, postRequestedFor(urlEqualTo(PRIMARY))
                     .withRequestBody(containing("Work as a read-only specialist"))
                     .withRequestBody(containing("Fixture release data")));
-            wiremock.verifyThat(0, postRequestedFor(urlEqualTo(OLLAMA)));
+            wiremock.verifyThat(0, fallbackWorkerCalls());
             owner().get(API).then().statusCode(200)
                     .body("specialists.find { it.id == '" + id + "' }.model", equalTo("DEFAULT"));
         } finally {
@@ -129,20 +130,25 @@ class SpecialistsConsoleTest {
             stubWorker("Identify release questions.", "Who approves this release?");
             owner().body(plan("SEQUENCE", first, second)).post(API + "/runs").then().statusCode(200)
                     .body("[0].status", equalTo("COMPLETE")).body("[1].status", equalTo("COMPLETE"));
-            wiremock.verifyThat(1, postRequestedFor(urlEqualTo(OLLAMA))
+            wiremock.verifyThat(1, fallbackWorkerCalls()
                     .withRequestBody(containing("Identify release questions."))
                     .withRequestBody(containing("The build succeeded.")));
 
             wiremock.resetRequests();
             owner().body(plan("PARALLEL", first, second)).post(API + "/runs").then().statusCode(200)
                     .body("[0].specialist", equalTo(first)).body("[1].specialist", equalTo(second));
-            wiremock.verifyThat(2, postRequestedFor(urlEqualTo(OLLAMA)));
-            wiremock.verifyThat(0, postRequestedFor(urlEqualTo(OLLAMA))
+            wiremock.verifyThat(2, fallbackWorkerCalls());
+            wiremock.verifyThat(0, fallbackWorkerCalls()
                     .withRequestBody(containing("Earlier specialist evidence:")));
         } finally {
             owner().delete(API + "/" + first);
             owner().delete(API + "/" + second);
         }
+    }
+
+    /** Memory work left over from an earlier chat turn reaches the fallback model too, so only worker calls count. */
+    private static RequestPatternBuilder fallbackWorkerCalls() {
+        return postRequestedFor(urlEqualTo(OLLAMA)).withRequestBody(containing("Work as a read-only specialist"));
     }
 
     private void stubWorker(String instructions, String answer) {
