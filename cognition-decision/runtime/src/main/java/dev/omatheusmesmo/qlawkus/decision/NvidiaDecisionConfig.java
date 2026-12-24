@@ -11,7 +11,7 @@ import jakarta.validation.constraints.DecimalMin;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.decision.nvidia")
-public interface NvidiaDecisionConfig {
+public interface NvidiaDecisionConfig extends ExtractorThresholds {
 
     /** Whether to send completed-turn text to NVIDIA to decide which extractors to run. */
     @WithDefault("true")
@@ -23,24 +23,6 @@ public interface NvidiaDecisionConfig {
     /** NVIDIA hosted model that returns Yes and No token log probabilities. */
     @WithDefault("nvidia/nemotron-3.5-lightning-30b-a3b")
     String model();
-
-    /** Minimum normalized yes score for the durable-fact extractor. */
-    @WithDefault("0.5")
-    @DecimalMin("0")
-    @DecimalMax("1")
-    double durableFactThreshold();
-
-    /** Minimum normalized yes score for the reusable-procedure extractor. */
-    @WithDefault("0.5")
-    @DecimalMin("0")
-    @DecimalMax("1")
-    double reusableProcedureThreshold();
-
-    /** Minimum normalized yes score for the achievement extractor. */
-    @WithDefault("0.5")
-    @DecimalMin("0")
-    @DecimalMax("1")
-    double achievementThreshold();
 
     /**
      * Minimum normalized yes score for the memory review to delete a fact as a rewording of another.

@@ -292,11 +292,25 @@ Use the Turn gate dashboard row to compare passed and skipped generations and se
 Calculate the share saved as skips divided by passes, skips and errors combined.
 Decisions run on the batch workload after the owner's turn.
 
+=== Decisions on your own Ollama
+
+A https://docs.ollama.com/capabilities/decision[decision model] on your own Ollama (0.35.0 or later) can answer the same questions, so the conversation stays on your machine and the decisions use no provider quota. Pull the model, then turn it on:
+
+[source,bash]
+----
+ollama pull tev1:0.8b
+QLAWKUS_DECISION_OLLAMA_ENABLED=true
+----
+
+Both settings are read at start, so the published image needs no rebuild. The server is the one of the chat fallback (`OLLAMA_FALLBACK_BASE_URL`); set `OLLAMA_DECISION_BASE_URL` to use another. While the local model is on, no text goes to NVIDIA for a decision, even when Ollama does not answer: the extractors then run as they would without a gate, and the review keeps both facts.
+
+`tev1:0.8b` takes 833 MB of disk and about 1.9 GB of memory while loaded. On 15 made-up exchanges in English and Portuguese, on four CPU cores, it took about 0.5 s for each question. It let through the 8 questions that had something to keep and stopped 28 of the 45 asked. `tev1:4b` stopped 31, but took five times as long and 5.5 GB of memory. Set another one with `qlawkus.decision.ollama.model`; each provider has its own thresholds, because their scores do not share a scale. A decision that takes longer than 4 s counts as a failure, so on a slow machine keep the small model.
+
 === Duplicate facts in the nightly review
 
-The memory review job nominates two facts as duplicates by embedding distance alone, and a correction such as "no longer prefers the dark theme" sits very close to the fact it corrects. With `decision.nvidia` present, each nominated pair is put to the same model as one more yes/no question: do the two statements state exactly the same fact, only worded differently? Answer No when one negates, corrects, updates or narrows the other. A fact is removed only when the answer is Yes with a probability of at least `qlawkus.decision.nvidia.duplicate-threshold` (default `0.9`, high on purpose because a deletion cannot be undone). Contradictions are left for the curation job.
+The memory review job nominates two facts as duplicates by embedding distance alone, and a correction such as "no longer prefers the dark theme" sits very close to the fact it corrects. With `decision.nvidia` present and a model active, each nominated pair is put to the same model as one more yes/no question: do the two statements state exactly the same fact, only worded differently? Answer No when one negates, corrects, updates or narrows the other. A fact is removed only when the answer is Yes with a probability of at least `qlawkus.decision.nvidia.duplicate-threshold` (default `0.9`, high on purpose because a deletion cannot be undone; `qlawkus.decision.ollama.duplicate-threshold`, default `0.75`, for the local model). Contradictions are left for the curation job.
 
-If the judge times out, the provider is unavailable or probability data is missing, the review keeps both facts and can reconsider the pair on a later pass. The text of both facts is sent to NVIDIA while the capability is enabled. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
+If the judge times out, the provider is unavailable or probability data is missing, the review keeps both facts and can reconsider the pair on a later pass. The text of both facts is sent to NVIDIA while that provider is the active one. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
 
 The decisions appear in the Turn gate row under the question `duplicate-fact`: a pass is a removed duplicate, a skip is a pair kept as distinct, and an error is a pair kept because the judge failed.
 

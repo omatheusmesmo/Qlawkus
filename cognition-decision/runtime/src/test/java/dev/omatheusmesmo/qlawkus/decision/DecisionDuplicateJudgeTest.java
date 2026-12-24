@@ -21,13 +21,13 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 import org.junit.jupiter.api.Test;
 
-class NvidiaDuplicateJudgeTest {
+class DecisionDuplicateJudgeTest {
 
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
 
-    private NvidiaDuplicateJudge judge(boolean enabled, ChatModel chat) {
-        return new NvidiaDuplicateJudge(new Settings(enabled), new NvidiaDecisionModel(chat),
-                new AgentMeters(registry), OpenTelemetry.noop().getTracer("test"));
+    private DecisionDuplicateJudge judge(boolean enabled, ChatModel chat) {
+        return new DecisionDuplicateJudge(new DecisionProviders(new Settings(enabled), new NvidiaDecisionModel(chat),
+                OllamaSettings.off(), null), new DecisionCall(new AgentMeters(registry), OpenTelemetry.noop().getTracer("test")));
     }
 
     private static ChatModel answering(double yes) {
