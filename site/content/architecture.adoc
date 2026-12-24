@@ -260,7 +260,7 @@ Put reusable tools in a Quarkus extension's `runtime` module, give that jar a Ja
 
 == Tool discovery
 
-By default the model receives the full tool catalog. Set
+By default the model receives the full tool catalog, and <<_why_the_full_catalog_is_the_default,the numbers below>> say why. Set
 `qlawkus.agent.tool-search.enabled=true` and restart to enable semantic Tool Search
 on the REST/streaming `AgentService`.
 The model initially receives a search tool; discovered tools become available in
@@ -283,8 +283,8 @@ these toolkits. When it opens one, the tools are there in the next round of the 
 in the console, over REST and in Discord or Telegram. Approvals and permissions apply to
 them as before. A toolkit stays open while the answer that opened it is in the
 conversation. On the same instance this leaves 67 tools in about 42,000 characters. It costs one more model call when a toolkit
-is needed, and depends on the model looking for the tool it does not see, so it is off by
-default. A crew worker is not affected: it gets the tools of its grant.
+is needed, and depends on the model looking for the tool it does not see, which it often does
+not do (see below), so it is off by default. A crew worker is not affected: it gets the tools of its grant.
 
 An extension puts its own bean in a toolkit with
 `@Toolkit(name = "...", description = "...")` next to `@QlawTool`. The description is sent in
@@ -292,14 +292,51 @@ every request, so keep it to a few words.
 
 Search uses the existing embedding model, with upstream's embedding cache. It saves
 tool descriptions in the initial request, but adds a search round and embedding
-work. Keep it opt-in until token usage, latency and tool selection have been
-compared on representative conversations. Every search also changes the tool list, which
+work. Every search also changes the tool list, which
 opens the prefix that a provider caches, so the discount on cached input is lost each time. `AgentService` selects its supplier
 explicitly: no global `ToolSearchStrategy` bean changes other AI services through
 auto-detection. The declarative messaging `QlawkusAgent` retains the full catalog:
 the Quarkus agentic integration does not yet propagate the upstream tool-search
 supplier to its generated AI service. Enabling this option does not change
 Discord or Telegram's tool selection.
+
+=== Why the full catalog is the default
+
+The three modes were compared on 2026-12-24 with a real model
+(`nvidia/nemotron-3.5-lightning-30b-a3b`, the smaller tier, since the default one was not
+answering), a new instance for each and the same ten requests, once each:
+
+[cols="3,2,2,2",options="header"]
+|===
+|Measure |Full catalog |Toolkits |Tool Search
+
+|Tokens sent for a greeting
+|16,489
+|12,412
+|1,455
+
+|Six requests for a tool that toolkits hide: right tool called
+|5
+|1
+|0
+
+|Three requests for an everyday tool (files, shell, memory): right tool called
+|3
+|3
+|0
+|===
+
+With the full catalog the sixth request for a hidden tool was answered without a tool. With toolkits the model
+opened one once. In the other cases it used a tool it could see: asked to prepare a permission
+change, it made a folder and wrote a file instead. With Tool Search it searched up to 25 times
+in one turn, and saved the fact it was told through another tool. A provider that caches the prompt also takes back part of the saving: about 90% of
+the input of a tool round was read from its cache with the full catalog.
+
+It is one run with one small model, enough to keep both options off and not to say how a larger
+model behaves. Before you turn one on, ask your own model for something in a hidden group, such
+as "which MCP servers are connected?", and check that it calls the tool.
+
+=== Limits shared by both agents
 
 Both agents share one ceiling of 100 sequential tool calls per turn, so a messaging turn can chain as many tool rounds as a REST turn. The declarative `QlawkusAgent` cannot take the limit as an annotation attribute, so it reads `quarkus.langchain4j.ai-service.max-tool-executions`, which Qlawkus publishes from the same constant at a low config ordinal. Setting that property in `application.properties`, a config file or the environment changes the messaging agent's ceiling only; `AgentService` keeps the value in its annotation.
 
