@@ -88,6 +88,19 @@ class ShellToolMissingExecutableTest {
     }
 
     @Test
+    void withMiseOnThePathTheHintIsTheCommandThatInstallsTheTool() throws IOException {
+        executable("mise");
+        pathIs(bin.toString());
+
+        String maven = shellTool.missingExecutable("mvn").orElseThrow().stderr();
+        String gh = shellTool.missingExecutable("gh").orElseThrow().stderr();
+
+        assertTrue(maven.contains("`mise use -g maven java`"), maven);
+        assertTrue(gh.contains("`mise use -g gh`"), gh);
+        assertFalse(gh.contains("devtools"), "no image has to be built when mise can add it: " + gh);
+    }
+
+    @Test
     void aPathQualifiedCommandIsNotLookedUpOnThePath() {
         pathIs(bin.toString());
 

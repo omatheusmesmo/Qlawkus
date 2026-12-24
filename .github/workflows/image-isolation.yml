@@ -12,6 +12,7 @@ on:
       - 'scripts/check-aot-cache.sh'
       - 'scripts/check-jvm-memory.sh'
       - 'scripts/check-image-isolation*'
+      - 'scripts/check-devcontainer-image.sh'
       - 'scripts/isolation-mock-llm.py'
       - 'scripts/perf/scripted-model.py'
       - '.github/workflows/image-isolation.yml'
@@ -49,6 +50,9 @@ jobs:
           npx --yes @devcontainers/cli build \
             --workspace-folder docker/workspace \
             --image-name qlawkus-base:local
+
+      - name: Build the slim base image
+        run: docker build --target slim --tag qlawkus-base:slim docker/workspace/.devcontainer
 
       - name: Build JVM image
         uses: docker/build-push-action@v7

@@ -4,7 +4,7 @@
 :page-title: Workspace Image
 :page-description: Customize developer tools at runtime in the agentdev home volume or bake system packages into the dev container base image.
 
-Both the JVM and native Qlawkus container images start from a single Debian trixie (`debian:trixie-slim`) dev container defined under `docker/workspace/.devcontainer/`. Because the runtime stage shares one base definition, interactive shells, skill scripts, stdio MCP servers, and shell commands see the same developer toolchain in both image flavors.
+The `latest` and `latest-native` Qlawkus images start from a single Debian trixie (`debian:trixie-slim`) dev container defined under `docker/workspace/.devcontainer/`. Because the runtime stage shares one base definition, interactive shells, skill scripts, stdio MCP servers, and shell commands see the same developer toolchain in both image flavors.
 
 == What is in the base image
 
@@ -19,6 +19,40 @@ Both the JVM and native Qlawkus container images start from a single Debian trix
 * Runtime libraries required for headless PDF extraction, PTY sessions, and privilege separation (`sudo`, `util-linux`, `libfreetype6`, `fontconfig`, `ca-certificates`, `zlib1g`)
 
 No secrets or tokens are baked into any layer of the base or runtime images.
+
+[#_the_slim_image]
+== The slim image
+
+`latest-native-slim` holds the native agent and what it needs to run commands: `git`, `curl`, `jq`, `rg`, `mise`, `sudo` and the runtime libraries. It leaves out JDK 25, Maven, Node.js, Python, `build-essential` and `gh`. Both sizes were measured on `arm64`:
+
+[cols="2,1,1"]
+|===
+|Image |Download |On disk
+
+|`latest-native` |727 MiB |1850 MiB
+|`latest-native-slim` |283 MiB |836 MiB
+|===
+
+Nothing has to be rebuilt to add a toolchain. Ask the agent for it, or run the command yourself:
+
+[source,bash]
+----
+docker exec qlawkus sudo -n -u agentdev env -i HOME=/home/agentdev PATH=/usr/bin:/bin \
+  mise use -g node@lts python@3.13 java@temurin-25 maven@3.9
+----
+
+`mise` writes to `/home/agentdev`, so the tools stay when the container is replaced, as long as the `qlawkus_agentdev_home` volume is mounted. Nothing is downloaded on its own: a missing tool stays missing until the agent or you run that command.
+
+Two things need the full image: system packages that only `apt` has, such as a C compiler, and an agent with no internet access, which cannot download a toolchain.
+
+To build the slim base yourself, use the `slim` stage of the same Dockerfile:
+
+[source,bash]
+----
+docker build --target slim -t qlawkus-base:slim docker/workspace/.devcontainer
+docker build -f app/src/main/docker/Dockerfile.native-build \
+  --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:slim -t qlawkus:native-slim .
+----
 
 == User layout and volumes
 
@@ -79,4 +113,4 @@ docker build -f app/src/main/docker/Dockerfile.jvm-build \
 
 == Verifying a built image
 
-Run `scripts/check-devcontainer-image.sh <image>` to verify that every required tool runs as `agentdev`, that `agentdev` has no `sudo` access and cannot read `/home/default/.qlawkus`, that a `mise`-installed tool survives container recreation with `/home/agentdev` mounted, and that an existing `/home/default` volume continues to boot cleanly.
+Run `scripts/check-devcontainer-image.sh <image>` to verify that every required tool runs as `agentdev`, that `agentdev` has no `sudo` access and cannot read `/home/default/.qlawkus`, that a `mise`-installed tool survives container recreation with `/home/agentdev` mounted, and that an existing `/home/default` volume continues to boot cleanly. With `--slim` as the second argument it checks the slim image: the toolchain is absent, and Node.js, Python, Java and Maven added with `mise` run in a new container.
