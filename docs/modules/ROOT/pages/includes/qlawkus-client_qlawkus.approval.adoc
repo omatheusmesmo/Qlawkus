@@ -91,6 +91,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++500+++`
 
+a| [[qlawkus-client_qlawkus-approval-hold-unseen-addresses]] [.property-path]##link:#qlawkus-client_qlawkus-approval-hold-unseen-addresses[`+++qlawkus.approval.hold-unseen-addresses+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.approval.hold-unseen-addresses+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether a call that would reach a web address waits for the owner when the conversation shows content from outside (a web page, a search result, an email, a remote MCP tool) and the address is one the model put together itself. Such an address can carry private data out, on the order of a text the model read. An address the owner wrote is never held; one that a page links to may be opened as a page, but not used in a command.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_APPROVAL_HOLD_UNSEEN_ADDRESSES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_APPROVAL_HOLD_UNSEEN_ADDRESSES+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 |===
 
 ifndef::no-duration-note[]

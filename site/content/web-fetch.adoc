@@ -79,6 +79,12 @@ resolver that answers differently on the second lookup (DNS rebinding) cannot se
 address the rules never saw. The client is the Vert.x HTTP client for this reason: the JDK client has no
 way to connect to a chosen address while keeping the host name for TLS.
 
+== What waits for your approval
+
+After the agent has read content from outside, `fetchUrl` opens an address you wrote, or one found on a page or in a
+search result, and asks you before opening any other. See
+xref:approvals.adoc#_addresses_the_agent_put_together[Addresses the agent put together].
+
 == Limits
 
 [cols="2,1,3"]

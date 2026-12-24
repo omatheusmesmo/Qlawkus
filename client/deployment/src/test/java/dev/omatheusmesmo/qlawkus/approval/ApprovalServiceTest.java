@@ -663,6 +663,11 @@ class ApprovalServiceTest {
     private record TestConfig(Duration expiry, int maxPending, int previewMaxChars) implements ApprovalConfig {
 
         @Override
+        public boolean holdUnseenAddresses() {
+            return true;
+        }
+
+        @Override
         public Optional<List<String>> tools() {
             return Optional.of(List.of("sendEmail"));
         }
