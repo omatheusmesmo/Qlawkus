@@ -854,9 +854,13 @@ The job then runs `scripts/check-footprint.sh`, which compares each distribution
 | Binary size | 3% | 3% | 0.8%
 | Time to first request, median of the iterations | 75% | 40% | 57.6% for `markdown-only`, 12.5% for the full app
 | RSS at startup, RSS after first request | 3% | 3% | 0.7%
+| Idle CPU per minute | 200% | 200% | not from past nights, see below
+| Threads while idle | 20% | 20% | not from past nights, see below
 |===
 
-The baseline is the nightly run of 2026-12-24, the first to measure both binaries on Quarkus 4 with the full app's libraries trimmed. The binary sizes come from the next one, which has no unused token tables and Discord methods. The margins come from the 17 nightly runs on `main` that measured between 2026-10-29 and 2026-11-20. The `source` field of the file names them all. Hosted runners differ in speed from night to night, so the start time has a wide margin: it catches a start that got much slower, not one a few milliseconds slower. It uses the median because the first start reads the binary from a cold disk, and one such run moves the average of three by half. Native build peak RSS, build time and idle wake ups are recorded and not compared. Idle CPU and threads can be compared, and are listed as `no baseline` until the baseline has a value for them.
+The baseline is the nightly run of 2026-12-24, the first to measure both binaries on Quarkus 4 with the full app's libraries trimmed. The binary sizes come from the next one, which has no unused token tables and Discord methods. The margins come from the 17 nightly runs on `main` that measured between 2026-10-29 and 2026-11-20. The `source` field of the file names them all. Hosted runners differ in speed from night to night, so the start time has a wide margin: it catches a start that got much slower, not one a few milliseconds slower. It uses the median because the first start reads the binary from a cold disk, and one such run moves the average of three by half. Native build peak RSS, build time and idle wake ups are recorded and not compared.
+
+The idle values come from the later nightly run of the same day, measured twice on two runners with the same result: 50 ms of CPU a minute and 13 threads for `markdown-only`, 30 ms and 14 threads for the full app. Linux counts CPU in steps of 10 ms here, so one step is already a third of the smaller value and the margin is wide. It still fails a return to what the 0.11.2 image spent, see <<_what_an_idle_agent_does,What an idle agent does>>.
 
 * A baseline measure or distribution that was not measured fails, so a binary that stops starting cannot pass unnoticed.
 * A measure or distribution with no entry in the baseline is listed as `no baseline` and does not fail. To put it under the gate, add its `value` and `margin_percent`.
@@ -1037,7 +1041,24 @@ With no message and no due task, what is left running is timers:
 
 The heartbeat wakes at its next due time, the PostgreSQL debug history only while it has rows to write, and the terminal session and approval sweeps once a minute. An open console page asks for news every 3 to 60 seconds, and stops while its browser tab is hidden.
 
-On the native 0.11.2 image three idle minutes cost 0.56 seconds of CPU, 0.41 of them in the scheduler's check. The nightly build measures an idle minute of both native binaries, see <<_native_footprint,Native footprint>>.
+The published images with their default settings, before the first login, on a 4 core GitHub runner (2026-12-24, three minutes in a row after two minutes of rest):
+
+[cols="1,1,1,1"]
+|===
+|Image |CPU a minute |Thread wake ups a minute |Threads
+
+|native
+|20 to 30 ms
+|about 425
+|14
+
+|JVM
+|60 to 90 ms
+|about 760
+|26
+|===
+
+On the native 0.11.2 image three idle minutes cost 0.56 seconds of CPU, 0.41 of them in the scheduler's check. The nightly build measures an idle minute of both native binaries and fails when CPU or threads grow past a margin, see <<_native_footprint,Native footprint>>.
 
 == Profiling
 
