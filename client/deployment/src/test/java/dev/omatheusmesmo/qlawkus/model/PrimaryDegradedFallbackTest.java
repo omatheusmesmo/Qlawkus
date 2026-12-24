@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PrimaryDegradedFallbackTest {
 
     private static final String COMPLETIONS = "/v1/chat/completions";
-    private static final String ULTRA = "nvidia/nemotron-3-ultra-550b-a55b";
+    private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
     private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
     public static class DegradedPrimary implements QuarkusTestProfile {
@@ -76,7 +76,7 @@ class PrimaryDegradedFallbackTest {
     void aDegradedPrimaryAnsweredAsABadRequestIsServedBySecondary() {
         stubs.add(wiremock.register(WireMock.post(WireMock.urlEqualTo(COMPLETIONS))
                 .atPriority(1)
-                .withRequestBody(modelIs(ULTRA))
+                .withRequestBody(modelIs(PRIMARY))
                 .willReturn(WireMock.aResponse().withStatus(400).withHeader("Content-Type", "application/json")
                         .withBody("{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'example': DEGRADED function cannot be invoked\"}"))));
         stubCompletion(LIGHTNING, "from-lightning");
@@ -84,7 +84,7 @@ class PrimaryDegradedFallbackTest {
         ChatResponse response = chatModel.chat(request());
 
         assertEquals("from-lightning", response.aiMessage().text());
-        assertTrue(hits(ULTRA) >= 1);
+        assertTrue(hits(PRIMARY) >= 1);
         assertEquals(1, hits(LIGHTNING));
     }
 
@@ -92,14 +92,14 @@ class PrimaryDegradedFallbackTest {
     void aMalformedRequestStillSurfacesInsteadOfSwitchingTier() {
         stubs.add(wiremock.register(WireMock.post(WireMock.urlEqualTo(COMPLETIONS))
                 .atPriority(1)
-                .withRequestBody(modelIs(ULTRA))
+                .withRequestBody(modelIs(PRIMARY))
                 .willReturn(WireMock.aResponse().withStatus(400).withHeader("Content-Type", "application/json")
                         .withBody("{\"error\":{\"message\":\"messages must not be empty\"}}"))));
         stubCompletion(LIGHTNING, "from-lightning");
 
         assertThrows(InvalidRequestException.class, () -> chatModel.chat(request()));
 
-        assertEquals(1, hits(ULTRA));
+        assertEquals(1, hits(PRIMARY));
         assertEquals(0, hits(LIGHTNING));
     }
 

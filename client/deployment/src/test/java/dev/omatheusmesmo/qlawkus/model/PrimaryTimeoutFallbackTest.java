@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PrimaryTimeoutFallbackTest {
 
     private static final String COMPLETIONS = "/v1/chat/completions";
-    private static final String ULTRA = "nvidia/nemotron-3-ultra-550b-a55b";
+    private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
     private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
     public static class ShortClientTimeout implements QuarkusTestProfile {
@@ -79,13 +79,13 @@ class PrimaryTimeoutFallbackTest {
 
     @Test
     void aPrimaryThatNeverAnswersCostsOneTimeoutBeforeTheSecondaryAnswers() {
-        stubSilent(ULTRA);
+        stubSilent(PRIMARY);
         stubCompletion(LIGHTNING, "from-lightning");
 
         ChatResponse response = chatModel.chat(request());
 
         assertEquals("from-lightning", response.aiMessage().text());
-        assertEquals(1, hits(ULTRA), "a request that timed out is not sent again");
+        assertEquals(1, hits(PRIMARY), "a request that timed out is not sent again");
         assertEquals(1, hits(LIGHTNING));
     }
 
@@ -102,7 +102,7 @@ class PrimaryTimeoutFallbackTest {
                     .atPriority(1)
                     .inScenario(scenario)
                     .whenScenarioStateIs(states[step])
-                    .withRequestBody(modelIs(ULTRA))
+                    .withRequestBody(modelIs(PRIMARY))
                     .willReturn(WireMock.aResponse().withStatus(503).withBody("{\"error\":\"overloaded\"}"))
                     .willSetStateTo(states[step + 1])));
         }
@@ -110,19 +110,19 @@ class PrimaryTimeoutFallbackTest {
                 .atPriority(1)
                 .inScenario(scenario)
                 .whenScenarioStateIs("fifth")
-                .withRequestBody(modelIs(ULTRA))
-                .willReturn(completion(ULTRA, "from-ultra"))));
+                .withRequestBody(modelIs(PRIMARY))
+                .willReturn(completion(PRIMARY, "from-primary"))));
 
         ChatResponse response = chatModel.chat(request());
 
-        assertEquals("from-ultra", response.aiMessage().text());
-        assertEquals(5, hits(ULTRA));
+        assertEquals("from-primary", response.aiMessage().text());
+        assertEquals(5, hits(PRIMARY));
         assertEquals(0, hits(LIGHTNING));
     }
 
     @Test
     void aPrimaryThatKeepsTimingOutOpensTheCircuitAndTheNextCallNeverReachesIt() {
-        stubSilent(ULTRA);
+        stubSilent(PRIMARY);
         stubCompletion(LIGHTNING, "from-lightning");
 
         for (int call = 0; call < 3; call++) {
@@ -132,11 +132,11 @@ class PrimaryTimeoutFallbackTest {
         assertEquals(CircuitBreakerState.OPEN,
                 CircuitBreakerMaintenance.get().currentState(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT));
         assertTrue(primaryCircuit.isOpen());
-        assertEquals(3, hits(ULTRA));
+        assertEquals(3, hits(PRIMARY));
 
         chatModel.chat(request());
 
-        assertEquals(3, hits(ULTRA));
+        assertEquals(3, hits(PRIMARY));
         assertEquals(4, hits(LIGHTNING));
 
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT);

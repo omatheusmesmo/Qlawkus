@@ -5,7 +5,7 @@ Model tiers, providers and embedding configuration.
 Behavior and configuration are documented for users in `site/content/quickstart.adoc` and `site/content/config-reference.adoc`, which is the source of truth. This page keeps the implementation rationale and the traps worth knowing before changing the code.
 
 Two named model configs via `@ModelName`, both provider-agnostic:
-- **`primary`** - Primary model (any OpenAI-compatible provider; default endpoint: NVIDIA NIM, default chat model `nvidia/nemotron-3-ultra-550b-a55b`; the previous default, `z-ai/glm-5.3`, reached its end of life on NIM on 2026-10-28).
+- **`primary`** - Primary model (any OpenAI-compatible provider; default endpoint: NVIDIA NIM, default chat model `nvidia/nemotron-3.5-super-vl-120b-a12b`; NIM stopped serving the two defaults before it, `z-ai/glm-5.3` on 2026-10-28 and `nvidia/nemotron-3-ultra-550b-a55b` by 2026-12-24, the second with a 404 while still listed, so trust a real call and not the model list; the measurements behind the choice are in the `ProviderKind` Javadoc).
   Pointed via the neutral `LLM_*` env vars (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_CHAT_MODEL`, `LLM_EMBEDDING_MODEL`, `LLM_TIMEOUT`).
 - **`secondary`** - Same-provider chat model (openai provider, chat only).
   For the NVIDIA kind it is `nvidia/nemotron-3.5-lightning-30b-a3b` on the primary's endpoint and key (chosen over faster candidates for its rate limit: a tier that takes every turn while the primary fails must not throttle first), emitted by `LlmKindConfigSourceFactory` from `ProviderKind.secondaryChatModel()`, which also sets `qlawkus.model.secondary-enabled`.

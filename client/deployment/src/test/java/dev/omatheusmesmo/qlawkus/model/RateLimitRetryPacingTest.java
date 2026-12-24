@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test;
 class RateLimitRetryPacingTest {
 
     private static final String COMPLETIONS = "/v1/chat/completions";
-    private static final String ULTRA = "nvidia/nemotron-3-ultra-550b-a55b";
+    private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
     private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
     public static class PacingProfile implements QuarkusTestProfile {
@@ -113,7 +113,7 @@ class RateLimitRetryPacingTest {
                     .atPriority(1)
                     .inScenario(scenario)
                     .whenScenarioStateIs(states[step])
-                    .withRequestBody(modelIs(ULTRA))
+                    .withRequestBody(modelIs(PRIMARY))
                     .willReturn(WireMock.aResponse()
                             .withStatus(status)
                             .withHeader(headerName, headerValue)
@@ -124,13 +124,13 @@ class RateLimitRetryPacingTest {
                 .atPriority(1)
                 .inScenario(scenario)
                 .whenScenarioStateIs("third")
-                .withRequestBody(modelIs(ULTRA))
-                .willReturn(completion(ULTRA, replyText))));
+                .withRequestBody(modelIs(PRIMARY))
+                .willReturn(completion(PRIMARY, replyText))));
     }
 
     private void assertGapBetweenSecondAndThirdRequestAtLeast(long minGapMs) {
         List<LoggedRequest> primaryHits = wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
-                .withRequestBody(modelIs(ULTRA)));
+                .withRequestBody(modelIs(PRIMARY)));
         assertEquals(3, primaryHits.size());
         assertEquals(0, wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
                 .withRequestBody(modelIs(LIGHTNING))).size());

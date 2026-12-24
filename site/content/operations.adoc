@@ -784,7 +784,7 @@ Qlawkus ready
   heartbeat        enabled=true every=30m
   memory           facts=120 indexed=120
   messaging        adapters=discord,telegram enabled=2
-  model            kind=nvidia primary=nvidia/nemotron-3-ultra-550b-a55b secondary=on fallback=on
+  model            kind=nvidia primary=nvidia/nemotron-3.5-super-vl-120b-a12b secondary=on fallback=on
   storage          backend=markdown
 WARN google: datasource=off vault=keystore authorized=no. Google is not authorized: authorize it from the console or with startGoogleAuthorization.
 ----

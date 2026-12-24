@@ -14,13 +14,16 @@ import java.util.Optional;
  *
  * <p>Chat model names move fast and are meant to be refreshed here periodically; they are always
  * overridable via {@code LLM_CHAT_MODEL} (and {@code LLM_SECONDARY_CHAT_MODEL} for the secondary).
- * The NVIDIA default is {@code nvidia/nemotron-3-ultra-550b-a55b}, with
+ * The NVIDIA default is {@code nvidia/nemotron-3.5-super-vl-120b-a12b}, with
  * {@code nvidia/nemotron-3.5-lightning-30b-a3b} as the secondary tier on the same endpoint and key, ahead
- * of the Ollama fallback. The previous primary, {@code z-ai/glm-5.3}, reached its end of life on NIM on
- * 2026-10-28. Measured against NIM that day with a tool-calling prompt: Ultra answers in 4 to 6 seconds
- * and sustains about 40 requests a minute; Lightning answers in 5 to 6 seconds and sustained 40 a minute
- * with no throttling. {@code minimaxai/minimax-m3.1-flash} was faster but throttled after about 10 a
- * minute, too few for a tier that takes every turn while the primary is failing. Embedding
+ * of the Ollama fallback. NIM stops serving a model with little notice: {@code z-ai/glm-5.3} went on
+ * 2026-10-28, and its successor {@code nvidia/nemotron-3-ultra-550b-a55b} answered 404 on 2026-12-24 while still
+ * listed. Measured against NIM that day on eight multi-step tool tasks, three runs each: Super finished
+ * 24 of 24 at a median of 9 seconds a task and answered 40 requests in a minute with none refused;
+ * {@code qwen/qwen4-35b-a3b} also finished 24 but took 16 seconds and had 10 of 40 refused; Lightning
+ * finished 18 with none refused, enough for a tier that takes every turn while the primary is failing.
+ * The larger candidates (Kimi K3.1 Pro, Step 5, GLM 5.3 Flash, MiniMax M3.1 Flash) gave no answer within
+ * 90 seconds. Embedding
  * model/dimension/input-type are stable per provider, but not forever: NVIDIA retired {@code nv-embedqa-e5-v5} on 2026-08-25, and its successor
  * {@code nemotron-3-embed-1b} only produced 2048 dimensions and was itself retired on 2026-11-23 (#527),
  * replaced here by {@code nemotron-3.5-embed-1b}, also 2048. A dimension or model change re-embeds what
@@ -33,7 +36,7 @@ public enum ProviderKind {
     // (Matryoshka reduction). Native-dimension models (NVIDIA nemotron-embed, mistral-embed, ollama mxbai)
     // REJECT it, so it must not be sent for them.
     OPENAI("https://api.openai.com/v1/", "gpt-5-mini", null, "text-embedding-3-large", 1024, null, true, 128_000),
-    NVIDIA("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b",
+    NVIDIA("https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-super-vl-120b-a12b",
             "nvidia/nemotron-3.5-lightning-30b-a3b",
             "nvidia/nemotron-3.5-embed-1b", 2048, "passage", false, 131_072),
     DEEPSEEK("https://api.deepseek.com", "deepseek-v4-flash", null, "deepseek-embed", 1024, null, false, 128_000),
