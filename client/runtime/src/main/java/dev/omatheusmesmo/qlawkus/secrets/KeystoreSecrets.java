@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.secrets;
 
 import io.quarkus.logging.Log;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.FutureTask;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -47,6 +49,8 @@ import javax.crypto.spec.SecretKeySpec;
 final class KeystoreSecrets {
 
     private static final String TYPE = "PKCS12";
+    private static final int MAX_READERS = 4;
+    private static final int ENTRIES_PER_READER = 4;
     private static final boolean SUPPORTS_POSIX =
             FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
@@ -111,21 +115,54 @@ final class KeystoreSecrets {
 
     private static Map<String, String> decryptAll(URL location, char[] password) {
         try (InputStream in = location.openStream()) {
-            KeyStore keyStore = KeyStore.getInstance(TYPE);
-            keyStore.load(in, password);
-            Map<String, String> secrets = new HashMap<>();
-            for (String alias : Collections.list(keyStore.aliases())) {
-                if (keyStore.isKeyEntry(alias)) {
-                    Key key = keyStore.getKey(alias, password);
-                    if (key != null) {
-                        secrets.put(alias, new String(key.getEncoded(), StandardCharsets.UTF_8));
-                    }
-                }
+            byte[] content = in.readAllBytes();
+            KeyStore keyStore = open(content, password);
+            List<String> aliases = Collections.list(keyStore.aliases());
+            int readers = readers(aliases.size(), Runtime.getRuntime().availableProcessors());
+            List<FutureTask<Map<String, String>>> others = new ArrayList<>();
+            for (int reader = 1; reader < readers; reader++) {
+                int offset = reader;
+                FutureTask<Map<String, String>> share = new FutureTask<>(
+                        () -> decrypt(open(content, password), password, aliases, offset, readers));
+                Thread.ofPlatform().daemon().name("qlawkus-keystore-" + reader).start(share);
+                others.add(share);
+            }
+            Map<String, String> secrets = new HashMap<>(decrypt(keyStore, password, aliases, 0, readers));
+            for (FutureTask<Map<String, String>> share : others) {
+                secrets.putAll(share.get());
             }
             return secrets;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while loading secrets keystore at " + location, e);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to load secrets keystore at " + location, e);
         }
+    }
+
+    /** One thread for every four entries, up to four of them: opening the store costs a thread one derivation more. */
+    static int readers(int entries, int processors) {
+        return Math.max(1, Math.min(Math.min(MAX_READERS, processors), Math.ceilDiv(entries, ENTRIES_PER_READER)));
+    }
+
+    /** Every {@code step}-th entry from {@code offset}. Each thread has its own store: the API promises no sharing. */
+    private static Map<String, String> decrypt(KeyStore keyStore, char[] password, List<String> aliases, int offset,
+            int step) throws GeneralSecurityException {
+        Map<String, String> secrets = new HashMap<>();
+        for (int index = offset; index < aliases.size(); index += step) {
+            String alias = aliases.get(index);
+            Key key = keyStore.isKeyEntry(alias) ? keyStore.getKey(alias, password) : null;
+            if (key != null) {
+                secrets.put(alias, new String(key.getEncoded(), StandardCharsets.UTF_8));
+            }
+        }
+        return secrets;
+    }
+
+    private static KeyStore open(byte[] content, char[] password) throws GeneralSecurityException, IOException {
+        KeyStore keyStore = KeyStore.getInstance(TYPE);
+        keyStore.load(new ByteArrayInputStream(content), password);
+        return keyStore;
     }
 
     static List<String> aliases(Path file, char[] password) {
