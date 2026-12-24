@@ -78,7 +78,7 @@ public interface ModelFallbackConfig {
 
     /**
      * Whether a same-provider secondary chat model sits between the primary and the Ollama fallback.
-     * Set at startup by the provider kind (the NVIDIA kind enables it with Nemotron Ultra on the primary's
+     * Set at startup by the provider kind (the NVIDIA kind enables it on the primary's
      * endpoint); a kind with no secondary model leaves it off, and the chain is primary then Ollama.
      */
     @WithDefault("false")
