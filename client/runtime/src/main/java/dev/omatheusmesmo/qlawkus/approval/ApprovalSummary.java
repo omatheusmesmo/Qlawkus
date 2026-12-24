@@ -22,4 +22,12 @@ public interface ApprovalSummary {
      * recorded), or empty when this bean does not describe that tool.
      */
     Optional<ApprovalEffect> describe(String toolName, JsonNode arguments);
+
+    /**
+     * The same effect worded in {@code language}, the reply language of the conversation (a code such as
+     * {@code pt}, or null when none is settled). A bean that only writes English keeps this default.
+     */
+    default Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return describe(toolName, arguments);
+    }
 }

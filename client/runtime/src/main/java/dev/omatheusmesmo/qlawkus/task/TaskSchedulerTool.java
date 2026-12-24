@@ -273,6 +273,11 @@ public class TaskSchedulerTool implements ApprovalSummary {
         return TaskSummaries.TABLE.describe(toolName, arguments);
     }
 
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return TaskSummaries.TABLE.describe(toolName, arguments, language);
+    }
+
     private record ScheduleRequest(String originProvider, String originChat, String task, String cron,
             String inMinutes, String provider, String crewTemplate, Map<String, String> values) {
     }

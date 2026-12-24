@@ -25,6 +25,17 @@ class TaskSummariesTest {
         assertEquals("Cancel a scheduled task", describe("cancelScheduledTask", "{}").summary());
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("cancelScheduledTask", "{\"taskId\":\"task-42\"}",
+                new ApprovalEffect("Aprovar o cancelamento de uma tarefa agendada?",
+                        "Cancelar \"task-42\"", "Cancelar", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, TaskSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return TaskSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

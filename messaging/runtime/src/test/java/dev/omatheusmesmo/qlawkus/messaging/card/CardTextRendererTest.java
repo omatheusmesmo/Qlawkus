@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging.card;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
@@ -218,5 +219,24 @@ class CardTextRendererTest {
     void plainTextFormatLeavesUntrustedTextAsItIs() {
         assertEquals("○ Note\n" + UNTRUSTED,
                 CardTextRenderer.render(untrustedNote(UNTRUSTED), MessagingFormat.PLAIN_TEXT));
+    }
+
+    @Test
+    void aPortugueseCardNamesTheCommandsInPortuguese() {
+        assertEquals("Responda /approve ou /deny seguido de 7f3a.",
+                CardTextRenderer.replyLine(List.of("/approve 7f3a", "/deny 7f3a"), "pt-BR"));
+        assertEquals("Responda /stop ou /new.", CardTextRenderer.replyLine(List.of("/stop", "/new"), "pt"));
+        assertEquals("Reply /stop or /new.", CardTextRenderer.replyLine(List.of("/stop", "/new"), ""));
+    }
+
+    @Test
+    void theRenderedReplyLineFollowsTheLanguageOfTheCard() {
+        MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Aprovar?").language("pt")
+                .action(new CardAction("Aprovar", "qa:approve:7f3a", "/approve 7f3a", CardTone.POSITIVE))
+                .action(new CardAction("Negar", "qa:deny:7f3a", "/deny 7f3a", CardTone.NEGATIVE))
+                .build();
+
+        assertTrue(CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT)
+                .endsWith("Responda /approve ou /deny seguido de 7f3a."));
     }
 }

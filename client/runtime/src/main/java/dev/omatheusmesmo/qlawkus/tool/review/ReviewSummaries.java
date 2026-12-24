@@ -9,7 +9,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
 final class ReviewSummaries {
 
     static final ApprovalSummaryTable TABLE = ApprovalSummaryTable.builder()
-            .tool("submitReview", ReviewSummaries::review)
+            .tool("submitReview", ReviewSummaries::review, ReviewSummaries::reviewInPortuguese)
             .build();
 
     private ReviewSummaries() {
@@ -22,5 +22,14 @@ final class ReviewSummaries {
         String target = pullRequest.isEmpty() ? "" : " on pull request " + pullRequest;
         return new ApprovalEffect("Approve submitting a pull request review?", "Submit " + kind + target,
                 "Submit", "Don't submit");
+    }
+
+    private static ApprovalEffect reviewInPortuguese(JsonNode args) {
+        String type = ApprovalText.plain(args, "reviewType", "");
+        String pullRequest = ApprovalText.plain(args, "prNumber", "");
+        String kind = type.isEmpty() ? "uma revisão" : "uma revisão " + type;
+        String target = pullRequest.isEmpty() ? "" : " no pull request " + pullRequest;
+        return new ApprovalEffect("Aprovar o envio de uma revisão de pull request?", "Enviar " + kind + target,
+                "Enviar", "Não enviar");
     }
 }

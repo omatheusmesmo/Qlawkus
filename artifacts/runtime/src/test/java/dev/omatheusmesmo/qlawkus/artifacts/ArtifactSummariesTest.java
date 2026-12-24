@@ -20,6 +20,17 @@ class ArtifactSummariesTest {
         assertEquals("Don't send", effect.denyLabel());
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("sendArtifact", "{}",
+                new ApprovalEffect("Aprovar o envio de um arquivo?",
+                        "Enviar um arquivo gerado para este chat", "Enviar", "Não enviar"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, ArtifactSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return ArtifactSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

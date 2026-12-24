@@ -639,4 +639,9 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return CalendarSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return CalendarSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

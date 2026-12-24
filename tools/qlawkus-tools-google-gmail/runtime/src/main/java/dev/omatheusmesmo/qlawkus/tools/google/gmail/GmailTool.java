@@ -370,4 +370,9 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return GmailSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return GmailSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

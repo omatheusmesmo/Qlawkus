@@ -68,6 +68,23 @@ class CalendarApprovalSummaryTest {
         assertEquals(Optional.empty(), CalendarSummaries.TABLE.describe("listEvents", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("deleteEvent", "{\"currentTitle\":\"Example meeting\"}",
+                new ApprovalEffect("Aprovar a exclusão de um evento?",
+                        "Excluir o evento \"Example meeting\"", "Excluir", "Manter"));
+        assertPortuguese("updateEvent", "{\"currentTitle\":\"Example meeting\",\"startTime\":\"2026-11-20T10:00\"}",
+                new ApprovalEffect("Aprovar a mudança de um evento?",
+                        "Mudar o evento \"Example meeting\" (novo início 2026-11-20T10:00)", "Mudar", "Não mudar"));
+        assertPortuguese("createEvent", "{\"summary\":\"Example meeting\",\"startTime\":\"2026-11-20T10:00\"}",
+                new ApprovalEffect("Aprovar a criação de um evento?",
+                        "Criar o evento \"Example meeting\" com início em 2026-11-20T10:00", "Criar", "Não criar"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, CalendarSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return CalendarSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

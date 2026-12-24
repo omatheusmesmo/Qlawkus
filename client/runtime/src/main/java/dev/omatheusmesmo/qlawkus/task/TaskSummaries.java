@@ -9,7 +9,10 @@ final class TaskSummaries {
 
     static final ApprovalSummaryTable TABLE = ApprovalSummaryTable.builder()
             .tool("cancelScheduledTask", args -> new ApprovalEffect("Approve cancelling a scheduled task?",
-                    "Cancel " + ApprovalText.quoted(args, "taskId", "a scheduled task"), "Cancel", "Keep"))
+                    "Cancel " + ApprovalText.quoted(args, "taskId", "a scheduled task"), "Cancel", "Keep"),
+                    args -> new ApprovalEffect("Aprovar o cancelamento de uma tarefa agendada?",
+                    "Cancelar " + ApprovalText.quoted(args, "taskId", "uma tarefa agendada"),
+                    "Cancelar", "Manter"))
             .build();
 
     private TaskSummaries() {

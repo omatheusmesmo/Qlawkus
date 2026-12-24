@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.permission.PermissionChangeAction;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -244,6 +245,47 @@ class ApprovalSummaryCardTest {
         assertEquals("Uma mudança como essa sempre espera por você.",
                 card.lines().get(1).value().substring(card.lines().get(1).value().indexOf(". ") + 2));
         assertEquals(List.of("pt"), languagesSeen);
+    }
+
+    @Test
+    void aSummaryIsAskedForTheLanguageOfTheConversation() {
+        languages = memoryId -> "pt";
+        summaries.add(ApprovalSummaryTable.builder()
+                .tool("sendEmail", args -> new ApprovalEffect("Send it?", "Send", "Send", "Keep"),
+                        args -> new ApprovalEffect("Enviar?", "Envio", "Enviar", "Manter"))
+                .build());
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Enviar?", card.title());
+        assertEquals("Envio", card.lines().get(0).value());
+        assertEquals("Enviar", card.actions().get(0).label());
+        assertEquals("pt", card.language());
+    }
+
+    @Test
+    void aSummaryWithOneWordingKeepsItInAPortugueseConversation() {
+        languages = memoryId -> "pt";
+        summaries.add(describing("sendEmail", args -> new ApprovalEffect("Send it?", "Send", "Send", "Keep")));
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        assertEquals("Send it?", cards.get(0).title());
+    }
+
+    @Test
+    void theRealPermissionChangeReadsPortugueseInAPortugueseConversation() {
+        languages = memoryId -> "pt";
+        ownerActions.add(new PermissionChangeAction(null));
+
+        service.requestOwnerAction(PermissionChangeAction.NAME, "{\"x\":1}", "calendar delete: deny -> ask", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Aprovar uma mudança de permissão?", card.title());
+        assertEquals("calendar delete: deny -> ask", card.lines().get(0).value());
+        assertEquals("Aplicar", card.actions().get(0).label());
+        assertEquals("Não mudar", card.actions().get(1).label());
     }
 
     private static ApprovalSummary describing(String tool, Function<JsonNode, ApprovalEffect> effect) {

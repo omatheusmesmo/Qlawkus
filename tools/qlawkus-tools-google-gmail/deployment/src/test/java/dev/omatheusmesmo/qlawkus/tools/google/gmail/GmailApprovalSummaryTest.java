@@ -56,6 +56,23 @@ class GmailApprovalSummaryTest {
         assertEquals(Optional.empty(), GmailSummaries.TABLE.describe("listEmails", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("sendEmail", "{\"to\":\"ana@example.com\",\"subject\":\"Example\"}",
+                new ApprovalEffect("Aprovar o envio de um e-mail?",
+                        "Enviar um e-mail para ana@example.com: \"Example\"", "Enviar", "Não enviar"));
+        assertPortuguese("replyToEmail", "{\"replyAll\":true}",
+                new ApprovalEffect("Aprovar o envio de uma resposta?",
+                        "Enviar uma resposta para todos na conversa", "Enviar", "Não enviar"));
+        assertPortuguese("trashEmail", "{}",
+                new ApprovalEffect("Aprovar mover um e-mail para a lixeira?",
+                        "Mover um e-mail para a lixeira", "Mover", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, GmailSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return GmailSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

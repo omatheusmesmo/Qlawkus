@@ -47,12 +47,12 @@ final class WhatsAppCardMessages {
 
     static String body(MessageCard card) {
         return CardTextRenderer.render(new MessageCard(card.kind(), card.state(), card.title(), card.lines(),
-                card.fields(), card.progress(), List.of(), card.footer()), MessagingFormat.WHATSAPP_HTML);
+                card.fields(), card.progress(), List.of(), card.footer(), card.language()), MessagingFormat.WHATSAPP_HTML);
     }
 
     static String headline(MessageCard card) {
         return CardTextRenderer.render(new MessageCard(card.kind(), card.state(), card.title(), List.of(),
-                List.of(), Optional.empty(), List.of(), Optional.empty()), MessagingFormat.WHATSAPP_HTML);
+                List.of(), Optional.empty(), List.of(), Optional.empty(), card.language()), MessagingFormat.WHATSAPP_HTML);
     }
 
     static boolean isFinal(CardState state) {

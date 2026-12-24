@@ -8,10 +8,12 @@ import java.util.Optional;
 /**
  * A system message the agent sends on its own. Every platform renders the same card: natively where it can
  * (buttons, a coloured bar) and as text otherwise. Code writes the title and labels; text that came from the
- * model or a tool is an {@link UntrustedText} line or field value and is escaped by every renderer.
+ * model or a tool is an {@link UntrustedText} line or field value and is escaped by every renderer. The language
+ * is the one the card is written in, for the words a renderer adds, or empty for English.
  */
 public record MessageCard(CardKind kind, CardState state, String title, List<CardText> lines,
-        List<CardField> fields, Optional<CardProgress> progress, List<CardAction> actions, Optional<String> footer) {
+        List<CardField> fields, Optional<CardProgress> progress, List<CardAction> actions, Optional<String> footer,
+        String language) {
 
     public static final int MAX_LINES = 3;
     public static final int MAX_ACTIONS = 12;
@@ -25,6 +27,7 @@ public record MessageCard(CardKind kind, CardState state, String title, List<Car
         Objects.requireNonNull(progress, "progress");
         actions = List.copyOf(actions);
         Objects.requireNonNull(footer, "footer");
+        Objects.requireNonNull(language, "language");
         if (lines.size() > MAX_LINES) {
             throw new IllegalArgumentException("A card has at most " + MAX_LINES + " lines, got " + lines.size());
         }
@@ -47,6 +50,7 @@ public record MessageCard(CardKind kind, CardState state, String title, List<Car
         private final List<CardAction> actions = new ArrayList<>();
         private CardProgress progress;
         private String footer;
+        private String language = "";
 
         private Builder(CardKind kind, CardState state, String title) {
             this.kind = kind;
@@ -84,9 +88,15 @@ public record MessageCard(CardKind kind, CardState state, String title, List<Car
             return this;
         }
 
+        /** The language the card is written in; null keeps English. */
+        public Builder language(String language) {
+            this.language = language == null ? "" : language;
+            return this;
+        }
+
         public MessageCard build() {
             return new MessageCard(kind, state, title, lines, fields, Optional.ofNullable(progress), actions,
-                    Optional.ofNullable(footer));
+                    Optional.ofNullable(footer), language);
         }
     }
 }

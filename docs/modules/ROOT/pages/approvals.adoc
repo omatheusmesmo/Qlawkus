@@ -237,7 +237,7 @@ Request 5a1f...
 * **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card.
 * **Request id.** Shown once, so it can be typed. On a channel with buttons it is the footer. On a channel without buttons the card is sent as text, and its closing line names the two commands with the id, so the footer is left out and the id still reads once.
 
-The card follows the language of the conversation. When the conversation has settled on Portuguese (the same detection that picks the language of the agent's replies), the words code writes are Portuguese: "Aprovação necessária", "Executar <tool>", "Expira em 24 h", "Pedido <id>", the Aprovar and Negar buttons, who asked and why the call was held, and the outcome sentence that replaces the expiry once the request is decided ("Negado, então nada foi executado."). Any other language, or a conversation with none settled yet (a heartbeat, a crew worker, the first message after a restart), reads English. The language is taken when the card is sent and the card that replaces it keeps it. The commands and the button payloads never change with the language.
+The card follows the language of the conversation. When the conversation has settled on Portuguese (the same detection that picks the language of the agent's replies), the words code writes are Portuguese: "Aprovação necessária", "Executar <tool>", "Expira em 24 h", "Pedido <id>", the Aprovar and Negar buttons, who asked and why the call was held, and the outcome sentence that replaces the expiry once the request is decided ("Negado, então nada foi executado."). Any other language, or a conversation with none settled yet (a heartbeat, a crew worker, the first message after a restart), reads English. A tool's title, summary and button labels follow the same language, and so does the line that names the typed commands on a channel without buttons ("Responda /approve ou /deny seguido de <id>."). The language is taken when the card is sent and the card that replaces it keeps it. The commands and the button payloads never change with the language.
 
 ==== Several calls in one turn
 
@@ -258,7 +258,7 @@ Each request keeps its own record, binding and decision: Approve all and Deny al
 
 The buttons carry only the first request's id, and the group they stand for is kept in memory (the 256 most recent): after a restart an old batch card answers with the individual commands instead of deciding anything. The model is told that held calls are decided together, so it does not narrate them one at a time. When the owner decides several calls of a turn in one go, the agent is resumed once, after the last one finishes, and told what each one did. The console keeps one card per request.
 
-The summary a tool writes, with its title and its own button labels, is written in English. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
+The summary a tool writes, with its title and its own button labels, comes in English and in Portuguese for every tool Qlawkus ships; a tool of your own that only writes one wording keeps it in any conversation. It is redacted with the same rules as the preview and cut to 200 characters by the platform, whatever the tool returns, so a summary can make a card clearer but never leak a secret or flood the chat.
 
 ==== Giving a tool a summary
 
@@ -272,15 +272,24 @@ public class NoteTool implements ApprovalSummary {
 
     private static final ApprovalSummaryTable SUMMARIES = ApprovalSummaryTable.builder()
             .tool("deleteNote", args -> new ApprovalEffect("Approve deleting a note?",
-                    "Delete the note " + ApprovalText.quoted(args, "title", "a note"), "Delete", "Keep"))
+                    "Delete the note " + ApprovalText.quoted(args, "title", "a note"), "Delete", "Keep"),
+                    args -> new ApprovalEffect("Aprovar a exclusão de uma nota?",
+                            "Excluir a nota " + ApprovalText.quoted(args, "title", "sem nome"), "Excluir", "Manter"))
             .build();
 
     @Override
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return SUMMARIES.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return SUMMARIES.describe(toolName, arguments, language);
+    }
 }
 ----
+
+The second function is the Portuguese wording. Leave it and the second `describe` out to keep one wording for every language.
 
 `ApprovalText` reads a field as one short line (whitespace flattened, cut with an ellipsis), so a long value cannot stretch the card. Say what the call does and name its target, but leave out message bodies, cell values, script arguments and endpoints. A summary that throws or answers nothing falls back to the generic card. The gated tools of the reference distribution (Calendar, Gmail, Drive, Sheets, the shell, workspace file deletion, skill scripts, MCP connections, Skill Hub and permission changes) all ship one.
 

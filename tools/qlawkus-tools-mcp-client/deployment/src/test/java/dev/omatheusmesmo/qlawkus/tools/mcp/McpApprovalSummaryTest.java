@@ -55,6 +55,20 @@ class McpApprovalSummaryTest {
         assertEquals(Optional.empty(), McpSummaries.TABLE.describe("listMcpConnections", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("configureMcpConnection", "{\"connection\":{\"id\":\"docs\"}}",
+                new ApprovalEffect("Aprovar a mudança de uma conexão MCP?",
+                        "Salvar a conexão MCP \"docs\"", "Salvar", "Não salvar"));
+        assertPortuguese("removeMcpConnection", "{\"id\":\"docs\"}",
+                new ApprovalEffect("Aprovar a remoção de uma conexão MCP?",
+                        "Remover a conexão MCP \"docs\"", "Remover", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, McpSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return McpSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

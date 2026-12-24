@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.card;
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardField;
+import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -38,7 +39,7 @@ public final class CardTextRenderer {
         card.footer().filter(footer -> !footerNamedByCommand(footer, commands))
                 .ifPresent(footer -> lines.add(dialect.escape(footer)));
         if (!commands.isEmpty()) {
-            lines.add(dialect.escape(replyLine(commands)));
+            lines.add(dialect.escape(replyLine(commands, card.language())));
         }
         return String.join("\n", lines);
     }
@@ -46,14 +47,18 @@ public final class CardTextRenderer {
     /**
      * The line that names the typed commands. Commands that end in the same argument (the request id of
      * {@code /approve 7f3a} and {@code /deny 7f3a}) name it once: "Reply /approve or /deny followed by 7f3a."
+     * A card written in Portuguese has the line in Portuguese; the commands stay the same.
      */
-    public static String replyLine(List<String> commands) {
+    public static String replyLine(List<String> commands, String language) {
+        boolean portuguese = CardLanguage.isPortuguese(language);
+        String reply = portuguese ? "Responda " : "Reply ";
+        String or = portuguese ? " ou " : " or ";
         String sharedArgument = sharedArgument(commands);
         if (sharedArgument.isEmpty()) {
-            return "Reply " + String.join(" or ", commands) + ".";
+            return reply + String.join(or, commands) + ".";
         }
         List<String> verbs = commands.stream().map(command -> command.substring(0, command.indexOf(' '))).toList();
-        return "Reply " + String.join(" or ", verbs) + " followed by " + sharedArgument + ".";
+        return reply + String.join(or, verbs) + (portuguese ? " seguido de " : " followed by ") + sharedArgument + ".";
     }
 
     private static String sharedArgument(List<String> commands) {

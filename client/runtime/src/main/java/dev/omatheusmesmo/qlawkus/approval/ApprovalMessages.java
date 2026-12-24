@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 import java.time.Duration;
-import java.util.Locale;
 
 /**
  * The words code puts on an approval card, in the language of the conversation the call was raised in: Portuguese
  * or English. Any other language, or none, reads English. The commands and the payloads of the buttons are never
- * translated, and neither is the text a tool's own summary supplies.
+ * translated here, and neither is the text a tool's own summary supplies: the summary is asked for its own language.
  */
 final class ApprovalMessages {
 
@@ -20,11 +20,7 @@ final class ApprovalMessages {
     }
 
     static ApprovalMessages of(String language) {
-        if (language == null) {
-            return ENGLISH;
-        }
-        String code = language.strip().toLowerCase(Locale.ROOT);
-        return code.equals("pt") || code.startsWith("pt-") || code.startsWith("pt_") ? PORTUGUESE : ENGLISH;
+        return CardLanguage.isPortuguese(language) ? PORTUGUESE : ENGLISH;
     }
 
     String genericTitle() {

@@ -162,4 +162,9 @@ public class SheetsTool implements ApprovalSummary, ConditionalTool {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return SheetsSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return SheetsSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

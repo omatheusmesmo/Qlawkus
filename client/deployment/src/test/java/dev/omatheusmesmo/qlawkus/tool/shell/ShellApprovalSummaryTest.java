@@ -83,6 +83,32 @@ class ShellApprovalSummaryTest {
         assertEquals(Optional.empty(), ShellSummaries.TABLE.describe("readFile", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("runCommand", "{\"command\":\"ls\"}",
+                new ApprovalEffect("Aprovar a execução de um comando?",
+                        "Executar \"ls\" na pasta do workspace", "Executar", "Não executar"));
+        assertPortuguese("startJob", "{\"command\":\"make\",\"workdir\":\"src\"}",
+                new ApprovalEffect("Aprovar o início de um job em segundo plano?",
+                        "Executar \"make\" na pasta src em segundo plano", "Iniciar", "Não iniciar"));
+        assertPortuguese("runInstalledSkillScript", "{\"script\":\"a.sh\",\"skill\":\"notes\"}",
+                new ApprovalEffect("Aprovar a execução de um script de skill?",
+                        "Executar o script \"a.sh\" da skill \"notes\"", "Executar", "Não executar"));
+        assertPortuguese("runSkillScript", "{\"script\":\"a.sh\",\"skill\":\"notes\"}",
+                new ApprovalEffect("Aprovar a execução de um script de skill?",
+                        "Executar o script \"a.sh\" da skill \"notes\"", "Executar", "Não executar"));
+        assertPortuguese("applyPatch", "{}",
+                new ApprovalEffect("Aprovar a aplicação de um patch no workspace?",
+                        "Aplicar um patch em vários arquivos do workspace", "Aplicar", "Não aplicar"));
+        assertPortuguese("deleteFile", "{\"path\":\"a.txt\"}",
+                new ApprovalEffect("Aprovar a exclusão de um arquivo?",
+                        "Excluir o arquivo \"a.txt\" no workspace", "Excluir", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, ShellSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return ShellSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

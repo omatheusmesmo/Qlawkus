@@ -10,7 +10,10 @@ final class BragSummaries {
     static final ApprovalSummaryTable TABLE = ApprovalSummaryTable.builder()
             .tool("deleteAchievement", args -> new ApprovalEffect("Approve deleting an achievement?",
                     "Delete the career achievement number " + ApprovalText.plain(args, "id", "(unknown)"),
-                    "Delete", "Keep"))
+                    "Delete", "Keep"),
+                    args -> new ApprovalEffect("Aprovar a exclusão de uma conquista?",
+                    "Excluir a conquista de carreira número " + ApprovalText.plain(args, "id", "(desconhecido)"),
+                    "Excluir", "Manter"))
             .build();
 
     private BragSummaries() {

@@ -35,18 +35,18 @@ final class ApprovalCardFactory {
 
     MessageCard prompt(ApprovalRequest request, Optional<UnattendedHolds.Hold> hold, boolean matrixAsks,
             String language) {
-        return ApprovalCards.prompt(request, effectOf(request).map(this::sanitised),
+        return ApprovalCards.prompt(request, effectOf(request, language).map(this::sanitised),
                 context(request, hold, matrixAsks, ApprovalMessages.of(language)), language);
     }
 
-    private Optional<ApprovalEffect> effectOf(ApprovalRequest request) {
+    private Optional<ApprovalEffect> effectOf(ApprovalRequest request, String language) {
         if (request.isOwnerAction()) {
-            return ownerActionEffect(request);
+            return ownerActionEffect(request, language);
         }
         JsonNode arguments = arguments(request.arguments());
         for (ApprovalSummary summary : summaries) {
             try {
-                Optional<ApprovalEffect> effect = summary.describe(request.toolName(), arguments);
+                Optional<ApprovalEffect> effect = summary.describe(request.toolName(), arguments, language);
                 if (effect.isPresent()) {
                     return effect;
                 }
@@ -58,11 +58,11 @@ final class ApprovalCardFactory {
         return Optional.empty();
     }
 
-    private Optional<ApprovalEffect> ownerActionEffect(ApprovalRequest request) {
+    private Optional<ApprovalEffect> ownerActionEffect(ApprovalRequest request, String language) {
         for (OwnerAction action : ownerActions) {
             if (action.name().equals(request.toolName())) {
                 try {
-                    return action.describe(request);
+                    return action.describe(request, language);
                 } catch (RuntimeException failure) {
                     Log.warnf("Approval description for %s failed (%s)", request.toolName(),
                             failure.getClass().getSimpleName());

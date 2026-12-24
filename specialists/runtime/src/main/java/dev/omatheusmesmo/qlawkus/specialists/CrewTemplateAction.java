@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
+import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Optional;
@@ -37,5 +38,13 @@ public class CrewTemplateAction implements OwnerAction {
     public Optional<ApprovalEffect> describe(ApprovalRequest request) {
         return Optional.of(
                 new ApprovalEffect("Confirm crew template?", request.preview(), "Confirm", "Keep as draft"));
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(ApprovalRequest request, String language) {
+        return CardLanguage.isPortuguese(language)
+                ? Optional.of(new ApprovalEffect("Confirmar o modelo de crew?", request.preview(), "Confirmar",
+                        "Manter como rascunho"))
+                : describe(request);
     }
 }
