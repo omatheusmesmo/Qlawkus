@@ -99,7 +99,9 @@ public interface ModelFallbackConfig {
 
         /**
          * Consecutive permanent failures on one surface (chat or embedding) of the interactive
-         * workload after which readiness reports DOWN. One success on that surface resets the count.
+         * workload after which readiness reports the error. On chat it also turns DOWN; on embedding
+         * it stays UP, since the agent still answers without recalled facts. One success on that
+         * surface resets the count.
          */
         @WithDefault("3")
         int threshold();

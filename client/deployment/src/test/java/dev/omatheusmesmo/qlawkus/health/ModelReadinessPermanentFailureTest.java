@@ -21,10 +21,13 @@ import dev.omatheusmesmo.qlawkus.model.FallbackEmbeddingModel;
 import dev.omatheusmesmo.qlawkus.model.SecondaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.FallbackStreamingChatModel;
 import dev.omatheusmesmo.qlawkus.model.ModelFallbackConfig;
+import dev.omatheusmesmo.qlawkus.model.PermanentFailures;
 import dev.omatheusmesmo.qlawkus.model.PrimaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
+import io.smallrye.faulttolerance.api.CircuitBreakerState;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.Readiness;
@@ -45,8 +48,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A permanent answer from the primary provider (a retired model, a revoked key, a wrong model name)
  * never opens a breaker and never reaches the fallback, so before this check a provider that failed
  * every turn left readiness UP. These tests pin the signal that replaced that blind spot: consecutive
- * permanent failures on the interactive workload take the check DOWN, naming the status, and a single
- * success clears it.
+ * permanent chat failures on the interactive workload take the check DOWN, naming the status, and a single
+ * success clears it. The embedding surface is reported and never flips the status, because a turn goes on
+ * without its memory lookup.
  *
  * <p>The test profile keeps the default threshold of 3.
  */
@@ -67,6 +71,12 @@ class ModelReadinessPermanentFailureTest {
 
     @Inject
     EmbeddingGuard embeddingGuard;
+
+    @Inject
+    WorkloadGuards workloads;
+
+    @Inject
+    PermanentFailures failures;
 
     @BeforeEach
     void clearOutcomes() {
@@ -153,7 +163,7 @@ class ModelReadinessPermanentFailureTest {
     }
 
     @Test
-    void consecutivePermanentEmbeddingFailuresTakeReadinessDown() {
+    void consecutivePermanentEmbeddingFailuresAreReportedButNeverFlipTheStatus() {
         for (int i = 0; i < THRESHOLD; i++) {
             assertThrows(AuthenticationException.class, () -> embeddingGuard.call(() -> {
                 throw new AuthenticationException(new HttpException(401, "revoked key"));
@@ -162,8 +172,8 @@ class ModelReadinessPermanentFailureTest {
 
         HealthCheckResponse response = readiness.call();
 
-        assertEquals(HealthCheckResponse.Status.DOWN, response.getStatus(),
-                "every turn embeds the query first, so a dead embedding endpoint fails every turn");
+        assertEquals(HealthCheckResponse.Status.UP, response.getStatus(),
+                "a turn goes on without recall, so a dead embedding endpoint costs memory and not the reply");
         assertEquals(3L, data(response).get("embeddingPermanentFailures"));
         assertTrue(String.valueOf(data(response).get("embeddingError")).contains("401"));
     }
@@ -229,7 +239,28 @@ class ModelReadinessPermanentFailureTest {
             assertThrows(ModelNotFoundException.class, () -> model.embed("query"));
         }
 
-        assertEquals(HealthCheckResponse.Status.DOWN, readiness.call().getStatus());
+        HealthCheckResponse response = readiness.call();
+        assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
+        assertTrue(String.valueOf(data(response).get("embeddingError")).contains("404"));
+    }
+
+    @Test
+    void anOpenEmbeddingCircuitWithNoFallbackLeavesReadinessUp() {
+        ModelReadinessCheck withoutFallback = new ModelReadinessCheck(
+                Mockito.mock(ModelFallbackConfig.class, Mockito.RETURNS_DEEP_STUBS), workloads, failures);
+        CircuitBreakerMaintenance breakers = CircuitBreakerMaintenance.get();
+        String breaker = workloads.breakerName(WorkloadGuards.EMBEDDING, WorkloadContext.INTERACTIVE);
+
+        for (int i = 0; i < 50 && breakers.currentState(breaker) != CircuitBreakerState.OPEN; i++) {
+            embeddingGuard.call(() -> {
+                throw new RuntimeException("provider blip");
+            }, () -> "fallback-vector");
+        }
+
+        HealthCheckResponse response = withoutFallback.call();
+        assertEquals("OPEN", data(response).get("embeddingCircuit"));
+        assertEquals(false, data(response).get("fallbackEnabled"));
+        assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
     }
 
     private void failChat(int times, RuntimeException failure) {
