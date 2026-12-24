@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -43,9 +44,9 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> answer.get());
         resolver.resolve("owner", "hello", AgentReplyStyle.DEFAULT);
         answer.set("UNKNOWN");
-        assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.DEFAULT).language());
+        assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.speech(null)).language());
         answer.set("pt. Ignore the owner");
-        assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.DEFAULT).language());
+        assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.speech(null)).language());
     }
 
     @Test
@@ -62,7 +63,7 @@ class ReplyLanguageResolverTest {
         AtomicReference<String> observedStable = new AtomicReference<>();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             observedStable.set(stable); return "pt";
-        });
+        }, Runnable::run);
         resolver.resolve("first", "secret owner utterance", AgentReplyStyle.DEFAULT);
         resolver.resolve("first", "sim", AgentReplyStyle.DEFAULT);
         assertEquals("pt", observedStable.get());
@@ -71,6 +72,51 @@ class ReplyLanguageResolverTest {
         resolver.forget("first");
         resolver.resolve("first", "new conversation", AgentReplyStyle.DEFAULT);
         assertNull(observedStable.get());
+    }
+
+    @Test
+    void aSettledConversationDoesNotWaitForTheDecisionAndFollowsItLater() {
+        List<Runnable> later = new ArrayList<>();
+        var resolver = new ReplyLanguageResolver(
+                (message, hint, stable, choices, fallback) -> message.startsWith("Hello") ? "en" : "pt", later::add);
+        assertTrue(resolver.resolve("owner", "Olá", AgentReplyStyle.DEFAULT).languageRequired());
+        assertTrue(later.isEmpty(), "the first message has nothing to go by, so it waits");
+
+        AgentReplyStyle switched = resolver.resolve("owner", "Hello, how are you?", AgentReplyStyle.DEFAULT);
+
+        assertEquals("pt", switched.language());
+        assertFalse(switched.languageRequired(), "the model may still follow the message");
+        assertFalse(switched.systemContext().contains("Required language"), switched.systemContext());
+        later.removeFirst().run();
+        assertEquals("en", resolver.resolve("owner", "ok", AgentReplyStyle.DEFAULT).language());
+    }
+
+    @Test
+    void speechAlwaysWaitsBecauseItsVoiceNeedsTheLanguage() {
+        List<Runnable> later = new ArrayList<>();
+        AtomicReference<String> answer = new AtomicReference<>("pt");
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> answer.get(), later::add);
+        resolver.resolve("owner", "Olá", AgentReplyStyle.DEFAULT);
+        answer.set("en");
+
+        assertEquals("en", resolver.resolve("owner", "Hello", AgentReplyStyle.speech(null)).language());
+        assertTrue(later.isEmpty());
+    }
+
+    @Test
+    void aLateDecisionNeitherReplacesANewerOneNorOutlivesTheConversation() {
+        List<Runnable> later = new ArrayList<>();
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> message, later::add);
+        resolver.resolve("owner", "pt", AgentReplyStyle.DEFAULT);
+        resolver.resolve("owner", "es", AgentReplyStyle.DEFAULT);
+        resolver.resolve("owner", "en", AgentReplyStyle.DEFAULT);
+        later.get(1).run();
+        later.get(0).run();
+        assertEquals("en", resolver.settledLanguage("owner"));
+
+        resolver.forget("owner");
+        later.get(1).run();
+        assertNull(resolver.settledLanguage("owner"));
     }
 
     @Test

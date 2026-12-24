@@ -119,6 +119,12 @@ does not override a clear language change. Manual choices win. Model failures re
 to answer the owner's current language rather than copying the language of stored profile text,
 retrieved documents or tool results. The reference app enables model-assisted selection.
 
+The decision is a call to the model, so a written message waits for it only while the conversation has
+no language yet. After that the turn starts at once: the prompt names the language used so far and lets
+the model change it when your message is clearly in another one. The decision runs beside the turn and
+sets the language for the next message. Live voice always waits, because the voice is chosen by the
+language.
+
 == Workspace file reads
 
 `readFile` can read a numbered page instead of sending a whole file to the model.
