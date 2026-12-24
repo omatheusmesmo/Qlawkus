@@ -19,6 +19,8 @@ docker run -d --name qlawkus -p 8742:8080 \
 
 The image is the GraalVM native build, which starts in a fraction of a second. The agent listens on 8080 inside the container, so `-p 8742:8080` publishes it on 8742, the port the Google OAuth redirect URI expects. The `qlawkus-data` volume holds the memory files and the encrypted secret store, so a restart or an upgrade keeps them. Use `latest` instead of `latest-native` for the JVM image, or a version tag such as `0.10.0` to pin a release.
 
+The smallest supported machine gives the container one CPU and 256 MiB of memory for the native image, or 512 MiB for the JVM one. See xref:operations.adoc#_the_smallest_machine[The smallest machine].
+
 *2. Choose the admin password.* A fresh agent has no password, so nothing authenticates until you set one. It prints a one-time setup token to its log:
 
 [source,bash]

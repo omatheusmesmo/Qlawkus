@@ -109,6 +109,7 @@ jobs:
       matrix:
         include:
           - name: jvm
+            floor-memory: 512
             arch: amd64
             runner: ubuntu-latest
             dockerfile: app/src/main/docker/Dockerfile.jvm-build
@@ -118,6 +119,7 @@ jobs:
               QLAWKUS_BASE_IMAGE=qlawkus-base:local
             suffix: ''
           - name: jvm
+            floor-memory: 512
             arch: arm64
             runner: ubuntu-24.04-arm
             dockerfile: app/src/main/docker/Dockerfile.jvm-build
@@ -127,6 +129,7 @@ jobs:
               QLAWKUS_BASE_IMAGE=qlawkus-base:local
             suffix: ''
           - name: native
+            floor-memory: 256
             arch: amd64
             runner: ubuntu-latest
             dockerfile: app/src/main/docker/Dockerfile.native-build
@@ -135,6 +138,7 @@ jobs:
               QLAWKUS_BASE_IMAGE=qlawkus-base:local
             suffix: -native
           - name: native
+            floor-memory: 256
             arch: arm64
             runner: ubuntu-24.04-arm
             dockerfile: app/src/main/docker/Dockerfile.native-build
@@ -225,6 +229,14 @@ jobs:
         run: |
           IMAGE="$(head -n1 <<< "${IMAGE}")"
           scripts/check-jvm-memory.sh "${IMAGE}"
+
+      - name: Run on the smallest supported machine
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+          FLOOR_MEMORY: ${{ matrix.floor-memory }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/check-hardware-floor.sh "${IMAGE}" "${FLOOR_MEMORY}"
 
       - name: Upgrade smoke on the previous release volume
         env:

@@ -11,6 +11,7 @@ on:
       - 'tools/qlawkus-tools-mcp-client/**'
       - 'scripts/check-aot-cache.sh'
       - 'scripts/check-jvm-memory.sh'
+      - 'scripts/check-hardware-floor.sh'
       - 'scripts/check-image-isolation*'
       - 'scripts/isolation-mock-llm.py'
       - 'scripts/perf/scripted-model.py'
@@ -68,6 +69,9 @@ jobs:
 
       - name: Check the heap ceiling
         run: scripts/check-jvm-memory.sh qlawkus-isolation-test:jvm
+
+      - name: Run on the smallest supported machine
+        run: scripts/check-hardware-floor.sh qlawkus-isolation-test:jvm 512
 
       - name: Run container isolation canary
         run: scripts/check-image-isolation.sh qlawkus-isolation-test:jvm

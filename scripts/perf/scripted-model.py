@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OpenAI-compatible scripted model for scripts/perf/profile.sh. Standard library only.
+"""OpenAI-compatible scripted model for the scripts that run a real agent. Standard library only.
 
 A user message holding [tool-chain] is answered with one tool call per round, then text, so a
 profile measures the agent's own work and never a provider's.
@@ -13,8 +13,9 @@ import sys
 
 REPLY = "Scripted reply."
 MARKER = "[tool-chain]"
+DEFAULT_COMMAND = "ls"
 CHAIN = [
-    ("runCommand", {"command": "ls"}),
+    ("runCommand", {"command": DEFAULT_COMMAND}),
     ("globFiles", {"pattern": "*"}),
 ]
 DEFAULT_DIMENSIONS = 1536
@@ -113,7 +114,9 @@ def main():
                         help="vector size when the request names none")
     parser.add_argument("--unique-replies", action="store_true",
                         help="number the replies, so each one is archived as a new transcript")
+    parser.add_argument("--command", default=DEFAULT_COMMAND, help="shell command of the tool chain")
     args = parser.parse_args()
+    CHAIN[0] = ("runCommand", {"command": args.command})
     server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.dimensions = args.dimensions
     server.unique_replies = args.unique_replies
