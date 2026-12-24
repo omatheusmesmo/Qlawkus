@@ -157,6 +157,14 @@
   </dependencies>
 
   <build>
+    <testResources>
+      <testResource>
+        <directory>../../messaging/discord/deployment/src/test/resources</directory>
+        <includes>
+          <include>discord/*.json</include>
+        </includes>
+      </testResource>
+    </testResources>
     <plugins>
       <plugin>
         <groupId>${quarkus.platform.group-id}</groupId>

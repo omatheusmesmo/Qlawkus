@@ -15,7 +15,7 @@ require() {
     shift
     local flags=""
     for flag in "$@"; do
-        flags="$flags and .$flag"
+        flags="$flags and (.$flag)"
     done
     if ! jq -e --arg type "$type" "any(.reflection[]; .type == \$type$flags)" <<< "$config" > /dev/null; then
         echo "Missing native reflection registration for $type ($*)" >&2
@@ -37,9 +37,11 @@ payloads=(
 )
 for payload in "${payloads[@]}"; do
     for suffix in '' '$Json'; do
-        require "discord4j.discordjson.json.$payload$suffix" allDeclaredConstructors allDeclaredMethods
+        require "discord4j.discordjson.json.$payload$suffix" allDeclaredConstructors 'methods | length > 0'
     done
 done
+
+require discord4j.discordjson.Id allDeclaredConstructors 'methods | any(.name == "asString")'
 
 for cache in SI PW; do
     require "com.github.benmanes.caffeine.cache.$cache" allDeclaredConstructors allDeclaredFields
