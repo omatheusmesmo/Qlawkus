@@ -38,7 +38,7 @@ class RateLimitRetryPacingTest {
 
     private static final String COMPLETIONS = "/v1/chat/completions";
     private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
-    private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
+    private static final String SECONDARY = ProviderKind.NVIDIA.secondaryChatModel().orElseThrow();
 
     public static class PacingProfile implements QuarkusTestProfile {
 
@@ -133,7 +133,7 @@ class RateLimitRetryPacingTest {
                 .withRequestBody(modelIs(PRIMARY)));
         assertEquals(3, primaryHits.size());
         assertEquals(0, wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
-                .withRequestBody(modelIs(LIGHTNING))).size());
+                .withRequestBody(modelIs(SECONDARY))).size());
         long gapMs = primaryHits.get(2).getLoggedDate().getTime()
                 - primaryHits.get(1).getLoggedDate().getTime();
         assertTrue(gapMs >= minGapMs, "expected retry gap >= " + minGapMs + "ms, got " + gapMs + "ms");

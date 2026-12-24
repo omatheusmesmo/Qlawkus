@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The NVIDIA kind's three tiers, driven through the real {@link FallbackChatModel} and
  * {@link FallbackStreamingChatModel} against one WireMock. The OpenAI-compatible completions endpoint
- * serves the primary and Nemotron Lightning (the secondary on the same endpoint), told apart by the
+ * serves the primary and the secondary on the same endpoint, told apart by the
  * {@code model} member of the request body; the Ollama fallback speaks its native {@code /api/chat} on
  * the same server. What is proven is the wire request each tier receives, not a double.
  */
@@ -44,7 +44,7 @@ class NvidiaTiersFallbackTest {
     private static final String COMPLETIONS = "/v1/chat/completions";
     private static final String OLLAMA_CHAT = "/api/chat";
     private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
-    private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
+    private static final String SECONDARY = ProviderKind.NVIDIA.secondaryChatModel().orElseThrow();
     private static final String OLLAMA = "qwen3.5:4b";
 
     public static class NvidiaOverWireMock implements QuarkusTestProfile {
@@ -84,7 +84,7 @@ class NvidiaTiersFallbackTest {
     @Test
     void aTransientPrimaryFailureAnswersFromTheSecondaryAndKeepsTheToolsOnTheWire() {
         stubModelDown(PRIMARY);
-        stubCompletionJson(LIGHTNING, "from-lightning");
+        stubCompletionJson(SECONDARY, "from-secondary");
 
         ChatRequest request = ChatRequest.builder()
                 .messages(UserMessage.from("hi"))
@@ -93,11 +93,11 @@ class NvidiaTiersFallbackTest {
 
         ChatResponse first = chatModel.chat(request);
 
-        assertEquals("from-lightning", first.aiMessage().text());
+        assertEquals("from-secondary", first.aiMessage().text());
         wiremock.verifyThat(WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
                 .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(PRIMARY))));
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
-                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(LIGHTNING)))
+                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(SECONDARY)))
                 .withRequestBody(WireMock.matchingJsonPath("$.tools[0].function.name", WireMock.equalTo("lookup"))));
         wiremock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo(OLLAMA_CHAT)));
         assertEquals(CircuitBreakerState.OPEN,
@@ -108,14 +108,14 @@ class NvidiaTiersFallbackTest {
 
         ChatResponse second = chatModel.chat(request);
 
-        assertEquals("from-lightning", second.aiMessage().text());
+        assertEquals("from-secondary", second.aiMessage().text());
         assertEquals(primaryHits, hits(PRIMARY), "an open breaker goes straight to the secondary");
     }
 
     @Test
     void aTransientPrimaryFailureStreamsTheReplyFromTheSecondary() throws Exception {
         stubModelDown(PRIMARY);
-        stubStreamSse(LIGHTNING, "from-lightning-stream");
+        stubStreamSse(SECONDARY, "from-secondary-stream");
 
         List<String> partials = new ArrayList<>();
         CompletableFuture<ChatResponse> done = new CompletableFuture<>();
@@ -123,18 +123,18 @@ class NvidiaTiersFallbackTest {
 
         ChatResponse response = done.get(30, TimeUnit.SECONDS);
 
-        assertEquals("from-lightning-stream", response.aiMessage().text());
-        assertEquals(List.of("from-lightning-stream"), partials);
-        assertTrue(hits(PRIMARY) >= 3, "the primary is tried and retried before the reply moves to Lightning");
+        assertEquals("from-secondary-stream", response.aiMessage().text());
+        assertEquals(List.of("from-secondary-stream"), partials);
+        assertTrue(hits(PRIMARY) >= 3, "the primary is tried and retried before the reply moves to the secondary");
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
-                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(LIGHTNING)))
+                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(SECONDARY)))
                 .withRequestBody(WireMock.matchingJsonPath("$.stream", WireMock.equalTo("true"))));
     }
 
     @Test
     void whenThePrimaryAndTheSecondaryAreDownTheReplyComesFromOllama() {
         stubModelDown(PRIMARY);
-        stubModelDown(LIGHTNING);
+        stubModelDown(SECONDARY);
         stubOllamaJson("from-ollama");
 
         ChatResponse response = chatModel.chat(ChatRequest.builder()
@@ -151,7 +151,7 @@ class NvidiaTiersFallbackTest {
     @Test
     void whenThePrimaryAndTheSecondaryAreDownTheStreamComesFromOllama() throws Exception {
         stubModelDown(PRIMARY);
-        stubModelDown(LIGHTNING);
+        stubModelDown(SECONDARY);
         stubOllamaStream("from-ollama-stream");
 
         List<String> partials = new ArrayList<>();
@@ -173,7 +173,7 @@ class NvidiaTiersFallbackTest {
     @Test
     void aSecondaryThatAnswersPermanentlyStillFallsThroughToOllama() {
         stubModelDown(PRIMARY);
-        stubModelStatus(LIGHTNING, 404, "{\"error\":\"model not found\"}");
+        stubModelStatus(SECONDARY, 404, "{\"error\":\"model not found\"}");
         stubOllamaJson("from-ollama");
 
         ChatResponse response = chatModel.chat(ChatRequest.builder()
@@ -182,13 +182,13 @@ class NvidiaTiersFallbackTest {
 
         assertEquals("from-ollama", response.aiMessage().text());
         wiremock.verifyThat(1, WireMock.postRequestedFor(WireMock.urlEqualTo(COMPLETIONS))
-                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(LIGHTNING))));
+                .withRequestBody(WireMock.matchingJsonPath("$.model", WireMock.equalTo(SECONDARY))));
     }
 
     @Test
     void aSecondaryThatAnswersPermanentlyStillStreamsFromOllama() throws Exception {
         stubModelDown(PRIMARY);
-        stubModelStatus(LIGHTNING, 401, "{\"error\":\"unauthorized\"}");
+        stubModelStatus(SECONDARY, 401, "{\"error\":\"unauthorized\"}");
         stubOllamaStream("from-ollama-stream");
 
         List<String> partials = new ArrayList<>();

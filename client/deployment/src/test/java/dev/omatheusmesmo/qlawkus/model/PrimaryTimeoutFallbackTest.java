@@ -40,7 +40,7 @@ class PrimaryTimeoutFallbackTest {
 
     private static final String COMPLETIONS = "/v1/chat/completions";
     private static final String PRIMARY = ProviderKind.NVIDIA.chatModel().orElseThrow();
-    private static final String LIGHTNING = "nvidia/nemotron-3.5-lightning-30b-a3b";
+    private static final String SECONDARY = ProviderKind.NVIDIA.secondaryChatModel().orElseThrow();
 
     public static class ShortClientTimeout implements QuarkusTestProfile {
 
@@ -80,13 +80,13 @@ class PrimaryTimeoutFallbackTest {
     @Test
     void aPrimaryThatNeverAnswersCostsOneTimeoutBeforeTheSecondaryAnswers() {
         stubSilent(PRIMARY);
-        stubCompletion(LIGHTNING, "from-lightning");
+        stubCompletion(SECONDARY, "from-secondary");
 
         ChatResponse response = chatModel.chat(request());
 
-        assertEquals("from-lightning", response.aiMessage().text());
+        assertEquals("from-secondary", response.aiMessage().text());
         assertEquals(1, hits(PRIMARY), "a request that timed out is not sent again");
-        assertEquals(1, hits(LIGHTNING));
+        assertEquals(1, hits(SECONDARY));
     }
 
     /**
@@ -117,13 +117,13 @@ class PrimaryTimeoutFallbackTest {
 
         assertEquals("from-primary", response.aiMessage().text());
         assertEquals(5, hits(PRIMARY));
-        assertEquals(0, hits(LIGHTNING));
+        assertEquals(0, hits(SECONDARY));
     }
 
     @Test
     void aPrimaryThatKeepsTimingOutOpensTheCircuitAndTheNextCallNeverReachesIt() {
         stubSilent(PRIMARY);
-        stubCompletion(LIGHTNING, "from-lightning");
+        stubCompletion(SECONDARY, "from-secondary");
 
         for (int call = 0; call < 3; call++) {
             chatModel.chat(request());
@@ -137,7 +137,7 @@ class PrimaryTimeoutFallbackTest {
         chatModel.chat(request());
 
         assertEquals(3, hits(PRIMARY));
-        assertEquals(4, hits(LIGHTNING));
+        assertEquals(4, hits(SECONDARY));
 
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT);
         assertFalse(primaryCircuit.isOpen());
