@@ -33,7 +33,7 @@ wait_for_live() {
 chat_class="dev.langchain4j.model.openai.internal.chat.ChatCompletionRequest"
 strict="-XX:AOTMode=on -Xlog:class+load=info:file=/tmp/classes.log"
 
-for limits in "" "--memory=1g --cpus=1"; do
+for limits in "" "--memory=1g --cpus=1" "--memory=256m --cpus=1"; do
   # shellcheck disable=SC2086
   boot ${limits} -e JAVA_OPTS="${strict}" "${image}"
   wait_for_live || fail "the image does not start when the cache is mandatory (limits: ${limits:-none})"
