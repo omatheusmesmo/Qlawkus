@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +21,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -156,6 +159,50 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
       assertEquals(List.of("the sky is blue"), reopened.search("the sky is blue", 1, 0.0));
       assertEquals(whole, Files.readString(cache));
     }
+  }
+
+  /** Every boot reads every vector, and a list of decimal numbers costs more than twice as much to read. */
+  @Test
+  void vectorsAreCachedInBinaryForm() throws IOException {
+    factFile("the sky is blue");
+    freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+    assertFalse(Files.readString(tempDir.resolve(".embeddings.json")).contains("["));
+    assertFalse(Files.readString(tempDir.resolve(".embeddings.added.jsonl")).contains("["));
+  }
+
+  @Test
+  void aCacheOfDecimalNumbersIsReadAndThenConvertedOnce() throws IOException {
+    factFile("the sky is blue");
+    freshStore(new FakeEmbeddingModel());
+    Path cache = tempDir.resolve(".embeddings.json");
+    Map<String, float[]> vectors = new MarkdownFactFiles(tempDir, JSON).loadCache();
+    Files.writeString(cache, JSON.writeValueAsString(vectors));
+    assertTrue(Files.readString(cache).contains("["));
+
+    FakeEmbeddingModel reader = new FakeEmbeddingModel();
+    MarkdownFactStore converted = freshStore(reader);
+
+    assertEquals(0, reader.embedCalls);
+    assertEquals(List.of("the sky is blue"), converted.search("the sky is blue", 1, 0.9));
+    assertFalse(Files.readString(cache).contains("["));
+    FileTime written = FileTime.fromMillis(0);
+    Files.setLastModifiedTime(cache, written);
+    freshStore(reader);
+    assertEquals(written, Files.getLastModifiedTime(cache));
+  }
+
+  @Test
+  void aReleaseWithoutTheBinaryFormStillReadsIt() throws IOException {
+    float[] vector = {0.25f, -1.5e-7f, 3f};
+    MarkdownFactFiles files = new MarkdownFactFiles(tempDir, JSON);
+    files.saveCache(Map.of("example#0", vector));
+
+    Map<String, float[]> read = JSON.readValue(Files.readString(tempDir.resolve(".embeddings.json")),
+        new TypeReference<Map<String, float[]>>() {});
+
+    assertArrayEquals(vector, read.get("example#0"));
+    assertArrayEquals(vector, files.loadCache().get("example#0"));
   }
 
   private long markdownFileCount() throws IOException {

@@ -159,7 +159,7 @@ public class MarkdownFactStore implements FactStore {
         }
         indexedFactIds.add(fact.id());
       }
-      if (changed || refreshed.size() != cache.size()) {
+      if (changed || refreshed.size() != cache.size() || files.cacheHasDecimalVectors()) {
         files.saveCache(refreshed);
       }
       Log.infof("Markdown fact store loaded %d segments", refreshed.size());

@@ -44,6 +44,8 @@ class GeneratedStateTest {
 
     verify(model, never()).embed(anyString());
     assertEquals(125, facts.indexStatus().indexed());
+    assertEquals(0.9f, new MarkdownFactFiles(root.resolve("facts"), JsonMapper.builder().build()).loadCache()
+        .values().iterator().next()[0]);
     assertEquals(120, facts.listFacts(1000).size());
     assertEquals(5, new MarkdownEpisodicFiles(root.resolve("journals")).count());
     assertEquals(4, new MarkdownSkillFiles(List.of(root.resolve("skills"))).index().size());

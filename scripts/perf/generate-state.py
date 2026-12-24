@@ -10,11 +10,14 @@ Point the agent at the result with -Duser.home=DIR: everything goes under DIR/.q
 """
 
 import argparse
+import array
+import base64
 import datetime
 import hashlib
 import json
 import pathlib
 import random
+import sys
 
 EPOCH = datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
 POOL = 1 << 18
@@ -37,20 +40,22 @@ def frontmatter(fields, body):
 
 
 class Vectors:
-    """Slices of one pool of formatted numbers: as long on disk as real vectors, and fast to write."""
+    """Slices of one pool of numbers, in the base64 of big-endian floats that Jackson writes."""
 
     def __init__(self, dimensions, seed):
         self.dimensions = dimensions
         self.random = random.Random(seed)
         spread = dimensions ** -0.5
-        self.pool = [f"{self.random.gauss(0, spread):.8g}" for _ in range(POOL)]
+        self.pool = array.array("f", (self.random.gauss(0, spread) for _ in range(POOL)))
 
     def next(self, close):
         start = self.random.randrange(POOL - self.dimensions)
         numbers = self.pool[start:start + self.dimensions]
         if close:
-            numbers[0] = "0.9"
-        return "[" + ",".join(numbers) + "]"
+            numbers[0] = 0.9
+        if sys.byteorder == "little":
+            numbers.byteswap()
+        return '"' + base64.b64encode(numbers.tobytes()).decode() + '"'
 
 
 def facts_of(options):
