@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -31,7 +32,9 @@ import java.util.stream.Stream;
  * body. The id is the MD5 of the content, so identical facts deduplicate. A sibling
  * {@code .embeddings.json} caches the embedding vector per id, so restarts re-embed only changed
  * facts. A vector stored later is appended to {@code .embeddings.added.jsonl}, one JSON object per line, because
- * rewriting the whole cache for each new fact costs more the more facts there are. The files are the
+ * rewriting the whole cache for each new fact costs more the more facts there are. A vector is written as one
+ * base64 string, Jackson's binary form of a {@code float[]}, because every boot reads all of them and a list of
+ * decimal numbers takes more than twice as long; Jackson reads both forms without being told which. The files are the
  * source of truth; the cache is derived and safe to delete.
  */
 public class MarkdownFactFiles {
@@ -40,6 +43,7 @@ public class MarkdownFactFiles {
   private static final String CACHE_ADDED_FILE = ".embeddings.added.jsonl";
   private static final String CACHE_MODEL_FILE = ".embeddings.model";
   private static final TypeReference<LinkedHashMap<String, float[]>> VECTORS = new TypeReference<>() {};
+  private static final int CACHE_START_BYTES = 256;
   private static final String DELIMITER = "---";
   private final Path root;
   private final String cacheModel;
@@ -57,7 +61,10 @@ public class MarkdownFactFiles {
    * fully cached boot offline. A null model disables the check.
    */
   public MarkdownFactFiles(Path root, String cacheModel, ObjectMapper mapper) {
-    this.mapper = mapper;
+    this.mapper = mapper.rebuild()
+        .withConfigOverride(float[].class,
+            vector -> vector.setFormat(JsonFormat.Value.forShape(JsonFormat.Shape.BINARY)))
+        .build();
     this.root = root;
     this.cacheModel = cacheModel;
   }
@@ -153,6 +160,20 @@ public class MarkdownFactFiles {
       }
     }
     return cache;
+  }
+
+  /** Whether an earlier release wrote the cache, with each vector as a list of decimal numbers. */
+  public boolean cacheHasDecimalVectors() {
+    Path file = root.resolve(CACHE_FILE);
+    if (!Files.isRegularFile(file)) {
+      return false;
+    }
+    try (InputStream in = Files.newInputStream(file)) {
+      String start = new String(in.readNBytes(CACHE_START_BYTES), StandardCharsets.UTF_8);
+      return start.indexOf('[') >= 0;
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   /** Writes the whole cache, which absorbs the vectors added since the last time. */
