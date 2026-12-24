@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests scripts/check-footprint.sh against fixture measurements, and that the time to first request
-# script gets its answer from a server that refuses HTTP/1.0, as Quarkus 4 does. Boots no Qlawkus.
+# Tests scripts/check-footprint.sh against fixture measurements, that the time to first request
+# script gets its answer from a server that refuses HTTP/1.0, as Quarkus 4 does, and that
+# scripts/measure-native.sh tells an idle server from a busy one. Boots no Qlawkus.
 # Usage: scripts/test-check-footprint.sh
 set -uo pipefail
 
@@ -78,6 +79,13 @@ variant heavy '.rss_startup_avg_mib = 99.1'
 expect "memory past the margin fails" 1 "small: RSS at startup is 99.1 MiB, baseline 90 MiB" check "$work/heavy.json"
 
 variant both '.size_bytes = 115343360 | .rss_startup_avg_mib = 120'
+baseline_variant with-idle '.distributions.small += {idle_cpu_ms: {value: 200, margin_percent: 50}, idle_threads: {value: 30, margin_percent: 20}}'
+variant busy '. + {idle_cpu_ms: 310, idle_threads: 37}'
+expect "idle CPU past the margin fails" 1 "small: Idle CPU per minute is 310 ms, baseline 200 ms, +55% is past the 50% margin" \
+  "$gate" "$work/with-idle.json" "$work/busy.json"
+expect "more idle threads than the margin fails" 1 "small: Threads while idle is 37, baseline 30" \
+  "$gate" "$work/with-idle.json" "$work/busy.json"
+
 expect "every regression is reported, not only the first" 1 "2 measure(s) failed" check "$work/both.json"
 
 variant unmeasured 'del(.rss_startup_avg_mib)'
@@ -143,6 +151,36 @@ PY
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 expect "time to first request works on a server that refuses HTTP/1.0" 0 "TTFR=" \
   timeout 10 "$here/perf/time-to-1st-request.sh" "python3 $work/server.py $port" "http://127.0.0.1:$port/q/health/ready" "$work/server.log"
+
+cat > "$work/fake-runner" <<PY
+#!/usr/bin/env python3
+import os
+import sys
+import threading
+
+port = next(arg.split("=")[1] for arg in sys.argv if arg.startswith("-Dquarkus.http.port="))
+
+
+def spin():
+    while True:
+        pass
+
+
+if os.environ.get("FAKE_BUSY"):
+    threading.Thread(target=spin, daemon=True).start()
+sys.argv = ["server.py", port]
+exec(open("$work/server.py").read())
+PY
+chmod +x "$work/fake-runner"
+measured_idle() {
+  local out
+  out="$("$here/measure-native.sh" "$work/fake-runner" --port "$port" --iterations 1 --pause 1 --idle 2 --settle 0)" || return 1
+  jq -r '"cpu \(if .idle_cpu_ms < 6000 then "low" else "high" end), threads \(.idle_threads), wakeups \(.idle_wakeups | type), over \(.idle_s) s"' <<< "$out"
+}
+expect "a server with nothing to do costs almost no idle CPU" 0 "cpu low, threads 1, wakeups number, over 2 s" measured_idle
+export FAKE_BUSY=1
+expect "a server that spins is seen as idle CPU" 0 "cpu high, threads 2" measured_idle
+unset FAKE_BUSY
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed"

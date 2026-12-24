@@ -49,7 +49,9 @@ report="$(jq -s --slurpfile baseline "$baseline" '
     size_bytes: "Binary size",
     ttfr_median_ms: "Time to first request, median",
     rss_startup_avg_mib: "RSS at startup",
-    rss_first_request_avg_mib: "RSS after first request"
+    rss_first_request_avg_mib: "RSS after first request",
+    idle_cpu_ms: "Idle CPU per minute",
+    idle_threads: "Threads while idle"
   };
   def shown($measure):
     if . == null then "none"

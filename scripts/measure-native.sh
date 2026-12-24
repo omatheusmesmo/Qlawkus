@@ -15,6 +15,9 @@
 #   --port N                HTTP port, passed as -Dquarkus.http.port (default: 8080)
 #   --iterations N          repetitions of each measurement (default: 3, as upstream)
 #   --pause SECONDS         upstream PAUSE_TIME (default: 5)
+#   --idle SECONDS          how long the last RSS process is left alone to measure what it does while
+#                           idle, not part of the upstream method (default: 60, 0 skips it)
+#   --settle SECONDS        wait before the idle period, for work left from the start (default: 15)
 #   --timeout SECONDS       upstream timeout around the TTFR run (default: 60)
 #   --build-peak-rss VALUE  native build Peak RSS as printed by native-image, e.g. 4.56GB
 #   --build-seconds N       wall time of the build that produced the binary
@@ -47,6 +50,8 @@ env_file=""
 port=8080
 iterations=3
 pause=5
+idle_s=60
+settle_s=15
 timeout_s=60
 build_peak_rss=""
 build_seconds=""
@@ -59,6 +64,8 @@ while [ "$#" -gt 0 ]; do
     --port) port="$2"; shift 2 ;;
     --iterations) iterations="$2"; shift 2 ;;
     --pause) pause="$2"; shift 2 ;;
+    --idle) idle_s="$2"; shift 2 ;;
+    --settle) settle_s="$2"; shift 2 ;;
     --timeout) timeout_s="$2"; shift 2 ;;
     --build-peak-rss) build_peak_rss="$2"; shift 2 ;;
     --build-seconds) build_seconds="$2"; shift 2 ;;
@@ -164,6 +171,31 @@ for i in $(seq 1 "$iterations"); do
   sleep "$pause"
 done
 
+cpu_ms() {
+  awk -v hz="$(getconf CLK_TCK)" '{ sub(/^.*\) /, ""); print int(($12 + $13) * 1000 / hz) }' "/proc/$1/stat"
+}
+wakeups() {
+  cat "/proc/$1"/task/*/status 2>/dev/null | awk '/^voluntary_ctxt_switches/ { s += $2 } END { print s + 0 }'
+}
+per_minute() {
+  echo $(( ($2 - $1) * 60 / idle_s ))
+}
+
+idle_cpu=null
+idle_threads=null
+idle_wakeups=null
+measure_idle() {
+  local cpu woken
+  sleep "$settle_s"
+  cpu=$(cpu_ms "$1")
+  woken=$(wakeups "$1")
+  sleep "$idle_s"
+  alive "$1" || fail "process exited while idle" "$2"
+  idle_cpu=$(per_minute "$cpu" "$(cpu_ms "$1")")
+  idle_wakeups=$(per_minute "$woken" "$(wakeups "$1")")
+  idle_threads=$(awk '/^Threads:/ { print $2 }' "/proc/$1/status")
+}
+
 # Upstream measure-rss: start, pause, pmap total (KiB); one request; pmap again; SIGTERM; pause.
 rss_startup_kib=()
 rss_first_kib=()
@@ -177,6 +209,9 @@ for i in $(seq 1 "$iterations"); do
   rss_startup_kib+=("$(pmap -x "$app_pid" | grep total | awk '{print $4}')")
   curl -s "$target" > /dev/null || fail "first request to $target failed: the app was not listening after the ${pause}s pause (raise --pause for slow JVM starts)" "$log"
   rss_first_kib+=("$(pmap -x "$app_pid" | grep total | awk '{print $4}')")
+  if [ "$i" -eq "$iterations" ] && [ "$idle_s" -gt 0 ]; then
+    measure_idle "$app_pid" "$log"
+  fi
   kill -15 "$app_pid"
   sleep "$pause"
   if alive "$app_pid"; then
@@ -210,6 +245,10 @@ json=$(jq -cn \
   --argjson rss_startup_avg_mib "$startup_avg" \
   --argjson rss_first_request_mib "$(printf '%s\n' "${first_mib[@]}" | jq -cs '.')" \
   --argjson rss_first_request_avg_mib "$first_avg" \
+  --argjson idle_cpu_ms "$idle_cpu" \
+  --argjson idle_threads "$idle_threads" \
+  --argjson idle_wakeups "$idle_wakeups" \
+  --argjson idle_s "$idle_s" \
   --arg build_peak_rss "$build_peak_rss" \
   --arg build_seconds "$build_seconds" \
   --argjson iterations "$iterations" \
@@ -220,6 +259,7 @@ json=$(jq -cn \
     ttfr_ms: $ttfr_ms, ttfr_avg_ms: $ttfr_avg_ms,
     rss_startup_mib: $rss_startup_mib, rss_startup_avg_mib: $rss_startup_avg_mib,
     rss_first_request_mib: $rss_first_request_mib, rss_first_request_avg_mib: $rss_first_request_avg_mib,
+    idle_cpu_ms: $idle_cpu_ms, idle_threads: $idle_threads, idle_wakeups: $idle_wakeups, idle_s: $idle_s,
     native_build_peak_rss: (if $build_peak_rss == "" then null else $build_peak_rss end),
     build_seconds: (if $build_seconds == "" then null else ($build_seconds | tonumber) end),
     iterations: $iterations, pause_s: $pause_s,

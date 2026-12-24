@@ -5,6 +5,7 @@ on:
     paths:
       - 'scripts/check-footprint.sh'
       - 'scripts/footprint-baseline.json'
+      - 'scripts/measure-native.sh'
       - 'scripts/perf/time-to-1st-request.sh'
       - 'scripts/test-check-footprint.sh'
       - '.github/workflows/footprint-gate.yml'

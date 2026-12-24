@@ -224,6 +224,9 @@ jobs:
             "| Time to first request, avg | \(r1($m.ttfr_avg_ms)) ms | \(r1($f.ttfr_avg_ms)) ms | \(r1($f.ttfr_avg_ms - $m.ttfr_avg_ms)) ms |",
             "| RSS at startup, avg | \($m.rss_startup_avg_mib) MiB | \($f.rss_startup_avg_mib) MiB | \(r1($f.rss_startup_avg_mib - $m.rss_startup_avg_mib)) MiB |",
             "| RSS after first request, avg | \($m.rss_first_request_avg_mib) MiB | \($f.rss_first_request_avg_mib) MiB | \(r1($f.rss_first_request_avg_mib - $m.rss_first_request_avg_mib)) MiB |",
+            "| CPU per idle minute | \($m.idle_cpu_ms) ms | \($f.idle_cpu_ms) ms | \($f.idle_cpu_ms - $m.idle_cpu_ms) ms |",
+            "| Thread wake ups per idle minute | \($m.idle_wakeups) | \($f.idle_wakeups) | \($f.idle_wakeups - $m.idle_wakeups) |",
+            "| Threads while idle | \($m.idle_threads) | \($f.idle_threads) | \($f.idle_threads - $m.idle_threads) |",
             "| Native build peak RSS | \($m.native_build_peak_rss // "n/a") | \($f.native_build_peak_rss // "n/a") | n/a |",
             "",
             "Native build wall time for the whole reactor: \($m.build_seconds) s (both binaries come from one build)."
