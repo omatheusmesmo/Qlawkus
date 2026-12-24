@@ -9,6 +9,7 @@ import argparse
 import http.server
 import itertools
 import json
+import re
 import sys
 
 REPLY = "Scripted reply."
@@ -62,6 +63,20 @@ def completion(request):
     }
 
 
+def chunks(response):
+    """The same answer as a stream: each word or tool call on its own, then the finish reason and the usage."""
+    choice = response["choices"][0]
+    message = choice["message"]
+    deltas = [{"content": word} for word in re.findall(r"\S+\s*", message["content"] or "")]
+    deltas += [{"tool_calls": [{"index": i, **call}]} for i, call in enumerate(message.get("tool_calls", []))]
+    deltas[0]["role"] = "assistant"
+    head = {**response, "object": "chat.completion.chunk", "usage": None}
+    for delta in deltas:
+        yield {**head, "choices": [{"index": 0, "delta": delta, "finish_reason": None}]}
+    yield {**head, "choices": [{"index": 0, "delta": {}, "finish_reason": choice["finish_reason"]}]}
+    yield {**head, "choices": [], "usage": response["usage"]}
+
+
 def embeddings(request):
     inputs = request.get("input", [])
     if isinstance(inputs, str):
@@ -80,14 +95,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         if self.path.endswith("/chat/completions"):
-            if request.get("stream"):
-                self.send_error(400, "the profile scenarios do not stream")
-                return
             response = completion(request)
             message = response["choices"][0]["message"]
             if self.server.unique_replies and message["content"]:
                 message["content"] += f" Number {next(counter)}."
-            self.send_json(response)
+            if request.get("stream"):
+                self.send_events(chunks(response))
+            else:
+                self.send_json(response)
         elif self.path.endswith("/embeddings"):
             request.setdefault("dimensions", self.server.dimensions)
             self.send_json(embeddings(request))
@@ -95,9 +110,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(404)
 
     def send_json(self, payload):
-        body = json.dumps(payload).encode()
+        self.send_body("application/json", json.dumps(payload))
+
+    def send_events(self, events):
+        lines = [f"data: {json.dumps(event)}\n\n" for event in events]
+        self.send_body("text/event-stream", "".join(lines) + "data: [DONE]\n\n")
+
+    def send_body(self, content_type, text):
+        body = text.encode()
         self.send_response(200)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

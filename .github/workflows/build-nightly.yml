@@ -196,6 +196,16 @@ jobs:
             --build-peak-rss "$FULL_APP_PEAK" --build-seconds "$BUILD_SECONDS" --md \
             > measurements/full-app.json 2> >(tee -a measurements/rows.md >&2)
 
+      - name: Measure what the agent adds to a streamed turn
+        run: |
+          mkdir -p measurements/turns
+          scripts/perf/turn-latency.py --label markdown-only --password qlawkus-test --md \
+            -- "$(find native -path '*markdown-only*' -name '*-runner' -type f)" \
+            > measurements/turns/markdown-only.json 2> >(tee -a measurements/turns/rows.md >&2)
+          scripts/perf/turn-latency.py --label full-app --md --env "QLAWKUS_ADMIN_PASSWORD_HASH=$QLAWKUS_ADMIN_PASSWORD_HASH" \
+            -- "$(find native -path '*/app/*' -name '*-runner' -type f)" \
+            > measurements/turns/full-app.json 2> >(tee -a measurements/turns/rows.md >&2)
+
       - name: Write the job summary
         run: |
           {
@@ -218,6 +228,19 @@ jobs:
             "",
             "Native build wall time for the whole reactor: \($m.build_seconds) s (both binaries come from one build)."
           ' measurements/markdown-only.json measurements/full-app.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write the time per turn
+        run: |
+          {
+            echo ""
+            echo "## Time per turn"
+            echo ""
+            echo "What the agent adds to a streamed turn when the model answers at once, median of 20 turns."
+            echo ""
+            echo "| Binary | Turn | First text, first turn | First text | End of the reply | Slowest | Request without a turn |"
+            echo "|---|---|--:|--:|--:|--:|--:|"
+            cat measurements/turns/rows.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload measurements
         uses: actions/upload-artifact@v6
