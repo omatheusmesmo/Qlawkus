@@ -56,7 +56,7 @@ final class SlackCardBlocks {
                 blocks.add(SlackBlock.actions(pressable));
             }
         } else if (!commands.isEmpty()) {
-            blocks.add(SlackBlock.section(escape(CardTextRenderer.replyLine(commands))));
+            blocks.add(SlackBlock.section(escape(CardTextRenderer.replyLine(commands, card.language()))));
         }
         return List.of(new SlackApiClient.Attachment(colour(card.state(), brand), blocks));
     }

@@ -135,4 +135,9 @@ public class BragTool implements ApprovalSummary {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return BragSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return BragSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

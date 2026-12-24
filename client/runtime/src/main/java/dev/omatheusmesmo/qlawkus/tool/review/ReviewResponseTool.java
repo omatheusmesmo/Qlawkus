@@ -141,6 +141,11 @@ public class ReviewResponseTool implements ApprovalSummary {
         return ReviewSummaries.TABLE.describe(toolName, arguments);
     }
 
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return ReviewSummaries.TABLE.describe(toolName, arguments, language);
+    }
+
     enum ReviewType {
         APPROVE, REQUEST_CHANGES, COMMENT
     }

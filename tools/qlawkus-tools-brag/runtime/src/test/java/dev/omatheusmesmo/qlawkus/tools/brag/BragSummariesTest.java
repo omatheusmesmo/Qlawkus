@@ -20,6 +20,17 @@ class BragSummariesTest {
         assertEquals("Keep", effect.denyLabel());
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("deleteAchievement", "{\"id\":7}",
+                new ApprovalEffect("Aprovar a exclusão de uma conquista?",
+                        "Excluir a conquista de carreira número 7", "Excluir", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, BragSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return BragSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

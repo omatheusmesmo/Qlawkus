@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.permission;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
+import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Optional;
@@ -38,5 +39,13 @@ public class PermissionChangeAction implements OwnerAction {
     public Optional<ApprovalEffect> describe(ApprovalRequest request) {
         return Optional.of(new ApprovalEffect("Approve a permission change?", request.preview(), "Apply",
                 "Don't change"));
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(ApprovalRequest request, String language) {
+        return CardLanguage.isPortuguese(language)
+                ? Optional.of(new ApprovalEffect("Aprovar uma mudança de permissão?", request.preview(), "Aplicar",
+                        "Não mudar"))
+                : describe(request);
     }
 }

@@ -28,6 +28,17 @@ class ReviewSummariesTest {
         assertEquals("Submit a review", describe("submitReview", "{}").summary());
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("submitReview", "{\"reviewType\":\"COMMENT\",\"prNumber\":12}",
+                new ApprovalEffect("Aprovar o envio de uma revisão de pull request?",
+                        "Enviar uma revisão COMMENT no pull request 12", "Enviar", "Não enviar"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, ReviewSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return ReviewSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

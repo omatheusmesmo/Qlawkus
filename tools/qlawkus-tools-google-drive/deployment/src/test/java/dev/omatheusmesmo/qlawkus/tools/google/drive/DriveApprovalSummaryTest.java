@@ -44,6 +44,20 @@ class DriveApprovalSummaryTest {
         assertEquals(Optional.empty(), DriveSummaries.TABLE.describe("listDriveFiles", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("trashFile", "{}",
+                new ApprovalEffect("Aprovar mover um arquivo do Drive para a lixeira?",
+                        "Mover um arquivo do Drive para a lixeira", "Mover", "Manter"));
+        assertPortuguese("shareFile", "{\"email\":\"ana@example.com\",\"role\":\"writer\"}",
+                new ApprovalEffect("Aprovar o compartilhamento de um arquivo do Drive?",
+                        "Compartilhar um arquivo do Drive com ana@example.com como writer", "Compartilhar", "Não compartilhar"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, DriveSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return DriveSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

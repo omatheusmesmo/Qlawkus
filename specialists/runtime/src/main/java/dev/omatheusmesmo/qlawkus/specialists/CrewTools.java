@@ -222,4 +222,9 @@ public class CrewTools implements ApprovalSummary {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return CrewSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return CrewSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

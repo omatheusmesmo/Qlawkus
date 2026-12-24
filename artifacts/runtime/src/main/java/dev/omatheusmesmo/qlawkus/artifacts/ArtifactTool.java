@@ -98,4 +98,9 @@ public class ArtifactTool implements ApprovalSummary {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return ArtifactSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return ArtifactSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

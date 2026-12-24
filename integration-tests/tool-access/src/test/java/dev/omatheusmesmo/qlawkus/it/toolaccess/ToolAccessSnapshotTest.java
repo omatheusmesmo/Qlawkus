@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,6 +29,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.Index;
 import org.jboss.jandex.Indexer;
 import org.junit.jupiter.api.Test;
@@ -65,6 +68,18 @@ class ToolAccessSnapshotTest {
                 "listJobs");
         assertTrue(tools.containsAll(expected), "missing from the snapshot: " + expected.stream()
                 .filter(tool -> !tools.contains(tool)).toList());
+    }
+
+    @Test
+    void everyToolThatDescribesItsApprovalPassesTheLanguageOn() throws IOException {
+        List<ClassInfo> describing = indexOfQlawkusExtensions().getAllKnownImplementors(ApprovalSummary.class).stream()
+                .filter(bean -> bean.hasDeclaredAnnotation(QlawTool.class)).toList();
+
+        assertFalse(describing.isEmpty());
+        assertEquals(List.of(), describing.stream()
+                .filter(bean -> bean.methods().stream()
+                        .noneMatch(method -> "describe".equals(method.name()) && method.parametersCount() == 3))
+                .map(bean -> bean.name().toString()).toList(), "tools whose card stays in English");
     }
 
     private static String render(List<ToolAccessEntry> entries) {

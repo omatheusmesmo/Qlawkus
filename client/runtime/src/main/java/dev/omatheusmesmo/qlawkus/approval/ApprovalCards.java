@@ -47,8 +47,8 @@ public final class ApprovalCards {
 
     /**
      * The same card with the words code owns in {@code language} (Portuguese or English; anything else reads
-     * English). A tool's own title, summary and button labels are kept as it wrote them, and the two default
-     * buttons are translated.
+     * English). The effect's title, summary and button labels are kept as they come, since the summary was already
+     * asked for this language, and the two default buttons are translated.
      */
     public static MessageCard prompt(ApprovalRequest request, Optional<ApprovalEffect> effect, String context,
             String language) {
@@ -60,7 +60,7 @@ public final class ApprovalCards {
         if (!context.isBlank()) {
             card.line(new OwnedText(context));
         }
-        return card
+        return card.language(language)
                 .line(new OwnedText(messages.expiresIn(messages.lifetime(Duration.between(request.createdAt(),
                         request.expiresAt())))))
                 .footer(messages.request() + " " + request.id())
@@ -111,7 +111,7 @@ public final class ApprovalCards {
         for (int item = 0; item < prompts.size(); item++) {
             card.field(CardState.NEEDS_YOU, String.valueOf(item + 1), prompts.get(item).lines().get(0));
         }
-        return card.footer(messages.requestCount(requests.size()))
+        return card.language(language).footer(messages.requestCount(requests.size()))
                 .action(new CardAction(messages.approveAllLabel(), approveAllPayload(lead), "/" + APPROVE + " " + ids,
                         CardTone.POSITIVE))
                 .action(new CardAction(messages.denyAllLabel(), denyAllPayload(lead), "/" + DENY + " " + ids,
@@ -127,7 +127,8 @@ public final class ApprovalCards {
     public static MessageCard settledBatch(MessageCard prompt, List<ApprovalRequest> requests, String language) {
         ApprovalMessages messages = ApprovalMessages.of(language);
         boolean waiting = requests.stream().anyMatch(request -> request.status() == ApprovalStatus.PENDING);
-        MessageCard.Builder card = MessageCard.builder(prompt.kind(), batchState(requests), prompt.title());
+        MessageCard.Builder card = MessageCard.builder(prompt.kind(), batchState(requests), prompt.title())
+                .language(language);
         List<CardText> lines = prompt.lines();
         lines.subList(0, waiting ? lines.size() : lines.size() - 1).forEach(card::line);
         for (int item = 0; item < requests.size(); item++) {

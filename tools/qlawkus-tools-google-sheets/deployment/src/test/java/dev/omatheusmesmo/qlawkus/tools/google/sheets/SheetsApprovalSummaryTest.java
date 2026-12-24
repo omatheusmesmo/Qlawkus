@@ -47,6 +47,23 @@ class SheetsApprovalSummaryTest {
         assertEquals(Optional.empty(), SheetsSummaries.TABLE.describe("readSheet", JSON.readTree("{}")));
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("writeSheet", "{\"range\":\"A1:B2\"}",
+                new ApprovalEffect("Aprovar a escrita em uma planilha?",
+                        "Sobrescrever A1:B2 em uma planilha", "Escrever", "Não escrever"));
+        assertPortuguese("updateCell", "{\"cell\":\"C3\"}",
+                new ApprovalEffect("Aprovar a mudança de uma planilha?",
+                        "Mudar a célula C3 em uma planilha", "Mudar", "Não mudar"));
+        assertPortuguese("appendRows", "{\"range\":\"A:C\"}",
+                new ApprovalEffect("Aprovar a adição de linhas a uma planilha?",
+                        "Adicionar linhas em A:C em uma planilha", "Adicionar", "Não adicionar"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, SheetsSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return SheetsSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

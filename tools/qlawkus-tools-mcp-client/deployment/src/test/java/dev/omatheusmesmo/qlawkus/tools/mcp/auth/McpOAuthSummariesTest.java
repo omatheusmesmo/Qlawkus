@@ -25,6 +25,17 @@ class McpOAuthSummariesTest {
         assertEquals("Disconnect an MCP connection", describe("disconnectMcpAuthorization", "{}").summary());
     }
 
+    @Test
+    void aPortugueseConversationReadsTheCardInPortuguese() throws Exception {
+        assertPortuguese("disconnectMcpAuthorization", "{\"id\":\"docs\"}",
+                new ApprovalEffect("Aprovar a desconexão de um servidor MCP?",
+                        "Desconectar \"docs\"", "Desconectar", "Manter"));
+    }
+
+    private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {
+        assertEquals(expected, McpOAuthSummaries.TABLE.describe(tool, JSON.readTree(arguments), "pt").orElseThrow());
+    }
+
     private static ApprovalEffect describe(String tool, String arguments) throws Exception {
         return McpOAuthSummaries.TABLE.describe(tool, JSON.readTree(arguments)).orElseThrow();
     }

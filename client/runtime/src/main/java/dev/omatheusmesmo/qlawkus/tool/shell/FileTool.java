@@ -327,4 +327,9 @@ public class FileTool implements ApprovalSummary {
     public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
         return ShellSummaries.TABLE.describe(toolName, arguments);
     }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return ShellSummaries.TABLE.describe(toolName, arguments, language);
+    }
 }

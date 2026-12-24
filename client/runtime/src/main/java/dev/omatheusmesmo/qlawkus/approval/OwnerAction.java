@@ -31,4 +31,9 @@ public interface OwnerAction {
     default Optional<ApprovalEffect> describe(ApprovalRequest request) {
         return Optional.empty();
     }
+
+    /** {@link #describe(ApprovalRequest)} worded in {@code language}; the default keeps the one wording. */
+    default Optional<ApprovalEffect> describe(ApprovalRequest request, String language) {
+        return describe(request);
+    }
 }
