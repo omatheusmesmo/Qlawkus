@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Profile one JVM distribution of Qlawkus against a scripted model and a throwaway state root:
-# start breakdown, CPU, wall and allocation flame graphs per scenario, and a memory breakdown.
+# Profile one distribution of Qlawkus against a scripted model and a throwaway state root: start
+# breakdown, CPU and allocation flame graphs per scenario (and wall time on the JVM), and a memory
+# breakdown.
 #
-# Usage: scripts/perf/profile.sh <quarkus-run.jar> [options]
+# Usage: scripts/perf/profile.sh <quarkus-run.jar | native runner> [options]
 #
 #   --out DIR            where the artifacts go (default: target/profile)
 #   --scenario NAME      start, turn, tools, idle or all (default: all); start always runs
@@ -13,8 +14,11 @@
 #   --env-file FILE      KEY=VALUE lines exported into the process environment
 #   --check DIR          only verify that DIR holds every artifact of the chosen scenarios
 #   --list-artifacts     only print the artifacts of the chosen scenarios
+#   --native             with --check or --list-artifacts: the artifacts of a native runner
 #   --build-steps FILE   only sum the start per Quarkus build step from collapsed wall stacks
 #
+# A native runner needs perf and a build that keeps its symbols; see "Profiling" in the
+# operations page for the build arguments.
 # async-profiler is taken from ASPROF_HOME, or the pinned release is downloaded and verified.
 # Recordings and histograms hold what the process held: profile only throwaway data.
 set -euo pipefail
@@ -38,6 +42,8 @@ fail() {
 }
 
 WALL_MS=10
+PERF_HZ=4999
+stacks="$HERE/native-stacks.py"
 
 build_steps() {
   awk -v ms="$WALL_MS" '
@@ -57,6 +63,7 @@ build_steps() {
 }
 
 jar=""
+native=false
 out="target/profile"
 scenario=all
 idle_seconds=60
@@ -79,6 +86,7 @@ while [ "$#" -gt 0 ]; do
     --env-file) env_file="$2"; shift 2 ;;
     --check) mode=check; check_dir="$2"; shift 2 ;;
     --list-artifacts) mode=list; shift ;;
+    --native) native=true; shift ;;
     --build-steps) build_steps "$2"; exit 0 ;;
     -*) echo "unknown option: $1" >&2; usage >&2; exit 2 ;;
     *) jar="$1"; shift ;;
@@ -95,8 +103,34 @@ if [ "$mode" != run ] && [ "$scenario" != all ] && [ "$scenario" != start ]; the
   scenarios=("$scenario")
 fi
 
+if [ -n "$jar" ] && [[ "$jar" != *.jar ]]; then
+  native=true
+fi
+
+native_artifacts() {
+  local s stage f
+  printf '%s\n' environment.txt summary.md app.log start/build-steps.txt start/phases.txt
+  [ "${#scenarios[@]}" -eq 1 ] || echo recording.jfr
+  for s in "${scenarios[@]}"; do
+    for f in cpu.html cpu.collapsed; do
+      printf '%s/%s\n' "$s" "$f"
+    done
+    [ "$s" = start ] || printf '%s/alloc.html\n' "$s"
+  done
+  for stage in after-start after-scenarios; do
+    for f in native-memory.txt threads.txt thread-pools.txt mappings.txt; do
+      printf 'memory/%s/%s\n' "$stage" "$f"
+    done
+  done
+  printf '%s\n' memory/heap.hprof
+}
+
 artifacts() {
   local s stage f
+  if [ "$native" = true ]; then
+    native_artifacts
+    return
+  fi
   printf '%s\n' environment.txt summary.md recording.jfr app.log start/build-steps.txt
   for s in "${scenarios[@]}"; do
     for f in profile.jfr cpu.html wall.html alloc.html; do
@@ -130,7 +164,7 @@ if [ -z "$jar" ]; then
   usage >&2
   exit 2
 fi
-[ -f "$jar" ] || fail "no such jar: $jar"
+[ -f "$jar" ] || fail "no such file: $jar"
 jar="$(realpath "$jar")"
 java_bin="${JAVA_HOME:+$JAVA_HOME/bin/}java"
 jcmd_bin="${JAVA_HOME:+$JAVA_HOME/bin/}jcmd"
@@ -153,6 +187,7 @@ app_pid=""
 model_pid=""
 
 cleanup() {
+  [ -z "${perf_pid:-}" ] || kill -INT "$perf_pid" 2>/dev/null || true
   [ -z "$app_pid" ] || kill -KILL "$app_pid" 2>/dev/null || true
   [ -z "$model_pid" ] || kill "$model_pid" 2>/dev/null || true
   rm -rf "$work"
@@ -181,15 +216,27 @@ jfrconv="$ASPROF_HOME/bin/jfrconv"
 agent="$ASPROF_HOME/lib/libasyncProfiler.so"
 [ -f "$agent" ] || fail "no async-profiler library at $agent"
 
-cpu_event=cpu
-if [ "$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null || echo 2)" -gt 1 ]; then
+paranoid="$(cat /proc/sys/kernel/perf_event_paranoid 2>/dev/null || echo 2)"
+if [ "$native" = true ]; then
+  [ -x "$jar" ] || fail "not executable: $jar"
+  command -v perf > /dev/null || fail "a native runner needs perf (package linux-perf or linux-tools)"
+  [ "$paranoid" -le 1 ] || fail "perf needs kernel.perf_event_paranoid at 1 or below, it is $paranoid"
+  cpu_event=cpu-clock
+elif [ "$paranoid" -gt 1 ]; then
   cpu_event=ctimer
+else
+  cpu_event=cpu
 fi
 
 {
   echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "jar: $(basename "$(dirname "$(dirname "$jar")")")/$(basename "$jar")"
-  "$java_bin" -version 2>&1
+  if [ "$native" = true ]; then
+    echo "runner: $(basename "$jar"), $(stat -c %s "$jar") bytes"
+    perf --version
+  else
+    echo "jar: $(basename "$(dirname "$(dirname "$jar")")")/$(basename "$jar")"
+    "$java_bin" -version 2>&1
+  fi
   echo "async-profiler: $("$asprof" --version 2>&1)"
   echo "cpu event: $cpu_event"
   echo "cpus: $(nproc)"
@@ -225,25 +272,63 @@ agent_env=(
   "${extra_env[@]}"
 )
 
+image_report=""
+if [ "$native" = true ]; then
+  image_report="$(find "$(dirname "$jar")" -maxdepth 2 -name '*-build-output-stats.json' -print -quit)"
+  [ -z "$image_report" ] || cp "$image_report" "$out/build-output.json"
+fi
+
 mkdir -p "$out/start" "$work/workspace" "$work/home"
 cd "$work/workspace"
-env -i "${agent_env[@]}" "$java_bin" \
-  -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints \
-  -XX:NativeMemoryTracking=summary \
-  -XX:StartFlightRecording=settings=profile,filename="$out/recording.jfr",dumponexit=true \
-  -Xlog:class+load:file="$work/classes.log" \
-  "-agentpath:$agent=start,event=$cpu_event,alloc=512k,wall=${WALL_MS}ms,jfr,file=$out/start/profile.jfr" \
-  -Dquarkus.http.host=127.0.0.1 -Dquarkus.http.port="$port" \
-  -Duser.home="$work/home" \
-  -Dqlawkus.agent.state.root="$work/state" \
-  -Dqlawkus.agent.facts.root="$work/facts" \
-  -Dqlawkus.agent.episodic.root="$work/journals" \
-  -Dqlawkus.agent.working-memory.root="$work/working-memory" \
-  -Dqlawkus.skills.roots="$work/skills" \
-  -Dqlawkus.secrets.keystore-path="$work/secrets.p12" \
-  -Dqlawkus.runtime.override-path="$work/agent.runtime.yml" \
-  -jar "$jar" > "$out/app.log" 2>&1 &
-app_pid=$!
+app_args=(
+  -Dquarkus.http.host=127.0.0.1 "-Dquarkus.http.port=$port"
+  "-Duser.home=$work/home"
+  "-Dqlawkus.agent.state.root=$work/state"
+  "-Dqlawkus.agent.facts.root=$work/facts"
+  "-Dqlawkus.agent.episodic.root=$work/journals"
+  "-Dqlawkus.agent.working-memory.root=$work/working-memory"
+  "-Dqlawkus.skills.roots=$work/skills"
+  "-Dqlawkus.secrets.keystore-path=$work/secrets.p12"
+  "-Dqlawkus.runtime.override-path=$work/agent.runtime.yml"
+)
+
+perf_pid=""
+
+perf_start() {
+  perf record -q -e "$cpu_event" -F "$PERF_HZ" --call-graph fp -p "$app_pid" \
+    --control "fifo:$work/perf-control,$work/perf-ack" -o "$work/$1.perf" > "$work/perf.log" 2>&1 &
+  perf_pid=$!
+  echo ping > "$work/perf-control"
+  read -r _ < "$work/perf-ack"
+}
+
+perf_stop() {
+  kill -INT "$perf_pid"
+  wait "$perf_pid" 2>/dev/null || true
+  perf_pid=""
+  perf script -i "$work/$1.perf" -F comm,tid,time,ip,sym > "$work/$1.script" 2>/dev/null \
+    || fail "perf script could not read the $1 samples" "$work/perf.log"
+}
+
+if [ "$native" = true ]; then
+  mkfifo "$work/perf-control" "$work/perf-ack"
+  # shellcheck disable=SC2016
+  env -i "${agent_env[@]}" sh -c 'kill -STOP $$; exec "$@"' sh "$jar" \
+    "${app_args[@]}" > "$out/app.log" 2>&1 &
+  app_pid=$!
+  until grep -q '^State:[[:space:]]*T' "/proc/$app_pid/status"; do sleep 0.01; done
+  perf_start start
+  kill -CONT "$app_pid"
+else
+  env -i "${agent_env[@]}" "$java_bin" \
+    -XX:+UnlockDiagnosticVMOptions -XX:+DebugNonSafepoints \
+    -XX:NativeMemoryTracking=summary \
+    -XX:StartFlightRecording=settings=profile,filename="$out/recording.jfr",dumponexit=true \
+    -Xlog:class+load:file="$work/classes.log" \
+    "-agentpath:$agent=start,event=$cpu_event,alloc=512k,wall=${WALL_MS}ms,jfr,file=$out/start/profile.jfr" \
+    "${app_args[@]}" -jar "$jar" > "$out/app.log" 2>&1 &
+  app_pid=$!
+fi
 started_ns=$(date +%s%N)
 
 until curl -sf -o /dev/null "$ready"; do
@@ -254,22 +339,52 @@ until curl -sf -o /dev/null "$ready"; do
   sleep 0.02
 done
 ready_ms=$(( ($(date +%s%N) - started_ns) / 1000000 ))
-classes=$(grep -c 'class,load' "$work/classes.log")
-"$asprof" stop -o jfr -f "$out/start/profile.jfr" "$app_pid" > /dev/null
+if [ "$native" = true ]; then
+  perf_stop start
+else
+  classes=$(grep -c 'class,load' "$work/classes.log")
+  "$asprof" stop -o jfr -f "$out/start/profile.jfr" "$app_pid" > /dev/null
+fi
+
+declare -A from_ms to_ms
+
+native_flame_graphs() {
+  local dir="$out/$1"
+  "$stacks" collapse "$work/$1.script" > "$dir/cpu.collapsed"
+  "$jfrconv" --title "$1: cpu" "$dir/cpu.collapsed" "$dir/cpu.html" > /dev/null
+}
+
+native_alloc_graphs() {
+  local s
+  for s in "${scenarios[@]:1}"; do
+    "$jfrconv" --alloc --from "${from_ms[$s]}" --to "${to_ms[$s]}" --title "$s: alloc" \
+      "$out/recording.jfr" "$out/$s/alloc.html" > /dev/null
+  done
+}
 
 flame_graphs() {
   local dir="$out/$1" kind
+  if [ "$native" = true ]; then
+    native_flame_graphs "$1"
+    return
+  fi
   for kind in cpu wall alloc; do
     "$jfrconv" "--$kind" --title "$1: $kind" "$dir/profile.jfr" "$dir/$kind.html" > /dev/null
   done
 }
 
 memory() {
-  local dir="$out/memory/$1"
+  local dir="$out/memory/$1" logged
   mkdir -p "$dir"
   "$jcmd_bin" "$app_pid" VM.native_memory summary > "$dir/native-memory.txt"
-  "$jcmd_bin" "$app_pid" GC.class_histogram > "$dir/class-histogram.txt"
-  "$jcmd_bin" "$app_pid" Thread.print > "$dir/threads.txt"
+  if [ "$native" = true ]; then
+    logged=$(stat -c %s "$out/app.log")
+    "$jcmd_bin" "$app_pid" Thread.print > /dev/null
+    tail -c "+$((logged + 1))" "$out/app.log" > "$dir/threads.txt"
+  else
+    "$jcmd_bin" "$app_pid" Thread.print > "$dir/threads.txt"
+    "$jcmd_bin" "$app_pid" GC.class_histogram > "$dir/class-histogram.txt"
+  fi
   { grep -o '^"[^"]*"' "$dir/threads.txt" || true; } | tr -d '"' | sed 's/[-# ]*[0-9]\+$//' \
     | sort | uniq -c | sort -rn > "$dir/thread-pools.txt"
   {
@@ -298,28 +413,49 @@ tools_scenario() { chat "[tool-chain] list the workspace"; }
 idle_scenario() { sleep "$idle_seconds"; }
 
 flame_graphs start
-"$jfrconv" --wall -t --dot -o collapsed "$out/start/profile.jfr" "$work/start.collapsed" > /dev/null
-build_steps "$work/start.collapsed" > "$out/start/build-steps.txt"
+if [ "$native" = true ]; then
+  "$stacks" build-steps "$work/start.script" --hz "$PERF_HZ" > "$out/start/build-steps.txt"
+  "$stacks" phases "$work/start.script" --hz "$PERF_HZ" > "$out/start/phases.txt"
+else
+  "$jfrconv" --wall -t --dot -o collapsed "$out/start/profile.jfr" "$work/start.collapsed" > /dev/null
+  build_steps "$work/start.collapsed" > "$out/start/build-steps.txt"
+fi
 rows=("| start | ${ready_ms} ms | $(rss_mib) MiB |")
 memory after-start
 
+if [ "$native" = true ] && [ "${#scenarios[@]}" -gt 1 ]; then
+  "$jcmd_bin" "$app_pid" JFR.start settings=profile "filename=$out/recording.jfr" dumponexit=true > /dev/null
+fi
+
 for s in "${scenarios[@]:1}"; do
   mkdir -p "$out/$s"
-  "$asprof" start -e "$cpu_event" --alloc 512k --wall "${WALL_MS}ms" -o jfr -f "$out/$s/profile.jfr" "$app_pid" > /dev/null
+  if [ "$native" = true ]; then
+    perf_start "$s"
+  else
+    "$asprof" start -e "$cpu_event" --alloc 512k --wall "${WALL_MS}ms" -o jfr -f "$out/$s/profile.jfr" "$app_pid" > /dev/null
+  fi
   from_ns=$(date +%s%N)
   "${s}_scenario"
   took_ms=$(( ($(date +%s%N) - from_ns) / 1000000 ))
-  "$asprof" stop -o jfr -f "$out/$s/profile.jfr" "$app_pid" > /dev/null
+  from_ms[$s]=$((from_ns / 1000000))
+  to_ms[$s]=$((from_ms[$s] + took_ms))
+  if [ "$native" = true ]; then
+    perf_stop "$s"
+  else
+    "$asprof" stop -o jfr -f "$out/$s/profile.jfr" "$app_pid" > /dev/null
+  fi
   flame_graphs "$s"
   rows+=("| $s | ${took_ms} ms | $(rss_mib) MiB |")
 done
 
 memory after-scenarios
 threads=$(awk '{ s += $1 } END { print s }' "$out/memory/after-scenarios/thread-pools.txt")
+[ "$native" = false ] || "$jcmd_bin" "$app_pid" GC.heap_dump "$out/memory/heap.hprof" > /dev/null
 
 kill -15 "$app_pid"
 wait "$app_pid" 2>/dev/null || true
 app_pid=""
+[ "$native" = false ] || native_alloc_graphs
 echo "load after: $(cat /proc/loadavg)" >> "$out/environment.txt"
 
 {
@@ -327,8 +463,25 @@ echo "load after: $(cat /proc/loadavg)" >> "$out/environment.txt"
   echo "|---|---|---|"
   printf '%s\n' "${rows[@]}"
   echo
-  echo "Classes loaded at ready: $classes. Named threads at the end: $threads."
-  echo "Start by Quarkus build step, main thread wall milliseconds:"
+  if [ "$native" = true ]; then
+    echo "Named threads at the end: $threads. Start by phase, milliseconds since the exec and CPU of the main thread:"
+    echo
+    sed 's/^/    /' "$out/start/phases.txt"
+    echo
+    if [ -n "$image_report" ]; then
+      python3 - "$image_report" <<'PY'
+import json, sys
+image = json.load(open(sys.argv[1]))["image_details"]
+mib = 1048576
+print(f"Executable: {image['total_bytes'] / mib:.0f} MiB, of which code {image['code_area']['bytes'] / mib:.0f} MiB "
+      f"and image heap {image['image_heap']['bytes'] / mib:.0f} MiB.\n")
+PY
+    fi
+    echo "Start by Quarkus build step, main thread CPU milliseconds:"
+  else
+    echo "Classes loaded at ready: $classes. Named threads at the end: $threads."
+    echo "Start by Quarkus build step, main thread wall milliseconds:"
+  fi
   echo
   head -n 10 "$out/start/build-steps.txt" | sed 's/^/    /'
   echo

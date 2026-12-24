@@ -1027,7 +1027,7 @@ On the native 0.11.2 image three idle minutes cost 0.56 seconds of CPU, 0.41 of 
 
 == Profiling
 
-`scripts/perf/profile.sh` shows where the time and the memory of a JVM distribution go. It boots the given `quarkus-run.jar` against a scripted model on the same machine, with an empty state root, a throwaway home directory and none of your environment variables, so it needs no provider, spends no tokens and reads nothing from a real instance.
+`scripts/perf/profile.sh` shows where the time and the memory of a distribution go. It boots the given `quarkus-run.jar` or native runner against a scripted model on the same machine, with an empty state root, a throwaway home directory and none of your environment variables, so it needs no provider, spends no tokens and reads nothing from a real instance.
 
 [source,bash]
 ----
@@ -1055,11 +1055,35 @@ It needs Linux, `python3`, `curl` and a JDK (`JAVA_HOME` selects it). The flame 
 * `recording.jfr` - a Java Flight Recorder recording of the whole run.
 * `environment.txt` - JDK, CPUs, free memory and load average before and after.
 
+=== Profiling the native image
+
+A published native image keeps no method names, so https://quarkus.io/guides/native-reference#profile-runtime-behaviour[build one that does] and give the runner to the same script:
+
+[source,bash]
+----
+./mvnw package -pl integration-tests/markdown-only -Pnative -DskipTests -DskipITs \
+  -Dquarkus.native.container-build \
+  -Dquarkus.native.monitoring=jfr,heapdump,jcmd,nmt \
+  -Dquarkus.native.additional-build-args=-H:-DeleteLocalSymbols,-H:+PreserveFramePointer
+scripts/perf/profile.sh integration-tests/markdown-only/target/*-runner --out target/profile
+----
+
+It also needs `perf` (package `linux-perf` or `linux-tools`) and `kernel.perf_event_paranoid` at 1 or below. The output differs from the JVM run in these files:
+
+* `start/phases.txt` - when each phase of the start begins after the exec and the CPU time of the main thread in it: the operating system loading the process, the native runtime, Quarkus reading the configuration, and the extensions.
+* `start/build-steps.txt` - CPU milliseconds of the main thread per build step that runs at start.
+* `<scenario>/cpu.html` - flame graph from `perf`, kernel included, with the stacks in `cpu.collapsed`. There is no wall graph.
+* `<scenario>/alloc.html` - from the flight recording, which begins after the start because the recording alone about doubles it. The start has no allocation graph.
+* `memory/heap.hprof` - a heap dump after the scenarios, in place of the histograms.
+* `build-output.json` - sizes of the code and of the image heap, when the build left its report next to the runner.
+
+=== Reading a profile
+
 The profiler, the flight recording and the memory tracking all cost time and memory, so compare these figures only with other profiled runs; the plain footprint is what `scripts/measure-native.sh` records. A busy machine inflates wall time, so read the load average in `environment.txt` before trusting a run. The `--password` and `--user` options and `--env-file` adapt the run to a distribution with another login or extra settings.
 
 WARNING: a recording, a heap histogram and a thread dump hold what the process held: prompt text, tokens and secrets. Profile only with the scripted model and the throwaway state the script creates, and never attach a recording from a real instance to an issue.
 
-The `Profile` workflow (`.github/workflows/profile.yml`) runs the script against `markdown-only` every weekday and on pull requests that change it, fails when an artifact is missing or empty, and uploads the directory as `jvm-profile`, kept for 90 days.
+The `Profile` workflow (`.github/workflows/profile.yml`) runs the script against `markdown-only`, on the JVM and native, every weekday and on pull requests that change it. It fails when an artifact is missing or empty, and uploads the directories as `jvm-profile` and `native-profile`, kept for 90 days.
 
 == Start time of the JVM image
 
