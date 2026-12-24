@@ -984,6 +984,21 @@ cat app/target/token-report/tokens.md
 
 Tokens are counted at three characters each, as the xref:architecture.adoc[context window check] does. That is high for English text, so read the numbers as a comparison between parts and between runs, not as a bill; the `Agent turn` log line has what the provider reported. A turn with several model calls sends the prompt once for each call, and the table adds them up. The last row is what the agent spends after the answer, to extract facts and skills.
 
+== Time per turn
+
+The nightly build also times streamed turns of both native binaries against a scripted model that answers at once, so the time is what the agent adds and not what a provider takes. It reports the time to the first text and to the end of the reply, for a greeting and for a chain of two tools, and the time of a request that runs no turn, most of which is the check of the password. The table is in the run's job summary, and the `native-footprint` artifact holds the JSON under `turns/`.
+
+To run it on your machine, with a native binary or a jar:
+
+[source,bash]
+----
+scripts/perf/turn-latency.py --label full-app --md \
+  --env 'QLAWKUS_ADMIN_PASSWORD_HASH=<hash of the password dev>' \
+  -- java -jar app/target/quarkus-app/quarkus-run.jar
+----
+
+It uses an empty state in a throwaway directory and none of your environment variables. The numbers depend on the machine and its load, so compare runs made on the same one.
+
 == What an idle agent does
 
 With no message and no due task, what is left running is timers:

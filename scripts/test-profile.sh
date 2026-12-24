@@ -99,6 +99,12 @@ expect "the chain ends in text" 0 '"content": "Scripted reply."' \
   ask "{\"tools\":$tools,\"messages\":[{\"role\":\"user\",\"content\":\"[tool-chain] go\"},{\"role\":\"tool\",\"content\":\"a\"},{\"role\":\"tool\",\"content\":\"b\"}]}"
 expect "a chain without its tools is an error" 0 "not offered" \
   ask '{"messages":[{"role":"user","content":"[tool-chain] go"}]}'
+expect "a streamed turn sends its text word by word" 0 '"delta": {"content": "reply."}' \
+  ask '{"stream":true,"messages":[{"role":"user","content":"hello"}]}'
+expect "a streamed tool chain starts with a command" 0 '"finish_reason": "tool_calls"' \
+  ask "{\"stream\":true,\"tools\":$tools,\"messages\":[{\"role\":\"user\",\"content\":\"[tool-chain] go\"}]}"
+expect "a stream says when it ends" 0 'data: [DONE]' \
+  ask '{"stream":true,"messages":[{"role":"user","content":"hello"}]}'
 expect "embeddings follow the requested dimension" 0 "8" \
   bash -c "curl -sS '$base/embeddings' -d '{\"input\":[\"a\"],\"dimensions\":8}' | python3 -c 'import json,sys; print(len(json.load(sys.stdin)[\"data\"][0][\"embedding\"]))'"
 
