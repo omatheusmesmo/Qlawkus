@@ -91,7 +91,7 @@ class TurnGatesTest {
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0).contains("IllegalStateException"), warnings.get(0));
         assertTrue(warnings.get(0).contains("running the generation anyway"), warnings.get(0));
-        assertTrue(warnings.get(0).contains("qlawkus.decision.nvidia"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("under qlawkus.decision"), warnings.get(0));
     }
 
     @Test
@@ -109,7 +109,7 @@ class TurnGatesTest {
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0).contains("circuit breaker is open"), warnings.get(0));
         assertFalse(warnings.get(0).contains("unreachable"), warnings.get(0));
-        assertTrue(warnings.get(0).contains("qlawkus.decision.nvidia"), warnings.get(0));
+        assertTrue(warnings.get(0).contains("under qlawkus.decision"), warnings.get(0));
     }
 
     @Test

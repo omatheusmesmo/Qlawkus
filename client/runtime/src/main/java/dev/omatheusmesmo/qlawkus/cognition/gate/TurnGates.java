@@ -58,24 +58,24 @@ public class TurnGates {
       lastAnswerUnreadable = unreadable.isPresent();
       if (unreadable.isPresent()) {
         Log.warnf("Turn gate failed for %s: %s; the decision model answered in a form the gate cannot read, "
-            + "check qlawkus.decision.nvidia.model; running the generation anyway.", question.id(),
+            + "check its model under qlawkus.decision; running the generation anyway.", question.id(),
             unreadable.get().getMessage());
       } else {
         Log.warnf(failure, "Turn gate failed for %s: %s; running the generation anyway. Check the decision model "
-            + "settings under qlawkus.decision.nvidia if this repeats.", question.id(), Problems.describe(failure));
+            + "settings under qlawkus.decision if this repeats.", question.id(), Problems.describe(failure));
       }
     } else if (breakerReported.compareAndSet(false, true)) {
       if (unreadable.isPresent() || Boolean.TRUE.equals(lastAnswerUnreadable)) {
         Log.warnf("Turn gate circuit breaker is open (%s): the decision model answered in a form the gate "
-            + "cannot read; turns run without the gate until it recovers. Check qlawkus.decision.nvidia.model.",
+            + "cannot read; turns run without the gate until it recovers. Check its model under qlawkus.decision.",
             Problems.describe(failure));
       } else if (Boolean.FALSE.equals(lastAnswerUnreadable)) {
         Log.warnf(failure, "Turn gate circuit breaker is open (%s): the decision model is unreachable or misconfigured, "
             + "so turns run without the gate until it recovers. Check the decision model settings under "
-            + "qlawkus.decision.nvidia.", Problems.describe(failure));
+            + "qlawkus.decision.", Problems.describe(failure));
       } else {
         Log.warnf(failure, "Turn gate circuit breaker is open (%s): turns run without the gate until it "
-            + "recovers. Check the decision model settings under qlawkus.decision.nvidia.",
+            + "recovers. Check the decision model settings under qlawkus.decision.",
             Problems.describe(failure));
       }
     } else {

@@ -25,7 +25,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-class NvidiaTurnGateTest {
+class DecisionTurnGateTest {
 
     private static final TurnQuestion DURABLE = new TurnQuestion("durable-fact", "Did the user state a durable fact?");
 
@@ -45,9 +45,7 @@ class NvidiaTurnGateTest {
 
     @Test
     void disabledGatePassesWithoutAClient() {
-        var gate = new NvidiaTurnGate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {}),
-                new AgentMeters(registry),
-                OpenTelemetry.noop().getTracer("test"));
+        var gate = gate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {}), new AgentMeters(registry));
         assertTrue(gate.worthIt(DURABLE, List.of(UserMessage.from("hello"))));
     }
 
@@ -66,8 +64,7 @@ class NvidiaTurnGateTest {
                         .metadata(metadata(token("Yes", 0.7), token("Yes", 0.7), token("No", 0.3))).build();
             }
         };
-        var gate = new NvidiaTurnGate(new Settings(true, 0.8), new NvidiaDecisionModel(model), meters,
-                OpenTelemetry.noop().getTracer("test"));
+        var gate = gate(new Settings(true, 0.8), new NvidiaDecisionModel(model), meters);
 
         assertFalse(gate.worthIt(DURABLE, List.of(SystemMessage.from("system prompt"),
                 UserMessage.from("Always use dark mode"), ToolExecutionResultMessage.from("id", "tool", "tool output"),
@@ -84,8 +81,7 @@ class NvidiaTurnGateTest {
                 return ChatResponse.builder().aiMessage(AiMessage.from("No")).build();
             }
         };
-        var gate = new NvidiaTurnGate(new Settings(true, 0.5), new NvidiaDecisionModel(model), meters,
-                OpenTelemetry.noop().getTracer("test"));
+        var gate = gate(new Settings(true, 0.5), new NvidiaDecisionModel(model), meters);
 
         assertTrue(new TurnGates(gate, meters).worthIt(DURABLE, List.of(UserMessage.from("hello"))));
         assertEquals(1, registry.get(AgentMeters.TURN_GATE)
@@ -103,8 +99,7 @@ class NvidiaTurnGateTest {
                                 token("Yes", 0.7), token("No", 0.3))).build();
             }
         };
-        var gate = new NvidiaTurnGate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model"),
-                new AgentMeters(registry), OpenTelemetry.noop().getTracer("test"));
+        var gate = gate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model"), new AgentMeters(registry));
 
         var failure = assertThrows(IllegalStateException.class,
                 () -> gate.worthIt(DURABLE, List.of(UserMessage.from(prompt))));
@@ -115,6 +110,11 @@ class NvidiaTurnGateTest {
         assertFalse(failure.getMessage().contains("Characters"), failure.getMessage());
         assertFalse(failure.getMessage().contains("\n"), failure.getMessage());
         assertFalse(failure.getMessage().contains(prompt), failure.getMessage());
+    }
+
+    private static DecisionTurnGate gate(NvidiaDecisionConfig config, NvidiaDecisionModel model, AgentMeters meters) {
+        return new DecisionTurnGate(new DecisionProviders(config, model, OllamaSettings.off(), null),
+                new DecisionCall(meters, OpenTelemetry.noop().getTracer("test")));
     }
 
     private static LogProb token(String text, double probability) {
