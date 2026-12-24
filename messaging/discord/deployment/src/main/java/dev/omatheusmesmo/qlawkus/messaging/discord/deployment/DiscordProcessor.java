@@ -4,9 +4,11 @@ import java.util.List;
 
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
+import org.jboss.jandex.MethodInfo;
 
 import com.fasterxml.jackson.databind.ser.std.ClassSerializer;
 import dev.omatheusmesmo.qlawkus.messaging.discord.DiscordShutdownListener;
+import discord4j.discordjson.Id;
 import discord4j.discordjson.json.gateway.HeartbeatConverter;
 import discord4j.discordjson.json.gateway.OpcodeConverter;
 import discord4j.discordjson.possible.PossibleFilter;
@@ -22,11 +24,14 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.IndexDependencyBuildItem;
 import io.quarkus.deployment.builditem.ShutdownListenerBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveMethodBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 
 class DiscordProcessor {
+
+    private static final DotName ID = DotName.createSimple(Id.class);
 
     private static final String FEATURE = "qlawkus-messaging-discord";
 
@@ -55,17 +60,29 @@ class DiscordProcessor {
                 new IndexDependencyBuildItem("com.discord4j", "discord4j-voice"));
     }
 
+    /**
+     * Registers the payload types without {@code methods()}: each generated type also holds a copy method per
+     * property, {@code equals} and the like, and registering them compiles all of them into the native image.
+     * Jackson calls only the methods that carry one of its annotations.
+     */
     @BuildStep(onlyIf = NativeOrNativeSourcesBuild.class)
-    void registerDiscordPayloads(CombinedIndexBuildItem index, BuildProducer<ReflectiveClassBuildItem> reflection) {
+    void registerDiscordPayloads(CombinedIndexBuildItem index, BuildProducer<ReflectiveClassBuildItem> reflection,
+            BuildProducer<ReflectiveMethodBuildItem> methods) {
         String[] payloads = index.getIndex().getKnownClasses().stream()
                 .map(ClassInfo::name)
-                .filter(DiscordProcessor::isGeneratedPayload)
+                .filter(name -> name.equals(ID) || isGeneratedPayload(name))
                 .map(DotName::toString)
                 .sorted()
                 .toArray(String[]::new);
         reflection.produce(ReflectiveClassBuildItem.builder(payloads)
                 .reason("Discord4J Jackson payloads")
-                .constructors().methods().fields().build());
+                .constructors().fields().build());
+        for (String payload : payloads) {
+            index.getIndex().getClassByName(payload).methods().stream()
+                    .filter(DiscordProcessor::isCalledByJackson)
+                    .map(ReflectiveMethodBuildItem::new)
+                    .forEach(methods::produce);
+        }
         String[] frames = index.getIndex().getKnownClasses().stream()
                 .map(ClassInfo::name)
                 .filter(DiscordProcessor::isGatewayFrame)
@@ -84,6 +101,11 @@ class DiscordProcessor {
                 "com.github.benmanes.caffeine.cache.SI", "com.github.benmanes.caffeine.cache.PW")
                 .reason("Caffeine cache constructors and factory fields used by Discord4J")
                 .constructors().fields().build());
+    }
+
+    private static boolean isCalledByJackson(MethodInfo method) {
+        return method.declaredAnnotations().stream()
+                .anyMatch(annotation -> annotation.name().toString().startsWith("com.fasterxml.jackson."));
     }
 
     private static boolean isGatewayFrame(DotName type) {

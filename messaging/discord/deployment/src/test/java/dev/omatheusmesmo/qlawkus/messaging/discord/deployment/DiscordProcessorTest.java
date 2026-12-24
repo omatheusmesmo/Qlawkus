@@ -36,7 +36,8 @@ class DiscordProcessorTest {
         List<ReflectiveClassBuildItem> registered = new ArrayList<>();
         BuildProducer<ReflectiveClassBuildItem> producer = registered::add;
 
-        new DiscordProcessor().registerDiscordPayloads(index, producer);
+        new DiscordProcessor().registerDiscordPayloads(index, producer, method -> {
+        });
 
         for (String name : List.of("com.github.benmanes.caffeine.cache.SI", "com.github.benmanes.caffeine.cache.PW")) {
             List<ReflectiveClassBuildItem> items = registered.stream()
@@ -61,7 +62,8 @@ class DiscordProcessorTest {
         List<ReflectiveClassBuildItem> registered = new ArrayList<>();
         BuildProducer<ReflectiveClassBuildItem> producer = registered::add;
 
-        new DiscordProcessor().registerDiscordPayloads(index, producer);
+        new DiscordProcessor().registerDiscordPayloads(index, producer, method -> {
+        });
 
         for (Class<?> type : List.of(GatewayPayload.class, PayloadDeserializer.class,
                 VoiceGatewayPayload.class, VoiceGatewayPayloadDeserializer.class)) {
