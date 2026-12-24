@@ -117,7 +117,7 @@ mvn -pl composition-maven-plugin install -DskipTests -DskipITs=false
 
 ## Adding Tools
 
-Create a CDI bean annotated with `@QlawTool` + `@ApplicationScoped`. Methods annotated with `@Tool` are auto-discovered at build time by `ClientProcessor` (which also registers DTO records in `dev.omatheusmesmo.qlawkus.dto` for reflection). No manual registration needed.
+Create a CDI bean annotated with `@QlawTool` + `@ApplicationScoped` (with no scope it is a `@Singleton`; never `@Dependent`, because `QlawToolProvider` looks every tool up on each turn and would create it again). Methods annotated with `@Tool` are auto-discovered at build time by `ClientProcessor` (which also registers DTO records in `dev.omatheusmesmo.qlawkus.dto` for reflection). No manual registration needed.
 
 New tool modules must also be added as dependencies in `app/pom.xml`.
 

@@ -207,7 +207,7 @@ fuzzy strategy. A rejected batch is counted once even if earlier replacements wo
 
 == Add a custom tool
 
-A custom tool is a CDI bean annotated with `@QlawTool`. The agent discovers methods annotated with LangChain4j's `@Tool` at build time; no manual tool registry is needed.
+A custom tool is a CDI bean annotated with `@QlawTool`. The agent discovers methods annotated with LangChain4j's `@Tool` at build time; no manual tool registry is needed. There is one instance of a tool for the whole agent, shared by every conversation, unless the bean declares another scope.
 
 [source,java]
 ----

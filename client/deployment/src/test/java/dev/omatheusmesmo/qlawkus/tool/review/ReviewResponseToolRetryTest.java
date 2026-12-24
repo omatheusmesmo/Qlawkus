@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
  * Pins the classification logic in {@link ReviewResponseTool#runReviewCommand}: {@code gh} exposes no
  * structured status code, only text, so the transient/permanent split hinges entirely on
  * {@link ReviewResponseTool#TRANSIENT_FAILURE} matching correctly. {@code @Retry} itself is not
- * exercised here: {@link ShellTool} is {@code @Dependent}-scoped, which {@code @InjectMock} refuses to
+ * exercised here: {@link ShellTool} is a singleton, which {@code @InjectMock} refuses to
  * mock, so this stays a plain unit test.
  */
 class ReviewResponseToolRetryTest {

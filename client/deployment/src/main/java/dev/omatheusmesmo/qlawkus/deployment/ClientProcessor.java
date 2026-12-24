@@ -403,6 +403,10 @@ class ClientProcessor {
                 .build());
     }
 
+    /**
+     * A tool that declares no scope is a singleton: the catalog is built on every turn, and a dependent bean would be
+     * created again each time.
+     */
     @BuildStep
     List<AdditionalBeanBuildItem> registerQlawTools(CombinedIndexBuildItem combinedIndex) {
         Collection<AnnotationInstance> annotations = combinedIndex.getIndex().getAnnotations(CLAW_TOOL_ANNOTATION);
@@ -413,7 +417,8 @@ class ClientProcessor {
                 continue;
             }
             String className = annotation.target().asClass().name().toString();
-            items.add(AdditionalBeanBuildItem.unremovableOf(className));
+            items.add(AdditionalBeanBuildItem.builder().addBeanClass(className).setUnremovable()
+                    .setDefaultScope(DotNames.SINGLETON).build());
         }
         return items;
     }
