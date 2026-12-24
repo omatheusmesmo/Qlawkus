@@ -3,6 +3,8 @@
 # more than 512 MiB. It is given as a share, so that an owner's -Xmx or -XX:MaxRAMPercentage replaces it.
 # The serial collector fits a heap of that size; it steps aside when the owner names another one, because
 # the JVM refuses to start with two.
+# The heap starts at 32 MiB, because the ahead of time cache is loaded into it before it can grow and the
+# JVM aborts when it does not fit. The JDK default is 1/64 of the memory, only 8 MiB in a 512 MiB container.
 set -eu
 
 memory_kib="$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo)"
@@ -22,5 +24,5 @@ esac
 # closed to everyone else.
 umask 0007
 # shellcheck disable=SC2086
-exec java "-XX:MaxRAMPercentage=${heap_share}" ${collector} ${JAVA_STARTUP_OPTS:-} ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} \
+exec java -Xms32m "-XX:MaxRAMPercentage=${heap_share}" ${collector} ${JAVA_STARTUP_OPTS:-} ${JAVA_OPTS:-} ${JAVA_OPTS_APPEND:-} \
   -jar "${JAVA_APP_JAR}" "$@"

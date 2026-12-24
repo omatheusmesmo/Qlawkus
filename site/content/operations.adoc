@@ -1044,6 +1044,8 @@ JAVA_STARTUP_OPTS="-XX:AOTCache=/deployments/app.aot -XX:TieredStopAtLevel=1"
 
 `JAVA_OPTS` comes after `JAVA_STARTUP_OPTS`, so it wins.
 
+The heap starts at 32 MiB (`-Xms32m`), whatever the memory limit, because the JVM loads part of the cache into it before the heap can grow. With an `-Xms` below about 10 MiB the JVM does not fall back to a start without the cache: it stops with `Unable to use AOT cache`.
+
 The cache belongs to the exact JDK and jars of the image. When something does not match, the JVM starts without it: slower, and otherwise the same. That happens when a jar under `/deployments` is replaced or touched, and with some options, such as another object header layout, a Java agent or anything that adds a module. `-XX:StartFlightRecording` is one of those: to record a running agent and keep the cache, use `jcmd <pid> JFR.start` instead. An image built on top of this one that changes a jar has to record its own cache, or set `JAVA_STARTUP_OPTS` without `-XX:AOTCache`. The steps are in the https://quarkus.io/guides/aot#manual-aot-file-generation[Quarkus AOT guide], which this image follows.
 
 == Sizing the pod
