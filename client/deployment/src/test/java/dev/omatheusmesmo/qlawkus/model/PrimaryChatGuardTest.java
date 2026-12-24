@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.exception.HttpException;
+import dev.langchain4j.exception.AuthenticationException;
+import dev.langchain4j.exception.ModelNotFoundException;
 import dev.langchain4j.exception.NonRetriableException;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
@@ -22,6 +24,7 @@ import java.util.logging.LogRecord;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Exercises the retry + circuit breaker + fallback pipeline directly against plain suppliers, without
@@ -253,6 +256,69 @@ class PrimaryChatGuardTest {
         assertSame(authError, thrown, "the original exception must propagate unwrapped");
         assertEquals(1, primaryAttempts.get(), "an auth/config error must not be retried");
         assertEquals(0, fallbackCalls.get(), "an auth/config error must not be masked by a silent fallback");
+    }
+
+    @Test
+    void aModelTheProviderNoLongerServesGoesToTheNextTierWithoutARetry() {
+        AtomicInteger primaryAttempts = new AtomicInteger();
+
+        try (CapturedLogs logs = new CapturedLogs()) {
+            ChatResponse response = guard.call(() -> {
+                primaryAttempts.incrementAndGet();
+                throw missingModel();
+            }, () -> response("fallback"));
+
+            assertEquals("fallback", text(response));
+            assertEquals(1, primaryAttempts.get(), "asking again for a model that is gone cannot help");
+            String warning = warningContaining(logs, "Primary chat model failed");
+            assertTrue(warning.contains("HTTP 404"), warning);
+            assertTrue(warning.contains(ModelProblems.MODEL_ACTION), warning);
+        }
+    }
+
+    @Test
+    void aMissingModelOpensTheCircuitSoLaterTurnsSkipIt() {
+        for (int i = 0; i < 3; i++) {
+            guard.call(() -> {
+                throw missingModel();
+            }, () -> response("fallback"));
+        }
+
+        assertEquals(CircuitBreakerState.OPEN,
+                CircuitBreakerMaintenance.get().currentState(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT));
+    }
+
+    @Test
+    void whenNoTierAnswersTheOwnerSeesWhyThePrimaryRefused() {
+        ModelNotFoundException refusal = missingModel();
+        IllegalStateException unreachable = new IllegalStateException("local model unreachable");
+
+        ModelNotFoundException thrown = assertThrows(ModelNotFoundException.class, () -> guard.call(() -> {
+            throw refusal;
+        }, () -> {
+            throw unreachable;
+        }));
+
+        assertSame(refusal, thrown);
+        assertSame(unreachable, thrown.getSuppressed()[0]);
+    }
+
+    @Test
+    void aRejectedKeyIsNotHandedOn() {
+        AtomicInteger fallbackCalls = new AtomicInteger();
+
+        assertThrows(AuthenticationException.class, () -> guard.call(() -> {
+            throw new AuthenticationException(new HttpException(401, "revoked key"));
+        }, () -> {
+            fallbackCalls.incrementAndGet();
+            return response("fallback");
+        }));
+
+        assertEquals(0, fallbackCalls.get(), "the secondary uses the same key");
+    }
+
+    private static ModelNotFoundException missingModel() {
+        return new ModelNotFoundException(new HttpException(404, "no such model"));
     }
 
     @Test

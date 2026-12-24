@@ -15,7 +15,7 @@ Two named model configs via `@ModelName`, both provider-agnostic:
 - **`fallback`** - Ollama, the local last resort, unchanged from before the secondary existed.
   Reached through `PrimaryChatGuard`/`EmbeddingGuard` once the primary has exhausted its retries and the circuit breaker opens, and through `SecondaryChatGuard` when the secondary fails.
   A same-provider tier does not survive a provider outage, which is why Ollama stays last; see [resilience.md](resilience.md).
-- The chain is primary, then secondary (when enabled), then Ollama. `fallback-on-reject=false` (batch) stops the chain at the primary when the bulkhead rejects; a permanent (#358) failure on the primary still moves to the next tier.
+- The chain is primary, then secondary (when enabled), then Ollama. `fallback-on-reject=false` (batch) stops the chain at the primary when the bulkhead rejects; a 404 or 410 on the primary moves to the next tier at once, a 401 or 403 stops there (see [resilience.md](resilience.md)).
 
 Dev mode: Dev Services auto-provisions Ollama (no `.env` needed).
 Prod: Requires `LLM_API_KEY` in `.env`.

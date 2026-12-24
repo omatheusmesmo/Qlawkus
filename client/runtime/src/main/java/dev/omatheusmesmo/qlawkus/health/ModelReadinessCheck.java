@@ -29,11 +29,11 @@ import java.time.Instant;
  * <p>The embedding surface is reported as data and never decides the status: a turn whose memory lookup
  * fails goes on without recalled facts, so the agent still answers.
  *
- * <p>A breaker never sees a permanent answer (a retired model, a revoked key, a wrong model name):
- * retrying it cannot help and falling back would hide it, so the guards skip both and the breaker
- * stays CLOSED while every turn fails. That case is read from {@link PermanentFailures} instead: a run
- * of consecutive permanent failures on the chat surface reports DOWN, naming the status, regardless of
- * the fallback, since a permanent failure never reaches it.
+ * <p>A breaker never sees a rejected key: retrying it cannot help and the secondary uses the same key, so
+ * the guards skip both and the breaker stays CLOSED while every turn fails. That case is read from
+ * {@link PermanentFailures} instead: a run of consecutive permanent failures on the chat surface reports
+ * DOWN, naming the status, unless the next tier answered in place of the primary, which it can when the
+ * provider does not serve the primary's model.
  *
  * <p>Because a breaker only opens after real failures, this reports UP on a fresh pod that has never
  * called anything. Startup reachability is a different question and is deliberately not answered
@@ -100,7 +100,7 @@ public class ModelReadinessCheck implements HealthCheck {
 
     /**
      * Reports the interactive streak for one surface and returns whether it blocks serving. The error
-     * names the status because the fix differs by it: a 410 means the model was retired, a 401 or
+     * names the status, also while another tier covers for it, because the fix differs by it: a 410 means the model was retired, a 401 or
      * 403 a credential, a 404 a model name.
      */
     private boolean reportPermanent(HealthCheckResponseBuilder response, String surface, Instant now) {
@@ -112,7 +112,7 @@ public class ModelReadinessCheck implements HealthCheck {
         }
         response.withData(surface + "Error", "primary " + surface + " model answered HTTP " + streak.status()
                 + " on " + streak.consecutive() + " consecutive calls");
-        return true;
+        return !streak.covered();
     }
 
     private CircuitBreakerState stateOf(String surface, String workload) {

@@ -12,11 +12,13 @@ import java.util.regex.Pattern;
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
  * agent orchestrator. The cause is {@link Problems#describe(Throwable)}; a provider that rejects the key (HTTP
- * 401 or 403) adds the one action that fixes it, and so does a call that did not fit the context window.
+ * 401 or 403) or does not serve the model (404 or 410) adds the one action that fixes it, and so does a call that did not fit the context window.
  */
 public final class ModelProblems {
 
     static final String KEY_ACTION = "Check LLM_API_KEY.";
+    static final String MODEL_ACTION = "The provider does not serve this model: check LLM_CHAT_MODEL "
+            + "(LLM_SECONDARY_CHAT_MODEL for the secondary one), or choose another model.";
     static final String TIMEOUT_CAUSE = "The model did not answer within its timeout.";
     static final String TIMEOUT_ACTION = "Raise LLM_TIMEOUT for the primary model or LLM_SECONDARY_TIMEOUT for the "
             + "secondary one, or choose a faster model.";
@@ -38,7 +40,7 @@ public final class ModelProblems {
     private ModelProblems() {
     }
 
-    /** The cause of the failure ending with a period, followed by the key action when the provider rejected the key. */
+    /** The cause of the failure ending with a period, followed by the action that fixes it when there is one. */
     public static String explain(Throwable failure) {
         if (ModelTimeoutException.isTimeout(failure)) {
             return TIMEOUT_CAUSE + " " + TIMEOUT_ACTION;
@@ -48,6 +50,9 @@ public final class ModelProblems {
         boolean rejectedKey = status != null && (status == 401 || status == 403);
         if (rejectedKey) {
             return cause + " " + KEY_ACTION;
+        }
+        if (MissingModelException.isMissingModel(status)) {
+            return cause + " " + MODEL_ACTION;
         }
         return isContextOverflow(failure) ? cause + " " + CONTEXT_ACTION : cause;
     }

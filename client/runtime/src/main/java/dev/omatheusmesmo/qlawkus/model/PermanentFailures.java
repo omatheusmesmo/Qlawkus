@@ -15,10 +15,10 @@ import java.util.function.Supplier;
 /**
  * The recent outcome of the primary provider per surface and workload, kept for readiness.
  *
- * <p>A permanent answer (a retired model, a revoked key, a wrong model name) is skipped by every
- * fault-tolerance strategy on purpose: retrying it cannot help and falling back would hide it. That
- * same choice leaves the breaker CLOSED while every turn fails, so the breaker cannot be the signal
- * for it. This counts consecutive permanent failures instead, fed by the guards around each attempt
+ * <p>A rejected key is skipped by every fault-tolerance strategy on purpose: retrying it cannot help and
+ * the secondary uses the same key. That same choice leaves the breaker CLOSED while every turn fails, so
+ * the breaker cannot be the signal for it. A chat model the provider does not serve goes to the next tier,
+ * and the streak remembers whether that tier answered. This counts consecutive permanent failures instead, fed by the guards around each attempt
  * against the primary, and {@code ModelReadinessCheck} reads it. A success resets the count; a
  * transient failure leaves it alone, since it says nothing about whether the key or the model came
  * back.
@@ -30,10 +30,17 @@ import java.util.function.Supplier;
 @ApplicationScoped
 public class PermanentFailures {
 
-    /** Consecutive permanent failures on one surface, with the status and time of the latest. */
-    public record Streak(int consecutive, int status, Instant lastFailure) {
+    /**
+     * Consecutive permanent failures on one surface, with the status and time of the latest, and whether the
+     * next tier answered in place of the primary the last time it was asked.
+     */
+    public record Streak(int consecutive, int status, Instant lastFailure, boolean covered) {
 
-        static final Streak NONE = new Streak(0, 0, null);
+        static final Streak NONE = new Streak(0, 0, null, false);
+
+        Streak(int consecutive, int status, Instant lastFailure) {
+            this(consecutive, status, lastFailure, false);
+        }
 
         /**
          * Whether this streak means the surface cannot serve now: enough consecutive failures, the
@@ -44,8 +51,16 @@ public class PermanentFailures {
             return consecutive >= threshold && lastFailure != null && lastFailure.plus(window).isAfter(now);
         }
 
+        /**
+         * A repeat of the same answer keeps {@code covered}, so the status does not flicker while the next
+         * tier is still working on the reply; another answer has to prove it again.
+         */
         Streak failedWith(int failedStatus, Instant at) {
-            return new Streak(consecutive + 1, failedStatus, at);
+            return new Streak(consecutive + 1, failedStatus, at, covered && failedStatus == status);
+        }
+
+        Streak nextTier(boolean answered) {
+            return new Streak(consecutive, status, lastFailure, answered);
         }
     }
 
@@ -72,6 +87,11 @@ public class PermanentFailures {
         }
         streaks.remove(key(surface, workload));
         return result;
+    }
+
+    /** Records whether the tier after the primary answered; it means nothing without a streak. */
+    void nextTier(String surface, String workload, boolean answered) {
+        streaks.computeIfPresent(key(surface, workload), (key, streak) -> streak.nextTier(answered));
     }
 
     /** The current streak for a surface and workload; {@code consecutive} is 0 when there is none. */
