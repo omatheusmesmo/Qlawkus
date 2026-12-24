@@ -1050,6 +1050,22 @@ The cache belongs to the exact JDK and jars of the image. When something does no
 
 == Sizing the pod
 
+=== The smallest machine
+
+[cols="2,1,1,3"]
+|===
+| Image | Memory | CPU | Measured on an ARM board at that limit
+
+| `latest-native` | 256 MiB | 1 | starts in 5.9 s from a cold disk, a turn with two tool calls takes at most 0.7 s
+| `latest` (JVM) | 512 MiB | 1 | starts in 10.2 s from a cold disk, the same turn takes at most 1.2 s
+|===
+
+This is the memory of the container, with no swap, for the agent on files with no database, the model at a provider and little data in it. The host system, a local model, PostgreSQL and the speech service need theirs on top. So do the commands the agent runs: they share the limit, so a build or a test suite started from a chat needs a larger one.
+
+`scripts/check-hardware-floor.sh <image> <memory MiB> [cpus]` proves it before every image is published, on `amd64` and `arm64`: it starts the image with that limit, completes the setup, has five turns that call the shell and the file search, and runs a scheduled task, against a scripted model. It fails when a process is killed for memory, a turn takes more than 15 seconds or the start more than 60, and prints the peak memory of the run. On the same board both images still passed with less, the native one with 128 MiB and the JVM one with 320 MiB, which is the room left for your own data.
+
+=== Requests and limits
+
 `examples/redeploy/k8s/deployment.yaml` sets requests and limits for the JVM image, from what the agent was measured to need rather than what it happens to hold:
 
 [cols="2,1,3"]
