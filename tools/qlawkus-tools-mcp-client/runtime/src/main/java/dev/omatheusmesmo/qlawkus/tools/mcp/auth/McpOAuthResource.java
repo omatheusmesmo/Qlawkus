@@ -29,12 +29,16 @@ import io.smallrye.common.annotation.Blocking;
 @Blocking
 @Produces(MediaType.APPLICATION_JSON)
 public class McpOAuthResource {
+    private final McpRegistry registry;
+    private final McpOAuthService oauth;
+    private final SecurityIdentity identity;
+
     @Inject
-    McpRegistry registry;
-    @Inject
-    McpOAuthService oauth;
-    @Inject
-    SecurityIdentity identity;
+    public McpOAuthResource(McpRegistry registry, McpOAuthService oauth, SecurityIdentity identity) {
+        this.registry = registry;
+        this.oauth = oauth;
+        this.identity = identity;
+    }
 
     @POST
     @Path("/connections/{id}/auth/begin")

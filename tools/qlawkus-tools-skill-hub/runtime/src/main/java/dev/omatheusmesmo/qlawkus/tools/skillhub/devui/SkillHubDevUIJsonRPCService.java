@@ -23,8 +23,12 @@ import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillRef;
  */
 public class SkillHubDevUIJsonRPCService {
 
+    private final SkillHub skillHub;
+
     @Inject
-    SkillHub skillHub;
+    public SkillHubDevUIJsonRPCService(SkillHub skillHub) {
+        this.skillHub = skillHub;
+    }
 
     /** Searches the configured registry and well-known hosts. */
     public List<Map<String, Object>> search(String query, int limit) {
