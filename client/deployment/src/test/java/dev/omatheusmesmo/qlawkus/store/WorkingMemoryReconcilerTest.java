@@ -84,4 +84,82 @@ class WorkingMemoryReconcilerTest {
         assertEquals(NOW, result.kept().get(0).createdAt());
         assertEquals(T2, result.kept().get(1).createdAt());
     }
+
+    private static String prompt(String text) {
+        return "{\"text\":\"" + text + "\",\"type\":\"SYSTEM\"}";
+    }
+
+    @Test
+    void aChangedSystemPromptAndARepeatedMessageLeaveTheRestInPlace() {
+        List<Entry> existing = List.of(
+                new Entry(T1, prompt("at ten")),
+                new Entry(T1, "ok"),
+                new Entry(T1, "a1"),
+                new Entry(T2, "u2"),
+                new Entry(T2, "a2"));
+
+        Reconciled result = WorkingMemoryReconciler.reconcile(existing,
+                List.of(prompt("at noon"), "ok", "a1", "u2", "a2", "ok", "a3"), NOW);
+
+        assertTrue(result.evicted().isEmpty(), "nothing left the conversation: " + result.evicted());
+        assertEquals(List.of(5, 6), result.appendedIncomingIndices());
+        assertEquals(List.of(T1, T1, T1, T2, T2, NOW, NOW), createdAt(result));
+        assertEquals(prompt("at noon"), result.kept().getFirst().json());
+        assertFalse(result.survivingInOrderWithoutPrecedingNew(), "the stored prompt has to be rewritten");
+    }
+
+    @Test
+    void trimmingTheOldestTurnEvictsOnlyThatTurnWhenEveryTurnCallsTheSameTool() {
+        List<Entry> existing = List.of(
+                new Entry(T1, prompt("at ten")),
+                new Entry(T1, "u1"), new Entry(T1, "call"), new Entry(T1, "result"), new Entry(T1, "a1"),
+                new Entry(T2, "u2"), new Entry(T2, "call"), new Entry(T2, "result"), new Entry(T2, "a2"));
+
+        Reconciled result = WorkingMemoryReconciler.reconcile(existing,
+                List.of(prompt("at noon"), "u2", "call", "result", "a2", "u3", "call", "result", "a3"), NOW);
+
+        assertEquals(existing.subList(1, 5), result.evicted());
+        assertEquals(List.of(5, 6, 7, 8), result.appendedIncomingIndices());
+        assertEquals(List.of(T1, T2, T2, T2, T2, NOW, NOW, NOW, NOW), createdAt(result));
+    }
+
+    @Test
+    void aMessageRewrittenInTheMiddleDoesNotDisturbItsNeighbours() {
+        List<Entry> existing = List.of(
+                new Entry(T1, "ok"), new Entry(T1, "long result"), new Entry(T2, "ok"), new Entry(T3, "a2"));
+
+        Reconciled result = WorkingMemoryReconciler.reconcile(existing,
+                List.of("ok", "short result", "ok", "a2", "ok"), NOW);
+
+        assertEquals(List.of(new Entry(T1, "long result")), result.evicted());
+        assertEquals(List.of(1, 4), result.appendedIncomingIndices());
+        assertEquals(List.of(T1, NOW, T2, T3, NOW), createdAt(result));
+    }
+
+    @Test
+    void aRemovedLastMessageDoesNotTakeAnEarlierCopyWithIt() {
+        List<Entry> existing = List.of(
+                new Entry(T1, "u1"), new Entry(T1, "ok"), new Entry(T2, "a1"), new Entry(T3, "ok"));
+
+        Reconciled result = WorkingMemoryReconciler.reconcile(existing, List.of("u1", "ok", "a1"), NOW);
+
+        assertEquals(List.of(new Entry(T3, "ok")), result.evicted());
+        assertTrue(result.appendedIncomingIndices().isEmpty());
+        assertEquals(List.of(T1, T1, T2), createdAt(result));
+    }
+
+    @Test
+    void aReplacedPromptIsRewrittenEvenWhenNothingElseSurvives() {
+        Reconciled result = WorkingMemoryReconciler.reconcile(List.of(new Entry(T1, prompt("at ten"))),
+                List.of(prompt("at noon"), "u1"), NOW);
+
+        assertTrue(result.promptReplaced());
+        assertFalse(result.survivingInOrderWithoutPrecedingNew(), "appending alone would lose the new prompt");
+        assertEquals(List.of(1), result.appendedIncomingIndices());
+        assertEquals(List.of(T1, NOW), createdAt(result));
+    }
+
+    private static List<Instant> createdAt(Reconciled result) {
+        return result.kept().stream().map(WorkingMemoryReconciler.Kept::createdAt).toList();
+    }
 }

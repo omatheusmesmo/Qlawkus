@@ -8,6 +8,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageType;
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
@@ -234,6 +235,24 @@ class MarkdownWorkingMemoryStoreTest {
     for (int i = 1; i <= 45; i++) {
       assertTrue(todaysTexts.contains("evict-md-" + i), "missing message " + i);
     }
+  }
+
+  @Test
+  void turnsThatRepeatThemselvesUnderAChangingPromptAreStoredOnceEach() {
+    MarkdownWorkingMemoryStore store = store();
+    List<ChatMessage> conversation = new ArrayList<>();
+    for (int turn = 1; turn <= 5; turn++) {
+      conversation.add(UserMessage.from("ok"));
+      conversation.add(AiMessage.from("Reply " + turn));
+      List<ChatMessage> window = new ArrayList<>(List.of(SystemMessage.from("It is turn " + turn)));
+      window.addAll(conversation);
+      store.updateMessages("default", window);
+    }
+
+    List<ChatMessage> today = store.findByDateRange(LocalDate.now(ZoneOffset.UTC));
+
+    assertEquals(11, today.size(), "ten messages and the current prompt: " + today);
+    assertEquals(List.of("default"), new MarkdownWorkingMemoryFiles(tempDir).listMemoryIds());
   }
 
   @Test
