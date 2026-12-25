@@ -25,23 +25,23 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  */
 @ApplicationScoped
 public class MemoryCurationJob {
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final ChatModel chatModel;
+    private final FactStore factStore;
+    private final MemoryCurationConfig config;
+    private final UserProfileStore userProfileStore;
+    private final ActivityLog activityLog;
 
     @Inject
-    ChatModel chatModel;
-
-    @Inject
-    FactStore factStore;
-
-    @Inject
-    MemoryCurationConfig config;
-
-    @Inject
-    UserProfileStore userProfileStore;
-
-    @Inject
-    ActivityLog activityLog;
+    public MemoryCurationJob(AgentMeters meters, ChatModel chatModel, FactStore factStore, MemoryCurationConfig config,
+            UserProfileStore userProfileStore, ActivityLog activityLog) {
+        this.meters = meters;
+        this.chatModel = chatModel;
+        this.factStore = factStore;
+        this.config = config;
+        this.userProfileStore = userProfileStore;
+        this.activityLog = activityLog;
+    }
 
     @Scheduled(identity = "memory-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-curation.cron:0 45 3 * * ?}")
     void curate() {

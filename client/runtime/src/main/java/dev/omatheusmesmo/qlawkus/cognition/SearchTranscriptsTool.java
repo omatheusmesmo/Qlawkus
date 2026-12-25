@@ -15,17 +15,19 @@ import dev.omatheusmesmo.qlawkus.store.MemorySource;
 @ApplicationScoped
 public class SearchTranscriptsTool {
 
-    @Inject
-    FactStore factStore;
+    private final FactStore factStore;
+    private final AgentConfig agentConfig;
+    private final AgentDeliveryContext delivery;
+    private final WorkerMemoryPolicy memoryPolicy;
 
     @Inject
-    AgentConfig agentConfig;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    WorkerMemoryPolicy memoryPolicy;
+    public SearchTranscriptsTool(FactStore factStore, AgentConfig agentConfig, AgentDeliveryContext delivery,
+            WorkerMemoryPolicy memoryPolicy) {
+        this.factStore = factStore;
+        this.agentConfig = agentConfig;
+        this.delivery = delivery;
+        this.memoryPolicy = memoryPolicy;
+    }
 
     @Tool("""
             Search what was actually said in past conversations (raw transcripts), to recall a specific \

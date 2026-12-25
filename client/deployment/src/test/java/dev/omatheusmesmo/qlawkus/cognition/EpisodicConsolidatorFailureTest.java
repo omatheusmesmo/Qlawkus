@@ -59,23 +59,17 @@ class EpisodicConsolidatorFailureTest {
 
     @BeforeEach
     void setUp(@TempDir Path directory) {
-        job = new EpisodicConsolidatorJob();
         episodicStore = mock(EpisodicStore.class);
         factStore = mock(FactStore.class);
         workingMemoryStore = mock(WorkingMemoryStore.class);
         chatModel = mock(ChatModel.class);
         days = new JournalDays(directory);
 
-        job.episodicStore = episodicStore;
-        job.factStore = factStore;
-        job.workingMemoryStore = workingMemoryStore;
-        job.chatModel = chatModel;
-        job.meters = AgentMeters.disabled();
-        job.days = days;
-        job.redactor = mock(SecretRedactor.class);
-        when(job.redactor.redact(anyString()))
+        SecretRedactor redactor = mock(SecretRedactor.class);
+        when(redactor.redact(anyString()))
                 .thenAnswer(call -> call.<String> getArgument(0).replace("sk-live-123456789", "[redacted]"));
-        job.activityLog = mock(ActivityLog.class);
+        job = new EpisodicConsolidatorJob(AgentMeters.disabled(), chatModel, factStore, workingMemoryStore, episodicStore,
+                mock(ActivityLog.class), days, redactor);
         when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage> of(UserMessage.from("hi")));
     }
 

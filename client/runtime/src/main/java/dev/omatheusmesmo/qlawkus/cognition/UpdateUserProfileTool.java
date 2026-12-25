@@ -16,11 +16,14 @@ import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 @ApplicationScoped
 public class UpdateUserProfileTool {
 
-    @Inject
-    UserProfileStore userProfileStore;
+    private final UserProfileStore userProfileStore;
+    private final AgentDeliveryContext delivery;
 
     @Inject
-    AgentDeliveryContext delivery;
+    public UpdateUserProfileTool(UserProfileStore userProfileStore, AgentDeliveryContext delivery) {
+        this.userProfileStore = userProfileStore;
+        this.delivery = delivery;
+    }
 
     @Tool("""
             Record or update what you know about your owner (the single person you serve). Use this for \

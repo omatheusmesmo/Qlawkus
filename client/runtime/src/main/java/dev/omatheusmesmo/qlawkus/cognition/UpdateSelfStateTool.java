@@ -10,11 +10,14 @@ import dev.omatheusmesmo.qlawkus.store.SoulStore;
 @ApplicationScoped
 public class UpdateSelfStateTool {
 
-    @Inject
-    SoulStore soulStore;
+    private final SoulStore soulStore;
+    private final AgentDeliveryContext delivery;
 
     @Inject
-    AgentDeliveryContext delivery;
+    public UpdateSelfStateTool(SoulStore soulStore, AgentDeliveryContext delivery) {
+        this.soulStore = soulStore;
+        this.delivery = delivery;
+    }
 
     @Tool("Update your current state — what you are focused on or working on right now")
     public String updateCurrentState(String newState) {

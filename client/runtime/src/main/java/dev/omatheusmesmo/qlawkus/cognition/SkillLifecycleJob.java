@@ -20,17 +20,18 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  */
 @ApplicationScoped
 public class SkillLifecycleJob {
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final SkillStore skillStore;
+    private final SkillsConfig config;
+    private final ActivityLog activityLog;
 
     @Inject
-    SkillStore skillStore;
-
-    @Inject
-    SkillsConfig config;
-
-    @Inject
-    ActivityLog activityLog;
+    public SkillLifecycleJob(AgentMeters meters, SkillStore skillStore, SkillsConfig config, ActivityLog activityLog) {
+        this.meters = meters;
+        this.skillStore = skillStore;
+        this.config = config;
+        this.activityLog = activityLog;
+    }
 
     @Scheduled(identity = "skill-lifecycle", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.lifecycle.cron:0 40 3 * * ?}")
     void sweep() {

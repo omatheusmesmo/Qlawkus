@@ -10,8 +10,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class ClearContextTool {
 
+    private final ConversationLifecycle lifecycle;
+
     @Inject
-    ConversationLifecycle lifecycle;
+    public ClearContextTool(ConversationLifecycle lifecycle) {
+        this.lifecycle = lifecycle;
+    }
 
     @Tool("""
             Clear the current conversation history (short-term context) when the user asks to \

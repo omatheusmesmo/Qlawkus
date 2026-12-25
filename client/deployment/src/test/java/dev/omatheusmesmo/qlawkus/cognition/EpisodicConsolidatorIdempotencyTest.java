@@ -48,18 +48,13 @@ class EpisodicConsolidatorIdempotencyTest {
 
     @BeforeEach
     void setUp() {
-        job = new EpisodicConsolidatorJob();
         episodicStore = Mockito.mock(EpisodicStore.class);
         factStore = Mockito.mock(FactStore.class);
         workingMemoryStore = Mockito.mock(WorkingMemoryStore.class);
         chatModel = Mockito.mock(ChatModel.class);
 
-        job.episodicStore = episodicStore;
-        job.factStore = factStore;
-        job.workingMemoryStore = workingMemoryStore;
-        job.chatModel = chatModel;
-        job.meters = AgentMeters.disabled();
-        job.days = Mockito.mock(JournalDays.class);
+        job = new EpisodicConsolidatorJob(AgentMeters.disabled(), chatModel, factStore, workingMemoryStore, episodicStore, null,
+                Mockito.mock(JournalDays.class), null);
     }
 
     /** The repair: a journal left behind without its embedding is embedded on the next run. */

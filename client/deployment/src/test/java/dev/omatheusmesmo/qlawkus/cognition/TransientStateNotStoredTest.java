@@ -58,10 +58,8 @@ class TransientStateNotStoredTest {
     @Test
     void theExtractorDropsATransientStatementAndKeepsTheDurableOne() {
         when(chatModel.chat(anyString())).thenReturn("- " + TRANSIENT + "\n- " + DURABLE);
-        SemanticExtractorObserver observer = new SemanticExtractorObserver();
-        observer.chatModel = chatModel;
-        observer.factStore = factStore;
-        observer.transientState = TransientStateGuard.withDefaults();
+        SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
+                TransientStateGuard.withDefaults());
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("status?"), AiMessage.from("ok")));
 
@@ -73,10 +71,8 @@ class TransientStateNotStoredTest {
     @Test
     void theExtractorPromptTellsTheModelNotToReportTransientState() {
         when(chatModel.chat(anyString())).thenReturn("");
-        SemanticExtractorObserver observer = new SemanticExtractorObserver();
-        observer.chatModel = chatModel;
-        observer.factStore = factStore;
-        observer.transientState = TransientStateGuard.withDefaults();
+        SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
+                TransientStateGuard.withDefaults());
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("hi"), AiMessage.from("hello")));
 
@@ -86,11 +82,7 @@ class TransientStateNotStoredTest {
     }
 
     private RememberFactTool rememberTool() {
-        RememberFactTool tool = new RememberFactTool();
-        tool.factStore = factStore;
-        tool.delivery = mock(AgentDeliveryContext.class);
-        tool.transientState = TransientStateGuard.withDefaults();
-        tool.lifetimes = new FactLifetimes(Duration.ofHours(72));
-        return tool;
+        return new RememberFactTool(factStore, mock(AgentDeliveryContext.class), TransientStateGuard.withDefaults(),
+                new FactLifetimes(Duration.ofHours(72)));
     }
 }

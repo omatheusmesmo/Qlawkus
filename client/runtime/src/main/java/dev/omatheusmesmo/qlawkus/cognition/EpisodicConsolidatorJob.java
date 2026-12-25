@@ -30,29 +30,28 @@ public class EpisodicConsolidatorJob {
     /** What an older version stored as the journal when the model failed. */
     static final String ERROR_PREFIX = "Consolidation failed for ";
 
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final ChatModel chatModel;
+    private final FactStore factStore;
+    private final WorkingMemoryStore workingMemoryStore;
+    private final EpisodicStore episodicStore;
+    private final ActivityLog activityLog;
+    private final JournalDays days;
+    private final SecretRedactor redactor;
 
     @Inject
-    ChatModel chatModel;
-
-    @Inject
-    FactStore factStore;
-
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
-
-    @Inject
-    EpisodicStore episodicStore;
-
-    @Inject
-    ActivityLog activityLog;
-
-    @Inject
-    JournalDays days;
-
-    @Inject
-    SecretRedactor redactor;
+    public EpisodicConsolidatorJob(AgentMeters meters, ChatModel chatModel, FactStore factStore,
+            WorkingMemoryStore workingMemoryStore, EpisodicStore episodicStore, ActivityLog activityLog, JournalDays days,
+            SecretRedactor redactor) {
+        this.meters = meters;
+        this.chatModel = chatModel;
+        this.factStore = factStore;
+        this.workingMemoryStore = workingMemoryStore;
+        this.episodicStore = episodicStore;
+        this.activityLog = activityLog;
+        this.days = days;
+        this.redactor = redactor;
+    }
 
     @Scheduled(identity = "episodic-consolidator", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.consolidator.cron:0 0 3 * * ?}")
     void consolidate() {

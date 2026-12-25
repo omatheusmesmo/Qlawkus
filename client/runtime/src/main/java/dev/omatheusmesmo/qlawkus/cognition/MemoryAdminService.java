@@ -23,14 +23,16 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class MemoryAdminService {
 
-    @Inject
-    FactStore factStore;
+    private final FactStore factStore;
+    private final EpisodicStore episodicStore;
+    private final WorkingMemoryStore workingMemoryStore;
 
     @Inject
-    EpisodicStore episodicStore;
-
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
+    public MemoryAdminService(FactStore factStore, EpisodicStore episodicStore, WorkingMemoryStore workingMemoryStore) {
+        this.factStore = factStore;
+        this.episodicStore = episodicStore;
+        this.workingMemoryStore = workingMemoryStore;
+    }
 
     public MemorySummary getMemorySummary() {
         List<String> sources = factStore.listSources();

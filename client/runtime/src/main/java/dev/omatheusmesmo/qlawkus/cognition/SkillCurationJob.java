@@ -25,20 +25,21 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  */
 @ApplicationScoped
 public class SkillCurationJob {
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final ChatModel chatModel;
+    private final SkillStore skillStore;
+    private final SkillsConfig config;
+    private final ActivityLog activityLog;
 
     @Inject
-    ChatModel chatModel;
-
-    @Inject
-    SkillStore skillStore;
-
-    @Inject
-    SkillsConfig config;
-
-    @Inject
-    ActivityLog activityLog;
+    public SkillCurationJob(AgentMeters meters, ChatModel chatModel, SkillStore skillStore, SkillsConfig config,
+            ActivityLog activityLog) {
+        this.meters = meters;
+        this.chatModel = chatModel;
+        this.skillStore = skillStore;
+        this.config = config;
+        this.activityLog = activityLog;
+    }
 
     @Scheduled(identity = "skill-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.curation.cron:0 50 3 * * ?}")
     void curate() {

@@ -78,10 +78,8 @@ class FactSourceRecordedTest {
     void aFactTheExtractorInfersIsRecordedAsInferredAndNeverExpires() {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.chat(anyString())).thenReturn("- " + FACT);
-        SemanticExtractorObserver observer = new SemanticExtractorObserver();
-        observer.chatModel = chatModel;
-        observer.factStore = factStore;
-        observer.transientState = TransientStateGuard.withDefaults();
+        SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
+                TransientStateGuard.withDefaults());
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("hi"), AiMessage.from("hello")));
 
@@ -99,11 +97,7 @@ class FactSourceRecordedTest {
     }
 
     private RememberFactTool rememberTool() {
-        RememberFactTool tool = new RememberFactTool();
-        tool.factStore = factStore;
-        tool.delivery = mock(AgentDeliveryContext.class);
-        tool.transientState = TransientStateGuard.withDefaults();
-        tool.lifetimes = new FactLifetimes(TTL);
-        return tool;
+        return new RememberFactTool(factStore, mock(AgentDeliveryContext.class), TransientStateGuard.withDefaults(),
+                new FactLifetimes(TTL));
     }
 }

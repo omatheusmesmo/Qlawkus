@@ -35,17 +35,18 @@ public class SkillExtractorObserver {
     /** A turn this short that ran no tool, such as a greeting, does not hold the steps of a procedure. */
     static final int SMALL_TALK_CHARS = 200;
 
-    @Inject
-    ChatModel chatModel;
+    private final ChatModel chatModel;
+    private final SkillStore skillStore;
+    private final SkillsConfig config;
+    private final TurnGates turnGates;
 
     @Inject
-    SkillStore skillStore;
-
-    @Inject
-    SkillsConfig config;
-
-    @Inject
-    TurnGates turnGates;
+    public SkillExtractorObserver(ChatModel chatModel, SkillStore skillStore, SkillsConfig config, TurnGates turnGates) {
+        this.chatModel = chatModel;
+        this.skillStore = skillStore;
+        this.config = config;
+        this.turnGates = turnGates;
+    }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
         if (!config.extractor().enabled()) {

@@ -16,8 +16,12 @@ import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 @ApplicationScoped
 public class SkillAdminService {
 
+    private final SkillStore skillStore;
+
     @Inject
-    SkillStore skillStore;
+    public SkillAdminService(SkillStore skillStore) {
+        this.skillStore = skillStore;
+    }
 
     public List<SkillSummary> listSkills() {
         return skillStore.index();
