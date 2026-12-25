@@ -72,6 +72,7 @@ readSheet	READ	INFERRED
 registerArtifact	CREATE	DECLARED
 removeMcpConnection	DELETE	INFERRED
 replyToEmail	SEND	INFERRED
+respondWithVoice	READ	DECLARED
 retryWorker	EXECUTE	DECLARED
 runCommand	EXECUTE	INFERRED
 runCrewTemplate	EXECUTE	DECLARED

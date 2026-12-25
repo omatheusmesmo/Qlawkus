@@ -59,12 +59,12 @@ class LangfuseExportIT {
             var tags = fileTool.getAttributesList().stream().filter(value -> value.getKey().equals("langfuse.trace.tags"))
                     .findFirst().orElseThrow().getValue().getArrayValue().getValuesList();
             assertEquals(List.of("interactive"), tags.stream().map(value -> value.getStringValue()).toList());
-            assertTrue(trace.stream().anyMatch(span -> span.getName().equals("tool respondWithVoice")));
+            assertTrue(trace.stream().anyMatch(span -> span.getName().equals("tool searchMemories")));
             assertTrue(trace.stream().anyMatch(span -> attribute(span, "gen_ai.response.model").equals("fixture-model")));
             assertTrue(local.stream().anyMatch(span -> span.getSpanId().equals(fileTool.getSpanId())));
         }
         for (String content : List.of("private-prompt-fixture", "private-completion-fixture", "private-glob-fixture",
-                "private-conversation-fixture", "File glob search is disabled")) {
+                "private-memory-fixture", "private-conversation-fixture", "File glob search is disabled")) {
             assertFalse(remote.toString().contains(content), "Langfuse export contains " + content);
         }
         assertTrue(local.toString().contains("private-glob-fixture"), "local trace lacks tool arguments");

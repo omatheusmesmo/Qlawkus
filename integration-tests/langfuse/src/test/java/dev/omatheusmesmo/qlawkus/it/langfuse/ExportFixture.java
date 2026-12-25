@@ -95,7 +95,7 @@ public class ExportFixture implements QuarkusTestResourceLifecycleManager {
                             """
                     : """
                             "message":{"role":"assistant","tool_calls":[
-                              {"id":"voice-call","type":"function","function":{"name":"respondWithVoice","arguments":"{\\"language\\":\\"en\\"}"}},
+                              {"id":"memory-call","type":"function","function":{"name":"searchMemories","arguments":"{\\"query\\":\\"private-memory-fixture\\"}"}},
                               {"id":"glob-call","type":"function","function":{"name":"globFiles","arguments":"{\\"pattern\\":\\"private-glob-fixture\\"}"}}
                             ]},"finish_reason":"tool_calls"
                             """;
