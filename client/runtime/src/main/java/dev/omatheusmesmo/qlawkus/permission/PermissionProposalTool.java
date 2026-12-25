@@ -32,9 +32,8 @@ public class PermissionProposalTool {
     }
 
     @ToolAccess(AccessClass.READ)
-    @Tool("Propose a change to what the tools may do, for the owner to approve or deny. Use it whenever the owner wants "
-            + "to be asked before you do something, or no longer asked: a note in memory or in the profile holds no tool "
-            + "back. Choose one kind: 'cell' (needs group, operation, level), 'tool' (needs tool and level), 'preset' "
+    @Tool("Propose a change to what the tools may do, for the owner to approve or deny. Use it when the owner wants to "
+            + "be asked before you do something, or not asked: a note in memory holds no tool back. Choose one kind: 'cell' (needs group, operation, level), 'tool' (needs tool and level), 'preset' "
             + "(needs preset) or 'reset' (nothing else).")
     public String proposePermissionChange(
             @P("Kind of change: 'cell', 'tool', 'preset', or 'reset'.") String kind,

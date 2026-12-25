@@ -41,7 +41,8 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
     /**
      * Frames retrieved facts in the user message and surfaces each fact's {@code source} as
      * provenance, so the model knows these are recalled memories (not the user's words) and where
-     * they came from, and when it was saved, so a corrected fact wins over the one it corrects. Empty retrieval is a no-op, so this is safe to apply unconditionally.
+     * they came from, and when it was saved, so a corrected fact wins over the one it corrects. Empty retrieval is a no-op, so
+     * this is safe to apply unconditionally.
      * The frame lives for one turn: the working memory stores cut it before persisting the turn
      * ({@link RecalledMemory}), so the window keeps only the owner's words.
      *

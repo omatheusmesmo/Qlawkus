@@ -5,20 +5,41 @@ on:
 permissions:
   contents: read
 jobs:
-  kits:
-    strategy:
-      fail-fast: false
-      matrix:
-        image: ['qlawkus:try']
+  image:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - if: matrix.image == 'qlawkus:try'
-        run: |
+      - run: |
           .github/ci-prerequisites.sh
-          docker build -q --target slim --tag qlawkus-base:slim docker/workspace/.devcontainer
-          docker build --progress plain --file app/src/main/docker/Dockerfile.jvm-build --build-arg QLAWKUS_COMPOSITION=image --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:slim --tag qlawkus:try . > build.log 2>&1 || { tail -n 90 build.log; exit 1; }
-      - run: python3 scripts/benchmark/kits.py ${{ matrix.image == 'qlawkus:try' }} ${{ matrix.image }}
+          npx --yes @devcontainers/cli build --workspace-folder docker/workspace --image-name qlawkus-base:local > base.log 2>&1 || { tail -n 60 base.log; exit 1; }
+          docker build --progress plain --file app/src/main/docker/Dockerfile.jvm-build --build-arg QLAWKUS_IMAGE_VARIANT=base --build-arg QLAWKUS_COMPOSITION=image --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:local --tag qlawkus:try . > build.log 2>&1 || { tail -n 90 build.log; exit 1; }
+          docker save qlawkus:try | zstd -T0 -3 > image.tar.zst
+      - uses: actions/upload-artifact@v6
+        with:
+          name: trial-image
+          path: image.tar.zst
+          retention-days: 1
+          compression-level: 0
+  ask:
+    needs: image
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        what: [kits, facts]
+        image: ['ghcr.io/omatheusmesmo/qlawkus:dev', 'qlawkus:try']
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/ci-prerequisites.sh
+      - if: matrix.image == 'qlawkus:try'
+        uses: actions/download-artifact@v7
+        with:
+          name: trial-image
+      - if: matrix.image == 'qlawkus:try'
+        run: zstd -dc image.tar.zst | docker load
+      - run: python3 scripts/benchmark/kits.py ${{ matrix.image == 'qlawkus:try' }} ${{ matrix.image }} ${{ matrix.what }}
         env:
           BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}

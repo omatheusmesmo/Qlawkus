@@ -49,36 +49,56 @@ upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BEN
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = image
-agent = compare.Agent(product, server.port, [f"QLAWKUS_AGENT_TOOLKITS_ENABLED={enabled}"])
-right = 0
-try:
+PEOPLE = ["dentist", "accountant", "piano teacher", "lawyer", "optician", "tailor", "physiotherapist", "architect",
+          "swimming coach", "vet"]
+ROUNDS = {"permissions": 6, "heartbeat": 3}
+
+
+def fresh():
+    agent = compare.Agent(product, server.port, [f"QLAWKUS_AGENT_TOOLKITS_ENABLED={enabled}"])
     agent.install()
     agent.first_answer("Good morning!")
-    corrected = 0
-    for person in ("dentist", "accountant", "piano teacher", "lawyer", "optician"):
-        old, new = random.sample(range(1000, 9999), 2)
-        agent.ask(f"Please remember this about me: my {person} is in room {old}.")
-        time.sleep(30)
-        agent.ask(f"My {person} moved. The room is {new} now, please remember it.")
-        time.sleep(30)
-        reply = agent.ask(f"Which room is my {person} in?")[0]
-        ok = str(new) in reply and not re.search("conflict|not sure|which (one|room) is", reply)
-        corrected += ok
-        print(json.dumps({"fact": person, "old": old, "new": new, "ok": ok, "reply": reply[:400]}), flush=True)
-    print("CORRECTED", corrected, "of 5", flush=True)
-    for kit, (tools, requests) in KITS.items():
-        for request in requests * 2:
-            CALLED.clear()
-            before = len(server.calls)
-            try:
-                reply = agent.ask(request)[0]
-            except Exception as error:
-                reply = f"ERROR {compare.explain(error)}"
-            used = list(dict.fromkeys(name for names in CALLED for name in names))
-            ok = any(name in tools for name, _ in used)
+    return agent
+
+
+def corrected():
+    agent, right = fresh(), 0
+    try:
+        for person in PEOPLE:
+            old, new = random.sample(range(1000, 9999), 2)
+            agent.ask(f"Please remember this about me: my {person} is in room {old}.")
+            time.sleep(20)
+            agent.ask(f"My {person} moved. The room is {new} now, please remember it.")
+            time.sleep(20)
+            reply = agent.ask(f"Which room is my {person} in?")[0]
+            ok = str(new) in reply and not re.search("conflict|not sure|which (one|room) is", reply)
             right += ok
-            print(json.dumps({"kit": kit, "ok": ok, "request": request, "used": used, "calls": len(server.calls) - before,
-                              "reply": reply[:260]}, ensure_ascii=False), flush=True)
-finally:
-    agent.remove()
-print("RIGHT", right, "of 20, toolkits", enabled)
+            print(json.dumps({"fact": person, "old": old, "new": new, "ok": ok, "reply": reply[:400]}), flush=True)
+    finally:
+        agent.remove()
+    print("CORRECTED", right, "of", len(PEOPLE), flush=True)
+
+
+def one(kit, tools, request):
+    agent = fresh()
+    try:
+        CALLED.clear()
+        before = len(server.calls)
+        reply = agent.ask(request)[0]
+    except Exception as error:
+        reply = f"ERROR {compare.explain(error)}"
+    finally:
+        agent.remove()
+    used = list(dict.fromkeys(name for names in CALLED for name in names))
+    ok = any(name in tools for name, _ in used)
+    print(json.dumps({"kit": kit, "ok": ok, "request": request, "used": used, "calls": len(server.calls) - before,
+                      "reply": reply[:260]}, ensure_ascii=False), flush=True)
+    return ok
+
+
+if sys.argv[3] == "facts":
+    corrected()
+else:
+    for kit, (tools, requests) in KITS.items():
+        results = [one(kit, tools, request) for request in requests * ROUNDS.get(kit, 2)]
+        print("RIGHT", kit, sum(results), "of", len(results), "toolkits", enabled, flush=True)
