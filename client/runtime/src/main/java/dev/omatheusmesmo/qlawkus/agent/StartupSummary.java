@@ -28,8 +28,12 @@ public class StartupSummary {
     private static final String UNSET = "unset";
     private static final String NONE = "none";
 
+    private final Instance<MeterRegistry> registry;
+
     @Inject
-    Instance<MeterRegistry> registry;
+    public StartupSummary(Instance<MeterRegistry> registry) {
+        this.registry = registry;
+    }
 
     void onStart(@Observes StartupEvent event) {
         Config config = ConfigProvider.getConfig();

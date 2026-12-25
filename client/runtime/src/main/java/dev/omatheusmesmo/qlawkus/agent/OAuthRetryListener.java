@@ -21,17 +21,20 @@ public class OAuthRetryListener {
     private static final String RETRY_PROMPT = "Google authorization is now complete. Please continue and complete the request "
             + "I was making before authorization was needed.";
 
-    @Inject
-    AgentRunner agentRunner;
+    private final AgentRunner agentRunner;
+
+    private final AgentDeliveryContext deliveryContext;
+    private final Event<WorkflowResultReadyEvent> resultEvent;
+    private final ConversationTurnGate gate;
 
     @Inject
-    ConversationTurnGate gate = new ConversationTurnGate();
-
-    @Inject
-    AgentDeliveryContext deliveryContext;
-
-    @Inject
-    Event<WorkflowResultReadyEvent> resultEvent;
+    public OAuthRetryListener(AgentRunner agentRunner, AgentDeliveryContext deliveryContext,
+            Event<WorkflowResultReadyEvent> resultEvent, ConversationTurnGate gate) {
+        this.agentRunner = agentRunner;
+        this.deliveryContext = deliveryContext;
+        this.resultEvent = resultEvent;
+        this.gate = gate;
+    }
 
     void onOAuthCallbackCompleted(@ObservesAsync OAuthCallbackCompletedEvent event) {
         Infrastructure.getDefaultWorkerPool().execute(() -> {

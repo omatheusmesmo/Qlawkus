@@ -17,9 +17,12 @@ public class PreModelHandlers {
 
     static final String FAILURE_REPLY = "Something went wrong handling that message. It was not sent to the model; please try again.";
 
+    private final Instance<PreModelHandler> handlers;
+
     @Inject
-    @Any
-    Instance<PreModelHandler> handlers;
+    public PreModelHandlers(@Any Instance<PreModelHandler> handlers) {
+        this.handlers = handlers;
+    }
 
     /** Whether some handler owns {@code text}, so it must not reach the model. */
     public boolean claims(String text) {

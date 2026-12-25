@@ -9,13 +9,13 @@ class OAuthRetryCrewTest {
 
     @Test
     void anAuthorizationCompletedForACrewWorkerDoesNotReviveItsConversation() {
-        OAuthRetryListener listener = new OAuthRetryListener();
-        listener.agentRunner = mock(AgentRunner.class);
-        listener.deliveryContext = new AgentDeliveryContext();
+        AgentRunner agentRunner = mock(AgentRunner.class);
+        OAuthRetryListener listener = new OAuthRetryListener(agentRunner, new AgentDeliveryContext(), null,
+                new ConversationTurnGate());
 
         listener.resume(new OAuthCallbackCompletedEvent("token", "qlawkus-crew-0123456789abcdef-research",
                 "telegram", "42"));
 
-        verifyNoInteractions(listener.agentRunner);
+        verifyNoInteractions(agentRunner);
     }
 }

@@ -35,32 +35,30 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
  */
 class CognitionReadinessPolicyTest {
 
-    private final CognitionReadinessCheck check = new CognitionReadinessCheck();
+    private final SoulStore soulStore = mock(SoulStore.class);
+    private final UserProfileStore userProfileStore = mock(UserProfileStore.class);
+    private final SkillStore skillStore = mock(SkillStore.class);
+    private final WorkingMemoryStore workingMemoryStore = mock(WorkingMemoryStore.class);
+    private final FactStore factStore = mock(FactStore.class);
+    private final EpisodicStore episodicStore = mock(EpisodicStore.class);
+    private final OwnerChatStore ownerChatStore = mock(OwnerChatStore.class);
+    private final SessionStore sessionStore = mock(SessionStore.class);
+    private final ApprovalStore approvalStore = mock(ApprovalStore.class);
     private final SkillsConfig skillsConfig = mock(SkillsConfig.class);
+    private final CognitionReadinessCheck check = new CognitionReadinessCheck(soulStore, userProfileStore, skillStore,
+            workingMemoryStore, factStore, episodicStore, mock(ScheduledTaskStore.class), ownerChatStore, sessionStore,
+            mock(DurableTaskStateStore.class), skillsConfig, approvalStore, mock(JournalDays.class));
 
     @BeforeEach
-    void wireHealthyStores() {
-        check.soulStore = mock(SoulStore.class);
-        check.userProfileStore = mock(UserProfileStore.class);
-        check.skillStore = mock(SkillStore.class);
-        check.workingMemoryStore = mock(WorkingMemoryStore.class);
-        check.factStore = mock(FactStore.class);
-        check.episodicStore = mock(EpisodicStore.class);
-        check.journalDays = mock(JournalDays.class);
-        check.scheduledTaskStore = mock(ScheduledTaskStore.class);
-        check.ownerChatStore = mock(OwnerChatStore.class);
-        check.sessionStore = mock(SessionStore.class);
-        check.durableTaskStateStore = mock(DurableTaskStateStore.class);
-        check.approvalStore = mock(ApprovalStore.class);
-        check.skillsConfig = skillsConfig;
+    void enableSkills() {
         when(skillsConfig.enabled()).thenReturn(true);
     }
 
     @Test
     void disabledSkillsAreNeitherProbedNorReported() {
         when(skillsConfig.enabled()).thenReturn(false);
-        when(check.skillStore.index()).thenThrow(new IllegalStateException("broken skill root"));
-        doThrow(new IllegalStateException("broken skill root")).when(check.skillStore).verifyWritable();
+        when(skillStore.index()).thenThrow(new IllegalStateException("broken skill root"));
+        doThrow(new IllegalStateException("broken skill root")).when(skillStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
@@ -68,25 +66,25 @@ class CognitionReadinessPolicyTest {
                 "no turn reads the skill index when skills are off, so it cannot block readiness");
         assertFalse(data(response).containsKey("skills"), "nothing to report about a disabled store");
         assertFalse(data(response).containsKey("degraded"));
-        verify(check.skillStore, never()).index();
-        verify(check.skillStore, never()).verifyWritable();
+        verify(skillStore, never()).index();
+        verify(skillStore, never()).verifyWritable();
     }
 
     @Test
     void anInstanceThatCannotServeSkipsTheLearningProbes() {
-        doThrow(new IllegalStateException("read-only")).when(check.workingMemoryStore).verifyWritable();
+        doThrow(new IllegalStateException("read-only")).when(workingMemoryStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
         assertEquals(HealthCheckResponse.Status.DOWN, response.getStatus());
-        verify(check.factStore, never()).verifyWritable();
-        verify(check.episodicStore, never()).verifyWritable();
-        verify(check.skillStore, never()).verifyWritable();
-        verify(check.soulStore, never()).verifyWritable();
-        verify(check.userProfileStore, never()).verifyWritable();
-        verify(check.ownerChatStore, never()).verifyWritable();
-        verify(check.sessionStore, never()).verifyWritable();
-        verify(check.approvalStore, never()).verifyWritable();
+        verify(factStore, never()).verifyWritable();
+        verify(episodicStore, never()).verifyWritable();
+        verify(skillStore, never()).verifyWritable();
+        verify(soulStore, never()).verifyWritable();
+        verify(userProfileStore, never()).verifyWritable();
+        verify(ownerChatStore, never()).verifyWritable();
+        verify(sessionStore, never()).verifyWritable();
+        verify(approvalStore, never()).verifyWritable();
     }
 
     private static Map<String, Object> data(HealthCheckResponse response) {

@@ -587,7 +587,7 @@ class TaskSchedulerToolTest {
         };
         DynamicTaskScheduler withStarter = new DynamicTaskScheduler(
                 scheduler, null, mock(ConversationLifecycle.class), delivery, null, null, config, store,
-                new TaskAudit(), null, starter);
+                new TaskAudit(null), null, starter);
         TaskSchedulerTool toolWithStarter = new TaskSchedulerTool(withStarter, delivery, destinations, starter);
 
         assertTrue(toolWithStarter.scheduleTask(null, RECURRING, null, null, "missing", Map.of()).startsWith("Error:"));

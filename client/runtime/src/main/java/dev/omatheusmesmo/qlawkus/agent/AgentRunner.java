@@ -23,29 +23,27 @@ import io.quarkiverse.langchain4j.compaction.CompactionException;
 @ApplicationScoped
 public class AgentRunner {
 
-    @Inject
-    QlawkusAgent agent;
+    private final QlawkusAgent agent;
+    private final SoulEngine soulEngine;
+    private final AgentDeliveryContext delivery;
+    private final SecretRedactor redactor;
+    private final ReplyLanguageResolver languages;
+    private final ConversationLifecycle lifecycle;
+    private final TaskLedgers ledgers;
+    private final VerificationNotice notice;
 
     @Inject
-    SoulEngine soulEngine;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    SecretRedactor redactor;
-
-    @Inject
-    ReplyLanguageResolver languages;
-
-    @Inject
-    ConversationLifecycle lifecycle;
-
-    @Inject
-    TaskLedgers ledgers;
-
-    @Inject
-    VerificationNotice notice;
+    public AgentRunner(QlawkusAgent agent, SoulEngine soulEngine, AgentDeliveryContext delivery, SecretRedactor redactor,
+            ReplyLanguageResolver languages, ConversationLifecycle lifecycle, TaskLedgers ledgers, VerificationNotice notice) {
+        this.agent = agent;
+        this.soulEngine = soulEngine;
+        this.delivery = delivery;
+        this.redactor = redactor;
+        this.languages = languages;
+        this.lifecycle = lifecycle;
+        this.ledgers = ledgers;
+        this.notice = notice;
+    }
 
     public String chat(String memoryId, String message) {
         AgentReplyStyle style = ConversationId.isCrew(memoryId)

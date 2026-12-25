@@ -24,8 +24,12 @@ import io.quarkus.security.Authenticated;
 @Produces(MediaType.APPLICATION_JSON)
 public class RoutinesAdminResource {
 
+    private final RoutineRunner routines;
+
     @Inject
-    RoutineRunner routines;
+    public RoutinesAdminResource(RoutineRunner routines) {
+        this.routines = routines;
+    }
 
     @POST
     @Path("{name}/run")

@@ -7,7 +7,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
@@ -16,13 +15,10 @@ import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 /** The stores return null until a persona and a profile exist, and the pages must open anyway. */
 class DevUiWithoutPersonaTest {
 
-    private final QlawkusDevUIJsonRPCService service = new QlawkusDevUIJsonRPCService();
-
-    @BeforeEach
-    void anInstanceWithEmptyStores() {
-        service.soulStore = mock(SoulStore.class);
-        service.userProfileStore = mock(UserProfileStore.class);
-    }
+    private final SoulStore soulStore = mock(SoulStore.class);
+    private final UserProfileStore userProfileStore = mock(UserProfileStore.class);
+    private final QlawkusDevUIJsonRPCService service = new QlawkusDevUIJsonRPCService(soulStore, userProfileStore, null, null,
+            null, null, null, null, null, null, null, null);
 
     @Test
     void thePagesShowEmptyValues() {
@@ -36,7 +32,7 @@ class DevUiWithoutPersonaTest {
         assertThrows(IllegalStateException.class, () -> service.saveSoul("Ada", null, null, null));
         assertThrows(IllegalStateException.class, () -> service.saveUserProfile("Ada", null));
 
-        verify(service.soulStore, never()).save(any());
-        verify(service.userProfileStore, never()).save(any());
+        verify(soulStore, never()).save(any());
+        verify(userProfileStore, never()).save(any());
     }
 }

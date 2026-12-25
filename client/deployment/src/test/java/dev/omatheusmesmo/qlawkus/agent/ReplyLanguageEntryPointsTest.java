@@ -27,38 +27,35 @@ import io.smallrye.mutiny.Uni;
 class ReplyLanguageEntryPointsTest {
     @Test
     void declarativeMessagingRunnerBindsTheSelectedLanguageWithoutChangingTheUserMessage() {
-        AgentRunner runner = new AgentRunner();
-        runner.lifecycle = mock(ConversationLifecycle.class);
-        runner.ledgers = mock(TaskLedgers.class);
-        runner.notice = new VerificationNotice(runner.ledgers, true);
-        runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
-        runner.agent = mock(QlawkusAgent.class);
-        runner.soulEngine = mock(SoulEngine.class);
-        when(runner.soulEngine.getSystemMessage("messaging"))
+        QlawkusAgent agent = mock(QlawkusAgent.class);
+        SoulEngine soulEngine = mock(SoulEngine.class);
+        TaskLedgers ledgers = mock(TaskLedgers.class);
+        AgentRunner runner = new AgentRunner(agent, soulEngine, null, null,
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt"),
+                mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
+        when(soulEngine.getSystemMessage("messaging"))
                 .thenAnswer(ignored -> Optional.of(AgentTurn.current().replyStyle().systemContext()));
-        when(runner.agent.chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"), eq("como você está?")))
+        when(agent.chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"), eq("como você está?")))
                 .thenReturn("Bem.");
         assertEquals("Bem.", runner.chat("messaging", "como você está?"));
-        verify(runner.agent).chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"),
+        verify(agent).chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"),
                 eq("como você está?"));
     }
 
     @Test
     void aCrewWorkerTurnIsNeverClassified() {
         AtomicInteger decisions = new AtomicInteger();
-        AgentRunner runner = new AgentRunner();
-        runner.lifecycle = mock(ConversationLifecycle.class);
-        runner.ledgers = mock(TaskLedgers.class);
-        runner.notice = new VerificationNotice(runner.ledgers, true);
-        runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
-            decisions.incrementAndGet();
-            return "pt";
-        });
-        runner.agent = mock(QlawkusAgent.class);
-        runner.soulEngine = mock(SoulEngine.class);
+        QlawkusAgent agent = mock(QlawkusAgent.class);
+        SoulEngine soulEngine = mock(SoulEngine.class);
+        TaskLedgers ledgers = mock(TaskLedgers.class);
+        AgentRunner runner = new AgentRunner(agent, soulEngine, null, null,
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+                    decisions.incrementAndGet();
+                    return "pt";
+                }), mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
         String worker = ConversationId.crew("0123456789abcdef", "fetch");
-        when(runner.soulEngine.getSystemMessage(worker)).thenReturn(Optional.empty());
-        when(runner.agent.chat(eq(worker), anyString(), eq("fetch the release notes"))).thenReturn("done");
+        when(soulEngine.getSystemMessage(worker)).thenReturn(Optional.empty());
+        when(agent.chat(eq(worker), anyString(), eq("fetch the release notes"))).thenReturn("done");
 
         assertEquals("done", runner.chat(worker, "fetch the release notes"));
         assertEquals(0, decisions.get());
@@ -66,9 +63,8 @@ class ReplyLanguageEntryPointsTest {
 
     @Test
     void directSynchronousAiServiceCallsUseTheSameResolver() throws Exception {
-        AgentLogInterceptor interceptor = new AgentLogInterceptor();
-        interceptor.ledgers = mock(TaskLedgers.class);
-        interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+        AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null,
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt"), mock(TaskLedgers.class));
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
         when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "olá" });
@@ -145,22 +141,20 @@ class ReplyLanguageEntryPointsTest {
 
     @Test
     void everyEntryPointKeepsTheTextOfTheTurnForWorkThatStartsDuringIt() throws Exception {
-        AgentRunner runner = new AgentRunner();
-        runner.lifecycle = mock(ConversationLifecycle.class);
-        runner.ledgers = mock(TaskLedgers.class);
-        runner.notice = new VerificationNotice(runner.ledgers, true);
-        runner.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
-        runner.agent = mock(QlawkusAgent.class);
-        runner.soulEngine = mock(SoulEngine.class);
-        when(runner.soulEngine.getSystemMessage("messaging")).thenReturn(Optional.empty());
-        when(runner.agent.chat(anyString(), anyString(), anyString()))
+        QlawkusAgent agent = mock(QlawkusAgent.class);
+        SoulEngine soulEngine = mock(SoulEngine.class);
+        TaskLedgers ledgers = mock(TaskLedgers.class);
+        AgentRunner runner = new AgentRunner(agent, soulEngine, null, null,
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
+                mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
+        when(soulEngine.getSystemMessage("messaging")).thenReturn(Optional.empty());
+        when(agent.chat(anyString(), anyString(), anyString()))
                 .thenAnswer(ignored -> AgentTurn.forConversation("messaging").flatMap(AgentTurn::request).orElse("none"));
         assertEquals("check the release", runner.chat("messaging", "check the release"));
         assertTrue(AgentTurn.forConversation("messaging").isEmpty());
 
-        AgentLogInterceptor interceptor = new AgentLogInterceptor();
-        interceptor.ledgers = mock(TaskLedgers.class);
-        interceptor.languages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
+        AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null,
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null), mock(TaskLedgers.class));
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
         when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "check the release" });
@@ -168,15 +162,15 @@ class ReplyLanguageEntryPointsTest {
                 .thenAnswer(ignored -> AgentTurn.forConversation("rest-sync").flatMap(AgentTurn::request).orElse("none"));
         assertEquals("check the release", interceptor.logInvocation(invocation));
 
-        AgentService agent = mock(AgentService.class);
+        AgentService service = mock(AgentService.class);
         AtomicReference<String> seen = new AtomicReference<>("none");
-        when(agent.chatEvents(anyString(), anyString())).thenAnswer(ignored -> {
+        when(service.chatEvents(anyString(), anyString())).thenAnswer(ignored -> {
             seen.set(AgentTurn.forConversation("rest-stream").flatMap(AgentTurn::request).orElse("none"));
             return Multi.createFrom().empty();
         });
         @SuppressWarnings("unchecked")
         Event<ToolActivityEvent> activity = mock(Event.class);
-        AgentStream stream = new AgentStream(agent, activity, mock(SecretRedactor.class),
+        AgentStream stream = new AgentStream(service, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class),
                 new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
                 mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry(),

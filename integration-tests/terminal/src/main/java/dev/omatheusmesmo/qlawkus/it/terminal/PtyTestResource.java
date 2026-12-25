@@ -24,12 +24,14 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class PtyTestResource {
 
-    @Inject
-    @QlawTool
-    InteractiveShellTool interactiveShellTool;
+    private final InteractiveShellTool interactiveShellTool;
+    private final PtySessionManager sessionManager;
 
     @Inject
-    PtySessionManager sessionManager;
+    public PtyTestResource(@QlawTool InteractiveShellTool interactiveShellTool, PtySessionManager sessionManager) {
+        this.interactiveShellTool = interactiveShellTool;
+        this.sessionManager = sessionManager;
+    }
 
     @POST
     @Path("/start")

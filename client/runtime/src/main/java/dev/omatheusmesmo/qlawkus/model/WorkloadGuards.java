@@ -30,8 +30,12 @@ public class WorkloadGuards {
      */
     public static final String CHAT_SECONDARY = "chat-secondary";
 
+    private final WorkloadConfig config;
+
     @Inject
-    WorkloadConfig config;
+    public WorkloadGuards(WorkloadConfig config) {
+        this.config = config;
+    }
 
     /**
      * Every workload to build a guard for. The two built-in names are always present even when

@@ -34,8 +34,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class ConfigOverridesAdminResource {
 
+    private final ConfigOverridesAdminService service;
+
     @Inject
-    ConfigOverridesAdminService service;
+    public ConfigOverridesAdminResource(ConfigOverridesAdminService service) {
+        this.service = service;
+    }
 
     @POST
     @Path("/overrides")

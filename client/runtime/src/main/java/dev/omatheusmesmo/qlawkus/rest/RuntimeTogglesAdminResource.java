@@ -31,8 +31,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class RuntimeTogglesAdminResource {
 
+    private final RuntimeToggleWriter writer;
+
     @Inject
-    RuntimeToggleWriter writer;
+    public RuntimeTogglesAdminResource(RuntimeToggleWriter writer) {
+        this.writer = writer;
+    }
 
     @GET
     public Map<String, String> list() {

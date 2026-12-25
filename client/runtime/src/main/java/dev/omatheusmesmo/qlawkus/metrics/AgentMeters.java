@@ -258,13 +258,14 @@ public class AgentMeters {
     private static final String FAILURE = "failure";
     private static final String SECONDS = "seconds";
 
-    @Inject
-    Instance<MeterRegistry> registryInstance;
+    private final Instance<MeterRegistry> registryInstance;
 
     private MeterRegistry registry;
 
-    /** Constructor used by CDI, which supplies the registry through {@link #registryInstance}. */
-    public AgentMeters() {
+    /** Constructor used by CDI; {@link #resolveRegistry} looks the registry up once. */
+    @Inject
+    public AgentMeters(Instance<MeterRegistry> registryInstance) {
+        this.registryInstance = registryInstance;
     }
 
     /**
@@ -272,6 +273,7 @@ public class AgentMeters {
      * fact stores expose. A {@code null} registry yields inert telemetry, same as an absent one.
      */
     public AgentMeters(MeterRegistry registry) {
+        this.registryInstance = null;
         this.registry = registry;
     }
 
@@ -280,7 +282,7 @@ public class AgentMeters {
      * stores always hold a real instance, so no call site needs a null check.
      */
     public static AgentMeters disabled() {
-        return new AgentMeters(null);
+        return new AgentMeters((MeterRegistry) null);
     }
 
     /**

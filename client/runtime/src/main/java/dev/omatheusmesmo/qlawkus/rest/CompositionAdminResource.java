@@ -37,11 +37,14 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class CompositionAdminResource {
 
-    @Inject
-    CompositionAdminService service;
+    private final CompositionAdminService service;
+    private final RedeployHistoryService redeploys;
 
     @Inject
-    RedeployHistoryService redeploys;
+    public CompositionAdminResource(CompositionAdminService service, RedeployHistoryService redeploys) {
+        this.service = service;
+        this.redeploys = redeploys;
+    }
 
     @POST
     @Path("/manifest")

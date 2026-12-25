@@ -23,12 +23,14 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class ShellTestResource {
 
-    @Inject
-    @QlawTool
-    ShellTool shellTool;
+    private final ShellTool shellTool;
+    private final WorkspaceConfinement workspaceConfinement;
 
     @Inject
-    WorkspaceConfinement workspaceConfinement;
+    public ShellTestResource(@QlawTool ShellTool shellTool, WorkspaceConfinement workspaceConfinement) {
+        this.shellTool = shellTool;
+        this.workspaceConfinement = workspaceConfinement;
+    }
 
     @GET
     @Path("/run")

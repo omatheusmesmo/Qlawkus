@@ -12,14 +12,19 @@ import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
 import tools.jackson.databind.json.JsonMapper;
 
 class PromptReplyLanguageDecisionTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final ReplyLanguageModel model = mock(ReplyLanguageModel.class);
+
     @Test
     void classificationReceivesBoundedDataWithoutMemoryOrTools() throws Exception {
         var provider = provider(true);
-        when(provider.model.classify(anyString())).thenReturn("pt");
+        when(model.classify(anyString())).thenReturn("pt");
         assertEquals("pt", provider.decide("a".repeat(1999) + "😀more", "pt", "en", List.of(), null));
         ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
-        verify(provider.model).classify(body.capture());
-        var data = provider.json.readTree(body.getValue());
+        verify(model).classify(body.capture());
+        var data = JSON.readTree(body.getValue());
         assertEquals(1999, data.path("utterance").asString().length());
         assertEquals("pt", data.path("recognizedLanguage").asString());
         assertEquals("en", data.path("stableLanguage").asString());
@@ -30,12 +35,12 @@ class PromptReplyLanguageDecisionTest {
     void theRegisteredNvidiaModelsJsonReplyIsAcceptedWithoutAcceptingProseOrExtraFields() {
         var provider = provider(true);
         var resolver = new ReplyLanguageResolver(provider);
-        when(provider.model.classify(anyString())).thenReturn("{\"language\":\"pt\"}");
+        when(model.classify(anyString())).thenReturn("{\"language\":\"pt\"}");
         assertEquals("pt", resolver.resolve("voice", "bom dia como ta o projeto",
                 AgentReplyStyle.speech(null), "es", List.of(), null).language());
         for (String invalid : List.of("{\"language\":\"pt\",\"extra\":true}",
                 "{\"language\":\"pt\"} trailing", "Answer in pt", "x".repeat(257))) {
-            when(provider.model.classify(anyString())).thenReturn(invalid);
+            when(model.classify(anyString())).thenReturn(invalid);
             assertNull(resolver.resolve("text", "olá", AgentReplyStyle.DEFAULT).language());
         }
     }
@@ -44,24 +49,20 @@ class PromptReplyLanguageDecisionTest {
     void disabledDistributionsDoNotCallTheRegisteredModel() {
         var provider = provider(false);
         assertNull(provider.decide("olá", null, null, List.of(), null));
-        verifyNoInteractions(provider.model);
+        verifyNoInteractions(model);
     }
 
     @Test
     void aProviderFailureLeavesLanguageToTheSharedPromptAndRecognizer() {
         var provider = provider(true);
-        when(provider.model.classify(anyString())).thenThrow(new IllegalStateException("private provider detail"));
+        when(model.classify(anyString())).thenThrow(new IllegalStateException("private provider detail"));
         assertNull(provider.decide("olá", null, null, List.of(), null));
         var resolver = new ReplyLanguageResolver(provider);
         assertEquals("pt", resolver.resolve("voice", "Oi.", AgentReplyStyle.speech(null), "pt-BR", List.of(), null).language());
         assertNull(resolver.resolve("text", "olá", AgentReplyStyle.DEFAULT).language());
     }
 
-    private static PromptReplyLanguageDecision provider(boolean enabled) {
-        var provider = new PromptReplyLanguageDecision();
-        provider.config = () -> enabled;
-        provider.model = mock(ReplyLanguageModel.class);
-        provider.json = JsonMapper.builder().build();
-        return provider;
+    private PromptReplyLanguageDecision provider(boolean enabled) {
+        return new PromptReplyLanguageDecision(model, () -> enabled, JSON);
     }
 }

@@ -33,8 +33,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class SecretsAdminResource {
 
+    private final KeystoreSecretWriter writer;
+
     @Inject
-    KeystoreSecretWriter writer;
+    public SecretsAdminResource(KeystoreSecretWriter writer) {
+        this.writer = writer;
+    }
 
     @GET
     public Response list() {

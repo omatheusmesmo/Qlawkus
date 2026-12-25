@@ -27,17 +27,19 @@ class AgentLogInterceptor {
 
     private static final Set<String> TURN_METHODS = Set.of("chatSync", "chat", "chatEvents");
 
-    @Inject
-    AgentDeliveryContext delivery;
+    private final AgentDeliveryContext delivery;
+    private final SecretRedactor redactor;
+    private final ReplyLanguageResolver languages;
+    private final TaskLedgers ledgers;
 
     @Inject
-    SecretRedactor redactor;
-
-    @Inject
-    ReplyLanguageResolver languages;
-
-    @Inject
-    TaskLedgers ledgers;
+    public AgentLogInterceptor(AgentDeliveryContext delivery, SecretRedactor redactor, ReplyLanguageResolver languages,
+            TaskLedgers ledgers) {
+        this.delivery = delivery;
+        this.redactor = redactor;
+        this.languages = languages;
+        this.ledgers = ledgers;
+    }
 
     @AroundInvoke
     Object logInvocation(InvocationContext context) throws Exception {

@@ -24,8 +24,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class JobsAdminResource {
 
+    private final JobRegistry jobs;
+
     @Inject
-    JobRegistry jobs;
+    public JobsAdminResource(JobRegistry jobs) {
+        this.jobs = jobs;
+    }
 
     @GET
     public List<JobInfo> list() {

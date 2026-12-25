@@ -47,42 +47,38 @@ import io.quarkus.arc.ClientProxy;
  */
 public class QlawkusDevUIJsonRPCService {
 
-    @Inject
-    SoulStore soulStore;
+    private final SoulStore soulStore;
+    private final UserProfileStore userProfileStore;
+    private final FactStore factStore;
+    private final MemoryAdminService memoryAdminService;
+    private final SkillAdminService skillAdminService;
+    private final MemoryReviewJob memoryReviewJob;
+    private final MemoryCurationJob memoryCurationJob;
+    private final EpisodicConsolidatorJob episodicConsolidatorJob;
+    private final SkillCurationJob skillCurationJob;
+    private final SkillLifecycleJob skillLifecycleJob;
+    private final DevUiCompositionSource compositionSource;
+    private final Instance<Object> registeredTools;
 
     @Inject
-    UserProfileStore userProfileStore;
-
-    @Inject
-    FactStore factStore;
-
-    @Inject
-    MemoryAdminService memoryAdminService;
-
-    @Inject
-    SkillAdminService skillAdminService;
-
-    @Inject
-    MemoryReviewJob memoryReviewJob;
-
-    @Inject
-    MemoryCurationJob memoryCurationJob;
-
-    @Inject
-    EpisodicConsolidatorJob episodicConsolidatorJob;
-
-    @Inject
-    SkillCurationJob skillCurationJob;
-
-    @Inject
-    SkillLifecycleJob skillLifecycleJob;
-
-    @Inject
-    DevUiCompositionSource compositionSource;
-
-    @Inject
-    @QlawTool
-    Instance<Object> registeredTools;
+    public QlawkusDevUIJsonRPCService(SoulStore soulStore, UserProfileStore userProfileStore, FactStore factStore,
+            MemoryAdminService memoryAdminService, SkillAdminService skillAdminService, MemoryReviewJob memoryReviewJob,
+            MemoryCurationJob memoryCurationJob, EpisodicConsolidatorJob episodicConsolidatorJob,
+            SkillCurationJob skillCurationJob, SkillLifecycleJob skillLifecycleJob, DevUiCompositionSource compositionSource,
+            @QlawTool Instance<Object> registeredTools) {
+        this.soulStore = soulStore;
+        this.userProfileStore = userProfileStore;
+        this.factStore = factStore;
+        this.memoryAdminService = memoryAdminService;
+        this.skillAdminService = skillAdminService;
+        this.memoryReviewJob = memoryReviewJob;
+        this.memoryCurationJob = memoryCurationJob;
+        this.episodicConsolidatorJob = episodicConsolidatorJob;
+        this.skillCurationJob = skillCurationJob;
+        this.skillLifecycleJob = skillLifecycleJob;
+        this.compositionSource = compositionSource;
+        this.registeredTools = registeredTools;
+    }
 
     // ---------------------------------------------------------------- persona
 

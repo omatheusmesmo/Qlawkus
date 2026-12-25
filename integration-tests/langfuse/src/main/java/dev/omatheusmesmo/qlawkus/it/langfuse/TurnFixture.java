@@ -14,11 +14,14 @@ import io.opentelemetry.api.trace.Tracer;
 @Path("/test/turn")
 public class TurnFixture {
 
-    @Inject
-    AgentService agent;
+    private final AgentService agent;
+    private final Tracer tracer;
 
     @Inject
-    Tracer tracer;
+    public TurnFixture(AgentService agent, Tracer tracer) {
+        this.agent = agent;
+        this.tracer = tracer;
+    }
 
     @GET
     @Produces(MediaType.TEXT_PLAIN)

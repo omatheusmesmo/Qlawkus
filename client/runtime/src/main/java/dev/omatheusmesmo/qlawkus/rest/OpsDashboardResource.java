@@ -17,8 +17,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class OpsDashboardResource {
 
+    private final OpsDashboard dashboard;
+
     @Inject
-    OpsDashboard dashboard;
+    public OpsDashboardResource(OpsDashboard dashboard) {
+        this.dashboard = dashboard;
+    }
 
     @GET
     @Path("dashboard")

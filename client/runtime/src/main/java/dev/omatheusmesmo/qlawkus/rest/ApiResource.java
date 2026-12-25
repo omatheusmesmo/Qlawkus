@@ -81,44 +81,39 @@ public class ApiResource {
     static final String REST_PROVIDER = "rest";
     private static final Pattern LINE_WITH_SPACE = Pattern.compile("(?<![^\\r\\n]) ");
 
-    @Inject
-    AgentService agentService;
+    private final AgentService agentService;
+    private final AgentStream agentStream;
+    private final TurnRegistry turnRegistry;
+    private final SessionResolver sessions;
+    private final PreModelHandlers preModelHandlers;
+    private final Instance<AttachmentChat> attachmentChat;
+    private final AgentDeliveryContext delivery;
+    private final SecurityIdentity identity;
+    private final ObjectMapper json;
+    private final ConversationLifecycle lifecycle;
+    private final TaskStatusService taskStatus;
+    private final VerificationNotice verificationNotice;
+    private final ConversationTurnGate gate;
 
     @Inject
-    AgentStream agentStream;
-
-    @Inject
-    TurnRegistry turnRegistry;
-
-    @Inject
-    SessionResolver sessions;
-
-    @Inject
-    PreModelHandlers preModelHandlers;
-
-    @Inject
-    Instance<AttachmentChat> attachmentChat;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    SecurityIdentity identity;
-
-    @Inject
-    ObjectMapper json;
-
-    @Inject
-    ConversationLifecycle lifecycle;
-
-    @Inject
-    TaskStatusService taskStatus;
-
-    @Inject
-    VerificationNotice verificationNotice;
-
-    @Inject
-    ConversationTurnGate gate = new ConversationTurnGate();
+    public ApiResource(AgentService agentService, AgentStream agentStream, TurnRegistry turnRegistry, SessionResolver sessions,
+            PreModelHandlers preModelHandlers, Instance<AttachmentChat> attachmentChat, AgentDeliveryContext delivery,
+            SecurityIdentity identity, ObjectMapper json, ConversationLifecycle lifecycle, TaskStatusService taskStatus,
+            VerificationNotice verificationNotice, ConversationTurnGate gate) {
+        this.agentService = agentService;
+        this.agentStream = agentStream;
+        this.turnRegistry = turnRegistry;
+        this.sessions = sessions;
+        this.preModelHandlers = preModelHandlers;
+        this.attachmentChat = attachmentChat;
+        this.delivery = delivery;
+        this.identity = identity;
+        this.json = json;
+        this.lifecycle = lifecycle;
+        this.taskStatus = taskStatus;
+        this.verificationNotice = verificationNotice;
+        this.gate = gate;
+    }
 
     @POST
     @Path("/chat/sync")

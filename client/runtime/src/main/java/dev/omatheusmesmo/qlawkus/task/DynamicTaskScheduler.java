@@ -86,9 +86,7 @@ public class DynamicTaskScheduler {
     private final AgentDeliveryContext delivery;
     private final Event<WorkflowResultReadyEvent> resultEvent;
     private final Event<ScheduledTaskFailedEvent> failedEvent;
-
-    @Inject
-    ConversationTurnGate gate = new ConversationTurnGate();
+    private final ConversationTurnGate gate;
     private final ScheduledTaskStore store;
     private final TaskAudit audit;
     private final ActivityLog activityLog;
@@ -118,7 +116,7 @@ public class DynamicTaskScheduler {
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
             ScheduledCrewStarter crewStarter) {
         this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
-                () -> crewStarter);
+                () -> crewStarter, new ConversationTurnGate());
     }
 
     @Inject
@@ -126,16 +124,16 @@ public class DynamicTaskScheduler {
             AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
-            Instance<ScheduledCrewStarter> crewStarters) {
+            Instance<ScheduledCrewStarter> crewStarters, ConversationTurnGate gate) {
         this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
-                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null);
+                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null, gate);
     }
 
     private DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
             AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
-            Supplier<ScheduledCrewStarter> crewStarter) {
+            Supplier<ScheduledCrewStarter> crewStarter, ConversationTurnGate gate) {
         this.scheduler = scheduler;
         this.agentRunner = agentRunner;
         this.lifecycle = lifecycle;
@@ -146,6 +144,7 @@ public class DynamicTaskScheduler {
         this.audit = audit;
         this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         this.crewStarter = crewStarter;
+        this.gate = gate;
         this.zone = ZoneId.of(config.timezone());
     }
 

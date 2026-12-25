@@ -41,8 +41,12 @@ public class PermissionAdminResource {
     private static final String ADMIN_ACTOR = "admin-api";
     private static final AgentDeliveryContext.Snapshot NO_ORIGIN = new AgentDeliveryContext.Snapshot(null, null, null);
 
+    private final PermissionService permissions;
+
     @Inject
-    PermissionService permissions;
+    public PermissionAdminResource(PermissionService permissions) {
+        this.permissions = permissions;
+    }
 
     @GET
     public PermissionMatrixView matrix() {
