@@ -42,6 +42,14 @@ public interface SkillHub {
   Skill installCandidate(SkillCandidate candidate);
 
   /**
+   * Reinstall a single source or a selected candidate. The resolved skill name must match
+   * {@code expectedName} before the first write. Hubs without this check support fresh installs only.
+   */
+  default Skill reinstall(String expectedName, String source, SkillCandidate candidate) {
+    throw new IllegalStateException("This skill hub does not support checking the name before an update.");
+  }
+
+  /**
    * Lists the skills in a file the owner uploaded: a SKILL.md, or a {@code .zip} or {@code .tar.gz} archive of
    * skill folders. Nothing is fetched or written. Candidates carry their text and the {@code upload:} source
    * name, so {@link #installCandidate(SkillCandidate)} saves them without a second read.

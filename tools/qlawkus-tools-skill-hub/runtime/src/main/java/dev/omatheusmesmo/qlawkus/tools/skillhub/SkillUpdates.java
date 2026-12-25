@@ -51,13 +51,13 @@ public final class SkillUpdates {
   static Skill refresh(SkillHub skillHub, SkillStore skillStore, String name) {
     SkillOrigin recorded = recordedOrigin(skillStore, name);
     if (recorded.candidate() == null) {
-      return skillHub.install(recorded.source());
+      return skillHub.reinstall(name, recorded.source(), null);
     }
     SkillCandidate candidate = skillHub.discover(recorded.source()).stream()
         .filter(c -> c.name().equals(recorded.candidate()))
         .findFirst()
         .orElseThrow(() -> new IllegalStateException("'" + recorded.source() + "' no longer holds a skill named '"
             + recorded.candidate() + "', so '" + name + "' cannot be updated from it."));
-    return skillHub.installCandidate(candidate);
+    return skillHub.reinstall(name, recorded.source(), candidate);
   }
 }

@@ -217,12 +217,20 @@ public class HttpSkillHub implements SkillHub {
    */
   @Override
   public Skill install(String source) {
+    return install(source, null);
+  }
+
+  @Override
+  public Skill reinstall(String expectedName, String source, SkillCandidate candidate) {
+    return candidate == null ? install(source, expectedName) : installCandidate(candidate, expectedName);
+  }
+
+  private Skill install(String source, String expectedName) {
     try {
       SkillSource parsed = SkillSourceParser.parse(source);
       Fetched fetched = singleContent(parsed, source.strip());
-      Map<String, byte[]> scripts = fetchScripts(fetched.scripts());
       return saveWithScripts(SkillMarkdown.parse(fetched.content(), deriveName(parsed, source.strip())),
-          new SkillOrigin(source.strip(), null, System.currentTimeMillis()), scripts);
+          new SkillOrigin(source.strip(), null, System.currentTimeMillis()), expectedName, fetched.scripts());
     } catch (RuntimeException e) {
       Log.warnf("Skill install failed for source '%s': %s", source, e.getMessage());
       throw e;
@@ -254,13 +262,17 @@ public class HttpSkillHub implements SkillHub {
 
   @Override
   public Skill installCandidate(SkillCandidate candidate) {
+    return installCandidate(candidate, null);
+  }
+
+  private Skill installCandidate(SkillCandidate candidate, String expectedName) {
     try {
       String content = candidate.content() != null
           ? candidate.content()
           : downloadText(candidate.location(), config.maxSkillBytes());
-      Map<String, byte[]> scripts = fetchScripts(candidate.scripts());
       return saveWithScripts(SkillMarkdown.parse(content, candidate.name()),
-          new SkillOrigin(candidate.source(), candidate.name(), System.currentTimeMillis()), scripts);
+          new SkillOrigin(candidate.source(), candidate.name(), System.currentTimeMillis()), expectedName,
+          candidate.scripts());
     } catch (RuntimeException e) {
       Log.warnf("Skill install failed for candidate '%s' from '%s': %s", candidate.name(), candidate.source(),
           e.getMessage());
@@ -331,7 +343,12 @@ public class HttpSkillHub implements SkillHub {
    * is removed again when its scripts cannot be written, so a fresh install is all or nothing; an existing
    * skill keeps the version it had, since the save already replaced it and cannot be undone.
    */
-  private Skill saveWithScripts(Skill parsed, SkillOrigin origin, Map<String, byte[]> scripts) {
+  private Skill saveWithScripts(Skill parsed, SkillOrigin origin, String expectedName, List<SkillScript> files) {
+    if (expectedName != null && !expectedName.equals(parsed.name())) {
+      throw new IllegalArgumentException("Cannot update '" + expectedName + "': the source now names '"
+          + parsed.name() + "'. No skills were changed.");
+    }
+    Map<String, byte[]> scripts = fetchScripts(files);
     boolean existed = !scripts.isEmpty() && skillStore.get(parsed.name()).isPresent();
     Skill saved = skillStore.save(parsed);
     skillStore.recordOrigin(saved.name(), origin);
