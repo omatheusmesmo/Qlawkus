@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import jakarta.enterprise.inject.Instance;
@@ -42,8 +43,9 @@ import tools.jackson.databind.json.JsonMapper;
 class FixedPromptSizeTest {
 
     private static final int MAX_SYSTEM_PROMPT = 5_500;
-    private static final int MAX_ALL_TOOLS = 43_500;
+    private static final int MAX_ALL_TOOLS = 33_000;
     private static final int MAX_TOOL = 1_200;
+    private static final List<String> TOOLKITS = List.of("crew-templates", "heartbeat", "mcp", "skill-hub");
 
     /** The definitions that were longer than the limit when it was set. They may only shrink. */
     private static final Map<String, Integer> LONGER_TOOLS = Map.of(
@@ -85,6 +87,21 @@ class FixedPromptSizeTest {
                 .map(tool -> tool.at("/function/name").asString() + " (" + tool.toString().length() + ")").toList(), SHORTEN);
     }
 
+    @Test
+    void theToolkitsAreNamedAndTheirToolsLeftOut() {
+        agent.chatSync("toolkits-prompt", "what is on my list");
+
+        Map<String, String> offered = requests.bodies().stream().map(JsonMapper.shared()::readTree)
+                .filter(request -> !request.path("tools").isEmpty()).findFirst().orElseThrow()
+                .path("tools").valueStream().collect(Collectors.toMap(tool -> tool.at("/function/name").asString(),
+                        tool -> tool.at("/function/description").asString()));
+        String opener = offered.getOrDefault("openToolkit", "");
+
+        assertEquals(TOOLKITS, TOOLKITS.stream().filter(kit -> opener.contains(kit + " (")).toList(), opener);
+        assertEquals(List.of(), Stream.of("installSkill", "configureMcpConnection", "listCrewTemplates", "heartbeatStatus")
+                .filter(offered::containsKey).toList());
+    }
+
     /** A new instance has no job, terminal, crew, template, skill, MCP connection or scheduled task to act on. */
     @Test
     void aNewInstanceIsNotOfferedAToolWithNothingToActOn() {
@@ -102,8 +119,8 @@ class FixedPromptSizeTest {
                 "runSkillScript", "publishSkill", "listMcpTools", "authorizeMcpConnection", "cancelScheduledTask")),
                 waiting.toString());
         assertEquals(Set.of(), waiting.stream().filter(offered::contains).collect(Collectors.toSet()));
-        assertTrue(offered.containsAll(Set.of("startJob", "startSession", "startCrew", "scheduleTask", "installSkill",
-                "configureMcpConnection", "listScheduledTasks", "listMcpConnections")), offered.toString());
+        assertTrue(offered.containsAll(Set.of("startJob", "startSession", "startCrew", "scheduleTask",
+                "listScheduledTasks", "proposePermissionChange")), offered.toString());
     }
 
     /** Every extension tool, including those left out until an account or a backend is there. */

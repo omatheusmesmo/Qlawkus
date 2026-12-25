@@ -122,6 +122,7 @@ class ToolSearchTest {
         assertTrue(tools.size() > 1);
         for (JsonNode tool : tools) {
             assertNotEquals("tool_search_tool", tool.path("function").path("name").asString());
+            assertNotEquals("openToolkit", tool.path("function").path("name").asString());
         }
     }
 
