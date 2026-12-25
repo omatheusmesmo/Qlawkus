@@ -28,7 +28,7 @@ import java.time.temporal.ChronoUnit;
  * several times must not multiply retries across all of them. Only {@link
  * dev.omatheusmesmo.qlawkus.http.TransientHttpException} (429, 5xx) and {@code ProcessingException}
  * (network-level failure) are retried; every other status - 401 will never pass, for instance -
- * propagates immediately.
+ * propagates immediately. Appending rows is not idempotent, so it opts out of retries.
  */
 @Path("/v4/spreadsheets")
 @RegisterRestClient(configKey = "google-sheets", baseUri = "https://sheets.googleapis.com")
@@ -54,6 +54,7 @@ public interface GoogleSheetsRestClient {
             UpdateValuesRequest request);
 
     @POST
+    @Retry(maxRetries = 0)
     @Path("/{spreadsheetId}/values/{range}:append")
     AppendValuesResponse appendValues(
             @PathParam("spreadsheetId") String spreadsheetId,

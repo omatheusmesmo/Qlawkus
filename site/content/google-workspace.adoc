@@ -242,6 +242,10 @@ There is no permanent delete, on purpose: it has no undo. `trashFile` only sets 
 |`updateCell` |Update a single cell.
 |===
 
+`writeSheet` and `appendRows` accept CSV. Quote a field that contains a comma or a line break, and double quotes inside a quoted field. A trailing comma keeps the last cell empty. To clear one cell, pass its address and an empty string to `writeSheet`.
+
+If the connection breaks, Sheets returns a temporary error, or the response lacks update details, check the sheet before trying again. The row may already be there, so `appendRows` does not automatically repeat the append.
+
 === Storage (3 tools)
 
 [cols="1,3",options="header"]
