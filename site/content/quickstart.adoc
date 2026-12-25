@@ -255,6 +255,8 @@ The stacks run PostgreSQL 19 on the volume `qlawkus_postgres`; the PostgreSQL 17
 ./run.sh prod up
 ----
 
+The migration uses the same `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` as Compose. Shell values override the project's `.env`. Keep these settings on one line each. If the settings differ, the migration stops before opening either volume. After restoring the data it checks that the app's database login works over TCP.
+
 The old volume is only read and is kept as the rollback (start the previous Compose files on it to go back). The dumps stay in `~/.local/state/qlawkus/pg-migration-<timestamp>`. To start with an empty database on purpose, run `docker volume create qlawkus_postgres` first.
 
 == Authentication

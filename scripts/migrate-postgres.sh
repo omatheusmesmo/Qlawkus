@@ -14,14 +14,12 @@
 #        DUMP_DIR (${XDG_STATE_HOME:-~/.local/state}/qlawkus/pg-migration-<timestamp>, outside the
 #                  repository so a dump is never committed by accident)
 #        OLD_IMAGE (pgvector/pgvector:pg17)  NEW_IMAGE (pgvector/pgvector:0.8.7-pg19, as the compose files)
-#        POSTGRES_USER / POSTGRES_PASSWORD (qlawkus / qlawkus, as the compose files)
+#        POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (shell overrides the Compose .env)
 set -euo pipefail
 
 OLD_VOLUME="${OLD_VOLUME:-qlawkus_pgdata}"
 NEW_VOLUME="${NEW_VOLUME:-qlawkus_postgres}"
 DUMP_DIR="${DUMP_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/qlawkus/pg-migration-$(date +%Y%m%d-%H%M%S)}"
-PGUSER_NAME="${POSTGRES_USER:-qlawkus}"
-PGPASS="${POSTGRES_PASSWORD:-qlawkus}"
 OLD_IMAGE="${OLD_IMAGE:-pgvector/pgvector:pg17}"
 NEW_IMAGE="${NEW_IMAGE:-pgvector/pgvector:0.8.7-pg19}"
 OLD_CT="qlawkus-pg-migrate-old-$$"
@@ -30,6 +28,22 @@ created_new_volume=0
 finished=0
 
 die() { echo "error: $*" >&2; exit 1; }
+
+compose_config() {
+  docker compose -f "$(dirname "${BASH_SOURCE[0]}")/../docker-compose.yml" config "$@"
+}
+
+# Let Compose resolve .env and shell overrides. Do not evaluate .env as a shell script.
+expected=$(compose_config --hash postgres)
+settings=$(compose_config --environment | sed -nE '/^POSTGRES_(USER|PASSWORD|DB)=/p')
+while IFS= read -r setting; do
+  [ -z "$setting" ] || export "$setting"
+done <<< "$settings"
+PGUSER_NAME="${POSTGRES_USER:-qlawkus}"
+export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-qlawkus}" POSTGRES_DB="${POSTGRES_DB:-qlawkus}"
+export PGPASSWORD="$POSTGRES_PASSWORD"
+# The line-based output can truncate multiline values. Check before touching either volume.
+[ "$(compose_config --hash postgres)" = "$expected" ] || die "PostgreSQL settings differ from Compose. Check for multiline values."
 
 cleanup() {
   local code=$?
@@ -75,7 +89,7 @@ wait_ready() {
 }
 
 row_counts() {
-  docker exec -e PGPASSWORD="$PGPASS" "$1" psql -U "$PGUSER_NAME" -d "$2" -Atc \
+  docker exec -e PGPASSWORD "$1" psql -U "$PGUSER_NAME" -d "$2" -Atc \
     "select table_name || '=' || (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text
        from information_schema.tables where table_schema not in ('pg_catalog','information_schema') and table_type = 'BASE TABLE' order by 1"
 }
@@ -83,7 +97,7 @@ row_counts() {
 umask 077
 mkdir -p "$DUMP_DIR"
 echo "== dumping from $OLD_VOLUME ($OLD_IMAGE) into $DUMP_DIR"
-docker run -d --name "$OLD_CT" -e POSTGRES_USER="$PGUSER_NAME" -e POSTGRES_PASSWORD="$PGPASS" \
+docker run -d --name "$OLD_CT" -e POSTGRES_USER="$PGUSER_NAME" -e POSTGRES_PASSWORD \
   -v "$OLD_VOLUME:/var/lib/postgresql/data" "$OLD_IMAGE" >/dev/null
 wait_ready "$OLD_CT"
 
@@ -101,7 +115,7 @@ docker rm -f "$OLD_CT" >/dev/null
 
 echo "== restoring into $NEW_VOLUME ($NEW_IMAGE)"
 created_new_volume=1
-docker run -d --name "$NEW_CT" -e POSTGRES_USER="$PGUSER_NAME" -e POSTGRES_PASSWORD="$PGPASS" \
+docker run -d --name "$NEW_CT" -e POSTGRES_USER="$PGUSER_NAME" -e POSTGRES_PASSWORD \
   -v "$NEW_VOLUME:/var/lib/postgresql" "$NEW_IMAGE" >/dev/null
 wait_ready "$NEW_CT"
 
@@ -117,6 +131,11 @@ for db in "${DATABASES[@]}"; do
     die "row counts differ for $db; $NEW_VOLUME is not trustworthy, $OLD_VOLUME is untouched"
   fi
 done
+
+# Use the container's network address so local socket or loopback trust cannot mask a bad password.
+docker exec -e PGPASSWORD -e POSTGRES_DB "$NEW_CT" sh -c \
+  'psql -h "$HOSTNAME" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -w -c "select 1"' >/dev/null \
+  || die "application database login failed on $NEW_VOLUME"
 
 docker stop "$NEW_CT" >/dev/null
 finished=1
