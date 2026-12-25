@@ -22,8 +22,7 @@ class ChunkingServiceTest {
         when(registry.capabilitiesOf("discord")).thenReturn(ChannelCapabilities.of(2000));
         when(registry.capabilitiesOf("whatsapp")).thenReturn(ChannelCapabilities.of(65536));
         when(registry.capabilitiesOf("slack")).thenReturn(ChannelCapabilities.of(40000));
-        service = new ChunkingService();
-        service.providerRegistry = registry;
+        service = new ChunkingService(registry);
     }
 
     @Test

@@ -28,7 +28,7 @@ class TelegramPollerShutdownTest {
     /** A poller that never started has nothing to wait for and must not block the shutdown phase. */
     @Test
     void awaitStop_returnsImmediatelyWhenPollingNeverStarted() {
-        TelegramPoller poller = new TelegramPoller();
+        TelegramPoller poller = new TelegramPoller(null, null, null);
 
         assertTrue(poller.awaitStop(Duration.ofSeconds(1)));
     }
@@ -75,9 +75,7 @@ class TelegramPollerShutdownTest {
     }
 
     private TelegramPoller startedPoller() {
-        TelegramPoller poller = new TelegramPoller();
-        poller.botClient = botClient;
-        poller.config = pollingConfig();
+        TelegramPoller poller = new TelegramPoller(pollingConfig(), botClient, null);
         poller.onStart(null);
         return poller;
     }

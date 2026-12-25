@@ -45,20 +45,17 @@ class TelegramApprovalButtonsTest {
 
     private TelegramProviderAdapter adapter;
     private TelegramBotClient botClient;
+    private TelegramConfig config;
     private MessagingOrchestrator orchestrator;
     private MessagingAuthService authService;
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = mock(TelegramBotClient.class);
         orchestrator = mock(MessagingOrchestrator.class);
         authService = mock(MessagingAuthService.class);
-        TelegramConfig config = mock(TelegramConfig.class);
-        adapter.botClient = botClient;
-        adapter.orchestrator = orchestrator;
-        adapter.authService = authService;
-        adapter.config = config;
+        config = mock(TelegramConfig.class);
+        adapter = new TelegramProviderAdapter(config, botClient, orchestrator, authService, null, null);
         when(config.botToken()).thenReturn(Optional.of(TOKEN));
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -153,7 +150,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void withoutABotTokenTheCardCannotBeSent() {
-        when(adapter.config.botToken()).thenReturn(Optional.empty());
+        when(config.botToken()).thenReturn(Optional.empty());
 
         assertThrows(IllegalStateException.class, () -> adapter.sendCard("42", approval()).await().indefinitely());
         verifyNoInteractions(botClient);

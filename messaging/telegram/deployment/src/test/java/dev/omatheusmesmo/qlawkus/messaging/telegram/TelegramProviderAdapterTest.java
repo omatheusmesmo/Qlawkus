@@ -33,17 +33,16 @@ class TelegramProviderAdapterTest {
     private TelegramBotClient botClient;
     private TelegramConfig config;
     private MessagingOrchestrator orchestrator;
+    private MediaDownloader downloader;
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = Mockito.mock(TelegramBotClient.class);
         config = Mockito.mock(TelegramConfig.class);
         orchestrator = Mockito.mock(MessagingOrchestrator.class);
+        downloader = Mockito.mock(MediaDownloader.class);
 
-        adapter.botClient = botClient;
-        adapter.config = config;
-        adapter.orchestrator = orchestrator;
+        adapter = new TelegramProviderAdapter(config, botClient, orchestrator, null, downloader, null);
 
         when(botClient.sendMessage(any(), any())).thenReturn(
                 new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(1L)));
@@ -94,8 +93,6 @@ class TelegramProviderAdapterTest {
 
     @Test
     void mapUpdate_voiceNote_downloadsAndSetsAudio() {
-        MediaDownloader downloader = Mockito.mock(MediaDownloader.class);
-        adapter.mediaDownloader = downloader;
         when(config.apiBaseUrl()).thenReturn("https://api.telegram.org");
         when(botClient.getFile("123:token", "file-id")).thenReturn(
                 new TelegramBotClient.GetFileResponse(true,
@@ -118,8 +115,6 @@ class TelegramProviderAdapterTest {
 
     @Test
     void mapsDocumentCaptionAndDefersGetFileUntilIngestion() {
-        var downloader = Mockito.mock(MediaDownloader.class);
-        adapter.mediaDownloader = downloader;
         when(config.apiBaseUrl()).thenReturn("https://api.telegram.org");
         when(botClient.getFile("123:token", "file-id")).thenReturn(new TelegramBotClient.GetFileResponse(true,
                 new TelegramBotClient.FileResult("documents/file_1.pdf")));
@@ -140,8 +135,6 @@ class TelegramProviderAdapterTest {
 
     @Test
     void rejectsPathsOutsideTheTelegramFileRoute() {
-        var downloader = Mockito.mock(MediaDownloader.class);
-        adapter.mediaDownloader = downloader;
         when(botClient.getFile("123:token", "unsafe")).thenReturn(new TelegramBotClient.GetFileResponse(true,
                 new TelegramBotClient.FileResult("documents/../../unexpected")));
         var update = new TelegramUpdate(1L, new TelegramUpdate.TelegramMessage(10L,

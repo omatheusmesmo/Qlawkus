@@ -52,26 +52,26 @@ public class TelegramProviderAdapter implements MessagingProvider {
     private static final String MARKDOWN_V2 = "MarkdownV2";
     private static final TelegramBotClient.LinkPreviewOptions NO_LINK_PREVIEW = new TelegramBotClient.LinkPreviewOptions(true);
 
-    @Inject
-    TelegramConfig config;
-
-    @Inject
-    @RestClient
-    TelegramBotClient botClient;
-
-    @Inject
-    MessagingOrchestrator orchestrator;
-
-    @Inject
-    MessagingAuthService authService;
-
-    @Inject
-    MediaDownloader mediaDownloader;
-
-    @Inject
-    TelegramSessionTopics sessionTopics;
+    private final TelegramConfig config;
+    private final TelegramBotClient botClient;
+    private final MessagingOrchestrator orchestrator;
+    private final MessagingAuthService authService;
+    private final MediaDownloader mediaDownloader;
+    private final TelegramSessionTopics sessionTopics;
 
     Duration reactionDelay = Duration.ofSeconds(10);
+
+    @Inject
+    public TelegramProviderAdapter(TelegramConfig config, @RestClient TelegramBotClient botClient,
+            MessagingOrchestrator orchestrator, MessagingAuthService authService, MediaDownloader mediaDownloader,
+            TelegramSessionTopics sessionTopics) {
+        this.config = config;
+        this.botClient = botClient;
+        this.orchestrator = orchestrator;
+        this.authService = authService;
+        this.mediaDownloader = mediaDownloader;
+        this.sessionTopics = sessionTopics;
+    }
 
     @Override
     public String providerId() {

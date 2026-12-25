@@ -45,18 +45,13 @@ class SlackProviderAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new SlackProviderAdapter();
         apiClient = Mockito.mock(SlackApiClient.class);
         config = Mockito.mock(SlackConfig.class);
         orchestrator = Mockito.mock(MessagingOrchestrator.class);
 
-        adapter.apiClient = apiClient;
-        adapter.config = config;
-        adapter.orchestrator = orchestrator;
         authService = Mockito.mock(MessagingAuthService.class);
-        adapter.authService = authService;
-        adapter.brand = BRAND;
-        adapter.sessionThreads = new SlackSessionThreads(new InMemorySessionStore(), apiClient, config);
+        adapter = new SlackProviderAdapter(config, apiClient, orchestrator, BRAND,
+                new SlackSessionThreads(new InMemorySessionStore(), apiClient, config), authService);
 
         when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
         when(config.botToken()).thenReturn("xoxb-test-token");

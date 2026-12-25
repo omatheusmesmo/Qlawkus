@@ -38,13 +38,16 @@ public class SlackWebhookResource {
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     private static final String PAYLOAD_FIELD = "payload";
 
-    @Inject
-    SlackProviderAdapter adapter;
-
-    @Inject
-    SlackConfig config;
+    private final SlackProviderAdapter adapter;
+    private final SlackConfig config;
 
     Clock clock = Clock.systemUTC();
+
+    @Inject
+    public SlackWebhookResource(SlackProviderAdapter adapter, SlackConfig config) {
+        this.adapter = adapter;
+        this.config = config;
+    }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)

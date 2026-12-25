@@ -44,17 +44,19 @@ public class NotificationService {
     private static final String CARD = "card";
     private static final String CARD_EDIT = "card-edit";
 
-    @Inject
-    ProviderRegistry providerRegistry;
+    private final ProviderRegistry providerRegistry;
+    private final FormatterRegistry formatterRegistry;
+    private final ChunkingService chunkingService;
+    private final SessionReplyPrefix sessionPrefix;
 
     @Inject
-    FormatterRegistry formatterRegistry;
-
-    @Inject
-    ChunkingService chunkingService;
-
-    @Inject
-    SessionReplyPrefix sessionPrefix;
+    public NotificationService(ProviderRegistry providerRegistry, FormatterRegistry formatterRegistry,
+            ChunkingService chunkingService, SessionReplyPrefix sessionPrefix) {
+        this.providerRegistry = providerRegistry;
+        this.formatterRegistry = formatterRegistry;
+        this.chunkingService = chunkingService;
+        this.sessionPrefix = sessionPrefix;
+    }
 
     /** Waits, within the configured bound, for the provider to be ready. See {@link ProviderRegistry#awaitReady}. */
     public boolean awaitReady(String providerId) {

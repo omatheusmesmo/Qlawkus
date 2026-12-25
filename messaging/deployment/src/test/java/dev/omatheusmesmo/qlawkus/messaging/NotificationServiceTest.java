@@ -47,18 +47,14 @@ class NotificationServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService();
         providerRegistry = Mockito.mock(ProviderRegistry.class);
         formatterRegistry = Mockito.mock(FormatterRegistry.class);
         chunkingService = Mockito.mock(ChunkingService.class);
         provider = Mockito.mock(MessagingProvider.class);
 
-        service.providerRegistry = providerRegistry;
-        service.formatterRegistry = formatterRegistry;
-        service.chunkingService = chunkingService;
         sessionStore = Mockito.mock(SessionStore.class);
         sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
-        service.sessionPrefix = sessionPrefix;
+        service = new NotificationService(providerRegistry, formatterRegistry, chunkingService, sessionPrefix);
 
         when(providerRegistry.capabilitiesOf("telegram")).thenReturn(ChannelCapabilities.NONE);
         when(sessionStore.find(any())).thenReturn(Optional.empty());
@@ -193,9 +189,7 @@ class NotificationServiceTest {
         when(provider.send("chat-1", Optional.empty(), "two"))
                 .thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
         var audit = mock(TaskAudit.class);
-        var listener = new WorkflowResultDeliveryListener();
-        listener.notificationService = service;
-        listener.audit = audit;
+        var listener = new WorkflowResultDeliveryListener(service, audit, null);
         UUID run = UUID.randomUUID();
 
         listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "chat-1", "hello", "task", run));
@@ -220,14 +214,10 @@ class NotificationServiceTest {
         MessagingConfig config = mock(MessagingConfig.class);
         when(config.provider()).thenReturn(Map.of());
         when(config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
-        var registry = new ProviderRegistry();
-        registry.providers = instanceOfProviders();
-        registry.config = config;
+        var registry = new ProviderRegistry(instanceOfProviders(), config);
         registry.init();
-        service.providerRegistry = registry;
-        var listener = new WorkflowResultDeliveryListener();
-        listener.notificationService = service;
-        listener.audit = mock(TaskAudit.class);
+        var waiting = new NotificationService(registry, formatterRegistry, chunkingService, sessionPrefix);
+        var listener = new WorkflowResultDeliveryListener(waiting, mock(TaskAudit.class), null);
         Thread connect = Thread.ofVirtual().start(() -> {
             try {
                 Thread.sleep(300);
@@ -258,15 +248,14 @@ class NotificationServiceTest {
         when(provider.sendCard(anyString(), any())).thenCallRealMethod();
         when(provider.send("chat-1", notice))
                 .thenReturn(Uni.createFrom().failure(new IllegalStateException("test")));
-        var listener = new WorkflowResultDeliveryListener();
-        listener.notificationService = service;
-        listener.audit = mock(TaskAudit.class);
+        TaskAudit audit = mock(TaskAudit.class);
+        var listener = new WorkflowResultDeliveryListener(service, audit, null);
         UUID run = UUID.randomUUID();
 
         listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("task", run, new TaskDestination("telegram", "chat-1")));
 
         verify(provider).send("chat-1", notice);
-        verify(listener.audit).record(new TaskAuditEvent("task", run, "telegram", TaskAuditEvent.Stage.FAILURE_NOTICE_FAILED,
+        verify(audit).record(new TaskAuditEvent("task", run, "telegram", TaskAuditEvent.Stage.FAILURE_NOTICE_FAILED,
                 null, "IllegalStateException", null, 0, 1));
     }
 

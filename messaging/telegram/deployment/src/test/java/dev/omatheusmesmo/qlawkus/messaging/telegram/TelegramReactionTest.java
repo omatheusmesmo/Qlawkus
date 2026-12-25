@@ -42,14 +42,10 @@ class TelegramReactionTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = mock(TelegramBotClient.class);
         orchestrator = mock(MessagingOrchestrator.class);
         TelegramConfig config = mock(TelegramConfig.class);
-        adapter.botClient = botClient;
-        adapter.orchestrator = orchestrator;
-        adapter.authService = mock(MessagingAuthService.class);
-        adapter.config = config;
+        adapter = new TelegramProviderAdapter(config, botClient, orchestrator, mock(MessagingAuthService.class), null, null);
         when(config.botToken()).thenReturn(Optional.of(TOKEN));
         when(orchestrator.answer(any())).thenReturn(Uni.createFrom().item(TurnOutcome.ANSWERED));
     }

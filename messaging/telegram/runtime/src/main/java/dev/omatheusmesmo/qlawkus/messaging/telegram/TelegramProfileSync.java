@@ -43,15 +43,16 @@ public class TelegramProfileSync {
             new TelegramBotClient.BotCommand("answer", "Answer a background crew worker's question"),
             new TelegramBotClient.BotCommand("note", "Send a note to a background crew or worker"));
 
-    @Inject
-    TelegramConfig config;
+    private final TelegramConfig config;
+    private final TelegramBotClient botClient;
+    private final BrandTokens brand;
 
     @Inject
-    @RestClient
-    TelegramBotClient botClient;
-
-    @Inject
-    BrandTokens brand;
+    public TelegramProfileSync(TelegramConfig config, @RestClient TelegramBotClient botClient, BrandTokens brand) {
+        this.config = config;
+        this.botClient = botClient;
+        this.brand = brand;
+    }
 
     void onStart(@Observes StartupEvent ignored) {
         if (!config.syncProfile()) {

@@ -17,11 +17,9 @@ class TelegramProfileSyncStartupTest {
 
     @BeforeEach
     void setUp() {
-        profileSync = new TelegramProfileSync();
         botClient = mock(TelegramBotClient.class);
         config = mock(TelegramConfig.class);
-        profileSync.botClient = botClient;
-        profileSync.config = config;
+        profileSync = new TelegramProfileSync(config, botClient, null);
     }
 
     @Test

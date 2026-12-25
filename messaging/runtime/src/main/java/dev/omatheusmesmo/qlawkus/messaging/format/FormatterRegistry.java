@@ -13,10 +13,14 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 @ApplicationScoped
 public class FormatterRegistry {
 
-    @Inject
-    Instance<MessageFormatter> formatters;
+    private final Instance<MessageFormatter> formatters;
 
     private final Map<MessagingFormat, MessageFormatter> registry = new EnumMap<>(MessagingFormat.class);
+
+    @Inject
+    public FormatterRegistry(Instance<MessageFormatter> formatters) {
+        this.formatters = formatters;
+    }
 
     @PostConstruct
     void init() {

@@ -37,17 +37,13 @@ class NotificationServiceChunkingTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService();
         providerRegistry = Mockito.mock(ProviderRegistry.class);
         FormatterRegistry formatterRegistry = Mockito.mock(FormatterRegistry.class);
 
-        service.providerRegistry = providerRegistry;
-        service.formatterRegistry = formatterRegistry;
-        service.chunkingService = new ChunkingService();
-        service.chunkingService.providerRegistry = providerRegistry;
         SessionStore sessionStore = Mockito.mock(SessionStore.class);
         when(sessionStore.find(any())).thenReturn(Optional.empty());
-        service.sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
+        service = new NotificationService(providerRegistry, formatterRegistry, new ChunkingService(providerRegistry),
+                new SessionReplyPrefix(providerRegistry, sessionStore));
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override

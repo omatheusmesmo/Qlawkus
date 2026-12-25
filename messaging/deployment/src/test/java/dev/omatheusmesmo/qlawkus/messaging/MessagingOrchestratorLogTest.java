@@ -122,7 +122,7 @@ class MessagingOrchestratorLogTest {
     void aTurnStoppedAtTheCeilingWarnsWithTheLimitTheCountAndTheClassAndIsCounted() {
         AgentMeters meters = Mockito.mock(AgentMeters.class);
         orchestrator.meters = meters;
-        orchestrator.progressRouter = new ToolProgressRouter(name -> AccessClass.UPDATE);
+        orchestrator.progressRouter = new ToolProgressRouter(name -> AccessClass.UPDATE, null);
         AgentRunner runner = Mockito.mock(AgentRunner.class);
         when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
             orchestrator.progressRouter.toolRequested(call.getArgument(0), "t1", "updateNote", "{}");

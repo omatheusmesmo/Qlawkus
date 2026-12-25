@@ -79,9 +79,7 @@ class TtsRouterTest {
 
     private TtsRouter router(TtsClient client, boolean enabled, String defaultLang,
             Map<String, TtsConfig.TtsProvider> providers) {
-        TtsRouter router = new TtsRouter();
-        router.clients = List.of(client);
-        router.config = config(enabled, defaultLang, providers);
+        TtsRouter router = new TtsRouter(config(enabled, defaultLang, providers), List.of(client));
         return router;
     }
 
@@ -156,11 +154,9 @@ class TtsRouterTest {
     @Test
     void usesFallbackProviderWhenPrimaryFails() {
         RecordingClient ok = new RecordingClient();
-        TtsRouter router = new TtsRouter();
-        router.clients = List.of(new FailingClient(), ok);
-        router.config = config(true, "en", Map.of(
+        TtsRouter router = new TtsRouter(config(true, "en", Map.of(
                 "en", providerWith("failing", "primary-model", "en_local"),
-                "en_local", providerWith("openai", "fallback-model", null)));
+                "en_local", providerWith("openai", "fallback-model", null))), List.of(new FailingClient(), ok));
 
         router.synthesize("hi", "en");
 
@@ -169,9 +165,8 @@ class TtsRouterTest {
 
     @Test
     void rethrowsWhenPrimaryFailsAndNoFallback() {
-        TtsRouter router = new TtsRouter();
-        router.clients = List.of(new FailingClient());
-        router.config = config(true, "en", Map.of("en", providerWith("failing", "m", null)));
+        TtsRouter router = new TtsRouter(config(true, "en", Map.of("en", providerWith("failing", "m", null))),
+                List.of(new FailingClient()));
 
         assertThrows(RuntimeException.class, () -> router.synthesize("hi", "en"));
     }

@@ -19,9 +19,8 @@ class MessagingAuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        authService = new MessagingAuthService();
         config = Mockito.mock(MessagingAuthConfig.class);
-        authService.config = config;
+        authService = new MessagingAuthService(config);
     }
 
     @Test

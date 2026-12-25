@@ -34,19 +34,16 @@ class NotificationServiceLogTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService();
         providerRegistry = Mockito.mock(ProviderRegistry.class);
         FormatterRegistry formatterRegistry = Mockito.mock(FormatterRegistry.class);
         chunkingService = Mockito.mock(ChunkingService.class);
         provider = Mockito.mock(MessagingProvider.class);
 
-        service.providerRegistry = providerRegistry;
-        service.formatterRegistry = formatterRegistry;
-        service.chunkingService = chunkingService;
         SessionStore sessionStore = Mockito.mock(SessionStore.class);
         when(sessionStore.find(any())).thenReturn(Optional.empty());
         when(providerRegistry.capabilitiesOf(any())).thenReturn(ChannelCapabilities.NONE);
-        service.sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
+        service = new NotificationService(providerRegistry, formatterRegistry, chunkingService,
+                new SessionReplyPrefix(providerRegistry, sessionStore));
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override

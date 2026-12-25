@@ -40,13 +40,10 @@ class WorkflowResultDeliveryListenerCardTest {
     @BeforeEach
     void setUp() {
         notifications = mock(NotificationService.class);
-        listener = new WorkflowResultDeliveryListener();
-        listener.notificationService = notifications;
-        listener.audit = mock(TaskAudit.class);
         CompositeCardDeliveryTarget deliveryTarget = mock(CompositeCardDeliveryTarget.class);
         when(deliveryTarget.targetChatId(anyString(), anyString(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(1));
-        listener.deliveryTarget = deliveryTarget;
+        listener = new WorkflowResultDeliveryListener(notifications, mock(TaskAudit.class), deliveryTarget);
         when(notifications.sendCardTracked(anyString(), anyString(), any(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
     }

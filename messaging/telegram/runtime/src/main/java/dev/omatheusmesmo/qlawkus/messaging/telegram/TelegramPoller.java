@@ -26,18 +26,19 @@ public class TelegramPoller {
 
     private static final int POLL_TIMEOUT_SECONDS = 25;
 
-    @Inject
-    TelegramConfig config;
-
-    @Inject
-    @RestClient
-    TelegramBotClient botClient;
-
-    @Inject
-    TelegramProviderAdapter adapter;
+    private final TelegramConfig config;
+    private final TelegramBotClient botClient;
+    private final TelegramProviderAdapter adapter;
 
     private volatile boolean running;
     private Thread thread;
+
+    @Inject
+    public TelegramPoller(TelegramConfig config, @RestClient TelegramBotClient botClient, TelegramProviderAdapter adapter) {
+        this.config = config;
+        this.botClient = botClient;
+        this.adapter = adapter;
+    }
 
     void onStart(@Observes StartupEvent event) {
         if (!"polling".equalsIgnoreCase(config.mode())) {

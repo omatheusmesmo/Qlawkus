@@ -15,8 +15,7 @@ class MessagingAllowlistStartupWarningsTest {
     private MessagingAllowlistStartupWarnings warnings(Map<String, Optional<String>> allowedUsers, String... providers) {
         MessagingAuthConfig config = Mockito.mock(MessagingAuthConfig.class);
         when(config.allowedUsers()).thenReturn(allowedUsers);
-        MessagingAllowlistStartupWarnings warnings = new MessagingAllowlistStartupWarnings();
-        warnings.config = config;
+        MessagingAllowlistStartupWarnings warnings = new MessagingAllowlistStartupWarnings(config, null);
         warnings.activeProviderIds = List.of(providers);
         return warnings;
     }

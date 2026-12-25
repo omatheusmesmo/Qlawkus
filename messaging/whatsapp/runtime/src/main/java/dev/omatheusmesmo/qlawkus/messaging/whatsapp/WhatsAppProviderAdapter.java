@@ -26,15 +26,17 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 @ApplicationScoped
 public class WhatsAppProviderAdapter implements MessagingProvider {
 
-    @Inject
-    WhatsAppConfig config;
+    private final WhatsAppConfig config;
+    private final WhatsAppApiClient apiClient;
+    private final MessagingOrchestrator orchestrator;
 
     @Inject
-    @RestClient
-    WhatsAppApiClient apiClient;
-
-    @Inject
-    MessagingOrchestrator orchestrator;
+    public WhatsAppProviderAdapter(WhatsAppConfig config, @RestClient WhatsAppApiClient apiClient,
+            MessagingOrchestrator orchestrator) {
+        this.config = config;
+        this.apiClient = apiClient;
+        this.orchestrator = orchestrator;
+    }
 
     @Override
     public String providerId() {

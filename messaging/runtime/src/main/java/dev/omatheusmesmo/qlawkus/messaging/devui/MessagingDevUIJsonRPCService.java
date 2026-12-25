@@ -20,14 +20,17 @@ import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
  */
 public class MessagingDevUIJsonRPCService {
 
-    @Inject
-    ProviderRegistry registry;
+    private final ProviderRegistry registry;
+    private final Instance<MessagingProvider> allProviders;
+    private final MessagingConfig config;
 
     @Inject
-    Instance<MessagingProvider> allProviders;
-
-    @Inject
-    MessagingConfig config;
+    public MessagingDevUIJsonRPCService(ProviderRegistry registry, Instance<MessagingProvider> allProviders,
+            MessagingConfig config) {
+        this.registry = registry;
+        this.allProviders = allProviders;
+        this.config = config;
+    }
 
     public List<Map<String, Object>> getProviders() {
         List<String> activeIds = registry.activeProviders().stream()

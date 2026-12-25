@@ -10,16 +10,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.enterprise.inject.Instance;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import io.smallrye.mutiny.Uni;
 
 class ProviderRegistryTest {
-
-    private ProviderRegistry registry;
-    private MessagingConfig config;
 
     private MessagingProvider provider(String id) {
         MessagingProvider p = Mockito.mock(MessagingProvider.class);
@@ -49,18 +45,12 @@ class ProviderRegistryTest {
         return inst;
     }
 
-    @BeforeEach
-    void setUp() {
-        registry = new ProviderRegistry();
-    }
-
     @Test
     void capabilitiesOf_returnsWhatTheActiveProviderDeclares() {
         MessagingProvider discord = provider("discord");
         ChannelCapabilities declared = ChannelCapabilities.of(2000, ChannelCapabilities.Feature.BUTTONS);
         when(discord.capabilities()).thenReturn(declared);
-        registry.providers = instanceOf(discord);
-        registry.config = configWith(Map.of("discord", true));
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(discord), configWith(Map.of("discord", true)));
         registry.init();
 
         assertSame(declared, registry.capabilitiesOf("discord"));
@@ -69,8 +59,7 @@ class ProviderRegistryTest {
     @Test
     void capabilitiesOf_isNoneForAnUnknownOrDisabledProvider() {
         MessagingProvider discord = provider("discord");
-        registry.providers = instanceOf(discord);
-        registry.config = configWith(Map.of("discord", false));
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(discord), configWith(Map.of("discord", false)));
         registry.init();
 
         assertSame(ChannelCapabilities.NONE, registry.capabilitiesOf("discord"));
@@ -82,8 +71,8 @@ class ProviderRegistryTest {
     void init_registersAllEnabledProviders() {
         MessagingProvider telegram = provider("telegram");
         MessagingProvider discord = provider("discord");
-        registry.providers = instanceOf(telegram, discord);
-        registry.config = configWith(Map.of("telegram", true, "discord", true));
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(telegram, discord),
+                configWith(Map.of("telegram", true, "discord", true)));
 
         registry.init();
 
@@ -94,8 +83,8 @@ class ProviderRegistryTest {
     void init_skipsDisabledProvider() {
         MessagingProvider telegram = provider("telegram");
         MessagingProvider discord = provider("discord");
-        registry.providers = instanceOf(telegram, discord);
-        registry.config = configWith(Map.of("telegram", true, "discord", false));
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(telegram, discord),
+                configWith(Map.of("telegram", true, "discord", false)));
 
         registry.init();
 
@@ -107,8 +96,7 @@ class ProviderRegistryTest {
     @Test
     void init_noConfigEntry_enablesByDefault() {
         MessagingProvider telegram = provider("telegram");
-        registry.providers = instanceOf(telegram);
-        registry.config = configWith(Map.of());
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(telegram), configWith(Map.of()));
 
         registry.init();
 
@@ -117,8 +105,7 @@ class ProviderRegistryTest {
 
     @Test
     void getProvider_unknownId_returnsEmpty() {
-        registry.providers = instanceOf();
-        registry.config = configWith(Map.of());
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(), configWith(Map.of()));
         registry.init();
 
         assertTrue(registry.getProvider("unknown").isEmpty());
@@ -126,8 +113,7 @@ class ProviderRegistryTest {
 
     @Test
     void activeProviders_isUnmodifiable() {
-        registry.providers = instanceOf();
-        registry.config = configWith(Map.of());
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(), configWith(Map.of()));
         registry.init();
 
         assertThrows(UnsupportedOperationException.class,
@@ -140,9 +126,9 @@ class ProviderRegistryTest {
         when(ready.isReady()).thenReturn(true);
         MessagingProvider never = provider("discord");
         when(never.isReady()).thenReturn(false);
-        registry.providers = instanceOf(ready, never);
-        registry.config = configWith(Map.of());
-        when(registry.config.providerReadyWait()).thenReturn(Duration.ofMillis(300));
+        MessagingConfig config = configWith(Map.of());
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(ready, never), config);
+        when(config.providerReadyWait()).thenReturn(Duration.ofMillis(300));
         registry.init();
 
         long start = System.nanoTime();
@@ -159,9 +145,9 @@ class ProviderRegistryTest {
         MessagingProvider late = provider("discord");
         AtomicBoolean connected = new AtomicBoolean();
         when(late.isReady()).thenAnswer(call -> connected.get());
-        registry.providers = instanceOf(late);
-        registry.config = configWith(Map.of());
-        when(registry.config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
+        MessagingConfig config = configWith(Map.of());
+        ProviderRegistry registry = new ProviderRegistry(instanceOf(late), config);
+        when(config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
         registry.init();
         Thread connect = Thread.ofVirtual().start(() -> {
             try {

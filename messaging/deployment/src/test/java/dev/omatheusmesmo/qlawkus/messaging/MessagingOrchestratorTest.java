@@ -793,7 +793,7 @@ class MessagingOrchestratorTest {
 
     @Test
     void aToolTheBuildNeverSawCountsAsAChangeBecauseItIsClassifiedAsTheMostRestrictiveClass() {
-        orchestrator.progressRouter = new ToolProgressRouter();
+        orchestrator.progressRouter = new ToolProgressRouter(name -> AccessClass.EXECUTE, null);
         runnerThatFailsAfterWithCurrentRouter(new IllegalStateException("provider down"), "remoteMcpTool");
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
@@ -819,7 +819,7 @@ class MessagingOrchestratorTest {
     private void runnerThatFailsAfter(RuntimeException failure, String... tools) {
         orchestrator.progressRouter = new ToolProgressRouter(name -> name.startsWith("update") || name.startsWith("send")
                 ? AccessClass.UPDATE
-                : AccessClass.READ);
+                : AccessClass.READ, null);
         runnerThatFailsAfterWithCurrentRouter(failure, tools);
     }
 

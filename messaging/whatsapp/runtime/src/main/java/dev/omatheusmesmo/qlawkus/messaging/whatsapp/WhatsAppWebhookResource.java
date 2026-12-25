@@ -34,14 +34,16 @@ public class WhatsAppWebhookResource {
     private static final int EXPECTED_SIGNATURE_LENGTH = SIGNATURE_PREFIX.length() + (DIGEST_BYTES * 2);
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
-    @Inject
-    WhatsAppProviderAdapter adapter;
+    private final WhatsAppProviderAdapter adapter;
+    private final WhatsAppConfig config;
+    private final ObjectMapper objectMapper;
 
     @Inject
-    WhatsAppConfig config;
-
-    @Inject
-    ObjectMapper objectMapper;
+    public WhatsAppWebhookResource(WhatsAppProviderAdapter adapter, WhatsAppConfig config, ObjectMapper objectMapper) {
+        this.adapter = adapter;
+        this.config = config;
+        this.objectMapper = objectMapper;
+    }
 
     @GET
     @Produces(MediaType.TEXT_PLAIN)
