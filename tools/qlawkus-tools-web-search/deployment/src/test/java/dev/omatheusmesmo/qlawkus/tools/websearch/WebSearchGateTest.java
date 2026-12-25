@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.langchain4j.web.search.WebSearchInformationResult;
 import dev.langchain4j.web.search.WebSearchResults;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,7 @@ class WebSearchGateTest {
             fail("Disabled search must not call its engine");
             return null;
         }));
+        assertFalse(assertInstanceOf(ConditionalTool.class, tool).isUsable());
         assertTrue(tool.searchWeb("Java").contains("enabled=false"));
     }
 
@@ -28,6 +30,7 @@ class WebSearchGateTest {
             assertEquals(5, request.maxResults());
             return WebSearchResults.from(WebSearchInformationResult.from(0L), List.of());
         }));
+        assertTrue(assertInstanceOf(ConditionalTool.class, tool).isUsable());
         assertTrue(tool.searchWeb("Java").contains("No results found."));
         assertEquals(1, calls.get());
     }
