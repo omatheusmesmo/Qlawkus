@@ -7,10 +7,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -29,6 +31,9 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,6 +44,42 @@ class DynamicTaskSchedulerRegistrationTest {
 
     private static final String ZONE = "America/Sao_Paulo";
     private static final String CRON = "0 0 9 * * ? 2099";
+
+    @Test
+    void aDelayKeepsItsDeadlineAcrossBothOccurrencesOfTheSameLocalHour() {
+        AgentConfig config = config();
+        ZoneId zone = ZoneId.of("America/New_York");
+        when(config.timezone()).thenReturn(zone.getId());
+        Scheduler scheduler = mock(Scheduler.class);
+        Scheduler.JobDefinition<?> definition = mock(Scheduler.JobDefinition.class, RETURNS_SELF);
+        doReturn(definition).when(scheduler).newJob(anyString());
+        Trigger trigger = mock(Trigger.class);
+        when(definition.schedule()).thenReturn(trigger);
+        when(trigger.getNextFireTime()).thenReturn(Instant.parse("2027-11-07T06:30:00Z"));
+        ScheduledTaskStore store = store();
+        DynamicTaskScheduler tasks = new DynamicTaskScheduler(scheduler, runner(), mock(ConversationLifecycle.class),
+                delivery(), event(), event(), config, store, mock(TaskAudit.class));
+        ZonedDateTime start = Instant.parse("2027-11-07T04:30:00Z").atZone(zone);
+        Instant restart = Instant.parse("2027-11-07T06:00:00Z");
+        try (var time = mockStatic(ZonedDateTime.class, CALLS_REAL_METHODS)) {
+            time.when(() -> ZonedDateTime.now(zone)).thenReturn(start);
+            String early = tasks.cronInMinutes(60);
+            String late = tasks.cronInMinutes(120);
+            when(store.loadAll()).thenReturn(List.of(
+                    new ScheduledTask("early", "console", TaskDestination.CONVERSATION, "first", early,
+                            true, start.toInstant(), TaskStatus.ACTIVE),
+                    new ScheduledTask("late", "console", TaskDestination.CONVERSATION, "second", late,
+                            true, start.toInstant(), TaskStatus.ACTIVE)));
+        }
+
+        try (var time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            time.when(Instant::now).thenReturn(restart);
+            assertEquals(new TaskRestoreReport(1, 1, 0, 0), tasks.restore());
+        }
+        verify(scheduler).newJob("late");
+        verify(definition).setTimeZone("UTC");
+        verify(definition).setCron("0 30 6 7 11 ? 2027");
+    }
 
     @Test
     void aTaskIsRegisteredWithItsCronInTheConfiguredZoneAndSkipsOverlappingRuns() {
