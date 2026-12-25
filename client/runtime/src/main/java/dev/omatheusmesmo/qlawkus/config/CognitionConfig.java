@@ -31,6 +31,10 @@ public interface CognitionConfig {
     @WithDefault("markdown")
     Backend backend();
 
+    /** Reconcile files and PostgreSQL in the background at startup when the backend is hybrid. */
+    @WithDefault("true")
+    boolean reconcileAtStart();
+
     enum Backend {
         MARKDOWN,
         PGVECTOR,
