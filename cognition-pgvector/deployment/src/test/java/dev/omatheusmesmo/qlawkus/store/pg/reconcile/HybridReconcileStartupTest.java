@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 
+import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
@@ -13,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -21,6 +23,20 @@ import static org.mockito.Mockito.when;
  * long as the retries last.
  */
 class HybridReconcileStartupTest {
+
+  @Test
+  void disabledStartupSkipsTheBackgroundReconcile() {
+    var startup = new HybridReconcileStartup();
+    startup.config = mock(CognitionConfig.class);
+    startup.backend = mock(CognitionBackendState.class);
+    when(startup.backend.isHybrid()).thenReturn(true);
+    startup.reconciler = mock(CognitionReconciler.class);
+    startup.meters = mock(AgentMeters.class);
+
+    startup.onStart(mock(StartupEvent.class));
+
+    verifyNoInteractions(startup.meters, startup.reconciler);
+  }
 
   @Test
   void onStartReturnsWhileTheReconcileRunsInTheBackgroundOnTheBatchWorkload() throws Exception {
@@ -42,7 +58,8 @@ class HybridReconcileStartupTest {
     startup.reconciler = reconciler;
     startup.backend = backend;
     startup.meters = new AgentMeters();
-    startup.reconcileAtStart = true;
+    startup.config = mock(CognitionConfig.class);
+    when(startup.config.reconcileAtStart()).thenReturn(true);
 
     startup.onStart(mock(StartupEvent.class));
 

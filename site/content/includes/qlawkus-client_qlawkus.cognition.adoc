@@ -32,5 +32,26 @@ endif::add-copy-button-to-env-var[]
 a|`markdown`, `pgvector`, `hybrid`
 |`+++markdown+++`
 
+a| [[qlawkus-client_qlawkus-cognition-reconcile-at-start]] [.property-path]##link:#qlawkus-client_qlawkus-cognition-reconcile-at-start[`+++qlawkus.cognition.reconcile-at-start+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cognition.reconcile-at-start+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Reconcile files and PostgreSQL in the background at startup when the backend is hybrid.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COGNITION_RECONCILE_AT_START+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COGNITION_RECONCILE_AT_START+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 |===
 

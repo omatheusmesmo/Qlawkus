@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 
+import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
@@ -9,7 +10,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * In {@code hybrid} mode, reconciles files and pgvector once at boot so a deployment that just
@@ -38,14 +38,14 @@ public class HybridReconcileStartup {
   @Inject
   AgentMeters meters;
 
-  @ConfigProperty(name = "qlawkus.cognition.reconcile-at-start", defaultValue = "true")
-  boolean reconcileAtStart;
+  @Inject
+  CognitionConfig config;
 
   void onStart(@Observes StartupEvent event) {
     if (!backend.isHybrid()) {
       return;
     }
-    if (!reconcileAtStart) {
+    if (!config.reconcileAtStart()) {
       Log.debug("Hybrid reconcile-at-start disabled; skipping");
       return;
     }
