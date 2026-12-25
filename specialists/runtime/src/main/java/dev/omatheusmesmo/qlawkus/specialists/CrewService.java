@@ -540,6 +540,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return store.find(id).orElseThrow(() -> new SpecialistProblem(404, "That crew does not exist."));
     }
 
+    synchronized boolean hasActiveCrews() {
+        return !running.isEmpty() || !waiting.isEmpty();
+    }
+
+    boolean hasCrews() {
+        return hasActiveCrews() || store.hasCrews();
+    }
+
     public synchronized List<Crew> list() {
         return store.list();
     }

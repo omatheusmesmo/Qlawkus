@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.Tool;
@@ -8,12 +9,25 @@ import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Set;
 
 @QlawTool
-public class InteractiveShellTool {
+public class InteractiveShellTool implements FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("readSession", "sendInput", "closeSession");
 
     @Inject
     PtySessionManager sessionManager;
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return sessionManager.hasSessions();
+    }
 
     @Tool("Start an interactive PTY session (e.g. bash, python REPL, docker exec). "
             + "Returns a sessionId for use with readSession/sendInput/closeSession. "

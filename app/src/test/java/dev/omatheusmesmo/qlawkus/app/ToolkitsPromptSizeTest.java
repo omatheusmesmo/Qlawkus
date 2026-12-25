@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 @TestProfile(ToolkitsPromptSizeTest.PublishedWithToolkits.class)
 class ToolkitsPromptSizeTest {
 
-    private static final int MAX_ALL_TOOLS = 43_000;
+    private static final int MAX_ALL_TOOLS = 33_000;
     private static final List<String> TOOLKITS = List.of("crew-templates", "heartbeat", "mcp", "permissions", "skill-hub");
 
     @Inject

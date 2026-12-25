@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import tools.jackson.core.JacksonException;
@@ -17,15 +18,30 @@ import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Optional;
+import java.util.Set;
 
 /** The agent can initiate consent, while the owner completes the provider's login in a browser. */
 @QlawTool(capturePayload = false)
 @Toolkit(name = "mcp", description = "authorize an MCP connection")
 @ApplicationScoped
-public class McpOAuthTool implements ApprovalSummary {
+public class McpOAuthTool implements ApprovalSummary, FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("authorizeMcpConnection", "mcpAuthorizationStatus",
+            "disconnectMcpAuthorization");
+
     @Inject McpRegistry registry;
     @Inject McpOAuthService oauth;
     @Inject ObjectMapper json;
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return registry.hasConnections();
+    }
 
     @ToolAccess(AccessClass.CREATE)
     @Tool("Begin browser OAuth authorization for a configured MCP connection. Return its authorizationUrl to the owner "

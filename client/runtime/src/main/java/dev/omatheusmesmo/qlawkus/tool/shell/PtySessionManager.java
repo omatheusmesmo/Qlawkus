@@ -245,6 +245,10 @@ public class PtySessionManager {
         Log.infof("PTY session closed: id=%s", sessionId);
     }
 
+    public boolean hasSessions() {
+        return !sessions.isEmpty();
+    }
+
     public List<SessionInfo> listSessions() {
         List<SessionInfo> result = new ArrayList<>();
         for (PtySession session : sessions.values()) {

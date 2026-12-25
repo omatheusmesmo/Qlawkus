@@ -11,17 +11,22 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
-public class CrewTools implements ApprovalSummary {
+public class CrewTools implements ApprovalSummary, FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("crewStatus", "cancelCrew", "noteToCrew",
+            "cancelWorker", "retryWorker");
 
     static final String NO_NESTING = "Not run: a crew worker cannot start or cancel a crew.";
     static final String UNATTENDED_REFUSAL = "Not run: unattended runs start crews from a saved template.";
@@ -34,6 +39,19 @@ public class CrewTools implements ApprovalSummary {
         this.crews = crews;
         this.delivery = delivery;
         this.admin = admin;
+    }
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return switch (toolName) {
+            case "crewStatus", "retryWorker" -> crews.hasCrews();
+            default -> crews.hasActiveCrews();
+        };
     }
 
     @ToolAccess(AccessClass.EXECUTE)

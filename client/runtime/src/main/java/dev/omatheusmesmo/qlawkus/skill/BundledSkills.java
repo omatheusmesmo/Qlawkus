@@ -27,6 +27,10 @@ public final class BundledSkills {
     return Optional.ofNullable(byName.get(name));
   }
 
+  public boolean isEmpty() {
+    return byName.isEmpty();
+  }
+
   /** Merges this bundled index after the given runtime index; runtime entries win on name clash. */
   public List<SkillSummary> mergedIndex(List<SkillSummary> runtime) {
     Map<String, SkillSummary> merged = new LinkedHashMap<>();

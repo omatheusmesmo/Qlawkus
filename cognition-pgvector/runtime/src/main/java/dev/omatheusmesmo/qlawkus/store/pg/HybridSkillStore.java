@@ -56,6 +56,11 @@ public class HybridSkillStore implements SkillStore {
   }
 
   @Override
+  public boolean isEmpty() {
+    return files.isEmpty() && bundled.isEmpty();
+  }
+
+  @Override
   public Optional<Skill> get(String name) {
     return files.get(name).or(() -> bundled.get(name));
   }

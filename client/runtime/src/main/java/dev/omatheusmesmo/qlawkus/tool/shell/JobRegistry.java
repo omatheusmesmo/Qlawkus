@@ -283,6 +283,12 @@ public class JobRegistry {
         return info(job);
     }
 
+    /** Whether {@code owner} has a job, running or kept after it ended. */
+    public boolean hasJobs(String owner) {
+        sweep();
+        return jobs.values().stream().anyMatch(job -> job.owner.equals(owner));
+    }
+
     public List<JobInfo> list(String owner) {
         return listWhere(job -> job.owner.equals(owner));
     }

@@ -50,6 +50,18 @@ class CrewStore {
         return Files.isRegularFile(file) ? read(file) : Optional.empty();
     }
 
+    /** Whether a crew was ever kept, told from the file names alone. */
+    boolean hasCrews() {
+        if (!Files.isDirectory(directory)) {
+            return false;
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.anyMatch(file -> file.getFileName().toString().endsWith(SUFFIX));
+        } catch (IOException failure) {
+            return true;
+        }
+    }
+
     /** Every readable crew, newest first. */
     List<Crew> list() {
         if (!Files.isDirectory(directory)) {

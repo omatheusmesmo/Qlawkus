@@ -273,8 +273,18 @@ Brag tools until their database is configured, and the self-observe tools while
 An extension does the same for its own `@QlawTool` bean by implementing
 `ConditionalTool`.
 
-On a new instance of the reference distribution the model receives 88 tools in about
-55,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
+A tool that only acts on something that is already there waits for it: the status and
+output of a background job, the input of an open terminal, the control of a running crew,
+the scripts of a saved skill, the cancellation of a scheduled task, the tools of an MCP
+connection. The tool that creates the thing is always offered, and so is the one that
+lists what exists. Once there is a job, `jobStatus` is there in the next round of the same
+turn. A conversation that has used one of these tools keeps the whole group. A crew worker
+gets the tools of its grant from the start, and with Tool Search on nothing waits, because
+the search already leaves them out. An extension does the same for its own bean by
+implementing `FollowUpTools`.
+
+On a new instance of the reference distribution the model receives 62 tools in about
+43,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
 either grows past its stated size, or when a single definition does.
 
 Set `qlawkus.agent.toolkits.enabled=true` to leave out the tools that are used once in a
@@ -283,7 +293,8 @@ permission proposals. The model gets one small tool instead, `openToolkit`, whic
 these toolkits. When it opens one, the tools are there in the next round of the same turn,
 in the console, over REST and in Discord or Telegram. Approvals and permissions apply to
 them as before. A toolkit stays open while the answer that opened it is in the
-conversation. On the same instance this leaves 67 tools in about 42,000 characters. It costs one more model call when a toolkit
+conversation. On the same instance this leaves 50 tools in about 32,000 characters.
+It costs one more model call when a toolkit
 is needed, and depends on the model looking for the tool it does not see, so it is off by
 default. A crew worker is not affected: it gets the tools of its grant.
 

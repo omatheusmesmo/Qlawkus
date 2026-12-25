@@ -190,6 +190,10 @@ public class DynamicTaskScheduler {
         return new TaskView(scheduled, nextFire);
     }
 
+    public boolean hasTasks() {
+        return !tasks.isEmpty();
+    }
+
     public List<TaskView> list() {
         return tasks.values().stream()
                 .sorted(Comparator.comparing(ScheduledTask::createdAt))

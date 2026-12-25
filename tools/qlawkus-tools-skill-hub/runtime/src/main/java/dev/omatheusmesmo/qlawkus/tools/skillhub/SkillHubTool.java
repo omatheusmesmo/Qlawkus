@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.tools.skillhub;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import com.fasterxml.jackson.databind.JsonNode;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.langchain4j.agent.tool.P;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -42,7 +44,9 @@ import java.util.stream.Collectors;
 @QlawTool
 @Toolkit(name = "skill-hub", description = "search, install, update and publish skills")
 @ApplicationScoped
-public class SkillHubTool implements ApprovalSummary {
+public class SkillHubTool implements ApprovalSummary, FollowUpTools {
+
+  private static final Set<String> FOLLOW_UPS = Set.of("updateSkill", "publishSkill");
 
   private static final String NOT_APPROVED =
       "Nothing was written: this change needs the owner's approval, which the platform asks for. Do not "
@@ -57,6 +61,16 @@ public class SkillHubTool implements ApprovalSummary {
     this.skillHub = skillHub;
     this.skillStore = skillStore;
     this.config = config;
+  }
+
+  @Override
+  public Set<String> followUps() {
+    return FOLLOW_UPS;
+  }
+
+  @Override
+  public boolean hasSubject(String toolName, String conversation) {
+    return !skillStore.isEmpty();
   }
 
   @Tool("""

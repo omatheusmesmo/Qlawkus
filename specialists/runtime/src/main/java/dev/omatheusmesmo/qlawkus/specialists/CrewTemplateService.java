@@ -58,6 +58,10 @@ public class CrewTemplateService {
         this.clock = clock;
     }
 
+    boolean hasTemplates() {
+        return store.hasTemplates();
+    }
+
     public synchronized List<CrewTemplate> list() {
         return store.list();
     }

@@ -99,7 +99,7 @@ class DebugHistoryTest {
 
         var tools = events.stream().filter(event -> event.kind().equals("tool")).toList();
         assertEquals(List.of("EXECUTED", "REQUESTED"), tools.stream().map(DebugEntry::outcome).toList());
-        assertEquals("cancelScheduledTask", tools.getFirst().subject());
+        assertEquals("viewSkill", tools.getFirst().subject());
         assertEquals(tools.getFirst().callId(), tools.getLast().callId());
         assertEquals(tools.getFirst().invocationId(), tools.getLast().invocationId());
         assertFalse(tools.toString().contains("private-tool-argument"));
@@ -132,7 +132,7 @@ class DebugHistoryTest {
         String tool = """
                 {"model":"gemma4:e2b","created_at":"2026-04-25T00:00:00Z",
                  "message":{"role":"assistant","content":"","tool_calls":[
-                   {"function":{"name":"cancelScheduledTask","arguments":{"taskId":"private-tool-argument"}}}]},
+                   {"function":{"name":"viewSkill","arguments":{"name":"private-tool-argument"}}}]},
                  "done":true,"done_reason":"stop","prompt_eval_count":5,"eval_count":3}
                 """;
         String reply = """
