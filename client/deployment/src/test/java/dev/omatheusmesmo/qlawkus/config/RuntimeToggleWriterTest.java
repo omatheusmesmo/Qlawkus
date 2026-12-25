@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 import java.nio.file.Path;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Uses the real {@link ConfigMetadataIndex} (built from whatever {@code quarkus-config-doc} metadata
@@ -19,8 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
  * {@code client} rather than synthetic ones.
  */
 class RuntimeToggleWriterTest {
-private static final ObjectMapper JSON = JsonMapper.builder().build();
-
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private static final ConfigMetadataIndex METADATA = new ConfigMetadataIndex(JSON);
 

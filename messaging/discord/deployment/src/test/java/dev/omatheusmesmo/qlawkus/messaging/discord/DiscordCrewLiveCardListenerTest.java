@@ -8,16 +8,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class DiscordCrewLiveCardListenerTest {
 
@@ -30,7 +32,8 @@ class DiscordCrewLiveCardListenerTest {
         when(adapter.isGuildChannel("42")).thenReturn(false);
         when(adapter.sendCard(eq("42"), any())).thenReturn(Uni.createFrom().item(Optional.of("m1")));
         when(adapter.updateCard(eq("42"), eq("m1"), any())).thenReturn(Uni.createFrom().item(Optional.of("m1")));
-        DiscordCrewLiveCardListener listener = new DiscordCrewLiveCardListener(adapter, new DiscordCrewSessions(new InMemorySessionStore()),
+        DiscordCrewLiveCardListener listener = new DiscordCrewLiveCardListener(adapter,
+                new DiscordCrewSessions(new InMemorySessionStore()),
                 mock(DiscordPresence.class));
 
         listener.onCrewLiveCard(event(CardState.WORKING, CrewLiveCardEvent.Phase.STARTED));

@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.format;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import java.util.EnumMap;
+import java.util.Map;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import java.util.EnumMap;
-import java.util.Map;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 
 @ApplicationScoped
 public class FormatterRegistry {
@@ -30,9 +31,13 @@ public class FormatterRegistry {
 
     private static final MessageFormatter PLAIN_TEXT_FALLBACK = new MessageFormatter() {
         @Override
-        public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
+        public MessagingFormat format() {
+            return MessagingFormat.PLAIN_TEXT;
+        }
 
         @Override
-        public String format(String text) { return text == null ? "" : text; }
+        public String format(String text) {
+            return text == null ? "" : text;
+        }
     };
 }

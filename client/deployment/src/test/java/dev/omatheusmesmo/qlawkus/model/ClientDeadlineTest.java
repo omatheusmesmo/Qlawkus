@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * The deadline must be armed for an OpenAI compatible tier as the application is configured, not only when

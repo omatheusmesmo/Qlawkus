@@ -11,10 +11,11 @@ class McpCatalogPageTest {
         String text = "x" + "😀".repeat(30);
         int frame = McpOutput.page(id, "", 128, 0).length();
         int header = ("Next: " + text.length() + "\n").length();
-        for (int limit : new int[] {0, frame - 1, frame, frame + header - 1, frame + header, frame + header + 1}) {
+        for (int limit : new int[] { 0, frame - 1, frame, frame + header - 1, frame + header, frame + header + 1 }) {
             String page = McpOutput.page(id, text, limit, 1);
             assertTrue(page.length() <= limit, page);
-            if (limit > 0) assertTrue(page.startsWith("Error:"), page);
+            if (limit > 0)
+                assertTrue(page.startsWith("Error:"), page);
         }
         String first = McpOutput.page(id, text, frame + header + 2, 1);
         assertTrue(first.startsWith("Next: 3\n"), first);
@@ -23,7 +24,7 @@ class McpCatalogPageTest {
 
     @Test
     void rejectsOffsetsOutsideTheTextOrInsideASurrogatePair() {
-        for (int offset : new int[] {-1, 1, 3}) {
+        for (int offset : new int[] { -1, 1, 3 }) {
             assertTrue(McpOutput.page("docs", "😀", 128, offset).startsWith("Error:"));
         }
     }

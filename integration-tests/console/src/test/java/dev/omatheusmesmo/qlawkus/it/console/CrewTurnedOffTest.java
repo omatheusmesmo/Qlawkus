@@ -9,15 +9,18 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @ConnectWireMock
@@ -45,7 +48,7 @@ class CrewTurnedOffTest {
                 .then().statusCode(200).body(containsString("Hello."));
 
         wiremock.verifyThat(postRequestedFor(urlEqualTo(PRIMARY)).withRequestBody(containing("\"runSpecialists\"")));
-        for (String tool : new String[] {"startCrew", "crewStatus", "cancelCrew"}) {
+        for (String tool : new String[] { "startCrew", "crewStatus", "cancelCrew" }) {
             wiremock.verifyThat(0, postRequestedFor(urlEqualTo(PRIMARY))
                     .withRequestBody(containing("\"" + tool + "\"")));
         }

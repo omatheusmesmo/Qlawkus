@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.decision;
 
-import dev.langchain4j.model.ollama.OllamaDecisionModel.OllamaDecisionModelBuilder;
-import io.quarkiverse.langchain4j.ModelBuilderCustomizer;
-import io.quarkiverse.langchain4j.ModelName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.langchain4j.model.ollama.OllamaDecisionModel.OllamaDecisionModelBuilder;
+import io.quarkiverse.langchain4j.ModelBuilderCustomizer;
+import io.quarkiverse.langchain4j.ModelName;
+
 /**
  * Applies {@link OllamaDecisionConfig#model()} to the Ollama decision model. The extension fixes its own
- * {@code model-id} at build time, and the published image must be able to change the model without a rebuild. A decision is not retried: a late one is worth less than the generation it would save.
+ * {@code model-id} at build time, and the published image must be able to change the model without a rebuild. A decision is not
+ * retried: a late one is worth less than the generation it would save.
  */
 @ApplicationScoped
 @ModelName(OllamaDecisionModelName.NAME)

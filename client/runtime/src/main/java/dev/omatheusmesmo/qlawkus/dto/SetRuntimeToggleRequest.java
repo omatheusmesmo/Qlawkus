@@ -9,6 +9,6 @@ import jakarta.validation.constraints.NotBlank;
  * sources are read at startup.
  */
 public record SetRuntimeToggleRequest(
-    @NotBlank String property,
-    @NotBlank String value
-) {}
+        @NotBlank String property,
+        @NotBlank String value) {
+}

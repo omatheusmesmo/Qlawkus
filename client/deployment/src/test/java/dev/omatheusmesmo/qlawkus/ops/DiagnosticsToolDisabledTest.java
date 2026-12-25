@@ -2,13 +2,16 @@ package dev.omatheusmesmo.qlawkus.ops;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestProfile(DiagnosticsToolDisabledTest.DisabledProfile.class)

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class VoiceOriginPolicyTest {
@@ -33,6 +34,6 @@ class VoiceOriginPolicyTest {
     @Test
     void anExplicitlyAllowedOriginIsAcceptedWhateverTheHost() {
         assertTrue(VoiceOriginPolicy.allowed("https://console.example.com", "internal:8080",
-            List.of("https://console.example.com")));
+                List.of("https://console.example.com")));
     }
 }

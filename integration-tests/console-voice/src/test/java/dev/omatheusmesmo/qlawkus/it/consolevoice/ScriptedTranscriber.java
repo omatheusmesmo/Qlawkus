@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.it.consolevoice;
 
-import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
-import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Alternative;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+
+import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
 
 /**
  * Fake speech-to-text. Each transcription returns the next scripted line, with the language the script gave

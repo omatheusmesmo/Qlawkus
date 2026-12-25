@@ -3,6 +3,12 @@ package dev.omatheusmesmo.qlawkus.approval;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -12,9 +18,6 @@ import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 /** The real tool chain and the real conversation memory: what the model was shown decides whether a command waits. */
 @QuarkusTest

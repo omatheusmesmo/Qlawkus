@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
@@ -15,11 +22,6 @@ import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class WhatsAppSessionListTest {
 

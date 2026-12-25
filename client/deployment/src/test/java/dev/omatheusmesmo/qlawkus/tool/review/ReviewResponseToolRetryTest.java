@@ -1,18 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 
 /**
  * Pins the classification logic in {@link ReviewResponseTool#runReviewCommand}: {@code gh} exposes no

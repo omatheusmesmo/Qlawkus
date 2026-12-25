@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.console.crews;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.ws.rs.ForbiddenException;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
@@ -10,22 +21,14 @@ import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.identity.SecurityIdentity;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.ws.rs.ForbiddenException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * The owner's view of background crews: the list, one crew's detail, the fragment the detail polls while the
  * crew runs, and owner actions (answering worker questions, sending notes, and per-worker cancel and retry).
  * Crew-wide cancel is driven from the page against {@code /api/admin/crews/{id}/cancel}.
  *
- * <p>This bean exists only with the specialists extension, which owns the board it reads, and
+ * <p>
+ * This bean exists only with the specialists extension, which owns the board it reads, and
  * {@link CrewsConsoleResource} reaches it through {@code Instance<CrewsRoutes>}. Keeping every specialists type here lets the
  * resource stay registered without naming one.
  */

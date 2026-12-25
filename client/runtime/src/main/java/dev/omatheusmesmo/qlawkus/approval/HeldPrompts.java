@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -9,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Keeps the prompts of requests held in one turn until that turn is over, then offers them together: a request on
@@ -37,7 +38,9 @@ final class HeldPrompts {
         this.notifier = notifier;
     }
 
-    /** Returns {@code true} when the prompt was kept for the end of its turn, {@code false} when the caller must offer it now. */
+    /**
+     * Returns {@code true} when the prompt was kept for the end of its turn, {@code false} when the caller must offer it now.
+     */
     boolean hold(Held held) {
         Optional<AgentTurn> open = AgentTurn.forConversation(held.request().memoryId());
         if (open.isEmpty()) {

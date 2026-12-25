@@ -3,14 +3,33 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.ChatMemory;
-import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import io.quarkiverse.langchain4j.ModelName;
 import io.quarkiverse.langchain4j.compaction.CompactionMessages;
 import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
@@ -29,22 +48,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.common.annotation.Identifier;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
-import java.nio.file.Path;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
 
 /**
  * Replays a scripted long agent task through the compaction profiles with no network and no model. The answering
@@ -53,11 +56,13 @@ import org.junit.jupiter.api.Test;
  * summary can never rescue a fact. The context is read after every tool round, the way the AI service loop reads it
  * before each model call.
  *
- * <p>The stub beans exist only when {@value #FIXTURE_PROPERTY} is set at build time, which only this test's profile
+ * <p>
+ * The stub beans exist only when {@value #FIXTURE_PROPERTY} is set at build time, which only this test's profile
  * does: the beans of a test class are in every test application of the module, and the fixed summarizer would
  * replace the real one in the others.
  *
- * <p>The context window is {@value #CONTEXT_WINDOW} tokens and a tool output is about 5% of it, the ratio of a
+ * <p>
+ * The context window is {@value #CONTEXT_WINDOW} tokens and a tool output is about 5% of it, the ratio of a
  * 6400 token read to the 128000 token window of the production primary model.
  */
 @QuarkusTest
@@ -243,8 +248,7 @@ class LongTurnCompactionFixtureTest {
                 readBefore.add(round.contentTag());
             }
             boolean missing = false;
-            for (int k = Math.max(1, round.number() - LongTurnFixture.LAST_ROUNDS_KEPT + 1); k <= round.number();
-                    k++) {
+            for (int k = Math.max(1, round.number() - LongTurnFixture.LAST_ROUNDS_KEPT + 1); k <= round.number(); k++) {
                 if (script.get(k - 1).isLarge() && !context.contains(LongTurnFixture.fact(k))) {
                     missing = true;
                 }
@@ -308,16 +312,14 @@ class LongTurnCompactionFixtureTest {
         }
     }
 
-    @CompactionEvaluation(conversation = "compaction-evaluation/multi-turn.jsonl",
-            questions = "compaction-evaluation/multi-turn-questions.json", profiles = {OWNER, KEEP_TWO, KEEP_FIVE},
-            minSavings = 0.4)
+    @CompactionEvaluation(conversation = "compaction-evaluation/multi-turn.jsonl", questions = "compaction-evaluation/multi-turn-questions.json", profiles = {
+            OWNER, KEEP_TWO, KEEP_FIVE }, minSavings = 0.4)
     void withOneUserTurnPerRoundEveryProfileKeepsTheTaskAndLosesTheRedReason(CompactionEvaluationReport report) {
         assertEveryProfileKeepsTheTaskAndLosesTheRedReasonAndRoundThree(report);
     }
 
-    @CompactionEvaluation(conversation = "compaction-evaluation/long-turn.jsonl",
-            questions = "compaction-evaluation/long-turn-questions.json", profiles = {OWNER, KEEP_TWO, KEEP_FIVE},
-            minSavings = 0.4)
+    @CompactionEvaluation(conversation = "compaction-evaluation/long-turn.jsonl", questions = "compaction-evaluation/long-turn-questions.json", profiles = {
+            OWNER, KEEP_TWO, KEEP_FIVE }, minSavings = 0.4)
     void withASingleLongTurnEveryProfileKeepsTheTaskAndLosesTheRedReason(CompactionEvaluationReport report) {
         assertEveryProfileKeepsTheTaskAndLosesTheRedReasonAndRoundThree(report);
     }

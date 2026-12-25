@@ -2,8 +2,6 @@ package dev.omatheusmesmo.qlawkus.it.console;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.console.ObservabilityLink;
-import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -14,7 +12,11 @@ import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.console.ObservabilityLink;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * A template reads a record through reflection in a JVM and through a generated resolver in a native

@@ -1,14 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * The Status and Cancel crew buttons of a running crew's card, which only Discord draws, so no other platform
@@ -20,8 +20,7 @@ final class DiscordCrewControls {
 
     private static final String PREFIX = "qcrew:";
     private static final Pattern PAYLOAD = Pattern.compile("qcrew:(status|cancel):([A-Za-z0-9-]{1,64})");
-    private static final String STATUS_TURN =
-            "What is the status of crew %s? Use your crewStatus tool and report briefly.";
+    private static final String STATUS_TURN = "What is the status of crew %s? Use your crewStatus tool and report briefly.";
     private static final String CANCEL_TURN = "Cancel crew %s. Use your cancelCrew tool and confirm in one line.";
 
     private DiscordCrewControls() {

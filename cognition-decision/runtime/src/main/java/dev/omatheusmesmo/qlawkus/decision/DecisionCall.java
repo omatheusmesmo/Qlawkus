@@ -2,6 +2,10 @@ package dev.omatheusmesmo.qlawkus.decision;
 
 import java.time.Duration;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.decision.request.DecisionRequest;
 import dev.langchain4j.model.decision.request.YesNoQuestion;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -9,9 +13,6 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 
 /** Asks one yes/no question to a provider, with a span and a timer that never carry the text. */
 @ApplicationScoped
@@ -42,8 +43,8 @@ class DecisionCall {
                 .setAttribute("qlawkus.decision.question", questionId)
                 .startSpan();
         try (var scope = span.makeCurrent()) {
-            return provider.decisions().decide(request).yesNo(questionId).probability()
-                    >= provider.thresholds().forQuestion(questionId);
+            return provider.decisions().decide(request).yesNo(questionId).probability() >= provider.thresholds()
+                    .forQuestion(questionId);
         } catch (RuntimeException e) {
             span.setStatus(StatusCode.ERROR, e.getClass().getSimpleName());
             throw e;

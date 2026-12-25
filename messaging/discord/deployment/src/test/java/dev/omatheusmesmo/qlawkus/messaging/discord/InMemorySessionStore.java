@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 
 /** A session store that keeps its records in a map and counts how often it is listed or saved. */
 class InMemorySessionStore implements SessionStore {

@@ -3,13 +3,15 @@ package dev.omatheusmesmo.qlawkus.approval;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import java.time.Instant;
-import org.junit.jupiter.api.Test;
 
 class ApprovalCardsTest {
 

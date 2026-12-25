@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.messaging.card.CardDeliveryTarget;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import java.util.Optional;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.card.CardDeliveryTarget;
 
 /**
  * Gives a crew its thread as its place: the detailed finish card and its workers' approval prompts go there when

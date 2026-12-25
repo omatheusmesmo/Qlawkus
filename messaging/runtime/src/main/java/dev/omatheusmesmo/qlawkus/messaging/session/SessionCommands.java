@@ -1,5 +1,22 @@
 package dev.omatheusmesmo.qlawkus.messaging.session;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -15,20 +32,6 @@ import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Owner commands to create, list, resume, close and inspect sessions. They are handled before the model
@@ -59,9 +62,7 @@ public class SessionCommands {
             AgentConfig config,
             WorkingMemoryStore transcripts,
             SessionCompactionTracker compaction,
-            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window",
-                    defaultValue = "32000")
-            int ownerContextWindow) {
+            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window", defaultValue = "32000") int ownerContextWindow) {
         this.store = store;
         this.resolver = resolver;
         this.providers = providers;

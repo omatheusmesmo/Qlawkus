@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * The named starting points for the operation defaults, so the matrix does not have to be filled in

@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import io.quarkus.logging.Log;
-import io.smallrye.faulttolerance.api.TypedGuard;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
+import io.quarkus.logging.Log;
+import io.smallrye.faulttolerance.api.TypedGuard;
 
 /**
  * The naming and policy rules shared by every workload guard. The guards themselves are built by
@@ -51,7 +52,8 @@ public class WorkloadGuards {
      * {@code ModelReadinessCheck}; a metric name is a contract, and renaming one silently breaks the
      * history behind any panel built on it.
      *
-     * <p>Uniqueness is derived here rather than supplied by callers because the library does not
+     * <p>
+     * Uniqueness is derived here rather than supplied by callers because the library does not
      * enforce it: smallrye-fault-tolerance 6.11.2 accepts two guards registering the same breaker
      * name without complaint, and the collision would only show up as a readiness check and a gauge
      * reporting one workload's breaker while another silently kept its own.

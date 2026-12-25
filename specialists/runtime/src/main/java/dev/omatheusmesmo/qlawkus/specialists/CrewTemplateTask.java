@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.util.List;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One fixed worker definition inside a {@link CrewTemplate}. Access ceilings, allowed tool lists, and model

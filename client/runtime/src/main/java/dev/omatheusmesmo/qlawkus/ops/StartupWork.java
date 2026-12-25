@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.ops;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Runs the startup work nobody waits for. Quarkus opens the HTTP port only after every synchronous
  * {@code StartupEvent} observer has returned, so an observer that only logs or refreshes something hands its
  * work over here. Each work runs on its own virtual thread, with a request context as an observer has.
  *
- * <p>{@link StartupWorkShutdownListener} ends what is still running when the application stops.
+ * <p>
+ * {@link StartupWorkShutdownListener} ends what is still running when the application stops.
  */
 @ApplicationScoped
 public class StartupWork {

@@ -5,27 +5,29 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.Map;
+
+import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays.Outcome;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import java.nio.file.Path;
-import java.time.LocalDate;
-import java.util.Map;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A day without a journal is a warning on readiness, not a failure: the agent answers all the same, and the

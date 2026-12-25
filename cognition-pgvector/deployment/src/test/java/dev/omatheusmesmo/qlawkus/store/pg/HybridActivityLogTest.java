@@ -3,15 +3,17 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
-import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
-import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 
 class HybridActivityLogTest {
 

@@ -3,14 +3,17 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
 
 /**
  * The task ledger row of the long-task table (#1030, #1031): the ledger is written from the tool events, so the call

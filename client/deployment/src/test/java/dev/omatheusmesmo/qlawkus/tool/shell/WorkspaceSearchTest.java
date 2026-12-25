@@ -2,18 +2,20 @@ package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.config.FileConfig;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /** Pure filesystem tests: no provider, Quarkus server, child process or external binary. */
 class WorkspaceSearchTest {
@@ -79,7 +81,8 @@ class WorkspaceSearchTest {
         String found = grep().grepFiles("foo\\[bar\\]", null, "*.java", true, false, null, null);
         assertEquals("a.java:2:FoO[bar]\nnested/b.java:1:FOO[bar]", found);
         assertEquals("ignore.txt:1:foo[bar]", grep().grepFiles("foo[bar]", "ignore.txt", null, false, true, 0, null));
-        assertEquals("a.java:1:alpha\na.java:3:omega", grep().grepFiles("^(alpha|omega)$", "a.java", null, null, null, 0, null));
+        assertEquals("a.java:1:alpha\na.java:3:omega",
+                grep().grepFiles("^(alpha|omega)$", "a.java", null, null, null, 0, null));
     }
 
     @Test
@@ -201,8 +204,8 @@ class WorkspaceSearchTest {
     @Test
     void hostileRegexIsFiniteAndDeadlineCannotBecomeUnlimited() throws Exception {
         write("line.txt", "a".repeat(60000) + "!");
-        assertTimeoutPreemptively(Duration.ofSeconds(3), () ->
-                assertEquals("No matches found.", grep().grepFiles("(a+)+$", null, null, null, null, 0, null)));
+        assertTimeoutPreemptively(Duration.ofSeconds(3),
+                () -> assertEquals("No matches found.", grep().grepFiles("(a+)+$", null, null, null, null, 0, null)));
         assertTrue(glob("qlawkus.shell.search.timeout", "0s").globFiles("**", null, null).contains("deadline reached"));
         assertTrue(grep("qlawkus.shell.search.timeout", "0s")
                 .grepFiles("x", null, null, null, null, 0, null).contains("deadline reached"));

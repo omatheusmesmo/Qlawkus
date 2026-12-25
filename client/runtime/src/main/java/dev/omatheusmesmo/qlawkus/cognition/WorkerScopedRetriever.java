@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.List;
+
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
-import java.util.List;
 
 /**
  * Active Memory for every conversation the policy lets see the owner's facts, and nothing for a crew worker

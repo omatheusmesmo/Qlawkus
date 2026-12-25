@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.devui;
 
-import tools.jackson.databind.JsonNode;
-import io.quarkus.devui.tests.DevUIJsonRPCTest;
-import io.quarkus.test.QuarkusDevModeTest;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+
+import io.quarkus.devui.tests.DevUIJsonRPCTest;
+import io.quarkus.test.QuarkusDevModeTest;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Exercises the JSON-RPC methods the live pages call. Only the read side is covered: the job

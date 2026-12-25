@@ -7,6 +7,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.entity.Message;
@@ -15,9 +20,6 @@ import discord4j.core.spec.MessageEditSpec;
 import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.rest.http.client.ClientException;
 import discord4j.rest.json.response.ErrorResponse;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Mono;
 
 class DiscordProgressArchivedThreadTest {

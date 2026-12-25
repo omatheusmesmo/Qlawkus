@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import jakarta.enterprise.inject.Instance;
 import java.util.Iterator;
 import java.util.List;
+
+import jakarta.enterprise.inject.Instance;
+
 import org.junit.jupiter.api.Test;
 
 class PreModelHandlersTest {
@@ -80,7 +82,7 @@ class PreModelHandlersTest {
         PreModelHandlers handlers = handlersOf();
 
         assertFalse(handlers.claims("anything"));
-        Iterator<PreModelHandler> none = List.<PreModelHandler>of().iterator();
+        Iterator<PreModelHandler> none = List.<PreModelHandler> of().iterator();
         assertFalse(none.hasNext());
     }
 }

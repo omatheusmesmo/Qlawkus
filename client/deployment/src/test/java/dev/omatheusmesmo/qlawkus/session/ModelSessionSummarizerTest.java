@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -18,10 +24,6 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.model.SummaryUnavailableException;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ModelSessionSummarizerTest {
 
@@ -54,7 +56,7 @@ class ModelSessionSummarizerTest {
         answer = "The owner shared the token " + TOKEN + " for the deploy.";
 
         String summary = summarizer.summarize("Earlier: used " + TOKEN + ".",
-                List.<ChatMessage>of(UserMessage.from("my token is " + TOKEN), AiMessage.from("noted")));
+                List.<ChatMessage> of(UserMessage.from("my token is " + TOKEN), AiMessage.from("noted")));
 
         assertFalse(requests.get(0).toString().contains(TOKEN), "the request carried the secret");
         assertFalse(summary.contains(TOKEN), "the summary kept the secret");

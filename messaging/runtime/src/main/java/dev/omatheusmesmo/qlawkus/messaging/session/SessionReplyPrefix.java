@@ -1,14 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.session;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
-import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /** Adds a short task prefix on channels that have no native thread or topic for the current session. */
 @ApplicationScoped

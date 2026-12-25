@@ -6,18 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import dev.langchain4j.data.embedding.Embedding;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.output.Response;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.store.FactChunker;
-import dev.omatheusmesmo.qlawkus.store.MemorySource;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,8 +24,21 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.output.Response;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Unit test for the markdown fact backend: files are the source of truth, an in-process embedding
@@ -45,582 +47,582 @@ import org.junit.jupiter.api.io.TempDir;
  * scores 1.0 - no real LLM needed.
  */
 class MarkdownFactStoreTest {
-private static final ObjectMapper JSON = JsonMapper.builder().build();
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
+    @TempDir
+    Path tempDir;
 
-  @TempDir
-  Path tempDir;
+    private static Map<String, Object> source(MemorySource source) {
+        return Map.of("source", source.value());
+    }
 
-  private static Map<String, Object> source(MemorySource source) {
-    return Map.of("source", source.value());
-  }
+    private MarkdownFactStore freshStore(EmbeddingModel model) {
+        MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), model, JSON);
+        store.load();
+        return store;
+    }
 
-  private MarkdownFactStore freshStore(EmbeddingModel model) {
-    MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), model, JSON);
-    store.load();
-    return store;
-  }
+    /**
+     * A cache written by one embedding model holds vectors another cannot be compared with, even at the
+     * same dimension, so a model change must re-embed rather than load them. This is the markdown half
+     * of #357, where NVIDIA's retired 1024 model was replaced by a 2048 one.
+     */
+    @Test
+    void aChangedEmbeddingModelReembedsRatherThanLoadingVectorsItCannotCompareWith() {
+        MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+        before.load();
+        before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
 
-  /**
-   * A cache written by one embedding model holds vectors another cannot be compared with, even at the
-   * same dimension, so a model change must re-embed rather than load them. This is the markdown half
-   * of #357, where NVIDIA's retired 1024 model was replaced by a 2048 one.
-   */
-  @Test
-  void aChangedEmbeddingModelReembedsRatherThanLoadingVectorsItCannotCompareWith() {
-    MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
-    before.load();
-    before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
+        FakeEmbeddingModel successor = new FakeEmbeddingModel(48);
+        MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), successor, "model-b", JSON);
+        after.load();
 
-    FakeEmbeddingModel successor = new FakeEmbeddingModel(48);
-    MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), successor, "model-b", JSON);
-    after.load();
+        assertEquals(1, successor.embedCalls, "the cached vector belongs to another model");
+        assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "and the fact is still found");
+    }
 
-    assertEquals(1, successor.embedCalls, "the cached vector belongs to another model");
-    assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "and the fact is still found");
-  }
+    /**
+     * A model change re-embeds every fact at load, which makes one provider error far more likely to
+     * land there. It must cost that fact, not the store: a load that throws leaves every caller of the
+     * fact store failing, while a skipped fact is simply retried at the next boot, since it was never
+     * cached.
+     */
+    @Test
+    void aFactThatFailsToEmbedAtLoadIsSkippedRatherThanFailingTheStore() {
+        MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+        before.load();
+        before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
+        before.store("a poison fact the provider refuses", source(MemorySource.REMEMBER_TOOL));
 
-  /**
-   * A model change re-embeds every fact at load, which makes one provider error far more likely to
-   * land there. It must cost that fact, not the store: a load that throws leaves every caller of the
-   * fact store failing, while a skipped fact is simply retried at the next boot, since it was never
-   * cached.
-   */
-  @Test
-  void aFactThatFailsToEmbedAtLoadIsSkippedRatherThanFailingTheStore() {
-    MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
-    before.load();
-    before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
-    before.store("a poison fact the provider refuses", source(MemorySource.REMEMBER_TOOL));
+        MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48, "poison"),
+                "model-b", JSON);
 
-    MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48, "poison"),
-        "model-b", JSON);
+        assertDoesNotThrow(after::load, "one fact the provider refuses must not take down the store");
+        assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "the other facts still load");
+    }
 
-    assertDoesNotThrow(after::load, "one fact the provider refuses must not take down the store");
-    assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "the other facts still load");
-  }
+    @Test
+    void anUnchangedEmbeddingModelReusesItsCache() {
+        MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+        before.load();
+        before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
 
-  @Test
-  void anUnchangedEmbeddingModelReusesItsCache() {
-    MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
-    before.load();
-    before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
+        FakeEmbeddingModel same = new FakeEmbeddingModel();
+        new MarkdownFactStore(tempDir.toString(), same, "model-a", JSON).load();
 
-    FakeEmbeddingModel same = new FakeEmbeddingModel();
-    new MarkdownFactStore(tempDir.toString(), same, "model-a", JSON).load();
+        assertEquals(0, same.embedCalls, "a restart with the same model must not call the provider again");
+    }
 
-    assertEquals(0, same.embedCalls, "a restart with the same model must not call the provider again");
-  }
-
-  /**
-   * The transcript archive and the memory tools store facts from different threads, and the provider call sits
-   * between reading the cache and writing it back. A vector lost there is paid for again at every boot that follows.
-   */
-  @Test
-  void factsStoredAtTheSameTimeAllKeepTheirCachedVector() throws Exception {
-    CyclicBarrier bothEmbedding = new CyclicBarrier(2);
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel() {
-      @Override
-      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-        try {
-          bothEmbedding.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException | BrokenBarrierException | TimeoutException e) {
-          throw new IllegalStateException(e);
+    /**
+     * The transcript archive and the memory tools store facts from different threads, and the provider call sits
+     * between reading the cache and writing it back. A vector lost there is paid for again at every boot that follows.
+     */
+    @Test
+    void factsStoredAtTheSameTimeAllKeepTheirCachedVector() throws Exception {
+        CyclicBarrier bothEmbedding = new CyclicBarrier(2);
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                try {
+                    bothEmbedding.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException | BrokenBarrierException | TimeoutException e) {
+                    throw new IllegalStateException(e);
+                }
+                return super.embedAll(segments);
+            }
+        });
+        try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
+            List<Future<?>> stored = Stream.of("the sky is blue", "cats enjoy fish")
+                    .<Future<?>> map(fact -> threads.submit(() -> store.store(fact, source(MemorySource.REMEMBER_TOOL))))
+                    .toList();
+            for (Future<?> one : stored) {
+                one.get(20, TimeUnit.SECONDS);
+            }
         }
-        return super.embedAll(segments);
-      }
-    });
-    try (ExecutorService threads = Executors.newFixedThreadPool(2)) {
-      List<Future<?>> stored = Stream.of("the sky is blue", "cats enjoy fish")
-          .<Future<?>>map(fact -> threads.submit(() -> store.store(fact, source(MemorySource.REMEMBER_TOOL))))
-          .toList();
-      for (Future<?> one : stored) {
-        one.get(20, TimeUnit.SECONDS);
-      }
+
+        FakeEmbeddingModel reopened = new FakeEmbeddingModel();
+        assertEquals(2, freshStore(reopened).indexStatus().indexed());
+        assertEquals(0, reopened.embedCalls, "both vectors were already paid for");
     }
 
-    FakeEmbeddingModel reopened = new FakeEmbeddingModel();
-    assertEquals(2, freshStore(reopened).indexStatus().indexed());
-    assertEquals(0, reopened.embedCalls, "both vectors were already paid for");
-  }
+    /** A process stopped while it wrote the cache leaves half a file, and the cache is only a derived copy. */
+    @Test
+    void aCacheCutShortIsRebuiltRatherThanFailingTheStore() throws IOException {
+        factFile("the sky is blue");
+        freshStore(new FakeEmbeddingModel());
+        Path cache = tempDir.resolve(".embeddings.json");
+        String whole = Files.readString(cache);
+        for (String cut : List.of("", whole.substring(0, whole.length() / 2))) {
+            Files.writeString(cache, cut);
 
-  /** A process stopped while it wrote the cache leaves half a file, and the cache is only a derived copy. */
-  @Test
-  void aCacheCutShortIsRebuiltRatherThanFailingTheStore() throws IOException {
-    factFile("the sky is blue");
-    freshStore(new FakeEmbeddingModel());
-    Path cache = tempDir.resolve(".embeddings.json");
-    String whole = Files.readString(cache);
-    for (String cut : List.of("", whole.substring(0, whole.length() / 2))) {
-      Files.writeString(cache, cut);
+            MarkdownFactStore reopened = assertDoesNotThrow(() -> freshStore(new FakeEmbeddingModel()));
 
-      MarkdownFactStore reopened = assertDoesNotThrow(() -> freshStore(new FakeEmbeddingModel()));
-
-      assertEquals(List.of("the sky is blue"), reopened.search("the sky is blue", 1, 0.0));
-      assertEquals(whole, Files.readString(cache));
-    }
-  }
-
-  /** Every boot reads every vector, and a list of decimal numbers costs more than twice as much to read. */
-  @Test
-  void vectorsAreCachedInBinaryForm() throws IOException {
-    factFile("the sky is blue");
-    freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
-
-    assertFalse(Files.readString(tempDir.resolve(".embeddings.json")).contains("["));
-    assertFalse(Files.readString(tempDir.resolve(".embeddings.added.jsonl")).contains("["));
-  }
-
-  @Test
-  void aCacheOfDecimalNumbersIsReadAndThenConvertedOnce() throws IOException {
-    factFile("the sky is blue");
-    freshStore(new FakeEmbeddingModel());
-    Path cache = tempDir.resolve(".embeddings.json");
-    Map<String, float[]> vectors = new MarkdownFactFiles(tempDir, JSON).loadCache();
-    Files.writeString(cache, JSON.writeValueAsString(vectors));
-    assertTrue(Files.readString(cache).contains("["));
-
-    FakeEmbeddingModel reader = new FakeEmbeddingModel();
-    MarkdownFactStore converted = freshStore(reader);
-
-    assertEquals(0, reader.embedCalls);
-    assertEquals(List.of("the sky is blue"), converted.search("the sky is blue", 1, 0.9));
-    assertFalse(Files.readString(cache).contains("["));
-    FileTime written = FileTime.fromMillis(0);
-    Files.setLastModifiedTime(cache, written);
-    freshStore(reader);
-    assertEquals(written, Files.getLastModifiedTime(cache));
-  }
-
-  @Test
-  void aReleaseWithoutTheBinaryFormStillReadsIt() throws IOException {
-    float[] vector = {0.25f, -1.5e-7f, 3f};
-    MarkdownFactFiles files = new MarkdownFactFiles(tempDir, JSON);
-    files.saveCache(Map.of("example#0", vector));
-
-    Map<String, float[]> read = JSON.readValue(Files.readString(tempDir.resolve(".embeddings.json")),
-        new TypeReference<Map<String, float[]>>() {});
-
-    assertArrayEquals(vector, read.get("example#0"));
-    assertArrayEquals(vector, files.loadCache().get("example#0"));
-  }
-
-  private long markdownFileCount() throws IOException {
-    try (Stream<Path> files = Files.list(tempDir)) {
-      return files.filter(p -> p.getFileName().toString().endsWith(".md")).count();
-    }
-  }
-
-  @Test
-  void anEditedFactUsesTheNewTextAndReusesItsNewVectorOnTheNextBoot() {
-    String before = "Meet in Sydney.";
-    String after = "Meet in London.";
-    freshStore(new FakeEmbeddingModel()).store(before, source(MemorySource.REMEMBER_TOOL));
-    new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(before), after,
-        Map.of("source", MemorySource.REMEMBER_TOOL.value()));
-
-    var reader = new FakeEmbeddingModel();
-    var edited = freshStore(reader);
-    assertEquals(1, reader.embedCalls);
-    assertEquals(List.of(after), edited.search(after, 1, 0.99));
-    assertTrue(edited.search(before, 1, 0.99).isEmpty());
-    var reopened = new FakeEmbeddingModel();
-    freshStore(reopened);
-    assertEquals(0, reopened.embedCalls);
-  }
-
-  @Test
-  void changingDimensionsWithTheSameModelRebuildsIncompatibleVectors() {
-    var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
-    writer.store("Meet in London.", source(MemorySource.REMEMBER_TOOL));
-    var reader = new FakeEmbeddingModel(16);
-    var reopened = new MarkdownFactStore(tempDir.toString(), reader, "model-a", JSON);
-
-    reopened.load();
-
-    assertEquals(1, reader.embedCalls);
-    assertEquals(List.of("Meet in London."), reopened.search("Meet in London.", 1, 0.99));
-  }
-
-  @Test
-  void aLegacyFirstChunkCannotStandInForTheWholeFact() {
-    String text = "Monday in Sydney. Tuesday in London.";
-    String id = FactChunker.factHash(text);
-    factFile(text);
-    new MarkdownFactFiles(tempDir, JSON).saveCache(Map.of(
-        id + "#0", FakeEmbeddingModel.vectorFor("Monday in Sydney.", 32).vector(),
-        id + "#1", FakeEmbeddingModel.vectorFor("Tuesday in London.", 32).vector()));
-
-    var reader = new FakeEmbeddingModel();
-    var store = freshStore(reader);
-    assertEquals(1, reader.embedCalls);
-    assertEquals(List.of(text), store.search(text, 1, 0.99));
-    var reopened = new FakeEmbeddingModel();
-    freshStore(reopened);
-    assertEquals(0, reopened.embedCalls);
-  }
-
-  @Test
-  void retryAfterAnEditIndexesOnlyTheBodyStillOnDisk() {
-    String before = "Meet in Sydney.";
-    String after = "Meet in London.";
-    var files = new MarkdownFactFiles(tempDir, JSON);
-    var model = new FakeEmbeddingModel() {
-      @Override
-      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-        if (embedCalls == 0) {
-          embedCalls++;
-          throw new IllegalStateException("temporary outage");
+            assertEquals(List.of("the sky is blue"), reopened.search("the sky is blue", 1, 0.0));
+            assertEquals(whole, Files.readString(cache));
         }
-        return super.embedAll(segments);
-      }
-    };
-    var store = freshStore(model);
-    assertThrows(IllegalStateException.class, () -> store.store(before, source(MemorySource.REMEMBER_TOOL)));
-    files.write(FactChunker.factHash(before), after, Map.of("source", MemorySource.TRANSCRIPT.value()));
+    }
 
-    store.store(before, source(MemorySource.REMEMBER_TOOL));
-    assertEquals(List.of(after), store.searchBySource(after, MemorySource.TRANSCRIPT.value(), 1, 0.99));
-    assertTrue(store.search(before, 1, 0.99).isEmpty());
-    assertEquals(0, store.indexStatus().unindexed());
-  }
+    /** Every boot reads every vector, and a list of decimal numbers costs more than twice as much to read. */
+    @Test
+    void vectorsAreCachedInBinaryForm() throws IOException {
+        factFile("the sky is blue");
+        freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
 
-  @Test
-  void changingChunkBoundariesDoesNotReuseAnEarlierVectorAtTheSamePosition() {
-    String text = "The weekly report is due on Friday. ".repeat(10).strip();
-    var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), new FactChunker(90, 0), JSON);
-    writer.store(text, source(MemorySource.TRANSCRIPT));
-    var chunker = new FactChunker(150, 0);
-    var reader = new FakeEmbeddingModel();
-    var reopened = new MarkdownFactStore(tempDir.toString(), reader, chunker, JSON);
+        assertFalse(Files.readString(tempDir.resolve(".embeddings.json")).contains("["));
+        assertFalse(Files.readString(tempDir.resolve(".embeddings.added.jsonl")).contains("["));
+    }
 
-    reopened.load();
+    @Test
+    void aCacheOfDecimalNumbersIsReadAndThenConvertedOnce() throws IOException {
+        factFile("the sky is blue");
+        freshStore(new FakeEmbeddingModel());
+        Path cache = tempDir.resolve(".embeddings.json");
+        Map<String, float[]> vectors = new MarkdownFactFiles(tempDir, JSON).loadCache();
+        Files.writeString(cache, JSON.writeValueAsString(vectors));
+        assertTrue(Files.readString(cache).contains("["));
 
-    String first = chunker.chunk(text, Map.of()).getFirst().text();
-    assertTrue(reader.embedCalls > 0);
-    assertEquals(List.of(first), reopened.search(first, 1, 0.99));
-  }
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore converted = freshStore(reader);
 
-  @Test
-  void storesFactAsFileAndRetrievesItByRelevance() {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-    store.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+        assertEquals(0, reader.embedCalls);
+        assertEquals(List.of("the sky is blue"), converted.search("the sky is blue", 1, 0.9));
+        assertFalse(Files.readString(cache).contains("["));
+        FileTime written = FileTime.fromMillis(0);
+        Files.setLastModifiedTime(cache, written);
+        freshStore(reader);
+        assertEquals(written, Files.getLastModifiedTime(cache));
+    }
 
-    List<String> hits = store.search("the sky is blue", 1, 0.0);
+    @Test
+    void aReleaseWithoutTheBinaryFormStillReadsIt() throws IOException {
+        float[] vector = { 0.25f, -1.5e-7f, 3f };
+        MarkdownFactFiles files = new MarkdownFactFiles(tempDir, JSON);
+        files.saveCache(Map.of("example#0", vector));
 
-    assertEquals(1, hits.size());
-    assertEquals("the sky is blue", hits.get(0));
-  }
+        Map<String, float[]> read = JSON.readValue(Files.readString(tempDir.resolve(".embeddings.json")),
+                new TypeReference<Map<String, float[]>>() {
+                });
 
-  @Test
-  void deduplicatesIdenticalContent() throws IOException {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+        assertArrayEquals(vector, read.get("example#0"));
+        assertArrayEquals(vector, files.loadCache().get("example#0"));
+    }
 
-    assertEquals(1, markdownFileCount());
-  }
-
-  @Test
-  void searchBySourceFiltersOutOtherSources() {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("curated fact", source(MemorySource.REMEMBER_TOOL));
-    store.store("raw transcript line", source(MemorySource.TRANSCRIPT));
-
-    List<String> transcripts = store.searchBySource("curated fact", MemorySource.TRANSCRIPT.value(), 10, 0.0);
-
-    assertFalse(transcripts.contains("curated fact"));
-    assertTrue(transcripts.contains("raw transcript line"));
-  }
-
-  @Test
-  void purgeBySourceRemovesOnlyThatSource() {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("curated fact", source(MemorySource.REMEMBER_TOOL));
-    store.store("raw transcript line", source(MemorySource.TRANSCRIPT));
-
-    long purged = store.purgeBySource(MemorySource.TRANSCRIPT.value());
-
-    assertEquals(1, purged);
-    assertEquals(List.of(MemorySource.REMEMBER_TOOL.value()), store.listSources());
-    assertEquals(List.of("curated fact"), store.search("curated fact", 1, 0.0));
-  }
-
-  @Test
-  void purgeAllClearsFactsAndFiles() throws IOException {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("one", source(MemorySource.REMEMBER_TOOL));
-    store.store("two", source(MemorySource.REMEMBER_TOOL));
-
-    long purged = store.purgeAll();
-
-    assertEquals(2, purged);
-    assertEquals(0, markdownFileCount());
-    assertTrue(store.search("one", 5, 0.0).isEmpty());
-  }
-
-  @Test
-  void reloadUsesEmbeddingCacheAndDoesNotReembed() {
-    FakeEmbeddingModel writer = new FakeEmbeddingModel();
-    MarkdownFactStore first = freshStore(writer);
-    first.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-
-    FakeEmbeddingModel reader = new FakeEmbeddingModel();
-    MarkdownFactStore second = freshStore(reader);
-
-    assertEquals(0, reader.embedCalls, "reload must hit the cache, not re-embed stored facts");
-    assertEquals(List.of("the sky is blue"), second.search("the sky is blue", 1, 0.0));
-  }
-
-  /**
-   * Two facts are stored after every turn (the transcript of both messages), so storing one must cost one
-   * vector, not a parse and a rewrite of every vector the agent has.
-   */
-  @Test
-  void storingAFactLeavesTheExistingCacheUnreadAndUnwritten() throws IOException {
-    factFile("the sky is blue");
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    Path snapshot = tempDir.resolve(".embeddings.json");
-    Files.writeString(snapshot, "whoever reads this fails, whoever writes it replaces it");
-
-    store.store("cats enjoy fish", source(MemorySource.TRANSCRIPT));
-
-    assertEquals("whoever reads this fails, whoever writes it replaces it", Files.readString(snapshot));
-  }
-
-  @Test
-  void vectorsStoredAfterTheCacheWasWrittenAreReusedToo() {
-    factFile("the sky is blue");
-    freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
-
-    FakeEmbeddingModel reader = new FakeEmbeddingModel();
-    MarkdownFactStore reloaded = freshStore(reader);
-
-    assertEquals(0, reader.embedCalls);
-    assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
-  }
-
-  @Test
-  void aVectorCutShortByACrashCostsOnlyThatFact() throws IOException {
-    MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
-    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-    store.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
-    Path added = tempDir.resolve(".embeddings.added.jsonl");
-    String lines = Files.readString(added);
-    Files.writeString(added, lines.substring(0, lines.length() - 20));
-
-    FakeEmbeddingModel reader = new FakeEmbeddingModel();
-    MarkdownFactStore reloaded = freshStore(reader);
-
-    assertEquals(1, reader.embedCalls);
-    assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
-  }
-
-  @Test
-  void aVectorIsNeverAddedToTheCacheOfAnotherModel() throws IOException {
-    MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
-    before.load();
-    before.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-    Files.delete(tempDir.resolve(FactChunker.factHash("the sky is blue") + ".md"));
-
-    MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48), "model-b", JSON);
-    after.load();
-    after.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
-
-    MarkdownFactFiles files = new MarkdownFactFiles(tempDir, "model-b", JSON);
-    assertEquals(Set.of(FactChunker.factHash("cats enjoy fish") + "#0"), files.loadCache().keySet());
-  }
-
-  private void factFile(String content) {
-    new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(content), content,
-        Map.of("source", MemorySource.REMEMBER_TOOL.value()));
-  }
-
-  @Test
-  void oversizedFactBecomesOneFileButManySegmentVectors() throws IOException {
-    FakeEmbeddingModel writer = new FakeEmbeddingModel();
-    MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), writer, new FactChunker(100, 10), JSON);
-    store.load();
-    String big = "Alpha beta gamma delta epsilon zeta eta theta iota. ".repeat(15);
-
-    store.store(big, source(MemorySource.TRANSCRIPT));
-
-    assertEquals(1, markdownFileCount(), "an oversized fact is still a single .md file");
-    assertTrue(writer.embedCalls > 1, "content over the budget is embedded as several segments");
-    assertFalse(store.search("alpha beta gamma", 3, 0.0).isEmpty(), "the chunked fact is retrievable");
-
-    FakeEmbeddingModel reader = new FakeEmbeddingModel();
-    MarkdownFactStore reloaded = new MarkdownFactStore(tempDir.toString(), reader, new FactChunker(100, 10), JSON);
-    reloaded.load();
-    assertEquals(0, reader.embedCalls, "reload hits the per-segment cache, not the model");
-  }
-
-  /**
-   * The wiring regression. Metering the fan-out inside {@link FactChunker} reported success before
-   * anything had been embedded, so a store whose model rejects every call still looked healthy. The
-   * meter belongs around the embed, and only a store-level test can prove it is actually attached
-   * there rather than merely available.
-   */
-  @Test
-  void aStoreWhoseEmbeddingModelFailsReportsAFailedFact() {
-    SimpleMeterRegistry registry = new SimpleMeterRegistry();
-    AgentMeters meters = new AgentMeters(registry);
-    MarkdownFactStore store = new MarkdownFactStore(
-        tempDir.toString(), new FailingEmbeddingModel(), new FactChunker(1200, 120), meters, JSON);
-
-    assertThrows(RuntimeException.class,
-        () -> store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL)));
-
-    assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "failure")
-        .counter().count(), "the failed embed must surface as a failed fact");
-  }
-
-  /** A successful store still reports success, so the counter is not merely a failure detector. */
-  @Test
-  void aStoreThatEmbedsCleanlyReportsASuccessfulFact() {
-    SimpleMeterRegistry registry = new SimpleMeterRegistry();
-    AgentMeters meters = new AgentMeters(registry);
-    MarkdownFactStore store = new MarkdownFactStore(
-        tempDir.toString(), new FakeEmbeddingModel(), new FactChunker(1200, 120), meters, JSON);
-    store.load();
-
-    store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
-
-    assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "success")
-        .counter().count());
-  }
-
-  private static final String TRANSCRIPT = "The weekly report is due on Friday. ".repeat(12).strip();
-
-  private MarkdownFactStore failingOnSecondChunk() {
-    var model = new FakeEmbeddingModel() {
-      @Override
-      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-        if (embedCalls == 1) {
-          embedCalls++;
-          throw new IllegalStateException("temporary outage");
+    private long markdownFileCount() throws IOException {
+        try (Stream<Path> files = Files.list(tempDir)) {
+            return files.filter(p -> p.getFileName().toString().endsWith(".md")).count();
         }
-        return super.embedAll(segments);
-      }
-    };
-    var store = new MarkdownFactStore(tempDir.toString(), model, new FactChunker(100, 0), JSON);
-    assertThrows(IllegalStateException.class, () -> store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT)));
-    assertEquals(1, store.indexStatus().unindexed());
-    return store;
-  }
+    }
 
-  @Test
-  void aPartialWriteNeverLeavesSearchableSegmentsEvenAfterPurge() {
-    var store = failingOnSecondChunk();
-    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
-    assertEquals(0, store.indexStatus().total());
-    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
-  }
+    @Test
+    void anEditedFactUsesTheNewTextAndReusesItsNewVectorOnTheNextBoot() {
+        String before = "Meet in Sydney.";
+        String after = "Meet in London.";
+        freshStore(new FakeEmbeddingModel()).store(before, source(MemorySource.REMEMBER_TOOL));
+        new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(before), after,
+                Map.of("source", MemorySource.REMEMBER_TOOL.value()));
 
-  @Test
-  void aFailedFactCanBeRetriedWithoutRestartingOrDuplicatingItsFirstChunk() throws IOException {
-    var store = failingOnSecondChunk();
-    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
-    store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
-    assertEquals(1, markdownFileCount());
-    assertEquals(1, store.indexStatus().indexed());
-    assertEquals(0, store.indexStatus().unindexed());
-    assertEquals(new FactChunker(100, 0).chunk(TRANSCRIPT, Map.of()).size(),
-        store.searchBySource("weekly report", MemorySource.TRANSCRIPT.value(), 20, 0.0).size());
-    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
-    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
-  }
+        var reader = new FakeEmbeddingModel();
+        var edited = freshStore(reader);
+        assertEquals(1, reader.embedCalls);
+        assertEquals(List.of(after), edited.search(after, 1, 0.99));
+        assertTrue(edited.search(before, 1, 0.99).isEmpty());
+        var reopened = new FakeEmbeddingModel();
+        freshStore(reopened);
+        assertEquals(0, reopened.embedCalls);
+    }
 
-  @Test
-  void aPurgeDuringEmbeddingPreventsTheFinishedWriteFromReappearing() {
-    class PurgingModel extends FakeEmbeddingModel {
-      MarkdownFactStore store;
+    @Test
+    void changingDimensionsWithTheSameModelRebuildsIncompatibleVectors() {
+        var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+        writer.store("Meet in London.", source(MemorySource.REMEMBER_TOOL));
+        var reader = new FakeEmbeddingModel(16);
+        var reopened = new MarkdownFactStore(tempDir.toString(), reader, "model-a", JSON);
 
-      @Override
-      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-        if (embedCalls == 0) {
-          assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+        reopened.load();
+
+        assertEquals(1, reader.embedCalls);
+        assertEquals(List.of("Meet in London."), reopened.search("Meet in London.", 1, 0.99));
+    }
+
+    @Test
+    void aLegacyFirstChunkCannotStandInForTheWholeFact() {
+        String text = "Monday in Sydney. Tuesday in London.";
+        String id = FactChunker.factHash(text);
+        factFile(text);
+        new MarkdownFactFiles(tempDir, JSON).saveCache(Map.of(
+                id + "#0", FakeEmbeddingModel.vectorFor("Monday in Sydney.", 32).vector(),
+                id + "#1", FakeEmbeddingModel.vectorFor("Tuesday in London.", 32).vector()));
+
+        var reader = new FakeEmbeddingModel();
+        var store = freshStore(reader);
+        assertEquals(1, reader.embedCalls);
+        assertEquals(List.of(text), store.search(text, 1, 0.99));
+        var reopened = new FakeEmbeddingModel();
+        freshStore(reopened);
+        assertEquals(0, reopened.embedCalls);
+    }
+
+    @Test
+    void retryAfterAnEditIndexesOnlyTheBodyStillOnDisk() {
+        String before = "Meet in Sydney.";
+        String after = "Meet in London.";
+        var files = new MarkdownFactFiles(tempDir, JSON);
+        var model = new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                if (embedCalls == 0) {
+                    embedCalls++;
+                    throw new IllegalStateException("temporary outage");
+                }
+                return super.embedAll(segments);
+            }
+        };
+        var store = freshStore(model);
+        assertThrows(IllegalStateException.class, () -> store.store(before, source(MemorySource.REMEMBER_TOOL)));
+        files.write(FactChunker.factHash(before), after, Map.of("source", MemorySource.TRANSCRIPT.value()));
+
+        store.store(before, source(MemorySource.REMEMBER_TOOL));
+        assertEquals(List.of(after), store.searchBySource(after, MemorySource.TRANSCRIPT.value(), 1, 0.99));
+        assertTrue(store.search(before, 1, 0.99).isEmpty());
+        assertEquals(0, store.indexStatus().unindexed());
+    }
+
+    @Test
+    void changingChunkBoundariesDoesNotReuseAnEarlierVectorAtTheSamePosition() {
+        String text = "The weekly report is due on Friday. ".repeat(10).strip();
+        var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), new FactChunker(90, 0), JSON);
+        writer.store(text, source(MemorySource.TRANSCRIPT));
+        var chunker = new FactChunker(150, 0);
+        var reader = new FakeEmbeddingModel();
+        var reopened = new MarkdownFactStore(tempDir.toString(), reader, chunker, JSON);
+
+        reopened.load();
+
+        String first = chunker.chunk(text, Map.of()).getFirst().text();
+        assertTrue(reader.embedCalls > 0);
+        assertEquals(List.of(first), reopened.search(first, 1, 0.99));
+    }
+
+    @Test
+    void storesFactAsFileAndRetrievesItByRelevance() {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+        store.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+        List<String> hits = store.search("the sky is blue", 1, 0.0);
+
+        assertEquals(1, hits.size());
+        assertEquals("the sky is blue", hits.get(0));
+    }
+
+    @Test
+    void deduplicatesIdenticalContent() throws IOException {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(1, markdownFileCount());
+    }
+
+    @Test
+    void searchBySourceFiltersOutOtherSources() {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("curated fact", source(MemorySource.REMEMBER_TOOL));
+        store.store("raw transcript line", source(MemorySource.TRANSCRIPT));
+
+        List<String> transcripts = store.searchBySource("curated fact", MemorySource.TRANSCRIPT.value(), 10, 0.0);
+
+        assertFalse(transcripts.contains("curated fact"));
+        assertTrue(transcripts.contains("raw transcript line"));
+    }
+
+    @Test
+    void purgeBySourceRemovesOnlyThatSource() {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("curated fact", source(MemorySource.REMEMBER_TOOL));
+        store.store("raw transcript line", source(MemorySource.TRANSCRIPT));
+
+        long purged = store.purgeBySource(MemorySource.TRANSCRIPT.value());
+
+        assertEquals(1, purged);
+        assertEquals(List.of(MemorySource.REMEMBER_TOOL.value()), store.listSources());
+        assertEquals(List.of("curated fact"), store.search("curated fact", 1, 0.0));
+    }
+
+    @Test
+    void purgeAllClearsFactsAndFiles() throws IOException {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("one", source(MemorySource.REMEMBER_TOOL));
+        store.store("two", source(MemorySource.REMEMBER_TOOL));
+
+        long purged = store.purgeAll();
+
+        assertEquals(2, purged);
+        assertEquals(0, markdownFileCount());
+        assertTrue(store.search("one", 5, 0.0).isEmpty());
+    }
+
+    @Test
+    void reloadUsesEmbeddingCacheAndDoesNotReembed() {
+        FakeEmbeddingModel writer = new FakeEmbeddingModel();
+        MarkdownFactStore first = freshStore(writer);
+        first.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore second = freshStore(reader);
+
+        assertEquals(0, reader.embedCalls, "reload must hit the cache, not re-embed stored facts");
+        assertEquals(List.of("the sky is blue"), second.search("the sky is blue", 1, 0.0));
+    }
+
+    /**
+     * Two facts are stored after every turn (the transcript of both messages), so storing one must cost one
+     * vector, not a parse and a rewrite of every vector the agent has.
+     */
+    @Test
+    void storingAFactLeavesTheExistingCacheUnreadAndUnwritten() throws IOException {
+        factFile("the sky is blue");
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        Path snapshot = tempDir.resolve(".embeddings.json");
+        Files.writeString(snapshot, "whoever reads this fails, whoever writes it replaces it");
+
+        store.store("cats enjoy fish", source(MemorySource.TRANSCRIPT));
+
+        assertEquals("whoever reads this fails, whoever writes it replaces it", Files.readString(snapshot));
+    }
+
+    @Test
+    void vectorsStoredAfterTheCacheWasWrittenAreReusedToo() {
+        factFile("the sky is blue");
+        freshStore(new FakeEmbeddingModel()).store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore reloaded = freshStore(reader);
+
+        assertEquals(0, reader.embedCalls);
+        assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
+    }
+
+    @Test
+    void aVectorCutShortByACrashCostsOnlyThatFact() throws IOException {
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+        store.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+        Path added = tempDir.resolve(".embeddings.added.jsonl");
+        String lines = Files.readString(added);
+        Files.writeString(added, lines.substring(0, lines.length() - 20));
+
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore reloaded = freshStore(reader);
+
+        assertEquals(1, reader.embedCalls);
+        assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
+    }
+
+    @Test
+    void aVectorIsNeverAddedToTheCacheOfAnotherModel() throws IOException {
+        MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+        before.load();
+        before.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+        Files.delete(tempDir.resolve(FactChunker.factHash("the sky is blue") + ".md"));
+
+        MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48), "model-b", JSON);
+        after.load();
+        after.store("cats enjoy fish", source(MemorySource.REMEMBER_TOOL));
+
+        MarkdownFactFiles files = new MarkdownFactFiles(tempDir, "model-b", JSON);
+        assertEquals(Set.of(FactChunker.factHash("cats enjoy fish") + "#0"), files.loadCache().keySet());
+    }
+
+    private void factFile(String content) {
+        new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(content), content,
+                Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+    }
+
+    @Test
+    void oversizedFactBecomesOneFileButManySegmentVectors() throws IOException {
+        FakeEmbeddingModel writer = new FakeEmbeddingModel();
+        MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), writer, new FactChunker(100, 10), JSON);
+        store.load();
+        String big = "Alpha beta gamma delta epsilon zeta eta theta iota. ".repeat(15);
+
+        store.store(big, source(MemorySource.TRANSCRIPT));
+
+        assertEquals(1, markdownFileCount(), "an oversized fact is still a single .md file");
+        assertTrue(writer.embedCalls > 1, "content over the budget is embedded as several segments");
+        assertFalse(store.search("alpha beta gamma", 3, 0.0).isEmpty(), "the chunked fact is retrievable");
+
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore reloaded = new MarkdownFactStore(tempDir.toString(), reader, new FactChunker(100, 10), JSON);
+        reloaded.load();
+        assertEquals(0, reader.embedCalls, "reload hits the per-segment cache, not the model");
+    }
+
+    /**
+     * The wiring regression. Metering the fan-out inside {@link FactChunker} reported success before
+     * anything had been embedded, so a store whose model rejects every call still looked healthy. The
+     * meter belongs around the embed, and only a store-level test can prove it is actually attached
+     * there rather than merely available.
+     */
+    @Test
+    void aStoreWhoseEmbeddingModelFailsReportsAFailedFact() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        AgentMeters meters = new AgentMeters(registry);
+        MarkdownFactStore store = new MarkdownFactStore(
+                tempDir.toString(), new FailingEmbeddingModel(), new FactChunker(1200, 120), meters, JSON);
+
+        assertThrows(RuntimeException.class,
+                () -> store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL)));
+
+        assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "failure")
+                .counter().count(), "the failed embed must surface as a failed fact");
+    }
+
+    /** A successful store still reports success, so the counter is not merely a failure detector. */
+    @Test
+    void aStoreThatEmbedsCleanlyReportsASuccessfulFact() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        AgentMeters meters = new AgentMeters(registry);
+        MarkdownFactStore store = new MarkdownFactStore(
+                tempDir.toString(), new FakeEmbeddingModel(), new FactChunker(1200, 120), meters, JSON);
+        store.load();
+
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "success")
+                .counter().count());
+    }
+
+    private static final String TRANSCRIPT = "The weekly report is due on Friday. ".repeat(12).strip();
+
+    private MarkdownFactStore failingOnSecondChunk() {
+        var model = new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                if (embedCalls == 1) {
+                    embedCalls++;
+                    throw new IllegalStateException("temporary outage");
+                }
+                return super.embedAll(segments);
+            }
+        };
+        var store = new MarkdownFactStore(tempDir.toString(), model, new FactChunker(100, 0), JSON);
+        assertThrows(IllegalStateException.class, () -> store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT)));
+        assertEquals(1, store.indexStatus().unindexed());
+        return store;
+    }
+
+    @Test
+    void aPartialWriteNeverLeavesSearchableSegmentsEvenAfterPurge() {
+        var store = failingOnSecondChunk();
+        assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+        assertEquals(0, store.indexStatus().total());
+        assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+    }
+
+    @Test
+    void aFailedFactCanBeRetriedWithoutRestartingOrDuplicatingItsFirstChunk() throws IOException {
+        var store = failingOnSecondChunk();
+        assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+        store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+        assertEquals(1, markdownFileCount());
+        assertEquals(1, store.indexStatus().indexed());
+        assertEquals(0, store.indexStatus().unindexed());
+        assertEquals(new FactChunker(100, 0).chunk(TRANSCRIPT, Map.of()).size(),
+                store.searchBySource("weekly report", MemorySource.TRANSCRIPT.value(), 20, 0.0).size());
+        assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+        assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+    }
+
+    @Test
+    void aPurgeDuringEmbeddingPreventsTheFinishedWriteFromReappearing() {
+        class PurgingModel extends FakeEmbeddingModel {
+            MarkdownFactStore store;
+
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                if (embedCalls == 0) {
+                    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+                }
+                return super.embedAll(segments);
+            }
         }
-        return super.embedAll(segments);
-      }
-    }
-    var model = new PurgingModel();
-    model.store = freshStore(model);
-    model.store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
-    assertEquals(0, model.store.indexStatus().total());
-    assertTrue(model.store.search("weekly report", 10, 0.0).isEmpty());
-  }
-
-  @Test
-  void aMissingCacheCannotLeaveDeletedChunksInMemory() throws IOException {
-    var store = freshStore(new FakeEmbeddingModel());
-    store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
-    Files.delete(tempDir.resolve(".embeddings.added.jsonl"));
-
-    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
-    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
-  }
-
-  /** An embedding model that always rejects, standing in for a provider outage. */
-  private static final class FailingEmbeddingModel implements EmbeddingModel {
-
-    @Override
-    public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-      throw new IllegalStateException("embedding provider is down");
+        var model = new PurgingModel();
+        model.store = freshStore(model);
+        model.store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+        assertEquals(0, model.store.indexStatus().total());
+        assertTrue(model.store.search("weekly report", 10, 0.0).isEmpty());
     }
 
-    @Override
-    public int dimension() {
-      return 32;
-    }
-  }
+    @Test
+    void aMissingCacheCannotLeaveDeletedChunksInMemory() throws IOException {
+        var store = freshStore(new FakeEmbeddingModel());
+        store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+        Files.delete(tempDir.resolve(".embeddings.added.jsonl"));
 
-  /** Deterministic, offline embedding model: same text always yields the same vector. */
-  private static class FakeEmbeddingModel implements EmbeddingModel {
-
-    int embedCalls = 0;
-    private final int dimension;
-    private final String refused;
-
-    FakeEmbeddingModel() {
-      this(32);
+        assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+        assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
     }
 
-    FakeEmbeddingModel(int dimension) {
-      this(dimension, null);
-    }
+    /** An embedding model that always rejects, standing in for a provider outage. */
+    private static final class FailingEmbeddingModel implements EmbeddingModel {
 
-    FakeEmbeddingModel(int dimension, String refused) {
-      this.dimension = dimension;
-      this.refused = refused;
-    }
-
-    @Override
-    public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
-      embedCalls += segments.size();
-      List<Embedding> embeddings = new ArrayList<>();
-      for (TextSegment segment : segments) {
-        if (refused != null && segment.text().contains(refused)) {
-          throw new IllegalStateException("the provider refused this input");
+        @Override
+        public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+            throw new IllegalStateException("embedding provider is down");
         }
-        embeddings.add(vectorFor(segment.text(), dimension));
-      }
-      return Response.from(embeddings);
+
+        @Override
+        public int dimension() {
+            return 32;
+        }
     }
 
-    @Override
-    public int dimension() {
-      return dimension;
-    }
+    /** Deterministic, offline embedding model: same text always yields the same vector. */
+    private static class FakeEmbeddingModel implements EmbeddingModel {
 
-    private static Embedding vectorFor(String text, int dimension) {
-      Random random = new Random(text.hashCode());
-      float[] vector = new float[dimension];
-      for (int i = 0; i < vector.length; i++) {
-        vector[i] = random.nextFloat() * 2 - 1;
-      }
-      return Embedding.from(vector);
+        int embedCalls = 0;
+        private final int dimension;
+        private final String refused;
+
+        FakeEmbeddingModel() {
+            this(32);
+        }
+
+        FakeEmbeddingModel(int dimension) {
+            this(dimension, null);
+        }
+
+        FakeEmbeddingModel(int dimension, String refused) {
+            this.dimension = dimension;
+            this.refused = refused;
+        }
+
+        @Override
+        public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+            embedCalls += segments.size();
+            List<Embedding> embeddings = new ArrayList<>();
+            for (TextSegment segment : segments) {
+                if (refused != null && segment.text().contains(refused)) {
+                    throw new IllegalStateException("the provider refused this input");
+                }
+                embeddings.add(vectorFor(segment.text(), dimension));
+            }
+            return Response.from(embeddings);
+        }
+
+        @Override
+        public int dimension() {
+            return dimension;
+        }
+
+        private static Embedding vectorFor(String text, int dimension) {
+            Random random = new Random(text.hashCode());
+            float[] vector = new float[dimension];
+            for (int i = 0; i < vector.length; i++) {
+                vector[i] = random.nextFloat() * 2 - 1;
+            }
+            return Embedding.from(vector);
+        }
     }
-  }
 }

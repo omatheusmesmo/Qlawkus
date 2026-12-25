@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
@@ -10,10 +16,6 @@ import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Background self-review of long-term memory (inspired by Hermes' self-improvement loop). The
@@ -25,62 +27,63 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @ApplicationScoped
 public class MemoryReviewJob {
-  @Inject
-  AgentMeters meters;
+    @Inject
+    AgentMeters meters;
 
+    @Inject
+    FactStore factStore;
 
-  @Inject
-  FactStore factStore;
+    @Inject
+    DuplicateJudges judges;
 
-  @Inject
-  DuplicateJudges judges;
+    @Inject
+    MemoryReviewConfig config;
 
-  @Inject
-  MemoryReviewConfig config;
+    @Inject
+    ActivityLog activityLog;
 
-  @Inject
-  ActivityLog activityLog;
-
-  @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
-  void review() {
-    WorkloadContext.runAs(WorkloadContext.BATCH,
-        () -> meters.timeJob("memory-review", this::reviewNow));
-  }
-
-  private final AtomicBoolean reviewing = new AtomicBoolean();
-  private DuplicateReview.Position after = DuplicateReview.Position.START;
-
-  public long reviewNow() {
-    if (!reviewing.compareAndSet(false, true)) return 0;
-    try {
-      return reviewPage();
-    } finally {
-      reviewing.set(false);
+    @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
+    void review() {
+        WorkloadContext.runAs(WorkloadContext.BATCH,
+                () -> meters.timeJob("memory-review", this::reviewNow));
     }
-  }
 
-  private long reviewPage() {
-    double similarityThreshold = config.similarityThreshold();
-    double maxCosineDistance = 1.0 - similarityThreshold;
-    long startedNanos = System.nanoTime();
-    JobLog.Run run = JobLog.start("memory-review");
-    String outcome = "failed";
-    try {
-      long expired = factStore.purgeExpired(Instant.now());
-      DuplicateReview review = new DuplicateReview(config.maxJudgeCalls(), after, judges::sameFact);
-      long removed = factStore.reviewDuplicates(maxCosineDistance, review);
-      after = review.next();
-      if (!after.equals(DuplicateReview.Position.START)) meters.turnGate("duplicate-fact", "deferred");
-      run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold)
-          .count("judged", review.judged()).count("remaining", review.deferred());
-      run.finish();
-      outcome = "ok";
-      return removed;
-    } catch (RuntimeException e) {
-      run.fail(e);
-      throw e;
-    } finally {
-      ActivityRecorder.recordJob(activityLog, "memory-review", outcome, startedNanos);
+    private final AtomicBoolean reviewing = new AtomicBoolean();
+    private DuplicateReview.Position after = DuplicateReview.Position.START;
+
+    public long reviewNow() {
+        if (!reviewing.compareAndSet(false, true))
+            return 0;
+        try {
+            return reviewPage();
+        } finally {
+            reviewing.set(false);
+        }
     }
-  }
+
+    private long reviewPage() {
+        double similarityThreshold = config.similarityThreshold();
+        double maxCosineDistance = 1.0 - similarityThreshold;
+        long startedNanos = System.nanoTime();
+        JobLog.Run run = JobLog.start("memory-review");
+        String outcome = "failed";
+        try {
+            long expired = factStore.purgeExpired(Instant.now());
+            DuplicateReview review = new DuplicateReview(config.maxJudgeCalls(), after, judges::sameFact);
+            long removed = factStore.reviewDuplicates(maxCosineDistance, review);
+            after = review.next();
+            if (!after.equals(DuplicateReview.Position.START))
+                meters.turnGate("duplicate-fact", "deferred");
+            run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold)
+                    .count("judged", review.judged()).count("remaining", review.deferred());
+            run.finish();
+            outcome = "ok";
+            return removed;
+        } catch (RuntimeException e) {
+            run.fail(e);
+            throw e;
+        } finally {
+            ActivityRecorder.recordJob(activityLog, "memory-review", outcome, startedNanos);
+        }
+    }
 }

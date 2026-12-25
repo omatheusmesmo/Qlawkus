@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 
 /**
  * The task and owner chat files are mapped by hand so no type needs native reflection. That holds

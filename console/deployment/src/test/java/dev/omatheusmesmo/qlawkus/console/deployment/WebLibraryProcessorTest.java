@@ -4,10 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
-import io.quarkus.maven.dependency.ResolvedDependency;
-import io.quarkus.maven.dependency.ResolvedDependencyBuilder;
-import io.quarkus.paths.PathTree;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,9 +16,15 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
+import io.quarkus.maven.dependency.ResolvedDependency;
+import io.quarkus.maven.dependency.ResolvedDependencyBuilder;
+import io.quarkus.paths.PathTree;
 
 /**
  * Reads the real jars. A test run serves a removed file, because Quarkus takes it out only when it packages the
@@ -47,7 +49,7 @@ class WebLibraryProcessorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"mermaid", "dompurify", "marked"})
+    @ValueSource(strings = { "mermaid", "dompurify", "marked" })
     void aLibraryKeepsItsLicense(String library) {
         assertTrue(keptFiles(library).contains(library + "/LICENSE"), keptFiles(library).toString());
     }

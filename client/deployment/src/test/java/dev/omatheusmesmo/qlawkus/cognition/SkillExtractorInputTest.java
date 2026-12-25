@@ -8,6 +8,13 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -18,114 +25,109 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Answers;
 
 class SkillExtractorInputTest {
 
-  private final List<String> prompts = new ArrayList<>();
-  private final List<List<ChatMessage>> asked = new ArrayList<>();
-  private final SkillExtractorObserver observer = new SkillExtractorObserver();
+    private final List<String> prompts = new ArrayList<>();
+    private final List<List<ChatMessage>> asked = new ArrayList<>();
+    private final SkillExtractorObserver observer = new SkillExtractorObserver();
 
-  @BeforeEach
-  void aModelThatFindsNothing() {
-    observer.chatModel = mock(ChatModel.class);
-    when(observer.chatModel.chat(anyString())).thenAnswer(call -> {
-      prompts.add(call.getArgument(0));
-      return "NONE";
-    });
-    observer.skillStore = mock(SkillStore.class);
-    observer.config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
-    when(observer.config.extractor().enabled()).thenReturn(true);
-    observer.turnGates = mock(TurnGates.class);
-    when(observer.turnGates.worthIt(any(), any())).thenAnswer(call -> {
-      asked.add(call.getArgument(1));
-      return true;
-    });
-  }
-
-  @Test
-  void onlyTheTurnThatJustEndedIsRead() {
-    List<ChatMessage> window = new ArrayList<>();
-    window.add(SystemMessage.from("SYSTEM PROMPT"));
-    for (int i = 0; i < 500; i++) {
-      window.add(UserMessage.from("old question " + i));
-      window.add(AiMessage.from("old answer " + i));
+    @BeforeEach
+    void aModelThatFindsNothing() {
+        observer.chatModel = mock(ChatModel.class);
+        when(observer.chatModel.chat(anyString())).thenAnswer(call -> {
+            prompts.add(call.getArgument(0));
+            return "NONE";
+        });
+        observer.skillStore = mock(SkillStore.class);
+        observer.config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(observer.config.extractor().enabled()).thenReturn(true);
+        observer.turnGates = mock(TurnGates.class);
+        when(observer.turnGates.worthIt(any(), any())).thenAnswer(call -> {
+            asked.add(call.getArgument(1));
+            return true;
+        });
     }
-    window.addAll(deployTurn("done"));
 
-    observer.onChatCompleted(new ChatCompletedEvent(window));
+    @Test
+    void onlyTheTurnThatJustEndedIsRead() {
+        List<ChatMessage> window = new ArrayList<>();
+        window.add(SystemMessage.from("SYSTEM PROMPT"));
+        for (int i = 0; i < 500; i++) {
+            window.add(UserMessage.from("old question " + i));
+            window.add(AiMessage.from("old answer " + i));
+        }
+        window.addAll(deployTurn("done"));
 
-    String prompt = prompts.getFirst();
-    assertFalse(prompt.contains("old question"), "an earlier turn was read again");
-    assertFalse(prompt.contains("SYSTEM PROMPT"));
-    assertTrue(prompt.contains("deploy the site"));
-    assertTrue(prompt.contains("runCommand"), "the steps of a procedure are the tools that ran");
-    assertTrue(prompt.contains("make deploy"));
-    assertTrue(prompt.contains("Deployed."));
-    assertEquals(deployTurn("done"), asked.getFirst(), "the gate judges the same turn");
-  }
+        observer.onChatCompleted(new ChatCompletedEvent(window));
 
-  @Test
-  void aLongTurnIsBounded() {
-    List<ChatMessage> window = new ArrayList<>();
-    window.add(UserMessage.from("deploy the site"));
-    for (int i = 0; i < 100; i++) {
-      window.addAll(round("step-" + i, "x".repeat(20_000)));
+        String prompt = prompts.getFirst();
+        assertFalse(prompt.contains("old question"), "an earlier turn was read again");
+        assertFalse(prompt.contains("SYSTEM PROMPT"));
+        assertTrue(prompt.contains("deploy the site"));
+        assertTrue(prompt.contains("runCommand"), "the steps of a procedure are the tools that ran");
+        assertTrue(prompt.contains("make deploy"));
+        assertTrue(prompt.contains("Deployed."));
+        assertEquals(deployTurn("done"), asked.getFirst(), "the gate judges the same turn");
     }
-    window.add(AiMessage.from("Deployed."));
 
-    observer.onChatCompleted(new ChatCompletedEvent(window));
+    @Test
+    void aLongTurnIsBounded() {
+        List<ChatMessage> window = new ArrayList<>();
+        window.add(UserMessage.from("deploy the site"));
+        for (int i = 0; i < 100; i++) {
+            window.addAll(round("step-" + i, "x".repeat(20_000)));
+        }
+        window.add(AiMessage.from("Deployed."));
 
-    String prompt = prompts.getFirst();
-    assertTrue(prompt.length() < LatestTurn.MAX_CHARS + 2_000, "sent " + prompt.length() + " characters");
-    assertTrue(prompt.contains("deploy the site"), "what the owner asked for is always kept");
-    assertTrue(prompt.contains("Deployed."));
-    assertTrue(prompt.contains("step-99"));
-  }
+        observer.onChatCompleted(new ChatCompletedEvent(window));
 
-  @Test
-  void smallTalkCostsNoModelCall() {
-    observer.onChatCompleted(new ChatCompletedEvent(List.of(
-        UserMessage.from("good morning"), AiMessage.from("Good morning! What can I do for you today?"))));
+        String prompt = prompts.getFirst();
+        assertTrue(prompt.length() < LatestTurn.MAX_CHARS + 2_000, "sent " + prompt.length() + " characters");
+        assertTrue(prompt.contains("deploy the site"), "what the owner asked for is always kept");
+        assertTrue(prompt.contains("Deployed."));
+        assertTrue(prompt.contains("step-99"));
+    }
 
-    assertEquals(List.of(), prompts);
-    assertEquals(List.of(), asked, "the gate can be a model as well");
-  }
+    @Test
+    void smallTalkCostsNoModelCall() {
+        observer.onChatCompleted(new ChatCompletedEvent(List.of(
+                UserMessage.from("good morning"), AiMessage.from("Good morning! What can I do for you today?"))));
 
-  @Test
-  void aProcedureExplainedInWordsIsRead() {
-    observer.onChatCompleted(new ChatCompletedEvent(List.of(UserMessage.from("how do we publish a release?"),
-        AiMessage.from("""
-            1. Set the version in the project file and open a pull request.
-            2. Wait for the checks and merge it, which pushes the tag.
-            3. Read the draft release notes, add what changed for the owner, and publish them.
-            4. Close the milestone and update the roadmap."""))));
+        assertEquals(List.of(), prompts);
+        assertEquals(List.of(), asked, "the gate can be a model as well");
+    }
 
-    assertEquals(1, prompts.size());
-  }
+    @Test
+    void aProcedureExplainedInWordsIsRead() {
+        observer.onChatCompleted(new ChatCompletedEvent(List.of(UserMessage.from("how do we publish a release?"),
+                AiMessage.from("""
+                        1. Set the version in the project file and open a pull request.
+                        2. Wait for the checks and merge it, which pushes the tag.
+                        3. Read the draft release notes, add what changed for the owner, and publish them.
+                        4. Close the milestone and update the roadmap."""))));
 
-  @Test
-  void aShortTurnThatUsedAToolIsRead() {
-    observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+        assertEquals(1, prompts.size());
+    }
 
-    assertEquals(1, prompts.size());
-  }
+    @Test
+    void aShortTurnThatUsedAToolIsRead() {
+        observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
 
-  private static List<ChatMessage> deployTurn(String result) {
-    List<ChatMessage> turn = new ArrayList<>();
-    turn.add(UserMessage.from("deploy the site"));
-    turn.addAll(round("make deploy", result));
-    turn.add(AiMessage.from("Deployed."));
-    return turn;
-  }
+        assertEquals(1, prompts.size());
+    }
 
-  private static List<ChatMessage> round(String command, String result) {
-    ToolExecutionRequest call = ToolExecutionRequest.builder().id(command).name("runCommand")
-        .arguments("{\"command\":\"" + command + "\"}").build();
-    return List.of(AiMessage.from(call), ToolExecutionResultMessage.from(call, result));
-  }
+    private static List<ChatMessage> deployTurn(String result) {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("deploy the site"));
+        turn.addAll(round("make deploy", result));
+        turn.add(AiMessage.from("Deployed."));
+        return turn;
+    }
+
+    private static List<ChatMessage> round(String command, String result) {
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id(command).name("runCommand")
+                .arguments("{\"command\":\"" + command + "\"}").build();
+        return List.of(AiMessage.from(call), ToolExecutionResultMessage.from(call, result));
+    }
 }

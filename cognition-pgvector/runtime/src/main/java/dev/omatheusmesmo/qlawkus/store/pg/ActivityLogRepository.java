@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
-import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
-import io.quarkus.panache.common.Page;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
+import io.quarkus.hibernate.orm.panache.PanacheQuery;
+import io.quarkus.panache.common.Page;
 
 /**
  * Panache repository for the {@code activity_log} table. Stores identifiers, timing, outcomes,

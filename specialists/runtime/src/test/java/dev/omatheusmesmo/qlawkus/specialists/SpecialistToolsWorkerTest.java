@@ -2,9 +2,10 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 
 class SpecialistToolsWorkerTest {
 

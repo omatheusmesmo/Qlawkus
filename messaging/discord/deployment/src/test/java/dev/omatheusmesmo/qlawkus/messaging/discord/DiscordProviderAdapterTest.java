@@ -1,80 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
-import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
-import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
-import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
-import dev.omatheusmesmo.qlawkus.card.CardAction;
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.card.CardTone;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.OwnedText;
-import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
-import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
-import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
-import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import discord4j.common.util.Snowflake;
-import discord4j.core.GatewayDiscordClient;
-import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
-import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
-import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
-import discord4j.core.event.domain.interaction.InteractionCreateEvent;
-import discord4j.core.object.entity.User;
-import discord4j.core.object.command.Interaction;
-import discord4j.core.event.domain.message.MessageCreateEvent;
-import discord4j.core.event.domain.thread.ThreadChannelDeleteEvent;
-import discord4j.core.event.domain.thread.ThreadChannelUpdateEvent;
-import discord4j.core.object.entity.Attachment;
-import discord4j.core.object.entity.Message;
-import discord4j.core.object.entity.channel.MessageChannel;
-import discord4j.core.spec.MessageCreateFields;
-import discord4j.core.spec.InteractionCallbackSpecDeferEditMono;
-import discord4j.core.spec.InteractionReplyEditSpec;
-import discord4j.core.spec.MessageCreateSpec;
-import discord4j.discordjson.Id;
-import discord4j.discordjson.json.ApplicationEmojiDataList;
-import discord4j.discordjson.json.EmojiData;
-import discord4j.discordjson.json.MessageCreateRequest;
-import discord4j.discordjson.json.MessageData;
-import discord4j.discordjson.json.MessageEditRequest;
-import discord4j.gateway.GatewayClient;
-import discord4j.gateway.GatewayClientGroup;
-import discord4j.rest.RestClient;
-import discord4j.rest.service.EmojiService;
-import discord4j.rest.entity.RestChannel;
-import discord4j.rest.entity.RestMessage;
-import discord4j.rest.http.client.ClientException;
-import discord4j.rest.http.client.ClientRequest;
-import discord4j.rest.json.response.ErrorResponse;
-import io.netty.handler.codec.http.HttpMethod;
-import io.netty.handler.codec.http.HttpResponseStatus;
-import io.smallrye.mutiny.Uni;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
-import reactor.netty.http.client.HttpClientResponse;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
-import org.mockito.Mockito;
-
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,10 +13,85 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.eclipse.microprofile.health.HealthCheckResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
+import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
+import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
+import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import discord4j.common.util.Snowflake;
+import discord4j.core.GatewayDiscordClient;
+import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
+import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
+import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
+import discord4j.core.event.domain.message.MessageCreateEvent;
+import discord4j.core.event.domain.thread.ThreadChannelDeleteEvent;
+import discord4j.core.event.domain.thread.ThreadChannelUpdateEvent;
+import discord4j.core.object.command.Interaction;
+import discord4j.core.object.entity.Attachment;
+import discord4j.core.object.entity.Message;
+import discord4j.core.object.entity.User;
+import discord4j.core.object.entity.channel.MessageChannel;
+import discord4j.core.spec.InteractionCallbackSpecDeferEditMono;
+import discord4j.core.spec.InteractionReplyEditSpec;
+import discord4j.core.spec.MessageCreateFields;
+import discord4j.core.spec.MessageCreateSpec;
+import discord4j.discordjson.Id;
+import discord4j.discordjson.json.ApplicationEmojiDataList;
+import discord4j.discordjson.json.EmojiData;
+import discord4j.discordjson.json.MessageCreateRequest;
+import discord4j.discordjson.json.MessageData;
+import discord4j.discordjson.json.MessageEditRequest;
+import discord4j.gateway.GatewayClient;
+import discord4j.gateway.GatewayClientGroup;
+import discord4j.rest.RestClient;
+import discord4j.rest.entity.RestChannel;
+import discord4j.rest.entity.RestMessage;
+import discord4j.rest.http.client.ClientException;
+import discord4j.rest.http.client.ClientRequest;
+import discord4j.rest.json.response.ErrorResponse;
+import discord4j.rest.service.EmojiService;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpResponseStatus;
+import io.smallrye.mutiny.Uni;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.netty.http.client.HttpClientResponse;
 
 class DiscordProviderAdapterTest {
 
@@ -194,7 +194,8 @@ class DiscordProviderAdapterTest {
         assertFalse(DiscordConfig.isValidTokenFormat("one.two"));
         assertFalse(DiscordConfig.isValidTokenFormat("one.two.three.four"));
         assertFalse(DiscordConfig.isValidTokenFormat(""));
-        assertFalse(DiscordConfig.isValidTokenFormat("abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
+        assertFalse(DiscordConfig.isValidTokenFormat(
+                "abcdefghijklmnopqrstuvwxyz.ABCDEFGHIJKLMNOPQRSTUVWXYZ.1234567890123456789012345678901234"));
 
         assertFalse(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwx!"));
         assertFalse(DiscordConfig.isValidTokenFormat("MTIzNDU2Nzg5MDEyMzQ1Njcx.Yz9hYw.abcdefghijklmnopqrstuvwx/"));
@@ -285,7 +286,7 @@ class DiscordProviderAdapterTest {
     @Test
     void shutdownCancelsInFlightLogin() {
         Runnable onCancel = Mockito.mock(Runnable.class);
-        adapter.connect(Mono.<GatewayDiscordClient>never().doOnCancel(onCancel));
+        adapter.connect(Mono.<GatewayDiscordClient> never().doOnCancel(onCancel));
 
         assertNull(adapter.stop());
         verify(onCancel).run();
@@ -405,7 +406,7 @@ class DiscordProviderAdapterTest {
         when(unknown.getContentType()).thenReturn(Optional.of("image/jpeg"));
         when(unknown.getUrl()).thenReturn("https://cdn.discordapp.com.example.org/attachments/image.jpg");
         var safeUri = URI.create("https://cdn.discordapp.com/attachments/channel/item/pixel.png");
-        when(downloader.downloadAttachment(safeUri)).thenReturn(new byte[]{1, 2, 3});
+        when(downloader.downloadAttachment(safeUri)).thenReturn(new byte[] { 1, 2, 3 });
 
         var ownerMessage = adapter.mapMessage(message);
 
@@ -414,7 +415,7 @@ class DiscordProviderAdapterTest {
         verifyNoInteractions(downloader);
         assertThrows(AttachmentRejected.class, ownerMessage.attachments().getLast()::read);
         verifyNoInteractions(downloader);
-        assertArrayEquals(new byte[]{1, 2, 3}, ownerMessage.attachments().getFirst().read());
+        assertArrayEquals(new byte[] { 1, 2, 3 }, ownerMessage.attachments().getFirst().read());
         verify(downloader).downloadAttachment(safeUri);
     }
 
@@ -673,7 +674,7 @@ class DiscordProviderAdapterTest {
         when(thread.createMessage(any(MessageCreateSpec.class))).thenReturn(Mono.just(Mockito.mock(Message.class)));
         adapter.connect(Mono.just(gateway));
 
-        adapter.sendFile("777", Optional.of("889"), "report.csv", "text/csv", new byte[] {1})
+        adapter.sendFile("777", Optional.of("889"), "report.csv", "text/csv", new byte[] { 1 })
                 .await().atMost(Duration.ofSeconds(5));
 
         verify(gateway).getChannelById(Snowflake.of("889"));
@@ -707,8 +708,8 @@ class DiscordProviderAdapterTest {
         when(gateway.getChannelById(Snowflake.of("123"))).thenReturn(Mono.just(channel));
         when(channel.createMessage(any(MessageCreateSpec.class)))
                 .thenReturn(Mono.just(Mockito.mock(Message.class)));
-        byte[] pdfBytes = new byte[] {'%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
-                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n'};
+        byte[] pdfBytes = new byte[] { '%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
+                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n' };
         adapter.connect(Mono.just(gateway));
 
         adapter.sendFile("123", "report.pdf", "application/pdf", pdfBytes).await().atMost(Duration.ofSeconds(5));
@@ -744,7 +745,8 @@ class DiscordProviderAdapterTest {
     /** Answers by method name rather than stubbing, so it can be built inside another stubbing's arguments. */
     private static MessageData messageData(String id) {
         return Mockito.mock(MessageData.class, invocation -> "id".equals(invocation.getMethod().getName())
-                ? Id.of(id) : null);
+                ? Id.of(id)
+                : null);
     }
 
     private static ClientException clientRefusal(int status) {
@@ -753,8 +755,8 @@ class DiscordProviderAdapterTest {
             case "getUrl" -> "https://discord.com/api/channels/123/messages";
             default -> null;
         });
-        HttpClientResponse response = Mockito.mock(HttpClientResponse.class, invocation ->
-                "status".equals(invocation.getMethod().getName()) ? HttpResponseStatus.valueOf(status) : null);
+        HttpClientResponse response = Mockito.mock(HttpClientResponse.class,
+                invocation -> "status".equals(invocation.getMethod().getName()) ? HttpResponseStatus.valueOf(status) : null);
         return new ClientException(request, response, new ErrorResponse());
     }
 
@@ -872,7 +874,8 @@ class DiscordProviderAdapterTest {
 
     @Test
     void declaresTheCapabilitiesThisAdapterHasToday() {
-        ChannelCapabilities expected = ChannelCapabilities.of(2000, Feature.NATIVE_THREADS, Feature.BUTTONS, Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
+        ChannelCapabilities expected = ChannelCapabilities.of(2000, Feature.NATIVE_THREADS, Feature.BUTTONS,
+                Feature.PERMISSION_BUTTONS, Feature.COMMAND_MENU, Feature.MESSAGE_EDITING);
 
         assertEquals(expected, adapter.capabilities());
     }

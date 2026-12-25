@@ -1,11 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,10 +12,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
-import static org.awaitility.Awaitility.await;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 
 /**
  * Closing an interactive session started through pty4j without run-as ends every process the shell
@@ -91,7 +92,8 @@ class PtySessionStopTest {
         sessionId = manager.startSession("setsid nohup sleep 300 >/dev/null 2>&1 & echo grandchild=$!; wait", null, null);
         await().atMost(10, TimeUnit.SECONDS).until(() -> output().contains("grandchild="));
         String shown = output();
-        grandchild = Long.parseLong(shown.substring(shown.indexOf("grandchild=") + 11).lines().findFirst().orElseThrow().trim());
+        grandchild = Long
+                .parseLong(shown.substring(shown.indexOf("grandchild=") + 11).lines().findFirst().orElseThrow().trim());
 
         manager.closeSession(sessionId);
         sessionId = null;

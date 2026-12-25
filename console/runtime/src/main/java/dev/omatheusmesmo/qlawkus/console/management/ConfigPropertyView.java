@@ -25,8 +25,7 @@ public record ConfigPropertyView(
         String shadowWarning,
         boolean changed,
         boolean ownerSet,
-        String pending
-) {
+        String pending) {
 
     /** The value the editor's phase filter reads: {@code run} applies on restart, {@code build} on rebuild. */
     public String phaseKey() {

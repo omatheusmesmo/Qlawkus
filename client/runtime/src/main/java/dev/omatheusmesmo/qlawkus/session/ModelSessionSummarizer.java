@@ -1,5 +1,12 @@
 package dev.omatheusmesmo.qlawkus.session;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -14,23 +21,20 @@ import dev.omatheusmesmo.qlawkus.model.CompactionSummaryChatModel;
 import dev.omatheusmesmo.qlawkus.model.SummaryUnavailableException;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkiverse.langchain4j.ModelName;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
 
 /**
  * Summarizes a conversation through the {@code compaction-summary} model, the one compaction already uses: it runs
  * under the batch workload, on the secondary tier, behind the model guard, so a summary never spends the
  * interactive quota.
  *
- * <p>The transcript is scrubbed with {@link SecretRedactor} before it is sent and the answer after it comes back,
+ * <p>
+ * The transcript is scrubbed with {@link SecretRedactor} before it is sent and the answer after it comes back,
  * so a secret the owner pasted never reaches the model through this path nor lands in the stored summary. Only the
  * most recent part of a long transcript is sent, bounded by {@link #MAX_INPUT_CHARS}; the earlier part is already
  * in the previous summary, which is an input too.
  *
- * <p>The length the owner configured is asked for in the prompt and enforced on the answer, while the output cap sent
+ * <p>
+ * The length the owner configured is asked for in the prompt and enforced on the answer, while the output cap sent
  * to the provider is higher by {@link #REASONING_ALLOWANCE_TOKENS}: a reasoning model spends the same cap on its
  * reasoning, and with the bare length it can stop before it writes a word.
  */

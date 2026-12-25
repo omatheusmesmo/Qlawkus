@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Optional;
 
 @ApplicationScoped
 class MessagingArtifactDelivery implements ArtifactDelivery {

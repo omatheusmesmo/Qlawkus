@@ -1,7 +1,9 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -11,20 +13,23 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
 import java.util.UUID;
+
 import javax.sql.DataSource;
+
+import jakarta.inject.Inject;
+
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Pins how the {@code embeddings} column follows the embedding model's dimension. It used to be fixed
  * at {@code vector(1024)} by V4, which forced every provider to 1024; when NVIDIA retired its 1024
  * model and the only successor produced 2048 (#357), nothing could store a vector at all.
  *
- * <p>The column is now sized by a repeatable migration keyed on the dimension, so changing the model
+ * <p>
+ * The column is now sized by a repeatable migration keyed on the dimension, so changing the model
  * re-applies it at the next boot. That rests on a Flyway behavior the first test proves rather than
  * assumes: a repeatable migration's checksum is taken after placeholder replacement.
  */

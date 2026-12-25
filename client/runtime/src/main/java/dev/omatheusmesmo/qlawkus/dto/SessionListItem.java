@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import java.util.List;
 
 /** One row in a session list for the REST API and the console. */
 public record SessionListItem(

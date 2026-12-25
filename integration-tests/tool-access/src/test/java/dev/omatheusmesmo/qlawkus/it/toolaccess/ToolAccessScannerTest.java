@@ -5,6 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.jboss.jandex.Index;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessReport;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
@@ -13,77 +23,121 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
-import org.jboss.jandex.Index;
-import org.junit.jupiter.api.Test;
 
 class ToolAccessScannerTest {
 
     @QlawTool
     static class Inferred {
-        @Tool("a") public String listThings() { return ""; }
-        @Tool("b") public String deleteThing() { return ""; }
-        @Tool("c") public String sendThing() { return ""; }
+        @Tool("a")
+        public String listThings() {
+            return "";
+        }
+
+        @Tool("b")
+        public String deleteThing() {
+            return "";
+        }
+
+        @Tool("c")
+        public String sendThing() {
+            return "";
+        }
     }
 
     @QlawTool
     static class FallsBack {
-        @Tool("a") public String probeThing() { return ""; }
+        @Tool("a")
+        public String probeThing() {
+            return "";
+        }
     }
 
     @QlawTool
     static class MethodOverride {
         @ToolAccess(AccessClass.READ)
-        @Tool("a") public String checkThing() { return ""; }
+        @Tool("a")
+        public String checkThing() {
+            return "";
+        }
+
         @ToolAccess(AccessClass.UPDATE)
-        @Tool("b") public String listThing() { return ""; }
+        @Tool("b")
+        public String listThing() {
+            return "";
+        }
     }
 
     @QlawTool
     @ToolAccess(AccessClass.READ)
     static class BeanLevel {
-        @Tool("a") public String checkOne() { return ""; }
-        @Tool("b") public String showTwo() { return ""; }
+        @Tool("a")
+        public String checkOne() {
+            return "";
+        }
+
+        @Tool("b")
+        public String showTwo() {
+            return "";
+        }
+
         @ToolAccess(AccessClass.DELETE)
-        @Tool("c") public String dropThree() { return ""; }
+        @Tool("c")
+        public String dropThree() {
+            return "";
+        }
     }
 
     @QlawTool
     static class Named {
-        @Tool(name = "renamedTool", value = "a") public String listInternal() { return ""; }
+        @Tool(name = "renamedTool", value = "a")
+        public String listInternal() {
+            return "";
+        }
     }
 
     static class ParentTools {
-        @Tool("a") public String getInherited() { return ""; }
+        @Tool("a")
+        public String getInherited() {
+            return "";
+        }
     }
 
     @QlawTool
     static class Child extends ParentTools {
-        @Tool("b") public String removeOwn() { return ""; }
+        @Tool("b")
+        public String removeOwn() {
+            return "";
+        }
     }
 
     static class NotATool {
-        @Tool("a") public String sendHidden() { return ""; }
+        @Tool("a")
+        public String sendHidden() {
+            return "";
+        }
     }
 
     @QlawTool
     static class NoToolMethods {
-        public String sendNothing() { return ""; }
+        public String sendNothing() {
+            return "";
+        }
     }
 
     @QlawTool
     static class DuplicateOne {
-        @Tool("a") public String listSame() { return ""; }
+        @Tool("a")
+        public String listSame() {
+            return "";
+        }
     }
 
     @QlawTool
     static class DuplicateTwo {
-        @Tool("a") public String listSame() { return ""; }
+        @Tool("a")
+        public String listSame() {
+            return "";
+        }
     }
 
     private static Index index(Class<?>... classes) {

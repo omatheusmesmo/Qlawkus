@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,6 +8,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 
 /**
  * Answers {@code /status} (or bare {@code /btw}) and configured live status phrases directly from

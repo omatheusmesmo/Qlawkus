@@ -10,6 +10,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
@@ -19,12 +27,6 @@ import discord4j.discordjson.json.ApplicationEmojiDataList;
 import discord4j.discordjson.json.EmojiData;
 import discord4j.rest.RestClient;
 import discord4j.rest.service.EmojiService;
-import java.io.IOException;
-import java.time.Duration;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
 import reactor.core.publisher.Mono;
 
 class DiscordTurnReactionsTest {

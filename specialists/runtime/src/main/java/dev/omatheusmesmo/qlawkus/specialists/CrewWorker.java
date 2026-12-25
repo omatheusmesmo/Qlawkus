@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One worker on the board, with what it was granted, the model tier it runs on, the approvals decided for it,

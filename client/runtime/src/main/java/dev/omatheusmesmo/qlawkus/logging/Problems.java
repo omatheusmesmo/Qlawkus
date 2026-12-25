@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.logging;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.langchain4j.exception.HttpException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
@@ -13,6 +8,14 @@ import java.util.IdentityHashMap;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.langchain4j.exception.HttpException;
 
 /**
  * Describes a failure for a WARN or ERROR line: the exception type, the HTTP status when a
@@ -28,12 +31,9 @@ public final class Problems {
     private static final String INSUFFICIENT_SCOPE = "insufficient_scope";
     private static final String ACCESS_DENIED = "access_denied";
 
-    private static final String INVALID_GRANT_ACTION =
-            "The refresh token was revoked or expired: re-authorize Google.";
-    private static final String BAD_CLIENT_ACTION =
-            "The Google client id or secret is wrong: check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.";
-    private static final String CONSENT_DECLINED_ACTION =
-            "The owner declined the consent screen; start authorization again.";
+    private static final String INVALID_GRANT_ACTION = "The refresh token was revoked or expired: re-authorize Google.";
+    private static final String BAD_CLIENT_ACTION = "The Google client id or secret is wrong: check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.";
+    private static final String CONSENT_DECLINED_ACTION = "The owner declined the consent screen; start authorization again.";
 
     private Problems() {
     }

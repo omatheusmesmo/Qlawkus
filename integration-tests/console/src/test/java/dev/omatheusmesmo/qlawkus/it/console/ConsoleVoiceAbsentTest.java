@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import static io.restassured.RestAssured.given;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+
+import org.junit.jupiter.api.Test;
 
 import io.quarkus.test.junit.QuarkusTest;
-import org.junit.jupiter.api.Test;
 
 /**
  * The capability-omission proof: this distribution carries the console without the voice extension, so the

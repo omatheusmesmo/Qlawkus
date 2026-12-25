@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 class McpEndpointSecurityTest {
@@ -16,7 +17,8 @@ class McpEndpointSecurityTest {
 
     @Test
     void remoteCredentialsRequireHttpsAndHostnameLookalikesNeverReceiveTheLoopbackException() {
-        for (String host : List.of("mcp.example", "localhost.example", "127.0.0.1.example", "192.168.1.10", "[2001:db8::1]", "0.0.0.0")) {
+        for (String host : List.of("mcp.example", "localhost.example", "127.0.0.1.example", "192.168.1.10", "[2001:db8::1]",
+                "0.0.0.0")) {
             assertThrows(McpRegistryException.class,
                     () -> McpConnectionValidator.validate(connection("http://" + host + ":8080/mcp", true)), host);
         }
@@ -27,6 +29,7 @@ class McpEndpointSecurityTest {
 
     private static McpConnection connection(String url, boolean credentials) {
         return new McpConnection("docs", McpTransport.HTTP, false, url, List.of(),
-                credentials ? Map.of("Authorization", "qlawkus.mcp.servers.docs.headers.authorization") : Map.of(), Map.of(), null);
+                credentials ? Map.of("Authorization", "qlawkus.mcp.servers.docs.headers.authorization") : Map.of(), Map.of(),
+                null);
     }
 }

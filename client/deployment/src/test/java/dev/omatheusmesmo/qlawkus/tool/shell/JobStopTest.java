@@ -1,20 +1,21 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Optional;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 
 /**
  * Stopping a job ends the command and every process it started, not just the shell that launched it.
@@ -40,7 +41,8 @@ class JobStopTest {
         JobInfo stopped = jobs.stop("conversation-a", started.id());
 
         assertEquals("killed", stopped.state());
-        await().atMost(Duration.ofSeconds(10)).until(() -> ProcessHandle.of(childPid).map(ProcessHandle::isAlive).orElse(false) == false);
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> ProcessHandle.of(childPid).map(ProcessHandle::isAlive).orElse(false) == false);
         assertEquals("killed", jobs.status("conversation-a", started.id()).state());
     }
 
@@ -48,7 +50,8 @@ class JobStopTest {
     void stoppingAJobThatAlreadyEndedKeepsItsOutcome() throws Exception {
         JobRegistry jobs = new JobFixture(root).registry();
         JobInfo started = jobs.start("conversation-a", "exit 0", null, "quick");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
 
         JobInfo stopped = jobs.stop("conversation-a", started.id());
 

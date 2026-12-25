@@ -1,22 +1,5 @@
 package dev.omatheusmesmo.qlawkus.it.google;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.List;
-import java.util.regex.Pattern;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -24,6 +7,26 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 @ConnectWireMock
@@ -48,10 +51,10 @@ class GmailWireMockTest {
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
                         .withBody("""
-                        {
-                          "messages": [{ "id": "msg-1" }]
-                        }
-                        """)));
+                                {
+                                  "messages": [{ "id": "msg-1" }]
+                                }
+                                """)));
 
         wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages/msg-1"))
                 .withQueryParam("format", equalTo("metadata"))
@@ -59,18 +62,18 @@ class GmailWireMockTest {
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
                         .withBody("""
-                        {
-                          "id": "msg-1",
-                          "snippet": "Please review the Q3 report",
-                          "payload": {
-                            "headers": [
-                              { "name": "Subject", "value": "Weekly Update" },
-                              { "name": "From", "value": "boss@example.com" },
-                              { "name": "Date", "value": "Mon, 10 May 2026 09:00:00 -0300" }
-                            ]
-                          }
-                        }
-                        """)));
+                                {
+                                  "id": "msg-1",
+                                  "snippet": "Please review the Q3 report",
+                                  "payload": {
+                                    "headers": [
+                                      { "name": "Subject", "value": "Weekly Update" },
+                                      { "name": "From", "value": "boss@example.com" },
+                                      { "name": "Date", "value": "Mon, 10 May 2026 09:00:00 -0300" }
+                                    ]
+                                  }
+                                }
+                                """)));
     }
 
     @Test
@@ -96,21 +99,21 @@ class GmailWireMockTest {
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
                         .withBody("""
-                        {
-                          "id": "msg-2",
-                          "snippet": "This is the full email",
-                          "payload": {
-                            "headers": [
-                              { "name": "Subject", "value": "Full Email Test" },
-                              { "name": "From", "value": "alice@example.com" },
-                              { "name": "Date", "value": "Tue, 11 May 2026 14:00:00 -0300" }
-                            ],
-                            "body": {
-                              "data": "VGhpcyBpcyB0aGUgZnVsbCBlbWFpbCBib2R5"
-                            }
-                          }
-                        }
-                        """)));
+                                {
+                                  "id": "msg-2",
+                                  "snippet": "This is the full email",
+                                  "payload": {
+                                    "headers": [
+                                      { "name": "Subject", "value": "Full Email Test" },
+                                      { "name": "From", "value": "alice@example.com" },
+                                      { "name": "Date", "value": "Tue, 11 May 2026 14:00:00 -0300" }
+                                    ],
+                                    "body": {
+                                      "data": "VGhpcyBpcyB0aGUgZnVsbCBlbWFpbCBib2R5"
+                                    }
+                                  }
+                                }
+                                """)));
 
         String result = gmailTool.getEmail("msg-2");
 
@@ -122,10 +125,10 @@ class GmailWireMockTest {
     @Test
     void sendEmail_returnsSuccess() {
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/send"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"sent-1\", \"labelIds\": [\"SENT\"] }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"sent-1\", \"labelIds\": [\"SENT\"] }")));
 
         String result = gmailTool.sendEmail("team@example.com", "Test Subject", "Hello team");
 
@@ -135,30 +138,30 @@ class GmailWireMockTest {
     @Test
     void replyToEmail_returnsSuccess() {
         wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages/msg-3"))
-            .withQueryParam("format", equalTo("metadata"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("""
-                {
-                    "id": "msg-3",
-                    "threadId": "thread-abc",
-                    "snippet": "Original message",
-                    "payload": {
-                        "headers": [
-                            { "name": "Subject", "value": "Hello" },
-                            { "name": "From", "value": "bob@example.com" },
-                            { "name": "Date", "value": "Wed, 12 May 2026 10:00:00 -0300" }
-                        ]
-                    }
-                }
-                """)));
+                .withQueryParam("format", equalTo("metadata"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {
+                                    "id": "msg-3",
+                                    "threadId": "thread-abc",
+                                    "snippet": "Original message",
+                                    "payload": {
+                                        "headers": [
+                                            { "name": "Subject", "value": "Hello" },
+                                            { "name": "From", "value": "bob@example.com" },
+                                            { "name": "Date", "value": "Wed, 12 May 2026 10:00:00 -0300" }
+                                        ]
+                                    }
+                                }
+                                """)));
 
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/send"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"reply-1\" }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"reply-1\" }")));
 
         String result = gmailTool.replyToEmail("msg-3", "Thanks!", false);
 
@@ -169,32 +172,32 @@ class GmailWireMockTest {
     @Test
     void replyToEmail_replyAll_includesAllRecipients() {
         wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages/msg-3b"))
-            .withQueryParam("format", equalTo("metadata"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("""
-                    {
-                      "id": "msg-3b",
-                      "threadId": "thread-def",
-                      "snippet": "Team update",
-                      "payload": {
-                        "headers": [
-                          { "name": "Subject", "value": "Team update" },
-                          { "name": "From", "value": "alice@example.com" },
-                          { "name": "To", "value": "bob@example.com, carol@example.com" },
-                          { "name": "Cc", "value": "dan@example.com" },
-                          { "name": "Date", "value": "Wed, 12 May 2026 10:00:00 -0300" }
-                        ]
-                      }
-                    }
-                    """)));
+                .withQueryParam("format", equalTo("metadata"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {
+                                  "id": "msg-3b",
+                                  "threadId": "thread-def",
+                                  "snippet": "Team update",
+                                  "payload": {
+                                    "headers": [
+                                      { "name": "Subject", "value": "Team update" },
+                                      { "name": "From", "value": "alice@example.com" },
+                                      { "name": "To", "value": "bob@example.com, carol@example.com" },
+                                      { "name": "Cc", "value": "dan@example.com" },
+                                      { "name": "Date", "value": "Wed, 12 May 2026 10:00:00 -0300" }
+                                    ]
+                                  }
+                                }
+                                """)));
 
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/send"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"reply-2\" }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"reply-2\" }")));
 
         String result = gmailTool.replyToEmail("msg-3b", "Noted!", true);
 
@@ -207,10 +210,10 @@ class GmailWireMockTest {
     @Test
     void trashEmail_returnsSuccess() {
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/msg-4/trash"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"msg-4\", \"labelIds\": [\"TRASH\"] }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"msg-4\", \"labelIds\": [\"TRASH\"] }")));
 
         String result = gmailTool.trashEmail("msg-4");
 
@@ -220,10 +223,10 @@ class GmailWireMockTest {
     @Test
     void modifyEmailLabels_returnsSuccess() {
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/msg-5/modify"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"msg-5\" }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"msg-5\" }")));
 
         String result = gmailTool.modifyEmailLabels("msg-5", null, List.of("UNREAD"));
 
@@ -236,7 +239,8 @@ class GmailWireMockTest {
         stubDraftCreation();
         wiremock.resetRequests();
 
-        String result = gmailTool.createEmailDraft("landlord@example.com", "Rent question", "Can we talk about May rent?", null);
+        String result = gmailTool.createEmailDraft("landlord@example.com", "Rent question", "Can we talk about May rent?",
+                null);
 
         assertTrue(result.contains("draft-1"), "Should return the draft id. Got: " + result);
         assertTrue(result.contains("NOT sent"), "Should say the draft was not sent. Got: " + result);
@@ -255,34 +259,36 @@ class GmailWireMockTest {
     @Test
     void createEmailDraft_replyCarriesThreadAndReplyHeaders() throws Exception {
         wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages/msg-draft-1"))
-            .withQueryParam("format", equalTo("metadata"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("""
-                {
-                  "id": "msg-draft-1",
-                  "threadId": "thread-draft-1",
-                  "snippet": "Lease renewal",
-                  "payload": {
-                    "headers": [
-                      { "name": "Subject", "value": "Lease renewal" },
-                      { "name": "From", "value": "landlord@example.com" },
-                      { "name": "Message-ID", "value": "<lease-42@example.com>" }
-                    ]
-                  }
-                }
-                """)));
+                .withQueryParam("format", equalTo("metadata"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {
+                                  "id": "msg-draft-1",
+                                  "threadId": "thread-draft-1",
+                                  "snippet": "Lease renewal",
+                                  "payload": {
+                                    "headers": [
+                                      { "name": "Subject", "value": "Lease renewal" },
+                                      { "name": "From", "value": "landlord@example.com" },
+                                      { "name": "Message-ID", "value": "<lease-42@example.com>" }
+                                    ]
+                                  }
+                                }
+                                """)));
         stubDraftCreation();
         wiremock.resetRequests();
 
-        String result = gmailTool.createEmailDraft("landlord@example.com", "Re: Lease renewal", "I will sign on Monday.", "msg-draft-1");
+        String result = gmailTool.createEmailDraft("landlord@example.com", "Re: Lease renewal", "I will sign on Monday.",
+                "msg-draft-1");
 
         assertTrue(result.contains("NOT sent"), "Should say the reply draft was not sent. Got: " + result);
         assertNoSend();
 
         JsonNode message = singleDraftRequest().path("message");
-        assertEquals("thread-draft-1", message.path("threadId").asText(), "Draft must stay in the original thread. Got: " + message);
+        assertEquals("thread-draft-1", message.path("threadId").asText(),
+                "Draft must stay in the original thread. Got: " + message);
 
         String mime = decodeMime(message.path("raw").asText());
         assertTrue(mime.contains("In-Reply-To: <lease-42@example.com>"), "Should set In-Reply-To. Got: " + mime);
@@ -292,10 +298,10 @@ class GmailWireMockTest {
 
     private void stubDraftCreation() {
         wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/drafts"))
-            .willReturn(aResponse()
-                .withStatus(200)
-                .withHeader("Content-Type", "application/json")
-                .withBody("{ \"id\": \"draft-1\", \"message\": { \"id\": \"msg-d1\", \"labelIds\": [\"DRAFT\"] } }")));
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{ \"id\": \"draft-1\", \"message\": { \"id\": \"msg-d1\", \"labelIds\": [\"DRAFT\"] } }")));
     }
 
     private void assertNoSend() {
@@ -312,7 +318,7 @@ class GmailWireMockTest {
         String mime = new String(Base64.getUrlDecoder().decode(rawBase64Url), StandardCharsets.UTF_8);
         int headerEnd = mime.indexOf("\r\n\r\n");
         String headers = ENCODED_WORD.matcher(mime.substring(0, headerEnd))
-            .replaceAll(match -> new String(Base64.getDecoder().decode(match.group(1)), StandardCharsets.UTF_8));
+                .replaceAll(match -> new String(Base64.getDecoder().decode(match.group(1)), StandardCharsets.UTF_8));
         String body = new String(Base64.getDecoder().decode(mime.substring(headerEnd + 4).trim()), StandardCharsets.UTF_8);
         return headers + "\n\n" + body;
     }

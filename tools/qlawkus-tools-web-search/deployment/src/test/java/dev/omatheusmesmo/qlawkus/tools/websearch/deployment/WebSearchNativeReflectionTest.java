@@ -2,9 +2,11 @@ package dev.omatheusmesmo.qlawkus.tools.websearch.deployment;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import java.util.Collection;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
 
 /**
  * Jackson instantiates the naming strategy a DTO declares with {@code @JsonNaming} by reflection. In a

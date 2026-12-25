@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 public class SlackSigningProfile implements QuarkusTestProfile {
 

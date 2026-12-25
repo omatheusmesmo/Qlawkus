@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import dev.omatheusmesmo.qlawkus.permission.ToolGates;
-import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import java.util.List;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.ToolGates;
+import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 
 /**
  * Decides which tools wait for the owner: the ones the permission matrix says {@code ask} for, the ones

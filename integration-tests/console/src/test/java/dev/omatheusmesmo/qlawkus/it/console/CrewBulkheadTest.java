@@ -3,33 +3,23 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.not;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
-import jakarta.inject.Inject;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @ConnectWireMock
@@ -49,12 +39,13 @@ class CrewBulkheadTest {
         String vector = "[" + "0.01,".repeat(1023) + "0.01]";
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(
                 "{\"data\":[{\"embedding\":" + vector + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
-        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).willReturn(okJson("""
-                {"id":"x","object":"chat.completion","created":1,"model":"fixture",
-                 "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant",
-                 "tool_calls":[{"id":"owner-start","type":"function","function":{"name":"startCrew",
-                 "arguments":"{\\"title\\":\\"two\\",\\"tasks\\":[{\\"name\\":\\"one\\",\\"brief\\":\\"First.\\"},{\\"name\\":\\"two\\",\\"brief\\":\\"Second.\\"}]}"}}]}}]}
-                """)));
+        wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4).willReturn(
+                okJson("""
+                        {"id":"x","object":"chat.completion","created":1,"model":"fixture",
+                         "choices":[{"index":0,"finish_reason":"tool_calls","message":{"role":"assistant",
+                         "tool_calls":[{"id":"owner-start","type":"function","function":{"name":"startCrew",
+                         "arguments":"{\\"title\\":\\"two\\",\\"tasks\\":[{\\"name\\":\\"one\\",\\"brief\\":\\"First.\\"},{\\"name\\":\\"two\\",\\"brief\\":\\"Second.\\"}]}"}}]}}]}
+                        """)));
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3).withRequestBody(containing("Started crew "))
                 .willReturn(answer("Crew is on it.")));
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(2).withRequestBody(containing(WORKER))

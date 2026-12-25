@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
-import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -19,12 +12,22 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
+
 /**
  * File-backed {@link ScheduledTaskStore}, the default when no database backend is present. Each task is
  * one {@code <id>.json} file in {@code scheduled-tasks} under {@code qlawkus.agent.state.root}, so the
  * tasks outlive the process without a database.
  *
- * <p>A save writes a sibling temporary file and moves it into place, so a crash mid-write leaves the
+ * <p>
+ * A save writes a sibling temporary file and moves it into place, so a crash mid-write leaves the
  * previous record intact. A file that cannot be read, or whose id does not match its name, is skipped
  * with a warning that names only the file: the record is owner data, and a damaged one must cost only
  * itself. Loading is bounded so a directory stuffed with files cannot stall boot.

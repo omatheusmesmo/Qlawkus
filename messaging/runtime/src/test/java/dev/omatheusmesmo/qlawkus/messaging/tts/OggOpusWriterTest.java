@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class OggOpusWriterTest {
@@ -19,7 +20,7 @@ class OggOpusWriterTest {
     private static final int EOS = 0x04;
     private static final int CONTINUED = 0x01;
     private static final byte[] OPUS_HEAD_MONO_48K = {
-        'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 1, 0, 0, (byte) 0x80, (byte) 0xBB, 0, 0, 0, 0, 0};
+            'O', 'p', 'u', 's', 'H', 'e', 'a', 'd', 1, 1, 0, 0, (byte) 0x80, (byte) 0xBB, 0, 0, 0, 0, 0 };
 
     @Test
     void putsTheOpusHeadAndTheTagsOnTheirOwnLeadingPages() {

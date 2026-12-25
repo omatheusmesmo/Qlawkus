@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * destination, including bare relative paths and anything a renderer would only resolve after decoding entities or
  * escapes, is converted. Raw HTML such as {@code <img>} is not rewritten.
  *
- * <p>The patterns run on one paragraph at a time, use possessive quantifiers and avoid loops over alternations,
+ * <p>
+ * The patterns run on one paragraph at a time, use possessive quantifiers and avoid loops over alternations,
  * which the JDK matcher recurses into once per character, so a long reply can neither exhaust the stack nor make the
  * matcher backtrack for long.
  */
@@ -29,8 +30,7 @@ public final class RemoteImages {
     /** Alt text may span lines and hold balanced brackets one level deep, as in {@code ![a [b]](url)}. */
     private static final String ALT = "([^\\[\\]]*+(?:\\[[^\\[\\]]*+\\][^\\[\\]]*+){0,16}+)";
     /** An angle destination, which may hold spaces, or a bare one with escapes and balanced parentheses. */
-    private static final String DESTINATION =
-            "(<[^<>\\n]*+>|[^\\s()\\\\]*+(?:(?:\\\\\\S|\\([^\\s()]*+\\))[^\\s()\\\\]*+){0,64}+)";
+    private static final String DESTINATION = "(<[^<>\\n]*+>|[^\\s()\\\\]*+(?:(?:\\\\\\S|\\([^\\s()]*+\\))[^\\s()\\\\]*+){0,64}+)";
     private static final String TITLE = "(?:(?=\\s)" + SPACE + "(?:\"[^\"]*+\"|'[^']*+'|\\([^)]*+\\)))?+";
     private static final Pattern INLINE_IMAGE = Pattern.compile(
             "!\\[" + ALT + "\\]\\(" + SPACE + DESTINATION + TITLE + SPACE + "\\)");
@@ -48,7 +48,8 @@ public final class RemoteImages {
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]{1,6})|([0-9]{1,7}));");
     private static final Pattern NAMED_ENTITY = Pattern.compile("&[A-Za-z][A-Za-z0-9]*;");
     private static final Pattern ESCAPE = Pattern.compile("\\\\(\\p{Punct})");
-    private static final Pattern HOST = Pattern.compile("^(?i:[a-z][a-z0-9+.-]*:)?[/\\\\]{2}([^/\\\\?#\\s:@]+@)?([^/\\\\?#\\s:]+)");
+    private static final Pattern HOST = Pattern
+            .compile("^(?i:[a-z][a-z0-9+.-]*:)?[/\\\\]{2}([^/\\\\?#\\s:@]+@)?([^/\\\\?#\\s:]+)");
 
     private static final int UNCLOSED = -1;
 

@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.session.LegacySessions;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Where the facts about each conversation are kept: its kind, status, lifetime, summary and bindings. The

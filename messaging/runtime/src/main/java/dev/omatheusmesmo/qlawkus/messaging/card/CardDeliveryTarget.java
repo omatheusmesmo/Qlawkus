@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.card;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Chooses which chat id receives a system card. The default sends to the id on the event; platforms may

@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.decision;
 
 record OllamaSettings(boolean enabled, double durableFactThreshold, double duplicateThreshold)
-        implements OllamaDecisionConfig {
+        implements
+            OllamaDecisionConfig {
 
     static OllamaSettings off() {
         return new OllamaSettings(false, 0.5, 0.75);

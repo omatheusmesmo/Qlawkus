@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.auth;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
-import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
+import java.util.ArrayList;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 
-import java.util.ArrayList;
-import java.util.List;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
+import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.StartupEvent;
 
 @ApplicationScoped
 public class MessagingAllowlistStartupWarnings {

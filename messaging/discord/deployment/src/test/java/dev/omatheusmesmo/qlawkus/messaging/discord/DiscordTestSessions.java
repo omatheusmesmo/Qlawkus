@@ -3,7 +3,8 @@ package dev.omatheusmesmo.qlawkus.messaging.discord;
 /** Wires crew and task thread helpers for Discord unit tests. */
 final class DiscordTestSessions {
 
-    private DiscordTestSessions() {}
+    private DiscordTestSessions() {
+    }
 
     static DiscordSessionThreads taskThreads(InMemorySessionStore store) {
         DiscordCrewSessions crew = new DiscordCrewSessions(store);

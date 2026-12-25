@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalOutcomeEvent;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
-import discord4j.core.GatewayDiscordClient;
-import discord4j.core.object.presence.ClientActivity;
-import discord4j.core.object.presence.ClientPresence;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import reactor.core.scheduler.Schedulers;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -20,6 +9,18 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalOutcomeEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
+import discord4j.core.GatewayDiscordClient;
+import discord4j.core.object.presence.ClientActivity;
+import discord4j.core.object.presence.ClientPresence;
+import io.quarkus.logging.Log;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * The bot's status line, which says what the agent is doing in fixed words only: {@code Idle}, {@code Working},
@@ -114,7 +115,7 @@ public class DiscordPresence {
     }
 
     synchronized void crewProgress(String crewId, int done, int total) {
-        crewProgress.put(crewId, new int[] {done, total});
+        crewProgress.put(crewId, new int[] { done, total });
         requestUpdate();
     }
 
@@ -158,7 +159,7 @@ public class DiscordPresence {
 
     private int[] primaryCrew() {
         if (crewProgress.isEmpty()) {
-            return new int[] {0, 0};
+            return new int[] { 0, 0 };
         }
         int done = 0;
         int total = 0;
@@ -166,7 +167,7 @@ public class DiscordPresence {
             done += progress[0];
             total += progress[1];
         }
-        return new int[] {done, total};
+        return new int[] { done, total };
     }
 
     private synchronized void flush() {
@@ -185,7 +186,8 @@ public class DiscordPresence {
         publishedAt = clock.get();
         String label = published.label(publishedCrewDone, publishedCrewTotal);
         gateway.updatePresence(ClientPresence.online(ClientActivity.custom(label)))
-                .subscribe(ignored -> {},
+                .subscribe(ignored -> {
+                },
                         error -> Log.warnf("Discord: presence update failed error=%s", error.getClass().getSimpleName()));
     }
 

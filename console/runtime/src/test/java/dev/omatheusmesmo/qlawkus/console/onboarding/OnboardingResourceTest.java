@@ -1,18 +1,19 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
-import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
 
 class OnboardingResourceTest {
 

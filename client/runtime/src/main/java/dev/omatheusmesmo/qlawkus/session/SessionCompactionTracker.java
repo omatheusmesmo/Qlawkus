@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import io.quarkiverse.langchain4j.compaction.CompactionReport;
-import io.quarkiverse.langchain4j.compaction.TokenBudget;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
 
 /**
  * Keeps compaction counts and the last window size per session in memory only, with no message text, for

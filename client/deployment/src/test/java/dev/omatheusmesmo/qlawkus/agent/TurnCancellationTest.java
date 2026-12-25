@@ -11,18 +11,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.helpers.test.AssertSubscriber;
-import jakarta.inject.Inject;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.mutiny.helpers.test.AssertSubscriber;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -55,26 +59,26 @@ class TurnCancellationTest {
         wiremock.register(post(urlEqualTo("/api/embed")).willReturn(WireMock.okJson(embedJson())));
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(openAiEmbeddingJson())));
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(10)
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("unrelated"))));
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("unrelated"))));
     }
 
     private void script(String token) {
         String scenario = SCENARIO + token;
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(5).inScenario(scenario)
-            .whenScenarioStateIs(STARTED).withRequestBody(WireMock.containing(token))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(toolCallNdjson("probeStep", "{\"step\":\"first\"}")))
-            .willSetStateTo(AFTER_FIRST_TOOL));
+                .whenScenarioStateIs(STARTED).withRequestBody(WireMock.containing(token))
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(toolCallNdjson("probeStep", "{\"step\":\"first\"}")))
+                .willSetStateTo(AFTER_FIRST_TOOL));
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(5).inScenario(scenario)
-            .whenScenarioStateIs(AFTER_FIRST_TOOL).withRequestBody(WireMock.containing(token))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(toolCallNdjson("probeStep", "{\"step\":\"second\"}")))
-            .willSetStateTo(AFTER_SECOND_TOOL));
+                .whenScenarioStateIs(AFTER_FIRST_TOOL).withRequestBody(WireMock.containing(token))
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(toolCallNdjson("probeStep", "{\"step\":\"second\"}")))
+                .willSetStateTo(AFTER_SECOND_TOOL));
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(5).inScenario(scenario)
-            .whenScenarioStateIs(AFTER_SECOND_TOOL).withRequestBody(WireMock.containing(token))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("finished"))));
+                .whenScenarioStateIs(AFTER_SECOND_TOOL).withRequestBody(WireMock.containing(token))
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("finished"))));
     }
 
     @AfterEach
@@ -110,7 +114,7 @@ class TurnCancellationTest {
         assertFalse(items.stream().anyMatch(AgentEvent.Done.class::isInstance), items.toString());
         assertEquals(0, chatCalls(token) - chatBeforeCancel, "no model round starts after the cancel");
         assertFalse(CancellationProbeTool.EVENTS.stream().skip(eventsBeforeCancel).anyMatch(e -> e.startsWith("start:")),
-            CancellationProbeTool.EVENTS.toString());
+                CancellationProbeTool.EVENTS.toString());
         assertFalse(turns.cancel(turnId), "a finished turn is no longer known");
     }
 
@@ -137,10 +141,10 @@ class TurnCancellationTest {
         wiremock.resetRequests();
         String second = "next-" + UUID.randomUUID();
         wiremock.register(post(urlEqualTo("/api/chat")).atPriority(1).withRequestBody(WireMock.containing(second))
-            .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
-                .withBody(textNdjson("recovered"))));
+                .willReturn(aResponse().withHeader("Content-Type", "application/x-ndjson")
+                        .withBody(textNdjson("recovered"))));
         AssertSubscriber<AgentEvent> next = stream.stream(conversation, "and now something else " + second)
-            .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
+                .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
         next.awaitCompletion();
 
         assertInstanceOf(AgentEvent.Done.class, next.getItems().get(next.getItems().size() - 1));
@@ -151,7 +155,7 @@ class TurnCancellationTest {
             if ("assistant".equals(messages.get(i).path("role").asString()) && messages.get(i).has("tool_calls")) {
                 sawToolRequest = true;
                 assertTrue(i + 1 < messages.size() && "tool".equals(messages.get(i + 1).path("role").asString()),
-                    "a tool request without its result at message " + i + ": " + messages);
+                        "a tool request without its result at message " + i + ": " + messages);
             }
         }
         assertTrue(sawToolRequest, "the cancelled turn left its tool request in the conversation: " + messages);
@@ -169,8 +173,8 @@ class TurnCancellationTest {
         awaitEvent("start:first");
 
         given().auth().basic("qlawkus", "qlawkus-test")
-            .when().post("/api/chat/turns/" + turnId + "/cancel")
-            .then().statusCode(204);
+                .when().post("/api/chat/turns/" + turnId + "/cancel")
+                .then().statusCode(204);
         CancellationProbeTool.gate.countDown();
         subscriber.awaitCompletion();
 
@@ -180,15 +184,15 @@ class TurnCancellationTest {
     @Test
     void theCancelEndpointRefusesAnUnknownTurnAndAnUnauthenticatedCall() {
         given().auth().basic("qlawkus", "qlawkus-test")
-            .when().post("/api/chat/turns/no-such-turn/cancel")
-            .then().statusCode(404);
+                .when().post("/api/chat/turns/no-such-turn/cancel")
+                .then().statusCode(404);
         given().when().post("/api/chat/turns/no-such-turn/cancel").then().statusCode(401);
     }
 
     private AssertSubscriber<AgentEvent> start(String conversation, String turnId, String token) {
         AgentDeliveryContext.Snapshot origin = new AgentDeliveryContext.Snapshot(conversation, "rest", null, "owner");
         return stream.stream(conversation, "run the two step probe " + token, origin, turnId)
-            .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
+                .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
     }
 
     private void awaitEvent(String event) throws InterruptedException {
@@ -206,20 +210,20 @@ class TurnCancellationTest {
     private static String toolCallNdjson(String toolName, String argumentsJson) {
         String ts = "2026-04-25T00:00:00Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
-            + argumentsJson + "}}]},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
+                + "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + toolName + "\",\"arguments\":"
+                + argumentsJson + "}}]},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":5,\"eval_count\":3}\n";
     }
 
     private static String textNdjson(String text) {
         String ts = "2026-04-25T00:00:01Z";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts + "\",\"message\":{\"role\":\"assistant\","
-            + "\"content\":\"" + text + "\"},\"done\":false}\n"
-            + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
-            + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
-            + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
+                + "\"content\":\"" + text + "\"},\"done\":false}\n"
+                + "{\"model\":\"gemma4:e2b\",\"created_at\":\"" + ts
+                + "\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\","
+                + "\"prompt_eval_count\":9,\"eval_count\":4}\n";
     }
 
     private static String embedJson() {
@@ -228,7 +232,7 @@ class TurnCancellationTest {
 
     private static String openAiEmbeddingJson() {
         return "{\"data\":[{\"embedding\":" + vector(1024)
-            + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
+                + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}";
     }
 
     private static String vector(int size) {

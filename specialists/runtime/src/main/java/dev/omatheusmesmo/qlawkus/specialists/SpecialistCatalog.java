@@ -1,12 +1,5 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import tools.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.validation.Validator;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -15,6 +8,15 @@ import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.validation.Validator;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
+import tools.jackson.databind.ObjectMapper;
 
 @ApplicationScoped
 class SpecialistCatalog {

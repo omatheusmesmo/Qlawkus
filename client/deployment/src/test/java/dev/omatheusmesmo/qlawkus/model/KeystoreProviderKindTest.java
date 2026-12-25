@@ -2,17 +2,19 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.nio.file.Path;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Locks that a provider chosen and keyed only through the keystore (what the console wizard writes)

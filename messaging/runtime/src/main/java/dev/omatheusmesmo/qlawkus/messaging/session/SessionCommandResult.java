@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.session;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 /** Where a session command reply goes, which can differ after opening a native thread. */
 public record SessionCommandResult(String text, String replyChatId, Optional<String> replyThreadId) {

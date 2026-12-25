@@ -4,5 +4,5 @@ public record OAuthCallbackCompletedEvent(
         String refreshToken,
         String memoryId,
         String providerId,
-        String chatId
-) {}
+        String chatId) {
+}

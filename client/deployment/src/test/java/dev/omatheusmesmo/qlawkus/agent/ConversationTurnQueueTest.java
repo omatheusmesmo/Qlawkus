@@ -5,20 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
-import io.smallrye.mutiny.subscription.Cancellable;
-import jakarta.inject.Inject;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+
+import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
+import io.smallrye.mutiny.subscription.Cancellable;
 
 /**
  * Pins that a message sent while the agent is still answering on a conversation waits for that turn
@@ -100,7 +104,8 @@ class ConversationTurnQueueTest {
         ConversationTurnGate.Permit held = gate.acquire(conversation).await().indefinitely();
 
         Cancellable queued = agentStream.stream(conversation, "Q2-" + id)
-                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).subscribe().with(event -> { });
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).subscribe().with(event -> {
+                });
         Thread.sleep(300);
         queued.cancel();
         held.release();
@@ -115,7 +120,8 @@ class ConversationTurnQueueTest {
         stubSlowFirstTurn(id);
 
         Cancellable running = agentStream.stream(conversation, "Q1-" + id)
-                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).subscribe().with(event -> { });
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).subscribe().with(event -> {
+                });
         Thread.sleep(700);
         assertTrue(gate.busy(conversation), "the turn holds the conversation while it runs");
         running.cancel();

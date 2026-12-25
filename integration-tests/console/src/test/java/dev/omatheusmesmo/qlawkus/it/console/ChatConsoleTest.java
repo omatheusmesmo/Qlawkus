@@ -3,15 +3,16 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-
-import io.quarkus.test.junit.QuarkusTest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Exercises the chat page over HTTP: it is gated by the shared {@code @Authenticated} mechanism,
@@ -21,85 +22,85 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class ChatConsoleTest {
 
-  private static final String USER = "qlawkus";
-  private static final String PASS = "qlawkus-test";
+    private static final String USER = "qlawkus";
+    private static final String PASS = "qlawkus-test";
 
-  @Test
-  void page_requiresAuthentication() {
-    ConsoleAuth.assertRequiresLogin("/console/chat");
-  }
+    @Test
+    void page_requiresAuthentication() {
+        ConsoleAuth.assertRequiresLogin("/console/chat");
+    }
 
-  @Test
-  void page_rendersTheChatFormAndScriptReference() {
-    ConsoleAuth.session()
-        .when().get("/console/chat")
-        .then().statusCode(200)
-        .body(containsString("<h1>Chat</h1>"))
-        .body(containsString("id=\"chat-form\""))
-        .body(containsString("data-endpoint=\"/api/chat\""))
-        .body(containsString("data-tool-progress=\"preview\""))
-        .body(containsString("<textarea"))
-        .body(containsString("src=\"/console/chat.js\""))
-        .body(not(containsString("<script>")));
-  }
+    @Test
+    void page_rendersTheChatFormAndScriptReference() {
+        ConsoleAuth.session()
+                .when().get("/console/chat")
+                .then().statusCode(200)
+                .body(containsString("<h1>Chat</h1>"))
+                .body(containsString("id=\"chat-form\""))
+                .body(containsString("data-endpoint=\"/api/chat\""))
+                .body(containsString("data-tool-progress=\"preview\""))
+                .body(containsString("<textarea"))
+                .body(containsString("src=\"/console/chat.js\""))
+                .body(not(containsString("<script>")));
+    }
 
-  @Test
-  void page_drawsTheContextWindowAsAMeterThatMatchesItsLabel() {
-    String html = ConsoleAuth.session()
-        .when().get("/console/chat")
-        .then().statusCode(200)
-        .extract().asString();
-    Matcher label = Pattern.compile("aria-label=\"Context window (\\d+) percent used\"").matcher(html);
-    Matcher fill = Pattern.compile("class=\"gauge-fill\" style=\"width: (\\d+)%\"").matcher(html);
-    assertTrue(label.find(), "the meter names its value for screen readers");
-    assertTrue(fill.find(), "the fill is drawn at the same value");
-    assertEquals(label.group(1), fill.group(1));
-  }
+    @Test
+    void page_drawsTheContextWindowAsAMeterThatMatchesItsLabel() {
+        String html = ConsoleAuth.session()
+                .when().get("/console/chat")
+                .then().statusCode(200)
+                .extract().asString();
+        Matcher label = Pattern.compile("aria-label=\"Context window (\\d+) percent used\"").matcher(html);
+        Matcher fill = Pattern.compile("class=\"gauge-fill\" style=\"width: (\\d+)%\"").matcher(html);
+        assertTrue(label.find(), "the meter names its value for screen readers");
+        assertTrue(fill.find(), "the fill is drawn at the same value");
+        assertEquals(label.group(1), fill.group(1));
+    }
 
-  @Test
-  void sharedNav_linksTheChatPage() {
-    ConsoleAuth.session()
-        .when().get("/console")
-        .then().statusCode(200)
-        .body(containsString("href=\"/console/chat\""));
-  }
+    @Test
+    void sharedNav_linksTheChatPage() {
+        ConsoleAuth.session()
+                .when().get("/console")
+                .then().statusCode(200)
+                .body(containsString("href=\"/console/chat\""));
+    }
 
-  @Test
-  void script_isServedAndRendersModelTextWithoutInnerHtml() {
-    String script = given().when().get("/console/chat.js")
-        .then().statusCode(200)
-        .extract().asString();
-    assertTrue(script.contains("textContent"));
-    assertFalse(script.contains("innerHTML"));
-  }
+    @Test
+    void script_isServedAndRendersModelTextWithoutInnerHtml() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("textContent"));
+        assertFalse(script.contains("innerHTML"));
+    }
 
-  @Test
-  void script_sendsTheToolProgressModeOnBothRequestShapes() {
-    String script = given().when().get("/console/chat.js")
-        .then().statusCode(200)
-        .extract().asString();
-    assertTrue(script.contains("toolProgress: mode"), "the JSON body carries the mode");
-    assertTrue(script.contains("body.append('toolProgress', mode)"), "the multipart body carries the mode");
-  }
+    @Test
+    void script_sendsTheToolProgressModeOnBothRequestShapes() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("toolProgress: mode"), "the JSON body carries the mode");
+        assertTrue(script.contains("body.append('toolProgress', mode)"), "the multipart body carries the mode");
+    }
 
-  @Test
-  void script_turnsSendIntoStopAndCancelsTheTurnById() {
-    String script = given().when().get("/console/chat.js")
-        .then().statusCode(200)
-        .extract().asString();
-    assertTrue(script.contains("'/turns/' + turnId + '/cancel'"), "Stop calls the cancel endpoint with the turn id");
-    assertTrue(script.contains("event === 'session'"), "the turn id is read from the session event");
-    assertTrue(script.contains("send.textContent = on ? 'Stop' : 'Send'"), "Send turns into Stop while streaming");
-  }
+    @Test
+    void script_turnsSendIntoStopAndCancelsTheTurnById() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("'/turns/' + turnId + '/cancel'"), "Stop calls the cancel endpoint with the turn id");
+        assertTrue(script.contains("event === 'session'"), "the turn id is read from the session event");
+        assertTrue(script.contains("send.textContent = on ? 'Stop' : 'Send'"), "Send turns into Stop while streaming");
+    }
 
-  @Test
-  void script_stopsOnEscapeAndKeepsThePartialReplyMarkedAsStopped() {
-    String script = given().when().get("/console/chat.js")
-        .then().statusCode(200)
-        .extract().asString();
-    assertTrue(script.contains("event.key === 'Escape'"), "Escape does the same as the button");
-    assertTrue(script.contains("event === 'cancelled'"), "the cancelled event ends the turn as stopped");
-    assertTrue(script.contains("is-stopped"), "the partial reply is marked as stopped");
-    assertTrue(script.contains("AbortController"), "a turn stopped before its id arrives is aborted locally");
-  }
+    @Test
+    void script_stopsOnEscapeAndKeepsThePartialReplyMarkedAsStopped() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("event.key === 'Escape'"), "Escape does the same as the button");
+        assertTrue(script.contains("event === 'cancelled'"), "the cancelled event ends the turn as stopped");
+        assertTrue(script.contains("is-stopped"), "the partial reply is marked as stopped");
+        assertTrue(script.contains("AbortController"), "a turn stopped before its id arrives is aborted locally");
+    }
 }

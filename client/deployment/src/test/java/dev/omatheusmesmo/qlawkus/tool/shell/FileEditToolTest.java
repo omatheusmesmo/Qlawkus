@@ -2,13 +2,6 @@ package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.omatheusmesmo.qlawkus.config.FileConfig;
-import dev.omatheusmesmo.qlawkus.dto.FileEdit;
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +13,14 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.FileConfig;
+import dev.omatheusmesmo.qlawkus.dto.FileEdit;
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
 
 class FileEditToolTest {
 
@@ -241,14 +242,31 @@ class FileEditToolTest {
     private FileEditTool tool(boolean enabled, long maxRead, long maxWrite, int maxDiff, String encoding) {
         FileEditTool result = new FileEditTool();
         result.config = new FileConfig() {
-            public long maxReadSize() { return maxRead; }
-            public long maxWriteSize() { return maxWrite; }
-            public String encoding() { return encoding; }
-            public Read read() { return null; }
+            public long maxReadSize() {
+                return maxRead;
+            }
+
+            public long maxWriteSize() {
+                return maxWrite;
+            }
+
+            public String encoding() {
+                return encoding;
+            }
+
+            public Read read() {
+                return null;
+            }
+
             public Edit edit() {
                 return new Edit() {
-                    public boolean enabled() { return enabled; }
-                    public int maxDiffChars() { return maxDiff; }
+                    public boolean enabled() {
+                        return enabled;
+                    }
+
+                    public int maxDiffChars() {
+                        return maxDiff;
+                    }
                 };
             }
 

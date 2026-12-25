@@ -2,9 +2,11 @@ package dev.omatheusmesmo.qlawkus.tools.brag;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 
 class BragSummariesTest {
 

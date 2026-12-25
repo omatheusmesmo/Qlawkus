@@ -1,5 +1,10 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
@@ -10,9 +15,6 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
 
 /**
  * Background curation of the owner profile (Hermes' self-improvement / background review). Scattered
@@ -23,92 +25,91 @@ import java.util.List;
  */
 @ApplicationScoped
 public class MemoryCurationJob {
-  @Inject
-  AgentMeters meters;
+    @Inject
+    AgentMeters meters;
 
+    @Inject
+    ChatModel chatModel;
 
-  @Inject
-  ChatModel chatModel;
+    @Inject
+    FactStore factStore;
 
-  @Inject
-  FactStore factStore;
+    @Inject
+    MemoryCurationConfig config;
 
-  @Inject
-  MemoryCurationConfig config;
+    @Inject
+    UserProfileStore userProfileStore;
 
-  @Inject
-  UserProfileStore userProfileStore;
+    @Inject
+    ActivityLog activityLog;
 
-  @Inject
-  ActivityLog activityLog;
-
-  @Scheduled(identity = "memory-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-curation.cron:0 45 3 * * ?}")
-  void curate() {
-    if (config.enabled()) {
-      WorkloadContext.runAs(WorkloadContext.BATCH,
-          () -> meters.timeJob("memory-curation", () -> curateProfile() ? 1L : 0L));
-    }
-  }
-
-  public boolean curateProfile() {
-    long startedNanos = System.nanoTime();
-    JobLog.Run run = JobLog.start("memory-curation");
-    String outcome = "failed";
-    try {
-      boolean refreshed = refreshProfile(run);
-      run.count("refreshed", refreshed ? 1 : 0);
-      run.finish();
-      outcome = "ok";
-      return refreshed;
-    } catch (RuntimeException e) {
-      run.fail(e);
-      throw e;
-    } finally {
-      ActivityRecorder.recordJob(activityLog, "memory-curation", outcome, startedNanos);
-    }
-  }
-
-  private boolean refreshProfile(JobLog.Run run) {
-    List<String> facts = factStore.listFactTexts(config.maxFacts());
-    run.count("facts", facts.size());
-    if (facts.isEmpty()) {
-      return false;
+    @Scheduled(identity = "memory-curation", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-curation.cron:0 45 3 * * ?}")
+    void curate() {
+        if (config.enabled()) {
+            WorkloadContext.runAs(WorkloadContext.BATCH,
+                    () -> meters.timeJob("memory-curation", () -> curateProfile() ? 1L : 0L));
+        }
     }
 
-    UserProfile profile = userProfileStore.load();
-    if (profile == null) {
-      return false;
+    public boolean curateProfile() {
+        long startedNanos = System.nanoTime();
+        JobLog.Run run = JobLog.start("memory-curation");
+        String outcome = "failed";
+        try {
+            boolean refreshed = refreshProfile(run);
+            run.count("refreshed", refreshed ? 1 : 0);
+            run.finish();
+            outcome = "ok";
+            return refreshed;
+        } catch (RuntimeException e) {
+            run.fail(e);
+            throw e;
+        } finally {
+            ActivityRecorder.recordJob(activityLog, "memory-curation", outcome, startedNanos);
+        }
     }
 
-    String prompt = """
-        You maintain a concise profile of your owner (the single person this agent serves).
-        Below is the current profile and the durable facts remembered about them. Produce an
-        updated owner profile in markdown that:
-        - merges everything into one coherent, compact profile
-        - removes duplicates and resolves contradictions (prefer the most specific / most recent)
-        - keeps only durable facts: name, role, location, stack, preferences, projects, conventions
-        - omits ephemeral details (task progress, IDs, anything stale within a week)
-        Return ONLY the profile markdown, with no preamble.
+    private boolean refreshProfile(JobLog.Run run) {
+        List<String> facts = factStore.listFactTexts(config.maxFacts());
+        run.count("facts", facts.size());
+        if (facts.isEmpty()) {
+            return false;
+        }
 
-        Current profile:
-        %s
+        UserProfile profile = userProfileStore.load();
+        if (profile == null) {
+            return false;
+        }
 
-        Remembered facts:
-        %s""".formatted(
-            profile.profile == null ? "(empty)" : profile.profile,
-            String.join("\n", facts.stream().map(f -> "- " + f).toList()));
+        String prompt = """
+                You maintain a concise profile of your owner (the single person this agent serves).
+                Below is the current profile and the durable facts remembered about them. Produce an
+                updated owner profile in markdown that:
+                - merges everything into one coherent, compact profile
+                - removes duplicates and resolves contradictions (prefer the most specific / most recent)
+                - keeps only durable facts: name, role, location, stack, preferences, projects, conventions
+                - omits ephemeral details (task progress, IDs, anything stale within a week)
+                Return ONLY the profile markdown, with no preamble.
 
-    try {
-      String updated = chatModel.chat(prompt);
-      if (updated == null || updated.isBlank()) {
-        return false;
-      }
-      profile.rewriteProfile(updated.trim());
-      userProfileStore.save(profile);
-      return true;
-    } catch (Exception e) {
-      run.fail(e);
-      return false;
+                Current profile:
+                %s
+
+                Remembered facts:
+                %s""".formatted(
+                profile.profile == null ? "(empty)" : profile.profile,
+                String.join("\n", facts.stream().map(f -> "- " + f).toList()));
+
+        try {
+            String updated = chatModel.chat(prompt);
+            if (updated == null || updated.isBlank()) {
+                return false;
+            }
+            profile.rewriteProfile(updated.trim());
+            userProfileStore.save(profile);
+            return true;
+        } catch (Exception e) {
+            run.fail(e);
+            return false;
+        }
     }
-  }
 }

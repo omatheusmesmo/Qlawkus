@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import java.util.Optional;
 
 /**
  * The payload an Approve or Deny button carries, and how a pressed button becomes the same message the
@@ -11,7 +12,8 @@ import java.util.Optional;
  * {@code /approve <id>} or {@code /deny <id>} for the pressing user and handed to the orchestrator, so
  * the allowlist, the owner attribution and the model-free handling are exactly those of the typed
  * commands. A batch button becomes {@code /approve batch <id>} or {@code /deny batch <id>}, which
- * {@link ApprovalCommands} expands into one decision per request. Anything that is not a well-formed payload for a real request id is ignored.
+ * {@link ApprovalCommands} expands into one decision per request. Anything that is not a well-formed payload for a real request
+ * id is ignored.
  */
 public final class ApprovalCallbacks {
 

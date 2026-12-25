@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Arrays;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class LengthPrefixedOpusTest {
@@ -44,7 +45,7 @@ class LengthPrefixedOpusTest {
 
     @Test
     void rejectsAZeroLengthRecord() {
-        assertThrows(IllegalStateException.class, () -> LengthPrefixedOpus.parse(new byte[] {0, 0, 0, 0}));
+        assertThrows(IllegalStateException.class, () -> LengthPrefixedOpus.parse(new byte[] { 0, 0, 0, 0 }));
     }
 
     @Test

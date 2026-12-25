@@ -42,7 +42,7 @@ class GoogleCalendarProcessor {
         if (capabilities.isMissing(REST_CLIENT_CAPABILITY)) {
             throw new ConfigurationException(
                     "Google Calendar tool requires quarkus-rest-client-jackson. "
-                    + "Add the extension or disable the calendar with qlawkus.google.calendar.enabled=false");
+                            + "Add the extension or disable the calendar with qlawkus.google.calendar.enabled=false");
         }
         return AdditionalBeanBuildItem.builder()
                 .addBeanClass(CalendarTool.class)
@@ -72,7 +72,6 @@ class GoogleCalendarProcessor {
                 FreeBusyRequest.FreeBusyItem.class.getName(),
                 FreeBusyResponse.class.getName(),
                 FreeBusyResponse.FreeBusyCalendar.class.getName(),
-                FreeBusyResponse.TimeRange.class.getName()
-        ).methods().fields().build();
+                FreeBusyResponse.TimeRange.class.getName()).methods().fields().build();
     }
 }

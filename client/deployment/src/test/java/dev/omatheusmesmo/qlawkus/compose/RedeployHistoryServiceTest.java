@@ -4,15 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
-import dev.omatheusmesmo.qlawkus.dto.RedeployHistory;
-import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
-import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.micrometer.core.instrument.FunctionTimer;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +18,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.RedeployHistory;
+import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
+import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.micrometer.core.instrument.FunctionTimer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The redeploy history is the only thing about a redeploy that outlives it: phase 4 restarts the
@@ -36,8 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
  * what the restarted instance does.
  */
 class RedeployHistoryServiceTest {
-private static final ObjectMapper JSON = JsonMapper.builder().build();
-
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private static final Instant T0 = Instant.parse("2026-10-01T12:00:00Z");
 

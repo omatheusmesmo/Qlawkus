@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.logging;
 
-import org.jboss.logmanager.MDC;
-
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -9,6 +7,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
+import org.jboss.logmanager.MDC;
 
 /**
  * Captures the messaging INFO and WARN records a test produces, with the MDC values present when each

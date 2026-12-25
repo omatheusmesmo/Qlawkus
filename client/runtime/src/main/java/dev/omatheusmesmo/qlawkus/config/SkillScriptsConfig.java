@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import java.time.Duration;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
 
 /**
  * Runtime configuration for the scripts a skill carries in its {@code scripts/} folder.

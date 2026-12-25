@@ -10,16 +10,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.Change;
-import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.TurnStart;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -31,9 +21,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.Change;
+import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.TurnStart;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
 
 class SessionLifecycleTest {
 
@@ -67,8 +69,8 @@ class SessionLifecycleTest {
             summarized.add(history);
             return "Plan: migrate the schema first.";
         };
-        lifecycle = new SessionLifecycle(config, transcript, sessions, (previous, history) ->
-                summarizer.summarize(previous, history), mock(TaskLedgers.class), background::add);
+        lifecycle = new SessionLifecycle(config, transcript, sessions,
+                (previous, history) -> summarizer.summarize(previous, history), mock(TaskLedgers.class), background::add);
     }
 
     private void finishSummaries() {

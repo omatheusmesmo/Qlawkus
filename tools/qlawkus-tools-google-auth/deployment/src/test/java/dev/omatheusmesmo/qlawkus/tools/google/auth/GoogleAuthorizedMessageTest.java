@@ -23,8 +23,9 @@ class GoogleAuthorizedMessageTest {
     @Test
     void aMemoryOnlyAuthorizationWarnsAndNamesWhatToStore() {
         assertEquals("Google is authorized. It is kept in memory only and will be lost at the next restart. "
-                + "To keep it: " + HOW_TO_PERSIST, GoogleAuthorizationService.authorizedMessage(false, false,
-                HOW_TO_PERSIST));
+                + "To keep it: " + HOW_TO_PERSIST,
+                GoogleAuthorizationService.authorizedMessage(false, false,
+                        HOW_TO_PERSIST));
     }
 
     @Test

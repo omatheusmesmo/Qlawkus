@@ -1,5 +1,21 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -14,31 +30,19 @@ import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 /**
  * Streams an agent turn as typed {@link AgentEvent}s: the reply text plus the start and end of every
  * tool call and a closing summary.
  *
- * <p>It is built on the AI service's own event stream rather than on {@code QlawToolProvider}'s
+ * <p>
+ * It is built on the AI service's own event stream rather than on {@code QlawToolProvider}'s
  * executor decorators because those only see the {@code @QlawTool} extension tools, while the tools
  * declared on {@code @RegisterAiService(tools = ...)} run through the framework's executors. The
  * stream reports both kinds from one place, with the conversation known.
  *
- * <p>Tool results never enter an event. Each tool event is also fired as a {@link ToolActivityEvent}
+ * <p>
+ * Tool results never enter an event. Each tool event is also fired as a {@link ToolActivityEvent}
  * so a channel that only needs to observe, not consume, can do so.
  */
 @ApplicationScoped
@@ -122,13 +126,14 @@ public class AgentStream {
     private Multi<AgentEvent> open(String conversationId, String message, Supplier<AgentReplyStyle> replyStyle,
             String turnId, AgentDeliveryContext.Snapshot ambient) {
         TurnRegistry.Handle handle = turns.open(turnId);
-        return gate.acquire(conversationId, () -> { }, handle.cancellation())
+        return gate.acquire(conversationId, () -> {
+        }, handle.cancellation())
                 .onItem().transformToMulti(permit -> {
                     if (permit == null) {
-                        return Multi.createFrom().<AgentEvent>item(new AgentEvent.Cancelled(0));
+                        return Multi.createFrom().<AgentEvent> item(new AgentEvent.Cancelled(0));
                     }
-                    Multi<AgentEvent> turn = Multi.createFrom().deferred(() ->
-                            startTurn(conversationId, message, replyStyle, handle, permit, ambient));
+                    Multi<AgentEvent> turn = Multi.createFrom()
+                            .deferred(() -> startTurn(conversationId, message, replyStyle, handle, permit, ambient));
                     return (permit.queued() ? turn.runSubscriptionOn(Infrastructure.getDefaultWorkerPool()) : turn)
                             .onTermination().invoke(permit::release);
                 }).onTermination().invoke(() -> turns.close(turnId));
@@ -184,14 +189,14 @@ public class AgentStream {
         Multi<Optional<ChatEvent>> merged = Multi.createBy().merging().streams(
                 events.map(Optional::of).onCompletion().continueWith(Optional.empty()),
                 Uni.createFrom().completionStage(handle.cancellation()).toMulti()
-                        .map(signal -> Optional.<ChatEvent>empty()));
+                        .map(signal -> Optional.<ChatEvent> empty()));
         return merged.select().first(item -> {
-                    if (item.isPresent()) {
-                        return true;
-                    }
-                    stopped.set(handle.cancelled());
-                    return false;
-                })
+            if (item.isPresent()) {
+                return true;
+            }
+            stopped.set(handle.cancelled());
+            return false;
+        })
                 .map(Optional::get)
                 .onItem().transformToIterable(turn::translate)
                 .onCompletion().continueWith(() -> stopped.get() ? turn.cancelled() : turn.closing())

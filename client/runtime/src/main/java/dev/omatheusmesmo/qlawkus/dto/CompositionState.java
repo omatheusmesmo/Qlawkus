@@ -6,7 +6,7 @@ package dev.omatheusmesmo.qlawkus.dto;
  * from next.
  *
  * @param active the manifest baked into this running app ({@code qlawkus/agent.yml} on the
- *               classpath), or {@code null} when the app ships no manifest
+ *        classpath), or {@code null} when the app ships no manifest
  * @param staged the manifest staged for the next rebuild, or {@code null} when none is pending
  * @param stagedAt ISO-8601 instant the staged manifest was written, or {@code null} when none
  */

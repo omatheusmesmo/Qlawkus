@@ -4,6 +4,7 @@ package dev.omatheusmesmo.qlawkus.card;
 public record MessageCardReadyEvent(String providerId, String chatId, MessageCard card, Runnable onDelivered) {
 
     public MessageCardReadyEvent(String providerId, String chatId, MessageCard card) {
-        this(providerId, chatId, card, () -> { });
+        this(providerId, chatId, card, () -> {
+        });
     }
 }

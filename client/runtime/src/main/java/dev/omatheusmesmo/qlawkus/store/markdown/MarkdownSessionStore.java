@@ -1,14 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionIds;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -22,13 +13,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionIds;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
+
 /**
  * File-backed {@link SessionStore}, the default backend. Each session is one {@code <id>.json} file in
  * {@code sessions} under {@code qlawkus.agent.state.root}, written to a uniquely named temporary sibling and
  * moved into place, so a crash mid-write keeps the previous copy and two stores over one directory never share
  * a temporary file. Nothing is created until the first save: a read of an absent directory is empty.
  *
- * <p>The id is the file name, so it is checked against {@link SessionIds} before any path is built, and a file
+ * <p>
+ * The id is the file name, so it is checked against {@link SessionIds} before any path is built, and a file
  * whose record names another id is skipped with a warning that names only the file, like an unreadable one.
  */
 @ApplicationScoped

@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.quarkiverse.langchain4j.compaction.CompactionReport;
-import io.quarkiverse.langchain4j.compaction.TokenBudget;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
+import io.quarkiverse.langchain4j.compaction.TokenBudget;
 
 class CompactionNoticeTest {
 

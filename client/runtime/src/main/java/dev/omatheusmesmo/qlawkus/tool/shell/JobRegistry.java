@@ -1,19 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import dev.omatheusmesmo.qlawkus.dto.JobOutput;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.opentelemetry.api.trace.Span;
-import io.opentelemetry.api.trace.Tracer;
-import jakarta.annotation.PreDestroy;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -41,20 +27,38 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.ShellConfig;
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
+import dev.omatheusmesmo.qlawkus.dto.JobOutput;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.Tracer;
+import io.quarkus.logging.Log;
+
 /**
  * Runs shell commands in the background for the conversation that started them, so a build or a test run is not
  * cut by the limit of the shell tool and does not hold a turn open.
  *
- * <p>A job goes through the same checks and the same launcher as {@link ShellTool}: the command filter, the
+ * <p>
+ * A job goes through the same checks and the same launcher as {@link ShellTool}: the command filter, the
  * workspace confinement, the run-as launcher with its scrubbed environment. Its output (standard output and
  * standard error, merged) is redacted line by line before it is written to a file under the agent state root, so
  * the file holds no secret and a process that can read the workspace cannot read around the redaction. The
  * directory is private to the agent user for the same reason.
  *
- * <p>A job belongs to the conversation that started it. Another conversation sees it as an id that does not exist.
+ * <p>
+ * A job belongs to the conversation that started it. Another conversation sees it as an id that does not exist.
  * Jobs do not survive a restart: shutdown stops them, and the files of the previous run are deleted at start.
  *
- * <p>It is bounded by {@link JobLimits}: how many run at once, how long one runs ({@code timed_out}), how much of
+ * <p>
+ * It is bounded by {@link JobLimits}: how many run at once, how long one runs ({@code timed_out}), how much of
  * its output is kept (the oldest part is dropped) and how long a finished job stays listed.
  */
 @ApplicationScoped

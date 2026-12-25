@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import java.util.Locale;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Locale;
 
 /**
  * Opens a {@link Toolkit}. It only answers: {@link Toolkits} reads the answer from the conversation, and

@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.it.google;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 public class CalendarAndGmailOnlyProfile implements QuarkusTestProfile {
 

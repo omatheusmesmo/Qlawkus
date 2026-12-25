@@ -15,8 +15,7 @@ public record ActivityEntry(
         String outcome,
         long durationMs,
         String destination,
-        String conversationId
-) {
+        String conversationId) {
 
     public static final int MAX_NAME_CHARS = 255;
     public static final int MAX_OUTCOME_CHARS = 64;

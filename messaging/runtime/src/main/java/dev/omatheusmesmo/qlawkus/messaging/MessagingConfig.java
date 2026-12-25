@@ -1,13 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import java.time.Duration;
+import java.util.Map;
+
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-
-import java.time.Duration;
-import java.util.Map;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.messaging")

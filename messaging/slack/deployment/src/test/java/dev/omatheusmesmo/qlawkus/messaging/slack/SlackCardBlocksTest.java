@@ -1,7 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
@@ -14,13 +23,6 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SlackCardBlocksTest {
 
@@ -59,14 +61,16 @@ class SlackCardBlocksTest {
 
     @Test
     void anApprovalCardIsOneAttachmentWithItsColourHeaderFieldsAndCommandLineAndNoButtons() throws Exception {
-        JsonNode expected = JSON.readTree("""
-                [{"color":"#C0392B","blocks":[
-                  {"type":"header","text":{"type":"plain_text","text":"%s Approval needed"}},
-                  {"type":"section","text":{"type":"mrkdwn","text":"Qlawkus wants to run a shell command."}},
-                  {"type":"section","fields":[{"type":"mrkdwn","text":"*Tool*\\nsendEmail"},{"type":"mrkdwn","text":"*Expires*\\n10:01"}]},
-                  {"type":"section","text":{"type":"mrkdwn","text":"Reply /approve or /deny followed by %s."}}
-                ]}]
-                """.formatted(BrandMarks.NEEDS_YOU, ID));
+        JsonNode expected = JSON.readTree(
+                """
+                        [{"color":"#C0392B","blocks":[
+                          {"type":"header","text":{"type":"plain_text","text":"%s Approval needed"}},
+                          {"type":"section","text":{"type":"mrkdwn","text":"Qlawkus wants to run a shell command."}},
+                          {"type":"section","fields":[{"type":"mrkdwn","text":"*Tool*\\nsendEmail"},{"type":"mrkdwn","text":"*Expires*\\n10:01"}]},
+                          {"type":"section","text":{"type":"mrkdwn","text":"Reply /approve or /deny followed by %s."}}
+                        ]}]
+                        """
+                        .formatted(BrandMarks.NEEDS_YOU, ID));
         MessageCard card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
                 .line(new UntrustedText("Qlawkus wants to run a shell command."))
                 .field("Tool", new OwnedText("sendEmail"))
@@ -122,7 +126,8 @@ class SlackCardBlocksTest {
     void questionCardShowsAnswerCommandsInPlainTextAndEscapesQuestion() {
         String qid = "0123456789abcdef";
         MessageCard card = MessageCard.builder(CardKind.QUESTION, CardState.NEEDS_YOU, "Worker question")
-                .line(new OwnedText("Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
+                .line(new OwnedText(
+                        "Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
                 .line(new UntrustedText("Pick <!channel> *repo*"))
                 .field("Crew", new UntrustedText("Deploy"))
                 .field("Worker", new UntrustedText("a"))

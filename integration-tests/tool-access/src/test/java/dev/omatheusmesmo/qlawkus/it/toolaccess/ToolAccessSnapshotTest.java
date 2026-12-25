@@ -4,14 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
-import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -35,10 +27,20 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.Index;
 import org.jboss.jandex.Indexer;
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
+import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
  * Pins the access class and its source for every tool of every Qlawkus extension. When a tool is

@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.dto.FactView;
-import io.quarkus.qute.TemplateData;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+
+import dev.omatheusmesmo.qlawkus.dto.FactView;
+import io.quarkus.qute.TemplateData;
 
 /**
  * View model for one fact on {@code /console/memory}: the text, where it was written from, whose word it

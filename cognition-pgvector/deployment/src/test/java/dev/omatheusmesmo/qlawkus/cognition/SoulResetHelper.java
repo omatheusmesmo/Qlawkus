@@ -53,5 +53,6 @@ public class SoulResetHelper {
         soulStore.save(soul);
     }
 
-    private SoulResetHelper() {}
+    private SoulResetHelper() {
+    }
 }

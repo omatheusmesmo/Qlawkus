@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureChain;
-import jakarta.ws.rs.WebApplicationException;
 import java.util.Optional;
+
+import jakarta.ws.rs.WebApplicationException;
+
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 
 /**
  * What a platform said about a rejected reply: the HTTP status and, where the platform's own error body was

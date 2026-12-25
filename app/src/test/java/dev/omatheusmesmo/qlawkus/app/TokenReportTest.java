@@ -5,6 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
@@ -14,16 +27,6 @@ import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -110,8 +113,7 @@ class TokenReportTest {
                 {"messages":[{"role":"system","content":"# Agent\\n\\n## Acting\\n\\nAct.\\n\\n## Horoscope\\n\\nLeo."},
                              {"role":"user","content":"hi"}]}""");
 
-        IllegalStateException failure =
-                assertThrows(IllegalStateException.class, () -> PromptParts.charsOf(request));
+        IllegalStateException failure = assertThrows(IllegalStateException.class, () -> PromptParts.charsOf(request));
 
         assertTrue(failure.getMessage().contains("Horoscope"), failure.getMessage());
     }
@@ -152,7 +154,7 @@ class TokenReportTest {
     }
 
     private void settle() {
-        int[] seen = {-1};
+        int[] seen = { -1 };
         await().pollInterval(Duration.ofMillis(1500)).pollDelay(Duration.ZERO).atMost(Duration.ofSeconds(60))
                 .until(() -> {
                     int now = requests.bodies().size();

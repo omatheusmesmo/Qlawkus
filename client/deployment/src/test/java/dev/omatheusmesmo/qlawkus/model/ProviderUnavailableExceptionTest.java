@@ -7,16 +7,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.exception.NonRetriableException;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
-import org.junit.jupiter.api.Test;
 
 class ProviderUnavailableExceptionTest {
 
-    private static final String DEGRADED_BODY =
-            "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'example': DEGRADED function cannot be invoked\"}";
+    private static final String DEGRADED_BODY = "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'example': DEGRADED function cannot be invoked\"}";
 
     private static InvalidRequestException badRequest(String body) {
         return new InvalidRequestException(new HttpException(400, body));

@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 
 class ElevenLabsTtsClientTest {
 
@@ -26,14 +26,45 @@ class ElevenLabsTtsClientTest {
 
     private TtsConfig.TtsProvider provider(String apiKey) {
         return new TtsConfig.TtsProvider() {
-            @Override public String kind() { return "elevenlabs"; }
-            @Override public String baseUrl() { return "http://localhost"; }
-            @Override public Optional<String> apiKey() { return Optional.ofNullable(apiKey); }
-            @Override public String model() { return "m"; }
-            @Override public String voice() { return "v"; }
-            @Override public String responseFormat() { return "mp3"; }
-            @Override public Optional<String> fallback() { return Optional.empty(); }
-            @Override public Optional<String> language() { return Optional.empty(); }
+            @Override
+            public String kind() {
+                return "elevenlabs";
+            }
+
+            @Override
+            public String baseUrl() {
+                return "http://localhost";
+            }
+
+            @Override
+            public Optional<String> apiKey() {
+                return Optional.ofNullable(apiKey);
+            }
+
+            @Override
+            public String model() {
+                return "m";
+            }
+
+            @Override
+            public String voice() {
+                return "v";
+            }
+
+            @Override
+            public String responseFormat() {
+                return "mp3";
+            }
+
+            @Override
+            public Optional<String> fallback() {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> language() {
+                return Optional.empty();
+            }
         };
     }
 }

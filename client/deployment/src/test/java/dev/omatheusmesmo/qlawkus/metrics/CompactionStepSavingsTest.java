@@ -4,17 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.metrics.CompactionSteps.Saving;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import io.quarkiverse.langchain4j.compaction.CompactionContext;
-import io.quarkiverse.langchain4j.compaction.CompactionReport;
-import io.quarkiverse.langchain4j.compaction.CompactionStrategy;
-import io.quarkiverse.langchain4j.compaction.TokenBudget;
-import io.quarkiverse.langchain4j.compaction.TokenCounter;
-import io.quarkiverse.langchain4j.compaction.runtime.DefaultCompactionContext;
-import io.quarkiverse.langchain4j.compaction.strategies.PipelineStrategy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -27,7 +16,19 @@ import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.metrics.CompactionSteps.Saving;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
+import io.quarkiverse.langchain4j.compaction.CompactionStrategy;
+import io.quarkiverse.langchain4j.compaction.TokenBudget;
+import io.quarkiverse.langchain4j.compaction.TokenCounter;
+import io.quarkiverse.langchain4j.compaction.runtime.DefaultCompactionContext;
+import io.quarkiverse.langchain4j.compaction.strategies.PipelineStrategy;
 
 /**
  * The compaction pipeline reports its steps only as a note, {@code steps applied (tokens after each)}. These tests

@@ -1,7 +1,18 @@
 package dev.omatheusmesmo.qlawkus.it.messaging;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+
+import jakarta.annotation.security.PermitAll;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import discord4j.common.JacksonResources;
 import discord4j.discordjson.json.AllowedMentionsData;
 import discord4j.discordjson.json.EmbedData;
@@ -11,14 +22,6 @@ import discord4j.discordjson.json.GatewayData;
 import discord4j.discordjson.json.MessageCreateRequest;
 import discord4j.gateway.payload.JacksonPayloadReader;
 import io.netty.buffer.Unpooled;
-import jakarta.annotation.security.PermitAll;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 
 /** Reads and writes Discord payloads inside the running application, with the mapper Discord4J uses. */
 @PermitAll

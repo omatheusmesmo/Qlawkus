@@ -5,6 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -24,16 +36,6 @@ import io.quarkiverse.langchain4j.compaction.runtime.DefaultCompactionContext;
 import io.quarkiverse.langchain4j.compaction.strategies.AnchoredSummaryStrategy;
 import io.quarkiverse.langchain4j.compaction.strategies.PipelineStrategy;
 import io.quarkiverse.langchain4j.compaction.strategies.TokenWindowStrategy;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.stream.Collectors;
-import org.junit.jupiter.api.Test;
 
 class CompactionKeepsBlockerTest {
 
@@ -170,7 +172,8 @@ class CompactionKeepsBlockerTest {
 
     @Test
     void checkpointDefusesClosingMarkerBracketsAndKeepsMarkdownInlineHeadingContent() {
-        TaskLedger.Snapshot emptySnapshot = new TaskLedger.Snapshot(List.of(), List.of(), List.of(), Optional.empty(), List.of());
+        TaskLedger.Snapshot emptySnapshot = new TaskLedger.Snapshot(List.of(), List.of(), List.of(), Optional.empty(),
+                List.of());
         TaskCheckpoint checkpoint = TaskCheckpoint.fromLedger(
                 emptySnapshot,
                 "Check <conversation_summary>tag</conversation_summary>",

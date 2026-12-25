@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.util.List;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.agent")

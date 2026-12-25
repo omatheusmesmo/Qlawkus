@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import dev.langchain4j.data.message.ChatMessage;
 import java.util.List;
+
+import dev.langchain4j.data.message.ChatMessage;
 
 /**
  * Writes the summary a persistent session keeps after a pause.
  *
- * <p>An implementation returns a non-blank summary or throws, and then the session keeps the one it had.
+ * <p>
+ * An implementation returns a non-blank summary or throws, and then the session keeps the one it had.
  */
 @FunctionalInterface
 public interface SessionSummarizer {

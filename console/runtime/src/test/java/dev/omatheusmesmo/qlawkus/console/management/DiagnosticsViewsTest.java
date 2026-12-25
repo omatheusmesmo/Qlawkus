@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 
 class DiagnosticsViewsTest {
 
@@ -68,7 +70,8 @@ class DiagnosticsViewsTest {
 
         DiagnosticsSnapshot snapshot = DiagnosticsViews.from(List.of(
                 new DiagnosticLine("custom", "state=broken", DEGRADED, "Check external server at https://example.com."),
-                new DiagnosticLine("externalPath", "state=broken", DEGRADED, "Check https://example.com/console/config externally."),
+                new DiagnosticLine("externalPath", "state=broken", DEGRADED,
+                        "Check https://example.com/console/config externally."),
                 new DiagnosticLine("mcp", "state=down", DEGRADED, "Inspect connection status on /console/mcp."),
                 new DiagnosticLine("unknownPath", "state=broken", DEGRADED, "Open /console/nope to inspect.")));
         assertNull(snapshot.rows().get(0).actionHref());

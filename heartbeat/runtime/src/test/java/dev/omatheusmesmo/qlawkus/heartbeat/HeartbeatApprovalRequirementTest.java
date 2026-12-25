@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
@@ -10,15 +20,6 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HeartbeatApprovalRequirementTest {
 
@@ -137,13 +138,36 @@ class HeartbeatApprovalRequirementTest {
     }
 
     private record Mode(HeartbeatUnattended unattended) implements HeartbeatConfig {
-        public int minimumIntervalMinutes() { return 1; }
-        public int maximumDailyRuns() { return 48; }
-        public int deadlineSeconds() { return 15; }
-        public int ackMaxChars() { return 300; }
-        public boolean enabled() { return true; }
-        public int intervalMinutes() { return 30; }
-        public Optional<String> prompt() { return Optional.empty(); }
-        public Optional<String> provider() { return Optional.empty(); }
+        public int minimumIntervalMinutes() {
+            return 1;
+        }
+
+        public int maximumDailyRuns() {
+            return 48;
+        }
+
+        public int deadlineSeconds() {
+            return 15;
+        }
+
+        public int ackMaxChars() {
+            return 300;
+        }
+
+        public boolean enabled() {
+            return true;
+        }
+
+        public int intervalMinutes() {
+            return 30;
+        }
+
+        public Optional<String> prompt() {
+            return Optional.empty();
+        }
+
+        public Optional<String> provider() {
+            return Optional.empty();
+        }
     }
 }

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import jakarta.ws.rs.ProcessingException;
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
+
+import jakarta.ws.rs.ProcessingException;
+
 import org.junit.jupiter.api.Test;
 
 class ModelTimeoutExceptionTest {

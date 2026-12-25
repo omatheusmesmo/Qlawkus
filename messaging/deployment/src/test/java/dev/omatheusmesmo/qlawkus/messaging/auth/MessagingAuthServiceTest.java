@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.auth;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.util.Map;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 class MessagingAuthServiceTest {
 

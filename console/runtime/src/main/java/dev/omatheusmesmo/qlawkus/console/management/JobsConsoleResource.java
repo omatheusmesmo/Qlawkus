@@ -1,5 +1,12 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import java.util.List;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
 import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 import dev.omatheusmesmo.qlawkus.tool.shell.JobDurations;
 import dev.omatheusmesmo.qlawkus.tool.shell.JobRegistry;
@@ -7,11 +14,6 @@ import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.Authenticated;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import java.util.List;
 
 /**
  * The background jobs of every conversation, as the panel the activity page polls. A read view over the registry:

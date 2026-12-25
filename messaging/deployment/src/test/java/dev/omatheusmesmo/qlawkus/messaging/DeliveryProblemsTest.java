@@ -2,10 +2,12 @@ package dev.omatheusmesmo.qlawkus.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import jakarta.ws.rs.WebApplicationException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.util.Optional;
+
+import jakarta.ws.rs.WebApplicationException;
+
 import org.junit.jupiter.api.Test;
 
 class DeliveryProblemsTest {

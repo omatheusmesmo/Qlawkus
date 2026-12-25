@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
-import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
-import io.quarkus.qute.TemplateData;
-
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
+
+import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
+import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
+import io.quarkus.qute.TemplateData;
 
 /** The last reported redeploy run, as the schedule page renders it. */
 @TemplateData
@@ -19,8 +19,7 @@ public record RedeployRunView(
         List<PhaseTiming> phases,
         String message,
         TimeLabel lastSuccessAt,
-        String total
-) {
+        String total) {
 
     /** One phase that ran, with its duration already formatted for reading. */
     @TemplateData

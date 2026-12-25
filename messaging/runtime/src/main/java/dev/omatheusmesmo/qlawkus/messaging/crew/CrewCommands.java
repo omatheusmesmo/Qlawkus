@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.messaging.crew;
 
-import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 /**
  * Handles {@code /answer <question id> <text>}, {@code /note <crew id> [worker] <text>}, button selections

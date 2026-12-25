@@ -1,13 +1,5 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -26,19 +18,33 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
+import io.quarkus.logging.Log;
+
 /**
  * What the episodic consolidator did for each day: {@code ok} when a journal was written, {@code empty} when the
  * day had no messages, {@code failed} with the class of the cause when summarizing it did not work. A failed day
  * has no journal, so without this record nothing would say so and nothing would try again.
  *
- * <p>It is bookkeeping about a job, not memory, so it lives in one JSON file under the agent state root whatever
+ * <p>
+ * It is bookkeeping about a job, not memory, so it lives in one JSON file under the agent state root whatever
  * the cognition backend is, and needs no table. The file is read and written through the Jackson tree model (no
  * reflection in a native image) and replaced with an atomic move where the filesystem has one, a plain move
- * where it does not (some network mounts), so a crash there can leave a truncated file. A file that cannot be parsed is treated as empty with
+ * where it does not (some network mounts), so a crash there can leave a truncated file. A file that cannot be parsed is treated
+ * as empty with
  * a warning, and one entry that cannot be read is skipped without dropping the others: the consolidator would
  * then try those days again, which is the safe direction.
  *
- * <p>A failed day is retried on the next runs, at most {@link #MAX_ATTEMPTS} times in all; after that it stays
+ * <p>
+ * A failed day is retried on the next runs, at most {@link #MAX_ATTEMPTS} times in all; after that it stays
  * {@code failed} and visible, and is no longer retried by itself. Records other than {@code failed} are dropped
  * after {@link #KEEP_DAYS} days.
  */
@@ -54,7 +60,9 @@ public class JournalDays {
 
     /** The three states a day can be in. */
     public enum Outcome {
-        OK, EMPTY, FAILED;
+        OK,
+        EMPTY,
+        FAILED;
 
         String label() {
             return name().toLowerCase(Locale.ROOT);

@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.agent.Principals;
-import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
-import io.quarkus.logging.Log;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +13,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+
+import dev.omatheusmesmo.qlawkus.agent.Principals;
+import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;

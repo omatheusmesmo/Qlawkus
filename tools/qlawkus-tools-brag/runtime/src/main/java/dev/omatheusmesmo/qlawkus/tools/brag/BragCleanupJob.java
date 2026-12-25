@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.quarkus.scheduler.Scheduled;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.function.LongSupplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.quarkus.logging.Log;
+import io.quarkus.scheduler.Scheduled;
 
 @ApplicationScoped
 public class BragCleanupJob {

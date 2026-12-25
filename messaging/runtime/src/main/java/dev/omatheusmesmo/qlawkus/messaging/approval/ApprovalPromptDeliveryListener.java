@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPromptEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-import java.util.Optional;
 
 /**
  * Delivers an approval prompt to the chat the request came from, as its approval card. The platform draws the

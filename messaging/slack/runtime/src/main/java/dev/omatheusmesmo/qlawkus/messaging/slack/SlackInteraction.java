@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import io.quarkus.runtime.annotations.RegisterForReflection;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * The part of a Slack interactivity payload the adapter reads: who pressed which button in which channel.
@@ -16,17 +18,17 @@ public record SlackInteraction(String type, User user, Channel channel, List<Act
     public static final String TYPE_BLOCK_ACTIONS = "block_actions";
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-@RegisterForReflection
+    @RegisterForReflection
     public record User(String id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-@RegisterForReflection
+    @RegisterForReflection
     public record Channel(String id) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-@RegisterForReflection
+    @RegisterForReflection
     public record Action(@JsonProperty("action_id") String actionId, String value) {
     }
 }

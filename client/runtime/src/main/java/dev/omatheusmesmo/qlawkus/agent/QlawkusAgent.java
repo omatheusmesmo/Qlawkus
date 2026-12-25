@@ -23,11 +23,15 @@ import io.quarkus.arc.Arc;
  * wires memoryId, tools and model correctly at build time.
  *
  * <ul>
- *   <li>{@code @MemoryId} -> Quarkus ChatMemoryProvider backed by the selected WorkingMemoryStore (persistent, keyed by conversation).</li>
- *   <li>No {@code @ChatModelSupplier}/{@code @ModelName} -> uses the default ChatModel bean = FallbackChatModel (resilience).</li>
- *   <li>{@code @SystemMessage("{{soul}}")} -> dynamic soul injected per call by callers (SoulEngine), since declarative agents have no system-message-provider hook.</li>
- *   <li>{@code @ToolProviderSupplier} -> QlawToolProvider (Google + dynamically discovered tools); the agent has no per-tool/module coupling.</li>
- *   <li>{@code @ToolsSupplier} -> the in-module cognition tools.</li>
+ * <li>{@code @MemoryId} -> Quarkus ChatMemoryProvider backed by the selected WorkingMemoryStore (persistent, keyed by
+ * conversation).</li>
+ * <li>No {@code @ChatModelSupplier}/{@code @ModelName} -> uses the default ChatModel bean = FallbackChatModel
+ * (resilience).</li>
+ * <li>{@code @SystemMessage("{{soul}}")} -> dynamic soul injected per call by callers (SoulEngine), since declarative agents
+ * have no system-message-provider hook.</li>
+ * <li>{@code @ToolProviderSupplier} -> QlawToolProvider (Google + dynamically discovered tools); the agent has no
+ * per-tool/module coupling.</li>
+ * <li>{@code @ToolsSupplier} -> the in-module cognition tools.</li>
  * </ul>
  */
 public interface QlawkusAgent {
@@ -45,13 +49,13 @@ public interface QlawkusAgent {
     @ToolsSupplier
     static Object[] cognitionTools() {
         return new Object[] {
-            Arc.container().instance(UpdateSelfStateTool.class).get(),
-            Arc.container().instance(UpdateUserProfileTool.class).get(),
-            Arc.container().instance(SearchMemoriesTool.class).get(),
-            Arc.container().instance(SearchTranscriptsTool.class).get(),
-            Arc.container().instance(RememberFactTool.class).get(),
-            Arc.container().instance(ClearContextTool.class).get(),
-            Arc.container().instance(ViewSkillTool.class).get()
+                Arc.container().instance(UpdateSelfStateTool.class).get(),
+                Arc.container().instance(UpdateUserProfileTool.class).get(),
+                Arc.container().instance(SearchMemoriesTool.class).get(),
+                Arc.container().instance(SearchTranscriptsTool.class).get(),
+                Arc.container().instance(RememberFactTool.class).get(),
+                Arc.container().instance(ClearContextTool.class).get(),
+                Arc.container().instance(ViewSkillTool.class).get()
         };
     }
 }

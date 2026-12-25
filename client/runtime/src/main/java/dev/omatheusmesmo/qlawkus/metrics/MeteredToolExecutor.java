@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import java.time.Duration;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+import org.jboss.logmanager.MDC;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
@@ -7,10 +13,6 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
-import java.time.Duration;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
-import org.jboss.logmanager.MDC;
 
 /**
  * Times one tool, records how the call ended as a {@link ToolOutcome}, tagged by tool name, and writes one
@@ -18,15 +20,18 @@ import org.jboss.logmanager.MDC;
  * one exception to the INFO level: its line is a WARN that also names the root cause class and a bounded,
  * redacted message, so the line an operator reads is this one and not the framework's separate error.
  *
- * <p>Per-tool rather than aggregate on purpose: with roughly eleven tool integrations, an aggregate
+ * <p>
+ * Per-tool rather than aggregate on purpose: with roughly eleven tool integrations, an aggregate
  * error rate tells the owner something is broken without saying which, which is the least useful
  * shape for the metric to take.
  *
- * <p>Both interface methods are overridden. {@code DefaultToolExecutor} implements each of them
+ * <p>
+ * Both interface methods are overridden. {@code DefaultToolExecutor} implements each of them
  * separately, so inheriting the interface default here would quietly route the richer
  * {@code executeWithContext} path through plain {@code execute} and discard the structured result.
  *
- * <p>This decorator is applied in {@code QlawToolProvider}, which is the only seam available: that
+ * <p>
+ * This decorator is applied in {@code QlawToolProvider}, which is the only seam available: that
  * provider calls {@code ClientProxy.unwrap} before building each executor, so tool calls never cross
  * a CDI proxy and no interceptor, including the project's own {@code @Logged}, can observe them. It is
  * also where the {@code tool} MDC key is set for the call. The turn's own list of tools comes from the

@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
-import dev.omatheusmesmo.qlawkus.agent.QlawkusAgent;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
-import java.util.List;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.agent.QlawkusAgent;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 /**
  * langchain4j-agentic finds the {@code @Agent} method and the {@code @ToolProviderSupplier} and

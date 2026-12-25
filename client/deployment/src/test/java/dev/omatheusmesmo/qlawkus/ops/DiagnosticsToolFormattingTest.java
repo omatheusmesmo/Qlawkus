@@ -8,12 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
-import jakarta.enterprise.inject.Instance;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.enterprise.inject.Instance;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 
 class DiagnosticsToolFormattingTest {
 

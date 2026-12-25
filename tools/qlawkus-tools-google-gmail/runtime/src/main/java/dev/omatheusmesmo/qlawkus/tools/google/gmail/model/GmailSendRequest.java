@@ -6,8 +6,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonIgnoreProperties(ignoreUnknown = true)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record GmailSendRequest(
-    String raw,
-    String threadId) {
+        String raw,
+        String threadId) {
 
     public GmailSendRequest(String raw) {
         this(raw, null);

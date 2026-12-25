@@ -3,8 +3,9 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 
 class CrewDiagnosticsTest {
 

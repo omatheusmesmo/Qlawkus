@@ -10,7 +10,8 @@ public final class SessionThreadHints {
 
     private static final String HINT = "\n\nSend `/new` to start a task in this thread.";
 
-    private SessionThreadHints() {}
+    private SessionThreadHints() {
+    }
 
     public static String appendIfNeeded(MessagingMessage message, String memoryId, String response,
             ProviderRegistry providers) {

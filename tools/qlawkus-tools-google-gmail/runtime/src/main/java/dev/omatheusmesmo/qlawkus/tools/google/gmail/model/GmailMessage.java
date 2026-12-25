@@ -1,15 +1,15 @@
 package dev.omatheusmesmo.qlawkus.tools.google.gmail.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record GmailMessage(
-    String id,
-    String threadId,
-    Payload payload,
-    String snippet) {
+        String id,
+        String threadId,
+        Payload payload,
+        String snippet) {
 
     public GmailMessage {
         payload = payload != null ? payload : new Payload(List.of(), null, null);
@@ -17,65 +17,66 @@ public record GmailMessage(
 
     public String subject() {
         return payload.headers().stream()
-            .filter(h -> "Subject".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("(no subject)");
+                .filter(h -> "Subject".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("(no subject)");
     }
 
     public String from() {
         return payload.headers().stream()
-            .filter(h -> "From".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("(unknown)");
+                .filter(h -> "From".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("(unknown)");
     }
 
     public String to() {
         return payload.headers().stream()
-            .filter(h -> "To".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("");
+                .filter(h -> "To".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("");
     }
 
     public String cc() {
         return payload.headers().stream()
-            .filter(h -> "Cc".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("");
+                .filter(h -> "Cc".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("");
     }
 
     public String replyTo() {
         return payload.headers().stream()
-            .filter(h -> "Reply-To".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("");
+                .filter(h -> "Reply-To".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("");
     }
 
     public String date() {
         return payload.headers().stream()
-            .filter(h -> "Date".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse("");
+                .filter(h -> "Date".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse("");
     }
 
     public String messageIdHeader() {
         return payload.headers().stream()
-            .filter(h -> "Message-ID".equalsIgnoreCase(h.name()))
-            .map(GmailMessagePartHeader::value)
-            .findFirst()
-            .orElse(null);
+                .filter(h -> "Message-ID".equalsIgnoreCase(h.name()))
+                .map(GmailMessagePartHeader::value)
+                .findFirst()
+                .orElse(null);
     }
 
     public String body() {
         if (payload.parts() != null) {
             for (GmailMessagePart part : payload.parts()) {
                 String text = extractTextFromPart(part);
-                if (text != null) return text;
+                if (text != null)
+                    return text;
             }
         }
         if (payload.body() != null && payload.body().data() != null) {
@@ -91,7 +92,8 @@ public record GmailMessage(
         if (part.parts() != null) {
             for (GmailMessagePart sub : part.parts()) {
                 String text = extractTextFromPart(sub);
-                if (text != null) return text;
+                if (text != null)
+                    return text;
             }
         }
         return null;
@@ -104,9 +106,9 @@ public record GmailMessage(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Payload(
-        List<GmailMessagePartHeader> headers,
-        List<GmailMessagePart> parts,
-        GmailMessageBody body) {
+            List<GmailMessagePartHeader> headers,
+            List<GmailMessagePart> parts,
+            GmailMessageBody body) {
 
         public Payload {
             headers = headers != null ? headers : List.of();
@@ -115,19 +117,19 @@ public record GmailMessage(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GmailMessagePart(
-        String mimeType,
-        List<GmailMessagePart> parts,
-        GmailMessageBody body) {
+            String mimeType,
+            List<GmailMessagePart> parts,
+            GmailMessageBody body) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GmailMessageBody(
-        String data) {
+            String data) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record GmailMessagePartHeader(
-        String name,
-        String value) {
+            String name,
+            String value) {
     }
 }

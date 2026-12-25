@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.session;
 
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Optional;
 
 /**
  * Resolves a request in this order, and the first match wins:
@@ -23,10 +25,12 @@ import java.util.Optional;
  * {@link ConversationId#REST}, as before sessions existed.
  * </ol>
  *
- * <p>A routine and a scheduled task resolve to the main session. They could get a session of their own, but
+ * <p>
+ * A routine and a scheduled task resolve to the main session. They could get a session of their own, but
  * nothing drops an ephemeral session after its ttl yet, so that waits for the change that adds it.
  *
- * <p>A message in a thread nobody bound resolves to the main session and never creates one: the owner creates
+ * <p>
+ * A message in a thread nobody bound resolves to the main session and never creates one: the owner creates
  * sessions.
  */
 @ApplicationScoped

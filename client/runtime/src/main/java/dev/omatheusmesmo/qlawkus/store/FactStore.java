@@ -1,97 +1,98 @@
 package dev.omatheusmesmo.qlawkus.store;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiPredicate;
+
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
-import java.time.Instant;
-import java.util.List;
-import java.util.function.BiPredicate;
-import java.util.Map;
 
 public interface FactStore {
 
-  /**
-   * The embedding index this store writes facts into, which active memory retrieves from. Exposing
-   * it through the SPI ties recall to the selected backend: whatever {@code FactStore} the build
-   * resolves, recall reads the index that store writes, never a sibling backend's.
-   */
-  EmbeddingStore<TextSegment> embeddingStore();
+    /**
+     * The embedding index this store writes facts into, which active memory retrieves from. Exposing
+     * it through the SPI ties recall to the selected backend: whatever {@code FactStore} the build
+     * resolves, recall reads the index that store writes, never a sibling backend's.
+     */
+    EmbeddingStore<TextSegment> embeddingStore();
 
-  /**
-   * Stores the content as an embedding. Idempotent on identical content (deduplicated by hash).
-   * Propagates a {@link RuntimeException} when the embedding or persistence fails so callers can
-   * report the failure instead of assuming success; best-effort callers should catch it.
-   */
-  void store(String content, Map<String, Object> metadata);
+    /**
+     * Stores the content as an embedding. Idempotent on identical content (deduplicated by hash).
+     * Propagates a {@link RuntimeException} when the embedding or persistence fails so callers can
+     * report the failure instead of assuming success; best-effort callers should catch it.
+     */
+    void store(String content, Map<String, Object> metadata);
 
-  List<String> search(String query, int maxResults, double minScore);
+    List<String> search(String query, int maxResults, double minScore);
 
-  /** Like {@link #search} but restricted to embeddings whose {@code source} metadata matches. */
-  List<String> searchBySource(String query, String source, int maxResults, double minScore);
+    /** Like {@link #search} but restricted to embeddings whose {@code source} metadata matches. */
+    List<String> searchBySource(String query, String source, int maxResults, double minScore);
 
-  List<String> listSources();
+    List<String> listSources();
 
-  /**
-   * Texts of curated user facts ({@code remember-tool} + {@code semantic-extractor}), newest-leaning,
-   * capped at {@code limit}. Used by profile curation. Excludes transcripts and journals.
-   */
-  List<String> listFactTexts(int limit);
+    /**
+     * Texts of curated user facts ({@code remember-tool} + {@code semantic-extractor}), newest-leaning,
+     * capped at {@code limit}. Used by profile curation. Excludes transcripts and journals.
+     */
+    List<String> listFactTexts(int limit);
 
-  /**
-   * The same facts as {@link #listFactTexts}, each with its source, origin and expiry, for the owner's review.
-   * A fact written before origin and expiry existed has neither.
-   */
-  List<FactView> listFacts(int limit);
+    /**
+     * The same facts as {@link #listFactTexts}, each with its source, origin and expiry, for the owner's review.
+     * A fact written before origin and expiry existed has neither.
+     */
+    List<FactView> listFacts(int limit);
 
-  /**
-   * Removes semantically near-duplicate facts, keeping one per cluster. The write-time hash dedup
-   * only catches byte-identical facts; this catches reworded variants by cosine distance
-   * ({@code maxCosineDistance = 1 - similarity}). Returns how many were removed.
-   */
-  default long purgeNearDuplicates(double maxCosineDistance) {
-    return purgeNearDuplicates(maxCosineDistance, (kept, candidate) -> true);
-  }
+    /**
+     * Removes semantically near-duplicate facts, keeping one per cluster. The write-time hash dedup
+     * only catches byte-identical facts; this catches reworded variants by cosine distance
+     * ({@code maxCosineDistance = 1 - similarity}). Returns how many were removed.
+     */
+    default long purgeNearDuplicates(double maxCosineDistance) {
+        return purgeNearDuplicates(maxCosineDistance, (kept, candidate) -> true);
+    }
 
-  /**
-   * Like {@link #purgeNearDuplicates(double)}, but a close pair is removed only when
-   * {@code sameFact} confirms the candidate restates the kept fact, since two facts can be close
-   * because one corrects the other. A pair the judge declines stays; a judge that throws aborts the
-   * purge, so callers wrap it in a fail-safe policy.
-   *
-   * @param sameFact called with the fact that stays, then the fact that would be removed
-   */
-  long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact);
+    /**
+     * Like {@link #purgeNearDuplicates(double)}, but a close pair is removed only when
+     * {@code sameFact} confirms the candidate restates the kept fact, since two facts can be close
+     * because one corrects the other. A pair the judge declines stays; a judge that throws aborts the
+     * purge, so callers wrap it in a fail-safe policy.
+     *
+     * @param sameFact called with the fact that stays, then the fact that would be removed
+     */
+    long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact);
 
-  default long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
-    return purgeNearDuplicates(maxCosineDistance, review::sameFact);
-  }
+    default long reviewDuplicates(double maxCosineDistance, DuplicateReview review) {
+        return purgeNearDuplicates(maxCosineDistance, review::sameFact);
+    }
 
-  long purgeBySource(String source);
+    long purgeBySource(String source);
 
-  /**
-   * Removes every fact whose {@code valid_until} metadata ({@link FactExpiry}) is at or before {@code now}, and
-   * returns how many went. A fact with no value, or one that cannot be read, never expires. Every backend must
-   * implement it: a silent no-op would leave expired facts recalled as true.
-   */
-  long purgeExpired(Instant now);
+    /**
+     * Removes every fact whose {@code valid_until} metadata ({@link FactExpiry}) is at or before {@code now}, and
+     * returns how many went. A fact with no value, or one that cannot be read, never expires. Every backend must
+     * implement it: a silent no-op would leave expired facts recalled as true.
+     */
+    long purgeExpired(Instant now);
 
-  long purgeAll();
+    long purgeAll();
 
-  /** Snapshot of stored facts against indexed vectors, read without scanning files. */
-  record IndexStatus(long total, long indexed, long unindexed, boolean indexing, long refused, String lastFailure) {
+    /** Snapshot of stored facts against indexed vectors, read without scanning files. */
+    record IndexStatus(long total, long indexed, long unindexed, boolean indexing, long refused, String lastFailure) {
 
-    public static final IndexStatus EMPTY = new IndexStatus(0, 0, 0, false, 0, null);
-  }
+        public static final IndexStatus EMPTY = new IndexStatus(0, 0, 0, false, 0, null);
+    }
 
-  /** Current indexing status of stored facts. */
-  default IndexStatus indexStatus() {
-    return IndexStatus.EMPTY;
-  }
+    /** Current indexing status of stored facts. */
+    default IndexStatus indexStatus() {
+        return IndexStatus.EMPTY;
+    }
 
-  /**
-   * Proves this store could persist a change right now, without changing anything, because readiness
-   * calls it on every poll. Throws when a write would fail: a read-only volume, a root owned by
-   * another uid, a read-only database session, or a missing table privilege.
-   */
-  void verifyWritable();
+    /**
+     * Proves this store could persist a change right now, without changing anything, because readiness
+     * calls it on every poll. Throws when a write would fail: a read-only volume, a root owned by
+     * another uid, a read-only database session, or a missing table privilege.
+     */
+    void verifyWritable();
 }

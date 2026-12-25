@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedFloor;
 import dev.omatheusmesmo.qlawkus.approval.UnattendedHolds;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Set;
 
 /**
  * Inside a crew worker the owner's permission matrix decides, as in the owner's own turn, with one floor

@@ -4,6 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
@@ -11,11 +19,6 @@ import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestProfile(RereadGuardOffTest.Off.class)

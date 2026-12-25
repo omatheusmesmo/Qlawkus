@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import dev.omatheusmesmo.qlawkus.task.TaskView;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 @ApplicationScoped
 class HeartbeatObservationSource {

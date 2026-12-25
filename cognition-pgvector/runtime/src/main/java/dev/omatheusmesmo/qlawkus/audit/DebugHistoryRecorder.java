@@ -1,8 +1,13 @@
 package dev.omatheusmesmo.qlawkus.audit;
 
-import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -18,17 +23,14 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.QlawkusAgent;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.opentelemetry.api.trace.Span;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.Set;
-import java.util.UUID;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Snapshots only the fields the journal understands, on the thread that receives the event. */
 @ApplicationScoped
@@ -38,28 +40,41 @@ public class DebugHistoryRecorder {
     private static final String RUN_PARAMETER = DebugHistoryRecorder.class.getName() + ".runId";
     private static final int EXCERPT_LIMIT = 2048;
 
-    @Inject DebugHistoryConfig config;
-    @Inject CognitionBackendState backend;
-    @Inject PgDebugJournal journal;
-    @Inject ObjectMapper json;
-    @Inject SecretRedactor redactor;
+    @Inject
+    DebugHistoryConfig config;
+    @Inject
+    CognitionBackendState backend;
+    @Inject
+    PgDebugJournal journal;
+    @Inject
+    ObjectMapper json;
+    @Inject
+    SecretRedactor redactor;
 
     void task(@Observes TaskAuditEvent event) {
-        if (!config.enabled() || !backend.usesPostgres()) return;
+        if (!config.enabled() || !backend.usesPostgres())
+            return;
         var detail = json.createObjectNode();
-        if (event.nextFire() != null) detail.put("nextFire", event.nextFire().toString());
-        if (event.errorType() != null) detail.put("errorType", event.errorType());
-        if (event.httpStatus() != null) detail.put("httpStatus", event.httpStatus());
-        if (event.acceptedParts() != null) detail.put("acceptedParts", event.acceptedParts());
-        if (event.totalParts() != null) detail.put("totalParts", event.totalParts());
+        if (event.nextFire() != null)
+            detail.put("nextFire", event.nextFire().toString());
+        if (event.errorType() != null)
+            detail.put("errorType", event.errorType());
+        if (event.httpStatus() != null)
+            detail.put("httpStatus", event.httpStatus());
+        if (event.acceptedParts() != null)
+            detail.put("acceptedParts", event.acceptedParts());
+        if (event.totalParts() != null)
+            detail.put("totalParts", event.totalParts());
         journal.enqueue(new DebugEntry(0, Instant.now(), "task", event.runId(), null, traceId(), event.taskId(),
                 null, bounded(event.provider()), null, event.stage().name(), detail, null));
     }
 
     void service(@Observes AiServiceEvent event) {
-        if (!config.enabled() || !backend.usesPostgres()) return;
+        if (!config.enabled() || !backend.usesPostgres())
+            return;
         InvocationContext context = event.invocationContext();
-        if (context == null || context.interfaceName() == null || !AGENTS.contains(context.interfaceName())) return;
+        if (context == null || context.interfaceName() == null || !AGENTS.contains(context.interfaceName()))
+            return;
         try {
             recordService(event, context);
         } catch (RuntimeException failure) {
@@ -76,11 +91,14 @@ public class DebugHistoryRecorder {
                     context.invocationParameters().put(RUN_PARAMETER, TaskAudit.currentRun());
                 }
                 var turn = AgentTurn.current();
-                if (turn != null) detail.put("replyLanguage", turn.replyStyle().language());
+                if (turn != null)
+                    detail.put("replyLanguage", turn.replyStyle().language());
                 var user = context.originalUserMessage();
-                if (user == null) user = started.userMessage();
+                if (user == null)
+                    user = started.userMessage();
                 String text = config.captureText() && TaskAudit.currentRun() == null && user != null && user.hasSingleText()
-                        ? user.singleText() : null;
+                        ? user.singleText()
+                        : null;
                 entry(context, "turn", context.methodName(), null, "STARTED", detail, excerpt(text));
             }
             case AiServiceRequestIssuedEvent request -> {
@@ -110,12 +128,13 @@ public class DebugHistoryRecorder {
                 detail.put("errorType", error.error().getClass().getSimpleName());
                 entry(context, "turn", context.methodName(), null, "ERROR", detail, null);
             }
-            default -> { }
+            default -> {
+            }
         }
     }
 
     private void entry(InvocationContext context, String kind, String subject, String callId, String outcome,
-                       ObjectNode detail, String text) {
+            ObjectNode detail, String text) {
         UUID run = context.invocationParameters() == null ? null : context.invocationParameters().get(RUN_PARAMETER);
         detail.put("workload", WorkloadContext.current());
         Object memoryId = context.chatMemoryId();
@@ -126,10 +145,12 @@ public class DebugHistoryRecorder {
 
     private String excerpt(String text) {
         // Large text is skipped before redaction so journaling doesn't add unbounded work.
-        if (text == null || text.length() > 8192) return null;
+        if (text == null || text.length() > 8192)
+            return null;
         String safe = redactor.redact(text).replace("\0", "");
         int end = Math.min(safe.length(), EXCERPT_LIMIT);
-        if (end > 0 && Character.isHighSurrogate(safe.charAt(end - 1))) end--;
+        if (end > 0 && Character.isHighSurrogate(safe.charAt(end - 1)))
+            end--;
         return safe.substring(0, end);
     }
 
@@ -139,10 +160,12 @@ public class DebugHistoryRecorder {
     }
 
     static String bounded(String text) {
-        if (text == null) return null;
+        if (text == null)
+            return null;
         String value = text.replaceAll("[\\p{Cntrl}]", "");
         int end = Math.min(200, value.length());
-        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1))) end--;
+        if (end > 0 && Character.isHighSurrogate(value.charAt(end - 1)))
+            end--;
         return value.substring(0, end);
     }
 
@@ -157,6 +180,7 @@ public class DebugHistoryRecorder {
             detail.put("inputTokens", response.tokenUsage().inputTokenCount());
             detail.put("outputTokens", response.tokenUsage().outputTokenCount());
         }
-        if (response.finishReason() != null) detail.put("finishReason", response.finishReason().name());
+        if (response.finishReason() != null)
+            detail.put("finishReason", response.finishReason().name());
     }
 }

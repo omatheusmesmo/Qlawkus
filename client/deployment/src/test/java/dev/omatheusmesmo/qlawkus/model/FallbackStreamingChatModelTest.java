@@ -1,5 +1,22 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
+
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -12,22 +29,6 @@ import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.ConfigProvider;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import jakarta.ws.rs.ProcessingException;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link FallbackStreamingChatModel} bridges the callback-based {@code StreamingChatModel} API
@@ -65,7 +66,8 @@ class FallbackStreamingChatModelTest {
         });
         StreamingChatModel fallback = failIfInvoked(fallbackCalls);
 
-        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard,
+                config);
         RecordingHandler downstream = new RecordingHandler();
 
         model.doChat(request(), downstream);
@@ -85,7 +87,8 @@ class FallbackStreamingChatModelTest {
         });
         StreamingChatModel fallback = scripted((request, handler) -> handler.onCompleteResponse(response("from-ollama")));
 
-        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard,
+                config);
         RecordingHandler downstream = new RecordingHandler();
 
         model.doChat(request(), downstream);
@@ -98,13 +101,14 @@ class FallbackStreamingChatModelTest {
     @Test
     void aLongConversationIsCutToTheWindowOfTheFallbackAndAShortOneIsNot() {
         List<ChatRequest> received = new ArrayList<>();
-        StreamingChatModel delegate = scripted((request, handler) ->
-                handler.onError(new ProcessingException(new TimeoutException("no first token"))));
+        StreamingChatModel delegate = scripted(
+                (request, handler) -> handler.onError(new ProcessingException(new TimeoutException("no first token"))));
         StreamingChatModel fallback = scripted((request, handler) -> {
             received.add(request);
             handler.onCompleteResponse(response("from-ollama"));
         });
-        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard,
+                config);
         ToolExecutionRequest call = ToolExecutionRequest.builder().id("read-1").name("readFile").arguments("{}").build();
         List<ChatMessage> start = List.of(SystemMessage.from("You are the agent."), UserMessage.from("read it"),
                 AiMessage.from(call));
@@ -134,7 +138,8 @@ class FallbackStreamingChatModelTest {
         });
         StreamingChatModel fallback = scripted((request, handler) -> handler.onCompleteResponse(response("from-ollama")));
 
-        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard,
+                config);
         RecordingHandler downstream = new RecordingHandler();
 
         model.doChat(request(), downstream);
@@ -155,7 +160,8 @@ class FallbackStreamingChatModelTest {
         });
         StreamingChatModel fallback = failIfInvoked(fallbackCalls);
 
-        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard, config);
+        FallbackStreamingChatModel model = new FallbackStreamingChatModel(delegate, fallback, fallback, guard, secondaryGuard,
+                config);
         RecordingHandler downstream = new RecordingHandler();
 
         model.doChat(request(), downstream);
@@ -172,7 +178,8 @@ class FallbackStreamingChatModelTest {
      * {@code default}), so it is not a functional interface a lambda can implement directly - this
      * bridges a two-argument script into the one method that matters for these tests.
      */
-    private static StreamingChatModel scripted(java.util.function.BiConsumer<ChatRequest, StreamingChatResponseHandler> script) {
+    private static StreamingChatModel scripted(
+            java.util.function.BiConsumer<ChatRequest, StreamingChatResponseHandler> script) {
         return new StreamingChatModel() {
             @Override
             public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {

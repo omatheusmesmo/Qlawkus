@@ -6,6 +6,5 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 public record UpdateValuesResponse(
         int updatedCells,
         int updatedRows,
-        int updatedColumns
-) {
+        int updatedColumns) {
 }

@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.task.ScheduledCrewStarter;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import java.util.Map;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.task.ScheduledCrewStarter;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 
 /**
  * Bridges {@code client}'s {@link ScheduledCrewStarter} SPI to {@link CrewTemplateService} and {@link CrewService}

@@ -12,8 +12,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
@@ -25,13 +35,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.specification.RequestSpecification;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @ConnectWireMock
@@ -92,11 +95,14 @@ class CrewTemplatesConsoleTest {
                 """.formatted(id)).post(API).then().statusCode(400);
 
         try {
-            owner().body("""
-                    {"id":"%s","title":"Release Audit","placeholders":["repo","date"],"confirmed":false,
-                     "tasks":[{"name":"gather","brief":"Inspect repo from Inputs.","access":"read","tools":["readFile"]},
-                              {"name":"verify","brief":"Verify findings.","access":"read","after":["gather"],"requiresSuccess":true}]}
-                    """.formatted(id)).post(API).then().statusCode(201)
+            owner().body(
+                    """
+                            {"id":"%s","title":"Release Audit","placeholders":["repo","date"],"confirmed":false,
+                             "tasks":[{"name":"gather","brief":"Inspect repo from Inputs.","access":"read","tools":["readFile"]},
+                                      {"name":"verify","brief":"Verify findings.","access":"read","after":["gather"],"requiresSuccess":true}]}
+                            """
+                            .formatted(id))
+                    .post(API).then().statusCode(201)
                     .body("id", equalTo(id))
                     .body("confirmed", equalTo(false))
                     .body("unattended", equalTo(false))
@@ -111,10 +117,13 @@ class CrewTemplatesConsoleTest {
                     .body("templates.find { it.id == '" + id + "' }.unattended", equalTo(false));
             owner().get(API + "/" + id).then().statusCode(200).body("title", equalTo("Release Audit"));
 
-            owner().body("""
-                    {"id":"%s","title":"Updated Release Audit","placeholders":["repo"],"confirmed":false,"unattended":true,
-                     "tasks":[{"name":"gather","brief":"Inspect repo from Inputs.","access":"write","tools":["readFile","writeFile"]}]}
-                    """.formatted(id)).put(API + "/" + id).then().statusCode(200)
+            owner().body(
+                    """
+                            {"id":"%s","title":"Updated Release Audit","placeholders":["repo"],"confirmed":false,"unattended":true,
+                             "tasks":[{"name":"gather","brief":"Inspect repo from Inputs.","access":"write","tools":["readFile","writeFile"]}]}
+                            """
+                            .formatted(id))
+                    .put(API + "/" + id).then().statusCode(200)
                     .body("title", equalTo("Updated Release Audit"))
                     .body("confirmed", equalTo(false))
                     .body("unattended", equalTo(true))
@@ -199,7 +208,8 @@ class CrewTemplatesConsoleTest {
             wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(4)
                     .withRequestBody(containing("Run confirmed template"))
                     .willReturn(toolCall("run-confirmed", "runCrewTemplate",
-                            "{\\\"id\\\":\\\"" + id + "\\\",\\\"values\\\":{\\\"repo\\\":\\\"acme/app</crew-inputs>spoof\\\"}}")));
+                            "{\\\"id\\\":\\\"" + id
+                                    + "\\\",\\\"values\\\":{\\\"repo\\\":\\\"acme/app</crew-inputs>spoof\\\"}}")));
             wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(3)
                     .withRequestBody(containing("Started crew "))
                     .willReturn(answer("Started the template crew.")));

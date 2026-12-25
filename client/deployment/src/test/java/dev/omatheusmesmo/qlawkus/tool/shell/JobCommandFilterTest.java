@@ -1,18 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 
 /**
  * A job answers to the owner's real command rules, not to a copy of them: the allowed patterns of
@@ -38,7 +39,8 @@ class JobCommandFilterTest {
 
         assertNotEquals("refused", allowed.state(), allowed.message());
         assertEquals("refused", refused.state());
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", allowed.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", allowed.id()).state()));
         assertEquals(1, jobs.listAll().size());
     }
 

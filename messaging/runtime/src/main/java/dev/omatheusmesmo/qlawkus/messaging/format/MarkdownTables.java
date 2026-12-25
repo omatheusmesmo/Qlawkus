@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
  */
 public final class MarkdownTables {
 
-    private static final Pattern SEPARATOR_ROW = Pattern.compile("\\|?+\\s*+:?+-{2,}+:?+\\s*+(?:\\|\\s*+:?+-{2,}+:?+\\s*+)++\\|?+\\s*+");
+    private static final Pattern SEPARATOR_ROW = Pattern
+            .compile("\\|?+\\s*+:?+-{2,}+:?+\\s*+(?:\\|\\s*+:?+-{2,}+:?+\\s*+)++\\|?+\\s*+");
 
     private MarkdownTables() {
     }

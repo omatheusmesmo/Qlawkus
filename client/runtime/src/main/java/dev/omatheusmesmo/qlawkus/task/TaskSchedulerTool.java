@@ -1,27 +1,30 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.logging.Log;
 
 @QlawTool
 @ApplicationScoped
@@ -95,22 +98,16 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
             + "confirm a recurring task is really set, use listScheduledTasks rather than assuming it.")
     public String scheduleTask(
             @P(value = "What to do, as a complete instruction with every detail it needs. Omit it (do not send an "
-                    + "empty string) when crewTemplate is used.", required = false)
-            String task,
+                    + "empty string) when crewTemplate is used.", required = false) String task,
             @P(value = "Quartz cron for a recurring task or one fixed date. Omit it (do not send an empty string or 0) "
-                    + "when inMinutes is used.", required = false)
-            String cron,
+                    + "when inMinutes is used.", required = false) String cron,
             @P(value = "Whole minutes from now for a one-time task. Omit it (do not send an empty string or 0) when "
-                    + "cron is used.", required = false)
-            String inMinutes,
+                    + "cron is used.", required = false) String inMinutes,
             @P(value = "Messaging provider, telegram or discord, only when the owner names one; never guess it. "
-                    + "Otherwise omit it (do not send an empty string).", required = false)
-            String providerId,
+                    + "Otherwise omit it (do not send an empty string).", required = false) String providerId,
             @P(value = "Confirmed crew template id from listCrewTemplates. Omit it (do not send an empty string) when "
-                    + "task is used.", required = false)
-            String crewTemplate,
-            @P(value = "Placeholder values of the crewTemplate, by name.", required = false)
-            Map<String, String> values) {
+                    + "task is used.", required = false) String crewTemplate,
+            @P(value = "Placeholder values of the crewTemplate, by name.", required = false) Map<String, String> values) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return CREW_REFUSAL;
         }
@@ -197,8 +194,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
             + "printed it; never make one up. Cancelling also removes a task marked missed or invalid. Tell the owner "
             + "the task is cancelled.")
     public String cancelScheduledTask(
-            @P("The task id, such as qlawkus-task-..., copied from listScheduledTasks or scheduleTask; never invent one.")
-            String taskId) {
+            @P("The task id, such as qlawkus-task-..., copied from listScheduledTasks or scheduleTask; never invent one.") String taskId) {
         try {
             if (scheduler.cancel(taskId)) {
                 return "Cancelled task " + taskId + ".";

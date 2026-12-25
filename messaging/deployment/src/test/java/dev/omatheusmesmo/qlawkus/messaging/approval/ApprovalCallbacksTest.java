@@ -3,11 +3,13 @@ package dev.omatheusmesmo.qlawkus.messaging.approval;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 class ApprovalCallbacksTest {
 

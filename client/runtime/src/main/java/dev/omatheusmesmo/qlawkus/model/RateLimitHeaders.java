@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureChain;
-import io.quarkiverse.langchain4j.QuarkusHttpException;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.Response;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +15,12 @@ import java.util.OptionalInt;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
+
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
+import io.quarkiverse.langchain4j.QuarkusHttpException;
 
 /**
  * Extracts a retry pacing delay from HTTP 429 and 503 provider response headers attached to a

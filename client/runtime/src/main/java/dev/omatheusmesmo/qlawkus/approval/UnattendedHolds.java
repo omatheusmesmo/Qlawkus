@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-
-import java.util.Optional;
 
 /**
  * Carries the reason an unattended call was held from the requirement that decided it to the approval
  * service that records the request. The requirement counts the hold; the service logs it next to the request
  * id and whether that request was reused, which only the service knows.
  *
- * <p>The hand-over is a thread-local because the two run back to back on the calling thread: the policy
+ * <p>
+ * The hand-over is a thread-local because the two run back to back on the calling thread: the policy
  * asks the requirements, then the gate records the request. {@link ApprovalPolicy#requires} clears any hold
  * left by an earlier decision, so a call that is not held never inherits one.
  */

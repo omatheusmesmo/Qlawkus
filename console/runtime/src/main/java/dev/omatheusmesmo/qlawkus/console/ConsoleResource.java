@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.console;
 
+import java.util.List;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
 import dev.omatheusmesmo.qlawkus.cognition.StartupThought;
 import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
@@ -11,20 +19,14 @@ import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.Authenticated;
 import io.smallrye.common.annotation.Blocking;
-import jakarta.enterprise.inject.Instance;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-
-import java.util.List;
 
 /**
  * Serves the Qlawkus admin console: a server-rendered landing frame and a live status fragment
  * that HTMX polls. The whole resource sits behind {@link Authenticated}, reusing the app's
  * configured mechanism (Basic + Argon2id admin), so the console carries no auth of its own.
  *
- * <p>This is the C0 scaffold: the frame and the live-refresh loop, ready for the management
+ * <p>
+ * This is the C0 scaffold: the frame and the live-refresh loop, ready for the management
  * screens (memory, skills, config, scheduling) to slot in.
  */
 @Path("/console")
@@ -41,13 +43,13 @@ public class ConsoleResource {
     private final StartupThought startupThought;
 
     public ConsoleResource(@Location("console/index.html") Template index,
-                           @Location("console/status.html") Template status,
-                           ConsoleStatus consoleStatus,
-                           SetupState setupState,
-                           ConsoleConfig config,
-                           Instance<ReadinessSource> readiness,
-                           StartupReport startupReport,
-                           StartupThought startupThought) {
+            @Location("console/status.html") Template status,
+            ConsoleStatus consoleStatus,
+            SetupState setupState,
+            ConsoleConfig config,
+            Instance<ReadinessSource> readiness,
+            StartupReport startupReport,
+            StartupThought startupThought) {
         this.index = index;
         this.status = status;
         this.consoleStatus = consoleStatus;

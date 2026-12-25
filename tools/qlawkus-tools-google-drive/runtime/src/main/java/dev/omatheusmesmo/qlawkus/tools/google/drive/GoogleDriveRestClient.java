@@ -1,5 +1,19 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
+import java.time.temporal.ChronoUnit;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Response;
+
+import org.eclipse.microprofile.faulttolerance.Retry;
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
@@ -10,19 +24,6 @@ import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermissionRequest
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveTrashRequest;
 import io.quarkus.rest.client.reactive.ClientExceptionMapper;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
-import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
-
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.PATCH;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.Response;
-
-import java.time.temporal.ChronoUnit;
 
 /**
  * {@code @Retry} covers one API call, not one tool operation - a tool that calls this client
@@ -33,9 +34,8 @@ import java.time.temporal.ChronoUnit;
 @Path("/drive/v3/files")
 @RegisterRestClient(configKey = "google-drive", baseUri = "https://www.googleapis.com")
 @RegisterProvider(GoogleAuthHeadersFilter.class)
-@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
-        jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-        retryOn = {TransientHttpException.class, jakarta.ws.rs.ProcessingException.class})
+@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = {
+        TransientHttpException.class, jakarta.ws.rs.ProcessingException.class })
 @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
 public interface GoogleDriveRestClient {
 

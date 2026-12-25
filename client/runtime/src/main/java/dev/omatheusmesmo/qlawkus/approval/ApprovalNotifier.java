@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Tells the owner about a request and hands a decided request back to the agent. The approval service

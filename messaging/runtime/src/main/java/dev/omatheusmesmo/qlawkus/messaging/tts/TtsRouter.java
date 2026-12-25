@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
-import io.quarkus.arc.All;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +7,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
+import io.quarkus.arc.All;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class TtsRouter {
@@ -88,7 +89,7 @@ public class TtsRouter {
     }
 
     private static void logFailed(String provider, String language, String text, long startNanos,
-                                  RuntimeException failure) {
+            RuntimeException failure) {
         MessagingLog.warn(null, null,
                 "Speech synthesis failed provider=%s language=%s chars=%d elapsedMs=%d outcome=error exception=%s",
                 provider, language, text.length(), elapsedMs(startNanos), MessagingLog.exceptionName(failure));

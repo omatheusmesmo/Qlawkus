@@ -3,11 +3,13 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.model.output.structured.Description;
 import java.lang.reflect.Method;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.model.output.structured.Description;
 
 class ToolDescriptionTest {
 
@@ -19,7 +21,9 @@ class ToolDescriptionTest {
         assertTrue(description.contains("runSpecialists"), description);
         assertTrue(description.contains("scheduleTask"), description);
         assertTrue(description.contains("do not need each other's results"), description);
-        assertTrue(description.contains("use after when a task needs another task's result; a task with after starts only when those finish"),
+        assertTrue(
+                description.contains(
+                        "use after when a task needs another task's result; a task with after starts only when those finish"),
                 description);
     }
 

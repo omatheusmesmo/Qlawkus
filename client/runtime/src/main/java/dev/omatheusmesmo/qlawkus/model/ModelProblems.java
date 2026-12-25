@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
-import io.quarkus.logging.Log;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.omatheusmesmo.qlawkus.logging.Problems;
+import io.quarkiverse.langchain4j.compaction.CompactionException;
+import io.quarkus.logging.Log;
+
 /**
  * The cause and the action for a failed model call, written on the WARN lines of the fallback path and of the
  * agent orchestrator. The cause is {@link Problems#describe(Throwable)}; a provider that rejects the key (HTTP
- * 401 or 403) or does not serve the model (404 or 410) adds the one action that fixes it, and so does a call that did not fit the context window.
+ * 401 or 403) or does not serve the model (404 or 410) adds the one action that fixes it, and so does a call that did not fit
+ * the context window.
  */
 public final class ModelProblems {
 
@@ -25,8 +27,7 @@ public final class ModelProblems {
     static final String NO_FALLBACK_ACTION = "Configure a secondary model to keep answering.";
     static final String CONTEXT_ACTION = "The request did not fit the model's context window: send less text or "
             + "fewer tools, or raise the window (qlawkus.model.context-window).";
-    static final String COMPACTION_OVERFLOW_REPLY =
-            "Your conversation or message is larger than the model's context window even after compacting "
+    static final String COMPACTION_OVERFLOW_REPLY = "Your conversation or message is larger than the model's context window even after compacting "
             + "earlier turns. Send a shorter message, use /reset to start a fresh conversation, or increase "
             + "qlawkus.model.context-window.primary.";
 

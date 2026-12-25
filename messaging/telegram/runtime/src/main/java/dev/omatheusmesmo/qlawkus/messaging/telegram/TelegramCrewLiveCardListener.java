@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import io.quarkus.logging.Log;
 
 /**
  * Draws a crew on Telegram as one message that is edited in place while its workers settle, instead of a stream

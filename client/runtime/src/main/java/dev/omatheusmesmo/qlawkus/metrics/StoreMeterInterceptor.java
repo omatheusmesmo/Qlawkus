@@ -1,19 +1,20 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
+import java.time.Duration;
+import java.util.Locale;
+
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
 
-import java.time.Duration;
-import java.util.Locale;
-
 /**
  * Times every call into a cognition store and tags it with which store, which backend, and which
  * operation.
  *
- * <p>This is what gives the {@code markdown | pgvector | hybrid} switch operational meaning. The same
+ * <p>
+ * This is what gives the {@code markdown | pgvector | hybrid} switch operational meaning. The same
  * call is a local file read on one backend and a network round trip on another, and until now the
  * only way to compare them was to change the setting and judge by feel.
  */

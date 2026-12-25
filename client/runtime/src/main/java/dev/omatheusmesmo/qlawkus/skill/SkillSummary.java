@@ -8,11 +8,11 @@ import java.time.Instant;
  * ceiling. The full {@link Skill} body is fetched on demand.
  *
  * @param lastActiveAt when the skill was last used, or written when it never was; {@code null} when unknown, as
- *     for a bundled skill
+ *        for a bundled skill
  */
 public record SkillSummary(String name, String description, Instant lastActiveAt, boolean pinned) {
 
-  public SkillSummary(String name, String description) {
-    this(name, description, null, false);
-  }
+    public SkillSummary(String name, String description) {
+        this(name, description, null, false);
+    }
 }

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
-import dev.langchain4j.model.chat.ChatModel;
-import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import dev.langchain4j.model.chat.ChatModel;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class ImpactTranslator {

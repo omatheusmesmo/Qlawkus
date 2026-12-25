@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.console;
 
+import java.time.Duration;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Runtime configuration of the admin console. Owned by the optional {@code qlawkus-console}

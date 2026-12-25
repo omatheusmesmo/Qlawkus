@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.List;
+
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
-import java.util.List;
 
 /**
  * Lets the turn go on when the memory lookup fails. The lookup runs before every reply and calls the embedding

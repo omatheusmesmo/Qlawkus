@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.crew;
 
-import dev.omatheusmesmo.qlawkus.agent.Principals;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.agent.Principals;
 
 /**
  * Optional SPI implemented by {@code qlawkus-specialists} to drain queued notes at the next tool boundary of a

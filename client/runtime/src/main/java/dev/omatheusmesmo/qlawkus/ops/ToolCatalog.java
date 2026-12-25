@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.ops;
 
-import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 
 /**
  * Read-only names of tools the agent would expose on the next turn, for the ops dashboard.

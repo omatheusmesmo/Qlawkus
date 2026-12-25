@@ -1,8 +1,19 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
@@ -11,22 +22,13 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
-
-import java.util.List;
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class SlackProviderAdapterTest {
 
@@ -107,8 +109,8 @@ class SlackProviderAdapterTest {
     void send_textReplyIsPostedWithoutUnfurling() throws Exception {
         adapter.send("C98765", "see https://example.invalid/?d=secret").await().indefinitely();
 
-        ArgumentCaptor<SlackApiClient.PostMessageRequest> sent =
-                ArgumentCaptor.forClass(SlackApiClient.PostMessageRequest.class);
+        ArgumentCaptor<SlackApiClient.PostMessageRequest> sent = ArgumentCaptor
+                .forClass(SlackApiClient.PostMessageRequest.class);
         verify(apiClient).postMessage(eq("Bearer xoxb-test-token"), sent.capture());
         String json = new ObjectMapper().writeValueAsString(sent.getValue());
 

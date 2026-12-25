@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.messaging.session;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import java.util.Optional;
 import java.util.regex.Pattern;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 /** Turns a session control button into the same allowlisted text command the owner can type. */
 public final class SessionCallbacks {

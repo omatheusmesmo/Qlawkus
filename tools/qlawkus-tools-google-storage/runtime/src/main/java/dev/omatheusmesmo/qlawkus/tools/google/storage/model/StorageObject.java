@@ -8,6 +8,5 @@ public record StorageObject(
         String bucket,
         String contentType,
         Long size,
-        String updated
-) {
+        String updated) {
 }

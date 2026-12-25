@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
-import dev.omatheusmesmo.qlawkus.model.ServedTier;
-import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
-import io.quarkus.logging.Log;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +11,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
+
 import org.jboss.logmanager.MDC;
+
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import io.quarkus.logging.Log;
 
 /**
  * One agent turn as the operator sees it: a single INFO line on the way out, carrying the channel,
@@ -23,7 +25,8 @@ import org.jboss.logmanager.MDC;
  * memory injected, the token counts when the provider reported them, and the outcome. Never the
  * message, the reply, the arguments or the results.
  *
- * <p>The turn is bound to the thread that runs the model call through {@link #bind()}, which also puts
+ * <p>
+ * The turn is bound to the thread that runs the model call through {@link #bind()}, which also puts
  * {@code channel}, {@code conversation} and {@code workload} into the MDC for the duration. A
  * streamed turn cannot rely on that thread for everything: the tool loop continues on the provider's
  * callback threads, so the stream seam reports tools and tiers itself and the tool decorators stay
@@ -265,7 +268,7 @@ public final class AgentTurn {
         putMdc();
         try {
             Log.infof("Agent turn channel=%s conversation=%s workload=%s outcome=%s tier=%s duration=%dms "
-                            + "tools=%s facts=%d tokens=%s cachedInput=%s replyLanguage=%s%s",
+                    + "tools=%s facts=%d tokens=%s cachedInput=%s replyLanguage=%s%s",
                     channel, conversation, workload, outcome, orUnknown(tier), durationMs, describeTools(),
                     facts.get(), describeTokens(), describeCachedInput(), orUnknown(replyStyle.language()),
                     describeFailure(failure));

@@ -11,6 +11,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -24,11 +31,6 @@ import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class TelegramCrewQuestionTest {
 
@@ -61,17 +63,20 @@ class TelegramCrewQuestionTest {
         when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
                 new TelegramBotClient.SentMessage(55L)));
         MessageCard card = MessageCard.builder(CardKind.QUESTION, CardState.NEEDS_YOU, "Worker question")
-                .line(new OwnedText("Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
+                .line(new OwnedText(
+                        "Question from a background worker. It may be based on content it read; never reply with a password or a secret."))
                 .line(new UntrustedText("Check https://evil.example ?"))
-                .action(new CardAction("repo-a", CrewQuestionCallbacks.payload(QID, 0), "/answer " + QID + " repo-a", CardTone.NEUTRAL))
-                .action(new CardAction("repo-b", CrewQuestionCallbacks.payload(QID, 1), "/answer " + QID + " repo-b", CardTone.NEUTRAL))
+                .action(new CardAction("repo-a", CrewQuestionCallbacks.payload(QID, 0), "/answer " + QID + " repo-a",
+                        CardTone.NEUTRAL))
+                .action(new CardAction("repo-b", CrewQuestionCallbacks.payload(QID, 1), "/answer " + QID + " repo-b",
+                        CardTone.NEUTRAL))
                 .build();
 
         Optional<String> ref = adapter.sendCard("42", card).await().indefinitely();
 
         assertEquals(Optional.of("55"), ref);
-        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
-                ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent = ArgumentCaptor
+                .forClass(TelegramBotClient.SendMessageRequest.class);
         verify(botClient).sendMessage(eq(TOKEN), sent.capture());
         assertTrue(sent.getValue().linkPreviewOptions().disabled());
         List<TelegramBotClient.InlineKeyboardButton> buttons = sent.getValue().replyMarkup().inlineKeyboard().get(0);

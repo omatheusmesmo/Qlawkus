@@ -1,5 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -11,11 +18,6 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * Model-facing tools for listing, proposing, and running saved crew templates. Proposals always create an
@@ -102,8 +104,7 @@ public class CrewTemplateTools implements FollowUpTools {
             @P("Short stable id: a lowercase letter, then up to 31 lowercase letters, digits or hyphens.") String id,
             @P("Short title shown to the owner, up to 120 characters.") String title,
             @P("The template tasks, one worker each.") List<CrewTask> tasks,
-            @P(value = "Optional placeholder names (such as repo, date) supplied when running the template.",
-                    required = false) List<String> placeholders) {
+            @P(value = "Optional placeholder names (such as repo, date) supplied when running the template.", required = false) List<String> placeholders) {
         if (insideWorker()) {
             return NO_NESTING;
         }
@@ -122,8 +123,7 @@ public class CrewTemplateTools implements FollowUpTools {
             + "passed as data inside the Inputs block. Returns at once with the crew id.")
     public String runCrewTemplate(
             @P("Confirmed crew template id from listCrewTemplates.") String id,
-            @P(value = "Placeholder values keyed by placeholder name.", required = false)
-            Map<String, String> values) {
+            @P(value = "Placeholder values keyed by placeholder name.", required = false) Map<String, String> values) {
         if (insideWorker()) {
             return NO_NESTING;
         }

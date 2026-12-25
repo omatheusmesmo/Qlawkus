@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import dev.omatheusmesmo.qlawkus.text.Trailing;
 
 /**
@@ -30,7 +31,8 @@ public record TaskCheckpoint(
     public static final String NEXT_SECTION = "Next";
     public static final String FILES_SECTION = "Files";
 
-    public static final List<String> MANDATORY_SECTIONS = List.of(OBJECTIVE_SECTION, DONE_SECTION, BLOCKED_BY_SECTION, NEXT_SECTION, FILES_SECTION);
+    public static final List<String> MANDATORY_SECTIONS = List.of(OBJECTIVE_SECTION, DONE_SECTION, BLOCKED_BY_SECTION,
+            NEXT_SECTION, FILES_SECTION);
 
     private static final String NONE = "(none)";
     private static final String NOTES = "Notes";

@@ -1,14 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
-import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
-import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
-import dev.omatheusmesmo.qlawkus.session.SessionRequest;
-import dev.omatheusmesmo.qlawkus.session.SessionResolver;
-import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.Path;
@@ -16,8 +10,16 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
+
+import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
+import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.Authenticated;
 
 /**
  * Voice is a layer on the chat page, not a page of its own. {@code /console/voice} sends the owner to the

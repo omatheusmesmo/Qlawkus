@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,10 +11,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.stream.Stream;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 
 /**
  * A job does not survive a restart as a process, but its record and output do: what ended is still readable, and
@@ -32,7 +33,8 @@ class JobPersistenceTest {
         JobFixture fixture = new JobFixture(root);
         JobRegistry before = fixture.registry();
         JobInfo started = before.start("conversation-a", "echo kept; exit 3", null, "build");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(before.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(before.status("conversation-a", started.id()).state()));
 
         JobRegistry after = fixture.registry();
 
@@ -50,7 +52,8 @@ class JobPersistenceTest {
         JobFixture fixture = new JobFixture(root);
         JobRegistry before = fixture.registry();
         JobInfo started = before.start("conversation-a", "echo partial; sleep 60", null, "long");
-        await().atMost(Duration.ofSeconds(10)).until(() -> before.output("conversation-a", started.id(), 0L, null).text().contains("partial"));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> before.output("conversation-a", started.id(), 0L, null).text().contains("partial"));
 
         JobRegistry after = fixture.registry();
 
@@ -112,7 +115,8 @@ class JobPersistenceTest {
         JobFixture fixture = new JobFixture(root);
         JobRegistry before = fixture.registry();
         JobInfo started = before.start("conversation-a", "echo done", null, "quick");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(before.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(before.status("conversation-a", started.id()).state()));
 
         JobRegistry after = fixture.registry(new JobLimits(4, Duration.ofHours(2), 16L << 20, Duration.ZERO));
 

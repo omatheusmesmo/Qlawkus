@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.devui;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
 import dev.omatheusmesmo.qlawkus.cognition.EpisodicConsolidatorJob;
@@ -23,14 +33,6 @@ import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.arc.ClientProxy;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * Backs the Dev UI pages, reading and writing the live agent state through the same SPIs the agent
@@ -38,7 +40,8 @@ import java.util.Objects;
  * Registered as a bean only by the Dev UI build step, which runs under local dev mode; a production
  * build never wires it.
  *
- * <p>Mutating methods exist because the point of the card is to let a developer shape the agent
+ * <p>
+ * Mutating methods exist because the point of the card is to let a developer shape the agent
  * while it runs. Job triggers delegate to the jobs' own manual-run methods - the same entry points
  * the {@code /api/admin/*} endpoints call - rather than reimplementing them.
  */
@@ -297,7 +300,8 @@ public class QlawkusDevUIJsonRPCService {
     /**
      * Selects or deselects one capability in the application's own agent.yml.
      *
-     * <p>The edit is recorded, not applied. A capability decides a Maven dependency, and the pom
+     * <p>
+     * The edit is recorded, not applied. A capability decides a Maven dependency, and the pom
      * generator that reads this file runs in {@code generate-sources} - a phase {@code quarkus:dev}
      * does not re-enter on a resource change. Dev mode notices the file and declines to restart, so
      * the change takes effect on the next build: restart dev mode, or run {@code mvn qlawkus:generate}.

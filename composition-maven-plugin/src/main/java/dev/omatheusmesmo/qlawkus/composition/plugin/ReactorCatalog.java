@@ -16,13 +16,15 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * lives with the module, never in a central vocabulary - mirroring how {@code ClientProcessor}
  * discovers {@code @QlawTool} beans across modules.
  *
- * <p>It reads the descriptor <em>source template</em> ({@code src/main/resources/...}), not the
+ * <p>
+ * It reads the descriptor <em>source template</em> ({@code src/main/resources/...}), not the
  * generated one, so it works before any module is built and does not depend on the
  * {@code quarkus-extension-maven-plugin} merge. A module with no descriptor, or a descriptor without
  * the capability key, is simply not a capability and is skipped - so core modules (the skeleton) and
  * infra modules (aggregator poms, deployment artifacts) contribute nothing.
  *
- * <p>The same capability name may be declared by several modules (e.g. the six Google modules all
+ * <p>
+ * The same capability name may be declared by several modules (e.g. the six Google modules all
  * announce {@code google-workspace}); the resolver then turns that capability on or off as one unit.
  */
 public final class ReactorCatalog implements CapabilityCatalog {

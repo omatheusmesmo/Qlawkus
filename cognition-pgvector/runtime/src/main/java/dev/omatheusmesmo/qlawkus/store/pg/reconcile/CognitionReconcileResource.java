@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.store.pg.reconcile;
 
-import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
-import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Direction;
-import io.quarkus.security.Authenticated;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
+import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Direction;
+import io.quarkus.security.Authenticated;
 
 /**
  * Admin endpoints for reconciling/migrating cognition data between the markdown files and pgvector.
@@ -18,58 +20,59 @@ import java.util.Map;
 @Authenticated
 public class CognitionReconcileResource {
 
-  @Inject
-  CognitionReconciler reconciler;
+    @Inject
+    CognitionReconciler reconciler;
 
-  @Inject
-  CognitionMigrator migrator;
+    @Inject
+    CognitionMigrator migrator;
 
-  @Inject
-  CognitionBackendState backend;
+    @Inject
+    CognitionBackendState backend;
 
-  /** Bidirectional, non-destructive union of files and pgvector. Idempotent. */
-  @POST
-  @Path("/reconcile")
-  public Response reconcile() {
-    if (!backend.usesPostgres()) {
-      return noDatabase();
+    /** Bidirectional, non-destructive union of files and pgvector. Idempotent. */
+    @POST
+    @Path("/reconcile")
+    public Response reconcile() {
+        if (!backend.usesPostgres()) {
+            return noDatabase();
+        }
+        return Response.ok(reconciler.reconcileAll()).build();
     }
-    return Response.ok(reconciler.reconcileAll()).build();
-  }
 
-  /**
-   * One-directional copy, overwriting destination singletons.
-   * {@code direction=files-to-pg} or {@code direction=pg-to-files}.
-   */
-  @POST
-  @Path("/migrate")
-  public Response migrate(@QueryParam("direction") String direction) {
-    if (!backend.usesPostgres()) {
-      return noDatabase();
+    /**
+     * One-directional copy, overwriting destination singletons.
+     * {@code direction=files-to-pg} or {@code direction=pg-to-files}.
+     */
+    @POST
+    @Path("/migrate")
+    public Response migrate(@QueryParam("direction") String direction) {
+        if (!backend.usesPostgres()) {
+            return noDatabase();
+        }
+        Direction parsed = parse(direction);
+        if (parsed == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "direction must be 'files-to-pg' or 'pg-to-files'"))
+                    .build();
+        }
+        return Response.ok(migrator.migrate(parsed)).build();
     }
-    Direction parsed = parse(direction);
-    if (parsed == null) {
-      return Response.status(Response.Status.BAD_REQUEST)
-          .entity(Map.of("error", "direction must be 'files-to-pg' or 'pg-to-files'"))
-          .build();
-    }
-    return Response.ok(migrator.migrate(parsed)).build();
-  }
 
-  private static Response noDatabase() {
-    return Response.status(Response.Status.CONFLICT)
-        .entity(Map.of("error", "this boot runs on markdown; set qlawkus.cognition.backend to hybrid or pgvector and configure a datasource"))
-        .build();
-  }
-
-  private static Direction parse(String direction) {
-    if (direction == null) {
-      return null;
+    private static Response noDatabase() {
+        return Response.status(Response.Status.CONFLICT)
+                .entity(Map.of("error",
+                        "this boot runs on markdown; set qlawkus.cognition.backend to hybrid or pgvector and configure a datasource"))
+                .build();
     }
-    return switch (direction.toLowerCase().replace('_', '-')) {
-      case "files-to-pg" -> Direction.FILES_TO_PG;
-      case "pg-to-files" -> Direction.PG_TO_FILES;
-      default -> null;
-    };
-  }
+
+    private static Direction parse(String direction) {
+        if (direction == null) {
+            return null;
+        }
+        return switch (direction.toLowerCase().replace('_', '-')) {
+            case "files-to-pg" -> Direction.FILES_TO_PG;
+            case "pg-to-files" -> Direction.PG_TO_FILES;
+            default -> null;
+        };
+    }
 }

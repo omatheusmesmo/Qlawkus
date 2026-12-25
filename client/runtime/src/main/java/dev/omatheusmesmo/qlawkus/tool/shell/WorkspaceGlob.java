@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import com.google.re2j.Pattern;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.google.re2j.Pattern;
 
 /** Segment matching keeps glob evaluation linear in each path segment, including hostile wildcard patterns. */
 final class WorkspaceGlob {
@@ -77,7 +78,8 @@ final class WorkspaceGlob {
                 i = end;
             } else {
                 int start = i;
-                if (Character.isHighSurrogate(c) && i + 1 < segment.length() && Character.isLowSurrogate(segment.charAt(i + 1))) {
+                if (Character.isHighSurrogate(c) && i + 1 < segment.length()
+                        && Character.isLowSurrogate(segment.charAt(i + 1))) {
                     i++;
                 }
                 regex.append(Pattern.quote(segment.substring(start, i + 1)));

@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.ledger.DurableTaskState;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskCheckpoint;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedger;
-import java.time.Instant;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class DurableTaskStateJsonTest {
 

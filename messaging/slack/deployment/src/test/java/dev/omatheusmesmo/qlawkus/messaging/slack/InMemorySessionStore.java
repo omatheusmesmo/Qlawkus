@@ -1,14 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 
 class InMemorySessionStore implements SessionStore {
 
@@ -39,5 +40,6 @@ class InMemorySessionStore implements SessionStore {
     }
 
     @Override
-    public void verifyWritable() {}
+    public void verifyWritable() {
+    }
 }

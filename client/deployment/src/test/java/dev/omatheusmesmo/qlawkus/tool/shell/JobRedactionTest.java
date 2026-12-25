@@ -1,19 +1,20 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.stream.Stream;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 
 /**
  * A secret a job prints reaches neither the agent nor the disk: output is masked before it is written, so the
@@ -33,7 +34,8 @@ class JobRedactionTest {
         JobRegistry jobs = fixture.registry();
         JobInfo started = jobs.start("conversation-a", "echo token " + SECRET + "; echo " + SECRET + " again", null,
                 "leaky " + SECRET);
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
 
         String text = jobs.output("conversation-a", started.id(), 0L, null).text();
         JobInfo status = jobs.status("conversation-a", started.id());

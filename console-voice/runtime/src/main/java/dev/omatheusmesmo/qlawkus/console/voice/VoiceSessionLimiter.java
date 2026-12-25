@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * Counts the live voice sessions each owner holds, so one owner cannot open more microphones than

@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.app;
 
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
-import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
 import tools.jackson.databind.JsonNode;
 
 /**

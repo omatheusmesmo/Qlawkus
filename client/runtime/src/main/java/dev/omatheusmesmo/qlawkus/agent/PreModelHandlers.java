@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+
+import io.quarkus.logging.Log;
 
 /**
  * The seam every chat entry point (messaging adapters and the REST chat) goes through before it calls the
@@ -14,8 +15,7 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class PreModelHandlers {
 
-    static final String FAILURE_REPLY =
-            "Something went wrong handling that message. It was not sent to the model; please try again.";
+    static final String FAILURE_REPLY = "Something went wrong handling that message. It was not sent to the model; please try again.";
 
     @Inject
     @Any

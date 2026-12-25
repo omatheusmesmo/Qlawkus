@@ -3,12 +3,14 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
 
 /**
  * The approvals a conversation is waiting on, drawn inside that conversation's chat page as the same card the
@@ -92,6 +94,7 @@ class ChatApprovalsConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("id=\"chat-approvals\""))
                 .body(containsString("hx-get=\"/console/approvals/chat?sessionId="))
-                .body(containsString("hx-trigger=\"load, every 3s [document.visibilityState=='visible'&&!document.querySelector('dialog[open]')]\""));
+                .body(containsString(
+                        "hx-trigger=\"load, every 3s [document.visibilityState=='visible'&&!document.querySelector('dialog[open]')]\""));
     }
 }

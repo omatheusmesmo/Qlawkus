@@ -2,23 +2,6 @@ package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
-import com.sun.net.httpserver.HttpServer;
-import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpConfig;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
-import dev.omatheusmesmo.qlawkus.tools.mcp.McpTransport;
-import io.quarkus.oidc.client.OidcClients;
-import io.quarkus.runtime.configuration.DurationConverter;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
-import io.smallrye.config.SmallRyeConfigBuilder;
-import jakarta.inject.Inject;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
@@ -34,15 +17,38 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import com.sun.net.httpserver.HttpServer;
+
+import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpConfig;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
+import dev.omatheusmesmo.qlawkus.tools.mcp.McpTransport;
+import io.quarkus.oidc.client.OidcClients;
+import io.quarkus.runtime.configuration.DurationConverter;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.smallrye.config.SmallRyeConfigBuilder;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Real Quarkus OAuth client requests against a free loopback provider, with actual PKCS12 storage. */
 @QuarkusTest
 @TestProfile(McpOAuthContractTest.Profile.class)
 class McpOAuthContractTest {
-    @Inject OidcClients clients;
-    @TempDir Path root;
+    @Inject
+    OidcClients clients;
+    @TempDir
+    Path root;
     private final ObjectMapper json = JsonMapper.builder().build();
 
     @Test
@@ -68,7 +74,8 @@ class McpOAuthContractTest {
             var fixture = fixture();
             var original = connection(provider, McpOAuthGrant.CLIENT_CREDENTIALS);
             var value = original.oauth();
-            var connection = new McpConnection(original.id(), original.transport(), true, original.url(), List.of(), Map.of(), Map.of(), null,
+            var connection = new McpConnection(original.id(), original.transport(), true, original.url(), List.of(), Map.of(),
+                    Map.of(), null,
                     new McpOAuth(value.grant(), value.tokenEndpoint(), null, null, value.clientId(), value.clientSecretRef(),
                             value.scopes(), null, value.resource(), McpOAuthClientAuthMethod.BASIC));
             fixture.vault.setSecret(value.clientSecretRef(), "fixture-client-secret");
@@ -193,10 +200,13 @@ class McpOAuthContractTest {
     void vaultReferencesCannotPointAtAnotherConnectionsOrTheLlmSecret() throws Exception {
         try (var provider = new Provider()) {
             var original = connection(provider, McpOAuthGrant.CLIENT_CREDENTIALS);
-            for (String alias : List.of("qlawkus.mcp.servers.other.oauth.client-secret", "quarkus.langchain4j.openai.primary.api-key")) {
+            for (String alias : List.of("qlawkus.mcp.servers.other.oauth.client-secret",
+                    "quarkus.langchain4j.openai.primary.api-key")) {
                 var oauth = original.oauth();
-                var invalid = new McpConnection("docs", McpTransport.HTTP, true, original.url(), List.of(), Map.of(), Map.of(), null,
-                        new McpOAuth(oauth.grant(), oauth.tokenEndpoint(), null, null, oauth.clientId(), alias, List.of(), null, null));
+                var invalid = new McpConnection("docs", McpTransport.HTTP, true, original.url(), List.of(), Map.of(), Map.of(),
+                        null,
+                        new McpOAuth(oauth.grant(), oauth.tokenEndpoint(), null, null, oauth.clientId(), alias, List.of(), null,
+                                null));
                 assertThrows(McpRegistryException.class, () -> McpOAuthValidator.validate(invalid));
             }
             assertEquals(0, provider.tokens.get());
@@ -204,7 +214,8 @@ class McpOAuthContractTest {
     }
 
     private void authorize(Fixture fixture, McpConnection connection) {
-        String state = form(URI.create(fixture.service.begin(connection, "owner").authorizationUrl()).getRawQuery()).get("state");
+        String state = form(URI.create(fixture.service.begin(connection, "owner").authorizationUrl()).getRawQuery())
+                .get("state");
         fixture.service.complete(state, "fixture-code", "owner", connection);
     }
 
@@ -237,7 +248,8 @@ class McpOAuthContractTest {
 
     private static McpConnection connection(Provider provider, McpOAuthGrant grant) {
         boolean code = grant == McpOAuthGrant.AUTHORIZATION_CODE;
-        return new McpConnection("docs", McpTransport.HTTP, true, "https://resource.example/mcp", List.of(), Map.of(), Map.of(), null,
+        return new McpConnection("docs", McpTransport.HTTP, true, "https://resource.example/mcp", List.of(), Map.of(), Map.of(),
+                null,
                 new McpOAuth(grant, provider.url("/token"), code ? provider.url("/authorize") : null, provider.url("/revoke"),
                         "fixture-client", code ? null : "qlawkus.mcp.servers.docs.oauth.client-secret", List.of("read"),
                         code ? "http://localhost:8742/api/admin/mcp/oauth/callback" : null, "https://resource.example/mcp"));
@@ -253,7 +265,8 @@ class McpOAuthContractTest {
         return values;
     }
 
-    private record Fixture(McpOAuthService service, KeystoreSecretWriter vault, McpConfig config) {}
+    private record Fixture(McpOAuthService service, KeystoreSecretWriter vault, McpConfig config) {
+    }
 
     private static final class Provider implements AutoCloseable {
         final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -274,11 +287,13 @@ class McpOAuthContractTest {
                 int number = tokens.incrementAndGet();
                 String response = fail ? "{\"error\":\"" + errorCode + "\",\"error_description\":\"PRIVATE-provider-data\"}"
                         : "{\"access_token\":\"fixture-access-" + number
-                        + "\",\"refresh_token\":\"fixture-refresh\",\"expires_in\":300,\"token_type\":\"Bearer\"}";
+                                + "\",\"refresh_token\":\"fixture-refresh\",\"expires_in\":300,\"token_type\":\"Bearer\"}";
                 byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(fail ? 400 : 200, bytes.length);
-                try (var body = exchange.getResponseBody()) { body.write(bytes); }
+                try (var body = exchange.getResponseBody()) {
+                    body.write(bytes);
+                }
             });
             server.createContext("/revoke", exchange -> {
                 revocations.add(form(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
@@ -288,15 +303,26 @@ class McpOAuthContractTest {
             server.start();
         }
 
-        String url(String path) { return "http://127.0.0.1:" + server.getAddress().getPort() + path; }
-        @Override public void close() { server.stop(0); workers.shutdownNow(); }
+        String url(String path) {
+            return "http://127.0.0.1:" + server.getAddress().getPort() + path;
+        }
+
+        @Override
+        public void close() {
+            server.stop(0);
+            workers.shutdownNow();
+        }
     }
 
     public static class Profile implements QuarkusTestProfile {
-        @Override public Map<String, String> getConfigOverrides() {
-            return Map.of("quarkus.keycloak.devservices.enabled", "false", "quarkus.http.test-port", "0", "quarkus.management.test-port", "0",
-                    "qlawkus.agent.state.root", "target/oauth-contract/state", "qlawkus.agent.facts.root", "target/oauth-contract/facts",
-                    "qlawkus.agent.episodic.root", "target/oauth-contract/journals", "qlawkus.agent.working-memory.root", "target/oauth-contract/working",
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of("quarkus.keycloak.devservices.enabled", "false", "quarkus.http.test-port", "0",
+                    "quarkus.management.test-port", "0",
+                    "qlawkus.agent.state.root", "target/oauth-contract/state", "qlawkus.agent.facts.root",
+                    "target/oauth-contract/facts",
+                    "qlawkus.agent.episodic.root", "target/oauth-contract/journals", "qlawkus.agent.working-memory.root",
+                    "target/oauth-contract/working",
                     "qlawkus.skills.roots", "target/oauth-contract/skills", "quarkus.langchain4j.openai.api-key", "test-key");
         }
     }

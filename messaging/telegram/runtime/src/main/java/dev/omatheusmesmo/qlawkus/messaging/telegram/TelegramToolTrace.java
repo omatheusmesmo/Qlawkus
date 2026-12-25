@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolTrace;
-
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.messaging.progress.ToolTrace;
 
 /**
  * Draws the closing status message of a turn as MarkdownV2: the summary line, then the whole tool trace in one

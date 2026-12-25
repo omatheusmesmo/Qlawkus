@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.progress;
 
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.messaging.MessagingConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingConfig;
 
 /**
  * The tool-progress mode of each chat. The configured mode is the default; {@code /verbose} changes

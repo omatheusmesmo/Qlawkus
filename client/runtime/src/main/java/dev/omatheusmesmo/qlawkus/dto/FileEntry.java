@@ -4,6 +4,5 @@ public record FileEntry(
         String name,
         String type,
         long size,
-        long lastModifiedMs
-) {
+        long lastModifiedMs) {
 }

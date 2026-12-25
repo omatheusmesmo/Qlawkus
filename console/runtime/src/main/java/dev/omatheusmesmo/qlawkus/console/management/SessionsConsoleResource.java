@@ -1,13 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
-import dev.omatheusmesmo.qlawkus.session.Lifetime;
-import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
+import java.net.URI;
+import java.util.List;
+
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
@@ -17,9 +12,17 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URI;
-import java.util.List;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.Authenticated;
 
 /**
  * Lists owner sessions and creates task sessions from the console. Close and resume use the REST API and

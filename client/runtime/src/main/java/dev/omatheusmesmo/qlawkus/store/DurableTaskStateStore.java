@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.store;
 
-import dev.omatheusmesmo.qlawkus.agent.ledger.DurableTaskState;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.ledger.DurableTaskState;
 
 /**
  * Where the durable part of a task ledger is kept, keyed by the session id it belongs to. It is separate from the

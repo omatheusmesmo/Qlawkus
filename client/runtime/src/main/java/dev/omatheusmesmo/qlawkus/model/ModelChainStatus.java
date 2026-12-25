@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import jakarta.enterprise.context.ApplicationScoped;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 
 /**
  * What the console shows about the model chain: each tier with its breaker state, the permanent

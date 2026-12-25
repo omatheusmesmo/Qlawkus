@@ -1,20 +1,23 @@
 package dev.omatheusmesmo.qlawkus.it.markdown;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.restassured.path.json.JsonPath;
-import java.util.List;
-import org.junit.jupiter.api.Test;
-
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.path.json.JsonPath;
+
 /**
  * Pins that readiness reports on the agent rather than on nothing.
  *
- * <p>This module is the right host precisely because it has no datasource. The built-in checks that
+ * <p>
+ * This module is the right host precisely because it has no datasource. The built-in checks that
  * ship with Quarkus are datasource-shaped, so a database-free distribution used to answer
  * {@code /q/health/ready} with UP and an empty check list - a probe that passes while the agent is
  * unable to serve. The k8s reference deployment gates its rollout on that endpoint, so "UP with no

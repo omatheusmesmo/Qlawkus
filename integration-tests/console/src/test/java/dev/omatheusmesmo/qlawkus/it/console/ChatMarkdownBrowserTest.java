@@ -6,22 +6,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.BoundingBox;
 import com.microsoft.playwright.options.ColorScheme;
 import com.microsoft.playwright.options.Cookie;
+
 import io.quarkiverse.playwright.InjectPlaywright;
 import io.quarkiverse.playwright.WithPlaywright;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
-import java.net.URL;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * Runs the chat page in a real Chromium, because the Markdown is rendered by JavaScript (marked, then
@@ -255,7 +258,8 @@ class ChatMarkdownBrowserTest {
         reply("```mermaid\nthis is not a diagram at all\n```");
 
         assertThat(page.locator(".msg-assistant .md .md-diagram-error")).isVisible();
-        assertEquals("this is not a diagram at all", page.locator(".msg-assistant .md .md-diagram pre code").innerText().trim());
+        assertEquals("this is not a diagram at all",
+                page.locator(".msg-assistant .md .md-diagram pre code").innerText().trim());
         assertEquals(0, page.locator(".msg-assistant .md .md-diagram svg").count());
         assertEquals(0, page.locator("body > svg, body > [id^='dmermaid']").count());
     }
@@ -327,7 +331,8 @@ class ChatMarkdownBrowserTest {
         assertEquals(0, page.locator(".msg-assistant .md .md-diagram script, .msg-assistant .md .md-diagram img, "
                 + ".msg-assistant .md .md-diagram foreignObject, .msg-assistant .md .md-diagram iframe, "
                 + ".msg-assistant .md .md-diagram a[href^='javascript:']").count());
-        String styles = (String) page.evaluate("Array.from(document.querySelectorAll('.md-diagram style')).map(s => s.textContent).join('')");
+        String styles = (String) page
+                .evaluate("Array.from(document.querySelectorAll('.md-diagram style')).map(s => s.textContent).join('')");
         assertFalse(styles.contains("evil.invalid"), "diagram CSS must not carry a URL from the model");
         clickOnTheNode(0);
         assertEquals(Boolean.TRUE, page.evaluate("window.__pwned === undefined"));

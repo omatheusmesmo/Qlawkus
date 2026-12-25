@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.approval;
 
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Remembers which requests each batch card was sent for, so the Approve all and Deny all buttons, which carry only

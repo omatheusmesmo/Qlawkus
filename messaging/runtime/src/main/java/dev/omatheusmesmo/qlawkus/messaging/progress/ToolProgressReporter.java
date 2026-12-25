@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.progress;
 
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import io.quarkus.logging.Log;
-
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
+
+import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import io.quarkus.logging.Log;
 
 /**
  * Drives the one status message of a turn. The message is posted at the first tool start, never
@@ -30,7 +30,7 @@ public final class ToolProgressReporter {
     private boolean stopped;
 
     public ToolProgressReporter(ToolProgress mode, ToolProgressSink sink, String chatId, int maxLines,
-                                LongSupplier clockMillis, LongConsumer pauseMillis) {
+            LongSupplier clockMillis, LongConsumer pauseMillis) {
         this.mode = mode;
         this.sink = sink;
         this.chatId = chatId;
@@ -40,7 +40,7 @@ public final class ToolProgressReporter {
     }
 
     public static ToolProgressReporter forChat(ToolProgress mode, ToolProgressSink sink, String chatId,
-                                               int maxLines) {
+            int maxLines) {
         return new ToolProgressReporter(mode, sink, chatId, maxLines, System::currentTimeMillis,
                 ToolProgressReporter::sleep);
     }

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.progress;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * The tool activity of one messaging turn. A tool is started when the model's response asks for it

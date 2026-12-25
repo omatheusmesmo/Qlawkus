@@ -3,11 +3,6 @@ package dev.omatheusmesmo.qlawkus.it.google;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sun.net.httpserver.HttpServer;
-import io.quarkus.test.common.QuarkusTestResource;
-import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
-import io.quarkus.test.common.http.TestHTTPResource;
-import io.quarkus.test.junit.QuarkusIntegrationTest;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
@@ -15,19 +10,28 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
+
 import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpServer;
+
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusIntegrationTest;
 
 /**
  * Starts the packaged application, the GraalVM native image under {@code -Pnative}, on a keystore that
@@ -59,7 +63,7 @@ class GoogleSavedAuthorizationIT {
             Thread.sleep(250);
         }
         assertTrue(SavedAuthorization.requests.stream()
-                        .anyMatch(body -> body.contains("refresh_token=" + SavedAuthorization.REFRESH_TOKEN)),
+                .anyMatch(body -> body.contains("refresh_token=" + SavedAuthorization.REFRESH_TOKEN)),
                 "the stub received no renewal carrying the stored refresh token: " + SavedAuthorization.requests);
     }
 

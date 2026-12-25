@@ -10,8 +10,6 @@ import discord4j.core.object.entity.channel.ThreadChannel;
 import discord4j.core.spec.MessageEditSpec;
 import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.rest.http.client.ClientException;
-import java.util.Map;
-import java.util.Optional;
 
 /** Tool progress edits in Discord threads, including unarchive-on-50083. */
 final class DiscordProgressEdits implements ToolProgressSink {

@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import com.github.tomakehurst.wiremock.verification.LoggedRequest;
-import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
+import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,13 +21,16 @@ import tools.jackson.databind.json.JsonMapper;
  * follows the last round, read from the request itself, so a strategy that acts on the system message shows up
  * here as well as one that acts on the compacted history.
  *
- * <p>The scripted tools are named {@code taskReadFile}, {@code taskEditFile} and {@code taskRunBuild} because the
+ * <p>
+ * The scripted tools are named {@code taskReadFile}, {@code taskEditFile} and {@code taskRunBuild} because the
  * agent already has real tools under the plain names.
  *
- * <p>The summarizer is the fixed sentence of {@link LongTurnCompactionFixtureTest}, which names nothing, so the only
+ * <p>
+ * The summarizer is the fixed sentence of {@link LongTurnCompactionFixtureTest}, which names nothing, so the only
  * way the task or the reason can reach the last request is the program holding it.
  *
- * <p>A strategy is a configuration of the module: the test profile of its row adds the overrides that turn it on, and
+ * <p>
+ * A strategy is a configuration of the module: the test profile of its row adds the overrides that turn it on, and
  * its {@link Strategy#id()} is the label of the row the run reports.
  */
 final class LongTaskScenario {
@@ -123,7 +128,8 @@ final class LongTaskScenario {
     }
 
     Outcome play(Strategy strategy) {
-        return play(strategy, ignored -> { });
+        return play(strategy, ignored -> {
+        });
     }
 
     Outcome play(Strategy strategy, Consumer<String> beforeFinalRound) {

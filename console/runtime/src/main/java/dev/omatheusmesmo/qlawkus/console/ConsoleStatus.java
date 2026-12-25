@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.console;
 
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
-import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
-import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-
 import java.io.InputStream;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
+import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
 
 /**
  * Supplies what the console shows in its live status panel: the app version, the baked composition

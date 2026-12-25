@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import io.quarkus.logging.Log;
-import io.smallrye.faulttolerance.api.CustomBackoffStrategy;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+
+import io.quarkus.logging.Log;
+import io.smallrye.faulttolerance.api.CustomBackoffStrategy;
 
 /**
  * SmallRye retry backoff strategy that paces retries using provider {@code Retry-After} or rate

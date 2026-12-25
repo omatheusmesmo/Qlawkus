@@ -78,6 +78,7 @@ Write the test first and see it fail. Test behaviour, edge cases and integration
 
   Without that key the module is always present and the manifest cannot toggle it. Modules that should move together share a name (the Google modules all declare `google-workspace`).
 - **Code style**: constructor injection for required dependencies, DTOs at API boundaries, imports instead of fully qualified names, modern Java features (records, sealed types, pattern matching) over older forms, and self documenting code instead of inline comments.
+- **Formatting**: Java sources follow the Quarkus formatter and import order, applied by the build itself (`-Dno-format` skips it). Commit what the build formatted: the pull request build fails otherwise.
 
 ## Working on the extensions
 

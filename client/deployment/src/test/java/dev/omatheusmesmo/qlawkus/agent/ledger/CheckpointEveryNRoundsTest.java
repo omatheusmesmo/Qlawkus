@@ -4,10 +4,12 @@ import static dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgerRecordsToolEvents
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class CheckpointEveryNRoundsTest {
 

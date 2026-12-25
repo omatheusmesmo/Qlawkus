@@ -1,5 +1,12 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.List;
+import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageType;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -8,12 +15,6 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.inject.Inject;
-
-import java.util.List;
-import java.util.Map;
 
 /**
  * Archives conversation transcripts into the embedding store (tagged {@code source=transcript}) so
@@ -24,32 +25,32 @@ import java.util.Map;
 @ApplicationScoped
 public class TranscriptArchiveObserver {
 
-  @Inject
-  FactStore factStore;
+    @Inject
+    FactStore factStore;
 
-  @Inject
-  AgentConfig agentConfig;
+    @Inject
+    AgentConfig agentConfig;
 
-  void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-    if (!event.completesTurn() || !agentConfig.transcriptArchive().enabled()
-            || ConversationId.isCrew(event.memoryId())) {
-      return;
+    void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
+        if (!event.completesTurn() || !agentConfig.transcriptArchive().enabled()
+                || ConversationId.isCrew(event.memoryId())) {
+            return;
+        }
+        for (ChatMessage message : event.messages()) {
+            if (message.type() != ChatMessageType.USER && message.type() != ChatMessageType.AI) {
+                continue;
+            }
+            String text = ConversationFormatter.format(List.of(message)).trim();
+            if (text.isBlank()) {
+                continue;
+            }
+            try {
+                factStore.store(text, Map.of(
+                        "source", MemorySource.TRANSCRIPT.value(),
+                        "memoryId", event.memoryId()));
+            } catch (Exception e) {
+                Log.warnf(e, "Failed to archive transcript message");
+            }
+        }
     }
-    for (ChatMessage message : event.messages()) {
-      if (message.type() != ChatMessageType.USER && message.type() != ChatMessageType.AI) {
-        continue;
-      }
-      String text = ConversationFormatter.format(List.of(message)).trim();
-      if (text.isBlank()) {
-        continue;
-      }
-      try {
-        factStore.store(text, Map.of(
-            "source", MemorySource.TRANSCRIPT.value(),
-            "memoryId", event.memoryId()));
-      } catch (Exception e) {
-        Log.warnf(e, "Failed to archive transcript message");
-      }
-    }
-  }
 }

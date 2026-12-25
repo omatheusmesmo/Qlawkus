@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Implemented by a {@code @QlawTool} bean to say how its gated calls read to the owner. The approval card
@@ -9,7 +10,8 @@ import java.util.Optional;
  * nobody describes, or one whose summary throws, reads "Run &lt;tool&gt;" and never shows its raw arguments
  * as the headline.
  *
- * <p>A summary only reads the arguments it is given. It must never run the call, and it never has to
+ * <p>
+ * A summary only reads the arguments it is given. It must never run the call, and it never has to
  * redact or bound its text: the approval service does both before anything reaches a chat. It should still
  * keep each argument short with {@link ApprovalText#clip}, so a long value cannot push the rest of the
  * sentence out of the bound.

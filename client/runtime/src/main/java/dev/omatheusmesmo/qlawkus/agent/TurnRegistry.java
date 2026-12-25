@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import io.smallrye.mutiny.Multi;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.smallrye.mutiny.Multi;
 
 /**
  * The turns of {@link AgentStream} that are running now, by turn id, so the owner can stop one from outside

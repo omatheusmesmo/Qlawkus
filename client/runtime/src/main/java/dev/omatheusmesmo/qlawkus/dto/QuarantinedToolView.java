@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
-import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import java.time.Instant;
+
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 
 /** A tool the agent is not offered right now and when it comes back on probation. */
 public record QuarantinedToolView(String tool, Instant since, Instant until) {

@@ -9,19 +9,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 
 class PermissionCommandsTest {
 
@@ -151,7 +153,8 @@ class PermissionCommandsTest {
     @Test
     void aGroupWithNoToolsStillShowsWhenOneOfItsCellsDiffersFromTheDefaults() {
         PermissionOverview.Cell allow = new PermissionOverview.Cell(PermissionLevel.ALLOW, "default", 0);
-        PermissionOverview.Cell deny = new PermissionOverview.Cell(PermissionLevel.DENY, "the drive delete cell, set at runtime", 0);
+        PermissionOverview.Cell deny = new PermissionOverview.Cell(PermissionLevel.DENY,
+                "the drive delete cell, set at runtime", 0);
         Map<AccessClass, PermissionOverview.Cell> defaults = new EnumMap<>(AccessClass.class);
         Map<AccessClass, PermissionOverview.Cell> configured = new EnumMap<>(AccessClass.class);
         for (AccessClass accessClass : AccessClass.values()) {
@@ -160,7 +163,8 @@ class PermissionCommandsTest {
         }
         when(permissions.overview()).thenReturn(new PermissionOverview(null, defaults,
                 List.of(new PermissionOverview.Group("drive", configured),
-                        new PermissionOverview.Group("unused", defaults)), Map.of()));
+                        new PermissionOverview.Group("unused", defaults)),
+                Map.of()));
 
         String reply = commands.handle(message("/permissions"), message -> true);
 

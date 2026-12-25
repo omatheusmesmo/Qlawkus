@@ -1,5 +1,19 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -12,18 +26,6 @@ import io.quarkiverse.langchain4j.ModelName;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import io.quarkus.virtual.threads.VirtualThreads;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 @ApplicationScoped
 class SpecialistRunner {
@@ -187,12 +189,19 @@ class SpecialistRunner {
 
     @RegisterForReflection
     enum Pattern {
-        SEQUENCE, PARALLEL
+        SEQUENCE,
+        PARALLEL
     }
 
     @RegisterForReflection
     enum Status {
-        COMPLETE, BUSY, CANCELLED, TIMEOUT, TOKEN_LIMIT, INVALID_RESPONSE, MODEL_ERROR
+        COMPLETE,
+        BUSY,
+        CANCELLED,
+        TIMEOUT,
+        TOKEN_LIMIT,
+        INVALID_RESPONSE,
+        MODEL_ERROR
     }
 
     @RegisterForReflection

@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.tools.brag;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
 
 @ApplicationScoped
 public class BragDiagnostics implements DiagnosticsContributor {
 
-    private static final String ACTION =
-            "Brag datasource not configured: set QUARKUS_DATASOURCE_BRAG_JDBC_URL with its username and password.";
+    private static final String ACTION = "Brag datasource not configured: set QUARKUS_DATASOURCE_BRAG_JDBC_URL with its username and password.";
 
     private final BragConfig config;
     private final BragDatabase database;

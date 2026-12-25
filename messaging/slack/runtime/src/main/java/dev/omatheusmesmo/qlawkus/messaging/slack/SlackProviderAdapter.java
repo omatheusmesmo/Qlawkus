@@ -1,9 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
-import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
@@ -17,12 +25,6 @@ import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.util.List;
-import java.util.Optional;
 
 @ApplicationScoped
 public class SlackProviderAdapter implements MessagingProvider {
@@ -94,7 +96,8 @@ public class SlackProviderAdapter implements MessagingProvider {
     public Uni<Optional<String>> sendCard(String channel, MessageCard card) {
         return Uni.createFrom()
                 .item(() -> apiClient.postCard(bearer(), new SlackApiClient.CardMessageRequest(channel,
-                        SlackCardBlocks.fallbackText(card), SlackCardBlocks.attachments(card, brand, buttonsEnabled()), false, false)))
+                        SlackCardBlocks.fallbackText(card), SlackCardBlocks.attachments(card, brand, buttonsEnabled()), false,
+                        false)))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .map(this::acknowledged)
                 .onFailure().recoverWithUni(failure -> {

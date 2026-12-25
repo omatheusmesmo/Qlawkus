@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
@@ -13,8 +16,6 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardChatMemory;
 import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Routes chat memory by conversation identifier: crew worker conversations use the named {@code crew}

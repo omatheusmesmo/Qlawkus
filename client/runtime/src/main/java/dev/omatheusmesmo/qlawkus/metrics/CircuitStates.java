@@ -5,7 +5,8 @@ import io.smallrye.faulttolerance.api.CircuitBreakerState;
 /**
  * Encodes a circuit breaker state as the number published by {@code qlawkus.model.circuit.state}.
  *
- * <p>The encoding lives in one place because a dashboard or alert reads these as bare numbers: a
+ * <p>
+ * The encoding lives in one place because a dashboard or alert reads these as bare numbers: a
  * panel says "state == 2 means open", so changing the mapping later silently reinterprets every
  * stored point. Ordered by severity so that "greater than zero" is a meaningful threshold.
  */

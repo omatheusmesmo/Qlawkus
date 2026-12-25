@@ -5,8 +5,7 @@ public record CommandResult(
         String stderr,
         int exitCode,
         long durationMs,
-        boolean truncated
-) {
+        boolean truncated) {
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();

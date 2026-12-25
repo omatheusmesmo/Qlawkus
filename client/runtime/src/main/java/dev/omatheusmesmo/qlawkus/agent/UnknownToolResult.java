@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.function.Function;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.function.Function;
 
 /**
  * What a turn answers when the model asks for a tool that does not exist. The framework looks the name up and
@@ -14,11 +16,13 @@ import java.util.function.Function;
  * answer is an error result for that call, so the model reads it, picks a real tool or answers without one, and
  * the miss still counts as a tool round toward the ceiling, so a model that only invents names still stops.
  *
- * <p>The name is model output: it is cut to a bounded length and anything outside letters, digits and
+ * <p>
+ * The name is model output: it is cut to a bounded length and anything outside letters, digits and
  * {@code _ . : -} becomes {@code ?}, in the text, the log and the result. The model's arguments are never
  * repeated.
  *
- * <p>Only the {@code AgentService} path uses it. A declarative {@code QlawkusAgent}, which every messaging channel
+ * <p>
+ * Only the {@code AgentService} path uses it. A declarative {@code QlawkusAgent}, which every messaging channel
  * and every crew worker goes through, has no way to set this strategy until
  * <a href="https://github.com/quarkiverse/quarkus-langchain4j/issues/3358">quarkiverse/quarkus-langchain4j#3358</a>
  * is fixed; this bean is the one to supply then.

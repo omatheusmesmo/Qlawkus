@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.time.Duration;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /** Delivery of a bounded system card to a previously validated owner destination. */
 public interface OwnerNoticeDelivery {

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.ops;
 
+import java.time.Duration;
+
 import io.quarkus.arc.Arc;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.shutdown.ShutdownListener;
-import java.time.Duration;
 
 /**
  * Ends the {@link StartupWork} still running when the application stops, before the beans and connections it

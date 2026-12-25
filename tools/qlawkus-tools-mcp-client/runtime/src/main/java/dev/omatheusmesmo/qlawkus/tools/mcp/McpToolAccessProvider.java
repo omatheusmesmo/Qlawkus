@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
-import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 
 /**
  * Exposes live MCP tool access classifications derived from discovered {@code readOnlyHint} and

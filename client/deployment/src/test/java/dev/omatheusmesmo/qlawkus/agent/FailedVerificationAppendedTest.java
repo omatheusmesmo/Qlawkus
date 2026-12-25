@@ -5,6 +5,10 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
@@ -13,8 +17,6 @@ import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class FailedVerificationAppendedTest {
 
@@ -27,7 +29,8 @@ class FailedVerificationAppendedTest {
     void aTurnThatEndsOverARedBuildReturnsTheReplyPlusTheFailureLine() {
         ledgers.record(CONVERSATION, call("runCommand", "{\"command\":\"mvn test\"}"),
                 new CommandResult("[ERROR] ReminderTest.firesOnce expected:<2> but was:<1>\n", "", 1, 10, false)
-                        .toString(), false);
+                        .toString(),
+                false);
 
         assertEquals("All done, the task is complete.\n\nLast verification still failing: mvn: "
                 + "[ERROR] ReminderTest.firesOnce expected:<2> but was:<1>.",

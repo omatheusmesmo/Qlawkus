@@ -3,10 +3,12 @@ package dev.omatheusmesmo.qlawkus.config;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class CognitionConfigTest {
 

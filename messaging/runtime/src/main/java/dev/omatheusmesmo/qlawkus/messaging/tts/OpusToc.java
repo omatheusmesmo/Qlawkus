@@ -8,9 +8,9 @@ package dev.omatheusmesmo.qlawkus.messaging.tts;
 final class OpusToc {
 
     private static final int MAX_SAMPLES_PER_PACKET = 5760;
-    private static final int[] SILK_FRAME_SAMPLES = {480, 960, 1920, 2880};
-    private static final int[] HYBRID_FRAME_SAMPLES = {480, 960};
-    private static final int[] CELT_FRAME_SAMPLES = {120, 240, 480, 960};
+    private static final int[] SILK_FRAME_SAMPLES = { 480, 960, 1920, 2880 };
+    private static final int[] HYBRID_FRAME_SAMPLES = { 480, 960 };
+    private static final int[] CELT_FRAME_SAMPLES = { 120, 240, 480, 960 };
 
     private OpusToc() {
     }

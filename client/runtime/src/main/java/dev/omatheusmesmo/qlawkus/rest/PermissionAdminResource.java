@@ -1,13 +1,8 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.dto.PermissionAuditView;
-import dev.omatheusmesmo.qlawkus.dto.PermissionChangeView;
-import dev.omatheusmesmo.qlawkus.dto.PermissionExplanationView;
-import dev.omatheusmesmo.qlawkus.dto.PermissionLevelRequest;
-import dev.omatheusmesmo.qlawkus.dto.PermissionMatrixView;
-import dev.omatheusmesmo.qlawkus.permission.PermissionService;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -20,9 +15,17 @@ import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.SecurityContext;
-import java.util.List;
-import java.util.Map;
+
 import org.jboss.resteasy.reactive.RestForm;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.dto.PermissionAuditView;
+import dev.omatheusmesmo.qlawkus.dto.PermissionChangeView;
+import dev.omatheusmesmo.qlawkus.dto.PermissionExplanationView;
+import dev.omatheusmesmo.qlawkus.dto.PermissionLevelRequest;
+import dev.omatheusmesmo.qlawkus.dto.PermissionMatrixView;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
+import io.quarkus.security.Authenticated;
 
 /**
  * The owner's view and control of the tool permission matrix. The authenticated admin may tighten or

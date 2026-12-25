@@ -10,85 +10,87 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
-import java.time.Duration;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class TransientStateNotStoredTest {
 
-  private static final String TRANSIENT = "The gh command line tool is not authenticated";
-  private static final String DURABLE = "User's GitHub handle is omatheusmesmo";
+    private static final String TRANSIENT = "The gh command line tool is not authenticated";
+    private static final String DURABLE = "User's GitHub handle is omatheusmesmo";
 
-  private FactStore factStore;
-  private ChatModel chatModel;
+    private FactStore factStore;
+    private ChatModel chatModel;
 
-  @BeforeEach
-  void setUp() {
-    factStore = mock(FactStore.class);
-    chatModel = mock(ChatModel.class);
-  }
+    @BeforeEach
+    void setUp() {
+        factStore = mock(FactStore.class);
+        chatModel = mock(ChatModel.class);
+    }
 
-  @Test
-  void theRememberToolRefusesAStatementAboutTransientStateAndSaysWhy() {
-    RememberFactTool tool = rememberTool();
+    @Test
+    void theRememberToolRefusesAStatementAboutTransientStateAndSaysWhy() {
+        RememberFactTool tool = rememberTool();
 
-    String answer = tool.rememberFact(TRANSIENT, null);
+        String answer = tool.rememberFact(TRANSIENT, null);
 
-    verify(factStore, never()).store(anyString(), anyMap());
-    assertTrue(answer.startsWith("Not stored as a fact"), answer);
-  }
+        verify(factStore, never()).store(anyString(), anyMap());
+        assertTrue(answer.startsWith("Not stored as a fact"), answer);
+    }
 
-  @Test
-  void theRememberToolStillStoresADurableFact() {
-    rememberTool().rememberFact(DURABLE, null);
+    @Test
+    void theRememberToolStillStoresADurableFact() {
+        rememberTool().rememberFact(DURABLE, null);
 
-    verify(factStore).store(eq(DURABLE), anyMap());
-  }
+        verify(factStore).store(eq(DURABLE), anyMap());
+    }
 
-  @Test
-  void theExtractorDropsATransientStatementAndKeepsTheDurableOne() {
-    when(chatModel.chat(anyString())).thenReturn("- " + TRANSIENT + "\n- " + DURABLE);
-    SemanticExtractorObserver observer = new SemanticExtractorObserver();
-    observer.chatModel = chatModel;
-    observer.factStore = factStore;
-    observer.transientState = TransientStateGuard.withDefaults();
+    @Test
+    void theExtractorDropsATransientStatementAndKeepsTheDurableOne() {
+        when(chatModel.chat(anyString())).thenReturn("- " + TRANSIENT + "\n- " + DURABLE);
+        SemanticExtractorObserver observer = new SemanticExtractorObserver();
+        observer.chatModel = chatModel;
+        observer.factStore = factStore;
+        observer.transientState = TransientStateGuard.withDefaults();
 
-    observer.extractAndStore(List.<ChatMessage>of(UserMessage.from("status?"), AiMessage.from("ok")));
+        observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("status?"), AiMessage.from("ok")));
 
-    ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
-    verify(factStore).store(stored.capture(), anyMap());
-    assertEquals(DURABLE, stored.getValue());
-  }
+        ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
+        verify(factStore).store(stored.capture(), anyMap());
+        assertEquals(DURABLE, stored.getValue());
+    }
 
-  @Test
-  void theExtractorPromptTellsTheModelNotToReportTransientState() {
-    when(chatModel.chat(anyString())).thenReturn("");
-    SemanticExtractorObserver observer = new SemanticExtractorObserver();
-    observer.chatModel = chatModel;
-    observer.factStore = factStore;
-    observer.transientState = TransientStateGuard.withDefaults();
+    @Test
+    void theExtractorPromptTellsTheModelNotToReportTransientState() {
+        when(chatModel.chat(anyString())).thenReturn("");
+        SemanticExtractorObserver observer = new SemanticExtractorObserver();
+        observer.chatModel = chatModel;
+        observer.factStore = factStore;
+        observer.transientState = TransientStateGuard.withDefaults();
 
-    observer.extractAndStore(List.<ChatMessage>of(UserMessage.from("hi"), AiMessage.from("hello")));
+        observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("hi"), AiMessage.from("hello")));
 
-    ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
-    verify(chatModel).chat(prompt.capture());
-    assertTrue(prompt.getValue().contains("currently working or authenticated"), prompt.getValue());
-  }
+        ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
+        verify(chatModel).chat(prompt.capture());
+        assertTrue(prompt.getValue().contains("currently working or authenticated"), prompt.getValue());
+    }
 
-  private RememberFactTool rememberTool() {
-    RememberFactTool tool = new RememberFactTool();
-    tool.factStore = factStore;
-    tool.delivery = mock(AgentDeliveryContext.class);
-    tool.transientState = TransientStateGuard.withDefaults();
-    tool.lifetimes = new FactLifetimes(Duration.ofHours(72));
-    return tool;
-  }
+    private RememberFactTool rememberTool() {
+        RememberFactTool tool = new RememberFactTool();
+        tool.factStore = factStore;
+        tool.delivery = mock(AgentDeliveryContext.class);
+        tool.transientState = TransientStateGuard.withDefaults();
+        tool.lifetimes = new FactLifetimes(Duration.ofHours(72));
+        return tool;
+    }
 }

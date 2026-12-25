@@ -10,7 +10,8 @@ import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
  * Runs one {@code @QlawTool} call inside the context of the streamed turn it belongs to, when there is
  * one. See {@link StreamedToolContext}; for a turn that did not stream the call passes straight through.
  *
- * <p>Both interface methods are overridden for the reason given on {@code MeteredToolExecutor}.
+ * <p>
+ * Both interface methods are overridden for the reason given on {@code MeteredToolExecutor}.
  */
 public class ContextBridgingToolExecutor implements ToolExecutor {
 

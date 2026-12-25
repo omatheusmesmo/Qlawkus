@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 
 /** Test tool providing deterministic {@code fetchUrl} and {@code searchWeb} outputs for compaction tests. */
 @QlawTool

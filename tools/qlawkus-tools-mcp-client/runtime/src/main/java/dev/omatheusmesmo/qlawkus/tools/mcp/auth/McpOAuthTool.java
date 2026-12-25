@@ -1,24 +1,27 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp.auth;
 
-import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
+import java.util.Optional;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistryException;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Optional;
-import java.util.Set;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /** The agent can initiate consent, while the owner completes the provider's login in a browser. */
 @QlawTool(capturePayload = false)
@@ -29,9 +32,12 @@ public class McpOAuthTool implements ApprovalSummary, FollowUpTools {
     private static final Set<String> FOLLOW_UPS = Set.of("authorizeMcpConnection", "mcpAuthorizationStatus",
             "disconnectMcpAuthorization");
 
-    @Inject McpRegistry registry;
-    @Inject McpOAuthService oauth;
-    @Inject ObjectMapper json;
+    @Inject
+    McpRegistry registry;
+    @Inject
+    McpOAuthService oauth;
+    @Inject
+    ObjectMapper json;
 
     @Override
     public Set<String> followUps() {
@@ -48,8 +54,9 @@ public class McpOAuthTool implements ApprovalSummary, FollowUpTools {
             + "to open and approve. The owner completes login and consent; tokens remain in the vault and are renewed automatically. "
             + "The browser must be able to authenticate to this Qlawkus console for the callback.")
     public String authorizeMcpConnection(@P("Configured MCP connection id") String id) {
-        try { return json.writeValueAsString(oauth.begin(connection(id), null)); }
-        catch (McpRegistryException | JacksonException failure) {
+        try {
+            return json.writeValueAsString(oauth.begin(connection(id), null));
+        } catch (McpRegistryException | JacksonException failure) {
             return "Error: MCP authorization could not be started.";
         }
     }
@@ -57,8 +64,9 @@ public class McpOAuthTool implements ApprovalSummary, FollowUpTools {
     @ToolAccess(AccessClass.READ)
     @Tool("Check MCP OAuth authorization status without exposing tokens or contacting the provider.")
     public String mcpAuthorizationStatus(@P("Configured MCP connection id") String id) {
-        try { return json.writeValueAsString(oauth.status(connection(id))); }
-        catch (McpRegistryException | JacksonException failure) {
+        try {
+            return json.writeValueAsString(oauth.status(connection(id)));
+        } catch (McpRegistryException | JacksonException failure) {
             return "Error: MCP authorization status is unavailable.";
         }
     }

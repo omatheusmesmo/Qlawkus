@@ -3,10 +3,12 @@ package dev.omatheusmesmo.qlawkus.tools.webfetch;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import org.junit.jupiter.api.Test;
 
 class WebFetchSummariesTest {
 

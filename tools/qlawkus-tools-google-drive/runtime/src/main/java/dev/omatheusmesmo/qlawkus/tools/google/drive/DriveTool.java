@@ -2,16 +2,25 @@ package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFile;
@@ -19,14 +28,8 @@ import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFileList;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermission;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DrivePermissionRequest;
 import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveTrashRequest;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.util.stream.Collectors;
 
 @QlawTool
 @ApplicationScoped
@@ -66,8 +69,8 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
         String fieldsParam = "files(" + config.fields() + ")";
 
         try {
-            DriveFileList result = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    driveClient.listFiles(limit, query, fieldsParam));
+            DriveFileList result = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> driveClient.listFiles(limit, query, fieldsParam));
 
             if (result.files() == null || result.files().isEmpty()) {
                 return "No files found.";
@@ -94,8 +97,8 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
         try {
             DriveUploadBody body = DriveUploadBody.of(fileName, content, mimeType);
 
-            DriveFile uploaded = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    uploadClient.upload("multipart", config.fields(), body.contentType(), body.text().getBytes(StandardCharsets.UTF_8)));
+            DriveFile uploaded = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () -> uploadClient.upload("multipart",
+                    config.fields(), body.contentType(), body.text().getBytes(StandardCharsets.UTF_8)));
 
             return "File uploaded: " + uploaded.name() + " (ID: " + uploaded.id() + ")\nLink: " + uploaded.webViewLink();
         } catch (Exception e) {
@@ -109,10 +112,10 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile metadata = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    driveClient.getFile(fileId, config.fields()));
-            String content = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    downloadClient.downloadFile(fileId, "media"));
+            DriveFile metadata = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> driveClient.getFile(fileId, config.fields()));
+            String content = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> downloadClient.downloadFile(fileId, "media"));
 
             if (content == null || content.isBlank()) {
                 return "File '" + metadata.name() + "' appears to be empty or binary (cannot display as text).";
@@ -134,8 +137,9 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
         String permissionRole = role != null && !role.isBlank() ? role : "reader";
 
         try {
-            DrivePermission permission = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    driveClient.createPermission(fileId, new DrivePermissionRequest("user", permissionRole, email), "id,emailAddress,role"));
+            DrivePermission permission = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> driveClient.createPermission(fileId, new DrivePermissionRequest("user", permissionRole, email),
+                            "id,emailAddress,role"));
             return "File shared with " + permission.emailAddress() + " as " + permission.role();
         } catch (Exception e) {
             Log.errorf(e, "Failed to share Drive file %s: %s", fileId, Problems.describe(e));
@@ -148,8 +152,8 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    driveClient.updateFile(fileId, new DriveTrashRequest(true), "id,name,trashed"));
+            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> driveClient.updateFile(fileId, new DriveTrashRequest(true), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") moved to trash.";
         } catch (Exception e) {
             Log.errorf(e, "Failed to trash Drive file %s: %s", fileId, Problems.describe(e));
@@ -162,8 +166,8 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
             @P("Google Drive file ID") String fileId) {
 
         try {
-            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    driveClient.updateFile(fileId, new DriveTrashRequest(false), "id,name,trashed"));
+            DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
+                    () -> driveClient.updateFile(fileId, new DriveTrashRequest(false), "id,name,trashed"));
             return "File '" + file.name() + "' (ID: " + fileId + ") restored from trash.";
         } catch (Exception e) {
             Log.errorf(e, "Failed to untrash Drive file %s: %s", fileId, Problems.describe(e));

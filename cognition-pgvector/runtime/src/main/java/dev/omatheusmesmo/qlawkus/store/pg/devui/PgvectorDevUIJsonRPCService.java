@@ -1,5 +1,10 @@
 package dev.omatheusmesmo.qlawkus.store.pg.devui;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
@@ -9,16 +14,14 @@ import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionMigrator;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Direction;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Stats;
-import jakarta.inject.Inject;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Backs the pgvector extension's Dev UI card. Its reason to exist is that this extension is what
  * makes the cognition stores database-backed, and the only way to see which backend actually won the
  * build-time selection is to ask the container which implementation each SPI resolved to.
  *
- * <p>Reconcile and migrate delegate to the same beans the {@code /api/admin/cognition} endpoints
+ * <p>
+ * Reconcile and migrate delegate to the same beans the {@code /api/admin/cognition} endpoints
  * call. Migrate overwrites destination singletons, so it is exposed as two explicit directions
  * rather than one ambiguous button.
  */

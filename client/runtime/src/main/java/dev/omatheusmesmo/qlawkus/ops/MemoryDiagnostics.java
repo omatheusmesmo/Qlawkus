@@ -3,12 +3,14 @@ package dev.omatheusmesmo.qlawkus.ops;
 import static dev.omatheusmesmo.qlawkus.ops.DiagnosticLine.Severity.DEGRADED;
 import static dev.omatheusmesmo.qlawkus.ops.DiagnosticLine.Severity.OK;
 
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.store.FactStore;
+import java.util.List;
+
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 
 /**
  * Reports stored facts that lack an embedding vector, both to {@link DiagnosticsContributor}
@@ -17,8 +19,7 @@ import java.util.List;
 @ApplicationScoped
 public class MemoryDiagnostics implements DiagnosticsContributor {
 
-    private static final String ACTION =
-            "Run POST /api/admin/cognition/reconcile to rebuild missing vectors (or restart after fixing the embedding model).";
+    private static final String ACTION = "Run POST /api/admin/cognition/reconcile to rebuild missing vectors (or restart after fixing the embedding model).";
 
     private final FactStore factStore;
     private final AgentMeters meters;

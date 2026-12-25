@@ -9,10 +9,12 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.quarkus.scheduler.Scheduler;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.scheduler.Scheduler;
 
 class GoogleMemoryOnlyWarningTest {
 

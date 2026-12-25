@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * Delivers approval notices through CDI events. A request waiting for the owner becomes an
@@ -81,7 +83,8 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
     @Override
     public void deniedBatch(List<ApprovalRequest> requests) {
         // A typed command can list requests from different chats, threads or worker boards.
-        record Origin(String memoryId, String providerId, String chatId, String threadId) { }
+        record Origin(String memoryId, String providerId, String chatId, String threadId) {
+        }
         var groups = new LinkedHashMap<Origin, List<ApprovalRequest>>();
         for (ApprovalRequest request : requests) {
             if (request.isOwnerAction() || ConversationId.isCrew(request.memoryId())) {

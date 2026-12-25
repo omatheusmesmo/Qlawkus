@@ -1,9 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar.model;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
-import java.util.List;
 
 /**
  * The body of a Calendar patch: a field left null is omitted, so Google keeps what the event has.

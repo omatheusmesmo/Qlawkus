@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class GoogleAuthDeliveryContext {

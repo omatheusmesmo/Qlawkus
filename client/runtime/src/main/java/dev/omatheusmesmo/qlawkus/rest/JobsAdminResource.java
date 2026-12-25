@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import dev.omatheusmesmo.qlawkus.tool.shell.JobRegistry;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
+import dev.omatheusmesmo.qlawkus.tool.shell.JobRegistry;
+import io.quarkus.security.Authenticated;
 
 /**
  * The owner's view of the background jobs the agent started, and the way to stop one. Unlike the tools the model

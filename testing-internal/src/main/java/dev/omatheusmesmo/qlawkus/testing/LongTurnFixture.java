@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -18,11 +19,13 @@ import tools.jackson.databind.json.JsonMapper;
  * and the round {@link #RED_ROUND} runs the build, which goes red for {@link #RED_REASON} and is never mentioned
  * again, so only that output and the first user message hold the task and the reason.
  *
- * <p>Every large output holds a fact of its own (a round number) and, for a read, the version of the file it shows,
+ * <p>
+ * Every large output holds a fact of its own (a round number) and, for a read, the version of the file it shows,
  * deep in the body and so past the preview a pruned output keeps. Reading a file that has not been edited since the
  * last read is a read the agent would not need if it still had that output.
  *
- * <p>The sizes are scaled with the context window of 24000 tokens: an
+ * <p>
+ * The sizes are scaled with the context window of 24000 tokens: an
  * output is about 5% of the window, the ratio of a 6400 token read to a 128000 token production window.
  */
 public final class LongTurnFixture {

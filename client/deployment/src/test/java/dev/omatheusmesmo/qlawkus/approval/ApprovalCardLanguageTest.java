@@ -3,15 +3,17 @@ package dev.omatheusmesmo.qlawkus.approval;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.omatheusmesmo.qlawkus.card.CardAction;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * The words of an approval card follow the conversation's reply language, in Portuguese and English, and anything
@@ -48,7 +50,7 @@ class ApprovalCardLanguageTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"en", "fr", "pt-BR", ""})
+    @ValueSource(strings = { "en", "fr", "pt-BR", "" })
     void anyOtherLanguageReadsEnglishExceptPortugueseWithARegion(String language) {
         MessageCard card = ApprovalCards.prompt(request(ApprovalStatus.PENDING, Duration.ofHours(24)),
                 Optional.empty(), "", language);
@@ -93,8 +95,8 @@ class ApprovalCardLanguageTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"PENDING", "APPROVED", "EXECUTING", "EXECUTED", "DENIED", "FAILED", "EXPIRED",
-            "NEEDS_REVIEW"})
+    @ValueSource(strings = { "PENDING", "APPROVED", "EXECUTING", "EXECUTED", "DENIED", "FAILED", "EXPIRED",
+            "NEEDS_REVIEW" })
     void everyOutcomeHasAPortugueseSentenceThatDiffersFromTheEnglishOne(String status) {
         ApprovalRequest settledRequest = request(ApprovalStatus.valueOf(status), Duration.ofHours(24));
         MessageCard prompt = ApprovalCards.prompt(request(ApprovalStatus.PENDING, Duration.ofHours(24)),

@@ -1,25 +1,27 @@
 package dev.omatheusmesmo.qlawkus.tools.google.storage;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucket;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucketList;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageObject;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.util.stream.Collectors;
 
 @QlawTool
 @ApplicationScoped
@@ -57,8 +59,8 @@ public class StorageTool implements ConditionalTool {
         }
 
         try {
-            StorageBucketList result = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
-                    storageClient.listBuckets(project));
+            StorageBucketList result = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL,
+                    () -> storageClient.listBuckets(project));
 
             if (result.items() == null || result.items().isEmpty()) {
                 return "No buckets found for project " + project + ".";
@@ -81,8 +83,8 @@ public class StorageTool implements ConditionalTool {
             @P("Text content to upload") String content) {
 
         try {
-            StorageObject uploaded = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
-                    storageClient.uploadObject(bucketName, "media", objectName, content));
+            StorageObject uploaded = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL,
+                    () -> storageClient.uploadObject(bucketName, "media", objectName, content));
 
             return "Object uploaded: " + uploaded.name() + " to bucket " + uploaded.bucket()
                     + " (" + uploaded.size() + " bytes)";
@@ -98,10 +100,10 @@ public class StorageTool implements ConditionalTool {
             @P("Object name (key) to download") String objectName) {
 
         try {
-            StorageObject metadata = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
-                    storageClient.getObjectMetadata(bucketName, objectName));
-            String content = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL, () ->
-                    downloadClient.downloadObject(bucketName, objectName, "media"));
+            StorageObject metadata = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL,
+                    () -> storageClient.getObjectMetadata(bucketName, objectName));
+            String content = apiExecutor.executeWithAuthRetry(GoogleStorageScopes.ALL,
+                    () -> downloadClient.downloadObject(bucketName, objectName, "media"));
 
             if (content == null || content.isBlank()) {
                 return "Object '" + objectName + "' appears to be empty or binary (cannot display as text).";

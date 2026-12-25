@@ -1,12 +1,12 @@
 package dev.omatheusmesmo.qlawkus.composition;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.dataformat.yaml.YAMLMapper;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
  * Flattens the free-form, dot-namespaced {@code runtime:} toggle tree into plain
@@ -16,7 +16,8 @@ import java.util.Map;
  * the inconsistent existing roots ({@code qlawkus.skill-hub.*} vs {@code qlawkus.agent.*}). The
  * manifest may write them flat-dotted or nested; both flatten to the same property name.
  *
- * <p>Quarkus-free, so the model stays shared between the pom generator and the running app.
+ * <p>
+ * Quarkus-free, so the model stays shared between the pom generator and the running app.
  */
 public final class RuntimeToggles {
 

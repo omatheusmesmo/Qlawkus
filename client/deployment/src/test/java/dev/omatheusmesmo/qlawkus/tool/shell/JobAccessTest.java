@@ -1,23 +1,23 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import dev.omatheusmesmo.qlawkus.dto.JobOutput;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+
+import java.nio.file.Path;
+import java.time.Duration;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
-import java.time.Duration;
-
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
+import dev.omatheusmesmo.qlawkus.dto.JobOutput;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
 /**
  * A job is no way around the shell rules and belongs to the conversation that started it: the command filter and
@@ -100,6 +100,7 @@ class JobAccessTest {
         assertTrue(first.id().length() >= 16, first.id());
         assertTrue(!first.id().equals(second.id()));
         assertTrue(first.id().matches("[A-Za-z0-9_-]+"), first.id());
-        await().atMost(Duration.ofSeconds(10)).until(() -> jobs.listAll().stream().noneMatch(job -> "running".equals(job.state())));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> jobs.listAll().stream().noneMatch(job -> "running".equals(job.state())));
     }
 }

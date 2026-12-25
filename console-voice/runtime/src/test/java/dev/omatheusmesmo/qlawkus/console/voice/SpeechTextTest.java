@@ -39,7 +39,8 @@ class SpeechTextTest {
         SpeechText speech = new SpeechText();
         String source = "**Bom dia. Tudo bem?**\n\n```java\nsecret();\n\nother();\n```\n\nAté logo.";
         StringBuilder output = new StringBuilder();
-        for (int i = 0; i < source.length(); i++) output.append(speech.accept(source.substring(i, i + 1))).append(' ');
+        for (int i = 0; i < source.length(); i++)
+            output.append(speech.accept(source.substring(i, i + 1))).append(' ');
         output.append(speech.flush());
         assertEquals("Bom dia. Tudo bem? Até logo.", output.toString().replaceAll("\\s+", " ").trim());
     }

@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 import java.time.Duration;
+
+import dev.omatheusmesmo.qlawkus.card.CardLanguage;
 
 /**
  * The words code puts on an approval card, in the language of the conversation the call was raised in: Portuguese
