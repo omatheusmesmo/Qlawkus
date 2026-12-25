@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import dev.omatheusmesmo.qlawkus.ops.StartupReport;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.store.pg.CognitionBackendState;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragCleanupJob;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragTool;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleOAuthState;
@@ -25,6 +27,8 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -43,6 +47,9 @@ class ImageWithoutDatabaseTest {
     @Inject
     @QlawTool
     BragTool bragTool;
+
+    @Inject
+    QlawToolProvider tools;
 
     @Inject
     BragCleanupJob cleanupJob;
@@ -79,6 +86,17 @@ class ImageWithoutDatabaseTest {
 
         assertTrue(reply.contains("database"), reply);
         assertTrue(bragTool.deleteAchievement(1).contains("database"));
+    }
+
+    @Test
+    void theModelIsNotOfferedBragToolsThatCannotWork() {
+        Set<String> offered = tools.provideTools(null).tools().keySet().stream()
+                .map(ToolSpecification::name).collect(Collectors.toSet());
+
+        assertTrue(offered.contains("runCommand"), "the other tools stay: " + offered);
+        for (String name : List.of("addAchievement", "generateMarkdownReport", "deleteAchievement")) {
+            assertFalse(offered.contains(name), name + " needs the database that is off");
+        }
     }
 
     @Test

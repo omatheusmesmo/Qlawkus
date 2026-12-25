@@ -6,7 +6,9 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -18,7 +20,7 @@ import java.util.stream.Collectors;
 @QlawTool
 @ApplicationScoped
 @Logged
-public class BragTool implements ApprovalSummary {
+public class BragTool implements ApprovalSummary, ConditionalTool {
 
     @Inject
     BragConfig config;
@@ -28,6 +30,12 @@ public class BragTool implements ApprovalSummary {
 
     @Inject
     BragDatabase database;
+
+    @Override
+    @NoClassInterceptors
+    public boolean isUsable() {
+        return database.isActive();
+    }
 
     @Tool("Record a career achievement or accomplishment. Provide a description of what was done, optionally the date and the repository it relates to.")
     public String addAchievement(
