@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.tool;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.service.tool.DefaultToolExecutor;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProvider;
@@ -16,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
@@ -42,16 +45,27 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 @ApplicationScoped
 public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
+
+    /** The tools of each bean class, read by reflection once: the catalog is built again on every round of a turn. */
+    private static final ClassValue<List<DeclaredTool>> DECLARED = new ClassValue<>() {
+        @Override
+        protected List<DeclaredTool> computeValue(Class<?> beanClass) {
+            return ToolSpecifications.toolSpecificationsFrom(beanClass).stream()
+                    .map(spec -> new DeclaredTool(spec, findToolMethod(beanClass, spec))).toList();
+        }
+    };
 
     @Inject
     @QlawTool
@@ -103,6 +117,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     Toolkits toolkits;
 
     @Inject
+    AgentConfig config;
+
+    @Inject
     Instance<Tracer> tracer;
 
     @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-arguments", defaultValue = "false")
@@ -129,7 +146,8 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
      * <p>The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
      * part of the prefix a provider caches, neither CDI nor reflection promises an order, and an MCP server that
      * comes and goes must not move the tools that stay. The tools of a {@link Toolkit} the model opened come last, in
-     * the order it opened them, which is where a round of the turn that opened them adds them.
+     * the order it opened them, which is where a round of the turn that opened them adds them. The tools of
+     * {@link FollowUpTools} come right before them, once there is something to follow up on.
      */
     @Override
     public ToolProviderResult provideTools(ToolProviderRequest request) {
@@ -137,6 +155,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         Set<String> names = new HashSet<>();
         List<OfferedTool> own = new ArrayList<>();
         List<OfferedTool> contributed = new ArrayList<>();
+        List<OfferedTool> followingUp = new ArrayList<>();
+        String conversation = followUpsWait(request) ? String.valueOf(request.chatMemoryId()) : null;
+        Set<String> used = conversation == null ? Set.of() : usedIn(request.messages());
         boolean kitted = toolkits != null && toolkits.applyTo(request);
         Map<String, List<OfferedTool>> opened = new LinkedHashMap<>();
         SortedMap<String, SortedSet<String>> available = new TreeMap<>();
@@ -150,10 +171,13 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     continue;
                 }
                 Class<?> beanClass = resolveBeanClass(tool);
-                List<ToolSpecification> specs = ToolSpecifications.toolSpecificationsFrom(beanClass);
+                List<DeclaredTool> declared = DECLARED.get(beanClass);
                 Toolkit kit = kitted ? beanClass.getAnnotation(Toolkit.class) : null;
-                List<OfferedTool> target = kit == null ? own : opened.get(kit.name());
-                for (ToolSpecification spec : specs) {
+                List<OfferedTool> group = kit == null ? own : opened.get(kit.name());
+                FollowUpTools bean = conversation != null && tool instanceof FollowUpTools followUps ? followUps : null;
+                boolean known = declared.stream().map(DeclaredTool::name).anyMatch(used::contains);
+                for (DeclaredTool entry : declared) {
+                    ToolSpecification spec = entry.spec();
                     if (quarantine != null && quarantine.isQuarantined(spec.name())) {
                         continue;
                     }
@@ -163,13 +187,17 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (kit != null) {
                         available.computeIfAbsent(kit.name(), name -> new TreeSet<>()).add(kit.description());
                     }
-                    if (target == null) {
+                    if (group == null) {
                         continue;
                     }
-                    Method toolMethod = findToolMethod(beanClass, spec);
+                    boolean followUp = bean != null && bean.followUps().contains(spec.name());
+                    if (followUp && !known && !bean.hasSubject(spec.name(), conversation)) {
+                        continue;
+                    }
+                    List<OfferedTool> target = followUp ? followingUp : group;
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
-                    ToolExecutor invoker = guardRereads(tool, spec.name(), new DefaultToolExecutor(tool, toolMethod));
+                    ToolExecutor invoker = guardRereads(tool, spec.name(), new DefaultToolExecutor(tool, entry.method()));
                     target.add(offered(names, spec, gated(spec.name(), invoker), capture));
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
@@ -197,6 +225,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         }
         addSorted(builder, withOpener(own, available));
         addSorted(builder, contributed);
+        addSorted(builder, followingUp);
         opened.values().forEach(tools -> addSorted(builder, tools));
         return builder.build();
     }
@@ -212,10 +241,41 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         return OpenToolkitTool.NAME.equals(tool.spec().name());
     }
 
-    /** With toolkits on, a round of a turn sees the tools of the kits opened in the rounds before it. */
+    /**
+     * A round of a turn sees the tools of the kits opened in the rounds before it, and those that act on what these
+     * rounds made. A crew worker does not: its grant is read from the thread that starts the turn, and a later round
+     * may run on another one.
+     */
     @Override
     public boolean isDynamic() {
-        return toolkits != null && toolkits.applyToThisTurn();
+        return toolkits != null && (toolkits.applyToThisTurn()
+                || !config.toolSearch().enabled() && !ConversationId.isCrew(delivery.memoryId()));
+    }
+
+    /**
+     * The tools whose results are in the conversation. A model repeats the names it reads there, and a messaging turn
+     * ends with an error on a tool it was not given, so a bean the conversation has used keeps all its tools.
+     */
+    private static Set<String> usedIn(List<ChatMessage> messages) {
+        if (messages == null) {
+            return Set.of();
+        }
+        return messages.stream().filter(ToolExecutionResultMessage.class::isInstance)
+                .map(message -> ((ToolExecutionResultMessage) message).toolName()).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    /** A listing with no request and a crew worker, whose tools are fixed, get every tool; a search finds them itself. */
+    private boolean followUpsWait(ToolProviderRequest request) {
+        return request != null && config != null && !config.toolSearch().enabled()
+                && !(request.chatMemoryId() instanceof String id && ConversationId.isCrew(id));
+    }
+
+    private record DeclaredTool(ToolSpecification spec, Method method) {
+
+        String name() {
+            return spec.name();
+        }
     }
 
     private record OfferedTool(ToolSpecification spec, ToolExecutor executor) {
@@ -289,9 +349,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         for (Object proxy : extensionTools) {
             Object tool = ClientProxy.unwrap(proxy);
             Class<?> beanClass = resolveBeanClass(tool);
-            for (ToolSpecification spec : ToolSpecifications.toolSpecificationsFrom(beanClass)) {
-                if (spec.name().equals(toolName)) {
-                    return Optional.of(new DefaultToolExecutor(tool, findToolMethod(beanClass, spec)));
+            for (DeclaredTool declared : DECLARED.get(beanClass)) {
+                if (declared.name().equals(toolName)) {
+                    return Optional.of(new DefaultToolExecutor(tool, declared.method()));
                 }
             }
         }
@@ -338,7 +398,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         return clazz;
     }
 
-    private Method findToolMethod(Class<?> beanClass, ToolSpecification spec) {
+    private static Method findToolMethod(Class<?> beanClass, ToolSpecification spec) {
         return Arrays.stream(beanClass.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Tool.class))
                 .filter(m -> {

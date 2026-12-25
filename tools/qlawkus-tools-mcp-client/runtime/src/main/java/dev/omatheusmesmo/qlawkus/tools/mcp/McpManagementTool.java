@@ -11,6 +11,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,6 +19,7 @@ import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The agent manages the same persistent registry exposed by the admin API. In {@code hitl} mode the
@@ -28,7 +30,10 @@ import java.util.Objects;
 @QlawTool(capturePayload = false)
 @Toolkit(name = "mcp", description = "add, test and remove MCP connections")
 @ApplicationScoped
-public class McpManagementTool implements ApprovalSummary {
+public class McpManagementTool implements ApprovalSummary, FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("listMcpTools", "testMcpConnection", "removeMcpConnection");
+
     private static final int DESCRIPTION_LIMIT = 512;
     private final McpRegistry registry;
     private final ObjectMapper json;
@@ -41,6 +46,16 @@ public class McpManagementTool implements ApprovalSummary {
         this.registry = registry;
         this.json = json;
         this.config = config;
+    }
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return registry.hasConnections();
     }
 
     @Tool("List configured MCP connections. Contains credential references only, never secret values. "

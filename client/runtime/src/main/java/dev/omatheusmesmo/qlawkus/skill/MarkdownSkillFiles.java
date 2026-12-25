@@ -61,6 +61,23 @@ public class MarkdownSkillFiles {
     return summaries;
   }
 
+  /** Looks for a skill file in the roots and reads none. */
+  public boolean isEmpty() {
+    for (Path root : roots) {
+      if (!Files.isDirectory(root)) {
+        continue;
+      }
+      try (Stream<Path> dirs = Files.list(root)) {
+        if (dirs.anyMatch(dir -> Files.isRegularFile(dir.resolve(SKILL_FILE)))) {
+          return false;
+        }
+      } catch (IOException e) {
+        Log.warnf(e, "Failed to list skills root %s", root);
+      }
+    }
+    return true;
+  }
+
   public Optional<Skill> get(String name) {
     Loaded loaded = loadAll().get(name);
     return loaded == null ? Optional.empty() : Optional.of(loaded.skill());

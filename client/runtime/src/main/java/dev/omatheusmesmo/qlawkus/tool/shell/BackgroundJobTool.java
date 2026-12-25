@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.dto.JobInfo;
 import dev.omatheusmesmo.qlawkus.dto.JobOutput;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
@@ -17,6 +18,7 @@ import jakarta.inject.Inject;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Runs long commands, such as a build or a test run, in the background: {@code startJob} returns at once with an id,
@@ -29,7 +31,9 @@ import java.util.Optional;
  * {@link ShellTool}. A job belongs to the conversation of the turn that started it.
  */
 @QlawTool
-public class BackgroundJobTool implements ApprovalSummary {
+public class BackgroundJobTool implements ApprovalSummary, FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("jobStatus", "jobOutput", "stopJob");
 
     private final JobRegistry jobs;
     private final AgentDeliveryContext delivery;
@@ -38,6 +42,16 @@ public class BackgroundJobTool implements ApprovalSummary {
     public BackgroundJobTool(JobRegistry jobs, AgentDeliveryContext delivery) {
         this.jobs = jobs;
         this.delivery = delivery;
+    }
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return jobs.hasJobs(conversation);
     }
 
     @Tool("Start a shell command as a background job and return at once with its id, instead of waiting for it. "

@@ -47,6 +47,11 @@ public class CrewTemplateStore {
         this.json = json;
     }
 
+    /** Whether a template was ever saved, told from the file alone, which a turn asks without reading it. */
+    boolean hasTemplates() {
+        return Files.exists(file, LinkOption.NOFOLLOW_LINKS);
+    }
+
     synchronized List<CrewTemplate> list() {
         return List.copyOf(load().values());
     }

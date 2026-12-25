@@ -129,6 +129,11 @@ public class McpRegistry implements AutoCloseable {
     }
   }
 
+  /** Takes no lock: it is asked on every round of a turn, which must not wait for an owner's edit. */
+  public boolean hasConnections() {
+    return !entries.isEmpty();
+  }
+
   public synchronized List<McpConnection> list() {
     return entries.values().stream().map(entry -> entry.connection)
         .sorted(Comparator.comparing(McpConnection::id)).toList();

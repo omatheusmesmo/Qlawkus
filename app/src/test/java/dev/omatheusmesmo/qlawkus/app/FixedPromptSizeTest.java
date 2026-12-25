@@ -7,6 +7,7 @@ import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
 import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.arc.Subclass;
@@ -19,6 +20,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -35,7 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 class FixedPromptSizeTest {
 
     private static final int MAX_SYSTEM_PROMPT = 5_500;
-    private static final int MAX_ALL_TOOLS = 55_500;
+    private static final int MAX_ALL_TOOLS = 43_500;
     private static final int MAX_TOOL = 1_200;
 
     /** The definitions that were longer than the limit when it was set. They may only shrink. */
@@ -76,6 +79,27 @@ class FixedPromptSizeTest {
         assertEquals(List.of(), StreamSupport.stream(turn.path("tools").spliterator(), false)
                 .filter(tool -> tool.toString().length() > limit(tool.at("/function/name").asString()))
                 .map(tool -> tool.at("/function/name").asString() + " (" + tool.toString().length() + ")").toList(), SHORTEN);
+    }
+
+    /** A new instance has no job, terminal, crew, template, skill, MCP connection or scheduled task to act on. */
+    @Test
+    void aNewInstanceIsNotOfferedAToolWithNothingToActOn() {
+        agent.chatSync("nothing-yet", "what is on my list");
+
+        Set<String> offered = requests.bodies().stream().map(JsonMapper.shared()::readTree)
+                .filter(request -> !request.path("tools").isEmpty()).findFirst().orElseThrow()
+                .path("tools").valueStream().map(tool -> tool.at("/function/name").asString())
+                .collect(Collectors.toSet());
+        Set<String> waiting = ClientProxy.unwrap(tools).extensionTools.stream().map(ClientProxy::unwrap)
+                .filter(FollowUpTools.class::isInstance)
+                .flatMap(bean -> ((FollowUpTools) bean).followUps().stream()).collect(Collectors.toSet());
+
+        assertTrue(waiting.containsAll(Set.of("jobStatus", "sendInput", "crewStatus", "runCrewTemplate",
+                "runSkillScript", "publishSkill", "listMcpTools", "authorizeMcpConnection", "cancelScheduledTask")),
+                waiting.toString());
+        assertEquals(Set.of(), waiting.stream().filter(offered::contains).collect(Collectors.toSet()));
+        assertTrue(offered.containsAll(Set.of("startJob", "startSession", "startCrew", "scheduleTask", "installSkill",
+                "configureMcpConnection", "listScheduledTasks", "listMcpConnections")), offered.toString());
     }
 
     /** Every extension tool, including those left out until an account or a backend is there. */

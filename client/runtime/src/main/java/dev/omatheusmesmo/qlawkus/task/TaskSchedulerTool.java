@@ -8,6 +8,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,11 +20,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 @QlawTool
 @ApplicationScoped
-public class TaskSchedulerTool implements ApprovalSummary {
+public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
+
+    private static final Set<String> FOLLOW_UPS = Set.of("cancelScheduledTask");
 
     private static final String DURABILITY = "Schedules survive a restart, redeploy or crash. A one-time task "
             + "that was due while the agent was down is reported as missed and is not run; it stays listed until "
@@ -61,6 +65,16 @@ public class TaskSchedulerTool implements ApprovalSummary {
         this.delivery = delivery;
         this.destinations = destinations;
         this.crewStarter = crewStarter;
+    }
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return scheduler.hasTasks();
     }
 
     public String scheduleTask(String task, String cron, String inMinutes, String providerId) {

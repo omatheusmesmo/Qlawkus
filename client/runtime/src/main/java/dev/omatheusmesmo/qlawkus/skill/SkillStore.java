@@ -20,6 +20,11 @@ public interface SkillStore {
    */
   List<SkillSummary> index();
 
+  /** Whether there is no skill at all. Asked on every round of a turn, so a store on files reads none of them. */
+  default boolean isEmpty() {
+    return index().isEmpty();
+  }
+
   /** The full skill, including its Markdown body, or empty if no skill has that name. */
   Optional<Skill> get(String name);
 

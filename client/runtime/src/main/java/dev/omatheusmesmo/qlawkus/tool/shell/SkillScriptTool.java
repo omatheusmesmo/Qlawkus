@@ -9,6 +9,7 @@ import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -17,6 +18,7 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -31,13 +33,15 @@ import java.util.stream.Stream;
  * refuses the other kind, so the approval cannot be skipped by picking the other name.
  */
 @QlawTool
-public class SkillScriptTool implements ApprovalSummary {
+public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
 
     public static final String OWN_TOOL = "runSkillScript";
 
     public static final String INSTALLED_TOOL = "runInstalledSkillScript";
 
     public static final String SHELL_TOOL = "runCommand";
+
+    private static final Set<String> FOLLOW_UPS = Set.of(OWN_TOOL, INSTALLED_TOOL);
 
     static final int MAX_ARGUMENTS = 32;
 
@@ -52,6 +56,16 @@ public class SkillScriptTool implements ApprovalSummary {
     @Inject
     @QlawTool
     ShellTool shell;
+
+    @Override
+    public Set<String> followUps() {
+        return FOLLOW_UPS;
+    }
+
+    @Override
+    public boolean hasSubject(String toolName, String conversation) {
+        return !skills.isEmpty();
+    }
 
     @Tool("Run a script from the scripts folder of one of your own skills (the skill's instructions say which). "
             + "Parameters: skill (required) - the exact skill name, script (required) - the path inside the "
