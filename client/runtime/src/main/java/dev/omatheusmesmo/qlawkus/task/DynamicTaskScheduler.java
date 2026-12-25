@@ -30,7 +30,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,6 +68,9 @@ public class DynamicTaskScheduler {
     public static final int MAX_CRON_LENGTH = 100;
     public static final long MAX_MINUTES = 525_600L;
 
+    // Relative delays persist a UTC date in the existing schedule field. Unmarked records keep their local zone.
+    private static final String UTC_PREFIX = "UTC ";
+    private static final ZoneId UTC = ZoneId.of("UTC");
     private static final String REST = "rest";
     private static final Pattern LITERAL_FIELD = Pattern.compile("\\d+");
     private static final Pattern LITERAL_YEAR = Pattern.compile("\\d{4}");
@@ -285,9 +287,17 @@ public class DynamicTaskScheduler {
         if (minutes < 1 || minutes > MAX_MINUTES) {
             throw new IllegalArgumentException("inMinutes must be between 1 and " + MAX_MINUTES);
         }
-        ZonedDateTime at = ZonedDateTime.now(zone).plusMinutes(minutes).truncatedTo(ChronoUnit.SECONDS);
-        return String.format("%d %d %d %d %d ? %d", at.getSecond(), at.getMinute(), at.getHour(),
+        ZonedDateTime at = ZonedDateTime.now(zone).plusMinutes(minutes).withZoneSameInstant(UTC);
+        return UTC_PREFIX + String.format("%d %d %d %d %d ? %d", at.getSecond(), at.getMinute(), at.getHour(),
                 at.getDayOfMonth(), at.getMonthValue(), at.getYear());
+    }
+
+    private static String cronExpression(String cron) {
+        return cron.startsWith(UTC_PREFIX) ? cron.substring(UTC_PREFIX.length()) : cron;
+    }
+
+    private ZoneId cronZone(String cron) {
+        return cron.startsWith(UTC_PREFIX) ? UTC : zone;
     }
 
     public ZoneId zone() {
@@ -299,7 +309,7 @@ public class DynamicTaskScheduler {
      * the only shape the registry treats as one-shot, so a wildcard or a step always stays recurring.
      */
     public static boolean isOneShot(String cron) {
-        String[] fields = cron.strip().split("\\s+");
+        String[] fields = cronExpression(cron).strip().split("\\s+");
         if (fields.length != CRON_FIELDS_WITH_YEAR || !"?".equals(fields[5])) {
             return false;
         }
@@ -371,12 +381,12 @@ public class DynamicTaskScheduler {
     }
 
     private Optional<Instant> oneShotFireTime(String cron) {
-        String[] fields = cron.strip().split("\\s+");
+        String[] fields = cronExpression(cron).strip().split("\\s+");
         try {
             LocalDateTime at = LocalDateTime.of(
                     Integer.parseInt(fields[6]), Integer.parseInt(fields[4]), Integer.parseInt(fields[3]),
                     Integer.parseInt(fields[2]), Integer.parseInt(fields[1]), Integer.parseInt(fields[0]));
-            return Optional.of(at.atZone(zone).toInstant());
+            return Optional.of(at.atZone(cronZone(cron)).toInstant());
         } catch (DateTimeException | NumberFormatException e) {
             return Optional.empty();
         }
@@ -394,8 +404,8 @@ public class DynamicTaskScheduler {
         Trigger trigger;
         try {
             trigger = scheduler.newJob(task.id())
-                    .setCron(task.cron())
-                    .setTimeZone(zone.getId())
+                    .setCron(cronExpression(task.cron()))
+                    .setTimeZone(cronZone(task.cron()).getId())
                     .setConcurrentExecution(Scheduled.ConcurrentExecution.SKIP)
                     .setTask(execution -> fire(task.id()))
                     .schedule();

@@ -127,7 +127,7 @@ The model finds the id in the listing and calls `cancelScheduledTask` with it. I
 
 Give exactly one timing per task.
 
-inMinutes:: A one-time task that many whole minutes from now. The value must be between 1 and 525600 (one year). The agent converts it to an exact-date cron in the scheduler's zone at the moment of scheduling.
+inMinutes:: A one-time task that many whole minutes from now. The value must be between 1 and 525600 (one year). The agent saves the deadline in UTC so a delay of two hours still lasts two hours when clocks change, even across a restart. Existing schedules without a UTC marker keep using the scheduler's configured time zone.
 
 cron:: A Quartz cron with seven fields: seconds, minutes, hours, day of month, month, day of week, year. Use `?` in the day of month or day of week you do not use. A cron is one-time only when its first five fields are plain numbers, its day of week is `?`, and its year is four digits: it fires once, on that date. Any wildcard, step, range or list makes it recurring. Examples:
 +
@@ -149,7 +149,7 @@ Empty values are absent. The model is told to omit an optional argument, not sen
 
 === Timezone
 
-Every cron is read in the agent's timezone, `qlawkus.agent.timezone`, which defaults to `America/Sao_Paulo`. This is the same setting that dates the agent's system prompt. It is not the server's zone and not the owner's device zone. The tool descriptions cannot carry the configured value, because they are fixed text, so each result names the zone in use: the schedule reply and the listing both print it next to the next run.
+Every cron you supply is read in the agent's timezone, `qlawkus.agent.timezone`, which defaults to `America/Sao_Paulo`. This is the same setting that dates the agent's system prompt. It is not the server's zone and not the owner's device zone. The tool descriptions cannot carry the configured value, because they are fixed text, so each result names the zone in use: the schedule reply and the listing both print it next to the next run.
 
 == Where a reply goes
 
@@ -223,7 +223,7 @@ An authorized Discord `/qlawkus verbose` command also records its chat. An owner
 * A record that cannot be read is skipped with a warning that names only its file.
 * The restore never registers more than 20 tasks. Stored tasks beyond the cap stay stored, are counted as `held`, and register at a later boot once there is room.
 
-Because every stored cron is read in the zone in effect at boot, changing `qlawkus.agent.timezone` moves every task at the next restart. The stored cron fields are not converted.
+Changing `qlawkus.agent.timezone` moves local cron schedules at the next restart. Timers saved with a UTC deadline keep the same instant and display it in the new zone.
 
 The restore report is logged once per boot:
 
