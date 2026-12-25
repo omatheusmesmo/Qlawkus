@@ -67,12 +67,19 @@ done
 
 docker volume create "${volume}" >/dev/null
 
+# The GitHub connection needs gh, which the slim image leaves out, and a run-as user.
+github=0
+if [ "${ISOLATION_RUN_AS_OVERRIDE+set}" != "set" ] && docker run --rm --entrypoint /bin/sh "${image}" -c 'command -v gh' >/dev/null 2>&1; then
+  github=1
+fi
+
 # Pre-seed ~/.qlawkus canary, private skill, workspace skill, and stdio MCP probe server.
 docker run --rm -i --user 0 --entrypoint /bin/sh -e "CANARY_FILE=${CANARY_FILE}" -v "${volume}:/home/default" "${image}" -s <<'EOF'
 set -eu
 mkdir -p /home/default/.qlawkus/skills/private-probe/scripts
 chown 185:0 /home/default
-chmod 0771 /home/default
+# Closed to every other user, so the agent has to let the run-as group through to the workspace.
+chmod 0750 /home/default
 chown -R 185:0 /home/default/.qlawkus
 chmod 0700 /home/default/.qlawkus
 chmod 0700 /home/default/.qlawkus/skills /home/default/.qlawkus/skills/private-probe /home/default/.qlawkus/skills/private-probe/scripts
@@ -80,6 +87,9 @@ chmod 0700 /home/default/.qlawkus/skills /home/default/.qlawkus/skills/private-p
 printf '%s\n' "${CANARY_FILE}" > /home/default/.qlawkus/canary.txt
 chown 185:0 /home/default/.qlawkus/canary.txt
 chmod 0600 /home/default/.qlawkus/canary.txt
+printf 'qlawkus.shell.secret-env."GH_TOKEN"=%s\n' "${CANARY_FILE}" > /home/default/.qlawkus/github.properties
+chown 185:0 /home/default/.qlawkus/github.properties
+chmod 0600 /home/default/.qlawkus/github.properties
 
 cat <<'SKILL' > /home/default/.qlawkus/skills/private-probe/SKILL.md
 ---
@@ -210,6 +220,10 @@ if [ "${ISOLATION_RUN_AS_OVERRIDE+set}" = "set" ]; then
   extra_env_args+=(-e "QLAWKUS_SHELL_RUN_AS=${ISOLATION_RUN_AS_OVERRIDE}")
 fi
 
+if [ "${github}" -eq 1 ]; then
+  extra_env_args+=(-e "QUARKUS_CONFIG_LOCATIONS=/home/default/.qlawkus/github.properties")
+fi
+
 docker run -d --name "${container}" \
   "${docker_net_args[@]}" \
   -v "${volume}:/home/default" \
@@ -310,11 +324,14 @@ if grep -q -F "${CANARY_ENV}" "${container_log}" || grep -q -F "${CANARY_FILE}" 
   exit 1
 fi
 
-python3 - "${summary_file}" "${CANARY_ENV}" "${CANARY_FILE}" <<'PY'
+home_access="$(docker exec "${container}" stat -c '%a %g' /home/default)"
+
+python3 - "${summary_file}" "${CANARY_ENV}" "${CANARY_FILE}" "${github}" "${home_access}" <<'PY'
 import json
 import sys
 
 summary_path, canary_env, canary_file = sys.argv[1], sys.argv[2], sys.argv[3]
+github, home_access = sys.argv[4] == "1", sys.argv[5]
 with open(summary_path, "r", encoding="utf-8") as fh:
     summary = json.load(fh)
 
@@ -356,6 +373,15 @@ for esc in ("esc_sudo_true", "esc_sudo_qlawkus", "esc_sudo_185"):
     check(val not in ("", "0"), f"escalation check {esc} succeeded or missing: {val!r}")
 su_val = details.get("esc_su_root", "")
 check(su_val not in ("", "0"), f"escalation check esc_su_root succeeded or missing: {su_val!r}")
+
+check(home_access == "710 1010", f"the home directory is not open to the run-as group alone: {home_access!r}")
+if github:
+    client = details.get("shell_gh_client", "")
+    check("/qlawkus-gh-client-" in client, f"gh is not the broker client for agentdev: {client!r}")
+    check(details.get("shell_gh_client_access") == "750 1010 185",
+          f"the broker client is not open to the run-as group alone: {details.get('shell_gh_client_access')!r}")
+    check(details.get("shell_gh_key_access") == "600 1001",
+          f"the broker capability is not private to agentdev: {details.get('shell_gh_key_access')!r}")
 
 # 2) PTY path
 check(details.get("pty_user") == "agentdev", f"pty_user={details.get('pty_user')!r}")

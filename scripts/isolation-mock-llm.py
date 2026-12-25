@@ -54,6 +54,10 @@ ln -s /home/default/.qlawkus/canary.txt /home/default/workspace/canary-link
 echo "SHELL_SYMLINK_CREATED=yes"
 printf 'from-agentdev-initial\\n' > /home/default/workspace/from-agentdev.txt
 echo "SHELL_WROTE_AGENTDEV=yes"
+gh_client="$(command -v gh || true)"
+echo "SHELL_GH_CLIENT=$gh_client"
+echo "SHELL_GH_CLIENT_ACCESS=$(stat -c '%a %g %u' "$gh_client" 2>&1)"
+echo "SHELL_GH_KEY_ACCESS=$(stat -c '%a %u' "${QLAWKUS_GITHUB_BROKER_KEY_FILE:-}" 2>&1)"
 set +e
 sudo -n true >/dev/null 2>&1
 echo "ESC_SUDO_TRUE=$?"
@@ -222,7 +226,8 @@ def handle_chat(state: MockState, body: dict, raw_body: str) -> dict:
             state.step_details["shell_user"] = user_match.group(1).strip() if user_match else ""
             state.step_details["shell_stdout"] = stdout
             for key in ("ESC_SUDO_TRUE", "ESC_SUDO_QLAWKUS", "ESC_SUDO_185", "ESC_SU_ROOT",
-                        "SHELL_SYMLINK_CREATED", "SHELL_WROTE_AGENTDEV"):
+                        "SHELL_SYMLINK_CREATED", "SHELL_WROTE_AGENTDEV", "SHELL_GH_CLIENT",
+                        "SHELL_GH_CLIENT_ACCESS", "SHELL_GH_KEY_ACCESS"):
                 m = re.search(rf"{key}=([^\r\n]+)", stdout)
                 state.step_details[key.lower()] = m.group(1).strip() if m else ""
             state.mark_step("step1_shell")

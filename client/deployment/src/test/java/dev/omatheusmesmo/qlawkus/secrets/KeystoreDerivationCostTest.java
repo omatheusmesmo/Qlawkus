@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
@@ -39,7 +40,7 @@ class KeystoreDerivationCostTest {
 
     @Test
     void aGeneratedPasswordCostsATenthOfTheDefault() throws IOException {
-        char[] generated = KeystorePasswordFile.readOrCreate(keystore);
+        char[] generated = KeystorePasswordFile.readOrCreate(keystore, new SecureRandom());
 
         KeystoreSecrets.put(keystore, generated, "example.one", "first");
         KeystoreSecrets.put(keystore, generated, "example.two", "second");
@@ -68,7 +69,7 @@ class KeystoreDerivationCostTest {
 
     @Test
     void theNextWriteConvertsTheEntriesOfAnOlderStore() throws IOException {
-        char[] generated = KeystorePasswordFile.readOrCreate(keystore);
+        char[] generated = KeystorePasswordFile.readOrCreate(keystore, new SecureRandom());
         Path password = KeystorePasswordFile.locate(keystore);
         Path away = dir.resolve("away");
         Files.move(password, away);

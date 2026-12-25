@@ -272,13 +272,46 @@ class RunAsStartupCheckTest {
     }
 
     @Test
-    void aHomeThatOtherUsersCannotSearchBecomesSearchableWhenTheWorkspaceIsInsideIt() throws Exception {
-        Path home = Files.createDirectories(directory.resolve("home"));
-        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwxrwx---"));
+    void aHomeThatHidesTheWorkspaceIsOpenedToTheRunAsGroupOnly() throws Exception {
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwx------"));
+        workspace = Files.createDirectories(home.resolve("workspace")).toRealPath();
+        doReturn(workspace).when(fixture.confinement).getWorkspacePath();
 
-        RunAsStartupCheck.protectHome(home, Files.createDirectories(home.resolve("workspace")));
+        RunAsLauncher launcher = unableToWrite(working());
+        check(launcher).check();
+        prepared(launcher);
 
-        assertEquals("rwx--x--x", PosixFilePermissions.toString(Files.getPosixFilePermissions(home)));
+        assertEquals("rwx--x---", permissions(home));
+        assertEquals(launcher.groupId().orElseThrow(), Files.getAttribute(home, "unix:gid"));
+    }
+
+    @Test
+    void aWorkspaceThatOnlyTheHomeHidIsNotSharedAgain() throws Exception {
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwx------"));
+        workspace = Files.createDirectories(home.resolve("workspace")).toRealPath();
+        doReturn(workspace).when(fixture.confinement).getWorkspacePath();
+        Path notes = legacyFile(workspace.resolve("notes.md"));
+
+        RunAsLauncher launcher = unableToWrite(working());
+        doReturn(true).when(launcher).canWrite(workspace);
+        check(launcher).check();
+        prepared(launcher);
+
+        assertEquals("rwx--x---", permissions(home));
+        assertEquals("rw-r--r--", permissions(notes));
+    }
+
+    @Test
+    void aHomeTheRunAsUserAlreadyReachesIsNotChanged() throws Exception {
+        Files.setPosixFilePermissions(home, PosixFilePermissions.fromString("rwx--x---"));
+        workspace = Files.createDirectories(home.resolve("workspace")).toRealPath();
+        doReturn(workspace).when(fixture.confinement).getWorkspacePath();
+
+        RunAsLauncher launcher = working();
+        check(launcher).check();
+        prepared(launcher);
+
+        assertEquals("rwx--x---", permissions(home));
     }
 
     @Test
