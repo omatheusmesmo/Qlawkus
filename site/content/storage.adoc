@@ -45,7 +45,11 @@ Packaged applications up to 0.11.2 ignored a URL set without a backend and kept 
 
 Whichever backend is active, fact retrieval is the same query-relevant top-K RAG path - the choice is about how embeddings are persisted (rebuilt in-process each boot versus stored durably in Postgres), never the recall model. Journal text is always embedded through the fact store (`source=episodic-consolidator`), so journals stay searchable regardless of where the journal record itself lives.
 
+Markdown saves a fact to disk before requesting its embeddings. If the provider fails midway, the fact stays unindexed and no partial result appears in search. Saving the same text again or restarting retries indexing with the current text and metadata from disk. A purge also discards an indexing request that is still in progress.
+
 === Re-embedding after a model change
+
+On Markdown, a restart reuses cached vectors only when the model name, vector length and segment text still match. Editing a fact in place or changing the chunk boundaries refreshes the affected segments. Older caches for multi-segment facts need one rebuild, even if the whole fact now fits in one segment. A fully cached application can still start offline.
 
 When the embedding model or its dimension changes, the Postgres backends clear the vectors that no longer match and rebuild them from the stored text after boot. A row without a vector is not retrieved until it is rebuilt. A temporary failure of the provider (a timeout, a `5xx`, a rate limit) stops the run, and the next boot resumes it.
 

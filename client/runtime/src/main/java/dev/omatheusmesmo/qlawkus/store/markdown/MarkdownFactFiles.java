@@ -57,8 +57,8 @@ public class MarkdownFactFiles {
    * Keys the embedding cache on {@code cacheModel}, the embedding model's name. A cached vector is
    * only comparable with vectors from the model that produced it, even at the same dimension, so a
    * cache written by another model, or by a version that did not record one, is ignored and the
-   * facts are re-embedded. Keying on the name rather than asking the model its dimension keeps a
-   * fully cached boot offline. A null model disables the check.
+   * facts are re-embedded. A null model disables the name check. The store checks the vector length
+   * against the configured dimension and keys each chunk by its text.
    */
   public MarkdownFactFiles(Path root, String cacheModel, ObjectMapper mapper) {
     this.mapper = mapper.rebuild()
@@ -87,12 +87,20 @@ public class MarkdownFactFiles {
   }
 
   private void readFact(Path file, List<FactRecord> out) {
+    String id = file.getFileName().toString().replaceFirst("\\.md$", "");
     try {
-      Parsed parsed = parse(Files.readString(file, StandardCharsets.UTF_8));
-      String id = file.getFileName().toString().replaceFirst("\\.md$", "");
-      out.add(new FactRecord(id, parsed.body(), parsed.frontmatter()));
-    } catch (IOException e) {
+      out.add(read(id));
+    } catch (UncheckedIOException e) {
       Log.warnf(e, "Failed to read fact %s", file);
+    }
+  }
+
+  FactRecord read(String id) {
+    try {
+      Parsed parsed = parse(Files.readString(root.resolve(id + ".md"), StandardCharsets.UTF_8));
+      return new FactRecord(id, parsed.body(), parsed.frontmatter());
+    } catch (IOException e) {
+      throw new UncheckedIOException("Failed to read fact " + id, e);
     }
   }
 

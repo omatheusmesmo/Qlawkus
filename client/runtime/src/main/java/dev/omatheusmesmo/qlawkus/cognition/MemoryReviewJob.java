@@ -70,7 +70,7 @@ public class MemoryReviewJob {
       DuplicateReview review = new DuplicateReview(config.maxJudgeCalls(), after, judges::sameFact);
       long removed = factStore.reviewDuplicates(maxCosineDistance, review);
       after = review.next();
-      if (review.deferred() > 0) meters.turnGate("duplicate-fact", "deferred");
+      if (!after.equals(DuplicateReview.Position.START)) meters.turnGate("duplicate-fact", "deferred");
       run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold)
           .count("judged", review.judged()).count("remaining", review.deferred());
       run.finish();
