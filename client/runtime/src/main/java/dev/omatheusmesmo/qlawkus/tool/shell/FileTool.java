@@ -11,7 +11,6 @@ import dev.langchain4j.agent.tool.P;
 import dev.omatheusmesmo.qlawkus.config.FileConfig;
 import dev.omatheusmesmo.qlawkus.dto.FileEntry;
 import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.annotation.PostConstruct;
@@ -88,16 +87,12 @@ public class FileTool implements ApprovalSummary {
         if (offset != null && offset < 1 || limit != null && limit < 1) {
             return FileResult.fail("offset and limit must be positive; offset starts at 1");
         }
-        SecurityResult security = checkPath(path);
-        if (security.blocked()) {
-            return FileResult.fail(security.reason());
+        ConfinedPath confined = workspaceConfinement.confine(path);
+        if (confined.blocked()) {
+            return FileResult.fail(confined.security().reason());
         }
 
-        Path resolved = resolve(path);
-        if (resolved == null) {
-            return FileResult.fail("Cannot resolve path: " + path);
-        }
-
+        Path resolved = confined.path();
         if (!Files.exists(resolved)) {
             return FileResult.fail("File not found: " + path);
         }
@@ -147,16 +142,12 @@ public class FileTool implements ApprovalSummary {
             "Parameters: path (required) — file path relative to workspace root, " +
             "content (required) — the text content to write")
     public FileResult writeFile(String path, String content) {
-        SecurityResult security = checkPath(path);
-        if (security.blocked()) {
-            return FileResult.fail(security.reason());
+        ConfinedPath confined = workspaceConfinement.confine(path);
+        if (confined.blocked()) {
+            return FileResult.fail(confined.security().reason());
         }
 
-        Path resolved = resolve(path);
-        if (resolved == null) {
-            return FileResult.fail("Cannot resolve path: " + path);
-        }
-
+        Path resolved = confined.path();
         if (Files.exists(resolved)) {
             try {
                 if (Files.size(resolved) > maxWriteSize) {
@@ -183,16 +174,12 @@ public class FileTool implements ApprovalSummary {
             "Returns entries with name, type (file/directory), size, and lastModified. " +
             "Parameter: path (required) — directory path relative to workspace root")
     public List<FileEntry> listFiles(String path) {
-        SecurityResult security = checkPath(path);
-        if (security.blocked()) {
-            return List.of(new FileEntry("ERROR: " + security.reason(), "", 0, 0));
+        ConfinedPath confined = workspaceConfinement.confine(path);
+        if (confined.blocked()) {
+            return List.of(new FileEntry("ERROR: " + confined.security().reason(), "", 0, 0));
         }
 
-        Path resolved = resolve(path);
-        if (resolved == null) {
-            return List.of(new FileEntry("ERROR: Cannot resolve path: " + path, "", 0, 0));
-        }
-
+        Path resolved = confined.path();
         if (!Files.exists(resolved)) {
             return List.of(new FileEntry("ERROR: Path not found: " + path, "", 0, 0));
         }
@@ -228,16 +215,12 @@ public class FileTool implements ApprovalSummary {
     @Tool("Create a directory (and parent directories) within the workspace. " +
             "Parameter: path (required) — directory path relative to workspace root")
     public FileResult makeDirectory(String path) {
-        SecurityResult security = checkPath(path);
-        if (security.blocked()) {
-            return FileResult.fail(security.reason());
+        ConfinedPath confined = workspaceConfinement.confine(path);
+        if (confined.blocked()) {
+            return FileResult.fail(confined.security().reason());
         }
 
-        Path resolved = resolve(path);
-        if (resolved == null) {
-            return FileResult.fail("Cannot resolve path: " + path);
-        }
-
+        Path resolved = confined.path();
         if (Files.exists(resolved)) {
             return FileResult.fail("Path already exists: " + path);
         }
@@ -255,16 +238,12 @@ public class FileTool implements ApprovalSummary {
     @Tool("Delete a file within the workspace. Only deletes files, not directories (use ShellTool for rmdir). " +
             "Parameter: path (required) — file path relative to workspace root")
     public FileResult deleteFile(String path) {
-        SecurityResult security = checkPath(path);
-        if (security.blocked()) {
-            return FileResult.fail(security.reason());
+        ConfinedPath confined = workspaceConfinement.confine(path);
+        if (confined.blocked()) {
+            return FileResult.fail(confined.security().reason());
         }
 
-        Path resolved = resolve(path);
-        if (resolved == null) {
-            return FileResult.fail("Cannot resolve path: " + path);
-        }
-
+        Path resolved = confined.path();
         if (!Files.exists(resolved)) {
             return FileResult.fail("File not found: " + path);
         }
@@ -292,14 +271,6 @@ public class FileTool implements ApprovalSummary {
             }
         }
         return StandardCharsets.UTF_8;
-    }
-
-    private SecurityResult checkPath(String path) {
-        return workspaceConfinement.check(path);
-    }
-
-    private Path resolve(String path) {
-        return workspaceConfinement.resolveCanonical(path);
     }
 
     public static boolean isBinary(Path file) {

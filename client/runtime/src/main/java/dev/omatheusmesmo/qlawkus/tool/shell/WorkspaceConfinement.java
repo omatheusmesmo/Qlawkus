@@ -56,71 +56,74 @@ public class WorkspaceConfinement {
         Log.infof("WorkspaceConfinement: root=%s restrictToWorkspace=%s", workspace, restrictToWorkspace);
     }
 
-    public SecurityResult check(String workdir) {
-        if (!restrictToWorkspace) {
-            return new SecurityResult(false, "", "", workdir);
-        }
-
-        SecurityResult tilde = rejectOtherUserHome(workdir);
-        if (tilde != null) {
-            return tilde;
-        }
-
-        Path resolved = resolveCanonical(workdir);
-        Path workspace = getWorkspacePath();
-
-        if (resolved == null) {
-            Log.warnf("WorkspaceConfinement: cannot resolve paths — workdir='%s', workspace='%s'", workdir, workspaceRoot);
-            return new SecurityResult(true,
-                    "Cannot resolve working directory (workspace root: " + workspace + ").",
-                    "path_resolution", workdir != null ? workdir : workspaceRoot);
-        }
-
-        if (!resolved.startsWith(workspace)) {
-            Log.warnf("WorkspaceConfinement: path escapes workspace — workdir='%s' (resolved='%s'), workspace='%s'",
-                    workdir, resolved, workspace);
-            return new SecurityResult(true,
-                    "Working directory escapes workspace root (" + workspace + ").",
-                    "path_traversal", workdir);
-        }
-
-        return new SecurityResult(false, "", "", workdir);
+    public SecurityResult check(String name) {
+        return confine(name).security();
     }
 
     /**
-     * After {@link #check} passes, verifies the workdir exists on disk. Skipped when workdir is omitted.
+     * Resolves a name once and says whether it stays in the workspace. A name that leaves it as written is refused before
+     * anything on disk is looked at, and one that leaves it through a symbolic link is refused after the links are
+     * followed. With the restriction off, the whole filesystem is allowed.
      */
-    public SecurityResult ensureWorkdirExists(String workdir) {
-        if (workdir == null || workdir.isBlank()) {
-            return new SecurityResult(false, "", "", workdir);
+    public ConfinedPath confine(String name) {
+        SecurityResult otherHome = rejectOtherUserHome(name);
+        if (otherHome != null) {
+            return ConfinedPath.refused(otherHome);
         }
-        SecurityResult tilde = rejectOtherUserHome(workdir);
-        if (tilde != null) {
-            return tilde;
-        }
-        Path resolved = resolveCanonical(workdir);
         Path workspace = getWorkspacePath();
-        if (resolved == null) {
-            return new SecurityResult(true,
+        Path allowed = restrictToWorkspace ? workspace : workspace.getRoot();
+        try {
+            Path requested = absolute(name, workspace);
+            Path written = requested.normalize();
+            if (!written.startsWith(allowed) && !written.startsWith(configuredRoot())) {
+                return escapes(name, written, workspace);
+            }
+            Path resolved = realPathOfNearest(requested);
+            if (!resolved.startsWith(allowed)) {
+                return escapes(name, resolved, workspace);
+            }
+            return ConfinedPath.allowed(resolved, name);
+        } catch (IOException | RuntimeException e) {
+            Log.warnf("WorkspaceConfinement: cannot resolve paths: name='%s', workspace='%s'", name, workspaceRoot);
+            return ConfinedPath.refused(new SecurityResult(true,
                     "Cannot resolve working directory (workspace root: " + workspace + ").",
-                    "path_resolution", workdir);
+                    "path_resolution", name != null ? name : workspaceRoot));
         }
-        if (!Files.isDirectory(resolved)) {
-            String display = workdirDisplay(resolved, workspace);
-            Log.warnf("WorkspaceConfinement: workdir does not exist: workdir='%s' (resolved='%s')", workdir, resolved);
-            return new SecurityResult(true,
-                    "Working directory does not exist: " + display,
-                    "workdir_missing", workdir);
+    }
+
+    private static ConfinedPath escapes(String name, Path resolved, Path workspace) {
+        Log.warnf("WorkspaceConfinement: path escapes workspace: name='%s' (resolved='%s'), workspace='%s'",
+                name, resolved, workspace);
+        return ConfinedPath.refused(new SecurityResult(true,
+                "Working directory escapes workspace root (" + workspace + ").",
+                "path_traversal", name));
+    }
+
+    /**
+     * {@link #confine} for a directory to work in: a named one must also exist. The workspace itself is the answer when no
+     * name is given.
+     */
+    public ConfinedPath confineWorkdir(String workdir) {
+        ConfinedPath confined = confine(workdir);
+        if (confined.blocked() || workdir == null || workdir.isBlank() || Files.isDirectory(confined.path())) {
+            return confined;
         }
-        return new SecurityResult(false, "", "", workdir);
+        Log.warnf("WorkspaceConfinement: workdir does not exist: workdir='%s' (resolved='%s')", workdir, confined.path());
+        return ConfinedPath.refused(new SecurityResult(true,
+                "Working directory does not exist: " + workdirDisplay(confined.path(), getWorkspacePath()),
+                "workdir_missing", workdir));
     }
 
     public Path getWorkspacePath() {
         try {
             return workspaceReal();
         } catch (IOException | RuntimeException e) {
-            return Path.of(workspaceRoot).toAbsolutePath();
+            return configuredRoot();
         }
+    }
+
+    private Path configuredRoot() {
+        return Path.of(workspaceRoot).toAbsolutePath().normalize();
     }
 
     private Path workspaceReal() throws IOException {
@@ -158,18 +161,15 @@ public class WorkspaceConfinement {
      */
     public Path resolveCanonical(String pathStr) {
         try {
-            pathStr = expandTildeToWorkspace(pathStr);
-            if (pathStr == null || pathStr.isBlank()) {
-                return workspaceReal();
-            }
-            Path requested = Path.of(pathStr);
-            if (!requested.isAbsolute()) {
-                requested = workspaceReal().resolve(requested);
-            }
-            return realPathOfNearest(requested.toAbsolutePath());
+            return realPathOfNearest(absolute(pathStr, workspaceReal()));
         } catch (IOException | RuntimeException e) {
             return null;
         }
+    }
+
+    private static Path absolute(String name, Path workspace) {
+        String expanded = expandTildeToWorkspace(name);
+        return expanded == null || expanded.isBlank() ? workspace : workspace.resolve(expanded);
     }
 
     static Path realPathOfNearest(Path absolute) throws IOException {

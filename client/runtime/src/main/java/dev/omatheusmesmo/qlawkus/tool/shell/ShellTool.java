@@ -145,13 +145,10 @@ public class ShellTool implements ApprovalSummary {
             return result;
         }
 
-        SecurityResult pathCheck = workspaceConfinement.check(workdir);
-        if (!pathCheck.blocked() && workdir != null && !workdir.isBlank()) {
-            pathCheck = workspaceConfinement.ensureWorkdirExists(workdir);
-        }
-        if (pathCheck.blocked()) {
-            Log.warnf("ShellTool: workdir blocked: %s", secretRedactor.redact(pathCheck.toString()));
-            CommandResult result = blockedResult(pathCheck, start);
+        ConfinedPath confined = workspaceConfinement.confineWorkdir(workdir);
+        if (confined.blocked()) {
+            Log.warnf("ShellTool: workdir blocked: %s", secretRedactor.redact(confined.security().toString()));
+            CommandResult result = blockedResult(confined.security(), start);
             auditLog(command, workdir, result.exitCode(), result.durationMs());
             return result;
         }
@@ -167,7 +164,7 @@ public class ShellTool implements ApprovalSummary {
         }
 
         try {
-            CommandResult result = execute(command, workdir, timeoutSeconds, start, loggable);
+            CommandResult result = execute(command, confined.path(), timeoutSeconds, start, loggable);
             auditLog(command, workdir, result.exitCode(), result.durationMs());
             return result;
         } finally {
@@ -187,9 +184,7 @@ public class ShellTool implements ApprovalSummary {
         }
     }
 
-    private CommandResult execute(String command, String workdir, Integer timeoutSeconds, long start, String loggable) {
-        Path dir = workspaceConfinement.resolveCanonical(workdir);
-
+    private CommandResult execute(String command, Path dir, Integer timeoutSeconds, long start, String loggable) {
         Log.debugf("ShellTool: executing '%s' in %s (timeout=%s)", loggable, dir,
                 timeoutSeconds != null ? timeoutSeconds + "s" : "none");
 
@@ -420,11 +415,7 @@ public class ShellTool implements ApprovalSummary {
         }
 
         if (workdir != null && !workdir.isBlank()) {
-            SecurityResult path = workspaceConfinement.check(workdir);
-            if (path.blocked()) {
-                return path;
-            }
-            return workspaceConfinement.ensureWorkdirExists(workdir);
+            return workspaceConfinement.confineWorkdir(workdir).security();
         }
 
         return new SecurityResult(false, "", "", command);
@@ -541,11 +532,6 @@ public class ShellTool implements ApprovalSummary {
                 System.currentTimeMillis() - start,
                 false
         );
-    }
-
-    private Path resolveWorkdir(String workdir) {
-        Path resolved = workspaceConfinement.resolveCanonical(workdir);
-        return resolved != null ? resolved : Path.of(workspaceRoot).toAbsolutePath();
     }
 
     private String withConversation(String command) {

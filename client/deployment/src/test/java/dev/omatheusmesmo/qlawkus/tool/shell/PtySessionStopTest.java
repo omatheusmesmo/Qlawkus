@@ -1,7 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -57,8 +56,7 @@ class PtySessionStopTest {
         when(shellConfig.envAllowlist()).thenReturn(List.of("PATH", "HOME"));
         when(shellConfig.secretEnv()).thenReturn(Map.of());
         WorkspaceConfinement confinement = mock(WorkspaceConfinement.class);
-        when(confinement.check(any())).thenReturn(new SecurityResult(false, "", "", ""));
-        when(confinement.resolveCanonical(any())).thenReturn(workspace);
+        when(confinement.confineWorkdir(any())).thenReturn(ConfinedPath.allowed(workspace, ""));
         when(confinement.getWorkspacePath()).thenReturn(workspace);
         when(confinement.getWorkspaceEnv()).thenReturn(Map.of());
         ChildEnvironment environment = new ChildEnvironment();
