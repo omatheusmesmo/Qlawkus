@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -70,7 +71,8 @@ final class HtmlText {
         }
 
         String result() {
-            return out.toString().replaceAll("(?<![ \\t])[ \\t]++\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+            return out.toString().lines().map(String::stripTrailing).collect(Collectors.joining("\n"))
+                    .replaceAll("\\n{3,}", "\n\n").strip();
         }
 
         void children(Element element) {

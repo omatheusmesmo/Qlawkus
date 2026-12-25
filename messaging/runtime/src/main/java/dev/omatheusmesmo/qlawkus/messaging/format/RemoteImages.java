@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -35,17 +36,21 @@ public final class RemoteImages {
             "!\\[" + ALT + "\\]\\(" + SPACE + DESTINATION + TITLE + SPACE + "\\)");
     /** Full {@code ![alt][ref]}, collapsed {@code ![alt][]} and shortcut {@code ![alt]} references. */
     private static final Pattern REFERENCE_IMAGE = Pattern.compile("!\\[" + ALT + "\\](?:\\[([^\\]]*)\\]|(?![(\\[]))");
-    /** A definition, also inside a blockquote, with the destination on the same or the next line. */
+    /**
+     * A definition, also inside a blockquote, with the destination on the same or the next line. CommonMark allows 999
+     * characters in a label, and the limit keeps a line that never closes its bracket from being read to the end.
+     */
     private static final Pattern DEFINITION = Pattern.compile(
-            "^(?:[ ]{0,3}>){0,16}[ ]{0,3}\\[([^\\]]+)\\]:[\\s>]*(<[^<>\\n]*>|\\S+)", Pattern.MULTILINE);
+            "^(?:[ ]{0,3}>){0,16}[ ]{0,3}\\[([^\\]]{1,999}+)\\]:[\\s>]*(<[^<>\\n]*>|\\S+)", Pattern.MULTILINE);
     private static final Pattern FENCE_OPEN = Pattern.compile("\\s{0,3}+(`{3,}+|~{3,}+)(.*)");
-    /** A code span ends at the first backtick run of the same length; paragraphs are split before it is matched. */
-    private static final Pattern CODE_SPAN = Pattern.compile("(`++)(?:[^`]++|(?!\\1(?!`))`++)++\\1(?!`)");
+    private static final Pattern BACKTICKS = Pattern.compile("`++");
     private static final Pattern BLANK = Pattern.compile("[ \\t\\r>]*");
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]{1,6})|([0-9]{1,7}));");
     private static final Pattern NAMED_ENTITY = Pattern.compile("&[A-Za-z][A-Za-z0-9]*;");
     private static final Pattern ESCAPE = Pattern.compile("\\\\(\\p{Punct})");
     private static final Pattern HOST = Pattern.compile("^(?i:[a-z][a-z0-9+.-]*:)?[/\\\\]{2}([^/\\\\?#\\s:@]+@)?([^/\\\\?#\\s:]+)");
+
+    private static final int UNCLOSED = -1;
 
     private RemoteImages() {
     }
@@ -221,20 +226,42 @@ public final class RemoteImages {
         });
     }
 
+    /**
+     * A code span opens with a whole run of backticks and ends at the next run of the same length; a run without one is
+     * plain text. Paragraphs are split before this, so a span never crosses a blank line.
+     */
     private static String rewriteOutsideCodeSpans(String text, Map<String, String> remoteDefinitions) {
         if (text.isEmpty()) {
             return text;
         }
+        List<MatchResult> runs = BACKTICKS.matcher(text).results().toList();
+        int[] closing = closingRuns(runs);
         StringBuilder out = new StringBuilder();
-        Matcher codeSpan = CODE_SPAN.matcher(text);
         int last = 0;
-        while (codeSpan.find()) {
-            out.append(rewriteImages(text.substring(last, codeSpan.start()), remoteDefinitions));
-            out.append(codeSpan.group());
-            last = codeSpan.end();
+        int index = 0;
+        while (index < runs.size()) {
+            if (closing[index] != UNCLOSED) {
+                int start = runs.get(index).start();
+                index = closing[index];
+                int end = runs.get(index).end();
+                out.append(rewriteImages(text.substring(last, start), remoteDefinitions)).append(text, start, end);
+                last = end;
+            }
+            index++;
         }
         out.append(rewriteImages(text.substring(last), remoteDefinitions));
         return out.toString();
+    }
+
+    /** For each run, the index of the next one with the same length, found in one pass from the end. */
+    private static int[] closingRuns(List<MatchResult> runs) {
+        int[] closing = new int[runs.size()];
+        Map<Integer, Integer> nextByLength = new HashMap<>();
+        for (int index = runs.size() - 1; index >= 0; index--) {
+            Integer next = nextByLength.put(runs.get(index).group().length(), index);
+            closing[index] = next == null ? UNCLOSED : next;
+        }
+        return closing;
     }
 
     private static String rewriteImages(String segment, Map<String, String> remoteDefinitions) {
