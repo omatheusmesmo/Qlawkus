@@ -5,8 +5,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import dev.omatheusmesmo.qlawkus.card.CardKind;
@@ -45,6 +47,31 @@ class WorkflowResultDeliveryListenerCardTest {
         listener.deliveryTarget = deliveryTarget;
         when(notifications.sendCardTracked(anyString(), anyString(), any(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
+    }
+
+    @Test
+    void recoveryWaitsForTheDiscordGatewayBeforeSendingTheCard() {
+        MessageCard crew = MessageCard.builder(CardKind.CREW, CardState.FAILED, "Crew interrupted").build();
+
+        Runnable delivered = mock(Runnable.class);
+        listener.onCardReady(new MessageCardReadyEvent("discord", "42", crew, delivered));
+
+        var calls = inOrder(notifications, delivered);
+        calls.verify(notifications).awaitReady("discord");
+        calls.verify(notifications).sendCardTracked("discord", "42", crew, null);
+        calls.verify(delivered).run();
+    }
+
+    @Test
+    void aFailedCardDoesNotAcknowledgeDelivery() {
+        Runnable delivered = mock(Runnable.class);
+        MessageCard crew = MessageCard.builder(CardKind.CREW, CardState.FAILED, "Crew interrupted").build();
+        when(notifications.sendCardTracked("discord", "42", crew, null))
+                .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.FAILED, 0, 1, null, null)));
+
+        listener.onCardReady(new MessageCardReadyEvent("discord", "42", crew, delivered));
+
+        verifyNoInteractions(delivered);
     }
 
     @Test

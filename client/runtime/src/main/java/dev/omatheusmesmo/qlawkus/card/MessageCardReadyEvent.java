@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.card;
 
-/** Asks the messaging layer to deliver a system card to the chat it came from. */
-public record MessageCardReadyEvent(String providerId, String chatId, MessageCard card) {
+/** Asks messaging to deliver a system card. Only a successful send acknowledges delivery to the sender. */
+public record MessageCardReadyEvent(String providerId, String chatId, MessageCard card, Runnable onDelivered) {
+
+    public MessageCardReadyEvent(String providerId, String chatId, MessageCard card) {
+        this(providerId, chatId, card, () -> { });
+    }
 }
