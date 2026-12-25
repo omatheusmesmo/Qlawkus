@@ -65,7 +65,12 @@ class MessagingOrchestratorQueueTest {
         MessagingAuthService auth = mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
         when(notifications.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
-        when(notifications.send(any(), any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notifications.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
+        when(notifications.sendTracked(any(), any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
 
         AgentConfig agentConfig = mock(AgentConfig.class);
         AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
@@ -130,8 +135,8 @@ class MessagingOrchestratorQueueTest {
         second.get(5, TimeUnit.SECONDS);
 
         assertEquals(List.of("first", "second"), asked);
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("answer to first"), any());
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("answer to second"), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("answer to first"), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("answer to second"), any());
     }
 
     @Test
@@ -150,7 +155,7 @@ class MessagingOrchestratorQueueTest {
 
         start("/approve 7f3a").get(5, TimeUnit.SECONDS);
 
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("Approved."), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("Approved."), any());
         assertFalse(first.isDone(), "the approval was answered while the turn was still running");
         finishFirstTurn.countDown();
         first.get(5, TimeUnit.SECONDS);
@@ -173,7 +178,7 @@ class MessagingOrchestratorQueueTest {
         second.get(5, TimeUnit.SECONDS);
 
         assertEquals(List.of("first", "second"), asked);
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("answer to second"), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("answer to second"), any());
     }
 
     private CompletableFuture<Void> start(String text) {

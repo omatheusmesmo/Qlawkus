@@ -157,7 +157,7 @@ public class MessagingOrchestrator {
 
     /**
      * Runs the owner's message like {@link #process} and says how it ended, so an adapter can leave a final mark on
-     * the message. The {@code Uni} fails when the reply itself could not be delivered.
+     * the message. A rejected or partial reply counts as a failed turn.
      */
     public Uni<TurnOutcome> answer(MessagingMessage message) {
         String channel = message.providerId();
@@ -182,23 +182,21 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> preModelHandlers.handle(message.text()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         if (ConversationLifecycle.isResetCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> conversationLifecycle.clear(conversation).reply())
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         if (taskStatus != null) {
             Optional<String> statusReply = taskStatus.tryAnswer(conversation, message.text());
             if (statusReply.isPresent()) {
                 String text = statusReply.get();
-                return sendReply(channel, message, text, conversation).replaceWith(TurnOutcome.ANSWERED);
+                return sendReply(message, text, conversation);
             }
         }
 
@@ -206,8 +204,7 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> sideQuestion.reply(conversation, message.text()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> sendReply(channel, message, reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         String commandText = message.text();
@@ -216,8 +213,7 @@ public class MessagingOrchestrator {
                 return Uni.createFrom()
                         .item(() -> sessionCommands.handle(message, authService::isAuthorized))
                         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                        .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation))
-                        .replaceWith(TurnOutcome.ANSWERED);
+                        .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation));
             }
             if (SessionCommands.isSessionsOverview(commandText) && supportsSessionButtons(channel)) {
                 return Uni.createFrom()
@@ -229,24 +225,21 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> sessionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendSessionCommandReply(channel, reply, conversation));
         }
 
         if (!message.attachments().isEmpty()) {
-            return analyzeAttachments(message, conversation).replaceWith(TurnOutcome.ANSWERED);
+            return analyzeAttachments(message, conversation);
         }
         if (ToolProgressSettings.isVerboseCommand(message.text())) {
-            return notificationService.send(channel, message.replyChatId(), cycleAuthorizedToolProgress(message), conversation)
-                    .replaceWith(TurnOutcome.ANSWERED);
+            return sendReply(message, cycleAuthorizedToolProgress(message), conversation);
         }
 
         if (ApprovalCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> approvalCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         if (PermissionCommands.isCommand(message.text())) {
@@ -259,16 +252,14 @@ public class MessagingOrchestrator {
             return Uni.createFrom()
                     .item(() -> permissionCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         if (crewCommands != null && CrewCommands.isCommand(message.text())) {
             return Uni.createFrom()
                     .item(() -> crewCommands.handle(message, authService::isAuthorized))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                    .flatMap(reply -> notificationService.send(channel, message.replyChatId(), reply, conversation))
-                    .replaceWith(TurnOutcome.ANSWERED);
+                    .flatMap(reply -> sendReply(message, reply, conversation));
         }
 
         if (crewCommands != null) {
@@ -276,8 +267,7 @@ public class MessagingOrchestrator {
                     ? crewCommands.tryHandleReply(message, authService::isAuthorized)
                     : crewCommands.tryHandleThreadAnswer(message, authService::isAuthorized);
             if (crewAnswer.isPresent()) {
-                return notificationService.send(channel, message.replyChatId(), crewAnswer.get(), conversation)
-                        .replaceWith(TurnOutcome.ANSWERED);
+                return sendReply(message, crewAnswer.get(), conversation);
             }
         }
 
@@ -306,19 +296,20 @@ public class MessagingOrchestrator {
                 .map(result -> new AgentReply(result, TurnOutcome.ANSWERED))
                 .onFailure().recoverWithItem(err -> new AgentReply(AgentResult.textOnly(
                         "⚠️ Failed to process your message: " + summarizeError(err)), TurnOutcome.FAILED))
-                .flatMap(turn -> deliver(message, turn.result(), conversation).replaceWith(turn.outcome()))
+                .flatMap(turn -> deliver(message, turn.result(), conversation)
+                        .map(sent -> sent == TurnOutcome.ANSWERED ? turn.outcome() : sent))
                 .onTermination().invoke(permit::release);
     }
 
-    private Uni<Void> analyzeAttachments(MessagingMessage message, String conversation) {
+    private Uni<TurnOutcome> analyzeAttachments(MessagingMessage message, String conversation) {
         if (!attachmentChat.isResolvable()) {
-            return notificationService.send(message.providerId(), message.replyChatId(),
+            return sendReply(message,
                     "Attachment analysis is unavailable in this distribution.", conversation);
         }
         return Uni.createFrom().item(() -> attachmentChat.get().answer(message.text(), message.attachments()))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onFailure(AttachmentRejected.class).recoverWithItem(Throwable::getMessage)
-                .flatMap(reply -> notificationService.send(message.providerId(), message.replyChatId(), reply, conversation));
+                .flatMap(reply -> sendReply(message, reply, conversation));
     }
 
     private static String kindOf(MessagingMessage message) {
@@ -339,7 +330,7 @@ public class MessagingOrchestrator {
                 .orElseGet(() -> message.text() != null ? message.text().length() : 0L);
     }
 
-    private Uni<Void> deliver(MessagingMessage message, AgentResult result, String conversation) {
+    private Uni<TurnOutcome> deliver(MessagingMessage message, AgentResult result, String conversation) {
         String channel = message.providerId();
         if (result.voiceRequested()) {
             if (!ttsRouter.enabled()) {
@@ -353,28 +344,31 @@ public class MessagingOrchestrator {
                     .flatMap(audio -> notificationService.sendVoice(
                         channel, message.replyChatId(), audio,
                         voiceFilename(result.text(), audio), result.text(), conversation))
-                    .onFailure().recoverWithUni(() -> notificationService.send(
-                        channel, message.replyChatId(), result.text(), conversation));
+                    .replaceWith(TurnOutcome.ANSWERED)
+                    .onFailure().recoverWithUni(() -> sendReply(message, result.text(), conversation));
             }
         }
         String text = SessionThreadHints.appendIfNeeded(message, conversation, result.text(), providerRegistry);
-        return sendReply(channel, message, text, conversation);
+        return sendReply(message, text, conversation);
     }
 
-    private Uni<Void> sendReply(String channel, MessagingMessage message, String text, String conversation) {
-        Optional<String> threadId = Optional.ofNullable(message.threadId());
-        if (threadId.isPresent() && message.chatId().equals(message.replyChatId())) {
-            return notificationService.send(channel, message.chatId(), threadId, text, conversation);
-        }
-        return notificationService.send(channel, message.replyChatId(), text, conversation);
+    private Uni<TurnOutcome> sendReply(MessagingMessage message, String text, String conversation) {
+        Optional<String> threadId = Optional.ofNullable(message.threadId())
+                .filter(id -> message.chatId().equals(message.replyChatId()));
+        return sendText(message.providerId(), message.replyChatId(), threadId, text, conversation);
     }
 
-    private Uni<Void> sendSessionCommandReply(String channel, SessionCommandResult reply, String conversation) {
-        if (reply.replyThreadId().isPresent()) {
-            return notificationService.send(channel, reply.replyChatId(), reply.replyThreadId(), reply.text(),
-                    conversation);
-        }
-        return notificationService.send(channel, reply.replyChatId(), reply.text(), conversation);
+    private Uni<TurnOutcome> sendSessionCommandReply(String channel, SessionCommandResult reply, String conversation) {
+        return sendText(channel, reply.replyChatId(), reply.replyThreadId(), reply.text(), conversation);
+    }
+
+    private Uni<TurnOutcome> sendText(String channel, String chatId, Optional<String> threadId, String text,
+            String conversation) {
+        var delivery = threadId.isPresent()
+                ? notificationService.sendTracked(channel, chatId, threadId, text, conversation)
+                : notificationService.sendTracked(channel, chatId, text, conversation);
+        return delivery.map(report -> report.status() == NotificationService.DeliveryStatus.SENT
+                ? TurnOutcome.ANSWERED : TurnOutcome.FAILED);
     }
 
     private Uni<Void> sendOverviewCards(String channel, MessagingMessage message, List<MessageCard> cards,

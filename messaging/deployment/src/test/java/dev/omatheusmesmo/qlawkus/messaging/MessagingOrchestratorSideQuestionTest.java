@@ -57,8 +57,12 @@ class MessagingOrchestratorSideQuestionTest {
         side = mock(SideQuestion.class);
         MessagingAuthService auth = mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
-        when(notifications.send(any(), any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notifications.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
+        when(notifications.sendTracked(any(), any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
 
         AgentConfig agentConfig = mock(AgentConfig.class);
         AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
@@ -101,7 +105,7 @@ class MessagingOrchestratorSideQuestionTest {
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/btw what is 2+2?"))
                 .await().indefinitely();
 
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("Four."), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("Four."), any());
         verifyNoInteractions(agentService, agentRunner, lifecycle);
     }
 
@@ -115,7 +119,7 @@ class MessagingOrchestratorSideQuestionTest {
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/btw and now?"))
                 .await().atMost(Duration.ofSeconds(5));
 
-        verify(notifications).send(eq("telegram"), eq("chat-1"), eq("Now it is four."), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("Now it is four."), any());
         held.release();
     }
 

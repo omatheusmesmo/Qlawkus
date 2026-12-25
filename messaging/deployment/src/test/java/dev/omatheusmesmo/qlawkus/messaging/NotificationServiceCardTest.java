@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -75,6 +76,18 @@ class NotificationServiceCardTest {
         assertEquals(NotificationService.DeliveryStatus.FAILED, report.status());
         assertEquals(0, report.acceptedParts());
         assertEquals("IllegalStateException", report.errorType());
+    }
+
+    @Test
+    void aGroupOfCardsCannotSucceedWhenTheProviderRejectsOne() {
+        MessagingProvider provider = mock(MessagingProvider.class);
+        when(provider.sendCard(anyString(), any()))
+                .thenReturn(Uni.createFrom().item(Optional.of("sent")))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException("down")));
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+
+        assertThrows(IllegalStateException.class, () -> service
+                .sendCards("telegram", "42", List.of(APPROVAL, APPROVAL), null).await().indefinitely());
     }
 
     @Test

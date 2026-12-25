@@ -140,10 +140,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
             return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
         }
         return Uni.createFrom()
-                .item(() -> {
-                    deliverText(token.get(), chatId, threadId, text, null);
-                    return null;
-                })
+                .item(() -> postMessage(token.get(), chatId, threadId, text, MARKDOWN_V2, null))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .replaceWithVoid();
     }
@@ -225,23 +222,17 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     private long postCard(String token, String chatId, Optional<String> threadId, MessageCard card) {
         TelegramBotClient.InlineKeyboardMarkup keyboard = card.actions().isEmpty() ? null : TelegramCardRenderer.keyboard(card);
-        TelegramBotClient.SendMessageResponse response = postMessage(token, chatId, threadId,
-                TelegramCardRenderer.render(card), MARKDOWN_V2, keyboard);
-        if (response == null || response.result() == null) {
-            throw new IllegalStateException("Telegram sendMessage returned no message");
+        return postMessage(token, chatId, threadId, TelegramCardRenderer.render(card), MARKDOWN_V2, keyboard);
+    }
+
+    private long postMessage(String token, String chatId, Optional<String> threadId, String text,
+            String parseMode, TelegramBotClient.InlineKeyboardMarkup keyboard) {
+        var response = botClient.sendMessage(token, new TelegramBotClient.SendMessageRequest(chatId, text,
+                parseMode, keyboard, NO_LINK_PREVIEW, messageThreadIdFor(chatId, threadId)));
+        if (response == null || !response.ok() || response.result() == null) {
+            throw new IllegalStateException("Telegram did not acknowledge the message");
         }
         return response.result().messageId();
-    }
-
-    private void deliverText(String token, String chatId, Optional<String> threadId, String text,
-            TelegramBotClient.InlineKeyboardMarkup keyboard) {
-        postMessage(token, chatId, threadId, text, MARKDOWN_V2, keyboard);
-    }
-
-    private TelegramBotClient.SendMessageResponse postMessage(String token, String chatId, Optional<String> threadId,
-            String text, String parseMode, TelegramBotClient.InlineKeyboardMarkup keyboard) {
-        return botClient.sendMessage(token, new TelegramBotClient.SendMessageRequest(chatId, text, parseMode, keyboard,
-                NO_LINK_PREVIEW, messageThreadIdFor(chatId, threadId)));
     }
 
     private Long messageThreadIdFor(String chatId, Optional<String> threadId) {
@@ -285,13 +276,9 @@ public class TelegramProviderAdapter implements MessagingProvider {
         }
         return Uni.createFrom()
                 .item(() -> {
-                    TelegramBotClient.SendMessageResponse response = botClient.sendMessage(token.get(),
-                            new TelegramBotClient.SendMessageRequest(chatId,
-                                    CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT), null, null,
-                                    NO_LINK_PREVIEW, messageThreadIdFor(chatId, threadId)));
-                    return response == null || response.result() == null
-                            ? Optional.<String>empty()
-                            : Optional.of(String.valueOf(response.result().messageId()));
+                    long id = postMessage(token.get(), chatId, threadId,
+                            CardTextRenderer.render(card, MessagingFormat.PLAIN_TEXT), null, null);
+                    return Optional.of(String.valueOf(id));
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
     }
