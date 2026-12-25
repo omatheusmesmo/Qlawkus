@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,8 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.ChatMessage;
@@ -54,11 +57,12 @@ import tools.jackson.databind.json.JsonMapper;
 class ToolkitsTest {
 
     private static final String OPENER = "openToolkit";
-    private static final String KITTED = "proposePermissionChange";
+    private static final String KITTED = "readRareThing";
     private static final String EVERYDAY = "runCommand";
+    private static final String RARE_RESULT = "the rare result";
 
-    private static final ChatMessage OPENED_PERMISSIONS = ToolExecutionResultMessage.from("1", OPENER,
-            "Opened toolkit: permissions");
+    private static final ChatMessage OPENED_RARE = ToolExecutionResultMessage.from("1", OPENER,
+            "Opened toolkit: rare");
     private static final PermissionService.Actor ADMIN = PermissionService.Actor.admin("test");
     private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot(null, null, null);
 
@@ -88,8 +92,8 @@ class ToolkitsTest {
     void theModelOpensAToolkitAndCallsItsTool() {
         wiremock.resetMappings();
         wiremock.resetScenarios();
-        round("Started", "opened", reply(OPENER, "{\"toolkit\":\"permissions\"}"));
-        round("opened", "called", reply(KITTED, "{\"kind\":\"nonsense\"}"));
+        round("Started", "opened", reply(OPENER, "{\"toolkit\":\"rare\"}"));
+        round("opened", "called", reply(KITTED, "{\"name\":\"thing\"}"));
         round("called", "called", reply(null, null));
     }
 
@@ -131,8 +135,8 @@ class ToolkitsTest {
     void aDeniedToolkitIsNeitherNamedNorOpened() {
         permissions.setTool(KITTED, "deny", ADMIN, ORIGIN);
         try {
-            assertFalse(offered("kits", OPENED_PERMISSIONS).stream().anyMatch(tool -> KITTED.equals(tool.name())
-                    || tool.name().equals(OPENER) && tool.description().contains("permissions")));
+            assertFalse(offered("kits", OPENED_RARE).stream().anyMatch(tool -> KITTED.equals(tool.name())
+                    || tool.name().equals(OPENER) && tool.description().contains("rare (")));
         } finally {
             permissions.reset(ADMIN, ORIGIN);
         }
@@ -144,11 +148,11 @@ class ToolkitsTest {
         delivery.set("kits-ask", null, null);
         try {
             assertTrue(approvals.requires(KITTED));
-            String answer = provider.provideTools(request("kits-ask", OPENED_PERMISSIONS)).tools().entrySet().stream()
+            String answer = provider.provideTools(request("kits-ask", OPENED_RARE)).tools().entrySet().stream()
                     .filter(tool -> KITTED.equals(tool.getKey().name())).findFirst().orElseThrow().getValue()
-                    .execute(ToolExecutionRequest.builder().id("1").name(KITTED).arguments("{\"kind\":\"nonsense\"}")
+                    .execute(ToolExecutionRequest.builder().id("1").name(KITTED).arguments("{\"name\":\"thing\"}")
                             .build(), "kits-ask");
-            assertFalse(answer.contains("unknown kind"), answer);
+            assertFalse(answer.contains(RARE_RESULT), answer);
         } finally {
             delivery.clear();
             permissions.reset(ADMIN, ORIGIN);
@@ -189,7 +193,7 @@ class ToolkitsTest {
         assertTrue(first.contains(OPENER), first.toString());
         assertTrue(first.contains(EVERYDAY), first.toString());
         assertFalse(first.contains(KITTED), first.toString());
-        assertTrue(descriptionOf(rounds.getFirst(), OPENER).contains("permissions"));
+        assertTrue(descriptionOf(rounds.getFirst(), OPENER).contains("rare ("));
 
         List<String> second = names(rounds.get(1));
         assertEquals(first, second.subList(0, first.size()), "the tools already sent keep their place");
@@ -197,7 +201,7 @@ class ToolkitsTest {
 
         JsonNode result = rounds.get(2).path("messages").valueStream().toList().getLast();
         assertEquals("tool", result.path("role").asString());
-        assertTrue(result.path("content").asString().contains("preset"), result.toString());
+        assertTrue(result.path("content").asString().contains(RARE_RESULT), result.toString());
     }
 
     private List<JsonNode> requests() {
@@ -234,6 +238,18 @@ class ToolkitsTest {
                         + "}}]";
         return "{\"model\":\"gemma4:e2b\",\"created_at\":\"2026-11-19T00:00:00Z\",\"message\":{\"role\":\"assistant\","
                 + message + "},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":5,\"eval_count\":3}";
+    }
+
+    /** The client has no toolkit of its own. */
+    @QlawTool
+    @Toolkit(name = "rare", description = "read a rare thing")
+    @ApplicationScoped
+    public static class RareTools {
+
+        @Tool("Read a rare thing")
+        public String readRareThing(@P("Its name") String name) {
+            return RARE_RESULT + " of " + name;
+        }
     }
 
     public static class ToolkitsEnabled implements QuarkusTestProfile {

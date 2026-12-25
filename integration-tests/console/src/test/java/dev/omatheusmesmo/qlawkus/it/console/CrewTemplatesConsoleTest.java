@@ -288,6 +288,7 @@ class CrewTemplatesConsoleTest {
                     "qlawkus.agent.working-memory.root", run + "working-memory",
                     "qlawkus.skills.roots", run + "skills",
                     "qlawkus.agent.tool-search.enabled", "false",
+                    "qlawkus.agent.toolkits.enabled", "false",
                     "qlawkus.model.workload.batch.max-concurrent", "1",
                     "quarkus.security.users.embedded.users.other", "other-test",
                     "quarkus.security.users.embedded.roles.other", "admin");

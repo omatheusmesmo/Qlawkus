@@ -9,17 +9,16 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 
 /**
  * Model-facing tool for proposing tool-permission changes in natural language. It only submits a
  * pending owner approval request through {@link PermissionService}; it never mutates the live policy
- * or {@code state.json}, even when tightening.
+ * or {@code state.json}, even when tightening. It is in no toolkit: a model that does not see it answers
+ * "always ask me first" with a note in its memory, which holds nothing back.
  */
 @QlawTool
-@Toolkit(name = "permissions", description = "propose a change to what the tools may do")
 @ApplicationScoped
 public class PermissionProposalTool {
 
@@ -33,9 +32,9 @@ public class PermissionProposalTool {
     }
 
     @ToolAccess(AccessClass.READ)
-    @Tool("Propose a change to tool permissions, looser or tighter, for the owner to approve or deny. Never applies it "
-            + "directly: it waits for the owner's decision. Choose one kind: 'cell' (needs group, operation, level), "
-            + "'tool' (needs tool and level), 'preset' (needs preset) or 'reset' (nothing else).")
+    @Tool("Propose a change to what the tools may do, for the owner to decide. Use it when the owner wants to "
+            + "be asked before you do something, or not asked: a note in memory holds no tool back. Choose one kind: 'cell' (needs group, operation, level), 'tool' (needs tool and level), 'preset' "
+            + "(needs preset) or 'reset' (nothing else).")
     public String proposePermissionChange(
             @P("Kind of change: 'cell', 'tool', 'preset', or 'reset'.") String kind,
             @P(value = "For kind 'cell': tool group name (such as 'calendar', 'drive', 'gmail', 'shell') or 'default' "

@@ -40,8 +40,9 @@ public class Toolkits {
         this.tools = tools;
     }
 
+    /** With tool search on there are no kits: the search finds the tools itself, and only in the full catalog. */
     public boolean enabled() {
-        return config.toolkits().enabled();
+        return config.toolkits().enabled() && !config.toolSearch().enabled();
     }
 
     /**
