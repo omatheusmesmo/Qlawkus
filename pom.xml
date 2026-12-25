@@ -54,7 +54,7 @@
     <quarkus-playwright.version>4.0.1</quarkus-playwright.version>
     <mvnpm-mermaid.version>12.4.1</mvnpm-mermaid.version>
     <skipITs>true</skipITs>
-    <surefire-plugin.version>3.6.1</surefire-plugin.version>
+    <surefire-plugin.version>3.7.0</surefire-plugin.version>
     <qlawkus.composition.fail-on-pom-drift>false</qlawkus.composition.fail-on-pom-drift>
   </properties>
 
