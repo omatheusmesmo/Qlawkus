@@ -33,7 +33,7 @@ import java.util.stream.Stream;
 @DefaultBean
 public class MarkdownScheduledTaskStore implements ScheduledTaskStore {
 
-    public static final String DIRECTORY = "scheduled-tasks";
+    public static final String DIRECTORY_NAME = "scheduled-tasks";
     public static final int MAX_RECORDS = 100;
 
     private static final String SUFFIX = ".json";
@@ -52,7 +52,7 @@ public class MarkdownScheduledTaskStore implements ScheduledTaskStore {
     }
 
     public static Path directoryUnder(String stateRoot) {
-        return Path.of(stateRoot, DIRECTORY);
+        return Path.of(stateRoot, DIRECTORY_NAME);
     }
 
     @Override

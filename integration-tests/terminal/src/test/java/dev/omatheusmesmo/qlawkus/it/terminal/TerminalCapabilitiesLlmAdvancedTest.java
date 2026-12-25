@@ -51,17 +51,9 @@ class TerminalCapabilitiesLlmAdvancedTest {
 
     @AfterEach
     @Transactional
-    void resetSoul() {
+    void resetSoulMemoryAndWorkspace() throws IOException {
         SoulResetHelper.resetToDefaults();
-    }
-
-    @AfterEach
-    void clearMemory() {
         memoryStore.deleteMessages("default");
-    }
-
-    @AfterEach
-    void cleanupWorkspace() throws IOException {
         Files.deleteIfExists(Path.of("llm-delete-test.txt"));
         Files.deleteIfExists(Path.of("llm-workflow-file.txt"));
     }

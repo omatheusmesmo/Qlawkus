@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 @ApplicationScoped
 public class FileApprovalStore implements ApprovalStore {
 
-    public static final String DIRECTORY = "approvals";
+    public static final String DIRECTORY_NAME = "approvals";
     public static final int DEFAULT_MAX_TERMINAL = 500;
 
     private static final String SUFFIX = ".json";
@@ -55,7 +55,7 @@ public class FileApprovalStore implements ApprovalStore {
 
     @Inject
     public FileApprovalStore(AgentConfig config) {
-        this(Path.of(config.state().root(), DIRECTORY), DEFAULT_MAX_TERMINAL);
+        this(Path.of(config.state().root(), DIRECTORY_NAME), DEFAULT_MAX_TERMINAL);
     }
 
     public FileApprovalStore(Path directory, int maxTerminal) {

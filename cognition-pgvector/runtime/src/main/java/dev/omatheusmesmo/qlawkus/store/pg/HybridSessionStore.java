@@ -23,7 +23,7 @@ public class HybridSessionStore implements SessionStore {
 
   @Inject
   public HybridSessionStore(AgentConfig config, SessionRepository repository, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownSessionStore.DIRECTORY), repository, writeProbe);
+    this(Path.of(config.state().root(), MarkdownSessionStore.DIRECTORY_NAME), repository, writeProbe);
   }
 
   HybridSessionStore(Path directory, SessionRepository repository, PgWriteProbe writeProbe) {

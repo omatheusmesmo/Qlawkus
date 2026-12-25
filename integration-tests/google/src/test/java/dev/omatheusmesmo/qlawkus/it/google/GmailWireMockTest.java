@@ -36,17 +36,13 @@ class GmailWireMockTest {
     @Inject
     GoogleCredentialFixture credentials;
 
-    @BeforeEach
-    void authorizeGoogle() {
-        credentials.authorized();
-    }
-
     @Inject
     @QlawTool
     GmailTool gmailTool;
 
     @BeforeEach
     void stubListAndMessage() {
+        credentials.authorized();
         wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages"))
                 .willReturn(aResponse()
                         .withStatus(200)

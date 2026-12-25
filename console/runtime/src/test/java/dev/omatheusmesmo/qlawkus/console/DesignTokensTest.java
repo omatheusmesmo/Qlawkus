@@ -29,7 +29,7 @@ class DesignTokensTest {
 
     private static final String START = "/* qlawkus-tokens:start";
     private static final String END = "/* qlawkus-tokens:end";
-    private static final Pattern DECLARATION = Pattern.compile("(--[a-z0-9-]+)\\s*:\\s*([^;]+);");
+    private static final Pattern DECLARATION = Pattern.compile("(--[a-z0-9-]++)\\s*+:\\s*+([^;]++);");
     private static final Pattern HEX = Pattern.compile("#[0-9a-fA-F]{6}");
     private static final double MINIMUM_CONTRAST = 4.5;
 

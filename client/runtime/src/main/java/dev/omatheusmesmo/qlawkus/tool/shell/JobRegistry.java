@@ -60,7 +60,7 @@ import java.util.stream.Stream;
 @ApplicationScoped
 public class JobRegistry {
 
-    public static final String DIRECTORY = "jobs";
+    public static final String DIRECTORY_NAME = "jobs";
 
     static final int LINE_LIMIT = 16 * 1024;
 
@@ -112,7 +112,7 @@ public class JobRegistry {
             CommandFilter commandFilter, SecretRedactor redactor, ShellConfig shellConfig, AgentMeters meters,
             AgentConfig agentConfig, Instance<Tracer> tracer, JobFinishedNotifier notifier) {
         this(runAs, childEnvironment, confinement, commandFilter, redactor, limitsOf(shellConfig.jobs()), meters,
-                Path.of(agentConfig.state().root(), DIRECTORY), Clock.systemUTC(), JobTracing.of(tracer), notifier);
+                Path.of(agentConfig.state().root(), DIRECTORY_NAME), Clock.systemUTC(), JobTracing.of(tracer), notifier);
     }
 
     public JobRegistry(RunAsLauncher runAs, ChildEnvironment childEnvironment, WorkspaceConfinement confinement,

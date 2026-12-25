@@ -35,7 +35,7 @@ public record ApprovalRequest(
         String resultSummary
 ) {
 
-    private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
+    private static final Pattern ID_FORMAT = Pattern.compile("[0-9a-f]{32}");
 
     /** A request raised outside a thread. */
     public ApprovalRequest(String id, String toolName, String arguments, String bindingHash, String preview,
@@ -47,7 +47,7 @@ public record ApprovalRequest(
 
     /** Whether {@code candidate} has the shape of an id this store generates. */
     public static boolean isValidId(String candidate) {
-        return candidate != null && ID.matcher(candidate).matches();
+        return candidate != null && ID_FORMAT.matcher(candidate).matches();
     }
 
     /** Whether this records an {@link OwnerAction} rather than a tool call. */

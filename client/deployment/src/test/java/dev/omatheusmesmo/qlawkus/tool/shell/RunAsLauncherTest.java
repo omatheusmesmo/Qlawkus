@@ -53,7 +53,7 @@ class RunAsLauncherTest {
     }
 
     private static RunAsLauncher launcher() {
-        return new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO, agentEnvironment(), HOMES);
+        return new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO_PATH, agentEnvironment(), HOMES);
     }
 
     @Test
@@ -126,7 +126,7 @@ class RunAsLauncherTest {
 
     @Test
     void pathFallsBackToADefaultWhenTheAgentHasNone() {
-        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO_PATH,
                 Map.of(), HOMES);
 
         assertEquals(
@@ -141,7 +141,7 @@ class RunAsLauncherTest {
         agent.put("LANG", "en_US.UTF-8 " + CANARY_VALUE);
         agent.put("TZ", "UTC;" + CANARY_VALUE);
         agent.put("PATH", "relative/bin:" + CANARY_VALUE + " x");
-        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO, agent, HOMES);
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO_PATH, agent, HOMES);
 
         Map<String, String> environment = launcher.environment();
 
@@ -196,7 +196,7 @@ class RunAsLauncherTest {
     void secretsTravelOnStandardInputInAFixedFramingEndedByABlankLine() {
         RunAsLauncher.Launch launch = launcher().launch(List.of("/usr/bin/server"), Map.of("API_TOKEN", "ab\n"));
 
-        assertEquals("API_TOKEN=\\0141\\0142\\0012\n\n", new String(launch.stdin(), StandardCharsets.UTF_8));
+        assertEquals("API_TOKEN=\\0141\\0142\\0012\n\n", launch.stdin());
     }
 
     @Test
@@ -206,7 +206,7 @@ class RunAsLauncherTest {
         RunAsLauncher.Launch launch = launcher.launch(List.of("/usr/bin/server"), Map.of());
 
         assertEquals(launcher.command(List.of("/usr/bin/server")), launch.command());
-        assertEquals(0, launch.stdin().length);
+        assertEquals("", launch.stdin());
     }
 
     @Test
@@ -237,14 +237,14 @@ class RunAsLauncherTest {
     void theUserMustBeAnOrdinaryAccountThatIsNotTheAgent() {
         for (String bad : List.of("root", "qlawkus", "-flag", "a b", "agent;dev", "")) {
             assertThrows(IllegalArgumentException.class,
-                    () -> new RunAsLauncher(Optional.of(bad), "qlawkus", RunAsLauncher.SUDO, Map.of(), HOMES),
+                    () -> new RunAsLauncher(Optional.of(bad), "qlawkus", RunAsLauncher.SUDO_PATH, Map.of(), HOMES),
                     "'" + bad + "' must be refused");
         }
     }
 
     @Test
     void anUnknownUserHasNoHomeAndTheCommandIsRefusedNeverRunAsTheAgent() {
-        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO_PATH,
                 agentEnvironment(), user -> Optional.empty());
 
         assertThrows(RunAsLauncher.LauncherException.class, () -> launcher.command(List.of("sh", "-c", "id")));
@@ -297,9 +297,9 @@ class RunAsLauncherTest {
             case "bob" -> Optional.of("/var/homes/bob/");
             default -> Optional.empty();
         };
-        RunAsLauncher alice = new RunAsLauncher(Optional.of("alice"), "qlawkus", RunAsLauncher.SUDO,
+        RunAsLauncher alice = new RunAsLauncher(Optional.of("alice"), "qlawkus", RunAsLauncher.SUDO_PATH,
                 Map.of("PATH", "/usr/local/bin:/usr/bin"), customHomes);
-        RunAsLauncher bob = new RunAsLauncher(Optional.of("bob"), "qlawkus", RunAsLauncher.SUDO,
+        RunAsLauncher bob = new RunAsLauncher(Optional.of("bob"), "qlawkus", RunAsLauncher.SUDO_PATH,
                 Map.of("PATH", "/var/homes/bob/.local/bin:/usr/bin"), customHomes);
 
         assertEquals(
@@ -314,7 +314,7 @@ class RunAsLauncherTest {
     @Test
     void explicitPrincipalOverloadsResolveHomeAndPathPerPrincipalAndRefusePrivilegedAccounts() {
         Function<String, Optional<String>> customHomes = user -> Optional.of("/srv/users/" + user);
-        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO,
+        RunAsLauncher launcher = new RunAsLauncher(Optional.of("agentdev"), "qlawkus", RunAsLauncher.SUDO_PATH,
                 Map.of("PATH", "/usr/bin:/bin"), customHomes);
 
         Map<String, String> carolEnv = launcher.environment("carol", Map.of());

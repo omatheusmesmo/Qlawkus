@@ -36,7 +36,7 @@
         <p class="muted">Enter your admin credentials to open the console.</p>
         {#if error}<div class="result-msg result-err" role="alert"><strong>{error}</strong></div>{/if}
         <form class="form" method="post" action="/console/login">
-            <label class="field"><span class="field-label">Username</span><input class="input" name="username" autocomplete="username" required autofocus></label>
+            <label class="field"><span class="field-label">Username</span><input class="input" name="username" autocomplete="username" required></label>
             <label class="field"><span class="field-label">Password</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
             <div class="actions"><button type="submit" class="btn btn-primary">Sign in</button></div>
         </form>

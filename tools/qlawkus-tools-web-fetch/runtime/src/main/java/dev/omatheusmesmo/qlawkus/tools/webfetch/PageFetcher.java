@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -63,6 +64,33 @@ public class PageFetcher {
     private static final int SNIFF_BYTES = 1024;
 
     record Page(URI uri, int status, String mime, String charset, byte[] body, boolean cut) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Page(URI otherUri, int otherStatus, String otherMime, String otherCharset, byte[] otherBody, boolean otherCut)
+                    && Objects.equals(uri, otherUri)
+                    && status == otherStatus
+                    && Objects.equals(mime, otherMime)
+                    && Objects.equals(charset, otherCharset)
+                    && Arrays.equals(body, otherBody)
+                    && cut == otherCut;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(uri, status, mime, charset, Arrays.hashCode(body), cut);
+        }
+
+        /** The size only, so a log line never carries the content. */
+        @Override
+        public String toString() {
+            return "Page[uri=" + uri
+                    + ", status=" + status
+                    + ", mime=" + mime
+                    + ", charset=" + charset
+                    + ", body=" + (body == null ? 0 : body.length) + " bytes"
+                    + ", cut=" + cut + "]";
+        }
     }
 
     record Exchange(URI redirect, Page page) {

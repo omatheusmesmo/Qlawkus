@@ -30,8 +30,8 @@
   var turnId = '';
   var stopped = false;
   var stick = true;
-  var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 3;
-  var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 2 * 1024 * 1024;
+  var maxFiles = Number.parseInt(form.getAttribute('data-max-files'), 10) || 3;
+  var maxBytes = Number.parseInt(form.getAttribute('data-max-bytes'), 10) || 2 * 1024 * 1024;
   var allowedTypes = /\.(pdf|png|jpe?g)$/i;
   var selected = [];
 

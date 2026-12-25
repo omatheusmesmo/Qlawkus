@@ -21,6 +21,7 @@ public final class ToolCallOutcome implements AutoCloseable {
 
     private ToolCallOutcome(ToolCallOutcome enclosing) {
         this.enclosing = enclosing;
+        this.reported = null;
     }
 
     public static ToolCallOutcome open() {

@@ -26,7 +26,7 @@ import java.util.Optional;
 @DefaultBean
 public class MarkdownDurableTaskStateStore implements DurableTaskStateStore {
 
-    public static final String DIRECTORY = "session-state";
+    public static final String DIRECTORY_NAME = "session-state";
 
     private static final String SUFFIX = ".json";
     private static final String TEMP_PREFIX = ".state-";
@@ -38,7 +38,7 @@ public class MarkdownDurableTaskStateStore implements DurableTaskStateStore {
 
     @Inject
     public MarkdownDurableTaskStateStore(AgentConfig config) {
-        this(Path.of(config.state().root(), DIRECTORY));
+        this(Path.of(config.state().root(), DIRECTORY_NAME));
     }
 
     public MarkdownDurableTaskStateStore(Path directory) {

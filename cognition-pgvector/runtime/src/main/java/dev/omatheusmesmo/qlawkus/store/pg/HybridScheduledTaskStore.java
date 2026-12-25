@@ -25,7 +25,7 @@ public class HybridScheduledTaskStore implements ScheduledTaskStore {
 
   @Inject
   public HybridScheduledTaskStore(AgentConfig config, ScheduledTaskRepository tasks, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownScheduledTaskStore.DIRECTORY), tasks, writeProbe);
+    this(Path.of(config.state().root(), MarkdownScheduledTaskStore.DIRECTORY_NAME), tasks, writeProbe);
   }
 
   HybridScheduledTaskStore(Path directory, ScheduledTaskRepository tasks, PgWriteProbe writeProbe) {

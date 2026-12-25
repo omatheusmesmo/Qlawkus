@@ -20,7 +20,7 @@ public class HybridOwnerChatStore implements OwnerChatStore {
 
   @Inject
   public HybridOwnerChatStore(AgentConfig config, OwnerChatRepository repository, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownOwnerChatStore.DIRECTORY), repository, writeProbe);
+    this(Path.of(config.state().root(), MarkdownOwnerChatStore.DIRECTORY_NAME), repository, writeProbe);
   }
 
   HybridOwnerChatStore(Path directory, OwnerChatRepository repository, PgWriteProbe writeProbe) {

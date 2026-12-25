@@ -173,7 +173,7 @@ class RunAsLauncherProcessTest {
         RunAsLauncher launcher = launcher(FakeSudo.working(directory, directory.resolve("sudo.log")));
         RunAsLauncher.Launch launch = launcher.launch(List.of("/bin/sh", "-c", "touch ran"), Map.of("API_TOKEN", PLAIN));
         Process process = new ProcessBuilder(launch.command()).directory(directory.toFile()).start();
-        byte[] truncated = new String(launch.stdin(), StandardCharsets.UTF_8).stripTrailing()
+        byte[] truncated = launch.stdin().stripTrailing()
                 .getBytes(StandardCharsets.UTF_8);
         try (OutputStream stdin = process.getOutputStream()) {
             stdin.write(truncated);

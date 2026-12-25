@@ -35,7 +35,7 @@ import java.util.stream.Stream;
 @ApplicationScoped
 public class MarkdownActivityLog implements ActivityLog {
 
-    public static final String DIRECTORY = "activity";
+    public static final String DIRECTORY_NAME = "activity";
     public static final int DEFAULT_MAX_ENTRIES_PER_DAY = 1000;
     public static final int MIN_RETENTION_DAYS = 1;
     public static final int MAX_RETENTION_DAYS = 365;
@@ -52,7 +52,7 @@ public class MarkdownActivityLog implements ActivityLog {
 
     @Inject
     public MarkdownActivityLog(AgentConfig agentConfig, ActivityConfig activityConfig) {
-        this(Path.of(agentConfig.state().root(), DIRECTORY), activityConfig.retentionDays(),
+        this(Path.of(agentConfig.state().root(), DIRECTORY_NAME), activityConfig.retentionDays(),
                 DEFAULT_MAX_ENTRIES_PER_DAY, Clock.systemUTC());
     }
 

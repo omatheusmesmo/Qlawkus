@@ -30,12 +30,15 @@ import org.mockito.Mockito;
 
 import java.util.List;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class MessagingOrchestratorLogTest {
+
+    private static final Pattern ELAPSED = Pattern.compile("elapsedMs=\\d");
 
     private MessagingOrchestrator orchestrator;
     private AgentService agentService;
@@ -230,7 +233,7 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
             assertTrue(line.contains("engine=whisper"), line);
             assertTrue(line.contains("audioBytes=3"), line);
             assertTrue(line.contains("outcome=ok"), line);
-            assertTrue(line.matches(".*elapsedMs=\\d+.*"), line);
+            assertTrue(ELAPSED.matcher(line).find(), line);
             assertEquals("telegram", transcribed.get(0).mdc().get("channel"));
             assertTrue(logs.lines().stream().noneMatch(l -> l.message().contains("secret transcript")),
                     () -> "transcript reached a log line: " + logs.lines());

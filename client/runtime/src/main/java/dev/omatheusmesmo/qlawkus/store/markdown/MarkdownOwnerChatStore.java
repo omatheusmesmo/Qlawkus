@@ -32,7 +32,7 @@ import java.util.stream.Stream;
 @DefaultBean
 public class MarkdownOwnerChatStore implements OwnerChatStore {
 
-    public static final String DIRECTORY = "owner-chats";
+    public static final String DIRECTORY_NAME = "owner-chats";
     public static final int MAX_PROVIDERS = 32;
 
     private static final String SUFFIX = ".json";
@@ -43,7 +43,7 @@ public class MarkdownOwnerChatStore implements OwnerChatStore {
 
     @Inject
     public MarkdownOwnerChatStore(AgentConfig config) {
-        this(Path.of(config.state().root(), DIRECTORY));
+        this(Path.of(config.state().root(), DIRECTORY_NAME));
     }
 
     public MarkdownOwnerChatStore(Path directory) {

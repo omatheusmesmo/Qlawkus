@@ -1,6 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Turns one reply sentence into audio for the live session, in the language the session chose for it. The
@@ -25,5 +27,24 @@ public interface VoiceSpeech {
     boolean buffered();
 
     record Speech(String mimeType, byte[] audio) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Speech(String otherMimeType, byte[] otherAudio)
+                    && Objects.equals(mimeType, otherMimeType)
+                    && Arrays.equals(audio, otherAudio);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(mimeType, Arrays.hashCode(audio));
+        }
+
+        /** The size only, so a log line never carries the content. */
+        @Override
+        public String toString() {
+            return "Speech[mimeType=" + mimeType
+                    + ", audio=" + (audio == null ? 0 : audio.length) + " bytes" + "]";
+        }
     }
 }

@@ -12,6 +12,6 @@ class MarkdownSessionStoreContractTest extends SessionStoreContract {
 
   @Override
   SessionStore store() {
-    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY));
+    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY_NAME));
   }
 }

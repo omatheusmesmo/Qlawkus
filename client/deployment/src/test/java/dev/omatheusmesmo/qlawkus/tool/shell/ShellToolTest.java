@@ -24,11 +24,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
@@ -660,13 +664,36 @@ class ShellToolTest {
     }
 
     @Test
-    void auditLog_isCalledOnSuccess() {
-        shellTool.auditLog("echo test", "/tmp", 0, 100);
-    }
+    void everyCommandLeavesAnAuditLineWithItsExitCode() {
+        List<String> lines = new CopyOnWriteArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord logRecord) {
+                if (logRecord.getMessage().startsWith("SHELL_CMD | cmd=")) {
+                    lines.add(logRecord.getMessage());
+                }
+            }
 
-    @Test
-    void auditLog_isCalledOnFailure() {
-        shellTool.auditLog("exit 1", null, 1, 50);
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(ShellTool.class.getName());
+        logger.addHandler(handler);
+        try {
+            shellTool.runCommand("echo audited", null, null);
+            shellTool.runCommand("exit 3", null, null);
+        } finally {
+            logger.removeHandler(handler);
+        }
+
+        assertEquals(2, lines.size(), lines.toString());
+        assertTrue(lines.getFirst().contains("cmd=echo audited |") && lines.getFirst().contains("| exit=0 |"), lines.toString());
+        assertTrue(lines.getLast().contains("cmd=exit 3 |") && lines.getLast().contains("| exit=3 |"), lines.toString());
     }
 
     @Test

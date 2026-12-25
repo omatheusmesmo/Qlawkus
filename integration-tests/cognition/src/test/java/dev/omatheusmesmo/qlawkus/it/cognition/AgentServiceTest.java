@@ -48,12 +48,8 @@ class AgentServiceTest {
 
     @AfterEach
     @Transactional
-    void resetSoul() {
+    void resetSoulAndMemory() {
         SoulResetHelper.resetToDefaults();
-    }
-
-    @AfterEach
-    void clearMemory() {
         memoryStore.deleteMessages("default");
     }
 

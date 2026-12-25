@@ -35,7 +35,7 @@ import java.util.stream.Stream;
 @DefaultBean
 public class MarkdownSessionStore implements SessionStore {
 
-    public static final String DIRECTORY = "sessions";
+    public static final String DIRECTORY_NAME = "sessions";
 
     private static final String SUFFIX = ".json";
     private static final String TEMP_PREFIX = ".session-";
@@ -45,7 +45,7 @@ public class MarkdownSessionStore implements SessionStore {
 
     @Inject
     public MarkdownSessionStore(AgentConfig config) {
-        this(Path.of(config.state().root(), DIRECTORY));
+        this(Path.of(config.state().root(), DIRECTORY_NAME));
     }
 
     public MarkdownSessionStore(Path directory) {

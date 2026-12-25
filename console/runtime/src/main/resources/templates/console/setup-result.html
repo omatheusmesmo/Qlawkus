@@ -1,3 +1,9 @@
-<div class="result-msg {#if ok}result-ok{#else}result-err{/if}" role="{#if ok}status{#else}alert{/if}">
+{#if ok}
+<div class="result-msg result-ok" role="status">
     <strong>{message}</strong> <span class="muted">{detail}</span>
 </div>
+{#else}
+<div class="result-msg result-err" role="alert">
+    <strong>{message}</strong> <span class="muted">{detail}</span>
+</div>
+{/if}

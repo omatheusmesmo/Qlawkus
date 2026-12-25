@@ -33,7 +33,7 @@ public class PermissionPolicy implements ToolPermissions {
     public PermissionPolicy(PermissionsConfig config, AgentConfig agent, Instance<PermissionDefaults> extensions,
             ToolAccessRegistry registry, Instance<DynamicToolAccessProvider> dynamicProviders) {
         this(PermissionConfigReader.read(config), extensions, registry, dynamicProviders,
-                new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY)));
+                new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY_NAME)));
     }
 
     public PermissionPolicy(PermissionState configured, Iterable<PermissionDefaults> extensions,

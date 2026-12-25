@@ -120,6 +120,14 @@ public final class Argon2idPasswordHasher {
     return bytes;
   }
 
-  private record Parsed(Argon2Parameters params, byte[] expectedHash) {
+  private static final class Parsed {
+
+    private final Argon2Parameters params;
+    private final byte[] expectedHash;
+
+    private Parsed(Argon2Parameters params, byte[] expectedHash) {
+      this.params = params;
+      this.expectedHash = expectedHash;
+    }
   }
 }

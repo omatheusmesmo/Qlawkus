@@ -16,7 +16,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class PermissionChangeAction implements OwnerAction {
 
-    public static final String NAME = PREFIX + "permissions";
+    public static final String ACTION_NAME = PREFIX + "permissions";
 
     private final PermissionService permissions;
 
@@ -27,7 +27,7 @@ public class PermissionChangeAction implements OwnerAction {
 
     @Override
     public String name() {
-        return NAME;
+        return ACTION_NAME;
     }
 
     @Override

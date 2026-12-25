@@ -93,7 +93,7 @@ class HybridScheduledTaskStoreTest {
   }
 
   private Path directory() {
-    return tempDir.resolve(MarkdownScheduledTaskStore.DIRECTORY);
+    return tempDir.resolve(MarkdownScheduledTaskStore.DIRECTORY_NAME);
   }
 
   private static ScheduledTask task() {

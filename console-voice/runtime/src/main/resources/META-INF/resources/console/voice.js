@@ -193,6 +193,7 @@ function mountVoice(panel) {
         if (following) {
             logEl.scrollTop = logEl.scrollHeight;
         }
+        logEl.tabIndex = logEl.scrollHeight > logEl.clientHeight ? 0 : -1;
     }
 
     function flushReveal() {

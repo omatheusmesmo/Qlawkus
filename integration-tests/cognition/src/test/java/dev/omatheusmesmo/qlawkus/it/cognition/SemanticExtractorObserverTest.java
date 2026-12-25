@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -150,7 +151,9 @@ class SemanticExtractorObserverTest {
     when(chatModel.chat(anyString())).thenReturn("");
 
     List<ChatMessage> messages = List.of(new UserMessage("hello"));
-    observer.extractAndStore(messages);
+
+    assertDoesNotThrow(() -> observer.extractAndStore(messages));
+    verify(chatModel).chat(anyString());
   }
 
   @Test
@@ -158,7 +161,9 @@ class SemanticExtractorObserverTest {
     when(chatModel.chat(anyString())).thenThrow(new RuntimeException("LLM unavailable"));
 
     List<ChatMessage> messages = List.of(new UserMessage("hello"));
-    observer.extractAndStore(messages);
+
+    assertDoesNotThrow(() -> observer.extractAndStore(messages));
+    verify(chatModel).chat(anyString());
   }
 
   private void assertFactFound(EmbeddingSearchResult<TextSegment> results, String keyword) {

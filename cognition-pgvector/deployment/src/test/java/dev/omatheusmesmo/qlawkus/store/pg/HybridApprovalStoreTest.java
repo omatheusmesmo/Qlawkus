@@ -110,7 +110,7 @@ class HybridApprovalStoreTest {
   }
 
   private Path directory() {
-    return tempDir.resolve(FileApprovalStore.DIRECTORY);
+    return tempDir.resolve(FileApprovalStore.DIRECTORY_NAME);
   }
 
   private static UnaryOperator<ApprovalRequest> approve() {

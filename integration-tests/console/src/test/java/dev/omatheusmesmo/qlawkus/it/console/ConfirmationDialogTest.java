@@ -24,7 +24,7 @@ class ConfirmationDialogTest {
       "/console/schedule", "/console/specialists", "/console/mcp", "/console/cognition",
       "/console/skills/install", "/console/approvals");
   private static final Pattern DELETE_ELEMENT = Pattern.compile("<(?:button|a)\\b[^>]*\\bhx-delete=[^>]*>", Pattern.DOTALL);
-  private static final Pattern MIGRATE_ELEMENT = Pattern.compile("<button\\b[^>]*hx-post=\"[^\"]*cognition/migrate[^>]*>");
+  private static final Pattern BUTTON_ELEMENT = Pattern.compile("<button\\b[^>]*+>");
 
   private static String get(String path) {
     return ConsoleAuth.session().when().get(path).then().extract().asString();
@@ -81,7 +81,8 @@ class ConfirmationDialogTest {
     if (!exists("/console/cognition")) {
       return;
     }
-    List<MatchResult> buttons = MIGRATE_ELEMENT.matcher(get("/console/cognition")).results().toList();
+    List<MatchResult> buttons = BUTTON_ELEMENT.matcher(get("/console/cognition")).results()
+        .filter(button -> button.group().contains("cognition/migrate")).toList();
     if (buttons.isEmpty()) {
       return;
     }

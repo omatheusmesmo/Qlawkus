@@ -20,7 +20,7 @@ public class PgOwnerChatStore implements OwnerChatStore {
 
   @Inject
   public PgOwnerChatStore(AgentConfig config, OwnerChatRepository repository, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownOwnerChatStore.DIRECTORY), repository, writeProbe);
+    this(Path.of(config.state().root(), MarkdownOwnerChatStore.DIRECTORY_NAME), repository, writeProbe);
   }
 
   PgOwnerChatStore(Path directory, OwnerChatRepository repository, PgWriteProbe writeProbe) {

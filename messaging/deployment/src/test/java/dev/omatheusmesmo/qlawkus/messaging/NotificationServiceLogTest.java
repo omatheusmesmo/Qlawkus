@@ -14,11 +14,14 @@ import org.mockito.Mockito;
 import java.net.ConnectException;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class NotificationServiceLogTest {
+
+    private static final Pattern ELAPSED = Pattern.compile("elapsedMs=\\d");
 
     private static final byte[] AUDIO = new byte[] {1, 2, 3};
 
@@ -69,7 +72,7 @@ class NotificationServiceLogTest {
             assertTrue(line.contains("chatId=chat-log-1"), line);
             assertTrue(line.contains("parts=2"), line);
             assertTrue(line.contains("kind=text"), line);
-            assertTrue(line.matches(".*elapsedMs=\\d+.*"), line);
+            assertTrue(ELAPSED.matcher(line).find(), line);
             assertEquals("telegram", delivered.get(0).mdc().get("channel"));
             assertEquals("conv-log-1", delivered.get(0).mdc().get("conversation"));
             assertNoContent(logs, "secret");

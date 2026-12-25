@@ -25,6 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,7 +164,7 @@ class McpManagementContractTest {
         var failure = assertThrows(McpRegistryException.class, () -> registry.put(gone));
 
         assertTrue(failure.getMessage().contains("previous connection preserved"), failure.getMessage());
-        assertTrue(failure.getMessage().matches(".*failed during (initialization|tool listing): \\w+.*"),
+        assertTrue(Pattern.compile("failed during (initialization|tool listing): \\w").matcher(failure.getMessage()).find(),
                 failure.getMessage());
     }
 

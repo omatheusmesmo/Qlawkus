@@ -145,7 +145,7 @@ class PermissionEnforcementTest {
         assertTrue(catalog().contains("proposePermissionChange"));
         assertFalse(approvalPolicy.requires("proposePermissionChange"));
 
-        Path stateFile = Path.of(agentConfig.state().root(), PermissionStateFile.DIRECTORY, PermissionStateFile.FILE);
+        Path stateFile = Path.of(agentConfig.state().root(), PermissionStateFile.DIRECTORY_NAME, PermissionStateFile.FILE);
         String stateBefore = Files.exists(stateFile) ? Files.readString(stateFile) : "";
         int pendingBefore = approvals.pendingCount();
 

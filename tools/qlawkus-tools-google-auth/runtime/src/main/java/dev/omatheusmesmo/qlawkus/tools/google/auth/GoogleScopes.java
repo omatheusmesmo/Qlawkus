@@ -58,7 +58,7 @@ public final class GoogleScopes {
      * build-time default scopes for present modules are returned.
      */
     public String resolveRequestedScopes(Optional<String> configuredScopes) {
-        if (configuredScopes == null || configuredScopes.isEmpty() || configuredScopes.get().isBlank()) {
+        if (configuredScopes.isEmpty() || configuredScopes.get().isBlank()) {
             return defaultScopesString();
         }
         String filtered = filterToPresentModules(configuredScopes.get());

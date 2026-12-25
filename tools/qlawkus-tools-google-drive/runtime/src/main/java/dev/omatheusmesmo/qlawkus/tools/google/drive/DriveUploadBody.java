@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -10,7 +9,7 @@ import java.util.regex.Pattern;
  * The {@code multipart/related} body of a Drive upload: the file metadata, then the text itself. Asking
  * for a Google Workspace type makes Drive convert the text, from CSV for a spreadsheet.
  */
-record DriveUploadBody(String contentType, byte[] bytes) {
+record DriveUploadBody(String contentType, String text) {
 
     private static final String WORKSPACE_PREFIX = "application/vnd.google-apps.";
     private static final String SPREADSHEET = WORKSPACE_PREFIX + "spreadsheet";
@@ -32,6 +31,6 @@ record DriveUploadBody(String contentType, byte[] bytes) {
                 + "Content-Type: " + mediaType + "; charset=UTF-8\r\n\r\n"
                 + content + "\r\n"
                 + "--" + boundary + "--\r\n";
-        return new DriveUploadBody("multipart/related; boundary=" + boundary, body.getBytes(StandardCharsets.UTF_8));
+        return new DriveUploadBody("multipart/related; boundary=" + boundary, body);
     }
 }

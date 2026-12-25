@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class BrandConsoleAccentTest {
 
     private static final Path CONSOLE_CSS = Path.of("../../console/runtime/src/main/resources/META-INF/resources/console/app.css");
-    private static final Pattern ACCENT_DECLARATION = Pattern.compile("(?m)^\\s*--accent\\s*:\\s*([^;]+);");
+    private static final Pattern ACCENT_DECLARATION = Pattern.compile("(?m)^\\s*+--accent\\s*+:\\s*+([^;]++);");
 
     @Test
     void everyConsoleAccentDeclarationMatchesTheDefaultBrandAccent() throws IOException, NoSuchMethodException {
