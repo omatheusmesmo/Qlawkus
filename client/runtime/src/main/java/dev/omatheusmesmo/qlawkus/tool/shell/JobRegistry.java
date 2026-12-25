@@ -169,14 +169,11 @@ public class JobRegistry {
         if (commandCheck.blocked()) {
             return refused(redactor.redact(commandCheck.toString()));
         }
-        SecurityResult pathCheck = confinement.check(workdir);
-        if (!pathCheck.blocked() && workdir != null && !workdir.isBlank()) {
-            pathCheck = confinement.ensureWorkdirExists(workdir);
+        ConfinedPath confined = confinement.confineWorkdir(workdir);
+        if (confined.blocked()) {
+            return refused(redactor.redact(confined.security().toString()));
         }
-        if (pathCheck.blocked()) {
-            return refused(redactor.redact(pathCheck.toString()));
-        }
-        Path dir = confinement.resolveCanonical(workdir);
+        Path dir = confined.path();
         if (!Files.isDirectory(dir)) {
             return refused("Working directory does not exist or is not a directory: " + dir);
         }

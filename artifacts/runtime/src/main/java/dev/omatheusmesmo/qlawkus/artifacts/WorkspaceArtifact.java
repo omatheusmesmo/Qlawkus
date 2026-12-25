@@ -48,9 +48,11 @@ class WorkspaceArtifact {
         } catch (IllegalArgumentException invalidPath) {
             throw new IllegalArgumentException("Give a valid workspace path.");
         }
-        Path file = root.resolve(requested);
-        if (!file.startsWith(root) || file.equals(root) || file.getNameCount() > 128
-                || !file.equals(file.normalize())) {
+        Path file = root.resolve(requested).normalize();
+        if (!file.startsWith(root)) {
+            throw new IllegalArgumentException("The artifact must be inside the workspace.");
+        }
+        if (file.equals(root) || file.getNameCount() > 128 || !file.equals(root.resolve(requested))) {
             throw new IllegalArgumentException("The artifact must be inside the workspace.");
         }
         for (Path segment : root.relativize(file)) {

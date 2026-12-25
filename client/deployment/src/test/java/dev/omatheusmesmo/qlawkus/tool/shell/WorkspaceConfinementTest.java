@@ -129,8 +129,8 @@ class WorkspaceConfinementTest {
     }
 
     @Test
-    void ensureWorkdirExists_missingWorkdir_blocked() {
-        SecurityResult result = workspaceConfinement.ensureWorkdirExists("definitely-not-a-workdir-783");
+    void confineWorkdir_missingWorkdir_blocked() {
+        SecurityResult result = workspaceConfinement.confineWorkdir("definitely-not-a-workdir-783").security();
         assertTrue(result.blocked());
         assertEquals("workdir_missing", result.pattern());
         assertTrue(result.reason().contains("does not exist"));

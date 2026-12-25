@@ -317,15 +317,11 @@ public class PtySessionManager {
         if (workdir == null || workdir.isBlank()) {
             return new File(workspaceRoot).getAbsoluteFile();
         }
-        var security = workspaceConfinement.check(workdir);
-        if (security.blocked()) {
-            throw new SecurityException("Workdir blocked: " + security.reason());
+        ConfinedPath confined = workspaceConfinement.confineWorkdir(workdir);
+        if (confined.blocked()) {
+            throw new SecurityException("Workdir blocked: " + confined.security().reason());
         }
-        security = workspaceConfinement.ensureWorkdirExists(workdir);
-        if (security.blocked()) {
-            throw new SecurityException("Workdir blocked: " + security.reason());
-        }
-        return workspaceConfinement.resolveCanonical(workdir).toFile();
+        return confined.path().toFile();
     }
 
     public String resolveCommand(String command) {

@@ -14,10 +14,13 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -230,6 +233,72 @@ class WorkspaceSymlinkEscapeTest {
 
         assertTrue(result.success(), result.error());
         assertEquals("hello", Files.readString(workspace.resolve("real/fresh/new.txt")).strip());
+    }
+
+    /**
+     * A command running at the same time can point a link elsewhere right after the check. What was checked is what must be
+     * used, so the swap changes nothing for the call in progress.
+     */
+    @Test
+    void aLinkSwappedRightAfterTheCheckIsNotFollowed() throws Exception {
+        Path alias = Files.createSymbolicLink(workspace.resolve("alias"), workspace.resolve("real"));
+        Files.writeString(workspace.resolve("real/secret.txt"), "inside");
+        Files.writeString(outside.resolve("victim.txt"), "keep");
+        confinement = new WorkspaceConfinement() {
+            @Override
+            public ConfinedPath confine(String name) {
+                ConfinedPath confined = super.confine(name);
+                pointTo(alias, outside);
+                return confined;
+            }
+        };
+        confinement.workspaceRoot = workspace.toString();
+        confinement.restrictToWorkspace = true;
+
+        assertEquals("inside", swapped(alias, () -> fileTool().readFile("alias/secret.txt")).content());
+        assertTrue(swapped(alias, () -> fileTool().writeFile("alias/written.txt", "x")).success());
+        assertTrue(swapped(alias, () -> fileTool().makeDirectory("alias/made")).success());
+        assertFalse(swapped(alias, () -> fileTool().deleteFile("alias/victim.txt")).success());
+        assertTrue(swapped(alias, () -> patchTool()
+                .applyPatch("Begin Patch\nAdd File: alias/patched.txt\nx\nEnd Patch\n")).success());
+
+        assertEquals("keep", Files.readString(outside.resolve("victim.txt")));
+        for (String name : List.of("written.txt", "made", "patched.txt")) {
+            assertFalse(Files.exists(outside.resolve(name)), name);
+            assertTrue(Files.exists(workspace.resolve("real").resolve(name)), name);
+        }
+    }
+
+    private FileResult swapped(Path alias, Supplier<FileResult> call) {
+        pointTo(alias, workspace.resolve("real"));
+        return call.get();
+    }
+
+    private static void pointTo(Path link, Path target) {
+        try {
+            Files.delete(link);
+            Files.createSymbolicLink(link, target);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void aWorkspaceConfiguredThroughALinkAcceptsNamesSpelledEitherWay() throws Exception {
+        Path configured = Files.createSymbolicLink(base.resolve("configured"), workspace);
+        confinement.workspaceRoot = configured.toString();
+
+        assertEquals(workspace.resolve("real/a.txt"), confinement.confine(configured + "/real/a.txt").path());
+        assertEquals(workspace.resolve("real/a.txt"), confinement.confine(workspace + "/real/a.txt").path());
+        assertTrue(confinement.confine(configured + "/link-dir/a.txt").blocked());
+    }
+
+    @Test
+    void withTheRestrictionOffEveryPathIsResolvedAndAllowed() {
+        confinement.restrictToWorkspace = false;
+
+        assertEquals(outside.resolve("secret.txt"), confinement.confine("link-file").path());
+        assertEquals(outside, confinement.confine(outside.toString()).path());
     }
 
     @Test

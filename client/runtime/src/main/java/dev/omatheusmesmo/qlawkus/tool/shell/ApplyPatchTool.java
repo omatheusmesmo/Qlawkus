@@ -10,7 +10,6 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.config.FileConfig;
 import dev.omatheusmesmo.qlawkus.dto.FileEdit;
 import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -141,17 +140,11 @@ public class ApplyPatchTool implements ApprovalSummary {
         if (relative == null || relative.isBlank()) {
             throw new StructuredPatchParser.StructuredPatchException("Every patch operation needs a workspace-relative path.");
         }
-        SecurityResult security = confinement.check(relative);
-        if (security.blocked()) {
-            throw new StructuredPatchParser.StructuredPatchException(security.reason());
+        ConfinedPath confined = confinement.confine(relative);
+        if (confined.blocked()) {
+            throw new StructuredPatchParser.StructuredPatchException(confined.security().reason());
         }
-        Path workspace = confinement.getWorkspacePath();
-        Path resolved = confinement.resolveCanonical(relative);
-        if (resolved == null || (confinement.isRestrictToWorkspace() && !resolved.startsWith(workspace))) {
-            throw new StructuredPatchParser.StructuredPatchException(
-                    "Path escapes workspace root (" + workspace + "): " + relative);
-        }
-        return resolved;
+        return confined.path();
     }
 
     private void writeText(Path target, String content) {
