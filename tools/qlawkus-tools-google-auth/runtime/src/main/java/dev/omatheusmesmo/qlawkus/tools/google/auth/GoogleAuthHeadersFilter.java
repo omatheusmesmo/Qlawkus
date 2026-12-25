@@ -13,8 +13,12 @@ import io.quarkus.logging.Log;
 
 public class GoogleAuthHeadersFilter implements ClientRequestFilter {
 
+    private final Instance<CredentialVaultService> vaultInstance;
+
     @Inject
-    Instance<CredentialVaultService> vaultInstance;
+    public GoogleAuthHeadersFilter(Instance<CredentialVaultService> vaultInstance) {
+        this.vaultInstance = vaultInstance;
+    }
 
     @Override
     public void filter(ClientRequestContext context) throws IOException {

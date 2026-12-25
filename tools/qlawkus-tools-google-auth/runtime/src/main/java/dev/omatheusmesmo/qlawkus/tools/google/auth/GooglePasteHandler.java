@@ -23,11 +23,14 @@ public class GooglePasteHandler implements PreModelHandler {
 
     private static final String CHANNEL = "chat";
 
-    @Inject
-    GoogleAuthConfig config;
+    private final GoogleAuthConfig config;
+    private final GoogleAuthorizationService authorization;
 
     @Inject
-    GoogleAuthorizationService authorization;
+    public GooglePasteHandler(GoogleAuthConfig config, GoogleAuthorizationService authorization) {
+        this.config = config;
+        this.authorization = authorization;
+    }
 
     @Override
     public boolean claims(String text) {

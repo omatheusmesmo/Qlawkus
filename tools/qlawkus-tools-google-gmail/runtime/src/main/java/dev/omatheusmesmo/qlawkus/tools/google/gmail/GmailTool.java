@@ -43,15 +43,16 @@ import io.quarkus.logging.Log;
 @Logged
 public class GmailTool implements ApprovalSummary, ConditionalTool {
 
-    @Inject
-    GoogleGmailConfig config;
+    private final GoogleGmailConfig config;
+    private final GoogleGmailRestClient gmailClient;
+    private final GoogleApiExecutor apiExecutor;
 
     @Inject
-    @RestClient
-    GoogleGmailRestClient gmailClient;
-
-    @Inject
-    GoogleApiExecutor apiExecutor;
+    public GmailTool(GoogleGmailConfig config, @RestClient GoogleGmailRestClient gmailClient, GoogleApiExecutor apiExecutor) {
+        this.config = config;
+        this.gmailClient = gmailClient;
+        this.apiExecutor = apiExecutor;
+    }
 
     @Override
     @NoClassInterceptors

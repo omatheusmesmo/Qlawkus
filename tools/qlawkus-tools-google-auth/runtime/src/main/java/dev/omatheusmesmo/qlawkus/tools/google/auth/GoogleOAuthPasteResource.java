@@ -31,11 +31,14 @@ public class GoogleOAuthPasteResource {
 
     private static final String FIELD = "url";
 
-    @Inject
-    GoogleAuthorizationUrls urls;
+    private final GoogleAuthorizationUrls urls;
+    private final GoogleAuthorizationService authorization;
 
     @Inject
-    GoogleAuthorizationService authorization;
+    public GoogleOAuthPasteResource(GoogleAuthorizationUrls urls, GoogleAuthorizationService authorization) {
+        this.urls = urls;
+        this.authorization = authorization;
+    }
 
     @POST
     @Consumes(MediaType.APPLICATION_FORM_URLENCODED)

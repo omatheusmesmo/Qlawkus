@@ -53,7 +53,7 @@ class GoogleDiagnosticsTest {
         CredentialVaultService vault = vault(true, true, Optional.of(PASSPHRASE), true, false, false);
         doReturn(false).when(vault).hasUsableRefreshToken();
 
-        DiagnosticLine line = new GoogleDiagnostics(vault.database, vault).lines().get(0);
+        DiagnosticLine line = line(true, vault);
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("datasource=on vault=db authorized=no decrypt=failed", line.summary());
@@ -94,7 +94,7 @@ class GoogleDiagnosticsTest {
         CredentialVaultService vault = vault(false, false, Optional.empty(), true, false, false);
         doReturn(false).when(vault).keptInKeystore();
 
-        DiagnosticLine line = new GoogleDiagnostics(vault.database, vault).lines().get(0);
+        DiagnosticLine line = line(false, vault);
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());
         assertEquals("datasource=off vault=memory authorized=yes", line.summary());
@@ -131,28 +131,34 @@ class GoogleDiagnosticsTest {
     private static DiagnosticLine line(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized, boolean renewalFailing, boolean reauthRequired) {
         CredentialVaultService vault = vault(datasource, vaultEnabled, passphrase, authorized, renewalFailing, reauthRequired);
-        return new GoogleDiagnostics(vault.database, vault).lines().get(0);
+        return line(datasource, vault);
+    }
+
+    private static DiagnosticLine line(boolean datasource, CredentialVaultService vault) {
+        return new GoogleDiagnostics(database(datasource), vault).lines().getFirst();
+    }
+
+    private static GoogleAuthDatabase database(boolean active) {
+        GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
+        when(database.isActive()).thenReturn(active);
+        return database;
     }
 
     private static CredentialVaultService vault(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean authorized, boolean renewalFailing, boolean reauthRequired) {
-        GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
-        when(database.isActive()).thenReturn(datasource);
+        GoogleAuthDatabase database = database(datasource);
         GoogleVaultConfig vaultConfig = mock(GoogleVaultConfig.class);
         when(vaultConfig.enabled()).thenReturn(vaultEnabled);
         when(vaultConfig.encryptionPassphrase()).thenReturn(passphrase);
 
-        CredentialVaultService vault = new CredentialVaultService();
-        vault.database = database;
-        vault.vaultConfig = vaultConfig;
+        CredentialVaultService vault = new CredentialVaultService(vaultConfig, null, null, null, database, null, null,
+                new GoogleTokenStorage(database, vaultConfig), null);
         CredentialVaultService vaults = spy(vault);
         doReturn(authorized).when(vaults).hasCredential();
         doReturn(authorized).when(vaults).hasUsableRefreshToken();
         doReturn(renewalFailing).when(vaults).renewalFailing();
         doReturn(reauthRequired).when(vaults).reauthorizationRequired();
         doReturn(true).when(vaults).keptInKeystore();
-        vaults.database = database;
-        vaults.storage = new GoogleTokenStorage(database, vaultConfig);
         return vaults;
     }
 }

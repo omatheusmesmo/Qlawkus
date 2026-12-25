@@ -38,8 +38,7 @@ class GoogleAuthToolPersistenceTest {
     }
 
     private static GoogleAuthTool toolWith(CredentialVaultService vault) {
-        GoogleAuthTool tool = new GoogleAuthTool();
-        tool.vault = vault;
+        GoogleAuthTool tool = new GoogleAuthTool(null, vault, null);
         tool.onRefreshTokenCaptured(new RefreshTokenCapturedEvent(REFRESH_TOKEN, "scope"));
         return tool;
     }

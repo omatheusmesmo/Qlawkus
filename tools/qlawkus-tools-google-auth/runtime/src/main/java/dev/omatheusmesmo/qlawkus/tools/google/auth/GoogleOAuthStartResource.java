@@ -33,8 +33,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class GoogleOAuthStartResource {
 
+    private final GoogleAuthorizationUrls authorizationUrls;
+
     @Inject
-    GoogleAuthorizationUrls authorizationUrls;
+    public GoogleOAuthStartResource(GoogleAuthorizationUrls authorizationUrls) {
+        this.authorizationUrls = authorizationUrls;
+    }
 
     @GET
     @Produces(MediaType.TEXT_HTML)

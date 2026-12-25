@@ -87,18 +87,19 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
     private static final Map<String, DayOfWeek> DAYS_BY_CODE = Arrays.stream(DayOfWeek.values())
             .collect(Collectors.toMap(day -> day.name().substring(0, 2), day -> day));
 
-    @Inject
-    GoogleCalendarConfig config;
+    private final GoogleCalendarConfig config;
+    private final GoogleCalendarRestClient calendarClient;
+    private final TimezoneNormalizer timezoneNormalizer;
+    private final GoogleApiExecutor apiExecutor;
 
     @Inject
-    @RestClient
-    GoogleCalendarRestClient calendarClient;
-
-    @Inject
-    TimezoneNormalizer timezoneNormalizer;
-
-    @Inject
-    GoogleApiExecutor apiExecutor;
+    public CalendarTool(GoogleCalendarConfig config, @RestClient GoogleCalendarRestClient calendarClient,
+            TimezoneNormalizer timezoneNormalizer, GoogleApiExecutor apiExecutor) {
+        this.config = config;
+        this.calendarClient = calendarClient;
+        this.timezoneNormalizer = timezoneNormalizer;
+        this.apiExecutor = apiExecutor;
+    }
 
     @Override
     @NoClassInterceptors

@@ -24,8 +24,12 @@ public class GoogleKeystoreCredential {
     private static final String GRANTED_SCOPES = "grantedScopes";
     private static final String REAUTHORIZATION_REQUIRED = "reauthorizationRequired";
 
+    private final KeystoreSecretWriter keystore;
+
     @Inject
-    KeystoreSecretWriter keystore;
+    public GoogleKeystoreCredential(KeystoreSecretWriter keystore) {
+        this.keystore = keystore;
+    }
 
     Optional<Stored> load() {
         return keystore.readSecret(ALIAS).map(GoogleKeystoreCredential::parse);

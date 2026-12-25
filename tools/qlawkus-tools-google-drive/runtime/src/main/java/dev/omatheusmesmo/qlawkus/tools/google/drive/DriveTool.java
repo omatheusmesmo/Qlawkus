@@ -36,23 +36,22 @@ import io.quarkus.logging.Log;
 @Logged
 public class DriveTool implements ApprovalSummary, ConditionalTool {
 
-    @Inject
-    GoogleDriveConfig config;
+    private final GoogleDriveConfig config;
+    private final GoogleDriveRestClient driveClient;
+    private final GoogleDriveUploadClient uploadClient;
+    private final GoogleDriveDownloadClient downloadClient;
+    private final GoogleApiExecutor apiExecutor;
 
     @Inject
-    @RestClient
-    GoogleDriveRestClient driveClient;
-
-    @Inject
-    @RestClient
-    GoogleDriveUploadClient uploadClient;
-
-    @Inject
-    @RestClient
-    GoogleDriveDownloadClient downloadClient;
-
-    @Inject
-    GoogleApiExecutor apiExecutor;
+    public DriveTool(GoogleDriveConfig config, @RestClient GoogleDriveRestClient driveClient,
+            @RestClient GoogleDriveUploadClient uploadClient, @RestClient GoogleDriveDownloadClient downloadClient,
+            GoogleApiExecutor apiExecutor) {
+        this.config = config;
+        this.driveClient = driveClient;
+        this.uploadClient = uploadClient;
+        this.downloadClient = downloadClient;
+        this.apiExecutor = apiExecutor;
+    }
 
     @Override
     @NoClassInterceptors

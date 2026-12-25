@@ -21,17 +21,20 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class GoogleInvalidGrantNotifier {
 
-    @Inject
-    Instance<GoogleAuthorizationUrls> authorizationUrlsInstance;
+    private final Instance<GoogleAuthorizationUrls> authorizationUrlsInstance;
+    private final Instance<OwnerChatDirectory> ownerChatsInstance;
+    private final Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
+    private final Event<WorkflowResultReadyEvent> results;
 
     @Inject
-    Instance<OwnerChatDirectory> ownerChatsInstance;
-
-    @Inject
-    Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
-
-    @Inject
-    Event<WorkflowResultReadyEvent> results;
+    public GoogleInvalidGrantNotifier(Instance<GoogleAuthorizationUrls> authorizationUrlsInstance,
+            Instance<OwnerChatDirectory> ownerChatsInstance, Instance<GoogleAuthDeliveryContext> deliveryContextInstance,
+            Event<WorkflowResultReadyEvent> results) {
+        this.authorizationUrlsInstance = authorizationUrlsInstance;
+        this.ownerChatsInstance = ownerChatsInstance;
+        this.deliveryContextInstance = deliveryContextInstance;
+        this.results = results;
+    }
 
     public boolean notifyOwner() {
         if (authorizationUrlsInstance == null || authorizationUrlsInstance.isUnsatisfied()) {

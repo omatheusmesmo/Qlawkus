@@ -98,8 +98,6 @@ class GoogleNotConnectedMessageTest {
         Instance<CredentialVaultService> instance = mock(Instance.class);
         when(instance.isUnsatisfied()).thenReturn(vault == null);
         when(instance.get()).thenReturn(vault);
-        GoogleApiExecutor executor = new GoogleApiExecutor();
-        executor.vaultInstance = instance;
-        return executor;
+        return new GoogleApiExecutor(instance, null, null, null);
     }
 }

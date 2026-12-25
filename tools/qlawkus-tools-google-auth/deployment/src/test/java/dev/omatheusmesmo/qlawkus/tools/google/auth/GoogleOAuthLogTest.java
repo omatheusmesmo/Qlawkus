@@ -26,7 +26,7 @@ class GoogleOAuthLogTest {
 
     @Test
     void aDeclinedConsentLogsTheCodeAndItsActionButNeverTheProviderDescription() {
-        GoogleAuthorizationService service = new GoogleAuthorizationService();
+        GoogleAuthorizationService service = service(null, null);
 
         List<String> lines = warnings(() -> service.complete(null, null, "access_denied", PROVIDER_TEXT, "callback"));
 
@@ -37,7 +37,7 @@ class GoogleOAuthLogTest {
 
     @Test
     void anUnsafeErrorCodeIsLoggedAsUnknownNeverAsRawText() {
-        GoogleAuthorizationService service = new GoogleAuthorizationService();
+        GoogleAuthorizationService service = service(null, null);
 
         List<String> lines = warnings(() -> service.complete(null, null, "ya29 raw token", PROVIDER_TEXT, "chat"));
 
@@ -49,13 +49,12 @@ class GoogleOAuthLogTest {
 
     @Test
     void aRejectedCodeExchangeLogsTheProviderCodeButNeverItsDescription() {
-        GoogleAuthorizationService service = new GoogleAuthorizationService();
-        service.config = mock(GoogleAuthConfig.class);
-        service.stateStore = mock(GoogleOAuthStateStore.class);
-        when(service.stateStore.consume("state-1")).thenReturn(new GoogleOAuthState());
-        service.oauthClient = mock(GoogleDeviceFlowClient.class);
-        when(service.oauthClient.exchangeAuthorizationCode(any(), any(), any(), any(), any(), any()))
+        GoogleOAuthStateStore stateStore = mock(GoogleOAuthStateStore.class);
+        when(stateStore.consume("state-1")).thenReturn(new GoogleOAuthState());
+        GoogleDeviceFlowClient oauthClient = mock(GoogleDeviceFlowClient.class);
+        when(oauthClient.exchangeAuthorizationCode(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new TokenResponse(null, null, null, 0, "invalid_grant", PROVIDER_TEXT));
+        GoogleAuthorizationService service = service(oauthClient, stateStore);
 
         List<String> lines = errors(() -> service.complete("code-1", "state-1", null, null, "callback"));
 
@@ -70,9 +69,9 @@ class GoogleOAuthLogTest {
 
     @Test
     void aSpentStateLogsTheActionToStartAgain() {
-        GoogleAuthorizationService service = new GoogleAuthorizationService();
-        service.stateStore = mock(GoogleOAuthStateStore.class);
-        when(service.stateStore.consume("state-1")).thenReturn(null);
+        GoogleOAuthStateStore stateStore = mock(GoogleOAuthStateStore.class);
+        when(stateStore.consume("state-1")).thenReturn(null);
+        GoogleAuthorizationService service = service(null, stateStore);
 
         List<String> lines = warnings(() -> service.complete("code-1", "state-1", null, null, "console"));
 
@@ -82,14 +81,19 @@ class GoogleOAuthLogTest {
 
     @Test
     void aMissingOauthClientLogsTheActionToConfigureOne() {
-        GoogleOAuthStartResource resource = new GoogleOAuthStartResource();
-        resource.authorizationUrls = mock(GoogleAuthorizationUrls.class);
-        when(resource.authorizationUrls.clientConfigured()).thenReturn(false);
+        GoogleAuthorizationUrls authorizationUrls = mock(GoogleAuthorizationUrls.class);
+        when(authorizationUrls.clientConfigured()).thenReturn(false);
+        GoogleOAuthStartResource resource = new GoogleOAuthStartResource(authorizationUrls);
 
         List<String> lines = warnings(resource::start);
 
         assertEquals(List.of("GoogleOAuthStart: authorization requested but no OAuth client is configured. "
                 + "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, then restart."), lines);
+    }
+
+    private static GoogleAuthorizationService service(GoogleDeviceFlowClient oauthClient, GoogleOAuthStateStore stateStore) {
+        return new GoogleAuthorizationService(mock(GoogleAuthConfig.class), oauthClient, stateStore, null, null, null, null,
+                null);
     }
 
     private static void assertNoPlantedText(List<String> lines, String planted) {

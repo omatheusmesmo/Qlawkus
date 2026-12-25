@@ -18,8 +18,12 @@ import jakarta.ws.rs.core.Response;
 @PermitAll
 public class GoogleOAuthCallbackResource {
 
+    private final GoogleAuthorizationService authorization;
+
     @Inject
-    GoogleAuthorizationService authorization;
+    public GoogleOAuthCallbackResource(GoogleAuthorizationService authorization) {
+        this.authorization = authorization;
+    }
 
     @GET
     @Produces(MediaType.TEXT_HTML)

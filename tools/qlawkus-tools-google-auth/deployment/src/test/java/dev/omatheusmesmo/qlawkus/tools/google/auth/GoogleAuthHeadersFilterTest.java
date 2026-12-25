@@ -69,9 +69,7 @@ class GoogleAuthHeadersFilterTest {
         Instance<CredentialVaultService> instance = mock(Instance.class);
         when(instance.isUnsatisfied()).thenReturn(vault == null);
         when(instance.get()).thenReturn(vault);
-        GoogleAuthHeadersFilter filter = new GoogleAuthHeadersFilter();
-        filter.vaultInstance = instance;
-        return filter;
+        return new GoogleAuthHeadersFilter(instance);
     }
 
     private static ClientRequestContext context() {

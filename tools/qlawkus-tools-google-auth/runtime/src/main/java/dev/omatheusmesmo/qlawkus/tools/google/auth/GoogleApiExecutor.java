@@ -33,17 +33,20 @@ public class GoogleApiExecutor {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Pattern HEADER_SCOPE = Pattern.compile("scope=\"([^\"]+)\"");
 
-    @Inject
-    Instance<CredentialVaultService> vaultInstance;
+    private final Instance<CredentialVaultService> vaultInstance;
+    private final Instance<GoogleAuthorizationUrls> authorizationUrlsInstance;
+    private final Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
+    private final Instance<GoogleScopes> googleScopesInstance;
 
     @Inject
-    Instance<GoogleAuthorizationUrls> authorizationUrlsInstance;
-
-    @Inject
-    Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
-
-    @Inject
-    Instance<GoogleScopes> googleScopesInstance;
+    public GoogleApiExecutor(Instance<CredentialVaultService> vaultInstance,
+            Instance<GoogleAuthorizationUrls> authorizationUrlsInstance,
+            Instance<GoogleAuthDeliveryContext> deliveryContextInstance, Instance<GoogleScopes> googleScopesInstance) {
+        this.vaultInstance = vaultInstance;
+        this.authorizationUrlsInstance = authorizationUrlsInstance;
+        this.deliveryContextInstance = deliveryContextInstance;
+        this.googleScopesInstance = googleScopesInstance;
+    }
 
     /** Whether an account was connected, so that a Google tool has something to work with. */
     public boolean connected() {

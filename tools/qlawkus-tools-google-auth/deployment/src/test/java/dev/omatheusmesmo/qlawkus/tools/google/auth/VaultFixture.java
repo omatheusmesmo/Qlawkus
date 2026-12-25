@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import io.quarkus.scheduler.Scheduler;
+
 /**
  * A vault whose database, vault settings and keystore state are planted, with the token calls stubbed off.
  * {@code keptInKeystore} is the keystore state: false is the memory-only case the owner is warned about.
@@ -18,16 +20,19 @@ final class VaultFixture {
 
     static CredentialVaultService vault(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
             boolean keptInKeystore) {
+        return vault(datasource, vaultEnabled, passphrase, keptInKeystore, null, null);
+    }
+
+    static CredentialVaultService vault(boolean datasource, boolean vaultEnabled, Optional<String> passphrase,
+            boolean keptInKeystore, GoogleKeystoreCredential keystore, Scheduler scheduler) {
         GoogleAuthDatabase database = mock(GoogleAuthDatabase.class);
         when(database.isActive()).thenReturn(datasource);
         GoogleVaultConfig vaultConfig = mock(GoogleVaultConfig.class);
         when(vaultConfig.enabled()).thenReturn(vaultEnabled);
         when(vaultConfig.encryptionPassphrase()).thenReturn(passphrase);
 
-        CredentialVaultService vault = new CredentialVaultService();
-        vault.database = database;
-        vault.vaultConfig = vaultConfig;
-        vault.storage = new GoogleTokenStorage(database, vaultConfig);
+        CredentialVaultService vault = new CredentialVaultService(vaultConfig, null, null, scheduler, database, null,
+                keystore, new GoogleTokenStorage(database, vaultConfig), null);
         CredentialVaultService vaults = spy(vault);
         doReturn(keptInKeystore).when(vaults).keptInKeystore();
         doReturn(false).when(vaults).hasCredential();

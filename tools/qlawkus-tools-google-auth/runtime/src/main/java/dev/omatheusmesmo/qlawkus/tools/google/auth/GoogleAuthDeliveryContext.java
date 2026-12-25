@@ -10,8 +10,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class GoogleAuthDeliveryContext {
 
+    private final Instance<AgentDeliveryContext> agentDeliveryContext;
+
     @Inject
-    Instance<AgentDeliveryContext> agentDeliveryContext;
+    public GoogleAuthDeliveryContext(Instance<AgentDeliveryContext> agentDeliveryContext) {
+        this.agentDeliveryContext = agentDeliveryContext;
+    }
 
     public String memoryId() {
         if (agentDeliveryContext.isUnsatisfied()) {
