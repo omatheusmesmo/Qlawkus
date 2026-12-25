@@ -41,6 +41,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.tool.GuardedToolExecutors;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolContributor;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
@@ -111,10 +112,8 @@ class ContributorApprovalResumeTest {
                         .build();
             }
         };
-        provider = new QlawToolProvider();
-        provider.extensionTools = emptyInstance();
-        provider.contributors = singleInstance(contributor);
-        injectProviderDependencies(provider);
+        provider = new QlawToolProvider(emptyInstance(), singleInstance(contributor), null, null, permissions, delivery,
+                null, null, executors());
         service = newService();
         permissionService = new PermissionService(permissions, permissionFile,
                 new PermissionAuditLog(root.resolve("permissions"), 50), service, approvalPolicy,
@@ -130,34 +129,18 @@ class ContributorApprovalResumeTest {
         return created;
     }
 
-    private void injectProviderDependencies(QlawToolProvider target) {
-        try {
-            setField(target, "meters", AgentMeters.disabled());
-            StreamedToolContext streamed = mock(StreamedToolContext.class);
-            when(streamed.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
-            setField(target, "streamedTools", streamed);
-            setField(target, "redactor", null);
-            setField(target, "quarantine", null);
-            setField(target, "permissions", permissions);
-            setField(target, "approvals", service);
-            setField(target, "approvalPolicy", approvalPolicy);
-            setField(target, "delivery", delivery);
-            setField(target, "tracer", emptyInstance());
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
-    }
-
-    private void attachServiceToProvider() {
-        try {
-            setField(provider, "approvals", service);
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
-        }
+    /** The gate asks for {@link #service} on each call: the service needs the provider first, and tests replace it. */
+    private GuardedToolExecutors executors() {
+        StreamedToolContext streamed = mock(StreamedToolContext.class);
+        when(streamed.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
+        ApprovalGate gate = mock(ApprovalGate.class);
+        when(gate.requestApproval(any(), any(), any(), any())).thenAnswer(call -> service.requestApproval(
+                call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
+        return new GuardedToolExecutors(AgentMeters.disabled(), streamed, null, null, null, gate, approvalPolicy, null,
+                delivery, null, null, emptyInstance());
     }
 
     private ToolExecutor catalogExecutor() {
-        attachServiceToProvider();
         ToolProviderResult result = provider.provideTools(null);
         return result.tools().entrySet().stream()
                 .filter(entry -> entry.getKey().name().equals(TOOL))
@@ -310,12 +293,6 @@ class ContributorApprovalResumeTest {
                 store.find("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb").orElseThrow().status());
         assertEquals(0, calls.size());
         assertEquals(2, notifier.origin.size());
-    }
-
-    private static void setField(Object target, String name, Object value) throws ReflectiveOperationException {
-        var field = QlawToolProvider.class.getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
     }
 
     @SuppressWarnings("unchecked")

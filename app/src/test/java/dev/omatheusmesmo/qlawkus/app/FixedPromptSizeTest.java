@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,7 @@ import dev.langchain4j.agent.tool.ToolSpecifications;
 import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
-import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.arc.Subclass;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -61,7 +62,8 @@ class FixedPromptSizeTest {
     AgentService agent;
 
     @Inject
-    QlawToolProvider tools;
+    @QlawTool
+    Instance<Object> tools;
 
     RequestLog requests;
 
@@ -92,7 +94,7 @@ class FixedPromptSizeTest {
                 .filter(request -> !request.path("tools").isEmpty()).findFirst().orElseThrow()
                 .path("tools").valueStream().map(tool -> tool.at("/function/name").asString())
                 .collect(Collectors.toSet());
-        Set<String> waiting = ClientProxy.unwrap(tools).extensionTools.stream().map(ClientProxy::unwrap)
+        Set<String> waiting = tools.stream().map(ClientProxy::unwrap)
                 .filter(FollowUpTools.class::isInstance)
                 .flatMap(bean -> ((FollowUpTools) bean).followUps().stream()).collect(Collectors.toSet());
 
@@ -108,7 +110,7 @@ class FixedPromptSizeTest {
     @Test
     void noToolDefinitionIsLongerThanItsLimit() {
         List<String> tooLong = new ArrayList<>();
-        for (Object proxy : ClientProxy.unwrap(tools).extensionTools) {
+        for (Object proxy : tools) {
             Object bean = ClientProxy.unwrap(proxy);
             Class<?> type = bean instanceof Subclass ? bean.getClass().getSuperclass() : bean.getClass();
             for (ToolSpecification tool : ToolSpecifications.toolSpecificationsFrom(type)) {

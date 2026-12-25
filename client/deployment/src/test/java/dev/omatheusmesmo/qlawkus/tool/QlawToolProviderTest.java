@@ -21,12 +21,12 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProvider;
+import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
-import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
@@ -70,6 +70,20 @@ class QlawToolProviderTest {
         }
     }
 
+    @ApplicationScoped
+    static class RemoteTools implements QlawToolContributor {
+
+        static volatile List<String> names = List.of();
+
+        @Override
+        public ToolProviderResult provideTools(ToolProviderRequest request) {
+            ToolProviderResult.Builder tools = ToolProviderResult.builder();
+            names.forEach(name -> tools.add(ToolSpecification.builder().name(name).description("test").build(),
+                    (call, memoryId) -> "ok"));
+            return tools.build();
+        }
+    }
+
     @Test
     void aToolThatCannotWorkNowIsLeftOutUntilItCan() {
         try {
@@ -85,16 +99,14 @@ class QlawToolProviderTest {
 
     @Test
     void provideTools_returnsEmptyWhenNoExtensionTools() {
-        QlawToolProvider emptyProvider = new QlawToolProvider();
         @SuppressWarnings("unchecked")
-        Instance<Object> unsatisfied = Mockito.mock(Instance.class);
-        Mockito.when(unsatisfied.isUnsatisfied()).thenReturn(true);
-
-        emptyProvider.extensionTools = unsatisfied;
+        Instance<Object> noTools = Mockito.mock(Instance.class);
+        Mockito.when(noTools.isUnsatisfied()).thenReturn(true);
         @SuppressWarnings("unchecked")
         Instance<QlawToolContributor> noContributors = Mockito.mock(Instance.class);
         Mockito.when(noContributors.isUnsatisfied()).thenReturn(true);
-        emptyProvider.contributors = noContributors;
+        QlawToolProvider emptyProvider = new QlawToolProvider(noTools, noContributors, null, null, null, null, null, null,
+                null);
 
         ToolProviderResult result = emptyProvider.provideTools(null);
 
@@ -121,29 +133,17 @@ class QlawToolProviderTest {
 
     @Test
     void toolsKeepOneOrderAndContributedOnesFollowTheExtensionsOwn() {
-        QlawToolProvider bean = ClientProxy.unwrap(provider);
-        Instance<QlawToolContributor> original = bean.contributors;
         List<String> own = orderedNames();
-        @SuppressWarnings("unchecked")
-        Instance<QlawToolContributor> remote = Mockito.mock(Instance.class);
-        QlawToolContributor last = request -> contribution("aaa_remote_b");
-        QlawToolContributor first = request -> contribution("aaa_remote_a");
-        Mockito.when(remote.iterator()).thenAnswer(ignored -> List.of(last, first).iterator());
         try {
-            bean.contributors = remote;
+            RemoteTools.names = List.of("aaa_remote_b", "aaa_remote_a");
 
             List<String> expected = new ArrayList<>(own.stream().sorted().toList());
             expected.addAll(List.of("aaa_remote_a", "aaa_remote_b"));
             assertTrue(own.size() > 2, "too few tools to have an order: " + own);
             assertEquals(expected, orderedNames());
         } finally {
-            bean.contributors = original;
+            RemoteTools.names = List.of();
         }
-    }
-
-    private static ToolProviderResult contribution(String name) {
-        return ToolProviderResult.builder().add(ToolSpecification.builder().name(name).description("test").build(),
-                (request, memoryId) -> "ok").build();
     }
 
     @Test

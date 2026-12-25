@@ -21,8 +21,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.agent.tool.ToolSpecifications;
@@ -35,26 +33,11 @@ import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
-import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
-import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
-import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardToolExecutor;
-import dev.omatheusmesmo.qlawkus.tool.shell.FileTool;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
-import io.opentelemetry.api.trace.Tracer;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.logging.Log;
 
@@ -70,84 +53,36 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         }
     };
 
-    @Inject
-    @QlawTool
-    public Instance<Object> extensionTools;
+    private final Instance<Object> extensionTools;
+    private final Instance<QlawToolContributor> contributors;
+    private final Instance<ToolAvailability> availability;
+    private final ToolQuarantine quarantine;
+    private final ToolPermissions permissions;
+    private final AgentDeliveryContext delivery;
+    private final Toolkits toolkits;
+    private final AgentConfig config;
+    private final GuardedToolExecutors executors;
 
     @Inject
-    public Instance<QlawToolContributor> contributors;
-
-    @Inject
-    Instance<ToolAvailability> availability;
-
-    @Inject
-    Instance<ToolCallVeto> vetoes;
-
-    @Inject
-    Instance<CrewNoteDelivery> noteDelivery;
-
-    @Inject
-    AgentMeters meters;
-
-    @Inject
-    StreamedToolContext streamedTools;
-
-    @Inject
-    SecretRedactor redactor;
-
-    @Inject
-    ToolQuarantine quarantine;
-
-    @Inject
-    RereadGuard rereads;
-
-    @Inject
-    ToolPermissions permissions;
-
-    @Inject
-    ApprovalGate approvals;
-
-    @Inject
-    ApprovalPolicy approvalPolicy;
-
-    @Inject
-    UnseenAddressGuard addresses;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    Toolkits toolkits;
-
-    @Inject
-    AgentConfig config;
-
-    @Inject
-    Instance<Tracer> tracer;
-
-    @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-arguments", defaultValue = "false")
-    boolean includeToolArguments;
-
-    @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-result", defaultValue = "false")
-    boolean includeToolResult;
+    public QlawToolProvider(@QlawTool Instance<Object> extensionTools, Instance<QlawToolContributor> contributors,
+            Instance<ToolAvailability> availability, ToolQuarantine quarantine, ToolPermissions permissions,
+            AgentDeliveryContext delivery, Toolkits toolkits, AgentConfig config, GuardedToolExecutors executors) {
+        this.extensionTools = extensionTools;
+        this.contributors = contributors;
+        this.availability = availability;
+        this.quarantine = quarantine;
+        this.permissions = permissions;
+        this.delivery = delivery;
+        this.toolkits = toolkits;
+        this.config = config;
+        this.executors = executors;
+    }
 
     /**
-     * The chain for each {@code @QlawTool} tool is
-     * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}. The veto refuses every
-     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits
-     * under the bridge
-     * because it reads the delivery values the bridge restores on the streaming path, and under the
-     * meters so a gated call is still counted and traced as the call the model made, even though it does
-     * not run. {@code readFile} has a {@link RereadGuardToolExecutor} directly around its default executor, so the file
-     * is read and every other rule applies before a pointer can replace the text. Tools an external contributor supplies go
-     * through the same gate and quarantine, and an approved
-     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so
-     * that a call the owner
-     * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
-     * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
-     * the permission matrix denies is left out the same way, including the tools an external contributor
-     * supplies; {@code ask} is enforced by the gate for both kinds. So is every tool of a {@link ConditionalTool}
-     * bean that cannot work now.
+     * The tools of this round, each with its rules around it ({@link GuardedToolExecutors}). A quarantined tool is left
+     * out of the catalog here, on every turn, rather than rejected when the model calls it. A tool the permission matrix
+     * denies is left out the same way, including the tools an external contributor supplies. So is every tool of a
+     * {@link ConditionalTool} bean that cannot work now.
      *
      * <p>
      * The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
@@ -204,8 +139,9 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     List<OfferedTool> target = followUp ? followingUp : group;
                     QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
                     boolean capture = declaration == null || declaration.capturePayload();
-                    ToolExecutor invoker = guardRereads(tool, spec.name(), new DefaultToolExecutor(tool, entry.method()));
-                    target.add(offered(names, spec, gated(spec.name(), invoker), capture));
+                    ToolExecutor invoker = executors.withoutRereads(tool, spec.name(),
+                            new DefaultToolExecutor(tool, entry.method()));
+                    target.add(offered(names, spec, invoker, capture));
                     Log.debugf("Registered extension tool: %s from %s", spec.name(), beanClass.getSimpleName());
                 }
             }
@@ -226,7 +162,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
                     if (quarantine != null && quarantine.isQuarantined(spec.name())) {
                         return;
                     }
-                    contributed.add(offered(names, spec, gated(spec.name(), executor), false));
+                    contributed.add(offered(names, spec, executor, false));
                 });
             }
         }
@@ -309,18 +245,6 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         return false;
     }
 
-    private ToolExecutor gated(String name, ToolExecutor invoker) {
-        ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
-        ApprovalToolExecutor.CallHold hold = addresses == null ? ApprovalToolExecutor.CallHold.NONE : addresses::holds;
-        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, hold, approvals, delivery);
-    }
-
-    private ToolExecutor guardRereads(Object tool, String name, ToolExecutor invoker) {
-        return rereads != null && rereads.enabled() && tool instanceof FileTool && name.equals(FileTool.READ_FILE)
-                ? new RereadGuardToolExecutor(invoker, rereads)
-                : invoker;
-    }
-
     private boolean isDenied(String toolName) {
         return permissions != null && permissions.levelOf(toolName) == PermissionLevel.DENY;
     }
@@ -330,18 +254,7 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
         if (!names.add(spec.name())) {
             throw new IllegalStateException("Duplicate tool name: " + spec.name());
         }
-        ToolExecutor noted = wrapNotes(executor);
-        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(noted, vetoes, delivery),
-                streamedTools);
-        return new OfferedTool(spec,
-                traced(spec.name(), new MeteredToolExecutor(spec.name(), bridged, meters, redactor), capturePayload));
-    }
-
-    private ToolExecutor wrapNotes(ToolExecutor executor) {
-        if (noteDelivery == null || noteDelivery.isUnsatisfied()) {
-            return executor;
-        }
-        return new CrewNoteToolExecutor(executor, delivery, noteDelivery.get());
+        return new OfferedTool(spec, executors.guarded(spec.name(), executor, capturePayload));
     }
 
     @Override
@@ -381,20 +294,6 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
             }
         }
         return Optional.empty();
-    }
-
-    /**
-     * Wraps the executor in a span when a tracer exists, which is exactly when the
-     * {@code observability} capability is selected. The argument and result switches are upstream's
-     * own for local tools. External contributions never capture payloads, even when those switches
-     * are enabled.
-     */
-    private ToolExecutor traced(String name, ToolExecutor executor, boolean capturePayload) {
-        if (!tracer.isResolvable()) {
-            return executor;
-        }
-        return new TracedToolExecutor(name, executor, tracer.get(),
-                capturePayload && includeToolArguments, capturePayload && includeToolResult);
     }
 
     static Class<?> resolveBeanClass(Object tool) {

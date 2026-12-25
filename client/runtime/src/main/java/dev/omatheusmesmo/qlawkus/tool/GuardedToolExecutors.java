@@ -1,0 +1,128 @@
+package dev.omatheusmesmo.qlawkus.tool;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.shell.FileTool;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
+import io.opentelemetry.api.trace.Tracer;
+
+/**
+ * Puts the rules every tool call goes through around the executor of a tool:
+ * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}.
+ *
+ * <p>
+ * The veto refuses every call of a conversation whose work is over (a cancelled crew worker), before the gate can queue
+ * a request. The gate sits under the bridge because it reads the delivery values the bridge restores on the streaming
+ * path, and under the meters so a gated call is still counted and traced as the call the model made, even though it
+ * does not run. The quarantine sits under the gate so that a call the owner refused, or that is still waiting, never
+ * counts as the tool failing. Tools an external contributor supplies go through the same rules, and an approved call is
+ * resumed by asking the contributors again for the executor of that name.
+ */
+@ApplicationScoped
+public class GuardedToolExecutors {
+
+    @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-arguments", defaultValue = "false")
+    boolean includeToolArguments;
+
+    @ConfigProperty(name = "quarkus.langchain4j.tracing.include-tool-result", defaultValue = "false")
+    boolean includeToolResult;
+
+    private final AgentMeters meters;
+    private final StreamedToolContext streamedTools;
+    private final SecretRedactor redactor;
+    private final ToolQuarantine quarantine;
+    private final RereadGuard rereads;
+    private final ApprovalGate approvals;
+    private final ApprovalPolicy approvalPolicy;
+    private final UnseenAddressGuard addresses;
+    private final AgentDeliveryContext delivery;
+    private final Instance<ToolCallVeto> vetoes;
+    private final Instance<CrewNoteDelivery> noteDelivery;
+    private final Instance<Tracer> tracer;
+
+    @Inject
+    public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
+            ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
+            UnseenAddressGuard addresses, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
+            Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer) {
+        this.meters = meters;
+        this.streamedTools = streamedTools;
+        this.redactor = redactor;
+        this.quarantine = quarantine;
+        this.rereads = rereads;
+        this.approvals = approvals;
+        this.approvalPolicy = approvalPolicy;
+        this.addresses = addresses;
+        this.delivery = delivery;
+        this.vetoes = vetoes;
+        this.noteDelivery = noteDelivery;
+        this.tracer = tracer;
+    }
+
+    /**
+     * The executor the model's calls go to. The arguments and the result reach the trace only when
+     * {@code capturePayload} and the switches of the tracing extension both allow it.
+     */
+    ToolExecutor guarded(String name, ToolExecutor invoker, boolean capturePayload) {
+        ToolExecutor noted = wrapNotes(gated(name, invoker));
+        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(noted, vetoes, delivery),
+                streamedTools);
+        return traced(name, new MeteredToolExecutor(name, bridged, meters, redactor), capturePayload);
+    }
+
+    /**
+     * {@code readFile} with a {@link RereadGuardToolExecutor} directly around its default executor, so the file is read
+     * and every other rule applies before a pointer can replace the text; any other tool as it is.
+     */
+    ToolExecutor withoutRereads(Object tool, String name, ToolExecutor invoker) {
+        return rereads != null && rereads.enabled() && tool instanceof FileTool && name.equals(FileTool.READ_FILE)
+                ? new RereadGuardToolExecutor(invoker, rereads)
+                : invoker;
+    }
+
+    private ToolExecutor gated(String name, ToolExecutor invoker) {
+        ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
+        ApprovalToolExecutor.CallHold hold = addresses == null ? ApprovalToolExecutor.CallHold.NONE : addresses::holds;
+        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, hold, approvals, delivery);
+    }
+
+    private ToolExecutor wrapNotes(ToolExecutor executor) {
+        if (noteDelivery == null || noteDelivery.isUnsatisfied()) {
+            return executor;
+        }
+        return new CrewNoteToolExecutor(executor, delivery, noteDelivery.get());
+    }
+
+    /**
+     * Wraps the executor in a span when a tracer exists, which is exactly when the
+     * {@code observability} capability is selected. The argument and result switches are upstream's
+     * own for local tools. External contributions never capture payloads, even when those switches
+     * are enabled.
+     */
+    private ToolExecutor traced(String name, ToolExecutor executor, boolean capturePayload) {
+        if (!tracer.isResolvable()) {
+            return executor;
+        }
+        return new TracedToolExecutor(name, executor, tracer.get(),
+                capturePayload && includeToolArguments, capturePayload && includeToolResult);
+    }
+}
