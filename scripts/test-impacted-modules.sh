@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Logic test for .github/filter-modules.sh and .github/impacted-pl.sh, the two scripts that turn the
-# Scalpel impacted set into the pull request test matrices. Usage: scripts/test-impacted-modules.sh
+# Logic test for .github/filter-modules.sh, .github/impacted-pl.sh and .github/native-modules.sh, the
+# scripts that turn the Scalpel impacted set into the pull request test matrices. Usage: scripts/test-impacted-modules.sh
 set -uo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 filter="${root}/.github/filter-modules.sh"
 narrow="${root}/.github/impacted-pl.sh"
 unowned="${root}/.github/unowned-changes.sh"
+native="${root}/.github/native-modules.sh"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 failures=0
@@ -61,6 +62,16 @@ expect "a root file and a directory with no pom are unowned" \
   "$(printf 'run.sh\ndocker/postgres-init/01.sql')" "$(bash "${unowned}" "${work}/report.json" "${work}/repo")"
 report '[]'
 expect "no changed files is not an unowned change" "" "$(bash "${unowned}" "${work}/report.json" "${work}/repo")"
+
+mkdir -p "${work}/its/"{app,library,jvmonly}
+echo '<project><packaging>quarkus</packaging></project>' > "${work}/its/app/pom.xml"
+echo '<project><artifactId>library</artifactId></project>' > "${work}/its/library/pom.xml"
+echo '<project><packaging>quarkus</packaging><quarkus.native.enabled>false</quarkus.native.enabled></project>' \
+  > "${work}/its/jvmonly/pom.xml"
+expect "only the modules that build a native image get a native job" \
+  '["app"]' "$(bash "${native}" "${work}/its" '["library","app","jvmonly"]')"
+expect "a module with no pom keeps its native job" '["gone"]' "$(bash "${native}" "${work}/its" '["gone"]')"
+expect "no candidates is an empty matrix" '[]' "$(bash "${native}" "${work}/its" '[]')"
 
 if [ "${failures}" -gt 0 ]; then
   echo "${failures} check(s) failed"

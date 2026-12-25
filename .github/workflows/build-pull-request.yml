@@ -166,6 +166,7 @@ jobs:
             | sort -u \
             | jq -R -s -c 'split("\n")[:-1]')
           IT_MODULES=$(bash "$FILTER" "$IMPACTED" "integration-tests" "$IT_MODULES")
+          IT_MODULES=$(bash .github/native-modules.sh integration-tests "$IT_MODULES")
 
           if [ "$(cat "$IMPACTED")" = "ALL" ]; then
             SCALPEL_IMPACTED=ALL
