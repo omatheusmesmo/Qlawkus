@@ -75,6 +75,8 @@ sequenceDiagram
 
 The model call in that flow goes through a chain of tiers. The primary model answers while it is healthy; once its retries are exhausted and its circuit breaker opens, the secondary model of the same provider answers, and the local Ollama model is the last resort. A model the provider does not serve (404 or 410) goes to the next tier at once, without retries. A rejected key (401 or 403) is not handed on, since the secondary uses the same key and a local answer would hide the problem. Readiness names the status in both cases. Background work runs on its own workload with its own breaker, so a nightly job that trips a rate limit never opens the one the owner's next message uses.
 
+A full workload rejects extra chat and embedding calls immediately. These local rejections do not count toward opening the provider's circuit breaker. The default batch policy skips the rejected call. Set `qlawkus.model.workload.batch.fallback-on-reject=true` to allow it to use the next tier.
+
 image::{image-root}diagrams/model-chain.svg["A turn goes to the primary model, then the secondary on an open breaker or a missing model, then Ollama; a rejected key is not handed on and background work stops at the primary when its bulkhead is full"]
 
 === Context windows

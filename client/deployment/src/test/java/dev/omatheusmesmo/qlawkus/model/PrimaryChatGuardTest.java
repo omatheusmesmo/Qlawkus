@@ -12,12 +12,15 @@ import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.ProcessingException;
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.net.ConnectException;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.LogRecord;
 
@@ -48,11 +51,56 @@ class PrimaryChatGuardTest {
     @Inject
     EmbeddingGuard embeddingGuard;
 
+    @Inject
+    WorkloadGuards workloads;
+
     @BeforeEach
     void resetCircuit() {
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_CHAT);
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_SECONDARY_CHAT);
         CircuitBreakerMaintenance.get().reset(ModelFallbackConfig.CIRCUIT_BREAKER_EMBEDDING);
+    }
+
+    @Test
+    void aFullBatchSlotCannotTripTheChatBreaker() {
+        WorkloadContext.runAs(WorkloadContext.BATCH, () -> {
+            assertLocalRejections(WorkloadGuards.CHAT, primary -> guard.call(primary, () -> response("fallback")));
+        });
+    }
+
+    @Test
+    void aFullBatchSlotCannotTripTheEmbeddingBreaker() {
+        WorkloadContext.runAs(WorkloadContext.BATCH, () -> {
+            assertLocalRejections(WorkloadGuards.EMBEDDING,
+                    primary -> embeddingGuard.call(primary, () -> response("fallback")));
+        });
+    }
+
+    private void assertLocalRejections(String surface, Function<Supplier<ChatResponse>, ChatResponse> call) {
+        String breaker = workloads.breakerName(surface, WorkloadContext.BATCH);
+        CircuitBreakerMaintenance.get().reset(breaker);
+        var entered = new CompletableFuture<Void>();
+        var release = new CompletableFuture<Void>();
+        var holder = CompletableFuture.runAsync(() -> WorkloadContext.runAs(WorkloadContext.BATCH, () ->
+                call.apply(() -> {
+                    entered.complete(null);
+                    release.join();
+                    return response("primary");
+                })), Thread::startVirtualThread);
+        try {
+            entered.orTimeout(5, java.util.concurrent.TimeUnit.SECONDS).join();
+            for (int i = 0; i < 4; i++) {
+                assertThrows(BulkheadException.class, () -> call.apply(() -> response("unexpected")));
+            }
+            assertEquals(CircuitBreakerState.CLOSED, CircuitBreakerMaintenance.get().currentState(breaker));
+            release.complete(null);
+            holder.join();
+            assertEquals("primary", text(call.apply(() -> response("primary"))));
+        } finally {
+            release.complete(null);
+            holder.join();
+            CircuitBreakerMaintenance.get().reset(breaker);
+        }
     }
 
     @Test

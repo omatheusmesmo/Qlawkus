@@ -41,6 +41,9 @@ public class EmbeddingGuard {
     private static final List<Class<? extends Throwable>> NON_RETRYABLE =
             List.of(NonRetriableException.class, UnsupportedFeatureException.class);
 
+    private static final List<Class<? extends Throwable>> BREAKER_IGNORES =
+            PrimaryChatGuard.concat(NON_RETRYABLE, BulkheadException.class);
+
     private final Map<String, TypedGuard<Object>> guards = new LinkedHashMap<>();
     private final WorkloadGuards workloads;
     private final AgentMeters meters;
@@ -60,7 +63,7 @@ public class EmbeddingGuard {
 
     /** One guard per workload, each with its own breaker and bulkhead. See {@link PrimaryChatGuard}. */
     private TypedGuard<Object> buildGuard(ModelFallbackConfig config, String workload) {
-        List<Class<? extends Throwable>> abortsOn = new ArrayList<>(NON_RETRYABLE);
+        List<Class<? extends Throwable>> abortsOn = new ArrayList<>(BREAKER_IGNORES);
         abortsOn.add(CircuitBreakerOpenException.class);
         abortsOn.add(ModelTimeoutException.class);
 
@@ -80,7 +83,7 @@ public class EmbeddingGuard {
                 .requestVolumeThreshold(config.retryMaxAttempts() + 1)
                 .failureRatio(1.0)
                 .delay(config.circuitBreakerResetTimeout().toMillis(), ChronoUnit.MILLIS)
-                .skipOn(NON_RETRYABLE)
+                .skipOn(BREAKER_IGNORES)
                 .done()
                 .withFallback()
                 .skipOn(rejectionAborts(workload))
@@ -95,9 +98,7 @@ public class EmbeddingGuard {
         if (workloads.policy(workload).fallbackOnReject()) {
             return NON_RETRYABLE;
         }
-        List<Class<? extends Throwable>> aborts = new ArrayList<>(NON_RETRYABLE);
-        aborts.add(BulkheadException.class);
-        return List.copyOf(aborts);
+        return BREAKER_IGNORES;
     }
 
     /**
