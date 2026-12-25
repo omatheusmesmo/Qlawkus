@@ -22,9 +22,15 @@ import io.quarkus.arc.NoClassInterceptors;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import jakarta.ws.rs.ProcessingException;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVParser;
+import org.apache.commons.csv.CSVRecord;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.util.ArrayList;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,6 +41,7 @@ import java.util.stream.Collectors;
 public class SheetsTool implements ApprovalSummary, ConditionalTool {
 
     private static final String INSERT_ROWS = "INSERT_ROWS";
+    private static final String APPEND_RESULT_UNKNOWN = "The append result is unknown. Check the sheet before retrying.";
 
     @Inject
     GoogleSheetsConfig config;
@@ -114,8 +121,13 @@ public class SheetsTool implements ApprovalSummary, ConditionalTool {
             AppendValuesResponse response = apiExecutor.executeWithAuthRetry(GoogleSheetsScopes.ALL, () ->
                     sheetsClient.appendValues(spreadsheetId, range, config.valueInputOption(), INSERT_ROWS, request));
 
-            return String.format("Appended %d row(s) to %s.",
-                    response.updates().updatedRows(), response.updates().updatedRange());
+            var updates = response == null ? null : response.updates();
+            if (updates == null || updates.updatedRange() == null || updates.updatedRows() <= 0) {
+                return APPEND_RESULT_UNKNOWN;
+            }
+            return String.format("Appended %d row(s) to %s.", updates.updatedRows(), updates.updatedRange());
+        } catch (TransientHttpException | ProcessingException e) {
+            return APPEND_RESULT_UNKNOWN;
         } catch (Exception e) {
             Log.errorf(e, "Failed to append rows to sheet %s range %s", spreadsheetId, range);
             return GoogleApiDiagnostics.diagnose("append rows to Google Sheet", e);
@@ -142,20 +154,14 @@ public class SheetsTool implements ApprovalSummary, ConditionalTool {
         }
     }
 
-    private List<List<String>> parseValues(String values) {
-        String[] lines = values.split("\\n");
-        List<List<String>> rows = new ArrayList<>();
-
-        for (String line : lines) {
-            String[] cells = line.split(",");
-            List<String> row = new ArrayList<>();
-            for (String cell : cells) {
-                row.add(cell.trim());
-            }
-            rows.add(row);
+    private List<List<String>> parseValues(String values) throws IOException {
+        if (values.isEmpty()) {
+            return List.of(List.of(""));
         }
-
-        return rows;
+        CSVFormat format = CSVFormat.RFC4180.builder().setIgnoreSurroundingSpaces(true).get();
+        try (CSVParser parser = format.parse(new StringReader(values))) {
+            return parser.getRecords().stream().map(CSVRecord::toList).toList();
+        }
     }
 
     @Override

@@ -112,4 +112,67 @@ class SheetsWireMockTest {
                         ]}
                         """)));
     }
+
+    @Test
+    void appendDoesNotRetryAnAmbiguousWrite() {
+        var path = urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Log!A:D:append");
+        wiremock.register(WireMock.post(path).willReturn(aResponse().withStatus(503)));
+
+        String result = sheetsTool.appendRows("sheet-1", "Log!A:D", "Example,42");
+
+        wiremock.verifyThat(1, postRequestedFor(path));
+        assertTrue(result.contains("Check the sheet"), result);
+    }
+
+    @Test
+    void appendWithoutUpdateDetailsWarnsBeforeRetrying() {
+        var path = urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Log!A:B:append");
+        wiremock.register(WireMock.post(path).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{}")));
+
+        String result = sheetsTool.appendRows("sheet-1", "Log!A:B", "Example,42");
+
+        wiremock.verifyThat(1, postRequestedFor(path));
+        assertTrue(result.contains("Check the sheet"), result);
+    }
+
+    @Test
+    void emptyInputClearsOneCell() {
+        var path = urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Data!B2");
+        wiremock.register(WireMock.put(path).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"updatedCells\":1,\"updatedRows\":1,\"updatedColumns\":1}")));
+
+        sheetsTool.writeSheet("sheet-1", "Data!B2", "");
+
+        wiremock.verifyThat(1, WireMock.putRequestedFor(path)
+                .withRequestBody(equalToJson("{\"values\":[[\"\"]]}")));
+    }
+
+    @Test
+    void writePreservesQuotedFieldsAndTrailingBlanks() {
+        var path = urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Data!A1");
+        wiremock.register(WireMock.put(path).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"updatedCells\":3,\"updatedRows\":1,\"updatedColumns\":3}")));
+
+        sheetsTool.writeSheet("sheet-1", "Data!A1", "\"Example, Name\",42,");
+
+        wiremock.verifyThat(1, WireMock.putRequestedFor(path)
+                .withRequestBody(equalToJson("{\"values\":[[\"Example, Name\",\"42\",\"\"]]}")));
+    }
+
+    @Test
+    void appendPreservesLineBreaksAndEscapedQuotes() {
+        var path = urlPathEqualTo("/v4/spreadsheets/sheet-1/values/Notes!A:B:append");
+        wiremock.register(WireMock.post(path).willReturn(aResponse().withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"updates\":{\"updatedRange\":\"Notes!A1:B1\",\"updatedRows\":1}}")));
+
+        sheetsTool.appendRows("sheet-1", "Notes!A:B", "1,\"one\ntwo \"\"quoted\"\"\"");
+
+        wiremock.verifyThat(1, postRequestedFor(path)
+                .withRequestBody(equalToJson("{\"values\":[[\"1\",\"one\\ntwo \\\"quoted\\\"\"]]}")));
+    }
 }
