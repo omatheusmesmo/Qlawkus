@@ -653,7 +653,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 throw SpecialistProblem.invalid("Worker '" + workerName + "' cannot be retried from state "
                         + target.state() + "; only FAILED or TIMEOUT workers can be retried.");
             }
-            int totalRuns = crew.workers().stream().mapToInt(worker -> 1 + worker.retries()).sum();
+            int totalRuns = totalRuns(crew);
             if (totalRuns >= settings.maxWorkers()) {
                 throw SpecialistProblem.invalid("Worker retry limit reached (" + totalRuns + " of "
                         + settings.maxWorkers() + " runs).");
@@ -1283,13 +1283,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         } finally {
             clearCancellationInterrupt();
         }
-        if (answer == null || answer.isBlank()) {
+        String clean = answer == null || answer.isBlank() ? null : redactor.apply(answer.strip());
+        if (!recordReply(crew, clean)) {
+            return;
+        }
+        if (clean == null) {
             Log.infof("Crew reply fell back to the notice crew=%s", crew.id());
             notice(crew);
             return;
         }
-        String clean = redactor.apply(answer.strip());
-        recordSummary(crew.id(), bounded(clean, settings.maxResultChars()));
         if (!crew.origin().hasChat()) {
             deliverToOriginConversation(crew, clean);
             Log.infof("Crew reply delivered crew=%s", crew.id());
@@ -1308,8 +1310,20 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
-    private synchronized void recordSummary(String id, String summary) {
-        store.find(id).ifPresent(stored -> saveQuietly(stored.withSummary(summary)));
+    private static int totalRuns(Crew crew) {
+        return crew.workers().stream().mapToInt(worker -> 1 + worker.retries()).sum();
+    }
+
+    /** A retry reopens the same board and increments its run count, even if the previous reply is still pending. */
+    private synchronized boolean recordReply(Crew attempt, String summary) {
+        Crew current = store.find(attempt.id()).orElse(null);
+        if (current != null && totalRuns(current) != totalRuns(attempt)) {
+            return false;
+        }
+        if (current != null && summary != null) {
+            saveQuietly(current.withSummary(bounded(summary, settings.maxResultChars())));
+        }
+        return true;
     }
 
     private void notice(Crew crew) {

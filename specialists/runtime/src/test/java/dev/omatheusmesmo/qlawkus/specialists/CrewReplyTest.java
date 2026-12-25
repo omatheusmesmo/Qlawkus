@@ -56,6 +56,32 @@ class CrewReplyTest {
     }
 
     @Test
+    void anEarlierReplyCannotReplaceOrFollowTheRetry() throws InterruptedException {
+        var attempts = new java.util.concurrent.atomic.AtomicInteger();
+        CrewService service = service(SpecialistsConfig.OnFinish.REPLY, prompt -> {
+            prompts.add(prompt);
+            return prompt.contains("FAILED") ? held("old-failure") : "Retry passed";
+        }, conversation -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new IllegalStateException();
+            }
+            return "Success";
+        });
+
+        String id = service.start("research", tasks("a"), CHAT, ASK).id();
+        await(() -> !prompts.isEmpty());
+        service.retryWorker(id, "a", null);
+        await(() -> !cards.isEmpty());
+        gate.countDown();
+        executor.shutdown();
+        assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+
+        assertEquals("Retry passed", service.status(id).summary());
+        assertEquals(1, cards.size());
+        assertTrue(CrewFixtures.text(cards.getFirst()).contains("Retry passed"));
+    }
+
+    @Test
     void replyRunsOneSynthesisTurnWithEveryResultFramedAndSendsItsAnswerInsteadOfTheCard() {
         CrewService service = service(SpecialistsConfig.OnFinish.REPLY, this::answer);
 
