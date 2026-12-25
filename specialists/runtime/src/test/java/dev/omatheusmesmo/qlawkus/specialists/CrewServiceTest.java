@@ -73,6 +73,39 @@ class CrewServiceTest {
     }
 
     @Test
+    void aWorkerCannotRunUntilItsRunningStateIsDurable() {
+        var settings = queueing(4, 1, 1, 0, true);
+        CrewStore failing = new CrewStore(state.resolve("crews")) {
+            @Override
+            void save(Crew crew) {
+                if (crew.workers().getFirst().state() != WorkerState.QUEUED) {
+                    throw SpecialistProblem.unavailable();
+                }
+                super.save(crew);
+            }
+        };
+        AtomicInteger actions = new AtomicInteger();
+        CrewWorkerTurn turn = (conversation, prompt, origin) -> "run " + actions.incrementAndGet();
+        CrewService before = new CrewService(settings, failing, turn, Runnable::run, notices::add,
+                text -> text, Clock.systemUTC());
+        String id;
+        try {
+            id = before.start("research", tasks("a"), ORIGIN).id();
+            assertEquals(0, actions.get());
+            assertEquals(WorkerState.QUEUED, before.status(id).workers().getFirst().state());
+        } finally {
+            before.stop();
+        }
+
+        CrewService after = new CrewService(settings, store(), turn, executor, notices::add,
+                text -> text, Clock.systemUTC());
+        after.recover();
+        await(() -> after.status(id).settled());
+        assertEquals(WorkerState.DONE, after.status(id).workers().getFirst().state());
+        assertEquals(1, actions.get());
+    }
+
+    @Test
     void startReturnsBeforeTheWorkersFinishAndEachMovesToAFinalState() {
         CrewService service = service(4, 2, Duration.ofMinutes(1), this::held);
 

@@ -500,6 +500,8 @@ WARNING: because workers follow the matrix, a tool you have allowed runs without
 
 Each crew is one JSON file under `<qlawkus.agent.state.root>/crews/`, with the principal that started it (always `owner` for now), the text of the owner's request in the turn that started it (redacted and cut at 2000 characters the way a brief is), the tier and tokens used of each worker, the crew total tokens used and the stop reason (`BUDGET`) when the crew budget stopped it. The newest `retention` finished crews are kept (default 20).
 
+Before a worker can use tools, the crew saves its `RUNNING` state. If that write fails, the worker stays `QUEUED` and the service retries the write after five seconds. The crew keeps its active slot while it waits. Other active crews with writable boards can continue. If only one crew can be active, the next crew waits until the board is writable again or the owner cancels the blocked crew.
+
 After a restart the board is read again at startup, once the instance lock is held, and what is found is settled by `qlawkus.specialists.crew.resume-on-start` (default `true`):
 
 * A worker that never started (`QUEUED`) runs, and a crew that was waiting stays queued, in its original order and behind any crew that had already started.
