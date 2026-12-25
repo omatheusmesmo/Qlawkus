@@ -212,9 +212,18 @@ public class CognitionReconciler {
     return logged("skills", counts[0], counts[1]);
   }
 
-  Stats reconcileWorkingMemory(Direction direction) {
-    MarkdownWorkingMemoryFiles files =
-        new MarkdownWorkingMemoryFiles(Path.of(config.workingMemory().root()));
+  private MarkdownWorkingMemoryFiles workingMemoryFiles() {
+    return new MarkdownWorkingMemoryFiles(Path.of(config.workingMemory().root()));
+  }
+
+  /** Serialize with both directions of the union through commit so neither copy can restore the other. */
+  public synchronized void purgeWorkingMemory() {
+    workingMemoryFiles().deleteAll();
+    QuarkusTransaction.requiringNew().run(() -> ChatMessageEntity.deleteAll());
+  }
+
+  synchronized Stats reconcileWorkingMemory(Direction direction) {
+    MarkdownWorkingMemoryFiles files = workingMemoryFiles();
     long[] counts = new long[2];
     QuarkusTransaction.requiringNew().run(() -> {
       if (direction.toPg()) {

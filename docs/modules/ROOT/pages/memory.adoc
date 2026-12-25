@@ -120,6 +120,8 @@ All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
 
+On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
+
 In the xref:console.adoc[Console] admin UI, `/console/memory` runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
 
 == Storage backends
