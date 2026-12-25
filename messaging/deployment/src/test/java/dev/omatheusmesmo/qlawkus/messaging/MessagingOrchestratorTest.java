@@ -25,7 +25,6 @@ import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
@@ -35,22 +34,14 @@ import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
-import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
-import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
-import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -61,7 +52,7 @@ import io.smallrye.mutiny.Uni;
 
 class MessagingOrchestratorTest {
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentService agentService;
     private MessagingAuthService authService;
     private NotificationService notificationService;
@@ -72,79 +63,32 @@ class MessagingOrchestratorTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
-        agentService = Mockito.mock(AgentService.class);
-        authService = Mockito.mock(MessagingAuthService.class);
-        notificationService = Mockito.mock(NotificationService.class);
-        permissionControlCards = Mockito.mock(PermissionControlCards.class);
-        VoiceResponsePreference voicePreference = Mockito.mock(VoiceResponsePreference.class);
-        conversationLifecycle = Mockito.mock(ConversationLifecycle.class);
-        TtsRouter ttsRouter = Mockito.mock(TtsRouter.class);
+        orchestrator = new OrchestratorFixture();
+        agentService = orchestrator.agentService;
+        authService = orchestrator.authService;
+        notificationService = orchestrator.notificationService;
+        permissionControlCards = orchestrator.permissionControlCards;
+        conversationLifecycle = orchestrator.conversationLifecycle;
+        ownerChats = orchestrator.ownerChats;
+        sessionStore = orchestrator.sessionStore;
 
-        orchestrator.agentService = agentService;
-        orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
-        orchestrator.authService = authService;
-        orchestrator.notificationService = notificationService;
-        orchestrator.permissionControlCards = permissionControlCards;
-        orchestrator.voicePreference = voicePreference;
-        orchestrator.conversationLifecycle = conversationLifecycle;
         SecretRedactor redactor = Mockito.mock(SecretRedactor.class);
         when(redactor.redact(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
         orchestrator.taskStatus = new TaskStatusService(List.of("what are you doing"),
                 new TaskLedgers(TaskLedgers.Settings.defaults(), redactor));
-        orchestrator.ttsRouter = ttsRouter;
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.meters = Mockito.mock(AgentMeters.class);
-        orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
+        when(authService.isAuthorized(any())).thenReturn(false);
         when(orchestrator.providerRegistry.capabilitiesOf(anyString())).thenReturn(ChannelCapabilities.NONE);
         when(orchestrator.providerRegistry.capabilitiesOf("telegram"))
                 .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
         when(orchestrator.providerRegistry.capabilitiesOf("discord"))
                 .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
-        ownerChats = Mockito.mock(OwnerChatDirectory.class);
-        orchestrator.ownerChats = ownerChats;
-
-        ToolProgressSettings toolProgress = Mockito.mock(ToolProgressSettings.class);
-        when(toolProgress.modeFor(anyString())).thenReturn(ToolProgress.OFF);
-        orchestrator.toolProgress = toolProgress;
-
-        TtsConfig ttsConfig = Mockito.mock(TtsConfig.class);
-        when(ttsConfig.defaultLanguage()).thenReturn("en");
-        orchestrator.ttsConfig = ttsConfig;
-
-        AgentConfig agentConfig = Mockito.mock(AgentConfig.class);
-        AgentConfig.SharedContext sharedContext = Mockito.mock(AgentConfig.SharedContext.class);
-        when(sharedContext.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(sharedContext);
-        when(agentConfig.contextTtlMinutes()).thenReturn(60L);
-        sessionStore = Mockito.mock(SessionStore.class);
-        orchestrator.sessions = new DefaultSessionResolver(sessionStore, agentConfig);
-        orchestrator.sessionCommands = Mockito.mock(SessionCommands.class);
-        orchestrator.sessionControlCards = Mockito.mock(SessionControlCards.class);
-        orchestrator.sessionCompaction = new SessionCompactionTracker();
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);
-        when(deliveryContextInstance.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = deliveryContextInstance;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> agentRunnerInstance = Mockito.mock(Instance.class);
-        when(agentRunnerInstance.isUnsatisfied()).thenReturn(true);
-        orchestrator.agentRunnerInstance = agentRunnerInstance;
-
-        when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
-        when(notificationService.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-        when(voicePreference.isRequested()).thenReturn(false);
     }
 
     @Test
     void aSessionCommandNeverReachesTheModel() {
         when(authService.isAuthorized(any())).thenReturn(true);
         when(orchestrator.sessionCommands.handle(any(), any()))
-                .thenAnswer(invocation -> dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult.forMessage(
+                .thenAnswer(invocation -> SessionCommandResult.forMessage(
                         "Sessions:", invocation.getArgument(0)));
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/sessions"))
@@ -462,6 +406,45 @@ class MessagingOrchestratorTest {
 
         verify(agentService, never()).chatSync(any(), any());
         verify(notificationService, never()).sendTracked(any(), any(), any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "/approve 7f3a", "/permissions", "/verbose", "/note crew-1 use staging" })
+    void aFileWhoseCaptionIsALaterCommandGoesToTheAnalysis(String caption) {
+        AttachmentChat analysis = analysisAnswering("Analysis reply");
+
+        orchestrator.process(withFile(caption)).await().indefinitely();
+
+        verify(analysis).answer(eq(caption), any());
+        verify(notificationService).sendTracked("telegram", "chat-1", "Analysis reply", ConversationId.SHARED);
+        verifyNoInteractions(orchestrator.approvalCommands, orchestrator.permissionCommands, orchestrator.crewCommands,
+                permissionControlCards);
+        verify(orchestrator.toolProgress, never()).cycle(any());
+    }
+
+    @Test
+    void aFileWhoseCaptionIsASessionCommandRunsTheCommand() {
+        AttachmentChat analysis = analysisAnswering("Analysis reply");
+        when(orchestrator.sessionCommands.handle(any(), any()))
+                .thenAnswer(invocation -> SessionCommandResult.forMessage("Sessions:", invocation.getArgument(0)));
+
+        orchestrator.process(withFile("/sessions")).await().indefinitely();
+
+        verify(orchestrator.sessionCommands).handle(any(), any());
+        verifyNoInteractions(analysis);
+    }
+
+    private AttachmentChat analysisAnswering(String reply) {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        AttachmentChat analysis = Mockito.mock(AttachmentChat.class);
+        when(analysis.answer(any(), any())).thenReturn(reply);
+        orchestrator.attachmentChat = OrchestratorFixture.instanceOf(analysis);
+        return analysis;
+    }
+
+    private static MessagingMessage withFile(String caption) {
+        return new MessagingMessage("telegram", "chat-1", "user-1", caption, Optional.empty(),
+                List.of(new ChatAttachment("application/pdf", 3L, () -> new byte[] { 1, 2, 3 })));
     }
 
     @Test

@@ -13,41 +13,21 @@ import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
-import jakarta.enterprise.inject.Instance;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
-import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
-import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
-import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import io.smallrye.mutiny.Uni;
 
 class MessagingOrchestratorCrewTest {
 
     private static final String QID = "0123456789abcdef";
     private static final String CID = "fedcba9876543210";
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentService agentService;
     private AgentRunner agentRunner;
     private NotificationService notifications;
@@ -56,56 +36,14 @@ class MessagingOrchestratorCrewTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
-        agentService = mock(AgentService.class);
+        orchestrator = new OrchestratorFixture();
+        agentService = orchestrator.agentService;
         agentRunner = mock(AgentRunner.class);
-        notifications = mock(NotificationService.class);
+        notifications = orchestrator.notificationService;
         crewInteraction = mock(CrewInteraction.class);
-        auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-
-        AgentConfig agentConfig = mock(AgentConfig.class);
-        AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
-        when(shared.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(shared);
-
-        orchestrator.agentService = agentService;
-        orchestrator.preModelHandlers = mock(PreModelHandlers.class);
-        orchestrator.approvalCommands = mock(ApprovalCommands.class);
-        orchestrator.permissionCommands = mock(PermissionCommands.class);
+        auth = orchestrator.authService;
         orchestrator.crewCommands = CrewCommands.withDirect(crewInteraction);
-        orchestrator.authService = auth;
-        orchestrator.voicePreference = mock(VoiceResponsePreference.class);
-        orchestrator.notificationService = notifications;
-        orchestrator.conversationLifecycle = mock(ConversationLifecycle.class);
-        orchestrator.ownerChats = mock(OwnerChatDirectory.class);
-        orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
-        orchestrator.sessionCommands = mock(SessionCommands.class);
-        orchestrator.sessionControlCards = mock(SessionControlCards.class);
-        orchestrator.sessionCompaction = new SessionCompactionTracker();
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.toolProgress = mock(ToolProgressSettings.class);
-        when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
-        orchestrator.providerRegistry = mock(ProviderRegistry.class);
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> delivery = mock(Instance.class);
-        when(delivery.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = delivery;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> runners = mock(Instance.class);
-        when(runners.isUnsatisfied()).thenReturn(false);
-        when(runners.get()).thenReturn(agentRunner);
-        orchestrator.agentRunnerInstance = runners;
-
-        @SuppressWarnings("unchecked")
-        Instance<AttachmentChat> attachments = mock(Instance.class);
-        when(attachments.isResolvable()).thenReturn(false);
-        orchestrator.attachmentChat = attachments;
+        orchestrator.agentRunnerInstance = OrchestratorFixture.instanceOf(agentRunner);
     }
 
     @Test

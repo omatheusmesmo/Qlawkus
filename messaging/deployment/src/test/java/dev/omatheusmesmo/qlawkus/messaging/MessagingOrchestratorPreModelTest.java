@@ -13,29 +13,17 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 
-import jakarta.enterprise.inject.Instance;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import io.smallrye.mutiny.Uni;
 
 class MessagingOrchestratorPreModelTest {
 
@@ -43,7 +31,7 @@ class MessagingOrchestratorPreModelTest {
     private static final String ADDRESS = "http://localhost:8742/api/google/oauth/callback?code=" + PLANTED_CODE
             + "&state=abc&scope=email";
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentService agentService;
     private AgentRunner agentRunner;
     private AttachmentChat attachmentChat;
@@ -53,56 +41,15 @@ class MessagingOrchestratorPreModelTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
-        agentService = mock(AgentService.class);
+        orchestrator = new OrchestratorFixture();
+        agentService = orchestrator.agentService;
         agentRunner = mock(AgentRunner.class);
         attachmentChat = mock(AttachmentChat.class);
-        lifecycle = mock(ConversationLifecycle.class);
-        notifications = mock(NotificationService.class);
-        preModel = mock(PreModelHandlers.class);
-        MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-
-        AgentConfig agentConfig = mock(AgentConfig.class);
-        AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
-        when(shared.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(shared);
-
-        orchestrator.agentService = agentService;
-        orchestrator.preModelHandlers = preModel;
-        orchestrator.authService = auth;
-        orchestrator.voicePreference = mock(VoiceResponsePreference.class);
-        orchestrator.notificationService = notifications;
-        orchestrator.conversationLifecycle = lifecycle;
-        orchestrator.ownerChats = mock(OwnerChatDirectory.class);
-        orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
-        orchestrator.sessionCommands = mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands.class);
-        orchestrator.sessionControlCards = mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards.class);
-        orchestrator.sessionCompaction = new dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker();
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.toolProgress = mock(ToolProgressSettings.class);
-        when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
-        orchestrator.providerRegistry = mock(ProviderRegistry.class);
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> delivery = mock(Instance.class);
-        when(delivery.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = delivery;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> runners = mock(Instance.class);
-        when(runners.isUnsatisfied()).thenReturn(false);
-        when(runners.get()).thenReturn(agentRunner);
-        orchestrator.agentRunnerInstance = runners;
-
-        @SuppressWarnings("unchecked")
-        Instance<AttachmentChat> attachments = mock(Instance.class);
-        when(attachments.isResolvable()).thenReturn(true);
-        when(attachments.get()).thenReturn(attachmentChat);
-        orchestrator.attachmentChat = attachments;
+        lifecycle = orchestrator.conversationLifecycle;
+        notifications = orchestrator.notificationService;
+        preModel = orchestrator.preModelHandlers;
+        orchestrator.agentRunnerInstance = OrchestratorFixture.instanceOf(agentRunner);
+        orchestrator.attachmentChat = OrchestratorFixture.instanceOf(attachmentChat);
     }
 
     @Test

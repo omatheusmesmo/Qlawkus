@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,30 +19,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.enterprise.inject.Instance;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.agent.AgentService;
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
-import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
-import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -51,7 +34,7 @@ import io.smallrye.mutiny.Uni;
 @Timeout(30)
 class MessagingOrchestratorQueueTest {
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentRunner agentRunner;
     private NotificationService notifications;
     private ApprovalCommands approvals;
@@ -61,53 +44,12 @@ class MessagingOrchestratorQueueTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
+        orchestrator = new OrchestratorFixture();
         agentRunner = mock(AgentRunner.class);
-        notifications = mock(NotificationService.class);
-        approvals = mock(ApprovalCommands.class);
-        MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
-        when(notifications.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-        when(notifications.sendTracked(any(), any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-
-        AgentConfig agentConfig = mock(AgentConfig.class);
-        AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
-        when(shared.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(shared);
-
-        orchestrator.agentService = mock(AgentService.class);
-        orchestrator.preModelHandlers = mock(PreModelHandlers.class);
-        orchestrator.authService = auth;
-        orchestrator.voicePreference = mock(VoiceResponsePreference.class);
-        orchestrator.notificationService = notifications;
-        orchestrator.conversationLifecycle = mock(ConversationLifecycle.class);
-        orchestrator.ownerChats = mock(OwnerChatDirectory.class);
-        orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
-        orchestrator.sessionCommands = mock(SessionCommands.class);
-        orchestrator.sessionControlCards = mock(SessionControlCards.class);
-        orchestrator.sessionCompaction = new SessionCompactionTracker();
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.toolProgress = mock(ToolProgressSettings.class);
-        when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
-        orchestrator.providerRegistry = mock(ProviderRegistry.class);
-        orchestrator.approvalCommands = approvals;
+        notifications = orchestrator.notificationService;
+        approvals = orchestrator.approvalCommands;
         when(approvals.handle(any(), any())).thenReturn("Approved.");
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> delivery = mock(Instance.class);
-        when(delivery.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = delivery;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> runners = mock(Instance.class);
-        when(runners.isUnsatisfied()).thenReturn(false);
-        when(runners.get()).thenReturn(agentRunner);
-        orchestrator.agentRunnerInstance = runners;
+        orchestrator.agentRunnerInstance = OrchestratorFixture.instanceOf(agentRunner);
 
         when(agentRunner.chat(any(), any())).thenAnswer(call -> {
             String text = call.getArgument(1);
@@ -140,6 +82,26 @@ class MessagingOrchestratorQueueTest {
         assertEquals(List.of("first", "second"), asked);
         verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("answer to first"), any());
         verify(notifications).sendTracked(eq("telegram"), eq("chat-1"), eq("answer to second"), any());
+    }
+
+    @Test
+    void theNextMessageWaitsForTheReplyBeforeItToBeDelivered() throws Exception {
+        CompletableFuture<NotificationService.DeliveryReport> delivery = new CompletableFuture<>();
+        when(notifications.sendTracked(any(), any(), eq("answer to first"), any()))
+                .thenReturn(Uni.createFrom().completionStage(delivery));
+        finishFirstTurn.countDown();
+        CompletableFuture<Void> first = start("first");
+        verify(notifications, timeout(5000)).sendTracked(any(), any(), eq("answer to first"), any());
+
+        CompletableFuture<Void> second = start("second");
+        Thread.sleep(300);
+
+        assertEquals(List.of("first"), asked, "the reply to the first message is still on its way");
+
+        delivery.complete(OrchestratorFixture.sent().await().indefinitely());
+        first.get(5, TimeUnit.SECONDS);
+        second.get(5, TimeUnit.SECONDS);
+        assertEquals(List.of("first", "second"), asked);
     }
 
     @Test
