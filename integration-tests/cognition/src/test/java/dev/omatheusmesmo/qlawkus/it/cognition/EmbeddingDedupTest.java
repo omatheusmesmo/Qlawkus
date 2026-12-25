@@ -9,14 +9,22 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+@ConnectWireMock
 class EmbeddingDedupTest {
+
+    WireMock wiremock;
 
     @Inject
     FactStore factStore;
@@ -28,6 +36,11 @@ class EmbeddingDedupTest {
     @Transactional
     void cleanup() {
         embeddingRepository.deleteAll();
+    }
+
+    @BeforeEach
+    void stubTheModel() {
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
     }
 
     @Test
@@ -54,19 +67,17 @@ class EmbeddingDedupTest {
     }
 
     @Test
-    void existsByContentHash_returnsTrueAfterStore() {
+    void existsByContent_returnsTrueAfterStore() {
         String text = "Dedup hash verification test";
         Map<String, Object> metadata = Map.of("source", "dedup-test");
 
         factStore.store(text, metadata);
 
-        String hash = EmbeddingRepository.md5(text);
-        assertTrue(embeddingRepository.existsByContentHash(hash));
+        assertTrue(embeddingRepository.existsByContent(text));
     }
 
     @Test
-    void existsByContentHash_returnsFalseForUnknown() {
-        String hash = EmbeddingRepository.md5("this text was never stored");
-        assertFalse(embeddingRepository.existsByContentHash(hash));
+    void existsByContent_returnsFalseForUnknown() {
+        assertFalse(embeddingRepository.existsByContent("this text was never stored"));
     }
 }

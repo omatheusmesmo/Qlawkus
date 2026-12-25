@@ -182,6 +182,8 @@ QUARKUS_FLYWAY__BRAG__IGNORE_FUTURE_MIGRATIONS=true
 
 That is safe only while the newer schema stays usable by the older release, so a release only adds: new tables, columns with a default, relaxed constraints. A rename or a drop waits for the release after it. Before an image is published, `scripts/smoke-rollback.sh <new-image> [previous-image]` migrates a throwaway PostgreSQL with the new image, boots the previous release on it with these settings, and fails unless that release is ready, leaves the Flyway history unchanged and logs no database error. The settings are not defaults, because ignoring a migration also hides a real mismatch. The check does not cover data written in a shape the older release does not know, the embedding dimension migration or keystore aliases it does not know.
 
+Releases up to 0.11.2 recognize a repeated fact by the MD5 of its text, and later ones save facts under the SHA-256. If you go back to one of them, the facts saved since the upgrade are still read, but one of them can be saved a second time, and on `hybrid` each is copied once at boot. Facts from before the upgrade are not affected.
+
 Back up both the workspace volume and PostgreSQL before switching to a `dev` image over live release state. Stop the agent container first so files are idle, while leaving `postgres` running for `pg_dump`:
 
 [source,bash]

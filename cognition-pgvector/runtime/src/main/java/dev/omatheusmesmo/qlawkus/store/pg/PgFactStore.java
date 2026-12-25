@@ -69,9 +69,8 @@ public class PgFactStore implements FactStore {
 
     @Override
     public void store(String content, Map<String, Object> metadata) {
-        String factHash = FactChunker.factHash(content);
-        if (embeddingRepository.existsByContentHash(factHash)) {
-            Log.debugf("Fact already exists, skipping: %s", factHash);
+        if (embeddingRepository.existsByContent(content)) {
+            Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
             return;
         }
         List<FactChunker.Chunk> chunks = chunker.chunk(content, stringify(metadata));

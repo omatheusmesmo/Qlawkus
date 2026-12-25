@@ -19,7 +19,7 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 
 /**
  * Background self-review of long-term memory (inspired by Hermes' self-improvement loop). The
- * write-time MD5 dedup only catches byte-identical facts, so reworded variants of the same fact
+ * write-time hash dedup only catches byte-identical facts, so reworded variants of the same fact
  * accumulate over time. This job periodically removes semantic near-duplicates from the fact store,
  * keeping memory compact and reducing noise injected by active memory. Distance only nominates a
  * pair: a {@link DuplicateJudges judge} must confirm the fact restates the other before it goes,

@@ -29,6 +29,7 @@ import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillFiles;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -100,7 +101,7 @@ class CognitionReconcileTest {
 
     @Test
     void filesBackfillIntoPgOnReconcile() {
-        factFiles().write(EmbeddingRepository.md5("Owner prefers Java"), "Owner prefers Java",
+        factFiles().write(FactChunker.factHash("Owner prefers Java"), "Owner prefers Java",
                 Map.of("source", "remember-tool"));
         journalFiles().write(JOURNAL_DATE, "A day of refactoring.", 3);
         wmFiles().append(CONVERSATION,
@@ -109,7 +110,7 @@ class CognitionReconcileTest {
 
         reconciler.reconcileAll();
 
-        assertTrue(embeddingRepository.existsByContentHash(EmbeddingRepository.md5("Owner prefers Java")),
+        assertTrue(embeddingRepository.existsByContent("Owner prefers Java"),
                 "fact should be mirrored into pgvector");
         assertTrue(journalRepository.existsForDate(JOURNAL_DATE), "journal should be mirrored into pg");
         assertFalse(workingMemoryStore.getMessages(CONVERSATION).isEmpty(),

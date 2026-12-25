@@ -145,7 +145,7 @@ class HybridFactStoreTest {
         long expiredBefore = -1;
 
         @Override
-        public boolean existsByContentHash(String hash) {
+        public boolean existsByContent(String content) {
             return exists;
         }
 

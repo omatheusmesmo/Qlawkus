@@ -76,6 +76,7 @@ public class MarkdownFactStore implements FactStore {
     private final InMemoryEmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
     private final Map<String, IndexedFact> indexedFacts = new ConcurrentHashMap<>();
     private final Set<String> unindexedFacts = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> idsByHash = new ConcurrentHashMap<>();
     private final Map<String, Object> pendingWrites = new HashMap<>();
     private final Set<String> refusedFactIds = ConcurrentHashMap.newKeySet();
     private volatile boolean indexing;
@@ -136,6 +137,7 @@ public class MarkdownFactStore implements FactStore {
         indexing = true;
         store.removeAll();
         indexedFacts.clear();
+        idsByHash.clear();
         unindexedFacts.clear();
         refusedFactIds.clear();
         lastFailure = null;
@@ -146,6 +148,7 @@ public class MarkdownFactStore implements FactStore {
             Map<String, float[]> refreshed = new LinkedHashMap<>();
             boolean changed = false;
             for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+                rememberOtherName(fact);
                 List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
                 try {
                     var chunks = chunker.chunk(fact.content(), fact.metadata());
@@ -178,7 +181,7 @@ public class MarkdownFactStore implements FactStore {
 
     @Override
     public void store(String content, Map<String, Object> metadata) {
-        String id = FactChunker.factHash(content);
+        String id = idOf(content);
         MarkdownFactFiles.FactRecord fact;
         Object write = new Object();
         synchronized (this) {
@@ -220,6 +223,20 @@ public class MarkdownFactStore implements FactStore {
             unindexedFacts.remove(id);
             refusedFactIds.remove(id);
         }
+    }
+
+    /** Files named by an earlier release, or by the owner, are found by their content instead of their name. */
+    private void rememberOtherName(MarkdownFactFiles.FactRecord fact) {
+        String hash = FactChunker.factHash(fact.content());
+        if (!hash.equals(fact.id())) {
+            idsByHash.put(hash, fact.id());
+        }
+    }
+
+    private String idOf(String content) {
+        String hash = FactChunker.factHash(content);
+        String id = idsByHash.get(hash);
+        return id != null && files.exists(id) ? id : hash;
     }
 
     private void index(String id, List<Map.Entry<FactChunker.Chunk, Embedding>> embedded, Map<String, float[]> cache) {
@@ -458,6 +475,7 @@ public class MarkdownFactStore implements FactStore {
         store.removeAll();
         updateCache(Map::clear);
         indexedFacts.clear();
+        idsByHash.clear();
         unindexedFacts.clear();
         refusedFactIds.clear();
         lastFailure = null;
@@ -506,6 +524,7 @@ public class MarkdownFactStore implements FactStore {
         }
         if (!entryIds.isEmpty())
             store.removeAll(entryIds);
+        idsByHash.values().removeAll(factIds);
         unindexedFacts.removeAll(factIds);
         refusedFactIds.removeAll(factIds);
         if (unindexedFacts.isEmpty()) {
@@ -521,9 +540,8 @@ public class MarkdownFactStore implements FactStore {
 
     /** Keep the original keys for whole, unedited facts whose filename already hashes the embedded text. */
     private static String cacheKey(String factId, FactChunker.Chunk chunk) {
-        String hash = FactChunker.factHash(chunk.text());
         String key = entryId(factId, chunk);
-        return factId.equals(hash) ? key : key + "#" + hash;
+        return FactChunker.isIdOf(factId, chunk.text()) ? key : key + "#" + FactChunker.factHash(chunk.text());
     }
 
     private static String entryId(String factId, FactChunker.Chunk chunk) {

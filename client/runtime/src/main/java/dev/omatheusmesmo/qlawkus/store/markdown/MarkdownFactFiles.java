@@ -11,8 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -31,7 +29,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * File operations for the markdown fact backend. Each fact is a {@code <root>/<id>.md} file with a
  * small YAML frontmatter ({@code source}, {@code createdAt}, ...) followed by the fact text as the
- * body. The id is the MD5 of the content, so identical facts deduplicate. A sibling
+ * body. The id is the SHA-256 of the content (the MD5 up to 0.11.2), so identical facts deduplicate. A sibling
  * {@code .embeddings.json} caches the embedding vector per id, so restarts re-embed only changed
  * facts. A vector stored later is appended to {@code .embeddings.added.jsonl}, one JSON object per line, because
  * rewriting the whole cache for each new fact costs more the more facts there are. A vector is written as one
@@ -237,20 +235,6 @@ public class MarkdownFactFiles {
             return Files.isRegularFile(file) ? Files.readString(file, StandardCharsets.UTF_8).strip() : null;
         } catch (IOException e) {
             return null;
-        }
-    }
-
-    public static String md5(String content) {
-        try {
-            byte[] digest = MessageDigest.getInstance("MD5")
-                    .digest(content.getBytes(StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder(digest.length * 2);
-            for (byte b : digest) {
-                sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
-            }
-            return sb.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("MD5 not available", e);
         }
     }
 
