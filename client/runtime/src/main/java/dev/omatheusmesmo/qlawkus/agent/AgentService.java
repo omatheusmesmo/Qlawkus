@@ -4,7 +4,6 @@ import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.UserMessage;
 import dev.omatheusmesmo.qlawkus.cognition.ClearContextTool;
 import dev.omatheusmesmo.qlawkus.cognition.RememberFactTool;
-import dev.omatheusmesmo.qlawkus.cognition.RespondWithVoiceTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchTranscriptsTool;
 import dev.omatheusmesmo.qlawkus.cognition.ActiveMemoryAugmentor;
@@ -33,7 +32,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 @RegisterAiService(
     systemMessageProviderSupplier = SoulEngine.class,
     tools = {UpdateSelfStateTool.class, UpdateUserProfileTool.class, SearchMemoriesTool.class,
-            SearchTranscriptsTool.class, RememberFactTool.class, RespondWithVoiceTool.class,
+            SearchTranscriptsTool.class, RememberFactTool.class,
             ClearContextTool.class, ViewSkillTool.class, ManageSkillTool.class},
     toolProviderSupplier = QlawToolProviderSupplier.class,
     toolSearchStrategySupplier = QlawToolSearchStrategySupplier.class,

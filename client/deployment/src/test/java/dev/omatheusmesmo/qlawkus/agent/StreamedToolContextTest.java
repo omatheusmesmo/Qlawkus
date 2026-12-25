@@ -138,6 +138,22 @@ class StreamedToolContextTest {
         assertEquals("en", voice.language());
     }
 
+    /**
+     * {@code searchMemories} is declared on the service rather than offered by the tool provider, so it goes through the
+     * other seam. It answers a crew worker with a refusal, which it can only do when it sees who is calling.
+     */
+    @Test
+    void aToolDeclaredOnTheServiceSeesTheCallersDeliveryContext() {
+        stubToolTurn("searchMemories", "{\"query\":\"anything\"}");
+        delivery.set(ConversationId.CREW_PREFIX + "1", null, null);
+
+        stream.stream(conversation(), "search the memories " + marker).collect().asList().await().indefinitely();
+
+        wiremock.verifyThat(WireMock.postRequestedFor(urlEqualTo("/api/chat"))
+            .withRequestBody(containing(marker))
+            .withRequestBody(containing("were not shared with this crew worker")));
+    }
+
     @Test
     void aToolOnTheStreamingPathSeesTheThreadTheCallerWasAnsweringIn() {
         stubToolTurn("probeContext", "{}");

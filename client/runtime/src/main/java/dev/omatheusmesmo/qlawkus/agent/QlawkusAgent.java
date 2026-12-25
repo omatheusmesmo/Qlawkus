@@ -10,7 +10,6 @@ import dev.langchain4j.service.V;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.omatheusmesmo.qlawkus.cognition.ClearContextTool;
 import dev.omatheusmesmo.qlawkus.cognition.RememberFactTool;
-import dev.omatheusmesmo.qlawkus.cognition.RespondWithVoiceTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchTranscriptsTool;
 import dev.omatheusmesmo.qlawkus.cognition.UpdateSelfStateTool;
@@ -51,7 +50,6 @@ public interface QlawkusAgent {
             Arc.container().instance(SearchMemoriesTool.class).get(),
             Arc.container().instance(SearchTranscriptsTool.class).get(),
             Arc.container().instance(RememberFactTool.class).get(),
-            Arc.container().instance(RespondWithVoiceTool.class).get(),
             Arc.container().instance(ClearContextTool.class).get(),
             Arc.container().instance(ViewSkillTool.class).get()
         };
