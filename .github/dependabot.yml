@@ -24,9 +24,12 @@ updates:
   labels:
   - dependencies
 
-# Base images of the in-container builds (UBI OpenJDK, UBI minimal, the Mandrel builder).
+# Base images of the in-container builds (UBI OpenJDK, UBI minimal, the Mandrel builder) and of the
+# workspace image (Debian, Maven).
 - package-ecosystem: docker
-  directory: /app/src/main/docker
+  directories:
+  - /app/src/main/docker
+  - /docker/workspace/.devcontainer
   schedule:
     interval: weekly
   open-pull-requests-limit: 5

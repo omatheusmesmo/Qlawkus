@@ -1,6 +1,8 @@
 # Two images from one file. "slim" holds what the agent process and its run-as launcher need, plus mise
 # to add toolchains on demand. "full" is the developer base, and the last stage, so it is what a build
-# with no target gets.
+# with no target gets. Maven comes from its official image, which Dependabot keeps current.
+FROM maven:3.10.3-eclipse-temurin-25 AS maven
+
 FROM debian:trixie-slim AS slim
 
 RUN set -eu; \
@@ -44,7 +46,7 @@ EOF
 
 FROM slim AS full
 
-ARG MAVEN_VERSION=3.9.9
+COPY --from=maven /usr/share/maven /opt/maven
 
 RUN set -eu; \
     apt-get update; \
@@ -55,13 +57,7 @@ RUN set -eu; \
         python3 \
         python3-pip \
         python3-venv; \
-    curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" -o /tmp/maven.tar.gz; \
-    curl -fsSL --connect-timeout 20 --retry 5 --retry-all-errors "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz.sha512" -o /tmp/maven.tar.gz.sha512; \
-    echo "$(awk '{print $1}' /tmp/maven.tar.gz.sha512)  /tmp/maven.tar.gz" | sha512sum -c -; \
-    mkdir -p /opt/maven; \
-    tar -xzf /tmp/maven.tar.gz -C /opt/maven --strip-components=1; \
     ln -sfn /opt/maven/bin/mvn /usr/local/bin/mvn; \
-    rm -f /tmp/maven.tar.gz /tmp/maven.tar.gz.sha512; \
     ln -sfn "/usr/lib/jvm/java-25-openjdk-$(dpkg --print-architecture)" /usr/lib/jvm/java-25; \
     rm -rf /var/lib/apt/lists/*
 
