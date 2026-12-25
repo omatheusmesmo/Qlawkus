@@ -28,6 +28,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -230,35 +231,35 @@ public class MarkdownFactStore implements FactStore {
 
   @Override
   public List<String> listFactTexts(int limit) {
-    List<String> texts = new ArrayList<>();
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      String source = fact.metadata().get("source");
-      if (MemorySource.REMEMBER_TOOL.value().equals(source)
-          || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source)) {
-        texts.add(fact.content());
-        if (texts.size() >= limit) {
-          break;
-        }
-      }
-    }
-    return texts;
+    return listFacts(limit).stream().map(FactView::text).toList();
   }
 
   @Override
   public List<FactView> listFacts(int limit) {
-    List<FactView> facts = new ArrayList<>();
-    for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-      String source = fact.metadata().get("source");
-      if (MemorySource.REMEMBER_TOOL.value().equals(source)
-          || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source)) {
-        facts.add(new FactView(fact.content(), source, fact.metadata().get(FactOrigin.KEY),
-            FactExpiry.validUntil(fact.metadata()).orElse(null)));
-        if (facts.size() >= limit) {
-          break;
-        }
-      }
+    if (limit <= 0) return List.of();
+    record DatedFact(Instant saved, MarkdownFactFiles.FactRecord fact) {}
+    return files.loadAll().stream()
+        .filter(fact -> {
+          String source = fact.metadata().get("source");
+          return MemorySource.REMEMBER_TOOL.value().equals(source)
+              || MemorySource.SEMANTIC_EXTRACTOR.value().equals(source);
+        })
+        .map(fact -> new DatedFact(savedAt(fact.metadata()), fact))
+        .sorted(Comparator.comparing(DatedFact::saved).reversed().thenComparing(item -> item.fact().id()))
+        .limit(limit)
+        .map(DatedFact::fact)
+        .map(fact -> new FactView(fact.content(), fact.metadata().get("source"), fact.metadata().get(FactOrigin.KEY),
+            FactExpiry.validUntil(fact.metadata()).orElse(null)))
+        .toList();
+  }
+
+  private static Instant savedAt(Map<String, String> metadata) {
+    String saved = metadata.getOrDefault("createdAt", metadata.get("stored_at"));
+    try {
+      return saved == null ? Instant.MIN : Instant.parse(saved);
+    } catch (DateTimeParseException ignored) {
+      return Instant.MIN;
     }
-    return facts;
   }
 
   @Override

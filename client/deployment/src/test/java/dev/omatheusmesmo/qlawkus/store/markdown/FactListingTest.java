@@ -84,6 +84,26 @@ class FactListingTest {
     assertEquals(3, store.listFacts(10).size());
   }
 
+  @Test
+  void bothListsLimitTheNewestCuratedFactsRegardlessOfDirectoryOrder() {
+    var files = new MarkdownFactFiles(tempDir, JSON);
+    for (String id : List.of("a", "b", "c", "d")) {
+      files.write(id, "placeholder", Map.of());
+    }
+    var ids = files.loadAll().stream().map(MarkdownFactFiles.FactRecord::id).toList();
+    files.write(ids.get(0), "Undated", Map.of("source", "remember-tool", "createdAt", "unknown"));
+    files.write(ids.get(1), "Original", Map.of("source", "remember-tool", "createdAt", "2026-06-01T12:00:00Z"));
+    files.write(ids.get(2), "Update", Map.of("source", "semantic-extractor", "createdAt", "2026-06-01T12:00:00.1Z"));
+    files.write(ids.get(3), "Newer chat", Map.of("source", "transcript", "createdAt", "2026-06-01T13:00:00Z"));
+
+    var store = store();
+    assertEquals(List.of("Update", "Original"), store.listFacts(2).stream().map(FactView::text).toList());
+    assertEquals(List.of("Update", "Original"), store.listFactTexts(2));
+    assertEquals(List.of("Update", "Original", "Undated"), store.listFactTexts(3));
+    assertEquals(List.of(), store.listFacts(0));
+    assertEquals(List.of(), store.listFactTexts(0));
+  }
+
   private static final class LengthModel implements EmbeddingModel {
 
     @Override
