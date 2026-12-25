@@ -10,6 +10,7 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
@@ -107,15 +108,15 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
     }
 
     /**
-     * Handles a pressed reply button or list row. The press is turned into the typed {@code /approve} or
-     * {@code /deny} command from the sender and handed to the orchestrator, which applies the allowlist. A
-     * payload this feature did not create is ignored.
+     * Dispatch an approval, crew or session control as the sender's typed command. The orchestrator
+     * applies the allowlist. Unknown buttons and list rows are ignored.
      */
     public Uni<Void> handleButtonReply(WhatsAppEvent.Message message) {
         Optional<MessagingMessage> command = Optional.ofNullable(message.interactive())
                 .flatMap(WhatsAppEvent.InteractiveReply::replyId)
                 .flatMap(payload -> ApprovalCallbacks.toCommand("whatsapp", message.from(), message.from(), payload)
-                        .or(() -> CrewQuestionCallbacks.toCommand("whatsapp", message.from(), message.from(), payload)));
+                        .or(() -> CrewQuestionCallbacks.toCommand("whatsapp", message.from(), message.from(), payload))
+                        .or(() -> SessionCallbacks.toCommand("whatsapp", message.from(), message.from(), payload)));
         return command.map(orchestrator::process).orElseGet(() -> Uni.createFrom().voidItem());
     }
 

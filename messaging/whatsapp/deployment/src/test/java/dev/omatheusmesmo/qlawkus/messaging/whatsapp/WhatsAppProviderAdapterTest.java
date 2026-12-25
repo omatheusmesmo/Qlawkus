@@ -185,6 +185,19 @@ class WhatsAppProviderAdapterTest {
     }
 
     @Test
+    void sessionButtonsAndListRowsEachRunTheTypedCommandOnce() {
+        adapter.handleButtonReply(buttonReply("sc:r:task-invoices")).await().indefinitely();
+        var list = new WhatsAppEvent.InteractiveReply("list_reply", null,
+                new WhatsAppEvent.Reply("sc:m:all", "More sessions"));
+        adapter.handleButtonReply(new WhatsAppEvent.Message("msg-4", TO, "interactive", null, null, list))
+                .await().indefinitely();
+
+        verify(orchestrator).process(MessagingMessage.text("whatsapp", TO, TO, "/resume task-invoices"));
+        verify(orchestrator).process(MessagingMessage.text("whatsapp", TO, TO, "/sessions all"));
+        verifyNoMoreInteractions(orchestrator);
+    }
+
+    @Test
     void buttonPress_withAPayloadThisFeatureDidNotCreate_isIgnored() {
         adapter.handleButtonReply(buttonReply("qa:approve:not-an-id")).await().indefinitely();
 
