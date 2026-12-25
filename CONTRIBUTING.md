@@ -77,7 +77,7 @@ Write the test first and see it fail. Test behaviour, edge cases and integration
   ```
 
   Without that key the module is always present and the manifest cannot toggle it. Modules that should move together share a name (the Google modules all declare `google-workspace`).
-- **Code style**: constructor injection for required dependencies, DTOs at API boundaries, imports instead of fully qualified names, and self documenting code instead of inline comments.
+- **Code style**: constructor injection for required dependencies, DTOs at API boundaries, imports instead of fully qualified names, modern Java features (records, sealed types, pattern matching) over older forms, and self documenting code instead of inline comments.
 
 ## Working on the extensions
 
