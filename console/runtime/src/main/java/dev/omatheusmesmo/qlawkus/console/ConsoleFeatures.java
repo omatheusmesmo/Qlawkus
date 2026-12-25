@@ -12,11 +12,14 @@ import dev.omatheusmesmo.qlawkus.config.metadata.ConfigMetadataIndex;
 @Named("consoleFeatures")
 @ApplicationScoped
 public class ConsoleFeatures {
-    @Inject
-    ConfigMetadataIndex metadata;
+    private final ConfigMetadataIndex metadata;
+    private final Instance<ArtifactLibrary> artifacts;
 
     @Inject
-    Instance<ArtifactLibrary> artifacts;
+    public ConsoleFeatures(ConfigMetadataIndex metadata, Instance<ArtifactLibrary> artifacts) {
+        this.metadata = metadata;
+        this.artifacts = artifacts;
+    }
 
     public boolean isArtifacts() {
         return artifacts.isResolvable();

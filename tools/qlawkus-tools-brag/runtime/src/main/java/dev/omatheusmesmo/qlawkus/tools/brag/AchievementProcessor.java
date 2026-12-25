@@ -27,20 +27,21 @@ public class AchievementProcessor {
     static final TurnQuestion QUESTION = new TurnQuestion("achievement",
             "Is the user telling about a piece of work they completed, such as a release, a fix, a feature or a migration?");
 
-    @Inject
-    ChatModel chatModel;
+    private final ChatModel chatModel;
+    private final BragConfig config;
+    private final TurnGates turnGates;
+    private final BragDatabase database;
+    private final SecretRedactor redactor;
 
     @Inject
-    BragConfig config;
-
-    @Inject
-    TurnGates turnGates;
-
-    @Inject
-    BragDatabase database;
-
-    @Inject
-    SecretRedactor redactor;
+    public AchievementProcessor(ChatModel chatModel, BragConfig config, TurnGates turnGates, BragDatabase database,
+            SecretRedactor redactor) {
+        this.chatModel = chatModel;
+        this.config = config;
+        this.turnGates = turnGates;
+        this.database = database;
+        this.redactor = redactor;
+    }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
         if (!config.enabled() || !config.impactTranslationEnabled() || !database.isActive())

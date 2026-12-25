@@ -32,12 +32,16 @@ public class McpOAuthTool implements ApprovalSummary, FollowUpTools {
     private static final Set<String> FOLLOW_UPS = Set.of("authorizeMcpConnection", "mcpAuthorizationStatus",
             "disconnectMcpAuthorization");
 
+    private final McpRegistry registry;
+    private final McpOAuthService oauth;
+    private final ObjectMapper json;
+
     @Inject
-    McpRegistry registry;
-    @Inject
-    McpOAuthService oauth;
-    @Inject
-    ObjectMapper json;
+    public McpOAuthTool(McpRegistry registry, McpOAuthService oauth, ObjectMapper json) {
+        this.registry = registry;
+        this.oauth = oauth;
+        this.json = json;
+    }
 
     @Override
     public Set<String> followUps() {

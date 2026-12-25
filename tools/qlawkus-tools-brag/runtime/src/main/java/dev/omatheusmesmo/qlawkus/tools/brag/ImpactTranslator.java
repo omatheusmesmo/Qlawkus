@@ -9,8 +9,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class ImpactTranslator {
 
+    private final ChatModel chatModel;
+
     @Inject
-    ChatModel chatModel;
+    public ImpactTranslator(ChatModel chatModel) {
+        this.chatModel = chatModel;
+    }
 
     public String translate(String achievement) {
         String prompt = """

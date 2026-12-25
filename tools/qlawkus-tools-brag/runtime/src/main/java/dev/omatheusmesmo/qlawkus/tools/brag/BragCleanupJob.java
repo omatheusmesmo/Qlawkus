@@ -14,14 +14,16 @@ import io.quarkus.scheduler.Scheduled;
 @ApplicationScoped
 public class BragCleanupJob {
 
-    @Inject
-    BragConfig config;
+    private final BragConfig config;
+    private final AgentMeters meters;
+    private final BragDatabase database;
 
     @Inject
-    AgentMeters meters;
-
-    @Inject
-    BragDatabase database;
+    public BragCleanupJob(BragConfig config, AgentMeters meters, BragDatabase database) {
+        this.config = config;
+        this.meters = meters;
+        this.database = database;
+    }
 
     @Scheduled(identity = "brag-cleanup", cron = "{qlawkus.brag.cleanup-cron}")
     public void purgeExpiredEntries() {

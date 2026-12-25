@@ -13,9 +13,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class BragExportResource {
 
+    private final BragTool bragTool;
+
     @Inject
-    @QlawTool
-    BragTool bragTool;
+    public BragExportResource(@QlawTool BragTool bragTool) {
+        this.bragTool = bragTool;
+    }
 
     @GET
     @Path("/export")

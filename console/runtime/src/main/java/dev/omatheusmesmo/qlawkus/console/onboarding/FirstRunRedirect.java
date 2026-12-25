@@ -24,8 +24,12 @@ public class FirstRunRedirect {
     private static final String CONSOLE = "/console";
     private static final String FIRST_RUN = "/console/first-run";
 
+    private final Instance<AdminSetupService> setup;
+
     @Inject
-    Instance<AdminSetupService> setup;
+    public FirstRunRedirect(Instance<AdminSetupService> setup) {
+        this.setup = setup;
+    }
 
     @ServerRequestFilter(preMatching = true)
     public Optional<Response> redirect(ContainerRequestContext request) {

@@ -24,14 +24,16 @@ import io.quarkus.logging.Log;
 @Logged
 public class BragTool implements ApprovalSummary, ConditionalTool {
 
-    @Inject
-    BragConfig config;
+    private final BragConfig config;
+    private final ImpactTranslator impactTranslator;
+    private final BragDatabase database;
 
     @Inject
-    ImpactTranslator impactTranslator;
-
-    @Inject
-    BragDatabase database;
+    public BragTool(BragConfig config, ImpactTranslator impactTranslator, BragDatabase database) {
+        this.config = config;
+        this.impactTranslator = impactTranslator;
+        this.database = database;
+    }
 
     @Override
     @NoClassInterceptors

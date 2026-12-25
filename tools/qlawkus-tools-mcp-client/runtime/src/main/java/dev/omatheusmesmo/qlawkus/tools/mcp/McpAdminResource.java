@@ -26,8 +26,12 @@ import io.smallrye.common.annotation.Blocking;
 @Blocking
 @Produces(MediaType.APPLICATION_JSON)
 public class McpAdminResource {
+    private final McpRegistry registry;
+
     @Inject
-    McpRegistry registry;
+    public McpAdminResource(McpRegistry registry) {
+        this.registry = registry;
+    }
 
     @GET
     public List<McpConnection> list() {
