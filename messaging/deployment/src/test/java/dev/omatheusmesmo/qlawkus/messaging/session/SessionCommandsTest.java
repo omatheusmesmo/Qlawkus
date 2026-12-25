@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
@@ -178,6 +179,22 @@ class SessionCommandsTest {
         String done = commands.handle(message("/close 2 confirm"), m -> true).text();
         assertTrue(done.contains("Closed"), done);
         assertEquals(SessionStatus.CLOSED, store.findRecorded("task-2").orElseThrow().status());
+    }
+
+    @Test
+    void taskNumbersMatchEvenWhenTheMainSessionIsFirstInTheStore() {
+        store.save(mainSession());
+        store.save(task("task-1", "Invoices", null));
+        store.save(task("task-2", "Reports", null));
+
+        ProviderRegistry providers = mock(ProviderRegistry.class);
+        when(providers.capabilitiesOf("telegram")).thenReturn(ChannelCapabilities.NONE);
+        var cards = new SessionControlCards(store, providers).overview(message("/sessions"));
+        assertTrue(cards.getFirst().lines().getFirst().value().startsWith("1. Invoices"));
+        String listing = commands.handle(message("/sessions all"), m -> true).text();
+        assertTrue(listing.contains("1. Invoices"), listing);
+        assertTrue(commands.handle(message("/resume 1"), m -> true).text().contains("Invoices"));
+        assertTrue(store.findRecorded("task-1").orElseThrow().isBoundTo("telegram", "7", null));
     }
 
     @Test

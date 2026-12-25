@@ -10,8 +10,6 @@ import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionKind;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -34,7 +32,7 @@ public class SessionControlCards {
     }
 
     public List<MessageCard> overview(MessagingMessage message) {
-        List<Session> sessions = openSessions();
+        List<Session> sessions = SessionCommands.openSessions(store);
         if (sessions.isEmpty()) {
             return List.of(MessageCard.builder(CardKind.NOTICE, CardState.WAITING, "Sessions")
                     .line(new OwnedText("No recorded sessions yet. Send /new [title] to start one."))
@@ -80,8 +78,9 @@ public class SessionControlCards {
 
     private List<MessageCard> oneCardPerSession(List<Session> sessions) {
         List<MessageCard> cards = new ArrayList<>();
-        int index = 1;
+        int index = 0;
         for (Session session : sessions) {
+            index++;
             Optional<String> resumePayload = SessionCallbacks.resumePayload(session.id());
             if (resumePayload.isEmpty()) {
                 continue;
@@ -93,7 +92,6 @@ public class SessionControlCards {
                     .action(new CardAction("Resume", resumePayload.get(), "/resume " + session.id(),
                             CardTone.POSITIVE))
                     .build());
-            index++;
         }
         return cards;
     }
@@ -101,14 +99,6 @@ public class SessionControlCards {
     private static void appendResumeAction(MessageCard.Builder builder, Session session, int index) {
         SessionCallbacks.resumePayload(session.id()).ifPresent(payload -> builder.action(
                 new CardAction(index + ". " + label(session), payload, "/resume " + session.id(), CardTone.POSITIVE)));
-    }
-
-    private List<Session> openSessions() {
-        return store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED).stream()
-                .filter(session -> session.kind() != SessionKind.CREW
-                        && session.kind() != SessionKind.SYSTEM
-                        && session.kind() != SessionKind.MAIN)
-                .toList();
     }
 
     private static String label(Session session) {

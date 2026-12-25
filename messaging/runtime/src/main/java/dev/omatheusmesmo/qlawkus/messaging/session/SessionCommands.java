@@ -19,7 +19,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -168,7 +168,7 @@ public class SessionCommands {
     }
 
     private String handleSessions() {
-        List<Session> listed = openSessions();
+        List<Session> listed = openSessions(store);
         if (listed.isEmpty()) {
             return "No recorded sessions yet. Send /new [title] to start one.";
         }
@@ -184,7 +184,7 @@ public class SessionCommands {
         if (args.isBlank()) {
             return SessionCommandResult.forMessage("Usage: /resume <number or title prefix>.", message);
         }
-        List<Session> listed = openSessions();
+        List<Session> listed = openSessions(store);
         Optional<Session> chosen = resolveChoice(listed, args);
         if (chosen.isEmpty()) {
             return SessionCommandResult.forMessage("No session matches \"" + args + "\".\n" + handleSessions(),
@@ -214,7 +214,7 @@ public class SessionCommands {
             }
         } else if (args.toLowerCase(Locale.ROOT).endsWith(" confirm") && args.length() > " confirm".length()) {
             String candidateSelector = args.substring(0, args.length() - " confirm".length()).strip();
-            List<Session> listed = openSessions();
+            List<Session> listed = openSessions(store);
             boolean selectorMatchesSession = resolveChoice(listed, candidateSelector).isPresent();
             boolean fullArgMatchesSession = listed.stream()
                     .anyMatch(session -> args.strip().equalsIgnoreCase(session.id())
@@ -232,7 +232,7 @@ public class SessionCommands {
         }
         Optional<Session> target = selector.isBlank()
                 ? store.findByBinding(place.providerId(), place.chatId(), place.threadId())
-                : resolveChoice(openSessions(), selector);
+                : resolveChoice(openSessions(store), selector);
         if (target.isEmpty()) {
             return "No session to close.\n" + handleSessions();
         }
@@ -296,10 +296,12 @@ public class SessionCommands {
         return resolver.resolve(SessionRequest.chat(message.providerId(), message.chatId(), message.threadId()));
     }
 
-    private List<Session> openSessions() {
-        List<Session> sessions = new ArrayList<>(store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED));
-        sessions.removeIf(session -> session.kind() == SessionKind.CREW || session.kind() == SessionKind.SYSTEM);
-        return sessions;
+    /** Keep the same task numbers on cards and in text, with main always available at the end. */
+    static List<Session> openSessions(SessionStore store) {
+        return store.list(SessionStatus.ACTIVE, SessionStatus.SUSPENDED).stream()
+                .filter(session -> session.kind() != SessionKind.CREW && session.kind() != SessionKind.SYSTEM)
+                .sorted(Comparator.comparing(session -> session.kind() == SessionKind.MAIN))
+                .toList();
     }
 
     private Optional<Session> resolveChoice(List<Session> listed, String args) {
