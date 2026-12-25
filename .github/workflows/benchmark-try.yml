@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ghcr.io/omatheusmesmo/qlawkus:dev-native', 'qlawkus:try']
+        image: ['qlawkus:try']
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -18,7 +18,7 @@ jobs:
         run: |
           .github/ci-prerequisites.sh
           docker build -q --target slim --tag qlawkus-base:slim docker/workspace/.devcontainer
-          docker build -q --file app/src/main/docker/Dockerfile.jvm-build --build-arg QLAWKUS_COMPOSITION=image --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:slim --tag qlawkus:try .
+          docker build --progress plain --file app/src/main/docker/Dockerfile.jvm-build --build-arg QLAWKUS_COMPOSITION=image --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:slim --tag qlawkus:try . > build.log 2>&1 || { tail -n 90 build.log; exit 1; }
       - run: python3 scripts/benchmark/kits.py ${{ matrix.image == 'qlawkus:try' }} ${{ matrix.image }}
         env:
           BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
