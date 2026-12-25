@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -121,9 +122,6 @@ public class MarkdownWorkingMemoryFiles {
   }
 
   public long deleteAll() {
-    if (!Files.isDirectory(root)) {
-      return 0;
-    }
     long total = count();
     try (Stream<Path> files = Files.list(root)) {
       files.filter(p -> p.getFileName().toString().endsWith(".jsonl")).forEach(p -> {
@@ -133,8 +131,10 @@ public class MarkdownWorkingMemoryFiles {
           throw new UncheckedIOException("Failed to delete " + p, e);
         }
       });
+    } catch (NoSuchFileException e) {
+      return 0;
     } catch (IOException e) {
-      Log.warnf(e, "Failed to purge working-memory root %s", root);
+      throw new UncheckedIOException("Failed to purge working-memory root " + root, e);
     }
     return total;
   }
