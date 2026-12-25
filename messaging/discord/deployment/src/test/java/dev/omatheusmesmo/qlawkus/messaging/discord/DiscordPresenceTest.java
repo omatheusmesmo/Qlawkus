@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalBatchPromptEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalOutcomeEvent;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.messaging.discord.DiscordPresence.Status;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.presence.ClientActivity;
@@ -15,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -118,6 +123,27 @@ class DiscordPresenceTest {
         scheduled.getFirst().run();
 
         assertEquals(List.of(statusFor("Idle"), statusFor("Waiting on you"), statusFor("Idle")), published());
+    }
+
+    @Test
+    void oneBatchOutcomeClearsOnlyTheRequestsDeniedTogether() {
+        var requests = List.of("first", "second", "third").stream()
+                .map(id -> new ApprovalRequest(id, "check", "{}", "binding", "preview", "example", "discord",
+                        "chat", ApprovalStatus.PENDING, T0, T0.plusSeconds(3600), null, null, null))
+                .toList();
+        presence.onBatchPrompt(new ApprovalBatchPromptEvent("discord", "chat", requests, null, Optional.empty(),
+                null, "en"));
+        presence.attach(gateway);
+
+        now.set(T0.plusSeconds(20));
+        var denied = requests.subList(0, 2).stream()
+                .map(r -> r.decide(ApprovalStatus.DENIED, now.get(), "owner")).toList();
+        presence.onOutcome(new ApprovalOutcomeEvent(denied.getFirst(), denied));
+        assertEquals(List.of(statusFor("Waiting on you")), published());
+
+        now.set(T0.plusSeconds(40));
+        presence.onOutcome(new ApprovalOutcomeEvent(requests.getLast().decide(ApprovalStatus.DENIED, now.get(), "owner")));
+        assertEquals(List.of(statusFor("Waiting on you"), statusFor("Idle")), published());
     }
 
     @Test

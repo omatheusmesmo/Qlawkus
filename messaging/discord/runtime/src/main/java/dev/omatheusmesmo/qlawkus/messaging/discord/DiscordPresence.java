@@ -132,7 +132,11 @@ public class DiscordPresence {
     }
 
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {
-        approvalDecided(event.request().id());
+        if (event.batch().isEmpty()) {
+            approvalDecided(event.request().id());
+        } else {
+            event.batch().forEach(request -> approvalDecided(request.id()));
+        }
     }
 
     private void requestUpdate() {

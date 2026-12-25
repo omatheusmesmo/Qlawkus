@@ -39,6 +39,11 @@ public interface ApprovalNotifier {
     /** Reports an owner decision whose outcome the agent should be told about so it can continue. */
     void decided(ApprovalRequest request);
 
+    /** Reports the newly denied requests of one owner command, excluding previously decided requests. */
+    default void deniedBatch(List<ApprovalRequest> requests) {
+        requests.forEach(this::decided);
+    }
+
     /**
      * Reports a state the request reached after its prompt (running, done, denied, expired, failed or waiting
      * for review), so the card that asked for it can show the outcome. Called once per state change, after the

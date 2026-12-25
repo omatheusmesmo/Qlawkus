@@ -122,15 +122,15 @@ class ApprovalCommandsTest {
     @Test
     void aBatchCommandDecidesEveryRequestOfTheGroupTheCardWasSentFor() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
-        when(approvals.deny(anyString(), anyString())).thenReturn(new ApprovalService.Decision(true, null, "Denied."));
+        when(approvals.denyBatch(List.of(ID, ID2), "messaging:telegram:42"))
+                .thenReturn(List.of(accepted(), accepted()));
         ApprovalBatches batches = new ApprovalBatches();
         batches.register(ID, List.of(ID, ID2));
         ApprovalCommands commands = new ApprovalCommands(approvals, batches);
 
         String reply = commands.handle(message("/deny batch " + ID), message -> true);
 
-        verify(approvals).deny(ID, "messaging:telegram:42");
-        verify(approvals).deny(ID2, "messaging:telegram:42");
+        verify(approvals).denyBatch(List.of(ID, ID2), "messaging:telegram:42");
         assertEquals("Denied 2 requests.", reply);
     }
 

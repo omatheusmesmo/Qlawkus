@@ -5,7 +5,6 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -93,13 +92,11 @@ public class ApprovalCommands {
     }
 
     private String decideMany(List<String> ids, boolean approve, String actor) {
-        List<String> refused = new ArrayList<>();
-        for (String id : ids) {
-            ApprovalService.Decision decision = approve ? approvals.approve(id, actor) : approvals.deny(id, actor);
-            if (!decision.accepted()) {
-                refused.add(decision.message());
-            }
-        }
+        List<ApprovalService.Decision> decisions = approve
+                ? ids.stream().map(id -> approvals.approve(id, actor)).toList()
+                : approvals.denyBatch(ids, actor);
+        List<String> refused = decisions.stream().filter(decision -> !decision.accepted())
+                .map(ApprovalService.Decision::message).toList();
         String verb = approve ? "Approved" : "Denied";
         int done = ids.size() - refused.size();
         if (refused.isEmpty()) {

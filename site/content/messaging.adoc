@@ -194,6 +194,7 @@ Each message carries a single nonce across those attempts, so Discord never post
 === 6. Presence
 
 The bot's status line says what the agent is doing, in fixed phrases only: `Idle`, `Working` while the agent is answering a Discord message or command, `Running crew 2/4` while a background crew is active (workers done versus total), and `Waiting on you` while an approval is pending.
+After you press *Deny all*, the next status update shows `Waiting on you` only if another request still needs a decision.
 The phrase is never model text. Discord limits how often a bot may change its status, so Qlawkus publishes a change at most once every 15 seconds: a change inside that window is sent once, as the latest state, when the window closes.
 A status update is best effort. If Discord refuses one, the agent keeps running and logs a warning.
 
