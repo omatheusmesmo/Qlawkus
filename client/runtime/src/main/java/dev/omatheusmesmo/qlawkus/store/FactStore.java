@@ -11,6 +11,9 @@ import dev.omatheusmesmo.qlawkus.dto.FactView;
 
 public interface FactStore {
 
+    /** The metadata key with the instant a fact was saved. A fact of an earlier release may not have it. */
+    String STORED_AT = "stored_at";
+
     /**
      * The embedding index this store writes facts into, which active memory retrieves from. Exposing
      * it through the SPI ties recall to the selected backend: whatever {@code FactStore} the build

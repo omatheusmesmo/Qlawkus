@@ -309,7 +309,7 @@ public class MarkdownFactStore implements FactStore {
     }
 
     private static Instant savedAt(Map<String, String> metadata) {
-        String saved = metadata.getOrDefault("createdAt", metadata.get("stored_at"));
+        String saved = metadata.getOrDefault("createdAt", metadata.get(STORED_AT));
         try {
             return saved == null ? Instant.MIN : Instant.parse(saved);
         } catch (DateTimeParseException ignored) {
