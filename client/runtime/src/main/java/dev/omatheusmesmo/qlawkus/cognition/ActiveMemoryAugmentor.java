@@ -41,7 +41,7 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
     /**
      * Frames retrieved facts in the user message and surfaces each fact's {@code source} as
      * provenance, so the model knows these are recalled memories (not the user's words) and where
-     * they came from. Empty retrieval is a no-op, so this is safe to apply unconditionally.
+     * they came from, and when it was saved, so a corrected fact wins over the one it corrects. Empty retrieval is a no-op, so this is safe to apply unconditionally.
      * The frame lives for one turn: the working memory stores cut it before persisting the turn
      * ({@link RecalledMemory}), so the window keeps only the owner's words.
      *
@@ -50,9 +50,9 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
      * {@code ClientProcessor} marks this class for runtime class initialization
      * ({@code RuntimeInitializedClassBuildItem}); the field is then initialized at runtime.
      */
-    private static final ContentInjector MEMORY_INJECTOR = DefaultContentInjector.builder()
+    static final ContentInjector MEMORY_INJECTOR = DefaultContentInjector.builder()
             .promptTemplate(PromptTemplate.from(RecalledMemory.template()))
-            .metadataKeysToInclude(List.of("source"))
+            .metadataKeysToInclude(List.of("source", FactStore.STORED_AT))
             .build();
 
     @Override

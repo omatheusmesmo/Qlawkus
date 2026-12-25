@@ -20,12 +20,15 @@ public final class RecalledMemory {
 
     private static final String SEPARATOR = "\n\nRelevant things you remember (each item is a stored memory, with its source):\n";
 
+    /** After the separator and not in it, so a turn an earlier release stored with its recall is still cut. */
+    private static final String NEWEST_WINS = "When two of them disagree, the one with the latest stored_at is right.\n";
+
     private RecalledMemory() {
     }
 
     /** The prompt template of the active memory content injector. */
     public static String template() {
-        return "{{userMessage}}" + SEPARATOR + "{{contents}}";
+        return "{{userMessage}}" + SEPARATOR + NEWEST_WINS + "{{contents}}";
     }
 
     /** {@code messages} with the recalled block cut from each user message that carries one. */

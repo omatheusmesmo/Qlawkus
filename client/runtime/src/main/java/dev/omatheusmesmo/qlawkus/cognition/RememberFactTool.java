@@ -66,7 +66,7 @@ public class RememberFactTool {
             Instant now = Instant.now();
             factStore.store(fact, lifetimes.stamp(Map.of(
                     "source", MemorySource.REMEMBER_TOOL.value(),
-                    "stored_at", now.toString()), FactOrigin.parse(origin, FactOrigin.OWNER), now));
+                    FactStore.STORED_AT, now.toString()), FactOrigin.parse(origin, FactOrigin.OWNER), now));
             Log.info("RememberFactTool: stored a fact");
             Log.debugf("RememberFactTool: stored fact='%s'", fact);
             return "Stored in long-term memory: " + fact;

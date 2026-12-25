@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +100,7 @@ public class SemanticExtractorObserver {
                 try {
                     factStore.store(fact, Map.of(
                             "source", MemorySource.SEMANTIC_EXTRACTOR.value(),
+                            FactStore.STORED_AT, Instant.now().toString(),
                             FactOrigin.KEY, FactOrigin.INFERRED.value()));
                     stored++;
                     Log.debugf("Semantic fact extracted: %s", fact);

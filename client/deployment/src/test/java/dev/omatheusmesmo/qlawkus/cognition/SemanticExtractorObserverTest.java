@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,7 +13,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +84,17 @@ class SemanticExtractorObserverTest {
         observer.extractAndStore(exchange("I work with Java"));
 
         assertEquals(List.of("User works with Java"), storedFacts());
+    }
+
+    @Test
+    void anExtractedFactSaysWhenItWasSaved() {
+        modelReplies("- User works with Java");
+
+        observer.extractAndStore(exchange("I work with Java"));
+
+        ArgumentCaptor<Map<String, Object>> metadata = ArgumentCaptor.captor();
+        verify(factStore).store(anyString(), metadata.capture());
+        assertDoesNotThrow(() -> Instant.parse((String) metadata.getValue().get("stored_at")));
     }
 
     @Test
