@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -89,7 +90,7 @@ class KeystorePasswordFileTest {
                 for (int i = 0; i < writers; i++) {
                     Callable<String> task = () -> {
                         start.await();
-                        return new String(KeystorePasswordFile.readOrCreate(store));
+                        return new String(KeystorePasswordFile.readOrCreate(store, new SecureRandom()));
                     };
                     results.add(pool.submit(task));
                 }

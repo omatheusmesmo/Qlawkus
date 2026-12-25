@@ -58,14 +58,14 @@ final class KeystorePasswordFile {
                 .isPresent();
     }
 
-    static char[] readOrCreate(Path keystore) {
+    static char[] readOrCreate(Path keystore, SecureRandom random) {
         Optional<char[]> existing = read(keystore);
         if (existing.isPresent()) {
             return existing.get();
         }
         Path file = locate(keystore);
         byte[] bytes = new byte[PASSWORD_BYTES];
-        new SecureRandom().nextBytes(bytes);
+        random.nextBytes(bytes);
         String password = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         try {
             Files.createDirectories(file.getParent());

@@ -58,6 +58,9 @@ public class RunAsLauncher {
 
     static final String TEMP_DIRECTORY = "/tmp";
 
+    private static final Pattern BROKER_KEY_FILE = Pattern
+            .compile(Pattern.quote(TEMP_DIRECTORY) + "/qlawkus-gh-auth-[A-Za-z0-9]{10}/key");
+
     private static final Pattern USER_NAME = Pattern.compile("[a-z_][a-z0-9_-]{0,31}");
 
     private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
@@ -242,7 +245,7 @@ public class RunAsLauncher {
             throw new IllegalArgumentException("GitHub broker URL must use loopback HTTP");
         }
         Path absoluteKeyFile = brokerKeyFile.toAbsolutePath().normalize();
-        if (!absoluteKeyFile.toString().matches("/tmp/qlawkus-gh-auth-[0-9a-f-]{36}/key")) {
+        if (!isBrokerKeyFile(absoluteKeyFile)) {
             throw new IllegalArgumentException("GitHub broker key file must be in its private temporary directory");
         }
         githubBinDirectory = absoluteBin;
@@ -290,6 +293,11 @@ public class RunAsLauncher {
             Thread.currentThread().interrupt();
             return Optional.empty();
         }
+    }
+
+    /** Whether {@code file} is the capability in a directory the run-as user made for itself, and nothing else. */
+    static boolean isBrokerKeyFile(Path file) {
+        return BROKER_KEY_FILE.matcher(file.toString()).matches();
     }
 
     /** Removes broker clients from subsequent run-as environments. */

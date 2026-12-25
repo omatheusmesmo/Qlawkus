@@ -49,7 +49,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -94,6 +93,15 @@ public class GitHubCommandBroker {
             + "  *) mkdir \"$tmp/template\" && printf '%s\\n' \"$shallow\" | tr ',' '\\n' > \"$tmp/template/shallow\" || exit 1\n"
             + "     set -- \"$@\" \"--template=$tmp/template\" ;;\n"
             + "esac\n";
+    /** Run by the run-as user, so the directory is its own from the start and only it can read the key. */
+    private static final String STORE_CAPABILITY = """
+            set -eu; umask 077
+            directory=$(mktemp -d "$TMPDIR/qlawkus-gh-auth-XXXXXXXXXX")
+            trap 'rm -rf -- "$directory"' EXIT HUP INT TERM
+            printf '%s' "$QLAWKUS_GITHUB_BROKER_KEY" > "$directory/key"
+            trap - EXIT HUP INT TERM
+            printf '%s\\n' "$directory/key"
+            """;
     private static final Pattern OBJECT_ID = Pattern.compile("[0-9a-f]{40}(?:[0-9a-f]{24})?");
     private static final String HAVE_REFS = "refs/qlawkus-have/";
     private static final byte[] EMPTY_PACK = HexFormat.of()
@@ -112,7 +120,8 @@ public class GitHubCommandBroker {
     private static final Duration COMMAND_TIMEOUT = Duration.ofSeconds(90);
     private static final Pattern SAFE_REF = Pattern.compile("[A-Za-z0-9_./@:+-]{1,240}");
     private static final Pattern SAFE_DEPTH = Pattern.compile("[0-9]{1,6}");
-    private static final Pattern AUTH_DIRECTORY = Pattern.compile("/tmp/qlawkus-gh-auth-[0-9a-f-]{36}");
+    private static final String OWNER_ONLY = "rwx------";
+    private static final String OWNER_AND_GROUP = "rwxr-x---";
 
     @Inject
     ChildEnvironment childEnvironment;
@@ -176,31 +185,31 @@ public class GitHubCommandBroker {
         Path agentCapabilityDirectory = null;
         try {
             String brokerCapability = newBrokerCapability();
-            agentCapabilityDirectory = Path.of("/tmp", "qlawkus-gh-auth-" + UUID.randomUUID());
-            Path brokerKeyFile = agentCapabilityDirectory.resolve("key");
-            provisionAgentCapability(agentCapabilityDirectory, brokerCapability);
+            Path brokerKeyFile = provisionAgentCapability(brokerCapability);
+            agentCapabilityDirectory = brokerKeyFile.getParent();
+            int group = runAs.groupId()
+                    .orElseThrow(() -> new IOException("The group of the run-as account is unknown"));
 
-            privateDirectory = Files.createTempDirectory(Path.of("/tmp"), "qlawkus-gh-private-");
-            ownerOnly(privateDirectory);
+            privateDirectory = createPrivateDirectory("qlawkus-gh-private-");
             Path templateDirectory = Files.createDirectory(privateDirectory.resolve("template"));
             ownerOnly(templateDirectory);
-            clientDirectory = Files.createTempDirectory(Path.of("/tmp"), "qlawkus-gh-client-");
-            Files.setPosixFilePermissions(clientDirectory, PosixFilePermissions.fromString("rwxr-xr-x"));
-            Path hooks = clientDirectory.resolve("hooks");
-            Files.createDirectory(hooks);
-            Files.setPosixFilePermissions(hooks, PosixFilePermissions.fromString("rwxr-xr-x"));
+            clientDirectory = createPrivateDirectory("qlawkus-gh-client-");
+            Path hooks = Files.createDirectory(clientDirectory.resolve("hooks"));
+            shareWithGroup(hooks, group);
             String brokerUrl = "http://127.0.0.1:" + httpPort + "/internal/github";
             runAs.enableGitHubWrapper(clientDirectory, hooks, brokerUrl, brokerKeyFile,
                     configured(shellConfig.gitName()), configured(shellConfig.gitEmail()));
             Path ghClient = clientDirectory.resolve("gh-broker-client");
             Path gitClient = clientDirectory.resolve("git");
             Path gitBundleClient = clientDirectory.resolve("git-bundle-client");
-            writeExecutable(ghClient, clientScript("gh"));
-            writeExecutable(gitBundleClient, gitBundleClientScript());
-            writeExecutable(gitClient, clientScript("git", runAsGitFallback(), runAsBundleFallback(gitBundleClient)));
+            writeExecutable(ghClient, clientScript("gh"), group);
+            writeExecutable(gitBundleClient, gitBundleClientScript(), group);
+            writeExecutable(gitClient, clientScript("git", runAsGitFallback(), runAsBundleFallback(gitBundleClient)),
+                    group);
             Path ghWrapper = clientDirectory.resolve("gh");
-            writeExecutable(ghWrapper, GitHubAttribution.ghWrapper(ghClient.toString()));
-            writeExecutable(hooks.resolve("prepare-commit-msg"), GitHubAttribution.commitHook());
+            writeExecutable(ghWrapper, GitHubAttribution.ghWrapper(ghClient.toString()), group);
+            writeExecutable(hooks.resolve("prepare-commit-msg"), GitHubAttribution.commitHook(), group);
+            shareWithGroup(clientDirectory, group);
 
             this.privateConfigDirectory = privateDirectory;
             this.emptyTemplateDirectory = templateDirectory;
@@ -308,17 +317,14 @@ public class GitHubCommandBroker {
         return List.copyOf(result);
     }
 
-    private void provisionAgentCapability(Path directory, String capability) throws IOException {
-        String script = "set -eu; umask 077; directory=$1; mkdir -- \"$directory\"; "
-                + "trap 'rm -rf -- \"$directory\"' EXIT HUP INT TERM; "
-                + "printf '%s' \"$QLAWKUS_GITHUB_BROKER_KEY\" > \"$directory/key\"; "
-                + "chmod 600 \"$directory/key\"; unset QLAWKUS_GITHUB_BROKER_KEY; "
-                + "trap - EXIT HUP INT TERM; printf '%s\\n' \"$directory/key\"";
-        RunAsLauncher.Launch launch = runAs.launch(List.of("/bin/sh", "-c", script, "sh", directory.toString()),
+    /** Has the run-as user store the capability in a directory it makes for itself, and returns the file. */
+    private Path provisionAgentCapability(String capability) throws IOException {
+        RunAsLauncher.Launch launch = runAs.launch(List.of("/bin/sh", "-c", STORE_CAPABILITY),
                 Map.of("QLAWKUS_GITHUB_BROKER_KEY", capability));
         Process process = null;
         try {
-            ProcessBuilder builder = new ProcessBuilder(launch.command()).redirectErrorStream(true);
+            ProcessBuilder builder = new ProcessBuilder(launch.command())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD);
             builder.environment().clear();
             builder.environment().putAll(runAs.environment());
             process = builder.start();
@@ -329,10 +335,11 @@ public class GitHubCommandBroker {
                 throw new IOException("The run-as account could not create the broker capability file");
             }
             byte[] output = readLimited(process.getInputStream(), 1024);
-            String keyFile = new String(output, StandardCharsets.UTF_8).strip();
-            if (process.exitValue() != 0 || !keyFile.equals(directory.resolve("key").toString())) {
+            Path keyFile = Path.of(new String(output, StandardCharsets.UTF_8).strip());
+            if (process.exitValue() != 0 || !RunAsLauncher.isBrokerKeyFile(keyFile)) {
                 throw new IOException("The run-as account could not create the broker capability file");
             }
+            return keyFile;
         } catch (InterruptedException interrupted) {
             if (process != null) {
                 runAs.destroyTree(process);
@@ -348,7 +355,7 @@ public class GitHubCommandBroker {
     }
 
     private void removeAgentCapability(Path directory) {
-        if (!runAs.enabled() || directory == null || !AUTH_DIRECTORY.matcher(directory.toString()).matches()) {
+        if (!runAs.enabled() || directory == null || !RunAsLauncher.isBrokerKeyFile(directory.resolve("key"))) {
             return;
         }
         Process process = null;
@@ -1877,15 +1884,25 @@ public class GitHubCommandBroker {
     }
 
     private static void ownerOnly(Path path) throws IOException {
-        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwx------"));
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(OWNER_ONLY));
     }
 
-    private static void writeExecutable(Path path, String content) throws IOException {
+    private static Path createPrivateDirectory(String prefix) throws IOException {
+        return Files.createTempDirectory(prefix,
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString(OWNER_ONLY)));
+    }
+
+    private static void shareWithGroup(Path path, int group) throws IOException {
+        Files.setAttribute(path, "unix:gid", group, LinkOption.NOFOLLOW_LINKS);
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString(OWNER_AND_GROUP));
+    }
+
+    private static void writeExecutable(Path path, String content, int group) throws IOException {
         if (Files.isSymbolicLink(path)) {
             throw new IOException("Refusing to overwrite a symbolic link");
         }
         Files.writeString(path, content, StandardCharsets.UTF_8);
-        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rwxr-xr-x"));
+        shareWithGroup(path, group);
     }
 
     @PreDestroy

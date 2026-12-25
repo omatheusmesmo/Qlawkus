@@ -120,7 +120,10 @@ public class RunAsStartupCheck {
                 () -> {
                     Log.infof("Commands run as '%s' through sudo", runAs.user());
                     if (!startup.writable()) {
-                        shareWorkspace(workspace);
+                        openHome(workspace);
+                        if (!runAs.canWrite(workspace)) {
+                            shareWorkspace(workspace);
+                        }
                     }
                 });
         githubCredentials.reconcile(probeProblem.orElse(null), startup::cleanedUp).ifPresent(problem -> {
@@ -211,8 +214,8 @@ public class RunAsStartupCheck {
     /**
      * The home directory may only be searched, not listed or written, by other users: the run-as user
      * reaches a workspace inside it, and must not see the other files there (a {@code gh} login, a git
-     * credential file). Group and other read and write are removed; search is granted to other users
-     * when the workspace lives in the home, so it stays reachable, and removed otherwise.
+     * credential file). Group and other read and write are removed, and so is search when the workspace
+     * lives elsewhere. Nothing is granted here: see {@link #openHome}.
      */
     static void protectHome(Path home, Path workspace) {
         if (!POSIX || !Files.isDirectory(home)) {
@@ -223,9 +226,7 @@ public class RunAsStartupCheck {
             Set<PosixFilePermission> tightened = new HashSet<>(current);
             tightened.removeAll(Set.of(PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_WRITE,
                     PosixFilePermission.OTHERS_READ, PosixFilePermission.OTHERS_WRITE));
-            if (workspace.toRealPath().startsWith(home.toRealPath())) {
-                tightened.add(PosixFilePermission.OTHERS_EXECUTE);
-            } else {
+            if (!holds(home, workspace)) {
                 tightened.removeAll(Set.of(PosixFilePermission.GROUP_EXECUTE, PosixFilePermission.OTHERS_EXECUTE));
             }
             if (!tightened.equals(current)) {
@@ -237,6 +238,36 @@ public class RunAsStartupCheck {
                     + "users and could not be tightened: " + e.getMessage()
                     + ". Run 'chmod go-rw' on it, or unset qlawkus.shell.run-as.", e);
         }
+    }
+
+    /**
+     * Lets the run-as group search a home directory that hides the workspace from it. Only that group
+     * gets in, and {@link #protectHome} already took its read and write away.
+     */
+    private void openHome(Path workspace) {
+        if (!POSIX || !Files.isDirectory(home)) {
+            return;
+        }
+        OptionalInt group = runAs.groupId();
+        try {
+            Set<PosixFilePermission> permissions = new HashSet<>(Files.getPosixFilePermissions(home));
+            if (group.isEmpty() || !holds(home, workspace)
+                    || permissions.contains(PosixFilePermission.OTHERS_EXECUTE)) {
+                return;
+            }
+            Files.setAttribute(home, "unix:gid", group.getAsInt());
+            permissions.add(PosixFilePermission.GROUP_EXECUTE);
+            Files.setPosixFilePermissions(home, permissions);
+            Log.infof("Run-as: the group of '%s' may now search the home directory %s, which holds the workspace",
+                    runAs.user(), home);
+        } catch (IOException | UnsupportedOperationException e) {
+            Log.warnf(e, "Run-as: '%s' cannot reach the workspace %s through the home directory", runAs.user(),
+                    workspace);
+        }
+    }
+
+    private static boolean holds(Path directory, Path path) throws IOException {
+        return path.toRealPath().startsWith(directory.toRealPath());
     }
 
     private void shareWorkspace(Path workspace) {

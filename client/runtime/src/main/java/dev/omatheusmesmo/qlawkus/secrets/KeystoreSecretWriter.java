@@ -5,6 +5,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,6 +25,8 @@ import java.util.Optional;
 public class KeystoreSecretWriter {
 
     private final SecretsConfig config;
+
+    private final SecureRandom random = new SecureRandom();
 
     @Inject
     public KeystoreSecretWriter(SecretsConfig config) {
@@ -92,7 +95,7 @@ public class KeystoreSecretWriter {
     }
 
     private char[] writePassword(Path file) {
-        return configuredPassword().orElseGet(() -> KeystorePasswordFile.readOrCreate(file));
+        return configuredPassword().orElseGet(() -> KeystorePasswordFile.readOrCreate(file, random));
     }
 
     private Optional<char[]> configuredPassword() {

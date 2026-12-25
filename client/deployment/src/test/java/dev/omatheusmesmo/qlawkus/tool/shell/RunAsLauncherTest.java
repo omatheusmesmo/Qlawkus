@@ -98,7 +98,7 @@ class RunAsLauncherTest {
         Path bin = stateDir.resolve("broker-bin");
         Path hooks = stateDir.resolve("hooks");
 
-        Path brokerKeyFile = Path.of("/tmp/qlawkus-gh-auth-00000000-0000-0000-0000-000000000000/key");
+        Path brokerKeyFile = Path.of("/tmp/qlawkus-gh-auth-a1B2c3D4e5/key");
         launcher.enableGitHubWrapper(bin, hooks, "http://127.0.0.1:8080/internal/github", brokerKeyFile,
                 Optional.of("Matheus Cruz"), Optional.of("matheus@example.test"));
 
@@ -336,7 +336,7 @@ class RunAsLauncherTest {
         launcher.trustWorkspace(Path.of("/home/default/workspace"));
         launcher.enableGitHubWrapper(Path.of("/tmp/bin"), Path.of("/tmp/hooks"),
                 "http://127.0.0.1:8080/internal/github",
-                Path.of("/tmp/qlawkus-gh-auth-00000000-0000-0000-0000-000000000000/key"), Optional.empty(),
+                Path.of("/tmp/qlawkus-gh-auth-a1B2c3D4e5/key"), Optional.empty(),
                 Optional.empty());
 
         Map<String, String> environment = launcher.environment();

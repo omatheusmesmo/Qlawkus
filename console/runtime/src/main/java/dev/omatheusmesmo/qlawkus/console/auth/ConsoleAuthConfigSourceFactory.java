@@ -4,12 +4,13 @@ import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
 import io.smallrye.config.ConfigValue;
 import io.smallrye.config.common.AbstractConfigSource;
-import java.security.SecureRandom;
+import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import javax.crypto.KeyGenerator;
 import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
@@ -20,7 +21,7 @@ import org.eclipse.microprofile.config.spi.ConfigSource;
 public class ConsoleAuthConfigSourceFactory implements ConfigSourceFactory {
 
     private static final int ORDINAL = 90;
-    private static final int ENCRYPTION_KEY_BYTES = 32;
+    private static final int ENCRYPTION_KEY_BITS = 256;
     private static final String OIDC_MARKER_CLASS = "io.quarkus.oidc.OidcTenantConfig";
     private static final String OIDC_ENABLED_PROP = "quarkus.oidc.enabled";
     private static final String FORM_AUTH_PROP = "quarkus.http.auth.form.enabled";
@@ -58,9 +59,13 @@ public class ConsoleAuthConfigSourceFactory implements ConfigSourceFactory {
     }
 
     private static String generateEphemeralKey() {
-        byte[] bytes = new byte[ENCRYPTION_KEY_BYTES];
-        new SecureRandom().nextBytes(bytes);
-        return Base64.getEncoder().encodeToString(bytes);
+        try {
+            KeyGenerator generator = KeyGenerator.getInstance("AES");
+            generator.init(ENCRYPTION_KEY_BITS);
+            return Base64.getEncoder().encodeToString(generator.generateKey().getEncoded());
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("AES is unavailable", impossible);
+        }
     }
 
     private static final class ConsoleAuthConfigSource extends AbstractConfigSource {
