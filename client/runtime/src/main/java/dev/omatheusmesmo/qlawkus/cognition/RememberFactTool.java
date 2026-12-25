@@ -21,17 +21,19 @@ public class RememberFactTool {
             + "build works right now, which can change within the task. Keep it in mind for this task only, and "
             + "remember what is durable about the owner instead.";
 
-    @Inject
-    FactStore factStore;
+    private final FactStore factStore;
+    private final AgentDeliveryContext delivery;
+    private final TransientStateGuard transientState;
+    private final FactLifetimes lifetimes;
 
     @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    TransientStateGuard transientState;
-
-    @Inject
-    FactLifetimes lifetimes;
+    public RememberFactTool(FactStore factStore, AgentDeliveryContext delivery, TransientStateGuard transientState,
+            FactLifetimes lifetimes) {
+        this.factStore = factStore;
+        this.delivery = delivery;
+        this.transientState = transientState;
+        this.lifetimes = lifetimes;
+    }
 
     @Tool("""
             Save a durable fact about the user to long-term memory. Use it whenever the user asks you to \

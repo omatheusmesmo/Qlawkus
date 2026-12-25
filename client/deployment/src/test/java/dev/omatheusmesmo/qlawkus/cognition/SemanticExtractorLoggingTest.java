@@ -56,10 +56,6 @@ class SemanticExtractorLoggingTest {
     private static SemanticExtractorObserver observer(String extraction) {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.chat(anyString())).thenReturn(extraction);
-        SemanticExtractorObserver observer = new SemanticExtractorObserver();
-        observer.chatModel = chatModel;
-        observer.factStore = mock(FactStore.class);
-        observer.transientState = TransientStateGuard.withDefaults();
-        return observer;
+        return new SemanticExtractorObserver(chatModel, mock(FactStore.class), null, null, TransientStateGuard.withDefaults());
     }
 }

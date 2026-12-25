@@ -14,17 +14,19 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 @ApplicationScoped
 public class SearchMemoriesTool {
 
-    @Inject
-    FactStore factStore;
+    private final FactStore factStore;
+    private final AgentConfig agentConfig;
+    private final AgentDeliveryContext delivery;
+    private final WorkerMemoryPolicy memoryPolicy;
 
     @Inject
-    AgentConfig agentConfig;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    WorkerMemoryPolicy memoryPolicy;
+    public SearchMemoriesTool(FactStore factStore, AgentConfig agentConfig, AgentDeliveryContext delivery,
+            WorkerMemoryPolicy memoryPolicy) {
+        this.factStore = factStore;
+        this.agentConfig = agentConfig;
+        this.delivery = delivery;
+        this.memoryPolicy = memoryPolicy;
+    }
 
     @Tool("Search your long-term memory for user preferences, past decisions, or personal context relevant to the conversation. Use this when the topic might relate to something the user told you before.")
     public List<String> searchMemories(

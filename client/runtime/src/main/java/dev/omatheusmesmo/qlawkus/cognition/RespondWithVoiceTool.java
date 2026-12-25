@@ -21,8 +21,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class RespondWithVoiceTool implements ConditionalTool {
 
+    private final VoiceResponsePreference preference;
+
     @Inject
-    VoiceResponsePreference preference;
+    public RespondWithVoiceTool(VoiceResponsePreference preference) {
+        this.preference = preference;
+    }
 
     @Override
     public boolean isUsable() {

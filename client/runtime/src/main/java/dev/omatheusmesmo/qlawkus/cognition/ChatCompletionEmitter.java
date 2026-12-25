@@ -28,11 +28,14 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class ChatCompletionEmitter {
 
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
+    private final WorkingMemoryStore workingMemoryStore;
+    private final Event<ChatCompletedEvent> chatCompleted;
 
     @Inject
-    Event<ChatCompletedEvent> chatCompleted;
+    public ChatCompletionEmitter(WorkingMemoryStore workingMemoryStore, Event<ChatCompletedEvent> chatCompleted) {
+        this.workingMemoryStore = workingMemoryStore;
+        this.chatCompleted = chatCompleted;
+    }
 
     void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
         if (!event.completesTurn() || !tracks(event.memoryId()) || !isTurnComplete(event.messages())) {

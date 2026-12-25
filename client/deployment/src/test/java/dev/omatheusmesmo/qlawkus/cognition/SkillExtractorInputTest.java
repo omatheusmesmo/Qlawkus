@@ -30,23 +30,23 @@ class SkillExtractorInputTest {
 
     private final List<String> prompts = new ArrayList<>();
     private final List<List<ChatMessage>> asked = new ArrayList<>();
-    private final SkillExtractorObserver observer = new SkillExtractorObserver();
+    private SkillExtractorObserver observer;
 
     @BeforeEach
     void aModelThatFindsNothing() {
-        observer.chatModel = mock(ChatModel.class);
-        when(observer.chatModel.chat(anyString())).thenAnswer(call -> {
+        ChatModel chatModel = mock(ChatModel.class);
+        when(chatModel.chat(anyString())).thenAnswer(call -> {
             prompts.add(call.getArgument(0));
             return "NONE";
         });
-        observer.skillStore = mock(SkillStore.class);
-        observer.config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
-        when(observer.config.extractor().enabled()).thenReturn(true);
-        observer.turnGates = mock(TurnGates.class);
-        when(observer.turnGates.worthIt(any(), any())).thenAnswer(call -> {
+        SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(config.extractor().enabled()).thenReturn(true);
+        TurnGates turnGates = mock(TurnGates.class);
+        when(turnGates.worthIt(any(), any())).thenAnswer(call -> {
             asked.add(call.getArgument(1));
             return true;
         });
+        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates);
     }
 
     @Test

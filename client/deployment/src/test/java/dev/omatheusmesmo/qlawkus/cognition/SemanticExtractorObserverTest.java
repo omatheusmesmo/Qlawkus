@@ -37,10 +37,7 @@ class SemanticExtractorObserverTest {
     void setUp() {
         chatModel = mock(ChatModel.class);
         factStore = mock(FactStore.class);
-        observer = new SemanticExtractorObserver();
-        observer.chatModel = chatModel;
-        observer.factStore = factStore;
-        observer.transientState = TransientStateGuard.withDefaults();
+        observer = new SemanticExtractorObserver(chatModel, factStore, null, null, TransientStateGuard.withDefaults());
     }
 
     @Test

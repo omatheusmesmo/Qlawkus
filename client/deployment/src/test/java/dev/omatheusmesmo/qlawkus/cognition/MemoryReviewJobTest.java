@@ -4,8 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -53,14 +53,15 @@ class MemoryReviewJobTest {
     @TempDir
     Path tempDir;
 
-    private MemoryReviewJob jobOver(MarkdownFactStore store, DuplicateJudge judge) {
-        MemoryReviewJob job = new MemoryReviewJob();
-        job.meters = AgentMeters.disabled();
-        job.factStore = store;
-        job.judges = new DuplicateJudges(judge, AgentMeters.disabled());
-        job.config = configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
-                .build().getConfigMapping(MemoryReviewConfig.class);
-        return job;
+    private MemoryReviewJob jobOver(FactStore store, DuplicateJudge judge) {
+        return jobOver(store, judge, AgentMeters.disabled());
+    }
+
+    private MemoryReviewJob jobOver(FactStore store, DuplicateJudge judge, AgentMeters meters) {
+        return new MemoryReviewJob(meters, store, new DuplicateJudges(judge, AgentMeters.disabled()),
+                configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
+                        .build().getConfigMapping(MemoryReviewConfig.class),
+                null);
     }
 
     private static SmallRyeConfigBuilder configBuilder() {
@@ -143,10 +144,9 @@ class MemoryReviewJobTest {
     void countsRemainingPairsInLogsAndDeferredRunsInTheMeter() {
         MarkdownFactStore store = storeWithPair();
         store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
-        MemoryReviewJob job = jobOver(store, (kept, candidate) -> false);
         var registry = new SimpleMeterRegistry();
+        MemoryReviewJob job = jobOver(store, (kept, candidate) -> false, new AgentMeters(registry));
         try (var logs = new CapturedLogs()) {
-            job.meters = new AgentMeters(registry);
             job.reviewNow();
             job.reviewNow();
             job.reviewNow();
@@ -165,7 +165,7 @@ class MemoryReviewJobTest {
 
     @Test
     void aFailedPageReleasesTheReviewAndLeavesTheCursorInPlace() {
-        MarkdownFactStore store = storeWithPair();
+        MarkdownFactStore store = spy(storeWithPair());
         store.store("Another preference", Map.of("source", MemorySource.REMEMBER_TOOL.value()));
         List<Set<String>> asked = new ArrayList<>();
         MemoryReviewJob job = jobOver(store, (kept, candidate) -> {
@@ -173,10 +173,9 @@ class MemoryReviewJobTest {
             return false;
         });
         job.reviewNow();
-        job.factStore = mock(FactStore.class);
-        when(job.factStore.purgeExpired(any(Instant.class))).thenThrow(new IllegalStateException("store unavailable"));
+        doThrow(new IllegalStateException("store unavailable")).doCallRealMethod().when(store)
+                .purgeExpired(any(Instant.class));
         assertThrows(IllegalStateException.class, job::reviewNow);
-        job.factStore = store;
         job.reviewNow();
         assertEquals(2, asked.size());
         assertEquals(2, Set.copyOf(asked).size());

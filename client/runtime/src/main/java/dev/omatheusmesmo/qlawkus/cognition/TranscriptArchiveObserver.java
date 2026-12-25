@@ -25,11 +25,14 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class TranscriptArchiveObserver {
 
-    @Inject
-    FactStore factStore;
+    private final FactStore factStore;
+    private final AgentConfig agentConfig;
 
     @Inject
-    AgentConfig agentConfig;
+    public TranscriptArchiveObserver(FactStore factStore, AgentConfig agentConfig) {
+        this.factStore = factStore;
+        this.agentConfig = agentConfig;
+    }
 
     void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
         if (!event.completesTurn() || !agentConfig.transcriptArchive().enabled()

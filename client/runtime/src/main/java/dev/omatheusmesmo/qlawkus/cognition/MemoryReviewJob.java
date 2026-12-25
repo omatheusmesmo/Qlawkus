@@ -27,20 +27,21 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  */
 @ApplicationScoped
 public class MemoryReviewJob {
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final FactStore factStore;
+    private final DuplicateJudges judges;
+    private final MemoryReviewConfig config;
+    private final ActivityLog activityLog;
 
     @Inject
-    FactStore factStore;
-
-    @Inject
-    DuplicateJudges judges;
-
-    @Inject
-    MemoryReviewConfig config;
-
-    @Inject
-    ActivityLog activityLog;
+    public MemoryReviewJob(AgentMeters meters, FactStore factStore, DuplicateJudges judges, MemoryReviewConfig config,
+            ActivityLog activityLog) {
+        this.meters = meters;
+        this.factStore = factStore;
+        this.judges = judges;
+        this.config = config;
+        this.activityLog = activityLog;
+    }
 
     @Scheduled(identity = "memory-review", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.memory-review.cron:0 30 3 * * ?}")
     void review() {

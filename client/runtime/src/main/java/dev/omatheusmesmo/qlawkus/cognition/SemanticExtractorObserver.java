@@ -34,20 +34,21 @@ public class SemanticExtractorObserver {
     private static final String BULLET = "- ";
     private static final String STRUCTURAL_START = "[]{}\"`";
 
-    @Inject
-    ChatModel chatModel;
+    private final ChatModel chatModel;
+    private final FactStore factStore;
+    private final AgentConfig agentConfig;
+    private final TurnGates turnGates;
+    private final TransientStateGuard transientState;
 
     @Inject
-    FactStore factStore;
-
-    @Inject
-    AgentConfig agentConfig;
-
-    @Inject
-    TurnGates turnGates;
-
-    @Inject
-    TransientStateGuard transientState;
+    public SemanticExtractorObserver(ChatModel chatModel, FactStore factStore, AgentConfig agentConfig, TurnGates turnGates,
+            TransientStateGuard transientState) {
+        this.chatModel = chatModel;
+        this.factStore = factStore;
+        this.agentConfig = agentConfig;
+        this.turnGates = turnGates;
+        this.transientState = transientState;
+    }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
         if (!agentConfig.semanticExtractor().enabled())
