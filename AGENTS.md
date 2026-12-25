@@ -128,6 +128,14 @@ mvn -pl composition-maven-plugin install -DskipTests -DskipITs=false
 
 The build formats Java sources in `process-sources` with `formatter-maven-plugin` and `impsort-maven-plugin`, using the Quarkus profile from `io.quarkus:quarkus-ide-config` (the Quarkiverse setup). `-Dno-format` skips it, and the pull request build checks it. The import sorter parses at the release of the build (`maven.compiler.release`), with a `javaparser-core` newer than the one it ships (3.28.0 rejects `yield` followed by a call or `new`), so a JDK upgrade needs a parser that knows the new syntax. The Eclipse formatter reads `<name>` inside `{@code ...}` as HTML and splits the Javadoc line, so write such placeholders in the middle of a line or rephrase them, and check the generated config reference.
 
+## Dependency Injection
+
+Inject through the constructor, into `private final` fields (Sonar `java:S6813`), in main code and in the integration-test apps. Tests then build the class with `new` and need no field access.
+
+- A bean that extends another bean needs a no-args constructor in the parent, written by hand (`protected PgSoulStore()`): ArC adds the one a client proxy calls only when the superclass has one too.
+- Two beans that need each other work as they are when one is `@ApplicationScoped`, because it is injected as a proxy. A `@Singleton` pair fails at build time.
+- When a constructor grows past what one job needs, split the class by responsibility instead of going back to fields (`MessagingOrchestrator`, `QlawToolProvider` and `GuardedToolExecutors` came from that).
+
 ## Adding Tools
 
 Create a CDI bean annotated with `@QlawTool` + `@ApplicationScoped` (with no scope it is a `@Singleton`; never `@Dependent`, because `QlawToolProvider` looks every tool up on each turn and would create it again). Methods annotated with `@Tool` are auto-discovered at build time by `ClientProcessor` (which also registers DTO records in `dev.omatheusmesmo.qlawkus.dto` for reflection). No manual registration needed.
@@ -142,7 +150,7 @@ Every tool definition is paid for in every model request, so `FixedPromptSizeTes
 
 A tool that makes outbound HTTP calls follows the retry contract in [agents/resilience.md](agents/resilience.md): throw `TransientHttpException` for transient failures, and annotate the single HTTP call rather than the tool method.
 
-A tool sees the caller's context on both paths. On `chatSync` it runs on the caller's thread, so the `AgentDeliveryContext` ThreadLocal and the request context are already there. On the streaming path (`AgentStream`) it runs on the model client's callback thread, so `StreamedToolContext` captures the caller's delivery values and request context when the turn starts (keyed by conversation) and restores them around each call: `ContextBridgingToolExecutor` for `@QlawTool` tools (inside `QlawToolProvider`'s metering) and `StreamedToolWrapper` for the tools declared on `@RegisterAiService(tools = ...)`, the seam quarkus-langchain4j exposes for them. With no caller request context a fresh one lives for that call only. A new tool that reads request-scoped state or the delivery context needs nothing more; a new tool seam must go through this bridge, not read the ThreadLocal directly.
+A tool sees the caller's context on both paths. On `chatSync` it runs on the caller's thread, so the `AgentDeliveryContext` ThreadLocal and the request context are already there. On the streaming path (`AgentStream`) it runs on the model client's callback thread, so `StreamedToolContext` captures the caller's delivery values and request context when the turn starts (keyed by conversation) and restores them around each call: `ContextBridgingToolExecutor` for `@QlawTool` tools (inside the metering of `GuardedToolExecutors`) and `StreamedToolWrapper` for the tools declared on `@RegisterAiService(tools = ...)`, the seam quarkus-langchain4j exposes for them. With no caller request context a fresh one lives for that call only. A new tool that reads request-scoped state or the delivery context needs nothing more; a new tool seam must go through this bridge, not read the ThreadLocal directly.
 
 ## Extension Development
 

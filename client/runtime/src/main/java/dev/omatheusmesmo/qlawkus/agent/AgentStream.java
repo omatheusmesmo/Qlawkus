@@ -36,7 +36,7 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
  * tool call and a closing summary.
  *
  * <p>
- * It is built on the AI service's own event stream rather than on {@code QlawToolProvider}'s
+ * It is built on the AI service's own event stream rather than on {@code GuardedToolExecutors}'
  * executor decorators because those only see the {@code @QlawTool} extension tools, while the tools
  * declared on {@code @RegisterAiService(tools = ...)} run through the framework's executors. The
  * stream reports both kinds from one place, with the conversation known.

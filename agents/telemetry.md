@@ -15,8 +15,8 @@ With that extension absent the `Instance<MeterRegistry>` is unsatisfied and ever
 Where each measurement attaches, and why, is the part worth knowing before adding more:
 
 - **Retrieval** - `MeteredContentRetriever` wraps the retriever built in `ActiveMemoryAugmentor.get()`. Scores come from `ContentMetadata.SCORE`. This is the meter that answers "did memory work this turn?", which otherwise requires reading a log.
-- **Tools** - decorated in `QlawToolProvider`, **not** intercepted.
-  That provider calls `ClientProxy.unwrap` before building each `DefaultToolExecutor`, so tool calls never cross a CDI proxy and no interceptor, including the project's own `@Logged`, can observe them.
+- **Tools** - decorated in `GuardedToolExecutors`, **not** intercepted.
+  `QlawToolProvider` calls `ClientProxy.unwrap` before building each `DefaultToolExecutor`, so tool calls never cross a CDI proxy and no interceptor, including the project's own `@Logged`, can observe them.
   `MeteredToolExecutor` overrides *both* `execute` and `executeWithContext`, since `DefaultToolExecutor` implements each separately.
   The outcome of a call (`ToolOutcome`: `ok`, `held`, `refused`, `error`) is not in the return value, because `ToolExecutor` returns text. A seam that holds, refuses or fails a call reports it through `ToolCallOutcome`, a per-thread scope that `MeteredToolExecutor` opens around the call; reports go to the innermost scope on the same thread, which is why the seams must run synchronously under the meter. The first report wins, and a report made outside any call is dropped.
   Only `@QlawTool` extension tools flow through here; the tools declared on `@RegisterAiService(tools = {...})` are not counted.

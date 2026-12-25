@@ -31,8 +31,8 @@ import io.quarkus.logging.Log;
  * {@code executeWithContext} path through plain {@code execute} and discard the structured result.
  *
  * <p>
- * This decorator is applied in {@code QlawToolProvider}, which is the only seam available: that
- * provider calls {@code ClientProxy.unwrap} before building each executor, so tool calls never cross
+ * This decorator is applied in {@code GuardedToolExecutors}, which is the only seam available:
+ * {@code QlawToolProvider} calls {@code ClientProxy.unwrap} before building each executor, so tool calls never cross
  * a CDI proxy and no interceptor, including the project's own {@code @Logged}, can observe them. It is
  * also where the {@code tool} MDC key is set for the call. The turn's own list of tools comes from the
  * AI service's tool event instead ({@code AgentTurnToolObserver}), which also sees the tools declared on

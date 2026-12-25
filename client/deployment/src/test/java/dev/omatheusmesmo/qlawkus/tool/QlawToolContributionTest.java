@@ -24,7 +24,9 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import io.opentelemetry.api.common.AttributeKey;
+import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
@@ -32,6 +34,15 @@ import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 class QlawToolContributionTest {
 
     private static final String HELD = "Waiting for the owner's approval.";
+
+    private final AgentMeters meters = mock(AgentMeters.class);
+    private final StreamedToolContext streamedTools = mock(StreamedToolContext.class);
+    private final ApprovalPolicy approvalPolicy = mock(ApprovalPolicy.class);
+    private final ApprovalGate approvals = mock(ApprovalGate.class);
+    private final AgentDeliveryContext delivery = new AgentDeliveryContext();
+    private PermissionLevel level = PermissionLevel.ALLOW;
+    private final ToolPermissions permissions = name -> level;
+    private Instance<ToolAvailability> availability = instances();
 
     @Test
     void dynamicToolsAreResolvedAgainOnEachTurn() {
@@ -69,8 +80,8 @@ class QlawToolContributionTest {
         var provider = provider(ignored -> result("mcp_test", delegate));
         var executor = provider.provideTools(null).tools().values().iterator().next();
         assertSame(expected, executor.executeWithContext(request, context));
-        verify(provider.streamedTools).enter("conversation");
-        verify(provider.meters).tool(eq("mcp_test"), any(), eq(ToolOutcome.ERROR));
+        verify(streamedTools).enter("conversation");
+        verify(meters).tool(eq("mcp_test"), any(), eq(ToolOutcome.ERROR));
         verify(delegate).executeWithContext(request, context);
     }
 
@@ -79,10 +90,12 @@ class QlawToolContributionTest {
         var exporter = InMemorySpanExporter.create();
         try (var tracing = SdkTracerProvider.builder()
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()) {
-            var provider = provider(ignored -> result("mcp_test", (call, memory) -> "remote-private-result"));
-            provider.tracer = instances(tracing.get("test"));
-            provider.includeToolArguments = true;
-            provider.includeToolResult = true;
+            var executors = executors(instances(tracing.get("test")));
+            executors.includeToolArguments = true;
+            executors.includeToolResult = true;
+            QlawToolContributor remote = ignored -> result("mcp_test", (call, memory) -> "remote-private-result");
+            var provider = new QlawToolProvider(instances(), instances(remote), availability, null, permissions, delivery,
+                    null, null, executors);
             var executor = provider.provideTools(null).tools().values().iterator().next();
             assertEquals("remote-private-result", executor.execute(ToolExecutionRequest.builder()
                     .id("call").name("mcp_test").arguments("private-argument").build(), "memory"));
@@ -96,57 +109,49 @@ class QlawToolContributionTest {
     @Test
     void insideACrewWorkerARemoteToolTheMatrixHoldsWaitsForTheOwner() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
-        provider.delivery = new AgentDeliveryContext();
-        provider.approvalPolicy = mock(ApprovalPolicy.class);
-        provider.permissions = name -> PermissionLevel.ALLOW;
-        provider.delivery.set("qlawkus-crew-0123456789abcdef-research", "discord", "chat");
+        delivery.set("qlawkus-crew-0123456789abcdef-research", "discord", "chat");
         try {
             assertEquals("ran", callOnly(provider));
 
-            when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
-            when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            when(approvalPolicy.requires("mcp_write")).thenReturn(true);
+            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
             assertEquals(HELD, callOnly(provider));
 
-            provider.permissions = name -> PermissionLevel.DENY;
+            level = PermissionLevel.DENY;
             assertTrue(provider.provideTools(null).tools().isEmpty());
         } finally {
-            provider.delivery.clear();
+            delivery.clear();
         }
     }
 
     @Test
     void insideAHeartbeatARemoteToolTheMatrixHoldsWaitsForTheOwner() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
-        provider.delivery = new AgentDeliveryContext();
-        provider.approvalPolicy = mock(ApprovalPolicy.class);
-        provider.permissions = name -> PermissionLevel.ALLOW;
-        provider.delivery.set(ConversationId.HEARTBEAT, "discord", "chat");
+        delivery.set(ConversationId.HEARTBEAT, "discord", "chat");
         try {
             assertEquals("ran", callOnly(provider));
 
-            when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
-            when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            when(approvalPolicy.requires("mcp_write")).thenReturn(true);
+            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
             assertEquals(HELD, callOnly(provider));
 
-            provider.permissions = name -> PermissionLevel.DENY;
+            level = PermissionLevel.DENY;
             assertTrue(provider.provideTools(null).tools().isEmpty());
         } finally {
-            provider.delivery.clear();
+            delivery.clear();
         }
     }
 
     @Test
     void inAnOwnerConversationARemoteToolTheMatrixHoldsWaitsForTheOwnerToo() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
-        provider.delivery = new AgentDeliveryContext();
-        provider.approvalPolicy = mock(ApprovalPolicy.class);
-        when(provider.approvalPolicy.requires("mcp_write")).thenReturn(true);
-        when(provider.approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
-        provider.delivery.set(ConversationId.SHARED, "discord", "chat");
+        when(approvalPolicy.requires("mcp_write")).thenReturn(true);
+        when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+        delivery.set(ConversationId.SHARED, "discord", "chat");
         try {
             assertEquals(HELD, callOnly(provider));
         } finally {
-            provider.delivery.clear();
+            delivery.clear();
         }
     }
 
@@ -157,8 +162,8 @@ class QlawToolContributionTest {
 
     @Test
     void aToolAnExtensionWithholdsIsNotOffered() {
+        availability = instances(name -> !"mcp_hidden".equals(name));
         var provider = provider(request -> result("mcp_hidden", (call, memory) -> "ok"));
-        provider.availability = instances(name -> !"mcp_hidden".equals(name));
         assertTrue(provider.provideTools(null).tools().isEmpty());
     }
 
@@ -167,18 +172,15 @@ class QlawToolContributionTest {
                 .build();
     }
 
-    private static QlawToolProvider provider(QlawToolContributor... contributors) {
-        var provider = new QlawToolProvider();
-        provider.extensionTools = instances();
-        provider.contributors = instances(contributors);
-        provider.tracer = instances();
-        provider.approvalPolicy = mock(ApprovalPolicy.class);
-        provider.approvals = mock(ApprovalGate.class);
-        provider.delivery = new AgentDeliveryContext();
-        provider.meters = mock(AgentMeters.class);
-        provider.streamedTools = mock(StreamedToolContext.class);
-        when(provider.streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
-        return provider;
+    private QlawToolProvider provider(QlawToolContributor... contributors) {
+        return new QlawToolProvider(instances(), instances(contributors), availability, null, permissions, delivery, null,
+                null, executors(instances()));
+    }
+
+    private GuardedToolExecutors executors(Instance<Tracer> tracer) {
+        when(streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
+        return new GuardedToolExecutors(meters, streamedTools, null, null, null, approvals, approvalPolicy, null, delivery,
+                null, null, tracer);
     }
 
     @SafeVarargs
