@@ -481,6 +481,40 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
   }
 
   @Test
+  void updatingAnEntryChecksTheInstalledNameEvenWhenItDiffersFromTheFolder() {
+    HttpSkillHub hub = hub(Optional.empty());
+    stubGitHubTree("acme/skills", "main", """
+        {"truncated":false,"tree":[{"path":"skills/accounts/SKILL.md","type":"blob"}]}""");
+    String path = "skills/accounts/SKILL.md";
+    stubGitHubFile("acme/skills", "main", path, skillMarkdown("billing", "Original"));
+    Skill original = hub.installCandidate(hub.discover("acme/skills").getFirst());
+    Skill invoices = store.save(new Skill("invoices", "Local", "Owner's instructions"));
+    SkillOrigin origin = store.originOf("billing").orElseThrow();
+
+    stubGitHubFile("acme/skills", "main", path, skillMarkdown("invoices", "Renamed"));
+    assertThrows(IllegalArgumentException.class, () -> SkillUpdates.refresh(hub, store, "billing"));
+    assertEquals(original, store.saved.get("billing"));
+    assertEquals(origin, store.origins.get("billing"));
+    assertEquals(invoices, store.saved.get("invoices"));
+
+    stubGitHubFile("acme/skills", "main", path, skillMarkdown("billing", "Updated"));
+    assertEquals("Updated", SkillUpdates.refresh(hub, store, "billing").description());
+    assertEquals("Updated", store.saved.get("billing").description());
+  }
+
+  @Test
+  void updatingASingleSourceAlsoRefusesARenameBeforeWriting() {
+    HttpSkillHub hub = hub(Optional.empty());
+    stubGitHubFile("acme/billing", "main", "SKILL.md", skillMarkdown("billing", "Original"));
+    Skill original = hub.install("acme/billing");
+
+    stubGitHubFile("acme/billing", "main", "SKILL.md", skillMarkdown("invoices", "Renamed"));
+    assertThrows(IllegalArgumentException.class, () -> SkillUpdates.refresh(hub, store, "billing"));
+    assertEquals(original, store.saved.get("billing"));
+    assertFalse(store.saved.containsKey("invoices"));
+  }
+
+  @Test
   void installCandidate_savesTheFolderSkillAndRecordsItsSource() {
     stubGitHubTree("acme/skills", "main", """
         {"truncated":false,"tree":[{"path":"skills/tdd/SKILL.md","type":"blob"}]}""");

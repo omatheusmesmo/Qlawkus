@@ -420,6 +420,11 @@ class SkillHubToolTest {
     }
 
     @Override
+    public Skill reinstall(String expectedName, String source, SkillCandidate candidate) {
+      return candidate == null ? install(source) : installCandidate(candidate);
+    }
+
+    @Override
     public Skill installCandidate(SkillCandidate candidate) {
       if (failingCandidates.contains(candidate.name())) {
         throw new IllegalStateException("could not fetch " + candidate.name());

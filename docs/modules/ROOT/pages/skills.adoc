@@ -196,7 +196,7 @@ Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent
 
 == Where skills come from later
 
-Each installed skill records its source and install time. The agent's `listSkillSources` tool shows this for every skill, and `updateSkill` re-fetches a skill from its recorded source (approval applies). A skill that was pasted or written by the agent has no recorded source and cannot be updated this way. To remove a skill, use `deleteSkill`.
+Each installed skill records its source and install time. The agent's `listSkillSources` tool shows this for every skill, and `updateSkill` re-fetches a skill from its recorded source (approval applies). If the new file names a different skill, the update stops before writing any files. This also applies when the repository folder keeps its old name. A skill that was pasted or written by the agent has no recorded source and cannot be updated this way. To remove a skill, use `deleteSkill`.
 
 Provenance is kept in the `.qlawkus-usage.json` sidecar beside the files, so it is recorded for the `markdown` and `hybrid` backends. The `pgvector` backend does not store it yet: installs still work there, but `listSkillSources` shows no source and `updateSkill` refuses. Adding it needs a column in the `skill` table (a migration), which is not part of this change.
 
