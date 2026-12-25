@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
@@ -28,6 +29,9 @@ public class SkillExtractorObserver {
   static final TurnQuestion QUESTION = new TurnQuestion("reusable-procedure",
       "Does this exchange show a multi-step procedure the user is likely to want to repeat?");
 
+  /** A turn this short that ran no tool, such as a greeting, does not hold the steps of a procedure. */
+  static final int SMALL_TALK_CHARS = 200;
+
   @Inject
   ChatModel chatModel;
 
@@ -45,13 +49,18 @@ public class SkillExtractorObserver {
       return;
     }
     List<ChatMessage> turn = LatestTurn.messages(event.messages());
-    if (turn.isEmpty()) {
+    if (turn.isEmpty() || isSmallTalk(turn)) {
       return;
     }
     if (!turnGates.worthIt(QUESTION, turn)) {
       return;
     }
     extractAndStore(turn);
+  }
+
+  private static boolean isSmallTalk(List<ChatMessage> turn) {
+    return turn.stream().noneMatch(ToolExecutionResultMessage.class::isInstance)
+        && LatestTurn.transcript(turn).length() <= SMALL_TALK_CHARS;
   }
 
   public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {

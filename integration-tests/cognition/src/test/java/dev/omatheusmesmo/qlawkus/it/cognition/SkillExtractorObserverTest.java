@@ -35,6 +35,11 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 class SkillExtractorObserverTest {
 
+  private static final String DEPLOY_STEPS = """
+      1. Build the site with the site profile and check that no link is broken.
+      2. Push the generated folder to the pages branch.
+      3. Open the published address and compare the version in the footer with the one you built.""";
+
   @InjectMock
   ChatModel chatModel;
 
@@ -57,7 +62,7 @@ class SkillExtractorObserverTest {
 
   @Test
   void onChatCompleted_gateSaysNo_modelIsNeverCalled() throws Exception {
-    fireChatCompleted(new UserMessage("How do I deploy the site?"));
+    fireChatCompleted(new UserMessage("How do I deploy the site?"), AiMessage.from(DEPLOY_STEPS));
 
     verify(turnGate).worthIt(argThat(q -> "reusable-procedure".equals(q.id())), anyList());
     verify(chatModel, never()).chat(anyString());
@@ -68,7 +73,7 @@ class SkillExtractorObserverTest {
     when(turnGate.worthIt(argThat(q -> "reusable-procedure".equals(q.id())), anyList())).thenReturn(true);
     when(chatModel.chat(anyString())).thenReturn("NONE");
 
-    fireChatCompleted(new UserMessage("How do I deploy the site?"));
+    fireChatCompleted(new UserMessage("How do I deploy the site?"), AiMessage.from(DEPLOY_STEPS));
 
     verify(chatModel).chat(anyString());
   }
