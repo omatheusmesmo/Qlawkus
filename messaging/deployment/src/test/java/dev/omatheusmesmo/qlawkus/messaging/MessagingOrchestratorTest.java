@@ -131,6 +131,9 @@ class MessagingOrchestratorTest {
         orchestrator.agentRunnerInstance = agentRunnerInstance;
 
         when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notificationService.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
         when(voicePreference.isRequested()).thenReturn(false);
     }
 
@@ -157,7 +160,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(msg).await().indefinitely();
 
         verify(agentService).chatSync(any(), eq("hello"));
-        verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+        verify(notificationService).sendTracked("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
     }
 
     @Test
@@ -171,7 +174,7 @@ class MessagingOrchestratorTest {
 
         InOrder order = inOrder(notificationService);
         order.verify(notificationService).send("telegram", "chat-1", line, ConversationId.SHARED);
-        order.verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+        order.verify(notificationService).sendTracked("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
     }
 
     @Test
@@ -184,7 +187,7 @@ class MessagingOrchestratorTest {
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
 
-        verify(notificationService).send("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
+        verify(notificationService).sendTracked("telegram", "chat-1", "Hi there!", ConversationId.SHARED);
     }
 
     @Test
@@ -200,7 +203,7 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         verify(agentService).chatSync(eq("task-1"), any());
-        verify(notificationService).send("discord", "777", "done", "task-1");
+        verify(notificationService).sendTracked("discord", "777", "done", "task-1");
     }
 
     @Test
@@ -224,7 +227,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(MessagingMessage.text("discord", "42", "user-1", "hello").inThread("888", ""))
                 .await().indefinitely();
 
-        verify(notificationService).send(eq("discord"), eq("888"),
+        verify(notificationService).sendTracked(eq("discord"), eq("888"),
                 org.mockito.ArgumentMatchers.argThat(text -> text != null && text.contains("/new")),
                 eq(ConversationId.SHARED));
     }
@@ -280,7 +283,7 @@ class MessagingOrchestratorTest {
 
         verify(agentService).chatSync(any(),
                 eq("This message was written in the Discord thread of crew 4f2c9a1e0b7d4c3e.\n\ndetails of worker 2"));
-        verify(notificationService).send("discord", "777", "Worker 2 read the changelog.", ConversationId.SHARED);
+        verify(notificationService).sendTracked("discord", "777", "Worker 2 read the changelog.", ConversationId.SHARED);
         verify(ownerChats).remember("discord", "42");
     }
 
@@ -296,7 +299,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(msg).await().indefinitely();
 
         verifyNoInteractions(agentService);
-        verify(notificationService).send(eq("discord"), eq("777"), eq("calendar delete: allow -> ask"), any());
+        verify(notificationService).sendTracked(eq("discord"), eq("777"), eq("calendar delete: allow -> ask"), any());
     }
 
     @Test
@@ -323,7 +326,7 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         verifyNoInteractions(agentService);
-        verify(notificationService).send(eq("telegram"), eq("chat-1"), eq("calendar delete: allow -> ask"), any());
+        verify(notificationService).sendTracked(eq("telegram"), eq("chat-1"), eq("calendar delete: allow -> ask"), any());
     }
 
     @Test
@@ -360,7 +363,7 @@ class MessagingOrchestratorTest {
 
         verify(permissionControlCards).overview();
         verify(notificationService).sendCards("telegram", "chat-1", cards, ConversationId.SHARED);
-        verify(notificationService, never()).send(anyString(), anyString(), anyString(), any());
+        verify(notificationService, never()).sendTracked(anyString(), anyString(), anyString(), any());
         verifyNoInteractions(agentService);
     }
 
@@ -392,7 +395,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(MessagingMessage.text("whatsapp", "chat-1", "user-1", "/permissions"))
                 .await().indefinitely();
 
-        verify(notificationService).send("whatsapp", "chat-1", "Permission matrix text", ConversationId.SHARED);
+        verify(notificationService).sendTracked("whatsapp", "chat-1", "Permission matrix text", ConversationId.SHARED);
         verifyNoInteractions(permissionControlCards);
     }
 
@@ -407,7 +410,7 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         verify(permissionCommands).handle(any(), any());
-        verify(notificationService).send("slack", "channel-1", "Permission matrix text", ConversationId.SHARED);
+        verify(notificationService).sendTracked("slack", "channel-1", "Permission matrix text", ConversationId.SHARED);
         verifyNoInteractions(permissionControlCards, agentService);
     }
 
@@ -453,7 +456,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(msg).await().indefinitely();
 
         verify(agentService, never()).chatSync(any(), any());
-        verify(notificationService, never()).send(any(), any(), any(), any());
+        verify(notificationService, never()).sendTracked(any(), any(), any(), any());
     }
 
     @Test
@@ -475,7 +478,7 @@ class MessagingOrchestratorTest {
 
         orchestrator.process(message).await().indefinitely();
         verify(analysis).answer("Read this", List.of(input));
-        verify(notificationService).send("telegram", "chat-1", "Analysis reply", ConversationId.SHARED);
+        verify(notificationService).sendTracked("telegram", "chat-1", "Analysis reply", ConversationId.SHARED);
         verifyNoInteractions(agentService);
     }
 
@@ -487,7 +490,36 @@ class MessagingOrchestratorTest {
         MessagingMessage msg = MessagingMessage.text("telegram", "chat-1", "user-1", "hello");
         assertDoesNotThrow(() -> orchestrator.process(msg).await().indefinitely());
 
-        verify(notificationService).send(eq("telegram"), eq("chat-1"), contains("Failed"), any());
+        verify(notificationService).sendTracked(eq("telegram"), eq("chat-1"), contains("Failed"), any());
+    }
+
+    @Test
+    void aRejectedOrPartialReplyFailsTheTurnWithoutRepeatingTheModelCall() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(agentService.chatSync(any(), any())).thenReturn("answer");
+        for (var status : List.of(NotificationService.DeliveryStatus.FAILED,
+                NotificationService.DeliveryStatus.PARTIAL, NotificationService.DeliveryStatus.NO_PROVIDER)) {
+            int accepted = status == NotificationService.DeliveryStatus.PARTIAL ? 1 : 0;
+            var report = new NotificationService.DeliveryReport(status, accepted, 2, null, null);
+            when(notificationService.sendTracked(any(), any(), any(), any())).thenReturn(Uni.createFrom().item(report));
+            String question = "question " + status;
+
+            var message = MessagingMessage.text("telegram", "chat-1", "user-1", question);
+            assertEquals(TurnOutcome.FAILED, orchestrator.answer(message).await().indefinitely(), status.name());
+            verify(agentService).chatSync(ConversationId.SHARED, question);
+        }
+    }
+
+    @Test
+    void aCommandWhoseReplyWasRejectedIsNotMarkedAnswered() {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(conversationLifecycle.clear(ConversationId.SHARED)).thenReturn(ClearOutcome.CLEARED);
+        var report = new NotificationService.DeliveryReport(NotificationService.DeliveryStatus.FAILED, 0, 1, null, null);
+        when(notificationService.sendTracked(any(), any(), any(), any())).thenReturn(Uni.createFrom().item(report));
+
+        var message = MessagingMessage.text("telegram", "chat-1", "user-1", "/reset");
+        assertEquals(TurnOutcome.FAILED, orchestrator.answer(message).await().indefinitely());
+        verifyNoInteractions(agentService);
     }
 
     @Test
@@ -510,7 +542,7 @@ class MessagingOrchestratorTest {
                 .await().indefinitely();
 
         assertEquals(TurnOutcome.FAILED, outcome);
-        verify(notificationService).send(eq("telegram"), eq("chat-1"), contains("Failed"), any());
+        verify(notificationService).sendTracked(eq("telegram"), eq("chat-1"), contains("Failed"), any());
     }
 
     @Test
@@ -538,7 +570,7 @@ class MessagingOrchestratorTest {
     void aReplyThatCouldNotBeDeliveredFailsTheTurn() {
         when(authService.isAuthorized(any())).thenReturn(true);
         when(agentService.chatSync(any(), any())).thenReturn("ok");
-        when(notificationService.send(any(), any(), any(), any()))
+        when(notificationService.sendTracked(any(), any(), any(), any()))
                 .thenReturn(Uni.createFrom().failure(new IllegalStateException("channel gone")));
 
         Uni<TurnOutcome> turn = orchestrator.answer(MessagingMessage.text("telegram", "chat-1", "user-1", "ping"));
@@ -567,13 +599,15 @@ class MessagingOrchestratorTest {
 
         verify(conversationLifecycle).clear(ConversationId.SHARED);
         verifyNoInteractions(agentService);
-        verify(notificationService).send("telegram", "chat-1", ClearOutcome.CLEARED.reply(), ConversationId.SHARED);
+        verify(notificationService).sendTracked("telegram", "chat-1", ClearOutcome.CLEARED.reply(), ConversationId.SHARED);
     }
 
     @Test
     void aStatusCommandAndLivePhraseAnswerWithoutTheModelAndReplyInThread() {
         when(authService.isAuthorized(any())).thenReturn(true);
-        when(notificationService.send(any(), any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notificationService.sendTracked(any(), any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
         MessagingMessage threadMessage = MessagingMessage.text("slack", "chat-1", "user-1", "/status")
                 .inSlackThread("thread-42", null);
 
@@ -581,7 +615,7 @@ class MessagingOrchestratorTest {
 
         assertEquals(TurnOutcome.ANSWERED, outcome);
         verifyNoInteractions(agentService);
-        verify(notificationService).send(eq("slack"), eq("chat-1"), eq(Optional.of("thread-42")),
+        verify(notificationService).sendTracked(eq("slack"), eq("chat-1"), eq(Optional.of("thread-42")),
                 argThat(text -> text.startsWith("Nothing is running right now.")), eq(ConversationId.SHARED));
 
         AgentTurn turn = AgentTurn.open(ConversationId.SHARED, "discord", false).request("Run full suite");
@@ -591,7 +625,7 @@ class MessagingOrchestratorTest {
                     .await().indefinitely();
             assertEquals(TurnOutcome.ANSWERED, liveOutcome);
             verifyNoInteractions(agentService);
-            verify(notificationService).send(eq("discord"), eq("chat-1"),
+            verify(notificationService).sendTracked(eq("discord"), eq("chat-1"),
                     argThat(text -> text.startsWith("Running (") && text.contains("Run full suite")),
                     eq(ConversationId.SHARED));
         } finally {
@@ -630,7 +664,7 @@ class MessagingOrchestratorTest {
         orchestrator.process(message).await().indefinitely();
 
         verify(ownerChats).remember("discord", "channel-1");
-        verify(notificationService).send("discord", "channel-1", "Tool progress for this chat: verbose",
+        verify(notificationService).sendTracked("discord", "channel-1", "Tool progress for this chat: verbose",
                 ConversationId.SHARED);
     }
 
@@ -819,7 +853,7 @@ class MessagingOrchestratorTest {
 
     private String sentReply() {
         ArgumentCaptor<String> reply = ArgumentCaptor.forClass(String.class);
-        verify(notificationService).send(eq("telegram"), eq("chat-1"), reply.capture(), any());
+        verify(notificationService).sendTracked(eq("telegram"), eq("chat-1"), reply.capture(), any());
         return reply.getValue();
     }
 

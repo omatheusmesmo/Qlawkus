@@ -94,7 +94,9 @@ orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
         when(agentRunnerInstance.isUnsatisfied()).thenReturn(true);
         orchestrator.agentRunnerInstance = agentRunnerInstance;
 
-        when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notificationService.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
         when(voicePreference.isRequested()).thenReturn(false);
         when(authService.isAuthorized(any())).thenReturn(true);
     }

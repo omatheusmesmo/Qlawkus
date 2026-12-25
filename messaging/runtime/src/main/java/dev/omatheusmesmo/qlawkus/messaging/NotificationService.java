@@ -139,6 +139,11 @@ public class NotificationService {
                 .onItem()
                 .transformToUniAndConcatenate(card -> sendCardTracked(providerId, chatId, threadId, card, conversation))
                 .collect().asList()
+                .invoke(reports -> {
+                    if (reports.stream().anyMatch(report -> report.status() != DeliveryStatus.SENT)) {
+                        throw new IllegalStateException("The provider did not accept all cards");
+                    }
+                })
                 .replaceWithVoid();
     }
 
@@ -177,7 +182,7 @@ public class NotificationService {
                     MessagingLog.warn(providerId, conversation,
                             "NotificationService: no active provider=%s, dropping voice message to chatId=%s",
                             providerId, chatId);
-                    return Uni.createFrom().voidItem();
+                    return Uni.createFrom().failure(new IllegalStateException("Messaging provider is unavailable"));
                 });
     }
 

@@ -60,7 +60,9 @@ class MessagingOrchestratorCrewTest {
         crewInteraction = mock(CrewInteraction.class);
         auth = mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notifications.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
 
         AgentConfig agentConfig = mock(AgentConfig.class);
         AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
@@ -124,8 +126,8 @@ class MessagingOrchestratorCrewTest {
                 .await().indefinitely());
 
         verifyNoInteractions(agentRunner, agentService);
-        verify(notifications, times(2)).send(eq("telegram"), eq("chat-9"), eq("Answered question " + QID + "."), any());
-        verify(notifications).send(eq("telegram"), eq("chat-9"), eq("Note queued."), any());
+        verify(notifications, times(2)).sendTracked(eq("telegram"), eq("chat-9"), eq("Answered question " + QID + "."), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-9"), eq("Note queued."), any());
     }
 
     @Test
@@ -150,7 +152,7 @@ class MessagingOrchestratorCrewTest {
         assertEquals(TurnOutcome.ANSWERED, orchestrator.answer(inCrewThread("use staging")).await().indefinitely());
 
         verifyNoInteractions(agentRunner, agentService);
-        verify(notifications).send(eq("discord"), eq("thread-3"), eq("Answered question " + QID + "."), any());
+        verify(notifications).sendTracked(eq("discord"), eq("thread-3"), eq("Answered question " + QID + "."), any());
     }
 
     @Test

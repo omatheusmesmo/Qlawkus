@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -101,8 +102,10 @@ class TelegramApprovalButtonsTest {
     void aFailedNativeSendFallsBackToPlainTextWithTheCommandsSoTheOwnerStillSeesTheRequest() {
         doThrow(new IllegalStateException("blocked")).when(botClient)
                 .sendMessage(eq(TOKEN), argThat(request -> request.replyMarkup() != null));
+        doReturn(new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(55L)))
+                .when(botClient).sendMessage(eq(TOKEN), argThat(request -> request.parseMode() == null));
 
-        adapter.sendCard("42", approval()).await().indefinitely();
+        assertEquals(Optional.of("55"), adapter.sendCard("42", approval()).await().indefinitely());
 
         ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent =
                 ArgumentCaptor.forClass(TelegramBotClient.SendMessageRequest.class);

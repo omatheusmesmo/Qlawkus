@@ -4,6 +4,9 @@ import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -40,6 +43,8 @@ class TelegramProviderAdapterTest {
         adapter.config = config;
         adapter.orchestrator = orchestrator;
 
+        when(botClient.sendMessage(any(), any())).thenReturn(
+                new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(1L)));
         when(config.botToken()).thenReturn(Optional.of("123:token"));
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -215,6 +220,22 @@ class TelegramProviderAdapterTest {
 
     private static boolean previewsDisabled(TelegramBotClient.SendMessageRequest req) {
         return req.linkPreviewOptions() != null && req.linkPreviewOptions().disabled();
+    }
+
+    @Test
+    void sendCard_rejectedPlainTextFallbackFailsDelivery() {
+        var card = MessageCard.builder(CardKind.NOTICE, CardState.DONE, "Finished").build();
+        when(botClient.sendMessage(any(), any())).thenReturn(new TelegramBotClient.SendMessageResponse(false, null));
+
+        assertThrows(IllegalStateException.class, () -> adapter.sendCard("chat-1", card).await().indefinitely());
+        verify(botClient).sendMessage(any(), argThat(request -> request.parseMode() == null));
+    }
+
+    @Test
+    void send_rejectedTextCannotCompleteSuccessfully() {
+        when(botClient.sendMessage(any(), any())).thenReturn(new TelegramBotClient.SendMessageResponse(false, null));
+
+        assertThrows(IllegalStateException.class, () -> adapter.send("chat-1", "hello").await().indefinitely());
     }
 
     @Test

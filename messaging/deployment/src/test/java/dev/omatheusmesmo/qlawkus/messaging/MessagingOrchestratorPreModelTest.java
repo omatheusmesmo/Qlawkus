@@ -59,7 +59,9 @@ class MessagingOrchestratorPreModelTest {
         preModel = mock(PreModelHandlers.class);
         MessagingAuthService auth = mock(MessagingAuthService.class);
         when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        when(notifications.sendTracked(any(), any(), any(), any()))
+                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
+                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
 
         AgentConfig agentConfig = mock(AgentConfig.class);
         AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
@@ -110,7 +112,7 @@ class MessagingOrchestratorPreModelTest {
                     .await().indefinitely();
 
             verifyNoInteractions(agentService, agentRunner, lifecycle);
-            verify(notifications).send(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
+            verify(notifications).sendTracked(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
             assertTrue(logs.lines().stream().noneMatch(line -> line.message().contains(PLANTED_CODE)),
                     () -> "the code reached a log line: " + logs.lines());
         }
@@ -127,7 +129,7 @@ class MessagingOrchestratorPreModelTest {
         orchestrator.process(message).await().indefinitely();
 
         verifyNoInteractions(attachmentChat, agentService, agentRunner);
-        verify(notifications).send(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
+        verify(notifications).sendTracked(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
     }
 
     @Test

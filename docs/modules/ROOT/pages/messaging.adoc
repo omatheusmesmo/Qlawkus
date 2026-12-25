@@ -319,7 +319,7 @@ While a turn runs, the owner's message carries a reaction, so the owner sees tha
 | The reply was sent. It replaces the others and stays on the message.
 |===
 
-When the turn fails, the owner gets the failure notice and the reaction is removed, so 👌 marks only the messages that were answered. A message from someone outside the allowlist loses its reaction too. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, so the brand marks Discord reacts with are not available here, and Qlawkus uses only the three above.
+The bot removes the reaction if processing fails or the platform rejects any part of the reply. If Telegram rejects a card, the bot tries plain text and leaves 👌 only if Telegram accepts it. It does not repeat the agent’s actions to recover an undelivered answer. A message from someone outside the allowlist loses its reaction too. The typing indicator stays on for the whole turn and is renewed every 4 seconds. Telegram accepts only its own set of reactions, so the brand marks Discord reacts with are not available here, and Qlawkus uses only the three above.
 
 === Crew card
 
