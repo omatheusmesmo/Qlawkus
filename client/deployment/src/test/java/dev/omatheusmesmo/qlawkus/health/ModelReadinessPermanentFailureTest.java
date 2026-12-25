@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -281,8 +282,12 @@ class ModelReadinessPermanentFailureTest {
 
     @Test
     void anOpenEmbeddingCircuitWithNoFallbackLeavesReadinessUp() {
-        ModelReadinessCheck withoutFallback = new ModelReadinessCheck(
-                Mockito.mock(ModelFallbackConfig.class, Mockito.RETURNS_DEEP_STUBS), workloads, failures);
+        ModelFallbackConfig.PermanentFailure policy = Mockito.mock(ModelFallbackConfig.PermanentFailure.class);
+        Mockito.when(policy.threshold()).thenReturn(THRESHOLD);
+        Mockito.when(policy.window()).thenReturn(Duration.ofMinutes(5));
+        ModelFallbackConfig config = fallbackDisabled();
+        Mockito.when(config.permanentFailure()).thenReturn(policy);
+        ModelReadinessCheck withoutFallback = new ModelReadinessCheck(config, workloads, failures);
         CircuitBreakerMaintenance breakers = CircuitBreakerMaintenance.get();
         String breaker = workloads.breakerName(WorkloadGuards.EMBEDDING, WorkloadContext.INTERACTIVE);
 
