@@ -31,7 +31,6 @@ import java.time.Duration;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.OffsetTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -349,8 +348,9 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
 
         LocalDate parsedDate = LocalDate.parse(date);
 
-        String timeMin = parsedDate.atTime(OffsetTime.of(0, 0, 0, 0, ZoneOffset.UTC)).format(RFC3339);
-        String timeMax = parsedDate.atTime(OffsetTime.of(23, 59, 59, 0, ZoneOffset.UTC)).format(RFC3339);
+        ZoneId zone = timezoneNormalizer.userZone();
+        String timeMin = parsedDate.atStartOfDay(zone).toInstant().toString();
+        String timeMax = parsedDate.plusDays(1).atStartOfDay(zone).toInstant().toString();
 
         FreeBusyRequest request = new FreeBusyRequest(
                 timeMin, timeMax,
@@ -360,8 +360,11 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
             FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
+            if (calendar == null || calendar.unavailable()) {
+                return "Busy times are unavailable for " + parsedDate + ".";
+            }
 
-            if (calendar == null || calendar.busy().isEmpty()) {
+            if (calendar.busy().isEmpty()) {
                 return "No busy slots on " + parsedDate + ". Full day available.";
             }
 
@@ -383,28 +386,30 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
 
         LocalDate parsedDate = LocalDate.parse(date);
 
-        OffsetDateTime dayStart = parsedDate.atTime(config.workDayStart(), 0, 0).atOffset(ZoneOffset.UTC);
-        OffsetDateTime dayEnd = parsedDate.atTime(config.workDayEnd(), 0, 0).atOffset(ZoneOffset.UTC);
+        ZoneId zone = timezoneNormalizer.userZone();
+        OffsetDateTime dayStart = parsedDate.atTime(config.workDayStart(), 0).atZone(zone).toOffsetDateTime();
+        OffsetDateTime dayEnd = parsedDate.atTime(config.workDayEnd(), 0).atZone(zone).toOffsetDateTime();
         Duration minSlot = Duration.ofHours(config.focusTimeHours());
 
         FreeBusyRequest request = new FreeBusyRequest(
-                dayStart.format(RFC3339),
-                dayEnd.format(RFC3339),
+                dayStart.toInstant().toString(),
+                dayEnd.toInstant().toString(),
                 List.of(new FreeBusyRequest.FreeBusyItem(config.calendarId())));
 
         try {
             FreeBusyResponse response = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL, () ->
                     calendarClient.queryFreeBusy(request));
             FreeBusyResponse.FreeBusyCalendar calendar = response.calendars().get(config.calendarId());
+            if (calendar == null || calendar.unavailable()) {
+                return "Busy times are unavailable for " + parsedDate + ".";
+            }
 
             List<OffsetDateTime> boundaries = new ArrayList<>();
             boundaries.add(dayStart);
 
-            if (calendar != null) {
-                for (FreeBusyResponse.TimeRange range : calendar.busy()) {
-                    boundaries.add(OffsetDateTime.parse(range.start()));
-                    boundaries.add(OffsetDateTime.parse(range.end()));
-                }
+            for (FreeBusyResponse.TimeRange range : calendar.busy()) {
+                boundaries.add(OffsetDateTime.parse(range.start()));
+                boundaries.add(OffsetDateTime.parse(range.end()));
             }
 
             boundaries.add(dayEnd);
