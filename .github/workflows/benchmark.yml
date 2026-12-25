@@ -1,0 +1,116 @@
+name: Benchmark
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark/**'
+      - 'scripts/perf/scripted-model.py'
+      - '.github/workflows/benchmark.yml'
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      image:
+        description: Qlawkus image to measure
+        default: ghcr.io/omatheusmesmo/qlawkus:latest-native
+      tasks:
+        description: Also do the tasks with a real model, this many times (0 to skip)
+        default: '0'
+      model:
+        description: Model of the tasks
+        default: nvidia/nemotron-3.5-super-vl-120b-a12b
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  harness:
+    name: Harness against Qlawkus
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the harness
+        run: scripts/benchmark/test_benchmark.py
+
+      # The dev image is built from main, so a change to what the harness relies on shows here within a week.
+      - name: Measure the image of main
+        run: >-
+          scripts/benchmark/compare.py qlawkus --image ghcr.io/omatheusmesmo/qlawkus:dev-native
+          --starts 1 --turns 2 --settle 10 --rest-minutes 0.5 --out benchmark.json
+
+      - name: Upload the raw results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: benchmark-harness
+          path: benchmark.json
+
+  footprint:
+    name: Footprint of every product
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim Disk Space
+        run: .github/ci-prerequisites.sh
+
+      - name: Install the tokenizer
+        run: pip install -q tiktoken
+
+      - name: Measure one product after the other
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: >-
+          scripts/benchmark/compare.py qlawkus openclaw hermes open-webui --image "$IMAGE"
+          --fresh --drop-caches --rest-minutes 60 --out benchmark.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the raw results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: benchmark-footprint
+          path: benchmark.json
+          retention-days: 90
+
+  tasks:
+    name: Tasks with a real model
+    if: github.event_name == 'workflow_dispatch' && inputs.tasks != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Reclaim Disk Space
+        run: .github/ci-prerequisites.sh
+
+      - name: Do the tasks, one product after the other
+        env:
+          BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          IMAGE: ${{ inputs.image }}
+          ROUNDS: ${{ inputs.tasks }}
+          MODEL: ${{ inputs.model }}
+        run: >-
+          scripts/benchmark/compare.py qlawkus openclaw hermes open-webui --image "$IMAGE" --tasks "$ROUNDS"
+          --provider https://integrate.api.nvidia.com/v1 --model "$MODEL" --out benchmark-tasks.json
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the raw results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: benchmark-tasks
+          path: benchmark-tasks.json
+          retention-days: 90
