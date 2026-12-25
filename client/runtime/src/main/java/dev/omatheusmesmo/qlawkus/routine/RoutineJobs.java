@@ -13,8 +13,12 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 @ApplicationScoped
 public class RoutineJobs {
 
+    private final RoutineRunner runner;
+
     @Inject
-    RoutineRunner runner;
+    public RoutineJobs(RoutineRunner runner) {
+        this.runner = runner;
+    }
 
     @Scheduled(identity = "routine-weekly", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.routines.weekly.cron}", timeZone = "{qlawkus.routines.weekly.time-zone}")
     void weekly() {

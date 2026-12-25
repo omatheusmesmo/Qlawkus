@@ -16,12 +16,16 @@ import tools.jackson.databind.ObjectMapper;
 @DefaultBean
 @ApplicationScoped
 public class PromptReplyLanguageDecision implements ReplyLanguageDecision {
+    private final ReplyLanguageModel model;
+    private final ReplyLanguageConfig config;
+    private final ObjectMapper json;
+
     @Inject
-    ReplyLanguageModel model;
-    @Inject
-    ReplyLanguageConfig config;
-    @Inject
-    ObjectMapper json;
+    public PromptReplyLanguageDecision(ReplyLanguageModel model, ReplyLanguageConfig config, ObjectMapper json) {
+        this.model = model;
+        this.config = config;
+        this.json = json;
+    }
 
     @Override
     public String decide(String message, String recognizerHint, String stableLanguage, List<String> choices, String fallback) {

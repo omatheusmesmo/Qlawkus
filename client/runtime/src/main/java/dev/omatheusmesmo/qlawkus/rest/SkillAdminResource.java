@@ -23,14 +23,16 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class SkillAdminResource {
 
-    @Inject
-    SkillAdminService adminService;
+    private final SkillAdminService adminService;
+    private final SkillCurationJob curationJob;
+    private final SkillLifecycleJob lifecycleJob;
 
     @Inject
-    SkillCurationJob curationJob;
-
-    @Inject
-    SkillLifecycleJob lifecycleJob;
+    public SkillAdminResource(SkillAdminService adminService, SkillCurationJob curationJob, SkillLifecycleJob lifecycleJob) {
+        this.adminService = adminService;
+        this.curationJob = curationJob;
+        this.lifecycleJob = lifecycleJob;
+    }
 
     @GET
     public List<SkillSummary> list() {

@@ -31,8 +31,12 @@ public class ApprovalAdminResource {
 
     private static final String ADMIN_ACTOR = "admin-api";
 
+    private final ApprovalService approvals;
+
     @Inject
-    ApprovalService approvals;
+    public ApprovalAdminResource(ApprovalService approvals) {
+        this.approvals = approvals;
+    }
 
     @GET
     public List<ApprovalView> list() {

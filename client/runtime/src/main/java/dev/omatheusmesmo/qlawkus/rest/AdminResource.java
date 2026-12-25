@@ -23,17 +23,19 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class AdminResource {
 
-    @Inject
-    MemoryAdminService adminService;
+    private final MemoryAdminService adminService;
+    private final MemoryReviewJob memoryReviewJob;
+    private final MemoryCurationJob memoryCurationJob;
+    private final EpisodicConsolidatorJob episodicConsolidatorJob;
 
     @Inject
-    MemoryReviewJob memoryReviewJob;
-
-    @Inject
-    MemoryCurationJob memoryCurationJob;
-
-    @Inject
-    EpisodicConsolidatorJob episodicConsolidatorJob;
+    public AdminResource(MemoryAdminService adminService, MemoryReviewJob memoryReviewJob, MemoryCurationJob memoryCurationJob,
+            EpisodicConsolidatorJob episodicConsolidatorJob) {
+        this.adminService = adminService;
+        this.memoryReviewJob = memoryReviewJob;
+        this.memoryCurationJob = memoryCurationJob;
+        this.episodicConsolidatorJob = episodicConsolidatorJob;
+    }
 
     @POST
     @Path("/review")

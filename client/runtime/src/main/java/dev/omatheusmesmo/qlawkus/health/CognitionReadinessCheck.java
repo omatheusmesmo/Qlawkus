@@ -57,44 +57,40 @@ public class CognitionReadinessCheck implements HealthCheck {
 
     static final String NAME = "qlawkus-cognition";
 
-    @Inject
-    SoulStore soulStore;
+    private final SoulStore soulStore;
+    private final UserProfileStore userProfileStore;
+    private final SkillStore skillStore;
+    private final WorkingMemoryStore workingMemoryStore;
+    private final FactStore factStore;
+    private final EpisodicStore episodicStore;
+    private final ScheduledTaskStore scheduledTaskStore;
+    private final OwnerChatStore ownerChatStore;
+    private final SessionStore sessionStore;
+    private final DurableTaskStateStore durableTaskStateStore;
+    private final SkillsConfig skillsConfig;
+    private final ApprovalStore approvalStore;
+    private final JournalDays journalDays;
 
     @Inject
-    UserProfileStore userProfileStore;
-
-    @Inject
-    SkillStore skillStore;
-
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
-
-    @Inject
-    FactStore factStore;
-
-    @Inject
-    EpisodicStore episodicStore;
-
-    @Inject
-    ScheduledTaskStore scheduledTaskStore;
-
-    @Inject
-    OwnerChatStore ownerChatStore;
-
-    @Inject
-    SessionStore sessionStore;
-
-    @Inject
-    DurableTaskStateStore durableTaskStateStore;
-
-    @Inject
-    SkillsConfig skillsConfig;
-
-    @Inject
-    ApprovalStore approvalStore;
-
-    @Inject
-    JournalDays journalDays;
+    public CognitionReadinessCheck(SoulStore soulStore, UserProfileStore userProfileStore, SkillStore skillStore,
+            WorkingMemoryStore workingMemoryStore, FactStore factStore, EpisodicStore episodicStore,
+            ScheduledTaskStore scheduledTaskStore, OwnerChatStore ownerChatStore, SessionStore sessionStore,
+            DurableTaskStateStore durableTaskStateStore, SkillsConfig skillsConfig, ApprovalStore approvalStore,
+            JournalDays journalDays) {
+        this.soulStore = soulStore;
+        this.userProfileStore = userProfileStore;
+        this.skillStore = skillStore;
+        this.workingMemoryStore = workingMemoryStore;
+        this.factStore = factStore;
+        this.episodicStore = episodicStore;
+        this.scheduledTaskStore = scheduledTaskStore;
+        this.ownerChatStore = ownerChatStore;
+        this.sessionStore = sessionStore;
+        this.durableTaskStateStore = durableTaskStateStore;
+        this.skillsConfig = skillsConfig;
+        this.approvalStore = approvalStore;
+        this.journalDays = journalDays;
+    }
 
     @Override
     public HealthCheckResponse call() {

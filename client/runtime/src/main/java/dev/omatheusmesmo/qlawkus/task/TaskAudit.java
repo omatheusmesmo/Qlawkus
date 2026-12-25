@@ -14,8 +14,12 @@ import io.quarkus.logging.Log;
 public class TaskAudit {
     private static final ThreadLocal<UUID> CURRENT_RUN = new ThreadLocal<>();
 
+    private final Event<TaskAuditEvent> events;
+
     @Inject
-    Event<TaskAuditEvent> events;
+    public TaskAudit(Event<TaskAuditEvent> events) {
+        this.events = events;
+    }
 
     public void record(TaskAuditEvent event) {
         try {

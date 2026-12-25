@@ -33,8 +33,12 @@ import io.quarkus.arc.properties.IfBuildProperty;
 @IfBuildProperty(name = "qlawkus.admin.argon2.enabled", stringValue = "true")
 public class AdminSetupResource {
 
+    private final AdminSetupService setup;
+
     @Inject
-    AdminSetupService setup;
+    public AdminSetupResource(AdminSetupService setup) {
+        this.setup = setup;
+    }
 
     @GET
     public Map<String, Boolean> status() {

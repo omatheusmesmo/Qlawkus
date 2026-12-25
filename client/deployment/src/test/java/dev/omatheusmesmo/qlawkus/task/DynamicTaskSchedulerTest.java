@@ -470,7 +470,7 @@ class DynamicTaskSchedulerTest {
         DynamicTaskScheduler crewScheduler = new DynamicTaskScheduler(
                 scheduler, runner, crewLifecycle, delivery, null, null, config,
                 new MarkdownScheduledTaskStore(Path.of("target/test-crew-scheduler-" + UUID.randomUUID())),
-                new TaskAudit(), null, starter);
+                new TaskAudit(null), null, starter);
 
         String id = crewScheduler.createCrewTemplate(MEMORY, TELEGRAM, "daily-audit",
                 Map.of("repo", "acme/app"), RECURRING).task().id();

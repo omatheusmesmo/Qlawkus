@@ -25,8 +25,12 @@ public class StoreMeterInterceptor {
 
     private static final String UNKNOWN = "unknown";
 
+    private final AgentMeters meters;
+
     @Inject
-    AgentMeters meters;
+    public StoreMeterInterceptor(AgentMeters meters) {
+        this.meters = meters;
+    }
 
     @AroundInvoke
     Object measure(InvocationContext context) throws Exception {

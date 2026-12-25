@@ -27,8 +27,12 @@ import io.quarkus.security.Authenticated;
 @Produces(MediaType.APPLICATION_JSON)
 public class ToolQuarantineAdminResource {
 
+    private final ToolQuarantine quarantine;
+
     @Inject
-    ToolQuarantine quarantine;
+    public ToolQuarantineAdminResource(ToolQuarantine quarantine) {
+        this.quarantine = quarantine;
+    }
 
     @GET
     public List<QuarantinedToolView> list() {

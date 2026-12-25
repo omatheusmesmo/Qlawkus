@@ -61,15 +61,9 @@ class AgentRunnerLogTest {
     }
 
     private static AgentRunner runner(QlawkusAgent agent) {
-        AgentRunner runner = new AgentRunner();
-        runner.lifecycle = mock(ConversationLifecycle.class);
-        runner.ledgers = mock(TaskLedgers.class);
-        runner.agent = agent;
-        runner.soulEngine = mock(SoulEngine.class);
-        runner.delivery = mock(AgentDeliveryContext.class);
-        runner.redactor = redactor();
-        runner.languages = new ReplyLanguageResolver(new PromptReplyLanguageDecision());
-        return runner;
+        return new AgentRunner(agent, mock(SoulEngine.class), mock(AgentDeliveryContext.class), redactor(),
+                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null)), mock(ConversationLifecycle.class),
+                mock(TaskLedgers.class), null);
     }
 
     private static SecretRedactor redactor() {

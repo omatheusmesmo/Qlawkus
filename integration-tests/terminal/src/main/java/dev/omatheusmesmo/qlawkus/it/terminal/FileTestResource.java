@@ -18,9 +18,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class FileTestResource {
 
+    private final FileTool fileTool;
+
     @Inject
-    @QlawTool
-    FileTool fileTool;
+    public FileTestResource(@QlawTool FileTool fileTool) {
+        this.fileTool = fileTool;
+    }
 
     @GET
     @Path("/read")

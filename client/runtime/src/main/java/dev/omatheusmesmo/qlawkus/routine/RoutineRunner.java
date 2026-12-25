@@ -41,35 +41,33 @@ import io.quarkus.arc.ManagedContext;
 @ApplicationScoped
 public class RoutineRunner {
 
-    @Inject
-    RoutinesConfig config;
+    private final RoutinesConfig config;
+    private final SessionResolver sessions;
+    private final AgentRunner agent;
+
+    private final ConversationLifecycle lifecycle;
+    private final AgentDeliveryContext delivery;
+    private final OwnerChatDirectory owners;
+    private final Event<WorkflowResultReadyEvent> results;
+    private final AgentMeters meters;
+    private final ActivityLog activityLog;
+    private final ConversationTurnGate gate;
 
     @Inject
-    SessionResolver sessions;
-
-    @Inject
-    AgentRunner agent;
-
-    @Inject
-    ConversationTurnGate gate = new ConversationTurnGate();
-
-    @Inject
-    ConversationLifecycle lifecycle;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    OwnerChatDirectory owners;
-
-    @Inject
-    Event<WorkflowResultReadyEvent> results;
-
-    @Inject
-    AgentMeters meters;
-
-    @Inject
-    ActivityLog activityLog;
+    public RoutineRunner(RoutinesConfig config, SessionResolver sessions, AgentRunner agent, ConversationLifecycle lifecycle,
+            AgentDeliveryContext delivery, OwnerChatDirectory owners, Event<WorkflowResultReadyEvent> results,
+            AgentMeters meters, ActivityLog activityLog, ConversationTurnGate gate) {
+        this.config = config;
+        this.sessions = sessions;
+        this.agent = agent;
+        this.lifecycle = lifecycle;
+        this.delivery = delivery;
+        this.owners = owners;
+        this.results = results;
+        this.meters = meters;
+        this.activityLog = activityLog;
+        this.gate = gate;
+    }
 
     private record Execution(RoutineOutcome outcome, String destination, String conversationId) {
     }

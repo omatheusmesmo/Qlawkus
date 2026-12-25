@@ -59,15 +59,8 @@ class FailedVerificationAppendedTest {
         when(agent.chat(anyString(), anyString(), anyString())).thenReturn(reply);
         SoulEngine soul = mock(SoulEngine.class);
         when(soul.getSystemMessage(anyString())).thenReturn(Optional.empty());
-        AgentRunner runner = new AgentRunner();
-        runner.lifecycle = mock(ConversationLifecycle.class);
-        runner.ledgers = ledgers;
-        runner.notice = new VerificationNotice(ledgers, true);
-        runner.agent = agent;
-        runner.soulEngine = soul;
-        runner.delivery = mock(AgentDeliveryContext.class);
-        runner.redactor = mock(SecretRedactor.class);
-        runner.languages = new ReplyLanguageResolver(new PromptReplyLanguageDecision());
-        return runner;
+        return new AgentRunner(agent, soul, mock(AgentDeliveryContext.class), mock(SecretRedactor.class),
+                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null)), mock(ConversationLifecycle.class),
+                ledgers, new VerificationNotice(ledgers, true));
     }
 }

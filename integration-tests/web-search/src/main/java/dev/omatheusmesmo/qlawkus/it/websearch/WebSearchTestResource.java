@@ -16,9 +16,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class WebSearchTestResource {
 
+    private final WebSearchTool webSearchTool;
+
     @Inject
-    @QlawTool
-    WebSearchTool webSearchTool;
+    public WebSearchTestResource(@QlawTool WebSearchTool webSearchTool) {
+        this.webSearchTool = webSearchTool;
+    }
 
     @GET
     @Produces(MediaType.TEXT_PLAIN)

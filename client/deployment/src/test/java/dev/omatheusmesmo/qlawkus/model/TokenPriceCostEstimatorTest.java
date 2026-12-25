@@ -133,8 +133,7 @@ class TokenPriceCostEstimatorTest {
     // ------------------------------------------------------------------ setup
 
     private static TokenPriceCostEstimator estimator(CostConfig config) {
-        TokenPriceCostEstimator estimator = new TokenPriceCostEstimator();
-        estimator.config = config;
+        TokenPriceCostEstimator estimator = new TokenPriceCostEstimator(config);
         return estimator;
     }
 

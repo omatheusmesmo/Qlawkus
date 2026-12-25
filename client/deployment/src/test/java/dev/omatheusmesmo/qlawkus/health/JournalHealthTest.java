@@ -43,21 +43,12 @@ class JournalHealthTest {
     @BeforeEach
     void setUp(@TempDir Path directory) {
         days = new JournalDays(directory);
-        check = new CognitionReadinessCheck();
-        check.approvalStore = mock(ApprovalStore.class);
-        check.soulStore = mock(SoulStore.class);
-        check.userProfileStore = mock(UserProfileStore.class);
-        check.skillStore = mock(SkillStore.class);
-        check.workingMemoryStore = mock(WorkingMemoryStore.class);
-        check.factStore = mock(FactStore.class);
-        check.episodicStore = mock(EpisodicStore.class);
-        check.scheduledTaskStore = mock(ScheduledTaskStore.class);
-        check.ownerChatStore = mock(OwnerChatStore.class);
-        check.sessionStore = mock(SessionStore.class);
-        check.durableTaskStateStore = mock(DurableTaskStateStore.class);
-        check.skillsConfig = mock(SkillsConfig.class);
-        when(check.skillsConfig.enabled()).thenReturn(false);
-        check.journalDays = days;
+        SkillsConfig skillsConfig = mock(SkillsConfig.class);
+        when(skillsConfig.enabled()).thenReturn(false);
+        check = new CognitionReadinessCheck(mock(SoulStore.class), mock(UserProfileStore.class), mock(SkillStore.class),
+                mock(WorkingMemoryStore.class), mock(FactStore.class), mock(EpisodicStore.class),
+                mock(ScheduledTaskStore.class), mock(OwnerChatStore.class), mock(SessionStore.class),
+                mock(DurableTaskStateStore.class), skillsConfig, mock(ApprovalStore.class), days);
     }
 
     @Test

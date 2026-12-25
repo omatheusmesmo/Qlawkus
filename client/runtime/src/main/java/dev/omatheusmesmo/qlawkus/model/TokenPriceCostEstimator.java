@@ -41,8 +41,12 @@ public class TokenPriceCostEstimator implements CostEstimator {
 
     private static final BigDecimal MILLION = new BigDecimal(1_000_000);
 
+    private final CostConfig config;
+
     @Inject
-    CostConfig config;
+    public TokenPriceCostEstimator(CostConfig config) {
+        this.config = config;
+    }
 
     /**
      * Declines any model this configuration has no price for, rather than claiming every call and

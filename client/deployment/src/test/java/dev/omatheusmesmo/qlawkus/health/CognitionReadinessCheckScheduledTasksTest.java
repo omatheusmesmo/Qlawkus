@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.util.Map;
 
@@ -33,10 +32,18 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
  */
 class CognitionReadinessCheckScheduledTasksTest {
 
+    private final ScheduledTaskStore scheduledTaskStore = mock(ScheduledTaskStore.class);
+    private final OwnerChatStore ownerChatStore = mock(OwnerChatStore.class);
+    private final SessionStore sessionStore = mock(SessionStore.class);
+    private final ApprovalStore approvalStore = mock(ApprovalStore.class);
+    private final CognitionReadinessCheck check = new CognitionReadinessCheck(mock(SoulStore.class),
+            mock(UserProfileStore.class), mock(SkillStore.class), mock(WorkingMemoryStore.class), mock(FactStore.class),
+            mock(EpisodicStore.class), scheduledTaskStore, ownerChatStore, sessionStore, mock(DurableTaskStateStore.class),
+            mock(SkillsConfig.class), approvalStore, mock(JournalDays.class));
+
     @Test
     void aTaskStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {
-        CognitionReadinessCheck check = healthyCheck();
-        doThrow(new IllegalStateException("read-only file system")).when(check.scheduledTaskStore).verifyWritable();
+        doThrow(new IllegalStateException("read-only file system")).when(scheduledTaskStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
@@ -46,20 +53,18 @@ class CognitionReadinessCheckScheduledTasksTest {
 
     @Test
     void aWritableTaskStoreLeavesReadinessWithoutADegradedStore() {
-        CognitionReadinessCheck check = healthyCheck();
 
         HealthCheckResponse response = check.call();
 
         assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
         assertFalse(response.getData().orElse(Map.of()).containsKey("degraded"));
-        verify(check.scheduledTaskStore).verifyWritable();
-        verify(check.ownerChatStore).verifyWritable();
+        verify(scheduledTaskStore).verifyWritable();
+        verify(ownerChatStore).verifyWritable();
     }
 
     @Test
     void anOwnerChatStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {
-        CognitionReadinessCheck check = healthyCheck();
-        doThrow(new IllegalStateException("read-only file system")).when(check.ownerChatStore).verifyWritable();
+        doThrow(new IllegalStateException("read-only file system")).when(ownerChatStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
@@ -69,8 +74,7 @@ class CognitionReadinessCheckScheduledTasksTest {
 
     @Test
     void anApprovalStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {
-        CognitionReadinessCheck check = healthyCheck();
-        doThrow(new IllegalStateException("read-only file system")).when(check.approvalStore).verifyWritable();
+        doThrow(new IllegalStateException("read-only file system")).when(approvalStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
@@ -80,31 +84,11 @@ class CognitionReadinessCheckScheduledTasksTest {
 
     @Test
     void aSessionStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {
-        CognitionReadinessCheck check = healthyCheck();
-        doThrow(new IllegalStateException("read-only file system")).when(check.sessionStore).verifyWritable();
+        doThrow(new IllegalStateException("read-only file system")).when(sessionStore).verifyWritable();
 
         HealthCheckResponse response = check.call();
 
         assertEquals(HealthCheckResponse.Status.UP, response.getStatus());
         assertEquals("sessions", response.getData().orElseThrow().get("degraded"));
-    }
-
-    private static CognitionReadinessCheck healthyCheck() {
-        CognitionReadinessCheck check = new CognitionReadinessCheck();
-        check.approvalStore = mock(ApprovalStore.class);
-        check.soulStore = mock(SoulStore.class);
-        check.userProfileStore = mock(UserProfileStore.class);
-        check.skillStore = mock(SkillStore.class);
-        check.workingMemoryStore = mock(WorkingMemoryStore.class);
-        check.factStore = mock(FactStore.class);
-        check.episodicStore = mock(EpisodicStore.class);
-        check.journalDays = mock(JournalDays.class);
-        check.scheduledTaskStore = mock(ScheduledTaskStore.class);
-        check.ownerChatStore = mock(OwnerChatStore.class);
-        check.sessionStore = mock(SessionStore.class);
-        check.durableTaskStateStore = mock(DurableTaskStateStore.class);
-        check.skillsConfig = mock(SkillsConfig.class);
-        when(check.skillsConfig.enabled()).thenReturn(false);
-        return check;
     }
 }

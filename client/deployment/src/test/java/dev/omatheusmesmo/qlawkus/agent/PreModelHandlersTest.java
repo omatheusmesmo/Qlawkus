@@ -21,8 +21,7 @@ class PreModelHandlersTest {
         @SuppressWarnings("unchecked")
         Instance<PreModelHandler> instance = mock(Instance.class);
         when(instance.iterator()).thenAnswer(call -> List.of(handlers).iterator());
-        PreModelHandlers result = new PreModelHandlers();
-        result.handlers = instance;
+        PreModelHandlers result = new PreModelHandlers(instance);
         return result;
     }
 

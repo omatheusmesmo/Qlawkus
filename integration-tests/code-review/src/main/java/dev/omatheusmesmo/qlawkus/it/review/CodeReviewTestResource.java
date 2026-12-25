@@ -15,9 +15,12 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class CodeReviewTestResource {
 
+    private final CodeReviewTool codeReviewTool;
+
     @Inject
-    @QlawTool
-    CodeReviewTool codeReviewTool;
+    public CodeReviewTestResource(@QlawTool CodeReviewTool codeReviewTool) {
+        this.codeReviewTool = codeReviewTool;
+    }
 
     @GET
     @Path("/run")
