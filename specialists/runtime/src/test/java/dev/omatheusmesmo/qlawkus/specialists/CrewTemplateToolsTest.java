@@ -114,7 +114,7 @@ class CrewTemplateToolsTest {
                 return settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20);
             }
         };
-        SecretRedactor redactor = new SecretRedactor() {
+        SecretRedactor redactor = new SecretRedactor(null) {
             @Override
             public String redact(String text) {
                 return text.contains("sk-secret-token-1234567890")

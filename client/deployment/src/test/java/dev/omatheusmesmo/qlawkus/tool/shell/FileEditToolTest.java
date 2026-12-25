@@ -160,8 +160,7 @@ class FileEditToolTest {
         assertFalse(tool.editFile("missing", "old", "new", null, List.of(new FileEdit("old", "new"))).success());
         assertFalse(tool.editFile("missing", null, null, null, List.of()).success());
         assertFalse(tool.editFile("missing", null, null, null, Arrays.asList((FileEdit) null)).success());
-        FileEditTool disabled = tool(false, 100, 100, 512, "UTF-8");
-        disabled.confinement = null;
+        FileEditTool disabled = new FileEditTool(config(false, 100, 100, 512, "UTF-8"), null);
         FileResult result = disabled.editFile("missing", "old", "new");
         assertFalse(result.success());
         assertTrue(result.error().contains("disabled"));
@@ -240,8 +239,14 @@ class FileEditToolTest {
     }
 
     private FileEditTool tool(boolean enabled, long maxRead, long maxWrite, int maxDiff, String encoding) {
-        FileEditTool result = new FileEditTool();
-        result.config = new FileConfig() {
+        WorkspaceConfinement confinement = new WorkspaceConfinement(null, RunAsLauncher.disabled());
+        confinement.workspaceRoot = workspace.toString();
+        confinement.restrictToWorkspace = true;
+        return new FileEditTool(config(enabled, maxRead, maxWrite, maxDiff, encoding), confinement);
+    }
+
+    private static FileConfig config(boolean enabled, long maxRead, long maxWrite, int maxDiff, String encoding) {
+        return new FileConfig() {
             public long maxReadSize() {
                 return maxRead;
             }
@@ -274,10 +279,5 @@ class FileEditToolTest {
                 return () -> true;
             }
         };
-        WorkspaceConfinement confinement = new WorkspaceConfinement();
-        confinement.workspaceRoot = workspace.toString();
-        confinement.restrictToWorkspace = true;
-        result.confinement = confinement;
-        return result;
     }
 }

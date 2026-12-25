@@ -218,9 +218,7 @@ class RunAsStartupCheckTest {
         when(workspaceConfig.root()).thenReturn(workspace.toString());
         when(workspaceConfig.restrictToWorkspace()).thenReturn(false);
         when(workspaceConfig.envFile()).thenReturn(".qlawkus.env");
-        WorkspaceConfinement confinement = new WorkspaceConfinement();
-        confinement.workspaceConfig = workspaceConfig;
-        confinement.runAs = working();
+        WorkspaceConfinement confinement = new WorkspaceConfinement(workspaceConfig, working());
 
         IllegalStateException refused = assertThrows(IllegalStateException.class, confinement::init);
         assertTrue(refused.getMessage().contains("run-as"), refused.getMessage());
@@ -237,8 +235,7 @@ class RunAsStartupCheckTest {
         when(workspaceConfig.root()).thenReturn(workspace.toString());
         when(workspaceConfig.restrictToWorkspace()).thenReturn(false);
         when(workspaceConfig.envFile()).thenReturn(".qlawkus.env");
-        WorkspaceConfinement confinement = new WorkspaceConfinement();
-        confinement.workspaceConfig = workspaceConfig;
+        WorkspaceConfinement confinement = new WorkspaceConfinement(workspaceConfig, RunAsLauncher.disabled());
 
         confinement.init();
 

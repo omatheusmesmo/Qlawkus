@@ -34,15 +34,11 @@ class CdiApprovalNotifierTest {
     @BeforeEach
     @SuppressWarnings("unchecked")
     void setUp() {
-        notifier = new CdiApprovalNotifier();
         results = mock(Event.class);
         prompts = mock(Event.class);
         outcomes = mock(Event.class);
-        notifier.resultEvent = results;
-        notifier.promptEvent = prompts;
-        notifier.outcomeEvent = outcomes;
         batches = mock(Event.class);
-        notifier.batchPromptEvent = batches;
+        notifier = new CdiApprovalNotifier(results, prompts, batches, outcomes, null);
     }
 
     @Test

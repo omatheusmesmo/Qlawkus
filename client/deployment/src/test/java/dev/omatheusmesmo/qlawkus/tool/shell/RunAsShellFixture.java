@@ -27,6 +27,8 @@ final class RunAsShellFixture {
 
     final WorkspaceConfinement confinement;
 
+    final AgentDeliveryContext delivery = new AgentDeliveryContext();
+
     final Path workspace;
 
     RunAsShellFixture(Path workspace) {
@@ -38,7 +40,7 @@ final class RunAsShellFixture {
         if (!Files.isDirectory(workspace)) {
             throw new IllegalStateException("workspace is not a directory: " + workspace);
         }
-        WorkspaceConfinement real = new WorkspaceConfinement();
+        WorkspaceConfinement real = new WorkspaceConfinement(null, RunAsLauncher.disabled());
         real.workspaceRoot = workspace.toAbsolutePath().normalize().toString();
         real.restrictToWorkspace = true;
         real.workspaceEnv = Map.of("WORKSPACE_FILE_VARIABLE", CANARY_VALUE);
@@ -52,10 +54,7 @@ final class RunAsShellFixture {
     }
 
     ChildEnvironment childEnvironment(RunAsLauncher launcher) {
-        ChildEnvironment environment = new ChildEnvironment();
-        environment.shellConfig = shellConfig;
-        environment.workspaceConfinement = confinement;
-        environment.runAs = launcher;
+        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher);
         return environment;
     }
 
@@ -64,15 +63,8 @@ final class RunAsShellFixture {
         when(redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
         CommandFilter filter = mock(CommandFilter.class);
         when(filter.check(any())).thenReturn(new SecurityResult(false, "", "", ""));
-        ShellTool tool = new ShellTool();
-        tool.runAs = launcher;
-        tool.delivery = new AgentDeliveryContext();
-        tool.conversations = new ConversationTokens();
-        tool.childEnvironment = childEnvironment(launcher);
-        tool.workspaceConfinement = confinement;
-        tool.commandFilter = filter;
-        tool.secretRedactor = redactor;
-        tool.shellConfig = shellConfig;
+        ShellTool tool = new ShellTool(shellConfig, filter, confinement, childEnvironment(launcher), delivery,
+                new ConversationTokens(), redactor, launcher);
         tool.workspaceRoot = workspace.toString();
         tool.maxConcurrent = 10;
         tool.maxOutputBytes = 1 << 20;

@@ -52,9 +52,12 @@ public class ReviewResponseTool implements ApprovalSummary {
             "HTTP 429|HTTP 5\\d\\d|connection reset|context deadline exceeded|dial tcp|i/o timeout",
             Pattern.CASE_INSENSITIVE);
 
+    private final ShellTool shellTool;
+
     @Inject
-    @QlawTool
-    ShellTool shellTool;
+    public ReviewResponseTool(@QlawTool ShellTool shellTool) {
+        this.shellTool = shellTool;
+    }
 
     @ToolAccess(AccessClass.SEND)
     @Tool("""

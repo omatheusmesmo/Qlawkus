@@ -22,14 +22,16 @@ import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 @ApplicationScoped
 public class ToolQuarantineNotifier {
 
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final OwnerChatDirectory ownerChats;
+    private final Event<WorkflowResultReadyEvent> results;
 
     @Inject
-    OwnerChatDirectory ownerChats;
-
-    @Inject
-    Event<WorkflowResultReadyEvent> results;
+    public ToolQuarantineNotifier(AgentMeters meters, OwnerChatDirectory ownerChats, Event<WorkflowResultReadyEvent> results) {
+        this.meters = meters;
+        this.ownerChats = ownerChats;
+        this.results = results;
+    }
 
     void onQuarantined(@ObservesAsync ToolQuarantinedEvent event) {
         meters.toolQuarantined(event.tool());

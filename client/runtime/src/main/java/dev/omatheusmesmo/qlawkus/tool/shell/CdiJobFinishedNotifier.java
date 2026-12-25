@@ -13,8 +13,12 @@ import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 @ApplicationScoped
 public class CdiJobFinishedNotifier implements JobFinishedNotifier {
 
+    private final Event<WorkflowResultReadyEvent> resultEvent;
+
     @Inject
-    Event<WorkflowResultReadyEvent> resultEvent;
+    public CdiJobFinishedNotifier(Event<WorkflowResultReadyEvent> resultEvent) {
+        this.resultEvent = resultEvent;
+    }
 
     @Override
     public void finished(String providerId, String chatId, String text) {

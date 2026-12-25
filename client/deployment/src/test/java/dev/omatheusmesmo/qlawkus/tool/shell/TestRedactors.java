@@ -18,8 +18,6 @@ public final class TestRedactors {
     public static SecretRedactor withSecrets(Map<String, String> secrets) {
         ChildEnvironment environment = mock(ChildEnvironment.class);
         when(environment.configuredSecrets()).thenReturn(secrets);
-        SecretRedactor redactor = new SecretRedactor();
-        redactor.childEnvironment = environment;
-        return redactor;
+        return new SecretRedactor(environment);
     }
 }

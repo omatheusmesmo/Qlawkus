@@ -47,8 +47,12 @@ public class SecretRedactor {
     private static final Pattern CREDENTIAL_QUERY = Pattern.compile(
             "(?i)([?&](?:api[_-]?key|key|token|access_token|auth|secret|password|signature|sig)=)[^&\\s\"']+");
 
+    private final ChildEnvironment childEnvironment;
+
     @Inject
-    ChildEnvironment childEnvironment;
+    public SecretRedactor(ChildEnvironment childEnvironment) {
+        this.childEnvironment = childEnvironment;
+    }
 
     public String redact(String text) {
         return redact(text, childEnvironment.configuredSecrets().values());

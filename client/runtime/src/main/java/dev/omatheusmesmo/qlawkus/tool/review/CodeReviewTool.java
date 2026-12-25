@@ -48,9 +48,12 @@ public class CodeReviewTool {
 
     public static final int INVALID_BUILD_TOOL_EXIT_CODE = -10;
 
+    private final ShellTool shellTool;
+
     @Inject
-    @QlawTool
-    ShellTool shellTool;
+    public CodeReviewTool(@QlawTool ShellTool shellTool) {
+        this.shellTool = shellTool;
+    }
 
     @Tool("""
             Run the project's local test suite using a build tool command and return

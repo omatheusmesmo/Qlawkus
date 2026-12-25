@@ -32,23 +32,25 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 @ApplicationScoped
 public class ApprovalResumeListener {
 
-    @Inject
-    AgentRunner agentRunner;
+    private final AgentRunner agentRunner;
+
+    private final AgentDeliveryContext deliveryContext;
+    private final Event<WorkflowResultReadyEvent> resultEvent;
+    private final Instance<CrewOutcomeSink> crewOutcomes;
+    private final ApprovalService approvals;
+    private final ConversationTurnGate gate;
 
     @Inject
-    ConversationTurnGate gate = new ConversationTurnGate();
-
-    @Inject
-    AgentDeliveryContext deliveryContext;
-
-    @Inject
-    Event<WorkflowResultReadyEvent> resultEvent;
-
-    @Inject
-    Instance<CrewOutcomeSink> crewOutcomes;
-
-    @Inject
-    ApprovalService approvals;
+    public ApprovalResumeListener(AgentRunner agentRunner, AgentDeliveryContext deliveryContext,
+            Event<WorkflowResultReadyEvent> resultEvent, Instance<CrewOutcomeSink> crewOutcomes, ApprovalService approvals,
+            ConversationTurnGate gate) {
+        this.agentRunner = agentRunner;
+        this.deliveryContext = deliveryContext;
+        this.resultEvent = resultEvent;
+        this.crewOutcomes = crewOutcomes;
+        this.approvals = approvals;
+        this.gate = gate;
+    }
 
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {
         Infrastructure.getDefaultWorkerPool().execute(() -> withRequestContext(() -> resume(event)));

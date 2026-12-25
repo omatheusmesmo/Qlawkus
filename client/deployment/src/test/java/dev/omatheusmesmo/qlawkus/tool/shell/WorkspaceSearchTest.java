@@ -29,7 +29,7 @@ class WorkspaceSearchTest {
 
     @BeforeEach
     void workspace() {
-        workspace = new WorkspaceConfinement();
+        workspace = new WorkspaceConfinement(null, RunAsLauncher.disabled());
         workspace.workspaceRoot = root.toString();
         workspace.restrictToWorkspace = true;
     }

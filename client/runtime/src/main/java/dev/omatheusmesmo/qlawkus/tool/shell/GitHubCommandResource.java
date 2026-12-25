@@ -28,8 +28,12 @@ public class GitHubCommandResource {
 
     static final String CONVERSATION_HEADER = "X-Qlawkus-Conversation-Token";
 
+    private final GitHubCommandBroker broker;
+
     @Inject
-    GitHubCommandBroker broker;
+    public GitHubCommandResource(GitHubCommandBroker broker) {
+        this.broker = broker;
+    }
 
     @Context
     RoutingContext routingContext;

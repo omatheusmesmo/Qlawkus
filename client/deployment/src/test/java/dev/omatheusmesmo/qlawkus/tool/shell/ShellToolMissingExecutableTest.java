@@ -38,8 +38,7 @@ class ShellToolMissingExecutableTest {
     @BeforeEach
     void setUp() {
         workspaceConfinement = Mockito.mock(WorkspaceConfinement.class);
-        shellTool = new ShellTool();
-        shellTool.workspaceConfinement = workspaceConfinement;
+        shellTool = new ShellTool(null, null, workspaceConfinement, null, null, null, null, RunAsLauncher.disabled());
     }
 
     @Test

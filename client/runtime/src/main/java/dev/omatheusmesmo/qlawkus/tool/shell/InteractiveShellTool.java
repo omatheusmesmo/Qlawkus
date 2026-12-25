@@ -18,8 +18,12 @@ public class InteractiveShellTool implements FollowUpTools {
 
     private static final Set<String> FOLLOW_UPS = Set.of("readSession", "sendInput", "closeSession");
 
+    private final PtySessionManager sessionManager;
+
     @Inject
-    PtySessionManager sessionManager;
+    public InteractiveShellTool(PtySessionManager sessionManager) {
+        this.sessionManager = sessionManager;
+    }
 
     @Override
     public Set<String> followUps() {

@@ -61,10 +61,7 @@ class SkillScriptToolTest {
         when(config.enabled()).thenReturn(true);
         when(config.timeout()).thenReturn(Duration.ofSeconds(60));
         when(shell.runCommand(anyString(), any(), any())).thenReturn(new CommandResult("ok", "", 0, 1, false));
-        tool = new SkillScriptTool();
-        tool.skills = skills;
-        tool.config = config;
-        tool.shell = shell;
+        tool = new SkillScriptTool(skills, config, shell);
     }
 
     private void skillHasScripts(boolean installed) {

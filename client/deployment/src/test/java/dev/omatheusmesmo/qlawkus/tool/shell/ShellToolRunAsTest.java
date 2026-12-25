@@ -74,7 +74,7 @@ class ShellToolRunAsTest {
     void aCommandRunForAConversationExportsATokenThatNamesNoConversation() throws Exception {
         ShellTool tool = tool(launcher(FakeSudo.working(directory, log), "/usr/bin:/bin"));
 
-        try (AgentDeliveryContext.Scope ignored = tool.delivery.scoped("task-0f8e2a6c", "telegram", "chat-1", false)) {
+        try (AgentDeliveryContext.Scope ignored = fixture.delivery.scoped("task-0f8e2a6c", "telegram", "chat-1", false)) {
             tool.runCommand("echo routed", null, 20);
         }
 

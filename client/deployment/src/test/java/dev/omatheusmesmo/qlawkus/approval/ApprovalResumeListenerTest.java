@@ -32,6 +32,7 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -57,6 +58,7 @@ class ApprovalResumeListenerTest {
     private Event<WorkflowResultReadyEvent> results;
     private AgentDeliveryContext delivery;
     private ApprovalResumeListener listener;
+    private Instance<CrewOutcomeSink> sinks;
     private List<String> toolCalls;
     private List<String> deliveredDuringTurn;
     private List<String> threadsDuringTurn;
@@ -73,19 +75,19 @@ class ApprovalResumeListenerTest {
         deliveredDuringTurn = new ArrayList<>();
         threadsDuringTurn = new ArrayList<>();
         decided = new ArrayList<>();
-        listener = new ApprovalResumeListener();
-        listener.agentRunner = agent;
-        listener.deliveryContext = delivery;
-        listener.resultEvent = results;
-        Instance<CrewOutcomeSink> sinks = mock(Instance.class);
+        sinks = mock(Instance.class);
         CrewOutcomeSink board = decided::add;
         when(sinks.iterator()).thenAnswer(call -> List.of(board).iterator());
-        listener.crewOutcomes = sinks;
+        listener = listener(null);
         when(agent.chat(any(), any())).thenAnswer(call -> {
             deliveredDuringTurn.add(delivery.providerId() + ":" + delivery.chatId());
             threadsDuringTurn.add(String.valueOf(delivery.threadId()));
             return "Sent it, and Ana has it.";
         });
+    }
+
+    private ApprovalResumeListener listener(ApprovalService approvals) {
+        return new ApprovalResumeListener(agent, delivery, results, sinks, approvals, new ConversationTurnGate());
     }
 
     @Test
@@ -265,7 +267,7 @@ class ApprovalResumeListenerTest {
         ApprovalService approvals = mock(ApprovalService.class);
         when(approvals.list()).thenReturn(List.of(request(first, ApprovalStatus.EXECUTED, "sent to Ana"),
                 request(second, ApprovalStatus.EXECUTING, "running")));
-        listener.approvals = approvals;
+        listener = listener(approvals);
 
         listener.resume(request(first, ApprovalStatus.EXECUTED, "sent to Ana"));
 
@@ -279,7 +281,7 @@ class ApprovalResumeListenerTest {
         ApprovalService approvals = mock(ApprovalService.class);
         when(approvals.list()).thenReturn(List.of(request(first, ApprovalStatus.EXECUTED, "sent to Ana"),
                 request(second, ApprovalStatus.EXECUTED, "sent to Bo")));
-        listener.approvals = approvals;
+        listener = listener(approvals);
 
         listener.resume(request(second, ApprovalStatus.EXECUTED, "sent to Bo"));
 
@@ -324,7 +326,7 @@ class ApprovalResumeListenerTest {
                         ZoneOffset.UTC),
                 List.of(), tool -> PermissionLevel.ALLOW);
         created.recover();
-        listener.approvals = created;
+        listener = listener(created);
         return created;
     }
 

@@ -37,8 +37,12 @@ public class CodeQualityAnalysisTool {
             + "the file and line number, and suggest a concrete fix. "
             + "If no rules are available, apply general Clean Code reasoning.";
 
+    private final FactStore factStore;
+
     @Inject
-    FactStore factStore;
+    public CodeQualityAnalysisTool(FactStore factStore) {
+        this.factStore = factStore;
+    }
 
     @Tool("""
             Retrieve Clean Code principles from Semantic Memory and bundle them with

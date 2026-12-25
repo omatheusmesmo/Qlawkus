@@ -44,11 +44,14 @@ public class FileEditTool {
         Arrays.setAll(LOCKS, ignored -> new Object());
     }
 
-    @Inject
-    FileConfig config;
+    private final FileConfig config;
+    private final WorkspaceConfinement confinement;
 
     @Inject
-    WorkspaceConfinement confinement;
+    public FileEditTool(FileConfig config, WorkspaceConfinement confinement) {
+        this.config = config;
+        this.confinement = confinement;
+    }
 
     public FileResult editFile(String path, String oldText, String newText) {
         return editFile(path, oldText, newText, null, null);

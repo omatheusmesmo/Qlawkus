@@ -125,29 +125,17 @@ public class GitHubCommandBroker {
     private static final String OWNER_ONLY = "rwx------";
     private static final String OWNER_AND_GROUP = "rwxr-x---";
 
-    @Inject
-    ChildEnvironment childEnvironment;
-
-    @Inject
-    TaskLedgers ledgers;
-
-    @Inject
-    ConversationTokens conversations;
-
-    @Inject
-    RunAsLauncher runAs;
-
-    @Inject
-    ShellConfig shellConfig;
+    private final ChildEnvironment childEnvironment;
+    private final TaskLedgers ledgers;
+    private final ConversationTokens conversations;
+    private final RunAsLauncher runAs;
+    private final ShellConfig shellConfig;
 
     @ConfigProperty(name = "quarkus.http.port", defaultValue = "8080")
     int httpPort;
 
-    @Inject
-    WorkspaceConfinement confinement;
-
-    @Inject
-    SecretRedactor redactor;
+    private final WorkspaceConfinement confinement;
+    private final SecretRedactor redactor;
 
     volatile Path privateConfigDirectory;
     private final SecureRandom random = new SecureRandom();
@@ -158,6 +146,18 @@ public class GitHubCommandBroker {
     private volatile byte[] brokerCapabilityDigest;
     volatile String ghExecutable;
     volatile String gitExecutable;
+
+    @Inject
+    public GitHubCommandBroker(ChildEnvironment childEnvironment, TaskLedgers ledgers, ConversationTokens conversations,
+            RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement, SecretRedactor redactor) {
+        this.childEnvironment = childEnvironment;
+        this.ledgers = ledgers;
+        this.conversations = conversations;
+        this.runAs = runAs;
+        this.shellConfig = shellConfig;
+        this.confinement = confinement;
+        this.redactor = redactor;
+    }
 
     /** Creates tokenless shell clients and a private gh configuration directory at startup. */
     public synchronized Optional<String> configure() {

@@ -25,8 +25,7 @@ class CodeReviewToolTest {
     @BeforeEach
     void setUp() {
         shellTool = Mockito.mock(ShellTool.class);
-        codeReviewTool = new CodeReviewTool();
-        codeReviewTool.shellTool = shellTool;
+        codeReviewTool = new CodeReviewTool(shellTool);
     }
 
     @Test

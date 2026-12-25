@@ -83,7 +83,7 @@ class SpecialistCatalogTest {
                     public CrewSettings crew() {
                         return CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20);
                     }
-                }, new SecretRedactor() {
+                }, new SecretRedactor(null) {
                     @Override
                     public String redact(String text) {
                         return text;
