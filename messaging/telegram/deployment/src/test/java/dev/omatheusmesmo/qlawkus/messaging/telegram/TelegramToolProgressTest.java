@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -175,6 +176,18 @@ class TelegramToolProgressTest {
         assertEquals(List.of("106"), ProgressProbeTools.DELIVERY_SEEN,
                 "a tool in a messaging turn must see the chat it answers, as on the caller thread");
         assertEquals(1, replies("106").size());
+    }
+
+    /** An adapter hands a message over from a thread of its own, where no request context is active. */
+    @Test
+    void aTurnWithNoRequestContextAroundItKeepsItsOwnUntilTheAnswerIsRead() throws InterruptedException {
+        ModelStubs.script(wiremock, token, ModelStubs.text("Hello there."));
+
+        Thread adapter = Thread.ofPlatform().start(() -> run("108"));
+        adapter.join(Duration.ofSeconds(30));
+
+        assertEquals(1, replies("108").size());
+        assertTrue(replies("108").getFirst().contains("Hello there"), replies("108").getFirst());
     }
 
     private void run(String chatId) {

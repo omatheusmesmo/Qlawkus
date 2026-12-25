@@ -95,7 +95,7 @@ When upstream exposes it (a CDI bean of `Function<ToolExecutionRequest, ToolExec
 
 ## A failed turn is replayed only when it could not have changed anything
 
-`MessagingOrchestrator.invokeAgent` answers a turn again through `AgentService.chatSync` when the declarative `QlawkusAgent` fails, over a transcript that already holds the first attempt's tool calls.
+`MessagingAgentTurn.invokeAgent` answers a turn again through `AgentService.chatSync` when the declarative `QlawkusAgent` fails, over a transcript that already holds the first attempt's tool calls.
 That is safe only if the attempt changed nothing, so it asks `ToolProgressTurn.work()` first: any tool the model requested whose access class is not `READ` (and any tool no one classified, which is `EXECUTE`) refuses the replay, and the owner gets a fixed text with counts only (`stoppedTurnReply`).
 The count lives on `ToolProgressTurn`, not on `AgentTurn`: `AgentRunner` closes the `AgentTurn` in its `finally`, before `invokeAgent` catches, so `AgentTurn.forConversation` is already empty there and a rule built on it would always see no tools and always replay.
 It is counted when the model requests a tool (`ToolProgressRouter` observes the response of both services), not when the tool finishes, because a write that was running when the failure struck never fires `ToolExecutedEvent`.

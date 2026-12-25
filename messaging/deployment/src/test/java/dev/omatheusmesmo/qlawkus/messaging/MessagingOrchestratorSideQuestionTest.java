@@ -11,39 +11,22 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 
-import jakarta.enterprise.inject.Instance;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.SideQuestion;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
-import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
-import io.smallrye.mutiny.Uni;
 
 /** Pins that {@code /btw <question>} is answered beside the agent: no turn, no working memory. */
 @Timeout(30)
 class MessagingOrchestratorSideQuestionTest {
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentService agentService;
     private AgentRunner agentRunner;
     private ConversationLifecycle lifecycle;
@@ -52,53 +35,13 @@ class MessagingOrchestratorSideQuestionTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
-        agentService = mock(AgentService.class);
+        orchestrator = new OrchestratorFixture();
+        agentService = orchestrator.agentService;
         agentRunner = mock(AgentRunner.class);
-        lifecycle = mock(ConversationLifecycle.class);
-        notifications = mock(NotificationService.class);
-        side = mock(SideQuestion.class);
-        MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
-        when(notifications.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-        when(notifications.sendTracked(any(), any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-
-        AgentConfig agentConfig = mock(AgentConfig.class);
-        AgentConfig.SharedContext shared = mock(AgentConfig.SharedContext.class);
-        when(shared.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(shared);
-
-        orchestrator.agentService = agentService;
-        orchestrator.preModelHandlers = mock(PreModelHandlers.class);
-        orchestrator.authService = auth;
-        orchestrator.voicePreference = mock(VoiceResponsePreference.class);
-        orchestrator.notificationService = notifications;
-        orchestrator.conversationLifecycle = lifecycle;
-        orchestrator.ownerChats = mock(OwnerChatDirectory.class);
-        orchestrator.sessions = new DefaultSessionResolver(mock(SessionStore.class), agentConfig);
-        orchestrator.sessionCommands = mock(SessionCommands.class);
-        orchestrator.sessionControlCards = mock(SessionControlCards.class);
-        orchestrator.sessionCompaction = new SessionCompactionTracker();
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.toolProgress = mock(ToolProgressSettings.class);
-        when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
-        orchestrator.providerRegistry = mock(ProviderRegistry.class);
-        orchestrator.sideQuestion = side;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> delivery = mock(Instance.class);
-        when(delivery.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = delivery;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> runners = mock(Instance.class);
-        when(runners.isUnsatisfied()).thenReturn(false);
-        when(runners.get()).thenReturn(agentRunner);
-        orchestrator.agentRunnerInstance = runners;
+        lifecycle = orchestrator.conversationLifecycle;
+        notifications = orchestrator.notificationService;
+        side = orchestrator.sideQuestion;
+        orchestrator.agentRunnerInstance = OrchestratorFixture.instanceOf(agentRunner);
     }
 
     @Test

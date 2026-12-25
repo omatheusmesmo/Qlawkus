@@ -15,34 +15,21 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import dev.langchain4j.exception.HttpException;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
-import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
 import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
-import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
-import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import io.smallrye.mutiny.Uni;
 
 class MessagingOrchestratorLogTest {
 
     private static final Pattern ELAPSED = Pattern.compile("elapsedMs=\\d");
 
-    private MessagingOrchestrator orchestrator;
+    private OrchestratorFixture orchestrator;
     private AgentService agentService;
     private MessagingAuthService authService;
     private NotificationService notificationService;
@@ -50,60 +37,11 @@ class MessagingOrchestratorLogTest {
 
     @BeforeEach
     void setUp() {
-        orchestrator = new MessagingOrchestrator();
-        agentService = Mockito.mock(AgentService.class);
-        authService = Mockito.mock(MessagingAuthService.class);
-        notificationService = Mockito.mock(NotificationService.class);
-        transcriptionService = Mockito.mock(VoiceTranscriptionService.class);
-        VoiceResponsePreference voicePreference = Mockito.mock(VoiceResponsePreference.class);
-        ConversationLifecycle conversationLifecycle = Mockito.mock(ConversationLifecycle.class);
-
-        orchestrator.agentService = agentService;
-        orchestrator.preModelHandlers = Mockito.mock(PreModelHandlers.class);
-        orchestrator.authService = authService;
-        orchestrator.notificationService = notificationService;
-        orchestrator.transcriptionService = transcriptionService;
-        orchestrator.voicePreference = voicePreference;
-        orchestrator.conversationLifecycle = conversationLifecycle;
-        orchestrator.ownerChats = Mockito.mock(OwnerChatDirectory.class);
-        orchestrator.ttsRouter = Mockito.mock(TtsRouter.class);
-        orchestrator.progressRouter = new ToolProgressRouter();
-        orchestrator.meters = Mockito.mock(AgentMeters.class);
-        orchestrator.providerRegistry = Mockito.mock(ProviderRegistry.class);
-
-        ToolProgressSettings toolProgress = Mockito.mock(ToolProgressSettings.class);
-        when(toolProgress.modeFor(anyString())).thenReturn(ToolProgress.OFF);
-        orchestrator.toolProgress = toolProgress;
-
-        TtsConfig ttsConfig = Mockito.mock(TtsConfig.class);
-        when(ttsConfig.defaultLanguage()).thenReturn("en");
-        orchestrator.ttsConfig = ttsConfig;
-
-        AgentConfig agentConfig = Mockito.mock(AgentConfig.class);
-        AgentConfig.SharedContext sharedContext = Mockito.mock(AgentConfig.SharedContext.class);
-        when(sharedContext.enabled()).thenReturn(true);
-        when(agentConfig.sharedContext()).thenReturn(sharedContext);
-        when(agentConfig.contextTtlMinutes()).thenReturn(60L);
-        orchestrator.sessions = new DefaultSessionResolver(Mockito.mock(SessionStore.class), agentConfig);
-        orchestrator.sessionCommands = Mockito.mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands.class);
-        orchestrator.sessionControlCards = Mockito.mock(dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards.class);
-        orchestrator.sessionCompaction = new dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker();
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentDeliveryContext> deliveryContextInstance = Mockito.mock(Instance.class);
-        when(deliveryContextInstance.isUnsatisfied()).thenReturn(true);
-        orchestrator.deliveryContextInstance = deliveryContextInstance;
-
-        @SuppressWarnings("unchecked")
-        Instance<AgentRunner> agentRunnerInstance = Mockito.mock(Instance.class);
-        when(agentRunnerInstance.isUnsatisfied()).thenReturn(true);
-        orchestrator.agentRunnerInstance = agentRunnerInstance;
-
-        when(notificationService.sendTracked(any(), any(), any(), any()))
-                .thenReturn(Uni.createFrom().item(new NotificationService.DeliveryReport(
-                        NotificationService.DeliveryStatus.SENT, 1, 1, null, null)));
-        when(voicePreference.isRequested()).thenReturn(false);
-        when(authService.isAuthorized(any())).thenReturn(true);
+        orchestrator = new OrchestratorFixture();
+        agentService = orchestrator.agentService;
+        authService = orchestrator.authService;
+        notificationService = orchestrator.notificationService;
+        transcriptionService = orchestrator.transcriptionService;
     }
 
     @Test
