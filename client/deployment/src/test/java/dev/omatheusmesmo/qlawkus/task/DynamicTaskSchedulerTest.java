@@ -234,6 +234,34 @@ class DynamicTaskSchedulerTest {
     }
 
     @Test
+    void aTaskOfAConversationWithNoChatRunsThereAndSendsNothing() {
+        String local = tasks.create(MEMORY, TaskDestination.CONVERSATION, "write the file", RECURRING).task().id();
+        String failing = tasks.create(MEMORY, TaskDestination.CONVERSATION, "fail", RECURRING).task().id();
+        String sent = tasks.create(MEMORY, TELEGRAM, "stretch", RECURRING).task().id();
+        List<Seen> seen = new CopyOnWriteArrayList<>();
+        when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
+            String prompt = invocation.getArgument(1);
+            seen.add(new Seen(delivery.memoryId(), delivery.providerId(), delivery.chatId(),
+                    WorkloadContext.current(), prompt, delivery.unattended()));
+            if (prompt.contains("fail")) {
+                throw new IllegalStateException("model down");
+            }
+            return prompt.contains("write the file") ? "written" : "time to stretch";
+        });
+
+        tasks.fire(local);
+        tasks.fire(failing);
+        tasks.fire(sent);
+
+        assertEquals("rest", seen.getFirst().providerId(), "the turn looks like any other of the console");
+        assertNull(seen.getFirst().chatId());
+        assertTrue(seen.getFirst().unattended());
+        awaitDelivery("time to stretch");
+        assertEquals(List.of(new Delivered("telegram", "42", "time to stretch")), ResultProbe.RESULTS);
+        assertEquals(List.of(), ResultProbe.FAILURES);
+    }
+
+    @Test
     void aRunAppliesTheBackgroundIdleRuleToItsConversationBeforeTheTurn() {
         String id = tasks.create(MEMORY, TELEGRAM, "water the plants", RECURRING).task().id();
         when(runner.chat(eq(MEMORY), anyString())).thenReturn("done");

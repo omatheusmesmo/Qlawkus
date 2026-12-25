@@ -10,6 +10,12 @@ public record TaskDestination(String providerId, String chatId, String threadId)
     /** Stands in for the destination of a stored record that has none, which therefore never runs. */
     public static final TaskDestination NONE = new TaskDestination("none", "none", null);
 
+    /**
+     * The conversation that scheduled the task, for an owner who talks through REST or the console and has no
+     * messaging chat yet: the task runs, and its reply stays in that conversation.
+     */
+    public static final TaskDestination CONVERSATION = new TaskDestination("conversation", "conversation", null);
+
     public TaskDestination {
         DynamicTaskScheduler.requireText(providerId, "providerId", DynamicTaskScheduler.MAX_DESTINATION_LENGTH);
         DynamicTaskScheduler.requireText(chatId, "chatId", DynamicTaskScheduler.MAX_DESTINATION_LENGTH);

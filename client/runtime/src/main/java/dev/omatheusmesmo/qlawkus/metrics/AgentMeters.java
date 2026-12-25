@@ -203,7 +203,8 @@ public class AgentMeters {
     public static final String MEMORY_FACTS_UNINDEXED = "qlawkus.memory.facts.unindexed";
 
     private static final Map<Stage, String> TASK_FIRING_OUTCOMES = Map.of(
-            Stage.QUEUED, "queued", Stage.NO_REPLY, "no_reply", Stage.EXECUTION_FAILED, "execution_failed");
+            Stage.QUEUED, "queued", Stage.KEPT, "kept", Stage.NO_REPLY, "no_reply",
+            Stage.EXECUTION_FAILED, "execution_failed");
     private static final Map<Stage, String> TASK_DELIVERY_OUTCOMES = Map.of(
             Stage.DELIVERY_SENT, "sent", Stage.DELIVERY_PARTIAL, "partial",
             Stage.DELIVERY_FAILED, "failed", Stage.DELIVERY_NO_PROVIDER, "no_provider",

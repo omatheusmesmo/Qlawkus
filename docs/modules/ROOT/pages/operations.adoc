@@ -639,7 +639,7 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |`outcome`
 
 |`qlawkus.task.fired`
-|One execution outcome for each scheduled firing, with values `queued`, `no_reply` and `execution_failed`.
+|One execution outcome for each scheduled firing, with values `queued`, `kept` (the reply stays in the conversation, no chat is known), `no_reply` and `execution_failed`.
 |`outcome`
 
 |`qlawkus.task.delivery`

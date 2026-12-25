@@ -69,6 +69,7 @@ public class DynamicTaskScheduler {
     public static final int MAX_CRON_LENGTH = 100;
     public static final long MAX_MINUTES = 525_600L;
 
+    private static final String REST = "rest";
     private static final Pattern LITERAL_FIELD = Pattern.compile("\\d+");
     private static final Pattern LITERAL_YEAR = Pattern.compile("\\d{4}");
     private static final int CRON_FIELDS_WITH_YEAR = 7;
@@ -440,7 +441,9 @@ public class DynamicTaskScheduler {
         if (activated) {
             requests.activate();
         }
-        delivery.set(task.memoryId(), destination.providerId(), destination.chatId(), destination.threadId(), true);
+        boolean stays = TaskDestination.CONVERSATION.equals(destination);
+        delivery.set(task.memoryId(), stays ? REST : destination.providerId(),
+                stays ? null : destination.chatId(), destination.threadId(), true);
         JobLog.Run run = JobLog.start(task.id()).count("destination", destination.providerId());
         record(task, runId, Stage.STARTED, null, null);
         long startedNanos = System.nanoTime();
@@ -475,6 +478,12 @@ public class DynamicTaskScheduler {
                 activityOutcome = "no-reply";
                 return;
             }
+            if (stays) {
+                record(task, runId, Stage.KEPT, null, null);
+                run.count("outcome", "kept").finish();
+                activityOutcome = "kept";
+                return;
+            }
             record(task, runId, Stage.QUEUED, null, null);
             resultEvent.fireAsync(new WorkflowResultReadyEvent(destination.providerId(), destination.chatId(),
                     destination.threadId(), response, task.id(), runId));
@@ -483,7 +492,9 @@ public class DynamicTaskScheduler {
         } catch (RuntimeException e) {
             record(task, runId, Stage.EXECUTION_FAILED, null, e.getClass().getSimpleName());
             run.fail(e);
-            failedEvent.fireAsync(new ScheduledTaskFailedEvent(task.id(), runId, destination));
+            if (!stays) {
+                failedEvent.fireAsync(new ScheduledTaskFailedEvent(task.id(), runId, destination));
+            }
         } finally {
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
             ActivityRecorder.recordSafely(activityLog, new ActivityEntry(Instant.now(),

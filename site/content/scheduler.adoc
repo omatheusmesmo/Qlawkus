@@ -4,7 +4,7 @@
 :page-title: Scheduler
 :page-description: Reminders and recurring tasks the agent schedules at the owner's request: timing, where replies go, persistence, logs and troubleshooting
 
-The agent can schedule work for later at the owner's request: a reminder in twenty minutes, a recurring check every weekday at nine. Each task runs the full agent with its tools, and its reply is sent to a messaging chat. This page describes the code as it is today. The tools are in `TaskSchedulerTool`, the registry in `DynamicTaskScheduler`, and the stores behind them in `ScheduledTaskStore` and `OwnerChatStore`.
+The agent can schedule work for later at the owner's request: a reminder in twenty minutes, a recurring check every weekday at nine. Each task runs the full agent with its tools, and its reply is sent to a messaging chat, or stays in the conversation that scheduled it while no chat is known. This page describes the code as it is today. The tools are in `TaskSchedulerTool`, the registry in `DynamicTaskScheduler`, and the stores behind them in `ScheduledTaskStore` and `OwnerChatStore`.
 
 To choose between a scheduled task, a background crew and a blocking specialist run, see xref:architecture.adoc#_which_one_to_use[Which one to use].
 
@@ -169,7 +169,7 @@ A task has one destination: a messaging provider and a chat on it. Ids for chats
 
 |REST or the console chat
 |omitted
-|The owner's most recent chat on any messaging provider.
+|The owner's most recent chat on any messaging provider. With no chat known, the conversation itself.
 
 |REST or the console chat
 |a provider name
@@ -179,6 +179,8 @@ A task has one destination: a messaging provider and a chat on it. Ids for chats
 |`rest`
 |Refused: `rest` is not a messaging channel.
 |===
+
+An instance with no Telegram, Discord or other chat still schedules. The task runs with the same tools, in the conversation that scheduled it, and its reply is added to that conversation: open it in the console to read it. The schedule reply says so (`the reply stays in the conversation that scheduled it`). Such a task keeps that destination after you connect a chat, so cancel it and schedule it again to get its replies there. A run that fails sends no notice, and shows in the log and on the Activity page.
 
 The most recent chat is kept by `OwnerChatDirectory`. Each inbound message that the messaging orchestrator accepts, after the allowlist check, records its provider and chat there, so the latest accepted message sets the most recent chat. A rejected message records nothing. The directory keeps one chat per provider.
 
@@ -274,6 +276,7 @@ A firing writes a start and an end line, both named by the task id, with the des
 Job qlawkus-task-... started
 Job qlawkus-task-... finished duration=3120ms destination=telegram outcome=queued
 Job qlawkus-task-... finished duration=840ms destination=telegram outcome=no-reply
+Job qlawkus-task-... finished duration=1930ms destination=conversation outcome=kept
 Job qlawkus-task-... failed duration=512ms error=IllegalStateException
 ----
 
@@ -312,7 +315,7 @@ Task did not fire::
 Run `listScheduledTasks`. A `missed` task was due while the agent was down and was not run: cancel it and schedule it again. An `invalid` task has a schedule the scheduler cannot run. For an `active` task, look for its `Job ... started` line at the fire time. If there is none, check that the agent was running at that time and that the boot log shows `Restored agent tasks` with the task registered. Check the zone in the schedule reply, because a time that is correct in your zone may not be correct in `qlawkus.agent.timezone`.
 
 Delivered nowhere::
-A `finished ... outcome=no-reply` line means the run produced a blank reply, which delivers nothing. A `failed` line means the run threw. A `finished ... outcome=queued` line means the agent handed the reply to the messaging layer. Look for `Reply delivered` or `Reply delivery failed` to see what the provider accepted. If the PostgreSQL debug history is enabled, look up the task ID and then its run ID to follow the entire execution through delivery. See xref:operations.adoc#_postgresql_debug_history[PostgreSQL debug history]. Also confirm the owner's sender is on the messaging allowlist, because only accepted messages record the owner's chat. A task that names a provider with no recorded chat is refused at schedule time, so it cannot be scheduled to go nowhere.
+A `finished ... outcome=no-reply` line means the run produced a blank reply, which delivers nothing. A `failed` line means the run threw. A `finished ... outcome=kept` line means the reply is in the conversation that scheduled the task, because no chat was known then. A `finished ... outcome=queued` line means the agent handed the reply to the messaging layer. Look for `Reply delivered` or `Reply delivery failed` to see what the provider accepted. If the PostgreSQL debug history is enabled, look up the task ID and then its run ID to follow the entire execution through delivery. See xref:operations.adoc#_postgresql_debug_history[PostgreSQL debug history]. Also confirm the owner's sender is on the messaging allowlist, because only accepted messages record the owner's chat. A task that names a provider with no recorded chat is refused at schedule time, so it cannot be scheduled to go nowhere.
 
 Wrong timezone::
 Every cron is read in `qlawkus.agent.timezone`, not in the server's zone or the owner's. Set that property to the owner's zone and restart. Restoring at that restart re-registers every task in the new zone, so check `listScheduledTasks` afterwards.
