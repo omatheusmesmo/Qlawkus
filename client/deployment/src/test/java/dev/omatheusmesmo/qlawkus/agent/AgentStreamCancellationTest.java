@@ -14,6 +14,7 @@ import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.mutiny.helpers.test.AssertSubscriber;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -37,6 +38,12 @@ class AgentStreamCancellationTest {
 
     @Inject
     AgentStream stream;
+
+    @Inject
+    ConversationTurnGate gate;
+
+    @Inject
+    TurnRegistry turns;
 
     WireMock wiremock;
 
@@ -71,6 +78,29 @@ class AgentStreamCancellationTest {
         if (held != null) {
             held.countDown();
         }
+    }
+
+    @Test
+    void stopWhileQueuedEndsTheStreamBeforeTheFirstTurnFinishes() {
+        String id = UUID.randomUUID().toString();
+        String turn = UUID.randomUUID().toString();
+        var first = gate.acquire(id).await().atMost(Duration.ofSeconds(2));
+        var queued = stream.stream(id, "Second question", new AgentDeliveryContext.Snapshot(id, "rest", null), turn)
+                .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
+        int calls = chatCalls();
+        try {
+            assertTrue(turns.cancel(turn));
+            queued.awaitCompletion(Duration.ofSeconds(2));
+            assertEquals(1, queued.getItems().size());
+            assertTrue(queued.getItems().getFirst() instanceof AgentEvent.Cancelled);
+            assertFalse(turns.cancel(turn));
+            assertTrue(gate.busy(id));
+        } finally {
+            queued.cancel();
+            first.release();
+        }
+        assertFalse(gate.busy(id));
+        assertEquals(calls, chatCalls());
     }
 
     @Test

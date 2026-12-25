@@ -9,10 +9,14 @@ import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.event.Event;
 import jakarta.interceptor.InvocationContext;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -87,6 +91,51 @@ class ReplyLanguageEntryPointsTest {
         AgentReplyStyle voice = resolver.resolve("voice", "olá", AgentReplyStyle.speech(null));
         stream.streamPrepared("voice", "olá", voice).collect().asList().await().atMost(Duration.ofSeconds(2));
         assertEquals(2, decisions.get());
+    }
+
+    @Test
+    void stoppingAtPermitHandoffReleasesTheConversationWithoutClassifyingTheMessage() {
+        TurnRegistry turns = new TurnRegistry();
+        ConversationTurnGate gate = new ConversationTurnGate() {
+            @Override
+            Uni<Permit> acquire(String id, Runnable onQueued, CompletionStage<?> stop) {
+                return super.acquire(id, onQueued, stop).invoke(permit -> {
+                    if (permit != null && permit.queued()) {
+                        turns.cancel("second");
+                    }
+                });
+            }
+        };
+        var resolver = mock(ReplyLanguageResolver.class);
+        var agent = mock(AgentService.class);
+        AgentStream stream = new AgentStream(agent, null, null, new AgentDeliveryContext(), null, resolver,
+                null, null, turns, null, gate);
+        var first = gate.acquire("chat").await().atMost(Duration.ofSeconds(2));
+        var origin = new AgentDeliveryContext.Snapshot("chat", "rest", null);
+        var queued = stream.stream("chat", "question", origin, "second").collect().asList().subscribeAsCompletionStage();
+        first.release();
+
+        assertEquals(List.of(new AgentEvent.Cancelled(0)), queued.orTimeout(2, TimeUnit.SECONDS).join());
+        assertFalse(gate.busy("chat"));
+        verifyNoInteractions(resolver, agent);
+    }
+
+    @Test
+    void stoppingAfterTheSessionEventButBeforeSubscriptionSkipsLanguageResolution() {
+        TurnRegistry turns = new TurnRegistry();
+        var resolver = mock(ReplyLanguageResolver.class);
+        var agent = mock(AgentService.class);
+        AgentStream stream = new AgentStream(agent, null, null, new AgentDeliveryContext(), null, resolver,
+                null, null, turns, null);
+        var origin = new AgentDeliveryContext.Snapshot("chat", "rest", null);
+        var reply = turns.track("turn", Multi.createFrom().deferred(() -> {
+            assertTrue(turns.cancel("turn"));
+            return stream.stream("chat", "question", origin, "turn");
+        }));
+
+        assertEquals(List.of(new AgentEvent.Cancelled(0)), reply.collect().asList().await().atMost(Duration.ofSeconds(2)));
+        assertFalse(turns.cancel("turn"));
+        verifyNoInteractions(resolver, agent);
     }
 
     @Test

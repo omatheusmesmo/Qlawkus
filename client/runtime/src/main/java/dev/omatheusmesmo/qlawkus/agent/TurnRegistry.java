@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
 import io.smallrye.mutiny.Multi;
-import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -26,10 +26,16 @@ public class TurnRegistry {
         return true;
     }
 
+    /** Make the turn cancellable before the first event advertises its id. */
+    public <T> Multi<T> track(String turnId, Multi<T> stream) {
+        return Multi.createFrom().deferred(() -> {
+            Handle handle = open(turnId);
+            return stream.onTermination().invoke(() -> running.remove(turnId, handle));
+        });
+    }
+
     Handle open(String turnId) {
-        Handle handle = new Handle();
-        running.put(turnId, handle);
-        return handle;
+        return running.computeIfAbsent(turnId, ignored -> new Handle());
     }
 
     void close(String turnId) {
@@ -48,8 +54,8 @@ public class TurnRegistry {
             return signal.isDone();
         }
 
-        Multi<Boolean> cancellation() {
-            return Uni.createFrom().completionStage(signal).toMulti();
+        CompletionStage<Boolean> cancellation() {
+            return signal.copy();
         }
     }
 }

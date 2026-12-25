@@ -189,8 +189,8 @@ public class ApiResource {
                         restOrigin(conversation), turnId)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
-        return Multi.createBy().concatenating().streams(
-                Multi.createFrom().item(sessionEvent(sse, resolved, turnId)), reply);
+        return turnRegistry.track(turnId, Multi.createBy().concatenating().streams(
+                Multi.createFrom().item(sessionEvent(sse, resolved, turnId)), reply));
     }
 
     @POST

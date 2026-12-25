@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
@@ -41,6 +42,11 @@ public class ConversationTurnGate {
      * conversation is busy, before the wait starts, so the caller can tell the owner the message is queued.
      */
     public Uni<Permit> acquire(String conversationId, Runnable onQueued) {
+        return acquire(conversationId, onQueued, null);
+    }
+
+    /** Stop and handoff complete the same waiter. A null permit means Stop won while queued. */
+    Uni<Permit> acquire(String conversationId, Runnable onQueued, CompletionStage<?> stop) {
         return Uni.createFrom().deferred(() -> {
             CompletableFuture<Permit> waiter;
             synchronized (lock) {
@@ -53,6 +59,13 @@ public class ConversationTurnGate {
                 queue.addLast(waiter);
             }
             onQueued.run();
+            if (stop != null) {
+                stop.thenRun(() -> {
+                    if (waiter.complete(null)) {
+                        removeWaiter(conversationId, waiter);
+                    }
+                });
+            }
             return Uni.createFrom().completionStage(waiter)
                     .onCancellation().invoke(() -> abandon(conversationId, waiter));
         });
@@ -76,10 +89,17 @@ public class ConversationTurnGate {
     }
 
     private void abandon(String conversationId, CompletableFuture<Permit> waiter) {
-        if (!waiter.cancel(false)) {
-            waiter.thenAccept(Permit::release);
-            return;
+        if (waiter.cancel(false)) {
+            removeWaiter(conversationId, waiter);
+        } else {
+            Permit granted = waiter.getNow(null);
+            if (granted != null) {
+                granted.release();
+            }
         }
+    }
+
+    private void removeWaiter(String conversationId, CompletableFuture<Permit> waiter) {
         synchronized (lock) {
             Deque<CompletableFuture<Permit>> queue = waiting.get(conversationId);
             if (queue != null) {
