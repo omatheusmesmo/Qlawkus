@@ -1,13 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
-import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
-import dev.omatheusmesmo.qlawkus.task.OwnerChat;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -20,12 +12,23 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
+import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
+import dev.omatheusmesmo.qlawkus.task.OwnerChat;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
+
 /**
  * File-backed {@link OwnerChatStore}, the default backend. The owner's last chat on each provider is one
  * {@code <provider>.json} file in {@code owner-chats} under {@code qlawkus.agent.state.root}, written through
  * a temporary sibling and moved into place, so a crash mid-write keeps the previous chat.
  *
- * <p>A file that cannot be read, or whose provider does not match its name, is skipped with a warning that
+ * <p>
+ * A file that cannot be read, or whose provider does not match its name, is skipped with a warning that
  * names only the file. The provider name is the file name, so it is checked before any path is built.
  */
 @ApplicationScoped

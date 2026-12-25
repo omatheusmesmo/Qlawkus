@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
-
-import java.util.Optional;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.messaging.whatsapp")

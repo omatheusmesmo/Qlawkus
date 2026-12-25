@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.CurrentTime;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Answers {@code /btw <question>}, a side question the owner asks while the agent is busy on something
@@ -24,8 +26,7 @@ import java.util.regex.Pattern;
 @ApplicationScoped
 public class SideQuestion {
 
-    static final String FAILURE_REPLY =
-            "I could not answer that side question right now. Ask it again, or ask it after the current task.";
+    static final String FAILURE_REPLY = "I could not answer that side question right now. Ask it again, or ask it after the current task.";
     static final String INSTRUCTIONS = """
 
             The owner asked this as a side question while you are busy with another task. Answer it

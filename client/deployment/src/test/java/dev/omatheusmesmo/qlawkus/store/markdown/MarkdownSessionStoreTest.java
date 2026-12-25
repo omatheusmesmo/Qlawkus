@@ -5,11 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.session.Lifetime;
-import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionBinding;
-import dev.omatheusmesmo.qlawkus.session.SessionKind;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,8 +17,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionBinding;
+import dev.omatheusmesmo.qlawkus.session.SessionKind;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 
 class MarkdownSessionStoreTest {
 

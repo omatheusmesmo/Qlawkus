@@ -1,25 +1,24 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import java.util.OptionalInt;
-import java.io.IOException;
-import java.util.stream.IntStream;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Pins what the run-as launcher puts on a command line and in a child environment. The agent's own
@@ -343,7 +342,8 @@ class RunAsLauncherTest {
 
         assertEquals("3", environment.get("GIT_CONFIG_COUNT"));
         assertEquals(List.of("safe.directory=/home/default/workspace", "safe.directory=/home/default/workspace/*",
-                "core.hooksPath=/tmp/hooks"), IntStream.range(0, 3)
+                "core.hooksPath=/tmp/hooks"),
+                IntStream.range(0, 3)
                         .mapToObj(i -> environment.get("GIT_CONFIG_KEY_" + i) + "=" + environment.get("GIT_CONFIG_VALUE_" + i))
                         .toList());
     }
@@ -367,4 +367,3 @@ class RunAsLauncherTest {
         assertEquals(OptionalInt.of((int) 3_000_000_000L), group);
     }
 }
-

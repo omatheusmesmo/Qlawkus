@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.reread;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.invocation.InvocationContext;
-import dev.langchain4j.invocation.InvocationParameters;
-import dev.langchain4j.service.tool.ToolExecutionResult;
-import dev.omatheusmesmo.qlawkus.config.FileConfig;
-import dev.omatheusmesmo.qlawkus.model.ContextBudget;
-import io.quarkiverse.langchain4j.compaction.CompactionMessages;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -26,6 +15,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.invocation.InvocationContext;
+import dev.langchain4j.invocation.InvocationParameters;
+import dev.langchain4j.service.tool.ToolExecutionResult;
+import dev.omatheusmesmo.qlawkus.config.FileConfig;
+import dev.omatheusmesmo.qlawkus.model.ContextBudget;
+import io.quarkiverse.langchain4j.compaction.CompactionMessages;
+
 /**
  * Decides when a repeated file read may be answered with a pointer to the earlier result. The only evidence it accepts
  * is the context of the last request sent to the model: {@link RereadGuardChatMemory} hands it that context after
@@ -33,16 +35,19 @@ import java.util.concurrent.ConcurrentHashMap;
  * what the read returned. Tool result attributes, which are stored with the message and never sent to the model, say which
  * message to look at. A result that compaction pruned keeps them, so they never prove that the text is there.
  *
- * <p>The context can also lose the text right after a pointer was given, when the next request compacts. So
+ * <p>
+ * The context can also lose the text right after a pointer was given, when the next request compacts. So
  * {@link #withoutDanglingPointers} checks every pointer against the context it is sent in and, when the text is not there,
  * replaces the pointer by a note that asks for a new read. The stored history keeps the pointer. {@link ContextBudget}
  * runs the same check, because it cuts tool results to a model's window after the memory built the context.
  *
- * <p>What a message becomes depends only on it and on the messages before it, so a context that only grows is sent
+ * <p>
+ * What a message becomes depends only on it and on the messages before it, so a context that only grows is sent
  * with the same start every time and a provider's prompt cache keeps working. An earlier message changes only when
  * compaction, eviction or a cut already changed one before it.
  *
- * <p>Nothing survives a restart: until the first request of a conversation is built, no read is visible.
+ * <p>
+ * Nothing survives a restart: until the first request of a conversation is built, no read is visible.
  */
 @ApplicationScoped
 public class RereadGuard {

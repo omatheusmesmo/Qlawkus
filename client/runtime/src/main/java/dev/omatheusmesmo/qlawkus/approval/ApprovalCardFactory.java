@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
-import java.util.Optional;
-import java.util.function.UnaryOperator;
 
 /**
  * Builds the card a held request is offered as. It asks the tool's {@link ApprovalSummary} (or the owner

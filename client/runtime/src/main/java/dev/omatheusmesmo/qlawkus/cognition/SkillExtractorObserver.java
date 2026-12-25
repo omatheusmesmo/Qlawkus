@@ -1,21 +1,24 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.model.chat.ChatModel;
-import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
-import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
-import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
-import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
-import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import io.quarkus.logging.Log;
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+import java.util.List;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Optional;
+
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
+import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
+import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import io.quarkus.logging.Log;
 
 /**
  * Passive distillation of procedural memory: after each completed turn, asks the model whether a
@@ -26,109 +29,109 @@ import java.util.Optional;
 @ApplicationScoped
 public class SkillExtractorObserver {
 
-  static final TurnQuestion QUESTION = new TurnQuestion("reusable-procedure",
-      "Does this exchange show a multi-step procedure the user is likely to want to repeat?");
+    static final TurnQuestion QUESTION = new TurnQuestion("reusable-procedure",
+            "Does this exchange show a multi-step procedure the user is likely to want to repeat?");
 
-  /** A turn this short that ran no tool, such as a greeting, does not hold the steps of a procedure. */
-  static final int SMALL_TALK_CHARS = 200;
+    /** A turn this short that ran no tool, such as a greeting, does not hold the steps of a procedure. */
+    static final int SMALL_TALK_CHARS = 200;
 
-  @Inject
-  ChatModel chatModel;
+    @Inject
+    ChatModel chatModel;
 
-  @Inject
-  SkillStore skillStore;
+    @Inject
+    SkillStore skillStore;
 
-  @Inject
-  SkillsConfig config;
+    @Inject
+    SkillsConfig config;
 
-  @Inject
-  TurnGates turnGates;
+    @Inject
+    TurnGates turnGates;
 
-  void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
-    if (!config.extractor().enabled()) {
-      return;
-    }
-    List<ChatMessage> turn = LatestTurn.messages(event.messages());
-    if (turn.isEmpty() || isSmallTalk(turn)) {
-      return;
-    }
-    if (!turnGates.worthIt(QUESTION, turn)) {
-      return;
-    }
-    extractAndStore(turn);
-  }
-
-  private static boolean isSmallTalk(List<ChatMessage> turn) {
-    return turn.stream().noneMatch(ToolExecutionResultMessage.class::isInstance)
-        && LatestTurn.transcript(turn).length() <= SMALL_TALK_CHARS;
-  }
-
-  public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
-    try {
-      String conversation = LatestTurn.transcript(LatestTurn.messages(messages));
-      String prompt = """
-          You curate an agent's reusable skills (procedural how-to knowledge).
-          Review the conversation and decide whether it established a REUSABLE procedure: a way to
-          accomplish a recurring task that would be worth following again. Ignore one-off chatter,
-          facts about the user, and anything ephemeral.
-
-          If a reusable procedure emerged, respond EXACTLY in this format:
-          SKILL: <short-kebab-case-name>
-          DESCRIPTION: <one concise line>
-          ---
-          <the procedure as ordered Markdown steps>
-
-          Otherwise respond with exactly: NONE
-
-          Conversation:
-          %s""".formatted(conversation);
-
-      Optional<Skill> skill = parse(WorkloadContext.callAs(WorkloadContext.BATCH,
-          () -> chatModel.chat(prompt)));
-      skill.ifPresent(s -> {
-        skillStore.save(s);
-        Log.infof("Skill distilled: %s", s.name());
-      });
-      return skill;
-    } catch (BulkheadException busy) {
-      Log.info("Skipped skill distillation because the background model is busy");
-      return Optional.empty();
-    } catch (Exception e) {
-      Log.errorf(e, "Failed to distill skill from conversation");
-      return Optional.empty();
-    }
-  }
-
-  static Optional<Skill> parse(String response) {
-    if (response == null) {
-      return Optional.empty();
-    }
-    String trimmed = response.strip();
-    if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("NONE")
-        || !trimmed.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
-      return Optional.empty();
+    void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
+        if (!config.extractor().enabled()) {
+            return;
+        }
+        List<ChatMessage> turn = LatestTurn.messages(event.messages());
+        if (turn.isEmpty() || isSmallTalk(turn)) {
+            return;
+        }
+        if (!turnGates.worthIt(QUESTION, turn)) {
+            return;
+        }
+        extractAndStore(turn);
     }
 
-    String name = null;
-    String description = null;
-    StringBuilder body = new StringBuilder();
-    boolean inBody = false;
-    for (String line : trimmed.split("\n")) {
-      if (!inBody && line.strip().equals("---")) {
-        inBody = true;
-        continue;
-      }
-      if (inBody) {
-        body.append(line).append('\n');
-      } else if (line.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
-        name = line.substring(line.indexOf(':') + 1).strip();
-      } else if (line.regionMatches(true, 0, "DESCRIPTION:", 0, "DESCRIPTION:".length())) {
-        description = line.substring(line.indexOf(':') + 1).strip();
-      }
+    private static boolean isSmallTalk(List<ChatMessage> turn) {
+        return turn.stream().noneMatch(ToolExecutionResultMessage.class::isInstance)
+                && LatestTurn.transcript(turn).length() <= SMALL_TALK_CHARS;
     }
-    if (name == null || name.isBlank()) {
-      return Optional.empty();
+
+    public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
+        try {
+            String conversation = LatestTurn.transcript(LatestTurn.messages(messages));
+            String prompt = """
+                    You curate an agent's reusable skills (procedural how-to knowledge).
+                    Review the conversation and decide whether it established a REUSABLE procedure: a way to
+                    accomplish a recurring task that would be worth following again. Ignore one-off chatter,
+                    facts about the user, and anything ephemeral.
+
+                    If a reusable procedure emerged, respond EXACTLY in this format:
+                    SKILL: <short-kebab-case-name>
+                    DESCRIPTION: <one concise line>
+                    ---
+                    <the procedure as ordered Markdown steps>
+
+                    Otherwise respond with exactly: NONE
+
+                    Conversation:
+                    %s""".formatted(conversation);
+
+            Optional<Skill> skill = parse(WorkloadContext.callAs(WorkloadContext.BATCH,
+                    () -> chatModel.chat(prompt)));
+            skill.ifPresent(s -> {
+                skillStore.save(s);
+                Log.infof("Skill distilled: %s", s.name());
+            });
+            return skill;
+        } catch (BulkheadException busy) {
+            Log.info("Skipped skill distillation because the background model is busy");
+            return Optional.empty();
+        } catch (Exception e) {
+            Log.errorf(e, "Failed to distill skill from conversation");
+            return Optional.empty();
+        }
     }
-    return Optional.of(new Skill(name, description == null ? "" : description, body.toString().strip()));
-  }
+
+    static Optional<Skill> parse(String response) {
+        if (response == null) {
+            return Optional.empty();
+        }
+        String trimmed = response.strip();
+        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("NONE")
+                || !trimmed.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
+            return Optional.empty();
+        }
+
+        String name = null;
+        String description = null;
+        StringBuilder body = new StringBuilder();
+        boolean inBody = false;
+        for (String line : trimmed.split("\n")) {
+            if (!inBody && line.strip().equals("---")) {
+                inBody = true;
+                continue;
+            }
+            if (inBody) {
+                body.append(line).append('\n');
+            } else if (line.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
+                name = line.substring(line.indexOf(':') + 1).strip();
+            } else if (line.regionMatches(true, 0, "DESCRIPTION:", 0, "DESCRIPTION:".length())) {
+                description = line.substring(line.indexOf(':') + 1).strip();
+            }
+        }
+        if (name == null || name.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Skill(name, description == null ? "" : description, body.toString().strip()));
+    }
 }

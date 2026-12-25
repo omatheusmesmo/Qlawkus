@@ -1,5 +1,18 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -9,17 +22,6 @@ import dev.langchain4j.model.output.TokenUsage;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
-
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Which tier answers a failing primary, decided by policy rather than by the wire: a background workload
@@ -169,7 +171,7 @@ class FallbackTierPolicyTest {
             }
         };
 
-        for (String tier : new String[] {ServedTier.PRIMARY, ServedTier.SECONDARY, ServedTier.FALLBACK}) {
+        for (String tier : new String[] { ServedTier.PRIMARY, ServedTier.SECONDARY, ServedTier.FALLBACK }) {
             assertThrows(ModelScope.BudgetExhausted.class,
                     () -> ModelScope.callAs(tier, spent, () -> model.chat(request())));
         }

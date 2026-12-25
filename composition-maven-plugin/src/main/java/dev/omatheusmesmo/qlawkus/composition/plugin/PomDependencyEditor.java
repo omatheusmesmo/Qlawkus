@@ -10,9 +10,10 @@ import java.util.Set;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 
-import com.ctc.wstx.stax.WstxInputFactory;
 import org.apache.maven.model.Dependency;
 import org.codehaus.stax2.XMLStreamReader2;
+
+import com.ctc.wstx.stax.WstxInputFactory;
 
 /** Applies the Maven model's dependency changes at XML source offsets. */
 final class PomDependencyEditor {
@@ -100,7 +101,8 @@ final class PomDependencyEditor {
         if (!additions.isEmpty()) {
             String blockIndent = indentation(source, block.start());
             String entryIndent = block.entries().isEmpty()
-                    ? "" : indentation(source, block.entries().getFirst().start());
+                    ? ""
+                    : indentation(source, block.entries().getFirst().start());
             if (entryIndent.length() <= blockIndent.length()) {
                 entryIndent = blockIndent + projectIndent;
             }

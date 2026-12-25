@@ -5,15 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import dev.omatheusmesmo.qlawkus.model.ModelProblems;
-import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * Pins that the exception a turn raises at the tool ceiling is recognized as the ceiling, with the limit it
@@ -67,7 +71,8 @@ class ToolCeilingRecognitionTest {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/embed")).willReturn(WireMock.okJson(
                 "{\"model\":\"x\",\"embeddings\":[" + vector(768) + "],\"total_duration\":0}")));
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(
-                "{\"data\":[{\"embedding\":" + vector(1024) + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
+                "{\"data\":[{\"embedding\":" + vector(1024)
+                        + ",\"index\":0}],\"usage\":{\"prompt_tokens\":1,\"total_tokens\":1}}")));
         for (int round = 0; round < TOOL_ROUNDS; round++) {
             wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
                     .inScenario(scenario)

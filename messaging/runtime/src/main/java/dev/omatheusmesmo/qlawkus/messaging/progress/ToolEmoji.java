@@ -17,8 +17,7 @@ public final class ToolEmoji {
             new Category("💻", name -> containsAny(name, "shell", "exec", "command", "terminal", "process", "pty")),
             new Category("🔎", name -> containsAny(name, "search", "web", "fetch", "browse", "lookup", "grep")),
             new Category("📄", name -> containsAny(name, "file", "drive", "doc", "sheet", "slide", "read", "write",
-                    "list", "folder", "directory"))
-    );
+                    "list", "folder", "directory")));
 
     private ToolEmoji() {
     }

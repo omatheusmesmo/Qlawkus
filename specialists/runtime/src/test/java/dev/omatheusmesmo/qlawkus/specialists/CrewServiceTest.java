@@ -9,18 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.output.TokenUsage;
-import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
-import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.model.ContextOverflowException;
-import dev.omatheusmesmo.qlawkus.model.ModelScope;
-import dev.omatheusmesmo.qlawkus.model.ServedTier;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,10 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -46,10 +30,28 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
+import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.ContextOverflowException;
+import dev.omatheusmesmo.qlawkus.model.ModelScope;
+import dev.omatheusmesmo.qlawkus.model.ServedTier;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 class CrewServiceTest {
 
@@ -1082,7 +1084,7 @@ class CrewServiceTest {
     void anUnknownOrMalformedIdIsNotFound() {
         CrewService service = service(4, 1, Duration.ofMinutes(1), this::quick);
 
-        for (String id : new String[] {null, "", "0123456789abcdef", "../specialists", "ABC"}) {
+        for (String id : new String[] { null, "", "0123456789abcdef", "../specialists", "ABC" }) {
             assertEquals(404, assertThrows(SpecialistProblem.class, () -> service.status(id)).status());
             assertEquals(404, assertThrows(SpecialistProblem.class, () -> service.cancel(id)).status());
         }

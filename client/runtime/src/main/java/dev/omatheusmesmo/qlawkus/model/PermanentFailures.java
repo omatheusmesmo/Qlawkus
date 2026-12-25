@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.exception.HttpException;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.OptionalInt;
@@ -12,18 +8,26 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Supplier;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.exception.HttpException;
+
 /**
  * The recent outcome of the primary provider per surface and workload, kept for readiness.
  *
- * <p>A rejected key is skipped by every fault-tolerance strategy on purpose: retrying it cannot help and
+ * <p>
+ * A rejected key is skipped by every fault-tolerance strategy on purpose: retrying it cannot help and
  * the secondary uses the same key. That same choice leaves the breaker CLOSED while every turn fails, so
  * the breaker cannot be the signal for it. A chat model the provider does not serve goes to the next tier,
- * and the streak remembers whether that tier answered. This counts consecutive permanent failures instead, fed by the guards around each attempt
+ * and the streak remembers whether that tier answered. This counts consecutive permanent failures instead, fed by the guards
+ * around each attempt
  * against the primary, and {@code ModelReadinessCheck} reads it. A success resets the count; a
  * transient failure leaves it alone, since it says nothing about whether the key or the model came
  * back.
  *
- * <p>Classified by the HTTP status the provider answered, which langchain4j keeps as the {@link
+ * <p>
+ * Classified by the HTTP status the provider answered, which langchain4j keeps as the {@link
  * HttpException} cause of the exception it maps, so the decision does not depend on how a given
  * client names its exceptions.
  */

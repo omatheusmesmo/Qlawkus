@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import com.google.re2j.Pattern;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.google.re2j.Pattern;
 
 public class PtySession {
 
@@ -22,7 +23,7 @@ public class PtySession {
     private volatile boolean promptDetected;
 
     PtySession(String sessionId, String command, PtyConnection terminal, RollingBuffer outputBuffer,
-               Thread readerThread, List<Pattern> promptPatterns) {
+            Thread readerThread, List<Pattern> promptPatterns) {
         this.sessionId = sessionId;
         this.command = command;
         this.terminal = terminal;
@@ -128,7 +129,8 @@ public class PtySession {
                 // The other end may already have closed.
             }
         }
-        if (readerThread != null) readerThread.interrupt();
+        if (readerThread != null)
+            readerThread.interrupt();
     }
 
     void updateStatus() {

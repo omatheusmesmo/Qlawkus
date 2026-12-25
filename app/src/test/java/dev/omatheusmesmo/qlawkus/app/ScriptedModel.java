@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.app;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -14,13 +11,20 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** An OpenAI compatible provider on loopback that answers every chat with one sentence, or with the tool
- * calls a test scripted, so no key is needed. */
+/**
+ * An OpenAI compatible provider on loopback that answers every chat with one sentence, or with the tool
+ * calls a test scripted, so no key is needed.
+ */
 public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
 
     private static final int DIMENSION = 1536;
@@ -84,8 +88,7 @@ public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
 
     private String chat(JsonNode request) {
         ObjectNode message = JSON.createObjectNode().put("role", "assistant");
-        Optional<RequestLog.ToolCall> call =
-                request.path("tools").isEmpty() ? Optional.empty() : requests.nextCall();
+        Optional<RequestLog.ToolCall> call = request.path("tools").isEmpty() ? Optional.empty() : requests.nextCall();
         if (call.isPresent()) {
             message.putNull("content");
             message.putArray("tool_calls").addObject()

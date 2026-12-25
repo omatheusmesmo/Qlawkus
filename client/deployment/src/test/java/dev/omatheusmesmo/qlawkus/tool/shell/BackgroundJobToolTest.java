@@ -1,8 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import dev.omatheusmesmo.qlawkus.dto.JobOutput;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,14 +16,9 @@ import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
+import dev.omatheusmesmo.qlawkus.dto.JobOutput;
 
 /**
  * The tools the model calls: a job belongs to the conversation of the turn that started it, which the tool reads

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging.tts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.Test;
 
 class VoiceAudioTest {
@@ -52,7 +53,7 @@ class VoiceAudioTest {
 
     @Test
     void treatsShortAndMissingAudioAsMp3() {
-        assertEquals("mp3", VoiceAudio.extension(new byte[] {0x52, 0x49}));
+        assertEquals("mp3", VoiceAudio.extension(new byte[] { 0x52, 0x49 }));
         assertEquals("audio/mpeg", VoiceAudio.mediaType(null));
     }
 

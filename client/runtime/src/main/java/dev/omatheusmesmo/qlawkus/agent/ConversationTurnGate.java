@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -11,17 +9,23 @@ import java.util.concurrent.CompletionStage;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
+import jakarta.enterprise.context.ApplicationScoped;
+
+import io.smallrye.mutiny.Uni;
+
 /**
  * Lets one turn at a time run on a conversation, so a message that arrives while the agent is still
  * answering waits its turn instead of racing it on the same memory. The console, every messaging channel
  * and the background resumes share one conversation on purpose, so they share this gate too.
  *
- * <p>A turn takes a {@link Permit} before it touches the conversation (including the work done before the
+ * <p>
+ * A turn takes a {@link Permit} before it touches the conversation (including the work done before the
  * model call) and releases it when the turn ends, whatever the outcome. Waiting turns are served in the
  * order they arrived. The gate never blocks a thread: {@link #acquire} is a {@link Uni}, and
  * {@link #exclusively} is the blocking form for a caller that already runs on a worker thread.
  *
- * <p>It is not reentrant: a turn that starts another turn on the same conversation and waits for it would
+ * <p>
+ * It is not reentrant: a turn that starts another turn on the same conversation and waits for it would
  * wait for itself, so such a call must not take the gate again. Commands that never reach the model
  * (approvals, permissions, sessions, stop) must not take it either, or they would queue behind the turn
  * they are meant to settle.
@@ -34,7 +38,8 @@ public class ConversationTurnGate {
 
     /** Takes the conversation, waiting for the turns ahead of it. Nothing is taken until subscribed. */
     public Uni<Permit> acquire(String conversationId) {
-        return acquire(conversationId, () -> { });
+        return acquire(conversationId, () -> {
+        });
     }
 
     /**

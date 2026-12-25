@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import jakarta.enterprise.inject.Instance;
+
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
-import jakarta.enterprise.inject.Instance;
 
 /**
  * One span per background job, so a slow build shows in the trace of the turn that started it. The span is a child
@@ -13,7 +14,8 @@ import jakarta.enterprise.inject.Instance;
  * none. It is not made current: it belongs to no thread, and ends when the job does. It carries the state and the exit
  * code only. The command and the label never reach it, because a filter can miss what they hold.
  *
- * <p>Without a {@code Tracer} bean (the {@code observability} capability is absent) every call is a no-op.
+ * <p>
+ * Without a {@code Tracer} bean (the {@code observability} capability is absent) every call is a no-op.
  */
 final class JobTracing {
 

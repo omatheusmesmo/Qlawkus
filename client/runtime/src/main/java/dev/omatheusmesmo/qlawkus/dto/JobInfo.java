@@ -13,6 +13,5 @@ public record JobInfo(
         Integer exitCode,
         long elapsedMs,
         long outputBytes,
-        String message
-) {
+        String message) {
 }

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;

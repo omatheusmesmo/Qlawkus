@@ -1,42 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
-import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.agent.tool.ToolSpecification;
-import dev.langchain4j.agent.tool.ToolSpecifications;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.service.tool.DefaultToolExecutor;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.langchain4j.service.tool.ToolProvider;
-import dev.langchain4j.service.tool.ToolProviderRequest;
-import dev.langchain4j.service.tool.ToolProviderResult;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
-import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
-import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
-import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
-import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
-import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardToolExecutor;
-import dev.omatheusmesmo.qlawkus.tool.shell.FileTool;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
-import io.opentelemetry.api.trace.Tracer;
-import io.quarkus.arc.ClientProxy;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -53,7 +16,47 @@ import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.agent.tool.ToolSpecifications;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.service.tool.DefaultToolExecutor;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.langchain4j.service.tool.ToolProvider;
+import dev.langchain4j.service.tool.ToolProviderRequest;
+import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
+import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardToolExecutor;
+import dev.omatheusmesmo.qlawkus.tool.shell.FileTool;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.tracing.TracedToolExecutor;
+import io.opentelemetry.api.trace.Tracer;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.logging.Log;
 
 @ApplicationScoped
 public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
@@ -131,19 +134,23 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     /**
      * The chain for each {@code @QlawTool} tool is
      * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}. The veto refuses every
-     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits under the bridge
+     * call of a conversation whose work is over (a cancelled crew worker), before the gate can queue a request. The gate sits
+     * under the bridge
      * because it reads the delivery values the bridge restores on the streaming path, and under the
      * meters so a gated call is still counted and traced as the call the model made, even though it does
      * not run. {@code readFile} has a {@link RereadGuardToolExecutor} directly around its default executor, so the file
-     * is read and every other rule applies before a pointer can replace the text. Tools an external contributor supplies go through the same gate and quarantine, and an approved
-     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so that a call the owner
+     * is read and every other rule applies before a pointer can replace the text. Tools an external contributor supplies go
+     * through the same gate and quarantine, and an approved
+     * call is resumed by asking the contributors again for the executor of that name. The quarantine sits under the gate so
+     * that a call the owner
      * refused, or that is still waiting, never counts as the tool failing, and a quarantined tool is
      * left out of the catalog here, on every turn, rather than rejected when the model calls it. A tool
      * the permission matrix denies is left out the same way, including the tools an external contributor
      * supplies; {@code ask} is enforced by the gate for both kinds. So is every tool of a {@link ConditionalTool}
      * bean that cannot work now.
      *
-     * <p>The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
+     * <p>
+     * The catalog has one order, by name, with the contributed tools after the extensions' own: the tool list is
      * part of the prefix a provider caches, neither CDI nor reflection promises an order, and an MCP server that
      * comes and goes must not move the tools that stay. The tools of a {@link Toolkit} the model opened come last, in
      * the order it opened them, which is where a round of the turn that opened them adds them. The tools of

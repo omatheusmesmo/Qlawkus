@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.math.BigDecimal;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Token prices, used to turn the token counters quarkus-langchain4j already reports into a cost
  * figure on {@code gen_ai.client.estimated_cost}.
  *
- * <p>Prices are per million tokens because that is how every provider publishes them, so a rate can
+ * <p>
+ * Prices are per million tokens because that is how every provider publishes them, so a rate can
  * be copied from a pricing page without conversion.
  */
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)

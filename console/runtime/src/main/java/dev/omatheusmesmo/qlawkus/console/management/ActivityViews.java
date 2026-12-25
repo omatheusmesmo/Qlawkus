@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
-import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -13,6 +9,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+
+import dev.omatheusmesmo.qlawkus.activity.ActivityEntry;
+import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 
 /**
  * Pure view mapping for the console Activity page. Maps {@link ActivityEntry} records to display

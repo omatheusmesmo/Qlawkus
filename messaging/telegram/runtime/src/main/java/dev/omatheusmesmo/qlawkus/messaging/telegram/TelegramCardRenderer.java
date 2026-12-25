@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Draws a {@link MessageCard} as Telegram MarkdownV2 with its actions as an inline keyboard. Every text value is

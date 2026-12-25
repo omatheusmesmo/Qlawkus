@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.session.SessionIds;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.omatheusmesmo.qlawkus.session.SessionIds;
 
 /**
  * Maps the per-command token the shell exports to the conversation its command ran for, so the GitHub broker can

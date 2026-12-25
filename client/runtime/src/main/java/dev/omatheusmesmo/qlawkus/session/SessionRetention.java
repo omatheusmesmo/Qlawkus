@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import io.quarkus.logging.Log;
 
 /**
  * Drops closed session records that outlived {@code qlawkus.agent.session.closed-retention-days}, on the same

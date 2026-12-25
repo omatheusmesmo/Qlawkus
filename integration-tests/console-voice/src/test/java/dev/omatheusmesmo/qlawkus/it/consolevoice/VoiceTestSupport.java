@@ -4,10 +4,11 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * WireMock stubs for the Ollama chat and embedding endpoints the agent calls, and the origin a browser on
@@ -37,10 +38,10 @@ final class VoiceTestSupport {
         // Ordinary voice tests exercise the local fallback; decision-specific tests override this stub.
         wiremock.register(post(urlEqualTo("/api/chat")).withRequestBody(WireMock.containing("LANGUAGE_DECISION"))
                 .atPriority(10).willReturn(WireMock.okJson("""
-                {"model":"gemma4:e2b","created_at":"2026-11-21T00:00:00Z",
-                 "message":{"role":"assistant","content":"UNKNOWN"},"done":true,
-                 "prompt_eval_count":1,"eval_count":1}
-                """)));
+                        {"model":"gemma4:e2b","created_at":"2026-11-21T00:00:00Z",
+                         "message":{"role":"assistant","content":"UNKNOWN"},"done":true,
+                         "prompt_eval_count":1,"eval_count":1}
+                        """)));
         wiremock.register(post(urlEqualTo("/api/embed")).willReturn(WireMock.okJson(
                 "{\"model\":\"nomic-embed-text\",\"embeddings\":[" + vector(768) + "],\"total_duration\":0}")));
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson(

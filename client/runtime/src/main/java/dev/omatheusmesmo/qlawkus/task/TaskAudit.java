@@ -1,18 +1,21 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import io.quarkus.logging.Log;
+import java.util.UUID;
+import java.util.function.Supplier;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
-import java.util.UUID;
-import java.util.function.Supplier;
+
+import io.quarkus.logging.Log;
 
 /** Connects a scheduler firing to model events on the same worker. Delivery carries the run ID explicitly. */
 @ApplicationScoped
 public class TaskAudit {
     private static final ThreadLocal<UUID> CURRENT_RUN = new ThreadLocal<>();
 
-    @Inject Event<TaskAuditEvent> events;
+    @Inject
+    Event<TaskAuditEvent> events;
 
     public void record(TaskAuditEvent event) {
         try {
@@ -32,8 +35,10 @@ public class TaskAudit {
         try {
             return action.get();
         } finally {
-            if (previous == null) CURRENT_RUN.remove();
-            else CURRENT_RUN.set(previous);
+            if (previous == null)
+                CURRENT_RUN.remove();
+            else
+                CURRENT_RUN.set(previous);
         }
     }
 }

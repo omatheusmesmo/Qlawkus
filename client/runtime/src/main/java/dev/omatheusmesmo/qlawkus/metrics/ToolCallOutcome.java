@@ -8,7 +8,8 @@ import java.util.Optional;
  * reports here instead, and {@code MeteredToolExecutor} reads the scope it opened around the call. The
  * seams sit under the meter on the same thread, so a report reaches the scope of the call that made it.
  *
- * <p>A report outside a call is dropped, so a seam that runs on its own (an approved call replayed on
+ * <p>
+ * A report outside a call is dropped, so a seam that runs on its own (an approved call replayed on
  * resume) costs nothing. The first report of a call wins. A seam that holds or refuses a call does not
  * pass it further in, so in practice only one seam reports per call.
  */

@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
@@ -8,8 +11,6 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Ages skills out of the injected index by recency of use: unused skills become stale, then
@@ -19,43 +20,42 @@ import jakarta.inject.Inject;
  */
 @ApplicationScoped
 public class SkillLifecycleJob {
-  @Inject
-  AgentMeters meters;
+    @Inject
+    AgentMeters meters;
 
+    @Inject
+    SkillStore skillStore;
 
-  @Inject
-  SkillStore skillStore;
+    @Inject
+    SkillsConfig config;
 
-  @Inject
-  SkillsConfig config;
+    @Inject
+    ActivityLog activityLog;
 
-  @Inject
-  ActivityLog activityLog;
-
-  @Scheduled(identity = "skill-lifecycle", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.lifecycle.cron:0 40 3 * * ?}")
-  void sweep() {
-    if (config.lifecycle().enabled()) {
-      WorkloadContext.runAs(WorkloadContext.BATCH,
-          () -> meters.timeJob("skill-lifecycle", this::sweepNow));
+    @Scheduled(identity = "skill-lifecycle", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.skills.lifecycle.cron:0 40 3 * * ?}")
+    void sweep() {
+        if (config.lifecycle().enabled()) {
+            WorkloadContext.runAs(WorkloadContext.BATCH,
+                    () -> meters.timeJob("skill-lifecycle", this::sweepNow));
+        }
     }
-  }
 
-  public int sweepNow() {
-    long startedNanos = System.nanoTime();
-    JobLog.Run run = JobLog.start("skill-lifecycle");
-    String outcome = "failed";
-    try {
-      int transitioned = skillStore.sweepLifecycle(
-          config.lifecycle().staleAfterDays(), config.lifecycle().archiveAfterDays());
-      run.count("transitioned", transitioned);
-      run.finish();
-      outcome = "ok";
-      return transitioned;
-    } catch (RuntimeException e) {
-      run.fail(e);
-      throw e;
-    } finally {
-      ActivityRecorder.recordJob(activityLog, "skill-lifecycle", outcome, startedNanos);
+    public int sweepNow() {
+        long startedNanos = System.nanoTime();
+        JobLog.Run run = JobLog.start("skill-lifecycle");
+        String outcome = "failed";
+        try {
+            int transitioned = skillStore.sweepLifecycle(
+                    config.lifecycle().staleAfterDays(), config.lifecycle().archiveAfterDays());
+            run.count("transitioned", transitioned);
+            run.finish();
+            outcome = "ok";
+            return transitioned;
+        } catch (RuntimeException e) {
+            run.fail(e);
+            throw e;
+        } finally {
+            ActivityRecorder.recordJob(activityLog, "skill-lifecycle", outcome, startedNanos);
+        }
     }
-  }
 }

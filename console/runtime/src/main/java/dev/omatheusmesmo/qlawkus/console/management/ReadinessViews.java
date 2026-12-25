@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
-import org.eclipse.microprofile.health.HealthCheck;
-import org.eclipse.microprofile.health.HealthCheckResponse;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -12,6 +8,11 @@ import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
+import org.eclipse.microprofile.health.HealthCheck;
+import org.eclipse.microprofile.health.HealthCheckResponse;
+
+import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+
 /**
  * Turns readiness checks into the rows of the Health card. A check publishes free-form data, so only
  * three things are ever read from it: an {@code error} entry (or one ending in {@code Error}), the
@@ -19,7 +20,8 @@ import java.util.stream.Collectors;
  * is what keeps a token or an address a check happens to carry off the page. The reason is cut to one
  * bounded line through the same redaction the logs use.
  *
- * <p>A check that throws is a row of its own, shown {@code DOWN} with the failure, never a reason to
+ * <p>
+ * A check that throws is a row of its own, shown {@code DOWN} with the failure, never a reason to
  * lose the other rows.
  */
 final class ReadinessViews {

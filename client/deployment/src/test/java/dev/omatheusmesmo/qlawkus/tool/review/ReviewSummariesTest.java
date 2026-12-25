@@ -3,9 +3,11 @@ package dev.omatheusmesmo.qlawkus.tool.review;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 
 class ReviewSummariesTest {
 

@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.exception.HttpException;
 import java.util.Set;
 import java.util.function.Supplier;
+
+import dev.langchain4j.exception.HttpException;
 
 /**
  * The primary provider answered that it does not serve the model (HTTP 404 or 410). Asking again cannot help, but
  * the next tier is another model, so unlike a rejected key (which the secondary shares) this goes on to it and
  * counts for the circuit breaker.
  *
- * <p>langchain4j maps both answers to a {@code NonRetriableException}, and the fault tolerance policies read the
+ * <p>
+ * langchain4j maps both answers to a {@code NonRetriableException}, and the fault tolerance policies read the
  * whole cause chain, so that exception is kept in {@link #refusal()} and only the provider's
  * {@link HttpException} is the cause.
  */

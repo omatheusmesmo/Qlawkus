@@ -14,7 +14,8 @@ import java.util.Set;
  * user holds files only the agent can write. The group gets exactly what the owner has, so nothing
  * becomes accessible that the owner could not already do, and entries kept owner-only stay private.
  *
- * <p>Links are never followed, and the walk changes a directory only after its content, so no directory
+ * <p>
+ * Links are never followed, and the walk changes a directory only after its content, so no directory
  * is writable by the run-as user while the entries in it are still being changed. The workspace itself
  * comes last, which makes an interrupted walk start again on the next boot.
  */

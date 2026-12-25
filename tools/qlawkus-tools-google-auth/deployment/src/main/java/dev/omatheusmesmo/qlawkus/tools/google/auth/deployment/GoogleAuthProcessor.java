@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth.deployment;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import jakarta.inject.Singleton;
+
 import dev.omatheusmesmo.qlawkus.tools.google.auth.CredentialVaultService;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthConfig;
@@ -35,12 +43,6 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.configuration.ConfigurationException;
-import jakarta.inject.Singleton;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 class GoogleAuthProcessor {
 
@@ -107,8 +109,7 @@ class GoogleAuthProcessor {
                 GoogleAuthConfig.class.getName(),
                 GoogleCredential.class.getName(),
                 GoogleOAuthState.class.getName(),
-                GoogleScopes.class.getName()
-        ).methods().fields().build();
+                GoogleScopes.class.getName()).methods().fields().build();
     }
 
     @BuildStep
@@ -145,8 +146,7 @@ class GoogleAuthProcessor {
     @BuildStep(onlyIf = IsVaultEnabled.class)
     ReflectiveClassBuildItem registerVaultReflection() {
         return ReflectiveClassBuildItem.builder(
-                GoogleVaultConfig.class.getName()
-        ).methods().fields().build();
+                GoogleVaultConfig.class.getName()).methods().fields().build();
     }
 
     @BuildStep(onlyIf = IsVaultEnabled.class)

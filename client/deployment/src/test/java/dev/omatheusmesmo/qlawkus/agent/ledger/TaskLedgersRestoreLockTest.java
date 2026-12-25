@@ -2,15 +2,17 @@ package dev.omatheusmesmo.qlawkus.agent.ledger;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
-import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
+import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 
 class TaskLedgersRestoreLockTest {
 

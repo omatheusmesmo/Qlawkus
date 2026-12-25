@@ -1,7 +1,18 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
@@ -9,127 +20,117 @@ import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.transaction.Transactional;
-import java.util.List;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 class SearchMemoriesToolTest {
 
-  @Inject
-  SearchMemoriesTool searchMemoriesTool;
+    @Inject
+    SearchMemoriesTool searchMemoriesTool;
 
-  @Inject
-  EmbeddingModel embeddingModel;
+    @Inject
+    EmbeddingModel embeddingModel;
 
-  @Inject
-  EmbeddingStore<TextSegment> embeddingStore;
+    @Inject
+    EmbeddingStore<TextSegment> embeddingStore;
 
-  @Inject
-  EmbeddingRepository embeddingRepository;
+    @Inject
+    EmbeddingRepository embeddingRepository;
 
-  static final String[] FACTS = {
-    "User prefers Vim over VS Code for editing",
-    "User codes in Rust and dislikes Java verbosity",
-    "User works with Kubernetes and Docker for deployment",
-    "User prefers dark theme in IDE",
-    "User's name is Matheus",
-    "User likes minimal design and clean architecture",
-    "User deploys on Fridays is forbidden at their company",
-    "User prefers constructor injection over field injection",
-    "User uses Quarkus framework for backend services",
-    "User dislikes var keyword in Java"
-  };
+    static final String[] FACTS = {
+            "User prefers Vim over VS Code for editing",
+            "User codes in Rust and dislikes Java verbosity",
+            "User works with Kubernetes and Docker for deployment",
+            "User prefers dark theme in IDE",
+            "User's name is Matheus",
+            "User likes minimal design and clean architecture",
+            "User deploys on Fridays is forbidden at their company",
+            "User prefers constructor injection over field injection",
+            "User uses Quarkus framework for backend services",
+            "User dislikes var keyword in Java"
+    };
 
-  @BeforeAll
-  static void checkFacts() {
-    assert FACTS.length == 10;
-  }
-
-  @AfterEach
-  @Transactional
-  void cleanup() {
-    embeddingRepository.deleteAll();
-  }
-
-  void seedFacts() {
-    Metadata metadata = new Metadata();
-    metadata.put("source", "semantic-extractor");
-    for (String fact : FACTS) {
-      TextSegment seg = TextSegment.from(fact, metadata);
-      embeddingStore.add(embeddingModel.embed(seg).content(), seg);
+    @BeforeAll
+    static void checkFacts() {
+        assert FACTS.length == 10;
     }
-  }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForEditorQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("code editor preference");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("vim")));
-  }
+    @AfterEach
+    @Transactional
+    void cleanup() {
+        embeddingRepository.deleteAll();
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForLanguageQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("programming language Rust");
-    assertFalse(results.isEmpty());
-  }
+    void seedFacts() {
+        Metadata metadata = new Metadata();
+        metadata.put("source", "semantic-extractor");
+        for (String fact : FACTS) {
+            TextSegment seg = TextSegment.from(fact, metadata);
+            embeddingStore.add(embeddingModel.embed(seg).content(), seg);
+        }
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForDeploymentQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("deployment policy Friday restriction");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("friday") || f.toLowerCase().contains("deploy")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForEditorQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("code editor preference");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("vim")));
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForThemeQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("IDE appearance settings");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("dark theme")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForLanguageQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("programming language Rust");
+        assertFalse(results.isEmpty());
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForNameQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("what is my name");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("matheus")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForDeploymentQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("deployment policy Friday restriction");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("friday") || f.toLowerCase().contains("deploy")));
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForFrameworkQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("backend framework choice");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("quarkus")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForThemeQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("IDE appearance settings");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("dark theme")));
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForVarKeywordQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("Java variable declarations");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("var")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForNameQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("what is my name");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("matheus")));
+    }
 
-  @Test
-  void searchMemories_returnsRelevantFactsForInjectionQuery() {
-    seedFacts();
-    List<String> results = searchMemoriesTool.searchMemories("dependency injection pattern");
-    assertFalse(results.isEmpty());
-    assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("constructor")));
-  }
+    @Test
+    void searchMemories_returnsRelevantFactsForFrameworkQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("backend framework choice");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("quarkus")));
+    }
+
+    @Test
+    void searchMemories_returnsRelevantFactsForVarKeywordQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("Java variable declarations");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("var")));
+    }
+
+    @Test
+    void searchMemories_returnsRelevantFactsForInjectionQuery() {
+        seedFacts();
+        List<String> results = searchMemoriesTool.searchMemories("dependency injection pattern");
+        assertFalse(results.isEmpty());
+        assertTrue(results.stream().anyMatch(f -> f.toLowerCase().contains("constructor")));
+    }
 
     @Test
     void searchMemories_filtersUnrelatedPhysicsQuery() {

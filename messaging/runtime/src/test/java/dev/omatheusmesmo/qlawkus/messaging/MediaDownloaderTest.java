@@ -1,10 +1,8 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import com.sun.net.httpserver.HttpServer;
-import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
-import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
-import jakarta.ws.rs.core.Response;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -15,15 +13,20 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import jakarta.ws.rs.core.Response;
+
+import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpServer;
+
+import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
+import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 
 class MediaDownloaderTest {
 
     @Test
     void download_returnsBytesOnSuccess() throws Exception {
-        byte[] payload = {1, 2, 3, 4, 5};
+        byte[] payload = { 1, 2, 3, 4, 5 };
         HttpServer server = HttpServer.create(new InetSocketAddress(0), 0);
         server.createContext("/file", exchange -> {
             exchange.sendResponseHeaders(200, payload.length);

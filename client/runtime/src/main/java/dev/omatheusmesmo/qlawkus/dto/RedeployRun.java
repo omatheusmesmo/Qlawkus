@@ -13,10 +13,10 @@ import java.util.Map;
  * @param message the loop's short explanation, or {@code null}
  */
 public record RedeployRun(
-    String recordedAt,
-    String startedAt,
-    String outcome,
-    String failedPhase,
-    Map<String, Long> phases,
-    String message
-) {}
+        String recordedAt,
+        String startedAt,
+        String outcome,
+        String failedPhase,
+        Map<String, Long> phases,
+        String message) {
+}

@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.enterprise.inject.Instance;
+
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.trace.Span;
@@ -9,17 +15,14 @@ import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.context.Scope;
-import jakarta.enterprise.inject.Instance;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Gives a crew one trace. The crew is a new root span, linked (not parented) to the span that started it
  * because the crew outlives that request, and each worker is a child span, so whatever the worker's turn
  * opens (the model call, the tool calls) nests under it and the crew reads as a single tree.
  *
- * <p>Without a {@link Tracer}, which is the case unless the {@code observability} capability is present, every
+ * <p>
+ * Without a {@link Tracer}, which is the case unless the {@code observability} capability is present, every
  * call is a no-op. Attributes and events carry ids, indexes and outcomes only, never the title, a brief or a
  * result: specialist names are owner-defined and a worker is identified by its position in the crew.
  */

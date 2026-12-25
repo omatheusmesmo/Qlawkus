@@ -2,11 +2,6 @@ package dev.omatheusmesmo.qlawkus.tools.brag;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.omatheusmesmo.qlawkus.config.NamedDatasourceConfigSource;
-import io.smallrye.config.ConfigSourceFactory;
-import io.smallrye.config.PropertiesConfigSource;
-import io.smallrye.config.SmallRyeConfig;
-import io.smallrye.config.SmallRyeConfigBuilder;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
@@ -21,7 +16,14 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.config.NamedDatasourceConfigSource;
+import io.smallrye.config.ConfigSourceFactory;
+import io.smallrye.config.PropertiesConfigSource;
+import io.smallrye.config.SmallRyeConfig;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 /**
  * The brag datasource is named by the environment as {@code quarkus.datasource.brag.jdbc.url}, so every key

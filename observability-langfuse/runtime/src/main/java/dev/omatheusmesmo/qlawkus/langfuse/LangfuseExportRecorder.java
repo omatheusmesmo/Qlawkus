@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.jboss.logmanager.MDC;
+
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.opentelemetry.api.baggage.Baggage;
 import io.opentelemetry.context.Context;
@@ -17,7 +19,6 @@ import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.annotations.Recorder;
 import io.quarkus.tls.TlsConfigurationRegistry;
 import io.vertx.core.Vertx;
-import org.jboss.logmanager.MDC;
 
 @Recorder
 public class LangfuseExportRecorder {
@@ -51,10 +52,12 @@ public class LangfuseExportRecorder {
                         conversation = Baggage.fromContext(parentContext).getEntryValue("gen_ai.conversation.id");
                     }
                     if (conversation != null && !conversation.isBlank()) {
-                        span.setAttribute(LangfuseMetadataExporter.TURN_SESSION, LangfuseMetadataExporter.sessionId(conversation));
+                        span.setAttribute(LangfuseMetadataExporter.TURN_SESSION,
+                                LangfuseMetadataExporter.sessionId(conversation));
                     }
                     String workload = MDC.get("workload");
-                    span.setAttribute(LangfuseMetadataExporter.WORKLOAD, workload != null ? workload : WorkloadContext.current());
+                    span.setAttribute(LangfuseMetadataExporter.WORKLOAD,
+                            workload != null ? workload : WorkloadContext.current());
                 }
             };
         };

@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 
 class SessionRetentionTest {
 
@@ -52,25 +54,30 @@ class SessionRetentionTest {
             this.sessions = sessions;
         }
 
-        @Override public Optional<Session> findRecorded(String id) {
+        @Override
+        public Optional<Session> findRecorded(String id) {
             return sessions.stream().filter(s -> s.id().equals(id)).findFirst();
         }
 
-        @Override public List<Session> list(SessionStatus... statuses) {
+        @Override
+        public List<Session> list(SessionStatus... statuses) {
             return sessions;
         }
 
-        @Override public void save(Session session) {
+        @Override
+        public void save(Session session) {
         }
 
-        @Override public void forgetRecorded(String id) {
+        @Override
+        public void forgetRecorded(String id) {
             forgotten.add(id);
             if ("keep-fail".equals(id)) {
                 throw new UncheckedIOException(new java.io.IOException("locked"));
             }
         }
 
-        @Override public void verifyWritable() {
+        @Override
+        public void verifyWritable() {
         }
     }
 }

@@ -8,6 +8,6 @@ import jakarta.validation.constraints.NotBlank;
  * takes effect on the next rebuild.
  */
 public record SetConfigOverrideRequest(
-    @NotBlank String property,
-    @NotBlank String value
-) {}
+        @NotBlank String property,
+        @NotBlank String value) {
+}

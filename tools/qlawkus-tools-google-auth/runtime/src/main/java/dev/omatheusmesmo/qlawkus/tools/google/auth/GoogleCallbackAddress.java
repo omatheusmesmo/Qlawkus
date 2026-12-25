@@ -15,7 +15,8 @@ import java.util.regex.Pattern;
  * {@code error} parameters. The owner pastes it back when the browser could not reach this instance
  * (the redirect points at {@code localhost}, or at a host the phone cannot open).
  *
- * <p>Only the path decides whether an address is the callback: the host is whatever the browser used,
+ * <p>
+ * Only the path decides whether an address is the callback: the host is whatever the browser used,
  * and the scheme must be http or https. Nothing here logs or keeps the text it parses; {@code code} is a
  * credential until it is exchanged, so this record has no useful {@code toString}.
  */

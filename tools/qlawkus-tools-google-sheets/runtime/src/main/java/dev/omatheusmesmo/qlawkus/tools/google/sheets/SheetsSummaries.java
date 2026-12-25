@@ -12,20 +12,20 @@ final class SheetsSummaries {
                     "Overwrite " + ApprovalText.plain(args, "range", "a range") + " in a spreadsheet", "Write",
                     "Don't write"),
                     args -> new ApprovalEffect("Aprovar a escrita em uma planilha?",
-                    "Sobrescrever " + ApprovalText.plain(args, "range", "um intervalo") + " em uma planilha",
-                    "Escrever", "Não escrever"))
+                            "Sobrescrever " + ApprovalText.plain(args, "range", "um intervalo") + " em uma planilha",
+                            "Escrever", "Não escrever"))
             .tool("updateCell", args -> new ApprovalEffect("Approve changing a spreadsheet?",
                     "Change the cell " + ApprovalText.plain(args, "cell", "a cell") + " in a spreadsheet", "Change",
                     "Don't change"),
                     args -> new ApprovalEffect("Aprovar a mudança de uma planilha?",
-                    "Mudar a célula " + ApprovalText.plain(args, "cell", "indicada") + " em uma planilha",
-                    "Mudar", "Não mudar"))
+                            "Mudar a célula " + ApprovalText.plain(args, "cell", "indicada") + " em uma planilha",
+                            "Mudar", "Não mudar"))
             .tool("appendRows", args -> new ApprovalEffect("Approve adding rows to a spreadsheet?",
                     "Add rows to " + ApprovalText.plain(args, "range", "a table") + " in a spreadsheet", "Add",
                     "Don't add"),
                     args -> new ApprovalEffect("Aprovar a adição de linhas a uma planilha?",
-                    "Adicionar linhas em " + ApprovalText.plain(args, "range", "uma tabela") + " em uma planilha",
-                    "Adicionar", "Não adicionar"))
+                            "Adicionar linhas em " + ApprovalText.plain(args, "range", "uma tabela") + " em uma planilha",
+                            "Adicionar", "Não adicionar"))
             .build();
 
     private SheetsSummaries() {

@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.console.crews;
 
-import io.quarkus.qute.TemplateInstance;
-import io.quarkus.security.Authenticated;
-import io.smallrye.common.annotation.Blocking;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -13,13 +10,19 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+
 import org.jboss.resteasy.reactive.RestForm;
+
+import io.quarkus.qute.TemplateInstance;
+import io.quarkus.security.Authenticated;
+import io.smallrye.common.annotation.Blocking;
 
 /**
  * The routes of the Crews page: the list, one crew's detail, the fragment the detail polls while the crew runs,
  * and the owner actions. Every route hands over to {@link CrewsPage}.
  *
- * <p>The resource itself is always registered, because Quarkus REST registers every {@code @Path} class of an
+ * <p>
+ * The resource itself is always registered, because Quarkus REST registers every {@code @Path} class of an
  * indexed jar. It names no specialists type: the work is done by {@link CrewsPage}, reached through {@link CrewsRoutes}, which
  * exists only with the specialists extension, and a distribution without it gets a 404.
  */

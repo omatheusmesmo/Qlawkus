@@ -13,6 +13,20 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.SocketTimeoutException;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.logging.LogRecord;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -25,18 +39,6 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.SocketTimeoutException;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.logging.LogRecord;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A day whose summary fails must not get a journal made of the error, must be on record with the cause class, and
@@ -71,9 +73,10 @@ class EpisodicConsolidatorFailureTest {
         job.meters = AgentMeters.disabled();
         job.days = days;
         job.redactor = mock(SecretRedactor.class);
-        when(job.redactor.redact(anyString())).thenAnswer(call -> call.<String>getArgument(0).replace("sk-live-123456789", "[redacted]"));
+        when(job.redactor.redact(anyString()))
+                .thenAnswer(call -> call.<String> getArgument(0).replace("sk-live-123456789", "[redacted]"));
         job.activityLog = mock(ActivityLog.class);
-        when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage>of(UserMessage.from("hi")));
+        when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage> of(UserMessage.from("hi")));
     }
 
     @Test

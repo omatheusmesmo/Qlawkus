@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.Startup;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Clock;
 import java.util.Comparator;
 import java.util.List;
@@ -14,12 +8,21 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.Startup;
+
 /**
  * The owner's last chat on each messaging provider, kept in memory and written through an
  * {@link OwnerChatStore} so it survives a restart. Messaging records every accepted inbound message here;
  * the scheduling tool reads it to pick a delivery chat when the owner did not name one.
  *
- * <p>A chat that cannot be saved stays in memory for this run, and the failure is logged by exception class
+ * <p>
+ * A chat that cannot be saved stays in memory for this run, and the failure is logged by exception class
  * only: losing the file must never stop an inbound message.
  */
 @ApplicationScoped

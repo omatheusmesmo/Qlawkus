@@ -1,17 +1,40 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
-import dev.omatheusmesmo.qlawkus.session.SessionRequest;
-import dev.omatheusmesmo.qlawkus.session.SessionResolver;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.sse.OutboundSseEvent;
+import jakarta.ws.rs.sse.Sse;
+
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
-import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.TurnRegistry;
@@ -20,12 +43,15 @@ import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
+import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -33,32 +59,9 @@ import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import jakarta.validation.Valid;
-import jakarta.ws.rs.HeaderParam;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.Context;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.sse.OutboundSseEvent;
-import jakarta.ws.rs.sse.Sse;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.regex.Pattern;
-import java.util.concurrent.TimeUnit;
-import org.jboss.resteasy.reactive.RestForm;
-import org.jboss.resteasy.reactive.multipart.FileUpload;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Chat endpoints. {@code POST /api/chat} streams server-sent events: the reply text as plain unnamed
@@ -186,7 +189,7 @@ public class ApiResource {
         }
         String turnId = UUID.randomUUID().toString();
         Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(),
-                        restOrigin(conversation), turnId)
+                restOrigin(conversation), turnId)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
         return turnRegistry.track(turnId, Multi.createBy().concatenating().streams(
@@ -225,7 +228,8 @@ public class ApiResource {
             return answeredBeforeTheModel(sse, preModelHandlers.handle(message), resolved);
         }
         if (!attachmentChat.isResolvable()) {
-            throw attachmentError(Response.Status.SERVICE_UNAVAILABLE, "Attachment analysis is unavailable in this distribution.");
+            throw attachmentError(Response.Status.SERVICE_UNAVAILABLE,
+                    "Attachment analysis is unavailable in this distribution.");
         }
         if (message != null && message.length() > ChatAttachment.MAX_QUESTION_CHARS) {
             throw attachmentError(Response.Status.BAD_REQUEST, "The attachment question can contain up to 16,000 characters.");

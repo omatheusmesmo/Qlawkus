@@ -1,30 +1,32 @@
 package dev.omatheusmesmo.qlawkus.it.google;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
-import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool;
+import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+
 @QuarkusTest
 @ConnectWireMock
 class GoogleNotConnectedTest {
 
-    private static final String NOT_CONNECTED =
-        "Google is not connected. Ask the owner to authorize it with startGoogleAuthorization, then retry.";
+    private static final String NOT_CONNECTED = "Google is not connected. Ask the owner to authorize it with startGoogleAuthorization, then retry.";
 
     private static final String CALENDAR_EVENTS = "/calendar/v3/calendars/primary/events";
 

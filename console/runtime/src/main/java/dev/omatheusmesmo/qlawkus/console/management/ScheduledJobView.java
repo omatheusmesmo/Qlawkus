@@ -14,6 +14,5 @@ public record ScheduledJobView(
         String shadowWarning,
         String triggerPath,
         TimeLabel previousFireTime,
-        TimeLabel nextFireTime
-) {
+        TimeLabel nextFireTime) {
 }

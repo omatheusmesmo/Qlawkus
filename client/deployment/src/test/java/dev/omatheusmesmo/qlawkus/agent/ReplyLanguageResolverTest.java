@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.Test;
 
 class ReplyLanguageResolverTest {
@@ -13,7 +14,8 @@ class ReplyLanguageResolverTest {
     void explicitLanguageBypassesClassification() {
         AtomicInteger calls = new AtomicInteger();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
-            calls.incrementAndGet(); return "en";
+            calls.incrementAndGet();
+            return "en";
         });
         assertEquals("pt", resolver.resolve("owner", "hello", AgentReplyStyle.speech("pt")).language());
         assertEquals(0, calls.get());
@@ -26,7 +28,8 @@ class ReplyLanguageResolverTest {
             return "fr";
         });
         assertEquals("fr", resolver.resolve("text", "bonjour", AgentReplyStyle.DEFAULT).language());
-        assertEquals("fr", resolver.resolve("voice", "bonjour", AgentReplyStyle.speech(null), "en", List.of(), null).language());
+        assertEquals("fr",
+                resolver.resolve("voice", "bonjour", AgentReplyStyle.speech(null), "en", List.of(), null).language());
     }
 
     @Test
@@ -62,7 +65,8 @@ class ReplyLanguageResolverTest {
     void conversationalContextContainsOnlyTheSelectedCodeAndStaysConversationScoped() {
         AtomicReference<String> observedStable = new AtomicReference<>();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
-            observedStable.set(stable); return "pt";
+            observedStable.set(stable);
+            return "pt";
         }, Runnable::run);
         resolver.resolve("first", "secret owner utterance", AgentReplyStyle.DEFAULT);
         resolver.resolve("first", "sim", AgentReplyStyle.DEFAULT);
@@ -123,9 +127,11 @@ class ReplyLanguageResolverTest {
     void longRunningAgentsCannotAccumulateUnboundedConversationLanguageState() {
         AtomicReference<String> observedStable = new AtomicReference<>();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
-            observedStable.set(stable); return "pt";
+            observedStable.set(stable);
+            return "pt";
         });
-        for (int i = 0; i < 257; i++) resolver.resolve("conversation-" + i, "olá", AgentReplyStyle.DEFAULT);
+        for (int i = 0; i < 257; i++)
+            resolver.resolve("conversation-" + i, "olá", AgentReplyStyle.DEFAULT);
         resolver.resolve("conversation-0", "olá", AgentReplyStyle.DEFAULT);
         assertNull(observedStable.get(), "the oldest code is evicted at the bound");
     }

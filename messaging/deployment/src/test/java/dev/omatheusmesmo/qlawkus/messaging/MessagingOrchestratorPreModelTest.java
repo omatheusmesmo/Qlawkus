@@ -10,15 +10,23 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.enterprise.inject.Instance;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
-import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
-import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
-import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
+import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
@@ -28,11 +36,6 @@ import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.inject.Instance;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class MessagingOrchestratorPreModelTest {
 
@@ -122,7 +125,7 @@ class MessagingOrchestratorPreModelTest {
     void anAttachmentCaptionThatIsClaimedNeverReachesTheAttachmentModelEither() {
         when(preModel.claims(ADDRESS)).thenReturn(true);
         when(preModel.handle(ADDRESS)).thenReturn("Google is authorized.");
-        ChatAttachment attachment = new ChatAttachment("image/png", 1L, () -> new byte[] {1});
+        ChatAttachment attachment = new ChatAttachment("image/png", 1L, () -> new byte[] { 1 });
         MessagingMessage message = new MessagingMessage("telegram", "chat-9", "user-1", ADDRESS,
                 Optional.empty(), List.of(attachment));
 

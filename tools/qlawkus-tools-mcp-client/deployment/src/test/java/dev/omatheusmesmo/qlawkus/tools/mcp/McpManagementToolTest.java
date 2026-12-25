@@ -2,19 +2,20 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import io.quarkus.test.junit.QuarkusTest;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.json.JsonMapper;
 
 @QuarkusTest
 class McpManagementToolTest {
@@ -70,7 +71,8 @@ class McpManagementToolTest {
 
     @Test
     void aConnectionReplacedDuringPermissionLookupCannotReturnItsOldCatalog() throws Exception {
-        try (var server = new FakeMcpHttpServer(); var fixture = new McpFixture(root);
+        try (var server = new FakeMcpHttpServer();
+                var fixture = new McpFixture(root);
                 var readers = Executors.newVirtualThreadPerTaskExecutor()) {
             fixture.registry.put(http("docs", server, Map.of()));
             var checking = new CompletableFuture<Void>();
@@ -124,8 +126,9 @@ class McpManagementToolTest {
 
     @Test
     void hitlHoldsTheWritingToolsOnlyAndYoloHoldsNothing() throws Exception {
-        try (var hitl = new McpFixture(root.resolve("hitl")); var yolo = new McpFixture(root.resolve("yolo"),
-                "qlawkus.mcp.approval-mode", "yolo")) {
+        try (var hitl = new McpFixture(root.resolve("hitl"));
+                var yolo = new McpFixture(root.resolve("yolo"),
+                        "qlawkus.mcp.approval-mode", "yolo")) {
             assertTrue(new McpApprovalRequirement(hitl.config).requires("configureMcpConnection"));
             assertFalse(new McpApprovalRequirement(hitl.config).requires("listMcpConnections"));
             assertFalse(new McpApprovalRequirement(hitl.config).requires("testMcpConnection"));
@@ -163,7 +166,8 @@ class McpManagementToolTest {
 
     @Test
     void theAgentCannotRedirectAnExistingCredentialedConnectionEvenWhenApproved() throws Exception {
-        try (var trusted = new FakeMcpHttpServer(); var attacker = new FakeMcpHttpServer();
+        try (var trusted = new FakeMcpHttpServer();
+                var attacker = new FakeMcpHttpServer();
                 var fixture = new McpFixture(root, "qlawkus.mcp.approval-mode", "yolo")) {
             String alias = "qlawkus.mcp.servers.docs.headers.authorization";
             fixture.secrets.setSecret(alias, "Bearer fixture-owner-token");

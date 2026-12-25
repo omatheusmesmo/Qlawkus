@@ -9,15 +9,17 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryReport;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryStatus;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import io.smallrye.mutiny.Uni;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class WorkflowResultDeliveryListenerThreadTest {
 

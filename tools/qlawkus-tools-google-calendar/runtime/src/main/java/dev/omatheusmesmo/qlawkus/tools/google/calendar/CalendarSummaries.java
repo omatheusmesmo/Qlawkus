@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
@@ -12,18 +13,18 @@ final class CalendarSummaries {
             .tool("deleteEvent", args -> new ApprovalEffect("Approve deleting an event?",
                     event("Delete", args, "currentTitle"), "Delete", "Keep"),
                     args -> new ApprovalEffect("Aprovar a exclusão de um evento?",
-                    eventInPortuguese("Excluir", args, "currentTitle"),
-                    "Excluir", "Manter"))
+                            eventInPortuguese("Excluir", args, "currentTitle"),
+                            "Excluir", "Manter"))
             .tool("updateEvent", args -> new ApprovalEffect("Approve changing an event?",
                     event("Change", args, "currentTitle") + start(args, " (new start ", ")"), "Change", "Don't change"),
                     args -> new ApprovalEffect("Aprovar a mudança de um evento?",
-                    eventInPortuguese("Mudar", args, "currentTitle") + start(args, " (novo início ", ")"),
-                    "Mudar", "Não mudar"))
+                            eventInPortuguese("Mudar", args, "currentTitle") + start(args, " (novo início ", ")"),
+                            "Mudar", "Não mudar"))
             .tool("createEvent", args -> new ApprovalEffect("Approve creating an event?",
                     event("Create", args, "summary") + start(args, " starting ", ""), "Create", "Don't create"),
                     args -> new ApprovalEffect("Aprovar a criação de um evento?",
-                    eventInPortuguese("Criar", args, "summary") + start(args, " com início em ", ""),
-                    "Criar", "Não criar"))
+                            eventInPortuguese("Criar", args, "summary") + start(args, " com início em ", ""),
+                            "Criar", "Não criar"))
             .build();
 
     private CalendarSummaries() {

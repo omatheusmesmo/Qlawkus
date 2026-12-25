@@ -1,9 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.brag.deployment;
 
 import dev.omatheusmesmo.qlawkus.tools.brag.AchievementProcessor;
-import dev.omatheusmesmo.qlawkus.tools.brag.BragDatabase;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragCleanupJob;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragConfig;
+import dev.omatheusmesmo.qlawkus.tools.brag.BragDatabase;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragExportResource;
 import dev.omatheusmesmo.qlawkus.tools.brag.BragTool;
@@ -58,7 +58,6 @@ class BragProcessor {
                 BragEntry.class.getName(),
                 BragExportResource.class.getName(),
                 BragTool.class.getName(),
-                ImpactTranslator.class.getName()
-        ).methods().fields().build();
+                ImpactTranslator.class.getName()).methods().fields().build();
     }
 }

@@ -5,19 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.quarkus.deployment.annotations.BuildProducer;
-import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jboss.jandex.Index;
+import org.jboss.jandex.Indexer;
+import org.junit.jupiter.api.Test;
+
 import discord4j.gateway.json.GatewayPayload;
 import discord4j.gateway.json.jackson.PayloadDeserializer;
 import discord4j.voice.json.VoiceGatewayPayload;
 import discord4j.voice.json.VoiceGatewayPayloadDeserializer;
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import org.jboss.jandex.Index;
-import org.jboss.jandex.Indexer;
-import org.junit.jupiter.api.Test;
+import io.quarkus.deployment.annotations.BuildProducer;
+import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 /**
  * Pins what the native image needs from Caffeine for Discord4J's local store: the gateway login

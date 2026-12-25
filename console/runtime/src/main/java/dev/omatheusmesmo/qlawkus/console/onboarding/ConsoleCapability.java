@@ -12,10 +12,10 @@ import java.util.List;
  * @param description one line explaining what enabling it does
  * @param followUp the Phase B step this capability unlocks once it is compiled in
  * @param tokenProperty for {@link FollowUp#MESSAGING_TOKEN}, the keystore alias (config property) of
- *                      the bot token; {@code null} otherwise
+ *        the bot token; {@code null} otherwise
  */
 public record ConsoleCapability(String name, String label, String description, FollowUp followUp,
-                                String tokenProperty) {
+        String tokenProperty) {
 
     /** The interactive step a capability unlocks only after it has been compiled in (Phase B). */
     public enum FollowUp {

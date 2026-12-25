@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 /**
  * A card whose source cannot be read says so in its own box and leaves every other card alone. With

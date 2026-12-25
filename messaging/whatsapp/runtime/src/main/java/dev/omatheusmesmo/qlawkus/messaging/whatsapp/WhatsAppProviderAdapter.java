@@ -1,8 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
@@ -10,16 +17,11 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.util.Optional;
 
 @ApplicationScoped
 public class WhatsAppProviderAdapter implements MessagingProvider {
@@ -85,7 +87,7 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
                             config.phoneNumberId(),
                             bearer(),
                             WhatsAppApiClient.SendMessageRequest.interactiveTo(to, interactive.get()));
-                    return Optional.<String>empty();
+                    return Optional.<String> empty();
                 })
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onFailure().recoverWithUni(failure -> {
@@ -102,9 +104,9 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
     @Override
     public Uni<Optional<String>> updateCard(String to, String messageRef, MessageCard card) {
         if (!WhatsAppCardMessages.isFinal(card.state())) {
-            return Uni.createFrom().item(Optional.<String>empty());
+            return Uni.createFrom().item(Optional.<String> empty());
         }
-        return send(to, WhatsAppCardMessages.headline(card)).replaceWith(Optional.<String>empty());
+        return send(to, WhatsAppCardMessages.headline(card)).replaceWith(Optional.<String> empty());
     }
 
     /**
@@ -121,7 +123,7 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
     }
 
     private Uni<Optional<String>> sendCardText(String to, MessageCard card) {
-        return send(to, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String>empty());
+        return send(to, CardTextRenderer.render(card, supportedFormat())).replaceWith(Optional.<String> empty());
     }
 
     private String bearer() {

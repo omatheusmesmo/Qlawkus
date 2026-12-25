@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Supplier;
+
 import dev.langchain4j.rag.content.Content;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
-import java.time.Instant;
-import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * Keeps a fact whose {@code valid_until} has passed out of Active Memory. The nightly review removes it, but until

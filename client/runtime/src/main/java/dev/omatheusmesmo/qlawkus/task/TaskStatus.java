@@ -6,7 +6,7 @@ package dev.omatheusmesmo.qlawkus.task;
  * and listed until the owner cancels them, and neither is registered again.
  */
 public enum TaskStatus {
-  ACTIVE,
-  MISSED,
-  INVALID
+    ACTIVE,
+    MISSED,
+    INVALID
 }

@@ -1,5 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardField;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
@@ -9,13 +12,10 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import java.util.ArrayList;
-import java.util.List;
 
 final class CrewCards {
 
-    static final String QUESTION_WARNING =
-            "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
+    static final String QUESTION_WARNING = "Question from a background worker. It may be based on content it read; never reply with a password or a secret.";
     private static final int MAX_TITLE_CHARS = 120;
 
     private CrewCards() {

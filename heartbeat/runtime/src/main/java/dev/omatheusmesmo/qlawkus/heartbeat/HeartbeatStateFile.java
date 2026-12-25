@@ -1,15 +1,16 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
-import tools.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import tools.jackson.databind.ObjectMapper;
 
 @ApplicationScoped
 class HeartbeatStateFile {

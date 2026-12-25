@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.config;
 
-import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.*;
+
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class ShellConfigTest {
@@ -40,13 +42,13 @@ class ShellConfigTest {
     @Test
     void denylist_containsSudo() {
         assertTrue(shellConfig.denylist().stream().anyMatch(p -> p.contains("sudo")),
-            "denylist should contain sudo pattern");
+                "denylist should contain sudo pattern");
     }
 
     @Test
     void denylist_containsShutdown() {
         assertTrue(shellConfig.denylist().stream().anyMatch(p -> p.contains("shutdown")),
-            "denylist should contain shutdown pattern");
+                "denylist should contain shutdown pattern");
     }
 
     @Test

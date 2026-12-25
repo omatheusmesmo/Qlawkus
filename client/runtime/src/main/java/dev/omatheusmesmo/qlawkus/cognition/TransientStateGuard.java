@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.omatheusmesmo.qlawkus.config.FactsConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.FactsConfig;
 
 /**
  * Tells whether a statement is about the state of the environment right now (a tool not authenticated, a
@@ -15,7 +17,8 @@ import java.util.stream.Collectors;
  * have", optionally with "not", "currently", "still" or "now", and then by a state word. Both lists come from
  * {@link FactsConfig}, so an owner can widen or narrow them, and an empty list turns the check off.
  *
- * <p>It is a backstop for the extractor prompt and the remember tool's own instructions, not a classifier: a
+ * <p>
+ * It is a backstop for the extractor prompt and the remember tool's own instructions, not a classifier: a
  * statement such as "User works with Docker and is available on weekdays" matches too, and the remember tool
  * says why it refused so the model can restate it.
  */

@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
+import org.eclipse.microprofile.config.spi.ConfigSource;
+
 import dev.omatheusmesmo.qlawkus.config.NamedDatasourceConfigSource;
 import io.smallrye.config.ConfigSourceContext;
 import io.smallrye.config.ConfigSourceFactory;
-import org.eclipse.microprofile.config.spi.ConfigSource;
 
 /**
  * Turns the Google database on when its URL is configured at boot and leaves it off otherwise, so the

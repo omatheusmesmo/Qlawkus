@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
 
 /**
  * Puts {@code configureMcpConnection} behind the owner's durable approval while

@@ -1,25 +1,30 @@
 package dev.omatheusmesmo.qlawkus.config;
 
-import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
-import io.smallrye.config.ConfigSourceContext;
-import io.smallrye.config.ConfigValue;
-import io.smallrye.config.PropertiesConfigSource;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+
 import org.eclipse.microprofile.config.spi.ConfigSource;
+
+import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
+import io.smallrye.config.ConfigSourceContext;
+import io.smallrye.config.ConfigValue;
+import io.smallrye.config.PropertiesConfigSource;
 
 /**
  * Switches a tool's own named database on once the operator gives it a URL, so an extension that owns a
  * datasource can ride in the published image without a database to migrate.
  *
- * <p>The published image is built with no URL for these datasources, which leaves them, their Hibernate ORM
+ * <p>
+ * The published image is built with no URL for these datasources, which leaves them, their Hibernate ORM
  * persistence unit and their Flyway at Quarkus' inactive default. A URL that arrives at boot (the
- * {@code QUARKUS_DATASOURCE_<NAME>_JDBC_URL} variable or the console keystore) is passed on as the datasource URL and turns the three on explicitly.
+ * {@code QUARKUS_DATASOURCE_<NAME>_JDBC_URL} variable or the console keystore) is passed on as the datasource URL and turns the
+ * three on explicitly.
  * Without one all three are switched off explicitly, because the persistence unit would otherwise fail the
- * boot looking for its datasource, except outside {@code prod} while dev services may still provide the database. The keystore is not visible to a plain factory, see
+ * boot looking for its datasource, except outside {@code prod} while dev services may still provide the database. The keystore
+ * is not visible to a plain factory, see
  * {@link KeystoreSecretConfigSourceFactory#withStoredSecrets}.
  */
 public final class NamedDatasourceConfigSource {

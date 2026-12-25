@@ -1,24 +1,23 @@
 package dev.omatheusmesmo.qlawkus.composition.plugin;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.util.List;
 
 import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Model;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 class PomComposerTest {
 
-    private static final Capability BRAG =
-            new Capability("brag", new Coordinates("dev.omatheusmesmo", "qlawkus-tools-brag"));
-    private static final Capability SKILL_HUB =
-            new Capability("skill-hub", new Coordinates("dev.omatheusmesmo", "qlawkus-tools-skill-hub"));
-    private static final Capability DISCORD =
-            new Capability("messaging.discord", new Coordinates("dev.omatheusmesmo", "qlawkus-messaging-discord"));
+    private static final Capability BRAG = new Capability("brag", new Coordinates("dev.omatheusmesmo", "qlawkus-tools-brag"));
+    private static final Capability SKILL_HUB = new Capability("skill-hub",
+            new Coordinates("dev.omatheusmesmo", "qlawkus-tools-skill-hub"));
+    private static final Capability DISCORD = new Capability("messaging.discord",
+            new Coordinates("dev.omatheusmesmo", "qlawkus-messaging-discord"));
 
     private static Resolution resolution(List<Capability> selected, List<Capability> excluded) {
         return new Resolution(selected, excluded, List.of());

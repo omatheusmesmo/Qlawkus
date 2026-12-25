@@ -1,23 +1,26 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.jboss.jandex.DotName;
+import org.jboss.jandex.IndexView;
+
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.RemovedResourceBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.maven.dependency.ResolvedDependency;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import org.jboss.jandex.DotName;
-import org.jboss.jandex.IndexView;
 
 /**
  * Leaves the token tables of jtokkit out of the package when nothing reads them. LangChain4j's OpenAI module
  * brings the library for {@code OpenAiTokenCountEstimator}, and its Quarkus extension bundles the four tables,
  * 6.6 MB, in every native image. The agent never counts tokens with it.
  *
- * <p>An application whose own classes use the estimator or the library keeps the tables.
+ * <p>
+ * An application whose own classes use the estimator or the library keeps the tables.
  */
 class TokenizerTablesProcessor {
 

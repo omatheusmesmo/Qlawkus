@@ -1,14 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
-import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.config.Config;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticsContributor;
+import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
 
 @ApplicationScoped
 public class MessagingDiagnostics implements DiagnosticsContributor {

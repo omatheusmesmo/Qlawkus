@@ -7,7 +7,8 @@ import java.util.function.Supplier;
  * approval mode is {@code hitl} refuses to write unless this mark is set, so a model that passes
  * {@code confirm=true} to a tool that was somehow not behind the gate still changes nothing.
  *
- * <p>The mark lives on the calling thread only and is cleared when the call returns, so it never
+ * <p>
+ * The mark lives on the calling thread only and is cleared when the call returns, so it never
  * reaches another turn or another thread.
  */
 public final class ApprovedExecution {

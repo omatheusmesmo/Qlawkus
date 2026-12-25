@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import io.quarkus.security.Authenticated;
-import io.smallrye.common.annotation.Blocking;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
@@ -13,9 +14,11 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.Map;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import io.quarkus.security.Authenticated;
+import io.smallrye.common.annotation.Blocking;
 
 /** Authenticated control plane; all validation, persistence and client lifecycle live in the registry. */
 @Path("/api/admin/mcp/connections")

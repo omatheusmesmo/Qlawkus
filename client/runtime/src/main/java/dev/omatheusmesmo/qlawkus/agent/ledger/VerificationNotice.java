@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 
 /**
  * Writes, from program state, the line that tells the owner a conversation's last build or test run is still

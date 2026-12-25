@@ -1,14 +1,8 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.dto.CreateSessionRequest;
-import dev.omatheusmesmo.qlawkus.dto.SessionContextItem;
-import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
-import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
-import dev.omatheusmesmo.qlawkus.session.Lifetime;
-import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
-import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -20,9 +14,18 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.Map;
+
 import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import dev.omatheusmesmo.qlawkus.dto.CreateSessionRequest;
+import dev.omatheusmesmo.qlawkus.dto.SessionContextItem;
+import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
+import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
+import dev.omatheusmesmo.qlawkus.session.SessionStatus;
+import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
+import io.quarkus.security.Authenticated;
 
 /**
  * Authenticated session management for scripts and the console. Lists, creates and closes task sessions

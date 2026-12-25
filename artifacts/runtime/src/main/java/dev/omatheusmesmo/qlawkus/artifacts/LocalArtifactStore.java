@@ -1,11 +1,5 @@
 package dev.omatheusmesmo.qlawkus.artifacts;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import io.quarkus.scheduler.Scheduled;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -26,6 +20,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import io.quarkus.scheduler.Scheduled;
 
 /** Each artifact is one atomic file. Listing reads only the metadata header. */
 @ApplicationScoped
@@ -53,10 +55,12 @@ class LocalArtifactStore implements ArtifactLibrary {
     synchronized ArtifactHandle save(String owner, Destination destination, WorkspaceArtifact.File file) throws IOException {
         Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         List<ArtifactHandle> live = scan(now, null);
-        if (live.size() >= MAX_COUNT || live.stream().mapToLong(ArtifactHandle::size).sum() + file.bytes().length > MAX_TOTAL_BYTES) {
+        if (live.size() >= MAX_COUNT
+                || live.stream().mapToLong(ArtifactHandle::size).sum() + file.bytes().length > MAX_TOTAL_BYTES) {
             throw new IllegalArgumentException("Artifact storage is full. Try after older files expire.");
         }
-        var handle = new ArtifactHandle(UUID.randomUUID(), file.name(), file.mediaType(), file.bytes().length, now, now.plus(TTL));
+        var handle = new ArtifactHandle(UUID.randomUUID(), file.name(), file.mediaType(), file.bytes().length, now,
+                now.plus(TTL));
         ensureDirectory();
         Path staging = Files.createTempFile(directory, "artifact-", ".part");
         try {
@@ -155,7 +159,8 @@ class LocalArtifactStore implements ArtifactLibrary {
 
     private void ensureDirectory() throws IOException {
         if (!directoryExists()) {
-            Files.createDirectories(directory, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            Files.createDirectories(directory,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
     }
 

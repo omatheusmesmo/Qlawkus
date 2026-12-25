@@ -2,8 +2,6 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.langchain4j.exception.RateLimitException;
-import io.quarkiverse.langchain4j.QuarkusHttpException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,7 +12,11 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.exception.RateLimitException;
+import io.quarkiverse.langchain4j.QuarkusHttpException;
 
 class RateLimitAwareBackoffTest {
 

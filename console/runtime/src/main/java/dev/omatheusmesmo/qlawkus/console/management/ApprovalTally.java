@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import java.util.Collection;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 
 /**
  * The four counts on the approvals page. A request that was approved counts while it runs and after it ran;

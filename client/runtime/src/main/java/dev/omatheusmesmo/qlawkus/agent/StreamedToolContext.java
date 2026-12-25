@@ -1,24 +1,28 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.InjectableContext.ContextState;
 import io.quarkus.arc.ManagedContext;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Carries the caller's context onto the threads a streamed turn runs its tools on.
  *
- * <p>A streamed turn returns before its tool loop runs, and the loop continues on the model client's
+ * <p>
+ * A streamed turn returns before its tool loop runs, and the loop continues on the model client's
  * callback thread, which has neither the caller's request context nor its {@link AgentDeliveryContext}.
  * {@link AgentStream} captures both on the caller's thread when the turn starts, keyed by the
  * conversation, and releases them when the turn ends. Each tool call then restores them for its own
  * duration through {@link #enter(Object)}, so a tool sees the same context it would on the synchronous
  * path, and the executing thread is left as it was found.
  *
- * <p>With no request context on the caller a fresh one is used and terminated afterwards, so
+ * <p>
+ * With no request context on the caller a fresh one is used and terminated afterwards, so
  * {@code @RequestScoped} beans still work for that call without outliving it. A thread that already has
  * its own request context keeps it (see {@link #enter(Object)}).
  */

@@ -4,12 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -17,9 +11,17 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class PermissionProposalToolTest {
 

@@ -1,8 +1,16 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.Retry;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
@@ -10,25 +18,21 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 import io.quarkus.logging.Log;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.faulttolerance.Retry;
-
-import java.time.temporal.ChronoUnit;
-import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * Submits a code-review response on a GitHub PR using the {@code gh pr review} CLI.
  *
- * <p>Supports three review types:
+ * <p>
+ * Supports three review types:
  * <ul>
- *   <li>{@code APPROVE} — approve the PR</li>
- *   <li>{@code REQUEST_CHANGES} — request changes (body required)</li>
- *   <li>{@code COMMENT} — leave a comment without approving or blocking</li>
+ * <li>{@code APPROVE} — approve the PR</li>
+ * <li>{@code REQUEST_CHANGES} — request changes (body required)</li>
+ * <li>{@code COMMENT} — leave a comment without approving or blocking</li>
  * </ul>
  */
 @QlawTool
@@ -64,8 +68,7 @@ public class ReviewResponseTool implements ApprovalSummary {
     public CommandResult submitReview(
             @P("Pull request number") int prNumber,
             @P("Review type: APPROVE, REQUEST_CHANGES, or COMMENT") String reviewType,
-            @P(value = "Review body / comment text. Required when reviewType is REQUEST_CHANGES.", required = false)
-            String body) {
+            @P(value = "Review body / comment text. Required when reviewType is REQUEST_CHANGES.", required = false) String body) {
 
         ReviewType type;
         try {
@@ -92,7 +95,8 @@ public class ReviewResponseTool implements ApprovalSummary {
             Log.warnf("REVIEW_RESPONSE | pr=%d type=%s gave up after retries: %s", prNumber, type, e.getMessage());
             return reject("gh pr review kept failing transiently: " + e.getMessage());
         }
-        Log.infof("REVIEW_RESPONSE | pr=%d type=%s exit=%d duration=%dms", prNumber, type, result.exitCode(), result.durationMs());
+        Log.infof("REVIEW_RESPONSE | pr=%d type=%s exit=%d duration=%dms", prNumber, type, result.exitCode(),
+                result.durationMs());
         return result;
     }
 
@@ -102,9 +106,7 @@ public class ReviewResponseTool implements ApprovalSummary {
      * as-is on the first try; only a failure that {@link #TRANSIENT_FAILURE} recognizes as transient
      * is turned into an exception so {@code @Retry} sees it and tries again.
      */
-    @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
-            jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-            retryOn = TransientHttpException.class)
+    @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = TransientHttpException.class)
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
     CommandResult runReviewCommand(String command) {
         CommandResult result = shellTool.runCommand(command, null, TIMEOUT_SECONDS);
@@ -147,6 +149,8 @@ public class ReviewResponseTool implements ApprovalSummary {
     }
 
     enum ReviewType {
-        APPROVE, REQUEST_CHANGES, COMMENT
+        APPROVE,
+        REQUEST_CHANGES,
+        COMMENT
     }
 }

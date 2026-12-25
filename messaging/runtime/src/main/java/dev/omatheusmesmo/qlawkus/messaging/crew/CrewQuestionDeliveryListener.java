@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.crew;
 
+import java.time.Duration;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.ObservesAsync;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.ObservesAsync;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.time.Duration;
 
 /**
  * Delivers a worker question card to the crew's chat (or companion Discord thread), records the platform message

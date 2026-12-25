@@ -2,11 +2,12 @@ package dev.omatheusmesmo.qlawkus.decision;
 
 import java.util.Optional;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.decision.DecisionModel;
 import io.quarkiverse.langchain4j.ModelName;
 import io.smallrye.common.annotation.Identifier;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 /**
  * Picks the decision model at runtime, so one published image serves both. Ollama wins when it is on and never

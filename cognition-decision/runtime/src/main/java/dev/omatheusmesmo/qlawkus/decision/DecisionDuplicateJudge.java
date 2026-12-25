@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.decision;
 
-import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Timeout;
+
+import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 
 /**
  * Tells the nightly memory review whether two close facts are one fact said twice. The question is

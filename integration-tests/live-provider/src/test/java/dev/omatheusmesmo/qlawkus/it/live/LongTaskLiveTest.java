@@ -3,6 +3,21 @@ package dev.omatheusmesmo.qlawkus.it.live;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -17,18 +32,6 @@ import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.api.condition.EnabledIf;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
  * The live layer of the long-task scenario (#1030): the same 45 round task as the deterministic layer, compacted by
@@ -37,7 +40,8 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  * the reason the build is red. Model output varies, so the numbers are a measurement for
  * {@code agents/cognition-memory.md} and never a gate: the test passes whenever the answers are not empty.
  *
- * <p>It runs only when asked, with {@code -D}{@value #RUNS_PROPERTY}{@code =N} on top of a real key, because the push
+ * <p>
+ * It runs only when asked, with {@code -D}{@value #RUNS_PROPERTY}{@code =N} on top of a real key, because the push
  * and nightly builds already run this module with one and a run is about six model calls: five summaries and the
  * answer. The context window is the 24000 tokens the deterministic layer uses, so a tool output is the same share of
  * it as in production.

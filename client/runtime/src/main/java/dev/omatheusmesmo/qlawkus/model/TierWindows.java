@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.OptionalInt;
+
+import org.eclipse.microprofile.config.ConfigProvider;
+
 import dev.langchain4j.model.chat.request.ChatRequest;
 import io.quarkus.logging.Log;
-import java.util.OptionalInt;
-import org.eclipse.microprofile.config.ConfigProvider;
 
 /**
  * The context window of each chat tier, and the one place where a request is fitted to it, so that a call is measured
@@ -11,8 +13,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
  */
 record TierWindows(OptionalInt primary, OptionalInt secondary, OptionalInt fallback) {
 
-    private static final String OLLAMA_NUM_CTX =
-            "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-options.num-ctx";
+    private static final String OLLAMA_NUM_CTX = "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-options.num-ctx";
 
     static TierWindows from(ModelFallbackConfig config) {
         ModelFallbackConfig.ContextWindow windows = config.contextWindow();

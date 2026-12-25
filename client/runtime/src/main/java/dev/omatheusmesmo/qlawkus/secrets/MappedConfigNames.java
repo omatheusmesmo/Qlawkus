@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  * ({@code SRCFG00050 ... does not map to any root}), so a keystore entry such as a misspelt
  * {@code qlawkus.shell.git-emial} stops the process before it binds its port.
  *
- * <p>The answer comes from the {@code quarkus-config-doc} model every extension bundles in its runtime
+ * <p>
+ * The answer comes from the {@code quarkus-config-doc} model every extension bundles in its runtime
  * jar, the same resource the config editor reads, so it reflects the extensions actually on the
  * classpath and needs no list kept by hand. A name outside every mapped root is never rejected: SmallRye
  * does not validate it either. Only the {@code qlawkus} roots count: the framework's own roots

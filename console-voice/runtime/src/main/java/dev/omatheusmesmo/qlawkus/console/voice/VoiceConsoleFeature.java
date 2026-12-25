@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleFeature;
 import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.omatheusmesmo.qlawkus.console.ConsoleFeature;
 
 /**
  * Announces the live voice page to the console, which then links it in the navigation.

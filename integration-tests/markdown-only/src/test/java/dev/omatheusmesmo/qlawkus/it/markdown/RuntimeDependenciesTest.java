@@ -2,9 +2,6 @@ package dev.omatheusmesmo.qlawkus.it.markdown;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.quarkus.bootstrap.app.ApplicationModelSerializer;
-import io.quarkus.bootstrap.util.BootstrapUtils;
-import io.quarkus.maven.dependency.ResolvedDependency;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,7 +11,12 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
+
+import io.quarkus.bootstrap.app.ApplicationModelSerializer;
+import io.quarkus.bootstrap.util.BootstrapUtils;
+import io.quarkus.maven.dependency.ResolvedDependency;
 
 /**
  * Pins what the database-free distribution carries at runtime, so a new library is a reviewed line in

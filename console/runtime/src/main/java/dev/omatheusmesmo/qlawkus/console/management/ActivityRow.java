@@ -17,6 +17,5 @@ public record ActivityRow(
         String destination,
         boolean waitingOnYou,
         String waitingLabel,
-        String approvalHref
-) {
+        String approvalHref) {
 }

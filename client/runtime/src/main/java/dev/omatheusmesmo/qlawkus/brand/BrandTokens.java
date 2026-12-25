@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.brand;
 
-import dev.omatheusmesmo.qlawkus.config.BrandConfig;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
+
+import dev.omatheusmesmo.qlawkus.config.BrandConfig;
 
 /**
  * The resolved brand tokens. Built once from {@link BrandConfig}; a colour that is not {@code #RRGGBB} is

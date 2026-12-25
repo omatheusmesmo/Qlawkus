@@ -6,12 +6,14 @@ import static dev.omatheusmesmo.qlawkus.permission.PermissionLevel.DENY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /**
  * A job is the shell command run in the background, so it is no way around what the owner decided for the

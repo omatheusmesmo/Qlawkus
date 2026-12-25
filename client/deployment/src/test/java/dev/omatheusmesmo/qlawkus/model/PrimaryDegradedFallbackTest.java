@@ -1,9 +1,24 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
+
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.exception.InvalidRequestException;
 import dev.langchain4j.model.chat.ChatModel;
@@ -14,18 +29,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A primary the provider reports as a {@code DEGRADED} function through an HTTP 400, driven through the
@@ -78,7 +81,8 @@ class PrimaryDegradedFallbackTest {
                 .atPriority(1)
                 .withRequestBody(modelIs(PRIMARY))
                 .willReturn(WireMock.aResponse().withStatus(400).withHeader("Content-Type", "application/json")
-                        .withBody("{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'example': DEGRADED function cannot be invoked\"}"))));
+                        .withBody(
+                                "{\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id 'example': DEGRADED function cannot be invoked\"}"))));
         stubCompletion(SECONDARY, "from-secondary");
 
         ChatResponse response = chatModel.chat(request());

@@ -1,7 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.mcp;
 
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
@@ -10,11 +14,7 @@ import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.runtime.configuration.DurationConverter;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import io.vertx.core.Vertx;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.json.JsonMapper;
 
 final class McpFixture implements AutoCloseable {
     final Vertx vertx;
@@ -45,7 +45,8 @@ final class McpFixture implements AutoCloseable {
                 .withDefaultValue("qlawkus.secrets.keystore-password", "fixture-store-password")
                 .withDefaultValue("qlawkus.mcp.allow-private-endpoints", "true")
                 .withDefaultValue("qlawkus.mcp.discovery-timeout", "2s");
-        for (int i = 0; i < overrides.length; i += 2) builder.withDefaultValue(overrides[i], overrides[i + 1]);
+        for (int i = 0; i < overrides.length; i += 2)
+            builder.withDefaultValue(overrides[i], overrides[i + 1]);
         var smallRye = builder.build();
         secrets = new KeystoreSecretWriter(smallRye.getConfigMapping(SecretsConfig.class));
         config = smallRye.getConfigMapping(McpConfig.class);

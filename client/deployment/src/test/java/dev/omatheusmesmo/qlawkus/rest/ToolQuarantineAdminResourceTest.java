@@ -5,11 +5,13 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 
-import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
-import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class ToolQuarantineAdminResourceTest {

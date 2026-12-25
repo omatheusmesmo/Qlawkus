@@ -11,8 +11,8 @@ final class McpOAuthSummaries {
             .tool("disconnectMcpAuthorization", args -> new ApprovalEffect("Approve disconnecting an MCP server?",
                     "Disconnect " + ApprovalText.quoted(args, "id", "an MCP connection"), "Disconnect", "Keep"),
                     args -> new ApprovalEffect("Aprovar a desconexão de um servidor MCP?",
-                    "Desconectar " + ApprovalText.quoted(args, "id", "uma conexão MCP"),
-                    "Desconectar", "Manter"))
+                            "Desconectar " + ApprovalText.quoted(args, "id", "uma conexão MCP"),
+                            "Desconectar", "Manter"))
             .build();
 
     private McpOAuthSummaries() {

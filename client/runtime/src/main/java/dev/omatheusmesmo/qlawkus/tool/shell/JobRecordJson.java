@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import java.time.Instant;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,7 +42,7 @@ final class JobRecordJson {
         if (node == null || !node.isObject()) {
             throw new IllegalArgumentException("not a job record");
         }
-        for (String required : new String[] {"id", "owner", "startedAt", "state"}) {
+        for (String required : new String[] { "id", "owner", "startedAt", "state" }) {
             if (!node.path(required).isTextual()) {
                 throw new IllegalArgumentException("missing " + required);
             }

@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.omatheusmesmo.qlawkus.config.FactsConfig;
-import dev.omatheusmesmo.qlawkus.store.FactExpiry;
-import dev.omatheusmesmo.qlawkus.store.FactOrigin;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.FactsConfig;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 
 /**
  * Stamps the {@code origin} of a fact and, for one the agent only observed, the instant it stops being valid.

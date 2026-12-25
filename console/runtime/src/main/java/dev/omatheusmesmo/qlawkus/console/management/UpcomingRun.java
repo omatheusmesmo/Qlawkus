@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import io.quarkus.qute.TemplateData;
-
 import java.time.Instant;
+
+import io.quarkus.qute.TemplateData;
 
 /**
  * One line of the Upcoming card: what will run, whether the agent or a background job owns it, and

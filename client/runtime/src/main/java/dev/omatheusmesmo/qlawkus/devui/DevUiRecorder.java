@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.devui;
 
+import java.nio.file.Path;
+
 import io.quarkus.runtime.RuntimeValue;
 import io.quarkus.runtime.annotations.Recorder;
-import java.nio.file.Path;
 
 /**
  * Carries the build-time-resolved location of the application's {@code agent.yml} into the running

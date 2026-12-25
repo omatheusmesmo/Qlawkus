@@ -1,11 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.JobInfo;
-import dev.omatheusmesmo.qlawkus.dto.JobOutput;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledOnOs;
-import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,9 +10,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.stream.Stream;
 
-import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.dto.JobInfo;
+import dev.omatheusmesmo.qlawkus.dto.JobOutput;
 
 /**
  * Jobs are bounded: how many run at once, how long one runs, how much of its output is kept, and how long a
@@ -48,7 +49,8 @@ class JobLimitsTest {
     void aFinishedJobFreesItsSlot() throws Exception {
         JobRegistry jobs = new JobFixture(root).registry(limits(1, Duration.ofHours(1), 1 << 20, Duration.ofHours(1)));
         JobInfo first = jobs.start("conversation-a", "true", null, "first");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", first.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", first.id()).state()));
 
         assertEquals("running", jobs.start("conversation-a", "sleep 30", null, "second").state());
         jobs.stopAll("test");
@@ -58,8 +60,10 @@ class JobLimitsTest {
     void outputPastTheCapKeepsTheTailAndSaysWhatWasDropped() throws Exception {
         JobFixture fixture = new JobFixture(root);
         JobRegistry jobs = fixture.registry(limits(4, Duration.ofHours(1), 400, Duration.ofHours(1)));
-        JobInfo started = jobs.start("conversation-a", "i=1; while [ $i -le 200 ]; do echo line-$i; i=$((i+1)); done", null, "noisy");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
+        JobInfo started = jobs.start("conversation-a", "i=1; while [ $i -le 200 ]; do echo line-$i; i=$((i+1)); done", null,
+                "noisy");
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
 
         JobOutput output = jobs.output("conversation-a", started.id(), 0L, 100_000);
 
@@ -74,7 +78,8 @@ class JobLimitsTest {
         JobRegistry jobs = new JobFixture(root).registry(limits(4, Duration.ofMillis(400), 1 << 20, Duration.ofHours(1)));
         JobInfo started = jobs.start("conversation-a", "sleep 60", null, "forever");
 
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
 
         assertEquals("timed_out", jobs.status("conversation-a", started.id()).state());
     }
@@ -84,7 +89,8 @@ class JobLimitsTest {
         JobFixture fixture = new JobFixture(root);
         JobRegistry jobs = fixture.registry(limits(4, Duration.ofHours(1), 1 << 20, Duration.ofMillis(200)));
         JobInfo started = jobs.start("conversation-a", "echo done", null, "short-lived");
-        await().atMost(Duration.ofSeconds(10)).until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !"running".equals(jobs.status("conversation-a", started.id()).state()));
 
         Thread.sleep(400);
 

@@ -13,7 +13,8 @@ import java.util.Objects;
  * transcript is stored under, so the transcript stays in the working memory store and this record carries
  * only the facts about it.
  *
- * <p>Every instant is truncated to microseconds, the precision PostgreSQL keeps, so a session reads back from
+ * <p>
+ * Every instant is truncated to microseconds, the precision PostgreSQL keeps, so a session reads back from
  * any backend equal to the one that was saved.
  *
  * @param id the chat memory id, also the file name in the markdown store
@@ -67,7 +68,9 @@ public record Session(
         bindings = bindings == null ? List.of() : List.copyOf(bindings);
     }
 
-    /** Whether this session is attached to exactly this chat and thread; a {@code null} thread matches only a {@code null} one. */
+    /**
+     * Whether this session is attached to exactly this chat and thread; a {@code null} thread matches only a {@code null} one.
+     */
     public boolean isBoundTo(String providerId, String chatId, String threadId) {
         return bindings.stream().anyMatch(binding -> binding.providerId().equals(providerId)
                 && binding.chatId().equals(chatId) && Objects.equals(binding.threadId(), threadId));

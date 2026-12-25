@@ -7,16 +7,18 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import io.smallrye.mutiny.Uni;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import io.smallrye.mutiny.Uni;
 
 class SlackWebhookSecurityTest {
 

@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.reread;
 
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -12,9 +16,6 @@ import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderRequest;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * One conversation driven the way the tool loop drives it, without a model: each call runs through the real tool

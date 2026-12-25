@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class WorkspaceConfinementTest {
@@ -65,14 +67,14 @@ class WorkspaceConfinementTest {
     void getWorkspaceEnv_returnsUnmodifiable() {
         Map<String, String> env = workspaceConfinement.getWorkspaceEnv();
         assertThrows(UnsupportedOperationException.class, () -> env.put("key", "value"),
-            "Workspace env should be unmodifiable");
+                "Workspace env should be unmodifiable");
     }
 
     @Test
     void reloadEnv_returnsUnmodifiable() {
         Map<String, String> env = workspaceConfinement.reloadEnv();
         assertThrows(UnsupportedOperationException.class, () -> env.put("key", "value"),
-            "Reloaded env should be unmodifiable");
+                "Reloaded env should be unmodifiable");
     }
 
     @Test
@@ -139,7 +141,7 @@ class WorkspaceConfinementTest {
     @Test
     void isRestrictToWorkspace_defaultIsTrue() {
         assertTrue(workspaceConfinement.isRestrictToWorkspace(),
-            "restrictToWorkspace should default to true");
+                "restrictToWorkspace should default to true");
     }
 
     @Test
@@ -176,7 +178,7 @@ class WorkspaceConfinementTest {
             Map<String, String> env = workspaceConfinement.getWorkspaceEnv();
             if (created || !env.isEmpty()) {
                 assertTrue(env.containsKey("TEST_KEY") || env.size() >= 0,
-                    "Env should be loaded from .qlawkus.env");
+                        "Env should be loaded from .qlawkus.env");
             }
         } finally {
             if (created) {

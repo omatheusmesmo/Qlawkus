@@ -17,8 +17,7 @@ public record ApprovalView(
         String decidedAt,
         String decidedBy,
         String resultSummary,
-        String arguments
-) {
+        String arguments) {
 
     public static ApprovalView summary(ApprovalRequest request) {
         return of(request, null);

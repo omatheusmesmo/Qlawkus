@@ -3,29 +3,34 @@ package dev.omatheusmesmo.qlawkus.it.consolevoice;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.common.http.TestHTTPResource;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.websockets.next.BasicWebSocketConnector;
-import jakarta.inject.Inject;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.common.http.TestHTTPResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.websockets.next.BasicWebSocketConnector;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Drives the registered model chain and live voice socket against local model fixtures. */
 @QuarkusTest
 @ConnectWireMock
 class VoiceDecisionLanguageTest {
     private static final String DECISION_PATH = "/api/chat";
-    @TestHTTPResource("/") URI base;
-    @Inject BasicWebSocketConnector connector;
+    @TestHTTPResource("/")
+    URI base;
+    @Inject
+    BasicWebSocketConnector connector;
     WireMock wiremock;
 
     @BeforeEach
@@ -50,7 +55,8 @@ class VoiceDecisionLanguageTest {
                     .filter(event -> event.path("type").asString().equals("transcript"))
                     .findFirst().orElseThrow().path("text").asString());
         }
-        var requests = wiremock.find(postRequestedFor(urlEqualTo(DECISION_PATH)).withRequestBody(containing("LANGUAGE_DECISION")));
+        var requests = wiremock
+                .find(postRequestedFor(urlEqualTo(DECISION_PATH)).withRequestBody(containing("LANGUAGE_DECISION")));
         assertEquals(1, requests.size());
         JsonNode request = JsonMapper.builder().build().readTree(requests.getFirst().getBodyAsString());
         assertEquals("gemma4:e2b", request.path("model").asString());

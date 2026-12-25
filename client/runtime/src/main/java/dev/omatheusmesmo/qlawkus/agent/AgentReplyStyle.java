@@ -9,7 +9,10 @@ import java.util.Locale;
  */
 public record AgentReplyStyle(Format format, String language, boolean languageRequired) {
 
-    public enum Format { TEXT, SPEECH }
+    public enum Format {
+        TEXT,
+        SPEECH
+    }
 
     public static final AgentReplyStyle DEFAULT = new AgentReplyStyle(Format.TEXT, null);
 
@@ -29,7 +32,8 @@ public record AgentReplyStyle(Format format, String language, boolean languageRe
 
     public String systemContext() {
         String languageContext = language == null || !languageRequired ? "" : languageContext();
-        if (format != Format.SPEECH) return languageContext;
+        if (format != Format.SPEECH)
+            return languageContext;
         return "\n\n## Spoken conversation\n\n"
                 + "Use plain text in short, conversational sentences. The same words are displayed and "
                 + "spoken aloud. Use words such as first and next when order matters. Explain code and "

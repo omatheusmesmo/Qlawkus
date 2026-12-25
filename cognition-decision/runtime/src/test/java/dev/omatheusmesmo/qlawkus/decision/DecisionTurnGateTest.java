@@ -2,11 +2,14 @@ package dev.omatheusmesmo.qlawkus.decision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Optional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
@@ -22,8 +25,6 @@ import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 
 class DecisionTurnGateTest {
 
@@ -45,7 +46,8 @@ class DecisionTurnGateTest {
 
     @Test
     void disabledGatePassesWithoutAClient() {
-        var gate = gate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {}), new AgentMeters(registry));
+        var gate = gate(new Settings(false, 0.5), new NvidiaDecisionModel(new ChatModel() {
+        }), new AgentMeters(registry));
         assertTrue(gate.worthIt(DURABLE, List.of(UserMessage.from("hello"))));
     }
 
@@ -96,7 +98,8 @@ class DecisionTurnGateTest {
             public ChatResponse chat(ChatRequest request) {
                 return ChatResponse.builder().aiMessage(AiMessage.from("unrelated"))
                         .metadata(metadata(token("\nUnrelatedAnswerBeyondTwentyCharacters", 0.7),
-                                token("Yes", 0.7), token("No", 0.3))).build();
+                                token("Yes", 0.7), token("No", 0.3)))
+                        .build();
             }
         };
         var gate = gate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model"), new AgentMeters(registry));

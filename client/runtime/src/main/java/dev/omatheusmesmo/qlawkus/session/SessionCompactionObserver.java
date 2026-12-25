@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import io.quarkiverse.langchain4j.compaction.CompactionReport;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
+
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
 
 @ApplicationScoped
 class SessionCompactionObserver {

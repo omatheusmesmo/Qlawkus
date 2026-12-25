@@ -1,6 +1,20 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.exception.HttpException;
@@ -11,24 +25,14 @@ import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * A permanent answer from the primary embedding endpoint must fail loudly rather than reach the
  * fallback. A fallback embedding comes from a different model, so its vector lands in a different
  * space from everything already stored: recall would silently degrade instead of the turn failing.
  *
- * <p>Driven through the real upstream {@code OpenAiEmbeddingModel} against a stub answering 410, the
+ * <p>
+ * Driven through the real upstream {@code OpenAiEmbeddingModel} against a stub answering 410, the
  * status NVIDIA returns for a retired model, so the exception mapping the guard relies on is the one
  * the provider actually produces rather than one a test constructs.
  */
@@ -90,7 +94,7 @@ class FallbackEmbeddingModelTest {
             @Override
             public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
                 calls.incrementAndGet();
-                return Response.from(List.of(Embedding.from(new float[] {1f})));
+                return Response.from(List.of(Embedding.from(new float[] { 1f })));
             }
         };
     }

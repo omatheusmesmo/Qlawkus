@@ -1,11 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging.slack;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.Uni;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.Optional;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.HeaderParam;
@@ -14,10 +13,14 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.util.Optional;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.Uni;
 
 /**
  * The two endpoints Slack calls. When a signing secret is configured both check Slack's request signature over
@@ -67,7 +70,8 @@ public class SlackWebhookResource {
             if ("message".equals(inner.type()) && inner.user() != null) {
                 adapter.receive(adapter.mapEvent(inner))
                         .subscribe().with(
-                                r -> {},
+                                r -> {
+                                },
                                 err -> Log.errorf(err, "Slack processing error user=%s", inner.user()));
             }
         }
@@ -90,7 +94,8 @@ public class SlackWebhookResource {
         SlackInteraction interaction = parse(payloadOf(body), SlackInteraction.class);
         if (interaction != null) {
             adapter.handlePress(interaction).subscribe().with(
-                    done -> {},
+                    done -> {
+                    },
                     err -> Log.errorf(err, "Slack button press processing error"));
         }
         return Uni.createFrom().item(Response.ok().build());
@@ -122,5 +127,6 @@ public class SlackWebhookResource {
         }
     }
 
-    record ChallengeResponse(@JsonProperty("challenge") String challenge) {}
+    record ChallengeResponse(@JsonProperty("challenge") String challenge) {
+    }
 }

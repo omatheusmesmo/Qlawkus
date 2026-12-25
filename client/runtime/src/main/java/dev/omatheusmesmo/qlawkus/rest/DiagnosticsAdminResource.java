@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
-import dev.omatheusmesmo.qlawkus.ops.StartupReport;
-import io.quarkus.security.Authenticated;
+import java.util.List;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+import dev.omatheusmesmo.qlawkus.ops.StartupReport;
+import io.quarkus.security.Authenticated;
 
 /**
  * The startup report as JSON: what each subsystem runs with and which of them are degraded, the same lines

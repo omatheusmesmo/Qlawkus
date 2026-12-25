@@ -3,9 +3,11 @@ package dev.omatheusmesmo.qlawkus.session;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 
 class CrewSessionIdTest {
 

@@ -6,6 +6,19 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import jakarta.inject.Inject;
+import jakarta.transaction.Status;
+import jakarta.transaction.TransactionManager;
+import jakarta.transaction.Transactional;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -14,16 +27,6 @@ import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.transaction.Status;
-import jakarta.transaction.Transactional;
-import jakarta.transaction.TransactionManager;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Execution;
-import org.junit.jupiter.api.parallel.ExecutionMode;
 
 /**
  * The transaction reaper cancels a transaction after 60 seconds, so a model call made while one is open
@@ -61,7 +64,7 @@ class AchievementDetectionDoesNotHoldTransactionTest {
 
         assertEquals(List.of(Status.STATUS_NO_TRANSACTION, Status.STATUS_NO_TRANSACTION), statuses);
         BragEntry stored = QuarkusTransaction.requiringNew()
-                .call(() -> BragEntry.<BragEntry>find("achievement", "Deployed hotfix to production").firstResult());
+                .call(() -> BragEntry.<BragEntry> find("achievement", "Deployed hotfix to production").firstResult());
         assertEquals("Cut the error rate by 60%", stored.impact);
     }
 

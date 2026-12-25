@@ -1,21 +1,24 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
+import java.nio.file.Path;
+import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.quarkus.runtime.Startup;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
-import jakarta.inject.Inject;
-import java.nio.file.Path;
-import java.util.List;
 
 /**
  * The policy in force: the configuration layer, what the owner changed at runtime, and what extensions
  * suggest, resolved through a {@link PermissionMatrix}. It is the read side; {@link PermissionService}
  * is the only writer and installs each new runtime state here after persisting it.
  *
- * <p>It starts eagerly so a misspelt operation or an unreadable state file stops the boot instead of
+ * <p>
+ * It starts eagerly so a misspelt operation or an unreadable state file stops the boot instead of
  * surfacing at the first model turn.
  */
 @Startup

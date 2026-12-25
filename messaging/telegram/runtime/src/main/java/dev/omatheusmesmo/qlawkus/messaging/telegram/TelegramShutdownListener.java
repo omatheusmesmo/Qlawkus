@@ -1,18 +1,19 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.time.Duration;
+import java.util.Optional;
+
 import io.quarkus.arc.Arc;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.shutdown.ShutdownListener;
-
-import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Drains the Telegram long-poll thread across both shutdown phases. The split matters: stopping the
  * loop and waiting for it are different operations, and doing them together would make the wait
  * start before the other subsystems have been told to stop.
  *
- * <p>{@code preShutdown} clears the running flag and interrupts the thread, so no further getUpdates
+ * <p>
+ * {@code preShutdown} clears the running flag and interrupts the thread, so no further getUpdates
  * is issued. {@code shutdown} joins it, which is the part the previous {@code @Observes
  * ShutdownEvent} never did: it interrupted and returned, so the process could exit with the poll
  * thread still inside a request.

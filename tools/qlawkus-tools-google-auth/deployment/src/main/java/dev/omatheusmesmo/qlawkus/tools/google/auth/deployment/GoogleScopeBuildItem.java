@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth.deployment;
 
-import io.quarkus.builder.item.MultiBuildItem;
 import java.util.List;
+
+import io.quarkus.builder.item.MultiBuildItem;
 
 /**
  * Declares the OAuth2 scopes required by a present and enabled Google Workspace tool module.

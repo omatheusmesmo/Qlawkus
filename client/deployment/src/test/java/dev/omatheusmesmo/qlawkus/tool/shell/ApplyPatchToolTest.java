@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.FileResult;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.dto.FileResult;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class ApplyPatchToolTest {

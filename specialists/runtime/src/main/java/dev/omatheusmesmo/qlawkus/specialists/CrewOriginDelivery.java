@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.langchain4j.data.message.AiMessage;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 
 /**
  * Writes a crew's closing text into the conversation that started it when there is no messaging chat to

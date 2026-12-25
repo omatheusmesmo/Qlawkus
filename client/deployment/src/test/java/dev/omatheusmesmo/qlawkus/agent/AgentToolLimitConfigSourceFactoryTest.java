@@ -2,11 +2,13 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * Pins the sequential tool-call ceiling that the declarative messaging agent reads (#446). In

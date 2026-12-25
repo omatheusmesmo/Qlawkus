@@ -1,19 +1,20 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.card.CardAction;
-import dev.omatheusmesmo.qlawkus.card.CardKind;
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.card.CardTone;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.OwnedText;
-import dev.omatheusmesmo.qlawkus.card.UntrustedText;
-import dev.omatheusmesmo.qlawkus.card.CardField;
-import dev.omatheusmesmo.qlawkus.card.CardText;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+
+import dev.omatheusmesmo.qlawkus.card.CardAction;
+import dev.omatheusmesmo.qlawkus.card.CardField;
+import dev.omatheusmesmo.qlawkus.card.CardKind;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardText;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 
 /**
  * The owner prompt for a request that waits for a decision, and the payloads of its two decision buttons.

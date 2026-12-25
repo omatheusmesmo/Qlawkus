@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
+
 /** Maps {@link DiagnosticLine} entries into sorted view rows with safe console action links. */
 public final class DiagnosticsViews {
 
-    private static final Pattern CONSOLE_PATH = Pattern.compile("(?:^|[\\s(`\"'])(/console(?:/[a-z-]+)?)(?=$|[\\s).,;:!?\\]}`\"'])");
+    private static final Pattern CONSOLE_PATH = Pattern
+            .compile("(?:^|[\\s(`\"'])(/console(?:/[a-z-]+)?)(?=$|[\\s).,;:!?\\]}`\"'])");
     private static final Set<String> KNOWN_CONSOLE_PATHS = Set.of(
             "/console",
             "/console/chat",
@@ -81,7 +83,8 @@ public final class DiagnosticsViews {
                 || (action.contains("console") && action.contains("authorize"))) {
             return new ActionLink("/console/setup", "Open setup");
         }
-        if (action.contains("qlawkus.") || action.contains("QLAWKUS_") || action.contains("LLM_") || action.contains("QUARKUS_")) {
+        if (action.contains("qlawkus.") || action.contains("QLAWKUS_") || action.contains("LLM_")
+                || action.contains("QUARKUS_")) {
             return new ActionLink("/console/config", "Open config");
         }
         return null;

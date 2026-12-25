@@ -1,14 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
-import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
-import dev.omatheusmesmo.qlawkus.tools.google.drive.model.DriveFile;
-import io.quarkus.rest.client.reactive.ClientExceptionMapper;
-import io.smallrye.faulttolerance.api.ExponentialBackoff;
-import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
-import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+import java.time.temporal.ChronoUnit;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -16,7 +8,15 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 
-import java.time.temporal.ChronoUnit;
+import org.eclipse.microprofile.faulttolerance.Retry;
+import org.eclipse.microprofile.rest.client.annotation.RegisterProvider;
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleAuthHeadersFilter;
+import io.quarkus.rest.client.reactive.ClientExceptionMapper;
+import io.smallrye.faulttolerance.api.ExponentialBackoff;
 
 /**
  * {@code @Retry} covers one API call, not one tool operation. Only {@link TransientHttpException}
@@ -26,9 +26,8 @@ import java.time.temporal.ChronoUnit;
 @Path("/drive/v3/files")
 @RegisterRestClient(configKey = "google-drive-download", baseUri = "https://www.googleapis.com")
 @RegisterProvider(GoogleAuthHeadersFilter.class)
-@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS,
-        jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS,
-        retryOn = {TransientHttpException.class, jakarta.ws.rs.ProcessingException.class})
+@Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = {
+        TransientHttpException.class, jakarta.ws.rs.ProcessingException.class })
 @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
 public interface GoogleDriveDownloadClient {
 

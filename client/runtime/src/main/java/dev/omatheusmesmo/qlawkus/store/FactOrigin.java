@@ -9,33 +9,33 @@ import java.util.Locale;
  */
 public enum FactOrigin {
 
-  OWNER("owner"),
-  OBSERVED("observed"),
-  INFERRED("inferred");
+    OWNER("owner"),
+    OBSERVED("observed"),
+    INFERRED("inferred");
 
-  public static final String KEY = "origin";
+    public static final String KEY = "origin";
 
-  private final String value;
+    private final String value;
 
-  FactOrigin(String value) {
-    this.value = value;
-  }
-
-  public String value() {
-    return value;
-  }
-
-  /** The origin named by {@code text}, ignoring case, or {@code fallback} when it names none of the three. */
-  public static FactOrigin parse(String text, FactOrigin fallback) {
-    if (text == null) {
-      return fallback;
+    FactOrigin(String value) {
+        this.value = value;
     }
-    String normalized = text.strip().toLowerCase(Locale.ROOT);
-    for (FactOrigin origin : values()) {
-      if (origin.value.equals(normalized)) {
-        return origin;
-      }
+
+    public String value() {
+        return value;
     }
-    return fallback;
-  }
+
+    /** The origin named by {@code text}, ignoring case, or {@code fallback} when it names none of the three. */
+    public static FactOrigin parse(String text, FactOrigin fallback) {
+        if (text == null) {
+            return fallback;
+        }
+        String normalized = text.strip().toLowerCase(Locale.ROOT);
+        for (FactOrigin origin : values()) {
+            if (origin.value.equals(normalized)) {
+                return origin;
+            }
+        }
+        return fallback;
+    }
 }

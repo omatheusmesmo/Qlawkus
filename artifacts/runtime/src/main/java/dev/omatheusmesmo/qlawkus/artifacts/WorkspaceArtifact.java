@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.artifacts;
 
-import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
-import dev.omatheusmesmo.qlawkus.tool.shell.ConfinedFileRead;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -17,6 +12,13 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
+import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
+import dev.omatheusmesmo.qlawkus.tool.shell.ConfinedFileRead;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 
 @ApplicationScoped
 class WorkspaceArtifact {
@@ -78,7 +80,8 @@ class WorkspaceArtifact {
             throw new IllegalArgumentException("The artifact exceeds 2 MiB.");
         }
         byte[] bytes;
-        try (var stream = ConfinedFileRead.open(file, () -> {})) {
+        try (var stream = ConfinedFileRead.open(file, () -> {
+        })) {
             bytes = stream.readNBytes(MAX_BYTES + 1);
         }
         if (bytes.length > MAX_BYTES) {

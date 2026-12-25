@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.discordjson.json.ComponentData;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * The Approve and Deny buttons of an approval prompt, and what a press of one means. A press is never a

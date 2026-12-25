@@ -1,5 +1,13 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.RoutingChatMemoryProvider;
@@ -11,12 +19,6 @@ import io.quarkiverse.langchain4j.compaction.Summarizer;
 import io.quarkiverse.langchain4j.compaction.runtime.CompactionConfig;
 import io.quarkiverse.langchain4j.compaction.strategies.AnchoredSummaryStrategy;
 import io.smallrye.common.annotation.Identifier;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Compaction strategy for owner conversations that anchors deterministic {@link TaskCheckpoint} sections across both

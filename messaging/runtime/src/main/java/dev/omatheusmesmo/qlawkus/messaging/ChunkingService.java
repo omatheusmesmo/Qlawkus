@@ -1,10 +1,10 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.util.ArrayList;
 import java.util.List;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 @ApplicationScoped
 public class ChunkingService {
@@ -45,13 +45,16 @@ public class ChunkingService {
 
     private int findSplitBoundary(String text, int start, int end) {
         int paragraphBreak = text.lastIndexOf("\n\n", end);
-        if (paragraphBreak > start) return paragraphBreak;
+        if (paragraphBreak > start)
+            return paragraphBreak;
 
         int lineBreak = text.lastIndexOf('\n', end);
-        if (lineBreak > start) return lineBreak;
+        if (lineBreak > start)
+            return lineBreak;
 
         int spaceBreak = text.lastIndexOf(' ', end);
-        if (spaceBreak > start) return spaceBreak;
+        if (spaceBreak > start)
+            return spaceBreak;
 
         return end;
     }

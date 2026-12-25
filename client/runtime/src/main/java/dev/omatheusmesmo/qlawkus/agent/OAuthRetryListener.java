@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import io.quarkus.arc.Arc;
-import io.quarkus.arc.ManagedContext;
-import io.quarkus.logging.Log;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+
+import io.quarkus.arc.Arc;
+import io.quarkus.arc.ManagedContext;
+import io.quarkus.logging.Log;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 
 /**
  * After a Google OAuth callback completes, re-invokes the agent for the same conversation so it
@@ -17,8 +18,7 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class OAuthRetryListener {
 
-    private static final String RETRY_PROMPT =
-            "Google authorization is now complete. Please continue and complete the request "
+    private static final String RETRY_PROMPT = "Google authorization is now complete. Please continue and complete the request "
             + "I was making before authorization was needed.";
 
     @Inject

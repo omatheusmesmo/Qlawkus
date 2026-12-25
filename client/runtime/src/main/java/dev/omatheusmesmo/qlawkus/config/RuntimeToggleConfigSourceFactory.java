@@ -28,11 +28,13 @@ import io.smallrye.config.PropertiesConfigSource;
  * secrets outrank env so a stored secret wins, toggles yield to env so a deploy-time {@code -D} or
  * environment variable always wins over a persisted toggle.
  *
- * <p>Lenient by design: a missing or malformed manifest, or a missing override file, contributes
+ * <p>
+ * Lenient by design: a missing or malformed manifest, or a missing override file, contributes
  * nothing and never stops boot. The toggle keys are used verbatim as configuration property names
  * (see {@link RuntimeToggles}).
  *
- * <p>An override key that sits under a {@code @ConfigMapping} root but matches none of its properties
+ * <p>
+ * An override key that sits under a {@code @ConfigMapping} root but matches none of its properties
  * is skipped with a warning that names the key and the file, because SmallRye would otherwise stop the
  * boot with {@code SRCFG00050}: a release that removes a property must not lock out an instance whose
  * console saved it earlier. Only this source is forgiving; the same name set in the environment or in

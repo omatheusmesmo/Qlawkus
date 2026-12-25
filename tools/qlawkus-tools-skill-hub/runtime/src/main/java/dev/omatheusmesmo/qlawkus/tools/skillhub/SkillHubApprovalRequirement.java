@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
-import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
-import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
+import java.util.Set;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Set;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequirement;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 
 /**
  * Puts the Skill Hub's writing tools behind the owner's durable approval while
@@ -14,19 +16,19 @@ import java.util.Set;
 @ApplicationScoped
 public class SkillHubApprovalRequirement implements ApprovalRequirement {
 
-  static final Set<String> WRITING_TOOLS = Set.of("installSkill", "installSkillsFromSource",
-      "installSkillFromText", "updateSkill", "publishSkill");
+    static final Set<String> WRITING_TOOLS = Set.of("installSkill", "installSkillsFromSource",
+            "installSkillFromText", "updateSkill", "publishSkill");
 
-  private final SkillHubConfig config;
+    private final SkillHubConfig config;
 
-  @Inject
-  public SkillHubApprovalRequirement(SkillHubConfig config) {
-    this.config = config;
-  }
+    @Inject
+    public SkillHubApprovalRequirement(SkillHubConfig config) {
+        this.config = config;
+    }
 
-  @Override
-  public boolean requires(String toolName) {
-    return config.enabled() && config.approvalMode() == ApprovalMode.HITL
-        && WRITING_TOOLS.contains(toolName);
-  }
+    @Override
+    public boolean requires(String toolName) {
+        return config.enabled() && config.approvalMode() == ApprovalMode.HITL
+                && WRITING_TOOLS.contains(toolName);
+    }
 }

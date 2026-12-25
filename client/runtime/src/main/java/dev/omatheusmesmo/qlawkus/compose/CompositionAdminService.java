@@ -1,17 +1,18 @@
 package dev.omatheusmesmo.qlawkus.compose;
 
-import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
-import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.dto.CompositionState;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
+import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.dto.CompositionState;
 
 /**
  * Owns the composition intent of the running app. It only reads and stages manifests; it never
@@ -19,7 +20,8 @@ import java.nio.file.Path;
  * builder that reads the staged manifest back over the API, so even a compromised admin credential
  * can at most stage a validated manifest, never execute a command.
  *
- * <p>The staged manifest lives inside the app's own persistent state ({@code state.root}), not a
+ * <p>
+ * The staged manifest lives inside the app's own persistent state ({@code state.root}), not a
  * shared volume: the seam to the outside is HTTP, not the filesystem.
  */
 @ApplicationScoped

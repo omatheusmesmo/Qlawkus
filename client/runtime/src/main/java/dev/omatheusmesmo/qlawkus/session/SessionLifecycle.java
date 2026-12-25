@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.session;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
@@ -9,34 +20,29 @@ import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
 
 /**
  * What a conversation does when it has been idle past {@code qlawkus.agent.context-ttl-minutes}, decided by
  * the session's lifetime.
  *
- * <p>A {@link Lifetime#PERSISTENT} session is resumed by the message that ends the silence, which is answered at
+ * <p>
+ * A {@link Lifetime#PERSISTENT} session is resumed by the message that ends the silence, which is answered at
  * once: the summary of what came before is written in the background and reaches the turns that start after it is
  * done. The transcript is never archived or rewritten here, so a summary that fails costs nothing but the notes: the
  * session keeps the summary it had, and the next pause asks for a new one. The main conversation is persistent
  * unless {@code qlawkus.agent.session.main-lifetime} says otherwise.
  *
- * <p>An {@link Lifetime#EPHEMERAL} conversation, and one whose id cannot be a session id
+ * <p>
+ * An {@link Lifetime#EPHEMERAL} conversation, and one whose id cannot be a session id
  * ({@link SessionIds#isStorable}), is archived and starts blank, exactly as before sessions existed. Unattended
  * conversations are never touched.
  *
- * <p>Only an owner-initiated turn ({@link #beginTurn}) suspends, resumes and counts as activity. A routine or a
+ * <p>
+ * Only an owner-initiated turn ({@link #beginTurn}) suspends, resumes and counts as activity. A routine or a
  * scheduled task ({@link #beginBackgroundTurn}) must not keep a session from going idle, nor wake it.
  *
- * <p>A session nobody has recorded yet (the main conversation after an upgrade) is judged by the stamps of its
+ * <p>
+ * A session nobody has recorded yet (the main conversation after an upgrade) is judged by the stamps of its
  * messages, because its synthesized record carries the epoch; the first owner turn records it. A transition
  * runs under a lock per conversation so two messages arriving together summarize once. The summary is a model
  * call, so neither the lock nor a store transaction is held across it: a reset that happens meanwhile withdraws the
@@ -64,7 +70,10 @@ public class SessionLifecycle {
 
         static final TurnStart NONE = new TurnStart(Change.NONE, Duration.ZERO, null, 0);
 
-        /** The one fixed line the owner is shown for this change, or {@code null} when nothing changed. Never carries message text. */
+        /**
+         * The one fixed line the owner is shown for this change, or {@code null} when nothing changed. Never carries message
+         * text.
+         */
         public String announcement() {
             return switch (change) {
                 case RESUMED -> "Resumed " + (title == null ? "the conversation" : "\"" + title + "\"") + " after "

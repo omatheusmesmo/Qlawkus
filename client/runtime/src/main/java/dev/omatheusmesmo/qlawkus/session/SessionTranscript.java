@@ -1,5 +1,14 @@
 package dev.omatheusmesmo.qlawkus.session;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
@@ -9,17 +18,12 @@ import dev.omatheusmesmo.qlawkus.dto.SessionMessage;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.regex.Pattern;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * What a session's owner and assistant said, read from working memory for the sessions API and the console.
  *
- * <p>Only user and assistant text is returned: system messages, tool calls and tool results are left out. The
+ * <p>
+ * Only user and assistant text is returned: system messages, tool calls and tool results are left out. The
  * compaction pipeline stores its summary as a user message ({@code <conversation_summary>} block, sometimes folded
  * in front of the owner's real text), so the block is cut and a message with nothing left is skipped; the page then
  * says {@code compacted}. Text is redacted on read. A cursor is an index into this visible list, which only grows
@@ -42,9 +46,7 @@ public class SessionTranscript {
     public SessionTranscript(
             WorkingMemoryStore store,
             SecretRedactor redactor,
-            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".retention.max-messages",
-                    defaultValue = "2000")
-            int retentionCap) {
+            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".retention.max-messages", defaultValue = "2000") int retentionCap) {
         this.store = store;
         this.redactor = redactor;
         this.retentionCap = retentionCap;

@@ -8,6 +8,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
@@ -27,11 +34,6 @@ import discord4j.core.spec.InteractionCallbackSpec;
 import discord4j.core.spec.InteractionReplyEditSpec;
 import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import reactor.core.publisher.Mono;
 
 class DiscordSlashInteractionTest {
@@ -82,8 +84,8 @@ class DiscordSlashInteractionTest {
 
         adapter.handleDecisionCommand(event, "approve").block();
 
-        ArgumentCaptor<InteractionApplicationCommandCallbackSpec> reply =
-                ArgumentCaptor.forClass(InteractionApplicationCommandCallbackSpec.class);
+        ArgumentCaptor<InteractionApplicationCommandCallbackSpec> reply = ArgumentCaptor
+                .forClass(InteractionApplicationCommandCallbackSpec.class);
         verify(event).reply(reply.capture());
         assertEquals("Not authorized.", reply.getValue().content().get());
         assertTrue(reply.getValue().ephemeral().get());
@@ -113,7 +115,7 @@ class DiscordSlashInteractionTest {
         when(status.getName()).thenReturn("status");
         when(event.getOptions()).thenReturn(List.of(status));
         when(event.deferReply(any(InteractionCallbackSpec.class))).thenReturn(Mono.empty());
-        when(event.editReply(any(InteractionReplyEditSpec.class))).thenReturn(Mono.<Message>empty());
+        when(event.editReply(any(InteractionReplyEditSpec.class))).thenReturn(Mono.<Message> empty());
 
         adapter.handleCrewCommand(event).block();
 
@@ -164,7 +166,7 @@ class DiscordSlashInteractionTest {
         identify(event, "9", userId);
         when(event.deferReply(any(InteractionCallbackSpec.class))).thenReturn(Mono.empty());
         when(event.reply(any(InteractionApplicationCommandCallbackSpec.class))).thenReturn(Mono.empty());
-        when(event.editReply(any(InteractionReplyEditSpec.class))).thenReturn(Mono.<Message>empty());
+        when(event.editReply(any(InteractionReplyEditSpec.class))).thenReturn(Mono.<Message> empty());
         return event;
     }
 

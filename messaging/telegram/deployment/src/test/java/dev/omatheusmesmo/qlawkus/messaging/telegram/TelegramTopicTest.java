@@ -9,22 +9,24 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
+import dev.omatheusmesmo.qlawkus.session.Lifetime;
+import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import dev.omatheusmesmo.qlawkus.session.Lifetime;
-import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class TelegramTopicTest {
 
@@ -113,8 +115,8 @@ class TelegramTopicTest {
 
         adapter.send("7", Optional.of("42"), "hello").await().indefinitely();
 
-        verify(botClient).sendMessage(eq("123:token"), org.mockito.ArgumentMatchers.argThat(request ->
-                request.messageThreadId() != null && request.messageThreadId() == 42L));
+        verify(botClient).sendMessage(eq("123:token"), org.mockito.ArgumentMatchers
+                .argThat(request -> request.messageThreadId() != null && request.messageThreadId() == 42L));
     }
 
     @Test
@@ -123,13 +125,13 @@ class TelegramTopicTest {
                 new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(2L)));
 
         adapter.sendCard("7", Optional.of("42"), dev.omatheusmesmo.qlawkus.card.MessageCard.builder(
-                        dev.omatheusmesmo.qlawkus.card.CardKind.NOTICE, dev.omatheusmesmo.qlawkus.card.CardState.DONE,
-                        "Sessions")
+                dev.omatheusmesmo.qlawkus.card.CardKind.NOTICE, dev.omatheusmesmo.qlawkus.card.CardState.DONE,
+                "Sessions")
                 .line(new dev.omatheusmesmo.qlawkus.card.OwnedText("Pick one"))
                 .build()).await().indefinitely();
 
-        verify(botClient).sendMessage(eq("123:token"), org.mockito.ArgumentMatchers.argThat(request ->
-                request.messageThreadId() != null && request.messageThreadId() == 42L));
+        verify(botClient).sendMessage(eq("123:token"), org.mockito.ArgumentMatchers
+                .argThat(request -> request.messageThreadId() != null && request.messageThreadId() == 42L));
     }
 
     @Test

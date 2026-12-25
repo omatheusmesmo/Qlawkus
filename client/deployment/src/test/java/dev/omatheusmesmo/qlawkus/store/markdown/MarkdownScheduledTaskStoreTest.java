@@ -6,10 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
-import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
-import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,8 +15,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
+import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 
 /**
  * The file store is the record of an agent-created task across a restart, so these pin what a

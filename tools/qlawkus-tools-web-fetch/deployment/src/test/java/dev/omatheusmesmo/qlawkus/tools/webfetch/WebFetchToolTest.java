@@ -5,14 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -21,10 +13,22 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class WebFetchToolTest {
@@ -89,7 +93,7 @@ class WebFetchToolTest {
                 Arrays.fill(big, (byte) 'x');
                 send(exchange, 200, "text/plain", big);
             }
-            case "/image" -> send(exchange, 200, "image/png", new byte[] {1, 2, 3});
+            case "/image" -> send(exchange, 200, "image/png", new byte[] { 1, 2, 3 });
             case "/redirect" -> redirect(exchange, "/page");
             case "/redirect-private" -> redirect(exchange, "http://169.254.169.254/latest/meta-data/");
             case "/redirect-credentials" -> redirect(exchange, "http://user:pw@127.0.0.1/page");

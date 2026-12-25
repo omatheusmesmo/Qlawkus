@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import jakarta.ws.rs.ProcessingException;
 import java.net.SocketTimeoutException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+
+import jakarta.ws.rs.ProcessingException;
 
 /**
  * A model call that was cut off by the client timeout. The REST client reports it as a {@code

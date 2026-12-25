@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store;
 
-import dev.langchain4j.data.message.ChatMessageType;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -11,6 +10,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import dev.langchain4j.data.message.ChatMessageType;
 
 /**
  * Reconciles a stored working-memory sequence against an incoming list written through

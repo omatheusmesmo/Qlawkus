@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.arc.properties.IfBuildProperty;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Test tools that answer a call with the output {@link LongTurnFixture} scripts for the round it is in, whatever

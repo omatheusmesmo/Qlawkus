@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.card.CardTone;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.CardTone;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 
 /** Several requests held in one turn are offered as one card that decides all of them. */
 class ApprovalBatchCardTest {
@@ -35,7 +37,8 @@ class ApprovalBatchCardTest {
 
     private static List<MessageCard> prompts(List<ApprovalRequest> requests) {
         return requests.stream().map(request -> ApprovalCards.prompt(request,
-                Optional.of(ApprovalEffect.of("Approve deleting an event?", "Delete the event \"Meeting " + request.id().charAt(31) + "\"")),
+                Optional.of(ApprovalEffect.of("Approve deleting an event?",
+                        "Delete the event \"Meeting " + request.id().charAt(31) + "\"")),
                 "Asked in chat. Held by your approval settings.")).toList();
     }
 
@@ -97,7 +100,8 @@ class ApprovalBatchCardTest {
         List<ApprovalRequest> pending = requests(ApprovalStatus.PENDING, 2);
         List<MessageCard> prompts = List.of(
                 ApprovalCards.prompt(pending.get(0), Optional.empty(), "Asked in chat. Held by your approval settings."),
-                ApprovalCards.prompt(pending.get(1), Optional.empty(), "Asked by the heartbeat. Held because nobody is watching."));
+                ApprovalCards.prompt(pending.get(1), Optional.empty(),
+                        "Asked by the heartbeat. Held because nobody is watching."));
 
         MessageCard card = ApprovalCards.batch(pending, prompts, null);
 

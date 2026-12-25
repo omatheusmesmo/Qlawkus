@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import java.util.List;
+import java.util.Locale;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardText;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import java.util.List;
-import java.util.Locale;
 
 /**
  * View model for one {@link MessageCard} on a console page: only plain strings, so the template escapes every

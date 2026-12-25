@@ -1,13 +1,5 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
-import dev.omatheusmesmo.qlawkus.agent.ledger.DurableTaskState;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.session.SessionIds;
-import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +8,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.ledger.DurableTaskState;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.session.SessionIds;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
 
 /**
  * File-backed {@link DurableTaskStateStore}, the default backend. Each session's state is one {@code <id>.json} file

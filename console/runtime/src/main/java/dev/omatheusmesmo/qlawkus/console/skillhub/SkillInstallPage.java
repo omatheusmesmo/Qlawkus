@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.console.skillhub;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillUpdates;
-import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * What the install page shows: the per-call and upload caps and the installed skills with their recorded

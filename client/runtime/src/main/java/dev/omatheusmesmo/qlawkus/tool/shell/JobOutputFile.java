@@ -1,7 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import io.quarkus.logging.Log;
-
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -10,6 +8,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
+
+import io.quarkus.logging.Log;
 
 /**
  * The output of one background job, kept in a file so memory stays bounded and a long build can be read in slices.

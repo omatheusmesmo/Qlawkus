@@ -1,29 +1,31 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
+import java.util.Optional;
+import java.util.Set;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Code-review tool exposed to the agent. Provides a single specialized entry point
  * to run the project's local test suite as part of a PR review.
  *
- * <p>Behaviour differs from a raw {@link ShellTool#runCommand} call in three ways:
+ * <p>
+ * Behaviour differs from a raw {@link ShellTool#runCommand} call in three ways:
  * <ul>
- *   <li>The build-tool invocation is constrained to a known allowlist
- *       (mvn, mvnw, gradle, gradlew, npm, yarn, pnpm) — anything else is rejected
- *       before the underlying shell is touched.</li>
- *   <li>The default timeout is 120 seconds, matching the M6 test-runner policy.</li>
- *   <li>Executions are audit-logged with a {@code REVIEW_TEST} marker so they can
- *       be correlated against review activity in monitoring.</li>
+ * <li>The build-tool invocation is constrained to a known allowlist
+ * (mvn, mvnw, gradle, gradlew, npm, yarn, pnpm) — anything else is rejected
+ * before the underlying shell is touched.</li>
+ * <li>The default timeout is 120 seconds, matching the M6 test-runner policy.</li>
+ * <li>Executions are audit-logged with a {@code REVIEW_TEST} marker so they can
+ * be correlated against review activity in monitoring.</li>
  * </ul>
  */
 @QlawTool
@@ -42,8 +44,7 @@ public class CodeReviewTool {
             "npm",
             "yarn",
             "pnpm",
-            "git"
-    );
+            "git");
 
     public static final int INVALID_BUILD_TOOL_EXIT_CODE = -10;
 
@@ -59,8 +60,7 @@ public class CodeReviewTool {
             './mvnw verify -DskipITs', 'npm test'.
             """)
     public CommandResult runLocalTests(
-            @P("Build tool command to execute, e.g. 'mvn test', './mvnw verify', 'npm test'")
-            String buildToolCommand) {
+            @P("Build tool command to execute, e.g. 'mvn test', './mvnw verify', 'npm test'") String buildToolCommand) {
 
         if (buildToolCommand == null || buildToolCommand.isBlank()) {
             return reject("buildToolCommand is required");

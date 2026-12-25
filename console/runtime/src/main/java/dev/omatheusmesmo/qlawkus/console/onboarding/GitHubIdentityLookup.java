@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.rest.client.RestClientBuilder;
-
 import java.net.URI;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.core.Response;
+
+import org.eclipse.microprofile.rest.client.RestClientBuilder;
 
 /** Validates a GitHub token and resolves only the account's public profile fields. */
 @ApplicationScoped

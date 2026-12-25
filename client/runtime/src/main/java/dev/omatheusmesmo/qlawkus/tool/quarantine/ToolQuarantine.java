@@ -1,9 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.quarantine;
 
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
@@ -12,16 +8,24 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
+import io.quarkus.logging.Log;
+
 /**
  * Tracks consecutive failures per tool and withholds a tool from the model once it fails in a row.
  *
- * <p>This is a breaker per tool, kept here rather than on SmallRye's because the open state has to be
+ * <p>
+ * This is a breaker per tool, kept here rather than on SmallRye's because the open state has to be
  * visible to the catalog: {@code QlawToolProvider} asks {@link #isQuarantined} on every turn and leaves
  * the tool out, which a breaker that rejects the call cannot do, since the model would still be offered
  * the tool and keep choosing it. State lives in memory on purpose. A restart is a fresh start for the
  * dependencies too, and a tool that is still broken trips again after one streak.
  *
- * <p>A quarantined tool comes back when its cooldown ends, on probation: the streak resumes one
+ * <p>
+ * A quarantined tool comes back when its cooldown ends, on probation: the streak resumes one
  * failure short of the threshold, so a single failed call quarantines it again and a success clears it.
  */
 @ApplicationScoped

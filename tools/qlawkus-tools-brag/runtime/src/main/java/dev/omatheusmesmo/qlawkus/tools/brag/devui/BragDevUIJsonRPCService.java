@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tools.brag.devui;
 
-import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
-import io.quarkus.narayana.jta.QuarkusTransaction;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.tools.brag.BragEntry;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 
 /**
  * Backs the Brag card, listing what the agent has recorded as achievements. Reads run inside an

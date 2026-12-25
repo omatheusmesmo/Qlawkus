@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.messaging.tts;
 
-import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
 
 class TtsRouterLogTest {
 
@@ -85,7 +86,7 @@ class TtsRouterLogTest {
             if (failure != null) {
                 throw failure;
             }
-            return new byte[] {1, 2, 3};
+            return new byte[] { 1, 2, 3 };
         }
     }
 }

@@ -6,6 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
@@ -14,26 +23,18 @@ import dev.omatheusmesmo.qlawkus.messaging.ProviderRegistry;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionBinding;
 import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class CurrentSessionPerChatTest {
 
     private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
 
     @ParameterizedTest
-    @ValueSource(strings = {"telegram", "whatsapp"})
+    @ValueSource(strings = { "telegram", "whatsapp" })
     void secondNewUnbindsThePreviousSessionForTheSameChat(String providerId) {
         RecordingStore store = new RecordingStore();
         SessionCommands commands = commandsFor(providerId, store);
@@ -53,7 +54,7 @@ class CurrentSessionPerChatTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"telegram", "whatsapp"})
+    @ValueSource(strings = { "telegram", "whatsapp" })
     void confirmationNamesTheActiveSession(String providerId) {
         RecordingStore store = new RecordingStore();
         SessionCommands commands = commandsFor(providerId, store);
@@ -62,7 +63,7 @@ class CurrentSessionPerChatTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"telegram", "whatsapp"})
+    @ValueSource(strings = { "telegram", "whatsapp" })
     void taskRepliesGetAPrefixOnPlainChannels(String providerId) {
         SessionStore sessions = mock(SessionStore.class);
         ProviderRegistry providers = mock(ProviderRegistry.class);

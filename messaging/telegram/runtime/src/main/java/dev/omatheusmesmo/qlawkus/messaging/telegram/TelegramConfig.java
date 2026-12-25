@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.util.Optional;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-
-import java.util.Optional;
 
 @ConfigRoot(phase = ConfigPhase.RUN_TIME)
 @ConfigMapping(prefix = "qlawkus.messaging.telegram")
@@ -53,6 +53,7 @@ public interface TelegramConfig {
      * When true, the adapter declares {@link dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature#TOPICS},
      * maps {@code message_thread_id} on updates, sends replies into topics, and opens a forum topic on
      * {@code /new}. Requires forum topic mode for the bot in a private chat (Bot API 9.3+, often enabled in
+     *
      * @BotFather). When false, Telegram uses the same current-session-per-chat model as WhatsApp.
      */
     @WithDefault("false")

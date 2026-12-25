@@ -11,6 +11,5 @@ public record JobOutput(
         long nextOffset,
         long totalBytes,
         boolean finished,
-        String message
-) {
+        String message) {
 }

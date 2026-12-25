@@ -1,6 +1,13 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import jakarta.inject.Inject;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -14,18 +21,14 @@ import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import jakarta.inject.Inject;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Runs long commands, such as a build or a test run, in the background: {@code startJob} returns at once with an id,
  * and the agent comes back to read the status and the output when it needs them, instead of waiting inside one
  * turn for a command that outlasts the shell limit.
  *
- * <p>A job is the shell command run another way, so it answers to the same rules: the owner's decisions about
+ * <p>
+ * A job is the shell command run another way, so it answers to the same rules: the owner's decisions about
  * {@code runCommand} also hold for {@code startJob} ({@code ToolGates}), and the work is done by {@link JobRegistry},
  * which applies the command filter, the workspace confinement, the run-as launcher and the redaction of
  * {@link ShellTool}. A job belongs to the conversation of the turn that started it.
@@ -62,8 +65,7 @@ public class BackgroundJobTool implements ApprovalSummary, FollowUpTools {
     @ToolAccess(AccessClass.EXECUTE)
     public JobInfo startJob(
             @P("The shell command to run in the background") String command,
-            @P(value = "Working directory inside the workspace; omit it to run in the workspace", required = false)
-            String workdir,
+            @P(value = "Working directory inside the workspace; omit it to run in the workspace", required = false) String workdir,
             @P(value = "A short name for the job", required = false) String label) {
         AgentDeliveryContext.Snapshot origin = delivery.snapshot();
         JobInfo started = jobs.start(origin.memoryId(), command, workdir, label, origin.providerId(), origin.chatId());

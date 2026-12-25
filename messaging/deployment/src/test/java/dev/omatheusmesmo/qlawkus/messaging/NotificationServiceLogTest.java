@@ -1,29 +1,31 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
-import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
-import dev.omatheusmesmo.qlawkus.store.SessionStore;
-import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
-import io.smallrye.mutiny.Uni;
-import jakarta.ws.rs.WebApplicationException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.net.ConnectException;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import jakarta.ws.rs.WebApplicationException;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
+import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
+import io.smallrye.mutiny.Uni;
 
 class NotificationServiceLogTest {
 
     private static final Pattern ELAPSED = Pattern.compile("elapsedMs=\\d");
 
-    private static final byte[] AUDIO = new byte[] {1, 2, 3};
+    private static final byte[] AUDIO = new byte[] { 1, 2, 3 };
 
     private NotificationService service;
     private ProviderRegistry providerRegistry;
@@ -47,8 +49,15 @@ class NotificationServiceLogTest {
         service.sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
 
         MessageFormatter passThrough = new MessageFormatter() {
-            @Override public MessagingFormat format() { return MessagingFormat.PLAIN_TEXT; }
-            @Override public String format(String text) { return text == null ? "" : text; }
+            @Override
+            public MessagingFormat format() {
+                return MessagingFormat.PLAIN_TEXT;
+            }
+
+            @Override
+            public String format(String text) {
+                return text == null ? "" : text;
+            }
         };
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
@@ -151,7 +160,8 @@ class NotificationServiceLogTest {
     @Test
     void aProviderStatusAndCodeAreNamedOnTheLine() {
         when(chunkingService.chunk(any(), eq("telegram"))).thenReturn(List.of("secret reply body"));
-        when(provider.send(anyString(), any(Optional.class), anyString())).thenReturn(Uni.createFrom().failure(new IllegalStateException("opaque")));
+        when(provider.send(anyString(), any(Optional.class), anyString()))
+                .thenReturn(Uni.createFrom().failure(new IllegalStateException("opaque")));
         when(provider.deliveryFailure(any())).thenReturn(Optional.of(new DeliveryFailure(403, "50013")));
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {

@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.tools.websearch;
 
+import java.net.URI;
+import java.time.Duration;
+import java.util.Locale;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+
 import dev.langchain4j.community.web.search.searxng.SearXNGWebSearchEngine;
 import dev.langchain4j.web.search.WebSearchEngine;
 import dev.omatheusmesmo.qlawkus.text.Trailing;
 import io.quarkus.arc.DefaultBean;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Singleton;
-import java.net.URI;
-import java.time.Duration;
-import java.util.Locale;
 
 /** Supplies upstream SearXNG; distributions may replace the standard WebSearchEngine CDI bean. */
 @ApplicationScoped
@@ -50,7 +52,8 @@ public class WebSearchEngineProducer {
             }
             return Trailing.without(uri.toString(), '/');
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("qlawkus.web-search.base-url must be an http(s) base URL without credentials, query or fragment.");
+            throw new IllegalArgumentException(
+                    "qlawkus.web-search.base-url must be an http(s) base URL without credentials, query or fragment.");
         }
     }
 }

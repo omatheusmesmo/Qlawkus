@@ -4,11 +4,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.request.ChatRequest;
@@ -19,12 +27,6 @@ import dev.omatheusmesmo.qlawkus.model.ContextBudget;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 import io.quarkiverse.langchain4j.compaction.CompactionMessages;
-import java.util.List;
-import java.util.UUID;
-import java.util.function.Function;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 
 /** What counts as "the model still sees the text", on contexts shaped the way each memory shapes them. */
 class RereadGuardContextRulesTest {
@@ -113,7 +115,8 @@ class RereadGuardContextRulesTest {
 
     /** How each loop asks for the messages of its next request. */
     enum Loop {
-        SYNC(memory -> memory.view(memory.history())), STREAMED(TurnContextChatMemory::messages);
+        SYNC(memory -> memory.view(memory.history())),
+        STREAMED(TurnContextChatMemory::messages);
 
         final Function<TurnContextChatMemory, List<ChatMessage>> request;
 

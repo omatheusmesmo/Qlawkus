@@ -13,6 +13,6 @@ public interface GitHubUserClient {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     Response currentUser(@HeaderParam("Authorization") String authorization,
-                         @HeaderParam("User-Agent") String userAgent,
-                         @HeaderParam("X-GitHub-Api-Version") String apiVersion);
+            @HeaderParam("User-Agent") String userAgent,
+            @HeaderParam("X-GitHub-Api-Version") String apiVersion);
 }

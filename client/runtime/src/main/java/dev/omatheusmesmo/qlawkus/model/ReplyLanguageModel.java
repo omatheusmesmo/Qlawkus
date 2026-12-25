@@ -1,14 +1,17 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.data.message.SystemMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.model.chat.ChatModel;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
+
 import org.eclipse.microprofile.faulttolerance.Bulkhead;
 import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
 import org.eclipse.microprofile.faulttolerance.Timeout;
+
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.ChatModel;
 
 /** Stateless classification through the same registered model chain that extracts facts. */
 @ApplicationScoped
@@ -25,7 +28,9 @@ public class ReplyLanguageModel {
     private final ChatModel model;
 
     @Inject
-    public ReplyLanguageModel(ChatModel model) { this.model = model; }
+    public ReplyLanguageModel(ChatModel model) {
+        this.model = model;
+    }
 
     @Timeout(4000)
     @Bulkhead(2)

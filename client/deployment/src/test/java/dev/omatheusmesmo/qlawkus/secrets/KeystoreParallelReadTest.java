@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,7 +36,7 @@ class KeystoreParallelReadTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 8, 1", "1, 8, 1", "4, 8, 1", "5, 8, 2", "29, 8, 4", "29, 2, 2", "29, 1, 1"})
+    @CsvSource({ "0, 8, 1", "1, 8, 1", "4, 8, 1", "5, 8, 2", "29, 8, 4", "29, 2, 2", "29, 1, 1" })
     void aThreadIsAddedForEveryFourSecretsUpToFourAndToTheProcessors(int secrets, int processors, int readers) {
         assertEquals(readers, KeystoreSecrets.readers(secrets, processors));
     }

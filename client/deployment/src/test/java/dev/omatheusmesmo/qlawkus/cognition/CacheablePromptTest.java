@@ -5,8 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Field;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
@@ -22,17 +37,6 @@ import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.lang.reflect.Field;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -180,7 +184,7 @@ class CacheablePromptTest {
     /** The request that opened the turn of {@code message}: the only one that carries it last and has a persona. */
     private JsonNode turnRequest(String message) {
         return wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
-                        .withRequestBody(WireMock.containing(message))).stream()
+                .withRequestBody(WireMock.containing(message))).stream()
                 .map(LoggedRequest::getBodyAsString)
                 .map(body -> JsonMapper.shared().readTree(body))
                 .filter(body -> systemMessage(body).contains("## Acting") && lastMessage(body).contains(message))

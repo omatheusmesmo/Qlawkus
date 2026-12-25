@@ -4,14 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.vertx.core.Context;
-import io.vertx.core.Future;
-import io.vertx.core.Vertx;
-import io.vertx.core.http.HttpClientAgent;
-import io.vertx.core.http.HttpClientRequest;
-import io.vertx.core.http.HttpClientResponse;
-import io.vertx.core.http.HttpServer;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -22,9 +14,19 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.vertx.core.Context;
+import io.vertx.core.Future;
+import io.vertx.core.Vertx;
+import io.vertx.core.http.HttpClientAgent;
+import io.vertx.core.http.HttpClientRequest;
+import io.vertx.core.http.HttpClientResponse;
+import io.vertx.core.http.HttpServer;
 
 /**
  * A small page can arrive in full while the thread that asked for it is descheduled between sending the
@@ -76,12 +78,12 @@ class PageFetcherResponseRaceTest {
     }
 
     private PageFetcher fetcher(Call onRequest) {
-        Vertx intercepted = proxy(Vertx.class, vertx, "createHttpClient", (real, method, args) ->
-                proxy(HttpClientAgent.class, (HttpClientAgent) invoke(real, method, args), "request", onRequest));
+        Vertx intercepted = proxy(Vertx.class, vertx, "createHttpClient", (real, method, args) -> proxy(HttpClientAgent.class,
+                (HttpClientAgent) invoke(real, method, args), "request", onRequest));
         FetchPolicy loopback = new FetchPolicy(List.of(), true) {
             @Override
             public InetAddress[] resolve(URI uri) {
-                return new InetAddress[] {InetAddress.getLoopbackAddress()};
+                return new InetAddress[] { InetAddress.getLoopbackAddress() };
             }
         };
         return new PageFetcher(new PinnedConnectionTest.StubConfig(), loopback, intercepted);
@@ -101,9 +103,10 @@ class PageFetcherResponseRaceTest {
     }
 
     private static <T> T proxy(Class<T> type, T target, String intercepted, Call call) {
-        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type},
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
                 (self, method, args) -> method.getName().equals(intercepted)
-                        ? call.invoke(target, method, args) : invoke(target, method, args)));
+                        ? call.invoke(target, method, args)
+                        : invoke(target, method, args)));
     }
 
     private static Object invoke(Object target, Method method, Object[] args) throws Throwable {

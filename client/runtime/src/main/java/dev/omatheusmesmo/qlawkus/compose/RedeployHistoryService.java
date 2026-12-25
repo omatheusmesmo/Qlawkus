@@ -1,19 +1,5 @@
 package dev.omatheusmesmo.qlawkus.compose;
 
-import tools.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.dto.RedeployHistory;
-import dev.omatheusmesmo.qlawkus.dto.RedeployPhaseTotal;
-import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
-import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
-import dev.omatheusmesmo.qlawkus.dto.RedeployTotal;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.Startup;
-import jakarta.annotation.PostConstruct;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -30,16 +16,33 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.dto.RedeployHistory;
+import dev.omatheusmesmo.qlawkus.dto.RedeployPhaseTotal;
+import dev.omatheusmesmo.qlawkus.dto.RedeployReport;
+import dev.omatheusmesmo.qlawkus.dto.RedeployRun;
+import dev.omatheusmesmo.qlawkus.dto.RedeployTotal;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.Startup;
+import tools.jackson.databind.ObjectMapper;
+
 /**
  * Records what the external redeploy loop reports about each run, and is the only source the
  * redeploy meters read from.
  *
- * <p>The loop's phase 4 restarts the process that receives its report, so an in-memory meter would
+ * <p>
+ * The loop's phase 4 restarts the process that receives its report, so an in-memory meter would
  * restart at zero exactly when a successful redeploy increments it. The history file under
  * {@code state.root} is what survives, so the totals and the last success are kept there and the
  * meters are functions over it: a restarted instance publishes the totals its predecessor reached.
  *
- * <p>This records data only. A report is validated at the API boundary and nothing in it is ever
+ * <p>
+ * This records data only. A report is validated at the API boundary and nothing in it is ever
  * executed, so a leaked admin credential can at most write a misleading entry into a bounded file.
  */
 @Startup
@@ -157,8 +160,8 @@ public class RedeployHistoryService {
 
     private static List<RedeployTotal> countRun(List<RedeployTotal> totals, RedeployRun run) {
         String failedPhase = run.failedPhase() == null ? NO_PHASE : run.failedPhase();
-        Predicate<RedeployTotal> matches = total ->
-                total.outcome().equals(run.outcome()) && total.failedPhase().equals(failedPhase);
+        Predicate<RedeployTotal> matches = total -> total.outcome().equals(run.outcome())
+                && total.failedPhase().equals(failedPhase);
         List<RedeployTotal> next = new ArrayList<>(totals.stream().filter(matches.negate()).toList());
         long previous = totals.stream().filter(matches).mapToLong(RedeployTotal::count).sum();
         next.add(new RedeployTotal(run.outcome(), failedPhase, previous + 1));
@@ -169,8 +172,7 @@ public class RedeployHistoryService {
         List<RedeployPhaseTotal> next = new ArrayList<>(totals);
         run.phases().forEach((phase, millis) -> {
             String outcome = phase.equals(run.failedPhase()) ? RedeployReport.FAILURE : RedeployReport.SUCCESS;
-            Predicate<RedeployPhaseTotal> matches = total ->
-                    total.phase().equals(phase) && total.outcome().equals(outcome);
+            Predicate<RedeployPhaseTotal> matches = total -> total.phase().equals(phase) && total.outcome().equals(outcome);
             RedeployPhaseTotal previous = next.stream().filter(matches)
                     .findFirst()
                     .orElse(new RedeployPhaseTotal(phase, outcome, 0, 0));

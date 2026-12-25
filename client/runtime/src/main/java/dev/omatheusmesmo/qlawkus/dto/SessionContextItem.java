@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.dto;
 
+import java.time.Instant;
+
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import java.time.Instant;
 
 /** The /context report for one session. */
 public record SessionContextItem(

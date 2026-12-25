@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.exception.HttpException;
-import dev.omatheusmesmo.qlawkus.logging.Problems;
-import jakarta.ws.rs.WebApplicationException;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+
+import jakarta.ws.rs.WebApplicationException;
+
+import dev.langchain4j.exception.HttpException;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 
 /**
  * A model call refused because the provider's function is not serving, which some providers answer as
@@ -17,7 +18,8 @@ import java.util.function.Supplier;
  * exception, which the retry, the circuit breaker and the fallback treat like any other transient
  * failure.
  *
- * <p>Only a client error status whose text carries one of {@link #MARKERS} counts. The text is matched,
+ * <p>
+ * Only a client error status whose text carries one of {@link #MARKERS} counts. The text is matched,
  * never repeated.
  */
 public final class ProviderUnavailableException extends RuntimeException {

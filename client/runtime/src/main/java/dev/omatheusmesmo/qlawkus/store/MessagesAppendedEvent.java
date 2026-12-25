@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.store;
 
-import dev.langchain4j.data.message.ChatMessage;
 import java.util.List;
+
+import dev.langchain4j.data.message.ChatMessage;
 
 /**
  * Fired (async) when new messages are appended to working memory, on any channel. Lets observers
@@ -9,7 +10,7 @@ import java.util.List;
  */
 public record MessagesAppendedEvent(String memoryId, List<ChatMessage> messages, boolean completesTurn) {
 
-  public MessagesAppendedEvent(String memoryId, List<ChatMessage> messages) {
-    this(memoryId, messages, true);
-  }
+    public MessagesAppendedEvent(String memoryId, List<ChatMessage> messages) {
+        this(memoryId, messages, true);
+    }
 }

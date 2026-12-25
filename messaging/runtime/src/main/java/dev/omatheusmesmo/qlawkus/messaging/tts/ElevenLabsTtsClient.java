@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.tts;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 @ApplicationScoped

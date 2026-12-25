@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.composition;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * The whole {@code agent.yml} composition manifest. The single source of truth shared by the pom

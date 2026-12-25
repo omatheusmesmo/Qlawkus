@@ -1,9 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 
 /**
  * Delivers the line a job leaves behind as plain chat output on the event the rest of the agent uses for results

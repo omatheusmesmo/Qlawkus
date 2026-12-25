@@ -5,9 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
-import dev.omatheusmesmo.qlawkus.tool.shell.TestSecretRedactor;
-import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,9 +12,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Map;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
+import dev.omatheusmesmo.qlawkus.tool.shell.TestSecretRedactor;
+import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 
 class WorkspaceArtifactTest {
 
@@ -58,7 +60,7 @@ class WorkspaceArtifactTest {
 
     @Test
     void acceptsValidPdfWithBinaryContent() throws IOException {
-        byte[] binaryPdf = buildPdf(new byte[] {(byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, 0x00, 0x01});
+        byte[] binaryPdf = buildPdf(new byte[] { (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, 0x00, 0x01 });
         Files.write(workspaceRoot.resolve("report.pdf"), binaryPdf);
 
         WorkspaceArtifact.File result = artifact.read("report.pdf");
@@ -83,7 +85,7 @@ class WorkspaceArtifactTest {
         Files.writeString(workspaceRoot.resolve("no-header.pdf"), "1 0 obj\n<<>>\nendobj\n%%EOF\n");
         assertThrows(IllegalArgumentException.class, () -> artifact.read("no-header.pdf"));
 
-        byte[] pngHeader = new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        byte[] pngHeader = new byte[] { (byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
         Files.write(workspaceRoot.resolve("renamed.pdf"), pngHeader);
         assertThrows(IllegalArgumentException.class, () -> artifact.read("renamed.pdf"));
 
@@ -98,7 +100,8 @@ class WorkspaceArtifactTest {
 
     @Test
     void rejectsPdfContainingCredentialsOrPrivateKeys() throws IOException {
-        byte[] privateKeyPdf = buildPdf("-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA".getBytes(StandardCharsets.ISO_8859_1));
+        byte[] privateKeyPdf = buildPdf(
+                "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA".getBytes(StandardCharsets.ISO_8859_1));
         Files.write(workspaceRoot.resolve("key.pdf"), privateKeyPdf);
         var keyError = assertThrows(IllegalArgumentException.class, () -> artifact.read("key.pdf"));
         assertTrue(keyError.getMessage().contains("credential"));
@@ -131,10 +134,10 @@ class WorkspaceArtifactTest {
         Files.writeString(workspaceRoot.resolve("notes.md"), "# Report\nDone\n");
         assertEquals("text/markdown", artifact.read("notes.md").mediaType());
 
-        Files.write(workspaceRoot.resolve("bad-utf8.txt"), new byte[] {(byte) 0xFF, (byte) 0xFE});
+        Files.write(workspaceRoot.resolve("bad-utf8.txt"), new byte[] { (byte) 0xFF, (byte) 0xFE });
         assertThrows(IllegalArgumentException.class, () -> artifact.read("bad-utf8.txt"));
 
-        Files.write(workspaceRoot.resolve("control.txt"), new byte[] {'a', 0x07, 'b'});
+        Files.write(workspaceRoot.resolve("control.txt"), new byte[] { 'a', 0x07, 'b' });
         assertThrows(IllegalArgumentException.class, () -> artifact.read("control.txt"));
 
         Files.writeString(workspaceRoot.resolve("notes.json"), "{}");

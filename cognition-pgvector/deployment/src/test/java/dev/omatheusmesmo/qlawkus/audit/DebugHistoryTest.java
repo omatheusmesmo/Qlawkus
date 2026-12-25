@@ -8,7 +8,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import io.agroal.api.AgroalDataSource;
@@ -16,18 +32,6 @@ import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.sql.SQLException;
-import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @ConnectWireMock
@@ -48,9 +52,12 @@ class DebugHistoryTest {
         }
     }
 
-    @Inject DynamicTaskScheduler scheduler;
-    @Inject PgDebugJournal journal;
-    @Inject AgroalDataSource dataSource;
+    @Inject
+    DynamicTaskScheduler scheduler;
+    @Inject
+    PgDebugJournal journal;
+    @Inject
+    AgroalDataSource dataSource;
 
     WireMock wiremock;
 
@@ -115,10 +122,10 @@ class DebugHistoryTest {
         var at = OffsetDateTime.now(ZoneOffset.UTC).minus(2, ChronoUnit.DAYS);
         var run = UUID.randomUUID();
         try (var db = dataSource.getConnection();
-             var insert = db.prepareStatement("""
-                     INSERT INTO debug_event (occurred_at, kind, run_id, detail, excerpt)
-                     VALUES (?, 'turn', ?, '{}'::jsonb, 'expired excerpt')
-                     """)) {
+                var insert = db.prepareStatement("""
+                        INSERT INTO debug_event (occurred_at, kind, run_id, detail, excerpt)
+                        VALUES (?, 'turn', ?, '{}'::jsonb, 'expired excerpt')
+                        """)) {
             insert.setObject(1, at);
             insert.setObject(2, run);
             insert.executeUpdate();

@@ -3,9 +3,10 @@ package dev.omatheusmesmo.qlawkus.rest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.notNullValue;
 
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class JobsAdminResourceTest {

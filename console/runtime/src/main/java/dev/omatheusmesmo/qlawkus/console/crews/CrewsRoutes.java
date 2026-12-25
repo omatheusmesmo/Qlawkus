@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.console.crews;
 
-import io.quarkus.qute.TemplateInstance;
 import jakarta.ws.rs.core.Response;
+
+import io.quarkus.qute.TemplateInstance;
 
 /**
  * What {@link CrewsConsoleResource} asks of the Crews page, in types that do not depend on the specialists

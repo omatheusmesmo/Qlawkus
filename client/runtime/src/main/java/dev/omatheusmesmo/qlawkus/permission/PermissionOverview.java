@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.List;
 import java.util.Map;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * A read of the whole matrix for a surface that shows it: the operation defaults, one row per group

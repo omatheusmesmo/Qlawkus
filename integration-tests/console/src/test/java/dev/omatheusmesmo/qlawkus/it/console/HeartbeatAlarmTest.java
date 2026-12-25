@@ -1,19 +1,5 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatAlarm;
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatService;
-import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatSettings;
-import dev.omatheusmesmo.qlawkus.heartbeat.SchedulerHeartbeatAlarm;
-import io.quarkus.scheduler.Scheduler;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,6 +7,23 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatAlarm;
+import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatService;
+import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatSettings;
+import dev.omatheusmesmo.qlawkus.heartbeat.SchedulerHeartbeatAlarm;
+import io.quarkus.scheduler.Scheduler;
+import io.quarkus.test.junit.QuarkusTest;
 
 /** Pins the wake-up against the real scheduler. */
 @QuarkusTest
@@ -40,7 +43,8 @@ class HeartbeatAlarmTest {
     @AfterEach
     void disable() {
         heartbeat.configure(new HeartbeatSettings(false, 30, "Inspect schedules.", null));
-        alarm.wakeAt(null, () -> {});
+        alarm.wakeAt(null, () -> {
+        });
     }
 
     @Test
@@ -74,8 +78,10 @@ class HeartbeatAlarmTest {
         when(disabled.unscheduleJob(JOB)).thenThrow(new IllegalStateException("Scheduler was not started"));
         HeartbeatAlarm onDisabled = new SchedulerHeartbeatAlarm(disabled);
 
-        assertDoesNotThrow(() -> onDisabled.wakeAt(Instant.now(), () -> {}));
-        assertDoesNotThrow(() -> onDisabled.wakeAt(null, () -> {}));
+        assertDoesNotThrow(() -> onDisabled.wakeAt(Instant.now(), () -> {
+        }));
+        assertDoesNotThrow(() -> onDisabled.wakeAt(null, () -> {
+        }));
     }
 
     @Test
@@ -85,7 +91,8 @@ class HeartbeatAlarmTest {
         assertNotNull(rings.poll(5, TimeUnit.SECONDS));
         assertNotNull(rings.poll(15, TimeUnit.SECONDS));
 
-        alarm.wakeAt(null, () -> {});
+        alarm.wakeAt(null, () -> {
+        });
         assertNull(scheduler.getScheduledJob(JOB));
     }
 }

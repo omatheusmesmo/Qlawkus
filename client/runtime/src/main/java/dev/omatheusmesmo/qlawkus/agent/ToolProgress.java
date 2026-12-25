@@ -1,15 +1,17 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.Locale;
+
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
-import java.util.Locale;
 
 /**
  * How much of the agent's tool activity a channel shows while a turn runs. The same four names are
  * used by every channel that renders progress (the console, and the messaging adapters), so an
  * operator sets one vocabulary everywhere.
  *
- * <p>{@link #OFF} shows no tool activity, {@link #STATUS} shows which tool ran and for how long,
+ * <p>
+ * {@link #OFF} shows no tool activity, {@link #STATUS} shows which tool ran and for how long,
  * {@link #PREVIEW} adds the first characters of its arguments, and {@link #VERBOSE} adds the
  * arguments up to a longer cap. Tool results are never part of any mode: they can be large and carry
  * third-party text.

@@ -1,8 +1,8 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-
 import java.nio.file.Path;
+
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 
 /**
  * What the workspace confinement decided about a name. When it is allowed, {@code path} is the very path that was

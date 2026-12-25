@@ -1,16 +1,17 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import dev.omatheusmesmo.qlawkus.dto.CommandResult;
-import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.tool.shell.ShellTool;
 
 class ReviewResponseToolTest {
 
@@ -96,7 +97,8 @@ class ReviewResponseToolTest {
 
     @Test
     void submitReview_ghMissing_returnsTheMissingExecutableResultWithoutRunning() {
-        CommandResult missing = new CommandResult("", "'gh' is not on the PATH", ShellTool.MISSING_EXECUTABLE_EXIT_CODE, 0L, false);
+        CommandResult missing = new CommandResult("", "'gh' is not on the PATH", ShellTool.MISSING_EXECUTABLE_EXIT_CODE, 0L,
+                false);
         when(shellTool.missingExecutable("gh")).thenReturn(Optional.of(missing));
 
         CommandResult result = tool.submitReview(42, "APPROVE", null);

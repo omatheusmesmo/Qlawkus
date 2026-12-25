@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.time.Duration;
+import java.util.Optional;
+
 import dev.omatheusmesmo.qlawkus.brand.BrandMarks;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import discord4j.core.object.emoji.Emoji;
 import discord4j.core.object.entity.Message;
 import io.quarkus.logging.Log;
-import java.time.Duration;
-import java.util.Optional;
 import reactor.core.publisher.Mono;
 
 /**
@@ -15,7 +16,8 @@ import reactor.core.publisher.Mono;
  * ignored message loses its reaction. Each mark is the brand's application emoji, or a Unicode emoji when that mark
  * was not uploaded; the failed mark has no Unicode stand-in, since the failure notice already says it.
  *
- * <p>Discord adds and removes one reaction per call, so each change adds the new reaction before removing the old
+ * <p>
+ * Discord adds and removes one reaction per call, so each change adds the new reaction before removing the old
  * one, and the changes are chained so they reach Discord in order. A refused reaction (a channel without the Add
  * Reactions permission) is logged and never fails the turn.
  */

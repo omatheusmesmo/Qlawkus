@@ -9,17 +9,21 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.client.WireMock;
-import io.quarkiverse.wiremock.devservice.ConnectWireMock;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Optional;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
 
 @QuarkusTest
 @ConnectWireMock
@@ -84,8 +88,8 @@ class TelegramFileDeliveryTest {
     void sendsBinaryPdfBytesWithoutTextMangling() {
         wiremock.register(post(urlEqualTo(SEND_DOCUMENT))
                 .willReturn(okJson("{\"ok\":true,\"result\":{\"message_id\":8}}")));
-        byte[] pdfBytes = new byte[] {'%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
-                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n'};
+        byte[] pdfBytes = new byte[] { '%', 'P', 'D', 'F', '-', '1', '.', '4', '\n', '%',
+                (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, '\n', '%', '%', 'E', 'O', 'F', '\n' };
 
         adapter.sendFile("123", "report.pdf", "application/pdf", pdfBytes)
                 .await().atMost(Duration.ofSeconds(5));

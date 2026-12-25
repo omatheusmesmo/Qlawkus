@@ -3,6 +3,12 @@ package dev.omatheusmesmo.qlawkus.messaging.card;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
@@ -14,15 +20,11 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class MessagingProviderCardDefaultsTest {
 
     private static final MessageCard APPROVAL = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU,
-                    "Approval needed")
+            "Approval needed")
             .line(new OwnedText("Run the build."))
             .action(new CardAction("Approve", "qa:approve:7f3a", "/approve 7f3a", CardTone.POSITIVE))
             .action(new CardAction("Deny", "qa:deny:7f3a", "/deny 7f3a", CardTone.NEGATIVE))

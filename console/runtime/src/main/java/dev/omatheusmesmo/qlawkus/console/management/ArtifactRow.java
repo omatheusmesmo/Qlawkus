@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
-import io.quarkus.qute.TemplateData;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
+import io.quarkus.qute.TemplateData;
 
 /**
  * View model for one saved file on {@code /console/artifacts}: the name and type, the size in a readable unit

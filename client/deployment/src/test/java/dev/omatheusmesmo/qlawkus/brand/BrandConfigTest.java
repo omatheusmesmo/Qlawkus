@@ -3,12 +3,14 @@ package dev.omatheusmesmo.qlawkus.brand;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.config.BrandConfig;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class BrandConfigTest {
 

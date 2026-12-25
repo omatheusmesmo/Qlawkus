@@ -3,17 +3,19 @@ package dev.omatheusmesmo.qlawkus.decision;
 import java.util.List;
 import java.util.Optional;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.Bulkhead;
+import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
+import org.eclipse.microprofile.faulttolerance.Timeout;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationFormatter;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGate;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.faulttolerance.Bulkhead;
-import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
-import org.eclipse.microprofile.faulttolerance.Timeout;
 
 /** Asks the active decision model whether a turn is worth a generation; with none active every turn is. */
 @ApplicationScoped

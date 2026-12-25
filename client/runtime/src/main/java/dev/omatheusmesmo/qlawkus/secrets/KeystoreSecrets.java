@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.secrets;
 
-import io.quarkus.logging.Log;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,17 +31,21 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
+
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.PBEParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
+import io.quarkus.logging.Log;
+
 /**
  * Single source of truth for the {@code qlawkus.secrets} PKCS12 convention, shared by the read side
  * ({@link KeystoreSecretConfigSourceFactory}) and the write side ({@link KeystoreSecretWriter}).
  *
- * <p>An ASCII secret is stored exactly the way {@code keytool -importpass} stores it: a PBE
+ * <p>
+ * An ASCII secret is stored exactly the way {@code keytool -importpass} stores it: a PBE
  * {@link SecretKey} placed in a {@link KeyStore.SecretKeyEntry}. Any other value is stored as its
  * UTF-8 bytes, because a PBE key keeps only seven bits of each one. Reading either back with
  * {@code getKey(alias, password).getEncoded()} as UTF-8 returns the original value. Centralising both
@@ -56,13 +59,12 @@ final class KeystoreSecrets {
     private static final int SALT_BYTES = 20;
     private static final int MAX_READERS = 4;
     private static final int ENTRIES_PER_READER = 4;
-    private static final boolean SUPPORTS_POSIX =
-            FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+    private static final boolean SUPPORTS_POSIX = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
-    private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_FILE =
-            PosixFilePermissions.asFileAttribute(OWNER_ONLY);
-    private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_DIRECTORY =
-            PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+    private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_FILE = PosixFilePermissions
+            .asFileAttribute(OWNER_ONLY);
+    private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY_DIRECTORY = PosixFilePermissions
+            .asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
     private static volatile Decrypted lastRead;
 

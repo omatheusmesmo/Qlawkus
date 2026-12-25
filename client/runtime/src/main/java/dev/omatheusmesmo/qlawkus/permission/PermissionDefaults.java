@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 
 /**
  * Lets an extension suggest a level for a cell of its own group, the way an extension used to publish an

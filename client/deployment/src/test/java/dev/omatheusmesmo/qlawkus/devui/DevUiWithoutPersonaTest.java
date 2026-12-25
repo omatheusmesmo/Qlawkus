@@ -7,10 +7,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import dev.omatheusmesmo.qlawkus.store.SoulStore;
-import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.store.SoulStore;
+import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 
 /** The stores return null until a persona and a profile exist, and the pages must open anyway. */
 class DevUiWithoutPersonaTest {

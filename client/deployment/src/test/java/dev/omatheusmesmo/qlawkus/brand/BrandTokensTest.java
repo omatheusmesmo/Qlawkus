@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
 import dev.omatheusmesmo.qlawkus.config.BrandConfig;
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
 import io.smallrye.config.SmallRyeConfigBuilder;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class BrandTokensTest {
 
@@ -38,7 +40,7 @@ class BrandTokensTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"F5821F", "#F582", "#F5821G", "#F5821FF", "orange", "#F5821F "})
+    @ValueSource(strings = { "F5821F", "#F582", "#F5821G", "#F5821FF", "orange", "#F5821F " })
     void refusesAColourThatIsNotRrggbbAndNamesTheKey(String value) {
         IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
                 () -> BrandTokens.of(brandConfig(Map.of("qlawkus.brand.accent", value))));

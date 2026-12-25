@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.session;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 
 /**
  * The id of the session recorded for one crew. It is the only place that applies the crew prefix to a crew id,

@@ -4,13 +4,16 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusIntegrationTest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.quarkus.test.junit.QuarkusIntegrationTest;
 
 /**
  * The packaged application must read and write a Discord payload exactly as this JVM does. In the native image a
@@ -26,7 +29,7 @@ class DiscordPayloadIT {
     @ParameterizedTest
     @ValueSource(strings = {
             "ready", "guild-create", "message-plain", "message-attachment", "message-bot", "message-reply",
-            "interaction-ask", "interaction-verbose", "interaction-status", "interaction-help"})
+            "interaction-ask", "interaction-verbose", "interaction-status", "interaction-help" })
     void aGatewayEventIsReadAndWrittenAsOnTheJvm(String name) throws IOException {
         String payload = fixture(name);
         assertSame(jvm.event(payload), post("/test/discord/event", payload));

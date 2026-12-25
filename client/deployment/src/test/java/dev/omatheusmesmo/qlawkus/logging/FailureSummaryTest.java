@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.InvocationTargetException;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+
 import org.junit.jupiter.api.Test;
 
 class FailureSummaryTest {

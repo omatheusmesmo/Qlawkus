@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import io.quarkus.websockets.next.WebSocketConnection;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+
+import io.quarkus.websockets.next.WebSocketConnection;
 
 /** Reads handshake parameters for the live voice socket. */
 final class VoiceHandshake {

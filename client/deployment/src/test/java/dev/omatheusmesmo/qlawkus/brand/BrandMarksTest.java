@@ -2,8 +2,9 @@ package dev.omatheusmesmo.qlawkus.brand;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.omatheusmesmo.qlawkus.card.CardState;
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.card.CardState;
 
 class BrandMarksTest {
 

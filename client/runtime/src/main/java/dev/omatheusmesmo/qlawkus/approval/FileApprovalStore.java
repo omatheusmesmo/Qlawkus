@@ -1,13 +1,5 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
-import io.quarkus.arc.DefaultBean;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -23,16 +15,29 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
+import io.quarkus.arc.DefaultBean;
+import io.quarkus.logging.Log;
+
 /**
  * The default approval store: one JSON file per request under {@code state.root}. It is the store a
  * database-free distribution gets, and it survives restarts because every change is written to disk
  * before the call returns.
  *
- * <p>A write goes to a sibling file and is moved into place, so a crash mid-write leaves the previous
+ * <p>
+ * A write goes to a sibling file and is moved into place, so a crash mid-write leaves the previous
  * version intact. A file that cannot be read is skipped with a warning rather than stopping boot: the
  * other requests stay decidable, and the damaged one is simply not visible.
  *
- * <p>Retention is bounded. Only settled requests are dropped, oldest first, so a pending or
+ * <p>
+ * Retention is bounded. Only settled requests are dropped, oldest first, so a pending or
  * needs-review request is never lost to pruning.
  */
 @DefaultBean
@@ -46,8 +51,8 @@ public class FileApprovalStore implements ApprovalStore {
     private static final ObjectMapper JSON = new ObjectMapper()
             .findAndRegisterModules()
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    private static final Comparator<ApprovalRequest> OLDEST_FIRST =
-            Comparator.comparing(ApprovalRequest::createdAt).thenComparing(ApprovalRequest::id);
+    private static final Comparator<ApprovalRequest> OLDEST_FIRST = Comparator.comparing(ApprovalRequest::createdAt)
+            .thenComparing(ApprovalRequest::id);
 
     private final Path directory;
     private final int maxTerminal;

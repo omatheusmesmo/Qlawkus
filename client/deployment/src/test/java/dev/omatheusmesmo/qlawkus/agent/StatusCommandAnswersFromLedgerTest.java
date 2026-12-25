@@ -3,16 +3,20 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
 import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.testing.LongTurnFixture;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
-import jakarta.inject.Inject;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
 
 /**
  * Verifies #1033 against the 45-round scenario (#1030): while the long turn is still running after
@@ -56,7 +60,7 @@ class StatusCommandAnswersFromLedgerTest {
 
         assertTrue(outcome.compactions() > 0, outcome.row());
         assertEquals(requestsBefore.get(), requestsAfter.get(), "status must not call the model");
-        for (String reply : new String[] {commandReply.get(), phraseReply.get()}) {
+        for (String reply : new String[] { commandReply.get(), phraseReply.get() }) {
             assertTrue(reply.startsWith("Running ("), reply);
             assertTrue(reply.contains(LongTurnFixture.TASK), reply);
             assertTrue(reply.contains(LongTurnFixture.RED_REASON), reply);

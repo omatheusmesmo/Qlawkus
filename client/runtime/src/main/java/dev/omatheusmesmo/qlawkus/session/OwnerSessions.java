@@ -1,5 +1,18 @@
 package dev.omatheusmesmo.qlawkus.session;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
@@ -8,16 +21,6 @@ import dev.omatheusmesmo.qlawkus.dto.SessionListItem;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.UUID;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Owner-facing session listing, creation, close and context for REST and the console. The messaging
@@ -44,9 +47,7 @@ public class OwnerSessions {
             SessionCompactionTracker compaction,
             TaskLedgers ledgers,
             SessionTranscript transcript,
-            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window",
-                    defaultValue = "32000")
-            int ownerContextWindow) {
+            @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window", defaultValue = "32000") int ownerContextWindow) {
         this.store = store;
         this.config = config;
         this.transcripts = transcripts;

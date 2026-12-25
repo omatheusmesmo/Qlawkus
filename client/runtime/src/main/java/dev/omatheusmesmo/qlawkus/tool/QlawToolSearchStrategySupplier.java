@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
+import java.util.function.Supplier;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.service.tool.search.ToolSearchStrategy;
 import dev.langchain4j.service.tool.search.vector.VectorToolSearchStrategy;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.function.Supplier;
 
 /**
  * Explicitly selected by AgentService. Deliberately not a ToolSearchStrategy bean:

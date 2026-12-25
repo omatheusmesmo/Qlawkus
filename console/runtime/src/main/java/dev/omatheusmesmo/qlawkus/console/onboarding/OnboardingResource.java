@@ -1,5 +1,20 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+
+import org.jboss.resteasy.reactive.RestForm;
+
 import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
@@ -11,19 +26,6 @@ import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateData;
 import io.quarkus.qute.TemplateInstance;
 import io.quarkus.security.Authenticated;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import org.jboss.resteasy.reactive.RestForm;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.regex.Pattern;
 
 /**
  * The first-run onboarding wizard, served inside the console at {@code /console/setup}. It never
@@ -31,7 +33,8 @@ import java.util.regex.Pattern;
  * (secrets, applied on restart) and {@link CompositionAdminService} (staged manifest, applied on
  * rebuild) - so the wizard is only an orchestrator of UI over primitives that already exist.
  *
- * <p>Two phases split by the closed-world boundary. Phase A (pre-rebuild): the LLM key/settings and
+ * <p>
+ * Two phases split by the closed-world boundary. Phase A (pre-rebuild): the LLM key/settings and
  * the capability selection. Phase B (post-rebuild): the interactive steps that only make sense once
  * a capability has been compiled in - messaging tokens and Google authorization - shown per
  * capability found in the baked manifest.
@@ -66,12 +69,12 @@ public class OnboardingResource {
     private final RunAsLauncher runAs;
 
     public OnboardingResource(@Location("console/setup.html") Template setup,
-                              @Location("console/setup-result.html") Template result,
-                              SetupState state,
-                              KeystoreSecretWriter secrets,
-                              CompositionAdminService composition,
-                              GitHubIdentityLookup githubIdentity,
-                              RunAsLauncher runAs) {
+            @Location("console/setup-result.html") Template result,
+            SetupState state,
+            KeystoreSecretWriter secrets,
+            CompositionAdminService composition,
+            GitHubIdentityLookup githubIdentity,
+            RunAsLauncher runAs) {
         this.setup = setup;
         this.result = result;
         this.state = state;
@@ -108,7 +111,7 @@ public class OnboardingResource {
     @POST
     @Path("/llm")
     public TemplateInstance saveLlm(@RestForm String provider, @RestForm String baseUrl,
-                                    @RestForm String chatModel, @RestForm String apiKey) {
+            @RestForm String chatModel, @RestForm String apiKey) {
         if (apiKey == null || apiKey.isBlank()) {
             return err("An API key is required.");
         }
@@ -142,7 +145,7 @@ public class OnboardingResource {
     @POST
     @Path("/storage")
     public TemplateInstance saveStorage(@RestForm String backend, @RestForm String jdbcUrl,
-                                        @RestForm String username, @RestForm String password) {
+            @RestForm String username, @RestForm String password) {
         String chosen = backend == null ? "" : backend.trim().toLowerCase(Locale.ROOT);
         if (!backendNames().contains(chosen)) {
             return err("Unknown storage: " + (backend == null ? "" : backend.trim()));
@@ -196,7 +199,8 @@ public class OnboardingResource {
         String trimmedProperty = property.trim();
         String trimmedToken = token.trim();
         if (DiscordBotToken.BOT_TOKEN_PROPERTY.equals(trimmedProperty) && !DiscordBotToken.isValid(trimmedToken)) {
-            return err("That does not look like a Discord bot token. Copy the token from the Discord Developer Portal Bot section (not the client secret or public key). Nothing was saved.");
+            return err(
+                    "That does not look like a Discord bot token. Copy the token from the Discord Developer Portal Bot section (not the client secret or public key). Nothing was saved.");
         }
         try {
             secrets.setSecret(trimmedProperty, trimmedToken);
@@ -210,9 +214,10 @@ public class OnboardingResource {
     @POST
     @Path("/github")
     public TemplateInstance saveGitHub(@RestForm String token, @RestForm String gitName,
-                                       @RestForm String gitEmail) {
+            @RestForm String gitEmail) {
         if (!runAs.enabled()) {
-            return err("Enable qlawkus.shell.run-as before saving a GitHub token. This keeps the token out of the agent's shell.");
+            return err(
+                    "Enable qlawkus.shell.run-as before saving a GitHub token. This keeps the token out of the agent's shell.");
         }
         if (token == null || token.isBlank()) {
             return err("A GitHub token is required.");

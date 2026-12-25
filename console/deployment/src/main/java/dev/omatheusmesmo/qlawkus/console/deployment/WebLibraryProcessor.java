@@ -1,21 +1,23 @@
 package dev.omatheusmesmo.qlawkus.console.deployment;
 
+import java.nio.file.Files;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.RemovedResourceBuildItem;
 import io.quarkus.deployment.pkg.builditem.CurateOutcomeBuildItem;
 import io.quarkus.maven.dependency.ResolvedDependency;
-import java.nio.file.Files;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Packages only the files the console loads from its JavaScript libraries. An npm artifact also ships source
  * maps and several builds of the same library, and a native image bundles every file under
  * {@code META-INF/resources}: for Mermaid that is 130 MB, of which the console loads 6 MB.
  *
- * <p>Dev mode and {@code @QuarkusTest} still serve a removed file, so a page that needs another one must add it
+ * <p>
+ * Dev mode and {@code @QuarkusTest} still serve a removed file, so a page that needs another one must add it
  * to {@link #LOADED_FILES}.
  */
 class WebLibraryProcessor {

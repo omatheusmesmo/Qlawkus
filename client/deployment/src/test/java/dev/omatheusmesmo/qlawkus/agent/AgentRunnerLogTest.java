@@ -6,15 +6,17 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.InvocationTargetException;
+import java.util.List;
+import java.util.logging.LogRecord;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import java.lang.reflect.InvocationTargetException;
-import java.util.List;
-import java.util.logging.LogRecord;
-import org.junit.jupiter.api.Test;
 
 class AgentRunnerLogTest {
 
@@ -72,8 +74,8 @@ class AgentRunnerLogTest {
 
     private static SecretRedactor redactor() {
         SecretRedactor redactor = mock(SecretRedactor.class);
-        when(redactor.redact(anyString())).thenAnswer(invocation ->
-                invocation.getArgument(0, String.class).replace(SECRET, "[redacted]"));
+        when(redactor.redact(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0, String.class).replace(SECRET, "[redacted]"));
         return redactor;
     }
 }

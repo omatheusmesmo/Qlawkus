@@ -1,13 +1,15 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.model.chat.response.ChatResponse;
-import io.smallrye.faulttolerance.api.TypedGuard;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.function.Supplier;
+
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
+
+import dev.langchain4j.model.chat.response.ChatResponse;
+import io.smallrye.faulttolerance.api.TypedGuard;
 
 /**
  * Stops the provider client from repeating a call that timed out. The langchain4j model repeats a failed
@@ -19,7 +21,8 @@ import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
  * first wait instead and the provider retries as before, so the failure is a longer wait, never a wrong
  * answer; {@code PrimaryTimeoutFallbackTest} pins the request count.
  *
- * <p>Only the blocking call needs it. The streaming model has no such retry, and a deadline around a
+ * <p>
+ * Only the blocking call needs it. The streaming model has no such retry, and a deadline around a
  * stream would cut a long generation that is healthy.
  */
 public final class ClientDeadline {

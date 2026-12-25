@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
@@ -14,8 +18,6 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ContextBudgetTest {
 
@@ -41,7 +43,8 @@ class ContextBudgetTest {
                 .toolSpecifications(tool("search", "Search.")).build();
         ChatRequest broad = ChatRequest.builder().messages(UserMessage.from("hello"))
                 .toolSpecifications(ToolSpecification.builder().name("search").description("Search.")
-                        .parameters(wide.build()).build()).build();
+                        .parameters(wide.build()).build())
+                .build();
 
         assertTrue(ContextBudget.estimate(broad) >= ContextBudget.estimate(narrow) + 500,
                 ContextBudget.estimate(narrow) + " vs " + ContextBudget.estimate(broad));

@@ -1,17 +1,19 @@
 package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
+import java.time.Duration;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-
-import java.time.Duration;
-import java.util.Optional;
 
 /**
  * Long-polling ingestion for Telegram: repeatedly calls getUpdates on a
@@ -94,7 +96,8 @@ public class TelegramPoller {
             try {
                 offset = pollOnce(token, offset);
             } catch (Exception e) {
-                if (!running) break;
+                if (!running)
+                    break;
                 Log.warnf("Telegram: getUpdates failed, retrying: %s", DeliveryProblems.explain("telegram", e));
                 sleep();
             }
@@ -103,8 +106,7 @@ public class TelegramPoller {
     }
 
     long pollOnce(String token, long offset) {
-        TelegramBotClient.GetUpdatesResponse response =
-                botClient.getUpdates(token, offset, POLL_TIMEOUT_SECONDS);
+        TelegramBotClient.GetUpdatesResponse response = botClient.getUpdates(token, offset, POLL_TIMEOUT_SECONDS);
         long nextOffset = offset;
         if (response != null && response.result() != null) {
             for (TelegramUpdate update : response.result()) {
@@ -124,14 +126,16 @@ public class TelegramPoller {
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .flatMap(adapter::receiveUpdate)
                 .subscribe().with(
-                        r -> {},
+                        r -> {
+                        },
                         err -> Log.errorf(err, "Telegram poll processing error updateId=%d", update.updateId()));
     }
 
     private void dispatchCallback(TelegramUpdate update) {
         adapter.handleCallback(update)
                 .subscribe().with(
-                        r -> {},
+                        r -> {
+                        },
                         err -> Log.errorf(err, "Telegram poll callback error updateId=%d", update.updateId()));
     }
 

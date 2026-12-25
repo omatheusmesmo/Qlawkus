@@ -1,5 +1,11 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
@@ -7,26 +13,24 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.ChatMemory;
 import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * Shows the model what changes on every round (the time and the conversation's task ledger) inside the last message of
  * the request. A provider's prompt cache reuses only an identical prefix, so in the system message these would make
  * every round pay for the whole history again.
  *
- * <p>The block goes ahead of the owner's words, so the last thing the model reads is the request in the owner's
+ * <p>
+ * The block goes ahead of the owner's words, so the last thing the model reads is the request in the owner's
  * language, and after a tool result, so a long result is part of the prefix the next round reuses.
  *
- * <p>The AI service computes the {@link #view(List) view} of its buffer before each request of the tool loop, and the
+ * <p>
+ * The AI service computes the {@link #view(List) view} of its buffer before each request of the tool loop, and the
  * streamed loop reads {@link #messages()} before each request, so both get the ledger as the last tool event left it.
  * The system message is fixed for the turn, and the AI service's request transformer applies to the first request only,
  * so the view is the one seam that runs every round.
  *
- * <p>The block lives only in what is sent. The message that carries it says so in an attribute, which is not sent to
+ * <p>
+ * The block lives only in what is sent. The message that carries it says so in an attribute, which is not sent to
  * the model, and anything written back (through {@link #add}, {@link #set} or {@link #setHistory}) has it removed
  * first. A message that merely quotes such a block has no attribute and is kept as it is. The delegate keeps its own
  * behavior: a compacting memory computes its view first, so compaction never summarizes the block.

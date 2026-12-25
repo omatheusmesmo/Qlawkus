@@ -3,10 +3,13 @@ package dev.omatheusmesmo.qlawkus.tools.google.drive;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 
 class DriveApprovalSummaryTest {
 
@@ -51,7 +54,8 @@ class DriveApprovalSummaryTest {
                         "Mover um arquivo do Drive para a lixeira", "Mover", "Manter"));
         assertPortuguese("shareFile", "{\"email\":\"ana@example.com\",\"role\":\"writer\"}",
                 new ApprovalEffect("Aprovar o compartilhamento de um arquivo do Drive?",
-                        "Compartilhar um arquivo do Drive com ana@example.com como writer", "Compartilhar", "Não compartilhar"));
+                        "Compartilhar um arquivo do Drive com ana@example.com como writer", "Compartilhar",
+                        "Não compartilhar"));
     }
 
     private static void assertPortuguese(String tool, String arguments, ApprovalEffect expected) throws Exception {

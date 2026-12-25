@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
-import dev.langchain4j.observability.api.event.ToolExecutedEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+
+import dev.langchain4j.observability.api.event.ToolExecutedEvent;
 
 /**
  * Adds each tool a synchronous turn runs to that turn's log line. It listens to the AI service's own

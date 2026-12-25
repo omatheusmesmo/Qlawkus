@@ -14,24 +14,28 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.client.WireMock;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.github.tomakehurst.wiremock.stubbing.Scenario;
-import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
-import io.quarkus.test.QuarkusExtensionTest;
-import jakarta.inject.Inject;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.client.WireMock;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
+
+import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import io.quarkus.test.QuarkusExtensionTest;
+
 class RivaWireTest {
 
     private static final String PATH = "/v1/audio/synthesize";
-    private static final byte[] AUDIO = {(byte) 0xFF, (byte) 0xFB, 0x10, 0x20};
+    private static final byte[] AUDIO = { (byte) 0xFF, (byte) 0xFB, 0x10, 0x20 };
 
     static final int PORT = startServer();
 
@@ -116,7 +120,7 @@ class RivaWireTest {
     }
 
     private static byte[] opusRecords() {
-        byte[] packet = {(byte) 0xFB, 0x03, 1, 2, 3, 4, 5, 6, 7, 8};
+        byte[] packet = { (byte) 0xFB, 0x03, 1, 2, 3, 4, 5, 6, 7, 8 };
         return ByteBuffer.allocate(4 + packet.length).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(packet.length)
                 .put(packet)
@@ -135,7 +139,7 @@ class RivaWireTest {
 
     @Test
     void aTransientFailureIsRetriedUntilTheRequestSucceeds() {
-        for (int status : new int[] {503, 429}) {
+        for (int status : new int[] { 503, 429 }) {
             WIREMOCK.resetMappings();
             WIREMOCK.resetRequests();
             WIREMOCK.resetScenarios();
@@ -164,7 +168,7 @@ class RivaWireTest {
 
     @Test
     void permanentStatusesAreNotRetried() {
-        for (int status : new int[] {401, 403, 404}) {
+        for (int status : new int[] { 401, 403, 404 }) {
             WIREMOCK.resetRequests();
             reply(status);
 

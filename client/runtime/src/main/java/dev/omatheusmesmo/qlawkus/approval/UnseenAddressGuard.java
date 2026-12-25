@@ -1,20 +1,5 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.Content;
-import dev.langchain4j.data.message.TextContent;
-import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -25,6 +10,24 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.Content;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
+
 /**
  * Holds a call that would reach a web address the model put together after it was shown content from outside. A page, an
  * email or a remote tool can ask the model to read something private and open an address that carries it, and opening
@@ -32,16 +35,19 @@ import java.util.regex.Pattern;
  * address came from: one copied from the owner, from a page or from a search result carries nothing the other side does
  * not already have.
  *
- * <p>A command is stricter. The shell expands what it is given, so an address a page supplied can still pick up private
+ * <p>
+ * A command is stricter. The shell expands what it is given, so an address a page supplied can still pick up private
  * data on the way, and only one the owner wrote is let through. An address is not known for being in the model's own
  * words, anywhere the model could have written it first (a file, a spreadsheet, an event, a draft, a worker's report),
  * in the result of a call that already carried it, or in the message that reports the owner's decision, which quotes
  * the held call.
  *
- * <p>Work handed to another turn is checked when it is handed over, because the text the model wrote arrives there as a
+ * <p>
+ * Work handed to another turn is checked when it is handed over, because the text the model wrote arrives there as a
  * user message.
  *
- * <p>The evidence is the context of the last request of the conversation, as its memory built it. A conversation the
+ * <p>
+ * The evidence is the context of the last request of the conversation, as its memory built it. A conversation the
  * guard was never shown is held.
  */
 @ApplicationScoped

@@ -12,7 +12,22 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.enterprise.event.Event;
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
@@ -24,19 +39,6 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.enterprise.event.Event;
-import jakarta.inject.Inject;
-import java.nio.file.Path;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Pins what an agent-created task leaves in the store and what a restarted scheduler takes back out
@@ -301,7 +303,8 @@ class DynamicTaskSchedulerPersistenceTest {
     }
 
     private DynamicTaskScheduler schedulerOver(ScheduledTaskStore backing) {
-        return new DynamicTaskScheduler(scheduler, runner, mock(ConversationLifecycle.class), delivery, events, mock(Event.class),
+        return new DynamicTaskScheduler(scheduler, runner, mock(ConversationLifecycle.class), delivery, events,
+                mock(Event.class),
                 config, backing, mock(TaskAudit.class), ActivityLog.NOOP);
     }
 

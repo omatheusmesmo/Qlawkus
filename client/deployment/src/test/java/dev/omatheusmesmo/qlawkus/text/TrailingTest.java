@@ -8,7 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 class TrailingTest {
 
     @ParameterizedTest
-    @CsvSource({"https://a.example/api//, https://a.example/api", "https://a.example, https://a.example", "///, ''", "'', ''"})
+    @CsvSource({ "https://a.example/api//, https://a.example/api", "https://a.example, https://a.example", "///, ''",
+            "'', ''" })
     void onlyTheRepeatedLastCharacterIsDropped(String url, String expected) {
         assertEquals(expected, Trailing.without(url, '/'));
     }

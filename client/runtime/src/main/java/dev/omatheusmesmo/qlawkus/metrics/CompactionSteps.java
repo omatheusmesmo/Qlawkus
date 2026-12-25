@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
-import io.quarkiverse.langchain4j.compaction.CompactionReport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import io.quarkiverse.langchain4j.compaction.CompactionReport;
 
 /**
  * The tokens each step of the compaction pipeline removed in one pass. The upstream report carries no per step
@@ -14,7 +15,8 @@ import java.util.regex.Pattern;
  * tokens to the step after it. Only step names and numbers are read, never message text, and a note that does not parse yields
  * nothing instead of failing the pass.
  *
- * <p>The note is upstream text, so {@code CompactionStepSavingsTest} runs the real pipeline to catch a change.
+ * <p>
+ * The note is upstream text, so {@code CompactionStepSavingsTest} runs the real pipeline to catch a change.
  */
 public final class CompactionSteps {
 

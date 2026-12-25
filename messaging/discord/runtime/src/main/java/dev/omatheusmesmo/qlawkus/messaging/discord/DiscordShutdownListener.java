@@ -1,11 +1,11 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.time.Duration;
+
 import discord4j.core.GatewayDiscordClient;
 import io.quarkus.arc.Arc;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.shutdown.ShutdownListener;
-
-import java.time.Duration;
 
 /**
  * Logs the Discord gateway out and waits for it. The previous {@code @Observes ShutdownEvent} called
@@ -13,7 +13,8 @@ import java.time.Duration;
  * outlive: the JVM could exit with the websocket still open, leaving Discord to time the session out
  * and the bot showing as online for a while after the pod was gone.
  *
- * <p>Blocking here is safe because Quarkus bounds the whole phase with
+ * <p>
+ * Blocking here is safe because Quarkus bounds the whole phase with
  * {@code quarkus.shutdown.timeout}, and the block carries its own smaller timeout so one unreachable
  * gateway cannot consume the entire budget that the other subsystems also need.
  */

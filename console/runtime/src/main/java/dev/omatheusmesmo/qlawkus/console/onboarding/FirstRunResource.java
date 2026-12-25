@@ -1,9 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.onboarding;
 
-import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
-import io.quarkus.qute.Location;
-import io.quarkus.qute.Template;
-import io.quarkus.qute.TemplateInstance;
+import java.net.URI;
+
 import jakarta.annotation.security.PermitAll;
 import jakarta.enterprise.inject.Instance;
 import jakarta.ws.rs.Consumes;
@@ -13,9 +11,14 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.net.URI;
+
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.resteasy.reactive.RestForm;
+
+import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
+import io.quarkus.qute.Location;
+import io.quarkus.qute.Template;
+import io.quarkus.qute.TemplateInstance;
 
 /**
  * The browser form of the first-run admin setup, at {@code /console/first-run}. It is open without
@@ -35,7 +38,7 @@ public class FirstRunResource {
     private final Instance<AdminSetupService> setup;
 
     public FirstRunResource(@Location("console/first-run.html") Template page,
-                            Instance<AdminSetupService> setup) {
+            Instance<AdminSetupService> setup) {
         this.page = page;
         this.setup = setup;
     }
@@ -62,7 +65,7 @@ public class FirstRunResource {
         } catch (AdminSetupService.SetupClosedException closed) {
             return toConsole();
         } catch (AdminSetupService.InvalidTokenException | AdminSetupService.NotPersistedException
-                 | IllegalArgumentException refused) {
+                | IllegalArgumentException refused) {
             return Response.ok(view(refused.getMessage(), false)).build();
         }
         return Response.ok(view(null, true)).build();

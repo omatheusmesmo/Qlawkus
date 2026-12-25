@@ -2,10 +2,12 @@ package dev.omatheusmesmo.qlawkus.console.management;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
 import java.time.Instant;
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactHandle;
 
 class ArtifactRowTest {
 

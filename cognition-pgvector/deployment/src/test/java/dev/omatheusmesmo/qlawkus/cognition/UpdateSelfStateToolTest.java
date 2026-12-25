@@ -1,20 +1,22 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
-import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
-import io.quarkus.test.junit.QuarkusTest;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class UpdateSelfStateToolTest {
 
-  @Inject
-  UpdateSelfStateTool updateSelfStateTool;
+    @Inject
+    UpdateSelfStateTool updateSelfStateTool;
 
     @AfterEach
     @Transactional

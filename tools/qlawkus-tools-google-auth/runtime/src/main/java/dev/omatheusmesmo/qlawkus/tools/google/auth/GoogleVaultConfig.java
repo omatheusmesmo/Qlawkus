@@ -12,7 +12,9 @@ import io.smallrye.config.WithDefault;
 public interface GoogleVaultConfig {
 
     /**
-     * Whether the Google credential is kept in the {@code google-auth} database. That vault is used when this is true, the database is configured and a passphrase is set; otherwise the credential is kept in the encrypted secrets keystore ({@code qlawkus.secrets.*}). Either way it survives a restart.
+     * Whether the Google credential is kept in the {@code google-auth} database. That vault is used when this is true, the
+     * database is configured and a passphrase is set; otherwise the credential is kept in the encrypted secrets keystore
+     * ({@code qlawkus.secrets.*}). Either way it survives a restart.
      */
     @WithDefault("true")
     boolean enabled();

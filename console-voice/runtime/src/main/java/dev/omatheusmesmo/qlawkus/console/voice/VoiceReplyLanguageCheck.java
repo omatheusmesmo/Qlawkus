@@ -1,21 +1,24 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import java.util.List;
+import java.util.Locale;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import org.eclipse.microprofile.faulttolerance.Bulkhead;
+import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
+import org.eclipse.microprofile.faulttolerance.Timeout;
+
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.config.ReplyLanguageConfig;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Locale;
-import org.eclipse.microprofile.faulttolerance.Bulkhead;
-import org.eclipse.microprofile.faulttolerance.CircuitBreaker;
-import org.eclipse.microprofile.faulttolerance.Timeout;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Checks a finished draft without invoking the agent or replaying its tools. */
 @ApplicationScoped
@@ -62,8 +65,10 @@ public class VoiceReplyLanguageCheck {
             JsonNode result = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(reply);
             JsonNode text = result.path("text");
             if (result.isObject() && result.size() == 1) {
-                if (text.isNull()) return draft;
-                if (text.isTextual() && !text.textValue().isBlank()) return text.textValue();
+                if (text.isNull())
+                    return draft;
+                if (text.isTextual() && !text.textValue().isBlank())
+                    return text.textValue();
             }
         } catch (JacksonException invalid) {
             // Never propagate provider content in a parsing error.

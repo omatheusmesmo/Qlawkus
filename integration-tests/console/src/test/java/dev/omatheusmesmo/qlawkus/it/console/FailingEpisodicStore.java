@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
-import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
-import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
+import java.time.LocalDate;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
-import java.time.LocalDate;
-import java.util.List;
+import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
+import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 
 /**
  * An episodic store whose every read fails, enabled only by {@link OverviewErrorStateTest}'s

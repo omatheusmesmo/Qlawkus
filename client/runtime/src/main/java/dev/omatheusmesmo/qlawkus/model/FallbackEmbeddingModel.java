@@ -1,18 +1,19 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import dev.langchain4j.data.embedding.Embedding;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.output.Response;
-import io.quarkus.logging.Log;
-import io.quarkiverse.langchain4j.ModelName;
+import java.util.List;
+import java.util.function.Supplier;
+
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
-import java.util.List;
-import java.util.function.Supplier;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.output.Response;
+import io.quarkiverse.langchain4j.ModelName;
+import io.quarkus.logging.Log;
 
 /**
  * Wraps the primary embedding model with retries, a circuit breaker and a switch to the Ollama

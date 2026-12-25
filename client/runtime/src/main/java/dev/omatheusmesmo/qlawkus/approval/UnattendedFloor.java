@@ -1,12 +1,14 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import java.util.List;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
  * The floor for a conversation nobody is watching, such as a crew worker: whatever the permission matrix

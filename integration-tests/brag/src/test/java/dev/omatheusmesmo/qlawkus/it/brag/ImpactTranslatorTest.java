@@ -1,16 +1,18 @@
 package dev.omatheusmesmo.qlawkus.it.brag;
 
-import dev.langchain4j.model.chat.ChatModel;
-import dev.omatheusmesmo.qlawkus.tools.brag.ImpactTranslator;
-import io.quarkus.test.InjectMock;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.tools.brag.ImpactTranslator;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class ImpactTranslatorTest {
@@ -43,7 +45,6 @@ class ImpactTranslatorTest {
     void translate_propagatesLlmException() {
         when(chatModel.chat(anyString())).thenThrow(new RuntimeException("LLM unavailable"));
 
-        assertThrows(RuntimeException.class, () ->
-                impactTranslator.translate("Deployed hotfix"));
+        assertThrows(RuntimeException.class, () -> impactTranslator.translate("Deployed hotfix"));
     }
 }

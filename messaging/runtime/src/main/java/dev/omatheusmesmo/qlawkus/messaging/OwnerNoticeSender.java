@@ -1,12 +1,13 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
-import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import java.time.Duration;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import java.time.Duration;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.task.OwnerNoticeDelivery;
+import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 
 @ApplicationScoped
 class OwnerNoticeSender implements OwnerNoticeDelivery {

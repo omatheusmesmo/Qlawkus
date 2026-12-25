@@ -16,7 +16,7 @@ import jakarta.interceptor.Interceptor;
 @ApplicationScoped
 public class TestingOutboundPolicy extends OutboundPolicy {
 
-  public TestingOutboundPolicy() {
-    super(false, true);
-  }
+    public TestingOutboundPolicy() {
+        super(false, true);
+    }
 }

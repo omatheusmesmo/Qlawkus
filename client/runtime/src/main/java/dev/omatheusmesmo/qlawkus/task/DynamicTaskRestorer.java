@@ -1,18 +1,20 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkus.logging.Log;
-import io.quarkus.runtime.Startup;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.quarkus.logging.Log;
+import io.quarkus.runtime.Startup;
 
 /**
  * Restores the stored agent tasks at boot. It is an eager bean in the application phase, so it runs
  * after the instance lock has been taken: a refused second instance never restores, and so never
  * writes a missed or invalid state over the owner's records.
  *
- * <p>A failed restore is logged and boot carries on, because the tasks stay stored and the next start
+ * <p>
+ * A failed restore is logged and boot carries on, because the tasks stay stored and the next start
  * tries again. It publishes every outcome, zero included, so each series exists from boot.
  */
 @Startup

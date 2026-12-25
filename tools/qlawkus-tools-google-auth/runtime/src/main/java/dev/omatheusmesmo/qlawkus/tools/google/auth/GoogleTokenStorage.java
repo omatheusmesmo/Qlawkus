@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * The database vault's readiness and the pieces of it that are absent, each named by its secrets keystore

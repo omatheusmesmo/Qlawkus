@@ -1,7 +1,8 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import io.quarkus.runtime.annotations.RegisterForReflection;
 import java.time.Instant;
+
+import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /** The owner's decision on one gated call of a worker, with a redacted and bounded summary of its result. */
 @RegisterForReflection

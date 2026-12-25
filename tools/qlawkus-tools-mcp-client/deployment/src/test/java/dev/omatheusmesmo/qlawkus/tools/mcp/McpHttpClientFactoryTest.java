@@ -3,12 +3,14 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ServiceLoader;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.http.client.HttpClientBuilderFactory;
 import dev.langchain4j.http.client.HttpClientBuilderLoader;
 import io.quarkiverse.langchain4j.jaxrsclient.JaxRsHttpClientBuilder;
-import java.util.ServiceLoader;
-import org.junit.jupiter.api.Test;
 
 /**
  * langchain4j-mcp brings the JDK HTTP client factory, because its transport names the JDK client in a

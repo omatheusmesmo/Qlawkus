@@ -1,10 +1,11 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 @ApplicationScoped
 public class UpdateSelfStateTool {
@@ -43,7 +44,8 @@ public class UpdateSelfStateTool {
             soulStore.save(soul);
             return "Mood updated to: " + soul.mood + " — " + soul.mood.getDescription();
         } catch (IllegalArgumentException e) {
-            return "Invalid mood: " + newMood + ". Valid options: FOCUSED, CURIOUS, ALERT, REFLECTIVE, ENERGETIC, PLAYFUL, CAUTIOUS, DETERMINED";
+            return "Invalid mood: " + newMood
+                    + ". Valid options: FOCUSED, CURIOUS, ALERT, REFLECTIVE, ENERGETIC, PLAYFUL, CAUTIOUS, DETERMINED";
         }
     }
 

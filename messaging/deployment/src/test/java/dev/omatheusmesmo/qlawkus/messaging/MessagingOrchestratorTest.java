@@ -1,5 +1,24 @@
 package dev.omatheusmesmo.qlawkus.messaging;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import jakarta.enterprise.inject.Instance;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentReplyStyle;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
@@ -11,50 +30,34 @@ import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
-import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
-import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommands;
+import dev.omatheusmesmo.qlawkus.messaging.session.SessionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsRouter;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.session.DefaultSessionResolver;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
+import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.inject.Instance;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
-import org.mockito.Mockito;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class MessagingOrchestratorTest {
 
@@ -140,8 +143,8 @@ class MessagingOrchestratorTest {
     @Test
     void aSessionCommandNeverReachesTheModel() {
         when(authService.isAuthorized(any())).thenReturn(true);
-        when(orchestrator.sessionCommands.handle(any(), any())).thenAnswer(invocation ->
-                dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult.forMessage(
+        when(orchestrator.sessionCommands.handle(any(), any()))
+                .thenAnswer(invocation -> dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult.forMessage(
                         "Sessions:", invocation.getArgument(0)));
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/sessions"))
@@ -334,14 +337,14 @@ class MessagingOrchestratorTest {
         when(authService.isAuthorized(any())).thenReturn(true);
         when(orchestrator.providerRegistry.capabilitiesOf("telegram"))
                 .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.BUTTONS));
-        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards =
-                List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List
+                .of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
         when(orchestrator.sessionControlCards.overview(any())).thenReturn(cards);
         when(notificationService.sendCards(anyString(), anyString(), any(Optional.class), anyList(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
 
         orchestrator.process(MessagingMessage.text("telegram", "7", "user-1", "/sessions")
-                        .inTelegramTopic("42", ""))
+                .inTelegramTopic("42", ""))
                 .await().indefinitely();
 
         verify(orchestrator.sessionControlCards).overview(any());
@@ -353,7 +356,8 @@ class MessagingOrchestratorTest {
     @Test
     void process_permissionsOverviewOnTelegramSendsInteractiveMatrixCards() {
         when(authService.isAuthorized(any())).thenReturn(true);
-        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List
+                .of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
         when(permissionControlCards.overview()).thenReturn(cards);
         when(notificationService.sendCards(anyString(), anyString(), anyList(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
@@ -372,7 +376,8 @@ class MessagingOrchestratorTest {
         when(authService.isAuthorized(any())).thenReturn(true);
         when(orchestrator.providerRegistry.capabilitiesOf("matrix"))
                 .thenReturn(ChannelCapabilities.of(0, ChannelCapabilities.Feature.PERMISSION_BUTTONS));
-        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List.of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
+        List<dev.omatheusmesmo.qlawkus.card.MessageCard> cards = List
+                .of(Mockito.mock(dev.omatheusmesmo.qlawkus.card.MessageCard.class));
         when(permissionControlCards.overview()).thenReturn(cards);
         when(notificationService.sendCards(anyString(), anyString(), anyList(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
@@ -467,7 +472,7 @@ class MessagingOrchestratorTest {
         orchestrator.attachmentChat = service;
         when(service.isResolvable()).thenReturn(true);
         when(service.get()).thenReturn(analysis);
-        var input = new ChatAttachment("application/pdf", 3L, () -> new byte[]{1, 2, 3});
+        var input = new ChatAttachment("application/pdf", 3L, () -> new byte[] { 1, 2, 3 });
         var message = new MessagingMessage("telegram", "chat-1", "user-1", "Read this",
                 Optional.empty(), List.of(input));
         when(authService.isAuthorized(message)).thenReturn(false, true);
@@ -682,8 +687,8 @@ class MessagingOrchestratorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"quero ouvir isso em áudio", "RESPONDE EM ÁUDIO", "áudio", "Prefiro por voz.",
-            "send me a voicenote", "GRAVA UM AUDIO"})
+    @ValueSource(strings = { "quero ouvir isso em áudio", "RESPONDE EM ÁUDIO", "áudio", "Prefiro por voz.",
+            "send me a voicenote", "GRAVA UM AUDIO" })
     void aRequestForVoiceIsRecognizedWithAccentsAndInAnyCase(String request) {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
@@ -695,7 +700,7 @@ class MessagingOrchestratorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"o radioáudio quebrou", "avoid invoices", "voltagem"})
+    @ValueSource(strings = { "o radioáudio quebrou", "avoid invoices", "voltagem" })
     void aWordThatOnlyContainsAVoiceWordIsNotARequestForVoice(String request) {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
@@ -830,7 +835,8 @@ class MessagingOrchestratorTest {
 
     private void runnerThatFailsAfter(RuntimeException failure, String... tools) {
         orchestrator.progressRouter = new ToolProgressRouter(name -> name.startsWith("update") || name.startsWith("send")
-                ? AccessClass.UPDATE : AccessClass.READ);
+                ? AccessClass.UPDATE
+                : AccessClass.READ);
         runnerThatFailsAfterWithCurrentRouter(failure, tools);
     }
 
@@ -840,7 +846,8 @@ class MessagingOrchestratorTest {
         when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
             String conversation = call.getArgument(0);
             for (int i = 0; i < tools.length; i++) {
-                orchestrator.progressRouter.toolRequested(conversation, "call-" + i, tools[i], "{\"token\":\"secret-argument\"}");
+                orchestrator.progressRouter.toolRequested(conversation, "call-" + i, tools[i],
+                        "{\"token\":\"secret-argument\"}");
             }
             throw failure;
         });
@@ -862,7 +869,7 @@ class MessagingOrchestratorTest {
         orchestrator.voicePreference = voice;
         when(authService.isAuthorized(any())).thenReturn(true);
         when(orchestrator.ttsRouter.enabled()).thenReturn(true);
-        when(orchestrator.ttsRouter.synthesize(any(), any())).thenReturn(new byte[]{1, 2, 3});
+        when(orchestrator.ttsRouter.synthesize(any(), any())).thenReturn(new byte[] { 1, 2, 3 });
         when(notificationService.sendVoice(any(), any(), any(), any(), any(), any()))
                 .thenReturn(Uni.createFrom().voidItem());
         return voice;

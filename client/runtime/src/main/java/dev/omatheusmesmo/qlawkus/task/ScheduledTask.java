@@ -13,8 +13,7 @@ public record ScheduledTask(
         Instant createdAt,
         TaskStatus status,
         String crewTemplate,
-        Map<String, String> crewValues
-) {
+        Map<String, String> crewValues) {
 
     public ScheduledTask {
         crewValues = crewValues == null || crewValues.isEmpty() ? Map.of() : Map.copyOf(crewValues);

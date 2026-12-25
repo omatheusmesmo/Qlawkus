@@ -1,23 +1,25 @@
 package dev.omatheusmesmo.qlawkus.console.voice;
 
-import dev.omatheusmesmo.qlawkus.session.Session;
-import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
-import dev.omatheusmesmo.qlawkus.session.SessionRequest;
-import dev.omatheusmesmo.qlawkus.session.SessionResolver;
-import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
-import tools.jackson.databind.ObjectMapper;
-import dev.omatheusmesmo.qlawkus.agent.AgentStream;
-import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
-import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
-import io.quarkus.websockets.next.WebSocketConnection;
-import jakarta.annotation.PreDestroy;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
+
+import jakarta.annotation.PreDestroy;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
+import dev.omatheusmesmo.qlawkus.messaging.transcription.VoiceTranscriptionService;
+import dev.omatheusmesmo.qlawkus.session.Session;
+import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
+import dev.omatheusmesmo.qlawkus.session.SessionRequest;
+import dev.omatheusmesmo.qlawkus.session.SessionResolver;
+import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
+import io.quarkus.websockets.next.WebSocketConnection;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Keeps the live voice sessions by connection id and enforces the per-owner limit at the moment a
@@ -26,10 +28,8 @@ import java.util.concurrent.ThreadFactory;
 @ApplicationScoped
 public class VoiceSessions {
 
-    private static final String TOO_MANY_SESSIONS =
-            "{\"type\":\"error\",\"code\":\"too-many-sessions\"}";
-    private static final String UNKNOWN_SESSION =
-            "{\"type\":\"error\",\"code\":\"unknown-session\"}";
+    private static final String TOO_MANY_SESSIONS = "{\"type\":\"error\",\"code\":\"too-many-sessions\"}";
+    private static final String UNKNOWN_SESSION = "{\"type\":\"error\",\"code\":\"unknown-session\"}";
 
     private final Map<String, VoiceSession> sessions = new ConcurrentHashMap<>();
     private final VoiceSessionLimiter limiter;

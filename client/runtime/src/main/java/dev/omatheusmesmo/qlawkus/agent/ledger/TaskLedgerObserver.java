@@ -1,14 +1,16 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.observability.api.event.ToolExecutedEvent;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * Feeds the task ledger from langchain4j's tool event, which both the synchronous and the streamed tool loop fire

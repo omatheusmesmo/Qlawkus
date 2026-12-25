@@ -1,36 +1,43 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The one place a conversation is reset, by the idle time-to-live or on request.
  *
- * <p>Every entry point where the owner starts a turn calls {@link #beginTurn}: a message on any channel, the
+ * <p>
+ * Every entry point where the owner starts a turn calls {@link #beginTurn}: a message on any channel, the
  * REST call and stream. What an idle conversation then does is {@link SessionLifecycle}'s: a persistent session
  * is suspended with a summary and resumed, an ephemeral one is archived. A routine or a scheduled task calls
  * {@link #beforeBackgroundTurn}, which resets only an ephemeral conversation, so a background run neither wakes
  * a persistent session nor keeps it from going idle. A turn that continues work already asked for (an approval
  * being resumed, an OAuth retry) calls neither.
  *
- * <p>A clear asked for during a turn ({@link #requestClear}, the {@code clearContext} tool) is keyed by
+ * <p>
+ * A clear asked for during a turn ({@link #requestClear}, the {@code clearContext} tool) is keyed by
  * conversation, not by request, because a streamed turn runs its tools on another thread. It takes effect in
  * {@link #afterTurn}, which every turn path calls when the turn ends, failed or not.
  *
- * <p>The {@code /reset} command ({@link #isResetCommand}) clears without the model: every chat entry point
+ * <p>
+ * The {@code /reset} command ({@link #isResetCommand}) clears without the model: every chat entry point
  * answers it with {@link #clear} before a turn starts, so clearing never depends on the model choosing the tool.
  *
- * <p>A reset ({@code /reset}, {@code clearContext}) archives the conversation ({@link WorkingMemoryStore#archiveMessages}) instead of deleting it,
+ * <p>
+ * A reset ({@code /reset}, {@code clearContext}) archives the conversation ({@link WorkingMemoryStore#archiveMessages}) instead
+ * of deleting it,
  * so the nightly journal still reads that part of the day. Unattended conversations (crew workers, the
  * heartbeat) empty their own memory around each run and are never touched here.
  */

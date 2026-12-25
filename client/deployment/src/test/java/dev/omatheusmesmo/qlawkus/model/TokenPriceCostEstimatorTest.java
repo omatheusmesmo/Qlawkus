@@ -1,5 +1,16 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.ModelProvider;
@@ -10,15 +21,6 @@ import dev.langchain4j.model.openai.OpenAiTokenUsage;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
 import io.quarkiverse.langchain4j.cost.CostEstimator;
-import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the arithmetic behind {@code gen_ai.client.estimated_cost}. A cost series is read as fact once
@@ -215,8 +217,8 @@ class TokenPriceCostEstimatorTest {
     private static CostEstimator.CostContext context(String model, TokenUsage usage) {
         ChatResponse response = ChatResponse.builder().aiMessage(AiMessage.from("ok")).tokenUsage(usage).build();
         ChatRequest request = ChatRequest.builder().messages(UserMessage.from("hi")).build();
-        ChatModelResponseContext responseContext =
-                new ChatModelResponseContext(response, request, ModelProvider.OPEN_AI, new HashMap<>());
+        ChatModelResponseContext responseContext = new ChatModelResponseContext(response, request, ModelProvider.OPEN_AI,
+                new HashMap<>());
         return new CostEstimator.CostContext() {
             @Override
             public Integer inputTokens() {

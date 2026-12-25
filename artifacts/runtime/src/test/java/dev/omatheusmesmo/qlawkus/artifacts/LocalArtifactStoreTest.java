@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
 import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,8 +13,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
 
 class LocalArtifactStoreTest {
 
@@ -27,7 +29,7 @@ class LocalArtifactStoreTest {
         Instant start = Instant.parse("2026-01-01T10:30:00Z");
         Clock clock = Clock.fixed(start, ZoneOffset.UTC);
         var destination = new Destination("discord", "channel", null);
-        var file = new WorkspaceArtifact.File("report.csv", "text/csv", new byte[] {1, 2, 3});
+        var file = new WorkspaceArtifact.File("report.csv", "text/csv", new byte[] { 1, 2, 3 });
         var handle = new LocalArtifactStore(directory, clock).save("owner", destination, file);
 
         var reopened = new LocalArtifactStore(directory, clock);
@@ -49,7 +51,7 @@ class LocalArtifactStoreTest {
     void aThreadBindingSurvivesReopeningTheStore() throws Exception {
         Clock clock = Clock.systemUTC();
         var thread = new Destination("discord", "parent", "thread");
-        var file = new WorkspaceArtifact.File("report.csv", "text/csv", new byte[] {1, 2, 3});
+        var file = new WorkspaceArtifact.File("report.csv", "text/csv", new byte[] { 1, 2, 3 });
         var handle = new LocalArtifactStore(directory, clock).save("owner", thread, file);
 
         var reopened = new LocalArtifactStore(directory, clock);
@@ -74,7 +76,7 @@ class LocalArtifactStoreTest {
             out.writeByte(7);
         }
         var store = new LocalArtifactStore(directory, Clock.systemUTC());
-        assertArrayEquals(new byte[] {7}, store.read(id, "owner").orElseThrow().bytes());
+        assertArrayEquals(new byte[] { 7 }, store.read(id, "owner").orElseThrow().bytes());
         assertTrue(store.read(id, "owner", new Destination("discord", "parent", null)).isEmpty());
     }
 

@@ -1,9 +1,11 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import dev.omatheusmesmo.qlawkus.agent.PreModelHandler;
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.agent.PreModelHandler;
 
 /**
  * Takes the address the owner pastes into a chat after Google's consent screen, so authorization works
@@ -11,7 +13,8 @@ import java.util.Optional;
  * asks it before every model call: a claimed message is answered here with the outcome and never reaches
  * the model, the chat history, a fact, a journal or a log line.
  *
- * <p>Only an address on the configured redirect path that carries a {@code code}, {@code state} or
+ * <p>
+ * Only an address on the configured redirect path that carries a {@code code}, {@code state} or
  * {@code error} parameter is claimed, whether or not a client is configured, because the code must not
  * reach the model either way. Validation and the exchange are {@link GoogleAuthorizationService}.
  */

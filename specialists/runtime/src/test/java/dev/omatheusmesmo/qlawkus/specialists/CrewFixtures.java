@@ -1,13 +1,14 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
-import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
+import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 
 final class CrewFixtures {
 

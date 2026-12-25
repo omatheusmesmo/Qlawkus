@@ -1,8 +1,9 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import java.util.List;
 import java.util.Optional;
+
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
 /**
  * The owner prompt for several requests held in the same turn, as one card that decides all of them. Each request

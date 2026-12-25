@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.messaging.crew;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -12,10 +11,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class CrewCommandsTest {
 
@@ -82,7 +83,8 @@ class CrewCommandsTest {
         assertEquals(Optional.of("Answered question " + QID + "."),
                 commands.tryHandleReply(questionReply, m -> true));
         assertEquals(Optional.empty(), commands.tryHandleReply(unrelatedReply, m -> true));
-        verify(interaction, times(2)).answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(), anyString());
+        verify(interaction, times(2)).answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(),
+                anyString());
     }
 
     private static MessagingMessage msg(String text) {

@@ -1,17 +1,18 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.InputStream;
 import java.util.Set;
 import java.util.TreeSet;
 
-import io.quarkiverse.langchain4j.QuarkusJsonCodecFactory;
-import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import org.jboss.jandex.Index;
 import org.jboss.jandex.Indexer;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import io.quarkiverse.langchain4j.QuarkusJsonCodecFactory;
+import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 
 /**
  * The chat message codec of quarkus-langchain4j reads the polymorphic type of a message and of its content

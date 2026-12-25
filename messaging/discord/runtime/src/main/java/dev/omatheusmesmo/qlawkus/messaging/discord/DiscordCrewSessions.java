@@ -1,5 +1,15 @@
 package dev.omatheusmesmo.qlawkus.messaging.discord;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+
 import dev.omatheusmesmo.qlawkus.session.CrewSessionId;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -15,24 +25,16 @@ import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.discordjson.json.MessageCreateRequest;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
-import jakarta.inject.Inject;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Guild crews: the channel holds an accented progress card, and a thread started from that message carries
  * worker updates. Direct messages keep a single card that is edited in place. A session outlives its crew, so a
  * question asked later in an archived thread is still answered there about that crew.
  *
- * <p>Where a crew's thread lives is recorded with the {@link SessionStore} as an ephemeral {@link SessionKind#CREW}
+ * <p>
+ * Where a crew's thread lives is recorded with the {@link SessionStore} as an ephemeral {@link SessionKind#CREW}
  * session named {@code qlawkus-crew-<crewId>}, bound to the parent channel and the thread, so it survives a
  * restart and is never dropped for being old. That session only records the place: the store never matches it
  * to a message, so the owner's question in the thread is still answered in the owner's conversation. A message
@@ -170,29 +172,29 @@ public class DiscordCrewSessions {
                         .subscribeOn(Schedulers.boundedElastic())
                         .then(postToThread(gateway, thread.getId().asString(), openingLine)))
                 .subscribe(
-                        ignored -> {},
+                        ignored -> {
+                        },
                         error -> Log.warnf("Discord: crew thread opening failed crew=%s error=%s", crewId,
                                 error.getClass().getSimpleName()),
                         () -> Log.debugf("Discord: crew thread opened crew=%s", crewId));
     }
 
     void sendThreadLine(GatewayDiscordClient gateway, String crewId, String line) {
-        session(crewId).flatMap(CrewPlace::threadId).ifPresent(threadId ->
-                postToThread(gateway, threadId, line).subscribe(
-                        ignored -> {},
-                        error -> Log.warnf("Discord: crew thread line failed crew=%s error=%s", crewId,
-                                error.getClass().getSimpleName())));
+        session(crewId).flatMap(CrewPlace::threadId).ifPresent(threadId -> postToThread(gateway, threadId, line).subscribe(
+                ignored -> {
+                },
+                error -> Log.warnf("Discord: crew thread line failed crew=%s error=%s", crewId,
+                        error.getClass().getSimpleName())));
     }
 
     void archive(GatewayDiscordClient gateway, String crewId) {
-        session(crewId).flatMap(CrewPlace::threadId).ifPresent(threadId ->
-                gateway.getChannelById(Snowflake.of(threadId))
-                        .ofType(ThreadChannel.class)
-                        .flatMap(thread -> thread.edit(ThreadChannelEditSpec.builder().archived(true).build()))
-                        .subscribe(
-                                ignored -> Log.debugf("Discord: crew thread archived crew=%s", crewId),
-                                error -> Log.warnf("Discord: crew thread archive failed crew=%s error=%s", crewId,
-                                        error.getClass().getSimpleName())));
+        session(crewId).flatMap(CrewPlace::threadId).ifPresent(threadId -> gateway.getChannelById(Snowflake.of(threadId))
+                .ofType(ThreadChannel.class)
+                .flatMap(thread -> thread.edit(ThreadChannelEditSpec.builder().archived(true).build()))
+                .subscribe(
+                        ignored -> Log.debugf("Discord: crew thread archived crew=%s", crewId),
+                        error -> Log.warnf("Discord: crew thread archive failed crew=%s error=%s", crewId,
+                                error.getClass().getSimpleName())));
     }
 
     private static Mono<Void> postToThread(GatewayDiscordClient gateway, String threadId,

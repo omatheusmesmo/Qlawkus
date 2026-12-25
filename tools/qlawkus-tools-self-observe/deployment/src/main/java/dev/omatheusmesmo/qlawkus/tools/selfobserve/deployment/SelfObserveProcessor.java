@@ -14,10 +14,10 @@ import io.quarkus.deployment.builditem.FeatureBuildItem;
  */
 class SelfObserveProcessor {
 
-  private static final String FEATURE = "qlawkus-self-observe";
+    private static final String FEATURE = "qlawkus-self-observe";
 
-  @BuildStep
-  FeatureBuildItem feature() {
-    return new FeatureBuildItem(FEATURE);
-  }
+    @BuildStep
+    FeatureBuildItem feature() {
+        return new FeatureBuildItem(FEATURE);
+    }
 }

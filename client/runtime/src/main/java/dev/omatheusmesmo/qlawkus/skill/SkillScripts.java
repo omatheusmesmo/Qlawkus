@@ -10,6 +10,6 @@ import java.nio.file.Path;
  */
 public record SkillScripts(Path dir, boolean installed) {
 
-  /** File the Skill Hub writes inside {@code scripts/}; it names the source the scripts were fetched from. */
-  public static final String INSTALLED_MARKER = ".qlawkus-installed";
+    /** File the Skill Hub writes inside {@code scripts/}; it names the source the scripts were fetched from. */
+    public static final String INSTALLED_MARKER = ".qlawkus-installed";
 }

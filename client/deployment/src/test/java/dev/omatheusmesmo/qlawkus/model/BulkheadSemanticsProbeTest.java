@@ -1,25 +1,27 @@
 package dev.omatheusmesmo.qlawkus.model;
 
-import io.quarkus.test.junit.QuarkusTest;
-import io.smallrye.faulttolerance.api.TypedGuard;
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
-import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.faulttolerance.api.TypedGuard;
 
 /**
  * Probes the two bulkhead behaviours the SmallRye documentation leaves unstated, because the design
  * of the batch workload guard depends on both. Written as a throwaway probe first, in the same way
  * the TypedGuard assumptions were validated before #294 rewrote the breaker.
  *
- * <p>{@code @QuarkusTest} is mandatory: {@code TypedGuard.create()} resolves its SPI through
+ * <p>
+ * {@code @QuarkusTest} is mandatory: {@code TypedGuard.create()} resolves its SPI through
  * {@code CDI.current()} and fails outside a running container with a message that blames a missing
  * dependency instead.
  */
@@ -94,7 +96,8 @@ class BulkheadSemanticsProbeTest {
      * to be rejected - an earlier finding in this project recorded {@code "Circuit breaker already
      * exists"} - but on smallrye-fault-tolerance 6.11.2 it is accepted silently.
      *
-     * <p>That matters for the workload design: distinct breaker names per workload are not enforced
+     * <p>
+     * That matters for the workload design: distinct breaker names per workload are not enforced
      * by the library, so nothing would fail loudly if two workloads collided. They would each keep
      * their own breaker state, while {@code CircuitBreakerMaintenance} and therefore the readiness
      * check and the metric gauge could only ever observe one of them. Uniqueness is our invariant to

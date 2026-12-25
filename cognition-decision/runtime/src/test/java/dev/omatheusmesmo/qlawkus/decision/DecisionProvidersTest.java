@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.Test;
+
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -21,14 +23,12 @@ import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.opentelemetry.api.OpenTelemetry;
-import org.junit.jupiter.api.Test;
 
 /** Which decision model answers, and that turning the local one on keeps the text off the remote one. */
 class DecisionProvidersTest {
 
     private static final TurnQuestion DURABLE = new TurnQuestion("durable-fact", "Did the user state a durable fact?");
-    private static final List<ChatMessage> TURN =
-            List.of(UserMessage.from("Always use dark mode"));
+    private static final List<ChatMessage> TURN = List.of(UserMessage.from("Always use dark mode"));
 
     private final AtomicInteger remoteCalls = new AtomicInteger();
     private final NvidiaDecisionModel remote = new NvidiaDecisionModel(new ChatModel() {

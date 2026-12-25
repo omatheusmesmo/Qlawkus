@@ -15,6 +15,5 @@ public record JobRow(
         String elapsed,
         String output,
         boolean running,
-        String message
-) {
+        String message) {
 }

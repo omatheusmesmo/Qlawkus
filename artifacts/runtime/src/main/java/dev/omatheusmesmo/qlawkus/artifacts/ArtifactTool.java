@@ -1,24 +1,27 @@
 package dev.omatheusmesmo.qlawkus.artifacts;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
-import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
-import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
-import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
-import dev.omatheusmesmo.qlawkus.tool.QlawTool;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Instance;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
+import dev.omatheusmesmo.qlawkus.artifacts.LocalArtifactStore.Destination;
+import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import io.quarkus.logging.Log;
 
 @QlawTool
 @ApplicationScoped
@@ -91,7 +94,8 @@ public class ArtifactTool implements ApprovalSummary {
 
     private static Destination destination(AgentDeliveryContext.Snapshot origin) {
         return origin.memoryId() != null && origin.providerId() != null && origin.chatId() != null
-                ? new Destination(origin.providerId(), origin.chatId(), origin.threadId()) : null;
+                ? new Destination(origin.providerId(), origin.chatId(), origin.threadId())
+                : null;
     }
 
     @Override

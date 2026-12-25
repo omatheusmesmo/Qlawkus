@@ -10,6 +10,5 @@ public record DriveFile(
         String modifiedTime,
         Long size,
         String webViewLink,
-        Boolean trashed
-) {
+        Boolean trashed) {
 }

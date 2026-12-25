@@ -1,16 +1,5 @@
 package dev.omatheusmesmo.qlawkus.agent.ledger;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.TextContent;
-import dev.langchain4j.data.message.UserMessage;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.session.SessionIds;
-import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
-import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkus.logging.Log;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,6 +10,19 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.session.SessionIds;
+import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
+import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -33,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
  * the model produces never reaches the ledger. Command lines, failing lines and URLs pass through the same
  * {@link SecretRedactor} as shell output.
  *
- * <p>The durable part (created items, last verification, latest checkpoint) is saved through a
+ * <p>
+ * The durable part (created items, last verification, latest checkpoint) is saved through a
  * {@link DurableTaskStateStore} after each change and loaded on the first access after a restart or an eviction.
  * A failing store is logged and never stops a turn; the item then lives in memory only.
  */

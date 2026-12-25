@@ -28,7 +28,8 @@ import io.smallrye.config.PropertiesConfigSource;
  * factory reads the keystore named by the {@code qlawkus.secrets.*} convention and republishes every
  * entry at {@code qlawkus.secrets.keystore-ordinal} (default 350, below only system properties).
  *
- * <p>Each keystore alias is the configuration property it supplies; the secret value is the entry's
+ * <p>
+ * Each keystore alias is the configuration property it supplies; the secret value is the entry's
  * encoded bytes read as UTF-8 (how {@code keytool -importpass} stores it). The keystore is resolved
  * on the filesystem first, then the classpath. Resolution is lenient: an absent keystore contributes
  * nothing, so a fresh install still boots on its {@code .env}.
@@ -41,8 +42,8 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     private static final int DEFAULT_ORDINAL = 350;
     private static final String NAME = "QlawkusKeystoreSecrets";
     private static final Logger LOG = Logger.getLogger(KeystoreSecretConfigSourceFactory.class);
-    private static final Pattern QUOTED_DATASOURCE =
-            Pattern.compile("(quarkus\\.(?:datasource|flyway|hibernate-orm))\\.\"([a-z0-9]+)\"(\\..*)?");
+    private static final Pattern QUOTED_DATASOURCE = Pattern
+            .compile("(quarkus\\.(?:datasource|flyway|hibernate-orm))\\.\"([a-z0-9]+)\"(\\..*)?");
 
     @Override
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext context) {
@@ -81,7 +82,8 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     }
 
     private record StoredSecretsContext(ConfigSourceContext delegate, Map<String, String> secrets, int ordinal)
-            implements ConfigSourceContext {
+            implements
+                ConfigSourceContext {
 
         @Override
         public ConfigValue getValue(String name) {
@@ -155,7 +157,8 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
      */
     private static String unquotedDatasourceName(String alias) {
         Matcher quoted = QUOTED_DATASOURCE.matcher(alias);
-        return quoted.matches() ? quoted.group(1) + "." + quoted.group(2) + Objects.requireNonNullElse(quoted.group(3), "") : alias;
+        return quoted.matches() ? quoted.group(1) + "." + quoted.group(2) + Objects.requireNonNullElse(quoted.group(3), "")
+                : alias;
     }
 
     private static URL resolve(String path) {

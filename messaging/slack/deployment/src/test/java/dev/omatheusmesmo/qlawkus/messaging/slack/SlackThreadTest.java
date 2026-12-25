@@ -7,6 +7,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport.NewSessionPlace;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
@@ -14,12 +22,6 @@ import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionBinding;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class SlackThreadTest {
 
@@ -58,8 +60,8 @@ class SlackThreadTest {
 
         assertTrue(place.isPresent());
         assertEquals(new SessionBinding("slack", "C1", "1700.0099"), place.get().binding());
-        ArgumentCaptor<SlackApiClient.CardMessageRequest> sent =
-                ArgumentCaptor.forClass(SlackApiClient.CardMessageRequest.class);
+        ArgumentCaptor<SlackApiClient.CardMessageRequest> sent = ArgumentCaptor
+                .forClass(SlackApiClient.CardMessageRequest.class);
         verify(apiClient).postCard(any(), sent.capture());
         assertEquals("C1", sent.getValue().channel());
     }
@@ -77,8 +79,8 @@ class SlackThreadTest {
         when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, "1700.0003", null));
         adapter.send("C1", Optional.of("1700.0002"), "done").await().indefinitely();
 
-        ArgumentCaptor<SlackApiClient.PostMessageRequest> sent =
-                ArgumentCaptor.forClass(SlackApiClient.PostMessageRequest.class);
+        ArgumentCaptor<SlackApiClient.PostMessageRequest> sent = ArgumentCaptor
+                .forClass(SlackApiClient.PostMessageRequest.class);
         verify(apiClient).postMessage(any(), sent.capture());
         assertEquals("1700.0002", sent.getValue().threadTs());
     }

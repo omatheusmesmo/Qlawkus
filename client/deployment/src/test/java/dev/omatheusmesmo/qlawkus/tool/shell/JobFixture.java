@@ -1,17 +1,17 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import io.opentelemetry.api.trace.Tracer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.opentelemetry.api.trace.Tracer;
 
 /**
  * Builds a {@link JobRegistry} by hand around the shell collaborators of {@link RunAsShellFixture}, with the
@@ -58,7 +58,8 @@ final class JobFixture {
         SecretRedactor redactor = new SecretRedactor();
         redactor.childEnvironment = shell.childEnvironment(launcher);
         return new JobRegistry(launcher, shell.childEnvironment(launcher), shell.confinement, commandFilter, redactor,
-                LIMITS, AgentMeters.disabled(), directory, Clock.systemUTC(), null, (providerId, chatId, text) -> { });
+                LIMITS, AgentMeters.disabled(), directory, Clock.systemUTC(), null, (providerId, chatId, text) -> {
+                });
     }
 
     JobRegistry registry(JobLimits limits, JobFinishedNotifier notifier) {
@@ -66,7 +67,8 @@ final class JobFixture {
     }
 
     JobRegistry registry(RunAsLauncher launcher, JobLimits limits, AgentMeters meters, Tracer tracer) {
-        return registry(launcher, limits, meters, tracer, (providerId, chatId, text) -> { });
+        return registry(launcher, limits, meters, tracer, (providerId, chatId, text) -> {
+        });
     }
 
     JobRegistry registry(RunAsLauncher launcher, JobLimits limits, AgentMeters meters, Tracer tracer,

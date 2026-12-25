@@ -56,7 +56,6 @@ class GoogleStorageProcessor {
                 GoogleStorageDownloadClient.class.getName(),
                 StorageBucketList.class.getName(),
                 StorageBucket.class.getName(),
-                StorageObject.class.getName()
-        ).methods().fields().build();
+                StorageObject.class.getName()).methods().fields().build();
     }
 }

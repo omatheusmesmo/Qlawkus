@@ -3,13 +3,16 @@ package dev.omatheusmesmo.qlawkus.messaging.auth;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
-import io.quarkus.test.QuarkusExtensionTest;
-import jakarta.inject.Inject;
 import java.util.Arrays;
 import java.util.logging.Level;
+
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+
+import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import io.quarkus.test.QuarkusExtensionTest;
 
 class MessagingAllowlistBootTest {
     @RegisterExtension

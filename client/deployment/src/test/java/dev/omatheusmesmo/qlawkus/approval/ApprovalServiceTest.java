@@ -5,18 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.langchain4j.agent.tool.ToolExecutionRequest;
-import dev.langchain4j.service.tool.ToolExecutor;
-import dev.omatheusmesmo.qlawkus.card.CardState;
-import dev.omatheusmesmo.qlawkus.card.MessageCard;
-import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
-import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
-import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
-import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
@@ -28,16 +16,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.service.tool.ToolExecutor;
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.card.CardState;
+import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 class ApprovalServiceTest {
 
     private static final Instant START = Instant.parse("2026-11-20T10:00:00Z");
     private static final String ARGS = "{\"to\":\"ana@example.com\",\"subject\":\"hi\"}";
-    private static final AgentDeliveryContext.Snapshot ORIGIN =
-            new AgentDeliveryContext.Snapshot("telegram:42", "telegram", "42");
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot("telegram:42", "telegram",
+            "42");
 
     @TempDir
     Path root;
@@ -116,7 +118,8 @@ class ApprovalServiceTest {
         service.requestApproval("sendEmail", "{\"to\":\"bo@example.com\"}", "telegram:42", ORIGIN);
 
         List<ApprovalRequest> requests = store.list();
-        assertEquals("777", requests.stream().filter(r -> "discord".equals(r.providerId())).findFirst().orElseThrow().threadId());
+        assertEquals("777",
+                requests.stream().filter(r -> "discord".equals(r.providerId())).findFirst().orElseThrow().threadId());
         assertNull(requests.stream().filter(r -> "telegram".equals(r.providerId())).findFirst().orElseThrow().threadId());
     }
 

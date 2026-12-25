@@ -1,10 +1,5 @@
 package dev.omatheusmesmo.qlawkus.permission;
 
-import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
-import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
-import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -12,18 +7,25 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccessProvider;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
+
 /**
  * Resolves the level of a tool from the layers of the policy, most specific first:
  *
  * <ol>
- *   <li>the exception for the exact tool name (runtime, then configuration)</li>
- *   <li>the cell for the tool's group and operation (runtime, then configuration)</li>
- *   <li>the default for the operation, which a preset also fills (runtime, then configuration)</li>
- *   <li>what an extension suggests for its own group and operation ({@link PermissionDefaults})</li>
- *   <li>{@code allow}</li>
+ * <li>the exception for the exact tool name (runtime, then configuration)</li>
+ * <li>the cell for the tool's group and operation (runtime, then configuration)</li>
+ * <li>the default for the operation, which a preset also fills (runtime, then configuration)</li>
+ * <li>what an extension suggests for its own group and operation ({@link PermissionDefaults})</li>
+ * <li>{@code allow}</li>
  * </ol>
  *
- * <p>A tool the build did not classify stays in the {@link ToolGroups#EXTERNAL} group and consults
+ * <p>
+ * A tool the build did not classify stays in the {@link ToolGroups#EXTERNAL} group and consults
  * any {@link DynamicToolAccessProvider} on each {@link #resolve(String)} call, defaulting to
  * {@link AccessClass#EXECUTE} when no provider classifies it.
  */

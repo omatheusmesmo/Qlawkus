@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tool.reread;
 
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.memory.ChatMemory;
-import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
+
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.memory.ChatMemory;
+import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
 
 /**
  * Shows the {@link RereadGuard} what the model is about to see. The synchronous tool loop builds each request from

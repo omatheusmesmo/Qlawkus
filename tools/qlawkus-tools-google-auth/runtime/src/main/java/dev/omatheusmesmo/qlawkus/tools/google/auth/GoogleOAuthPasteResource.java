@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.google.auth;
 
-import io.quarkus.security.Authenticated;
+import java.util.Map;
+
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.FormParam;
@@ -10,7 +11,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
-import java.util.Map;
+import io.quarkus.security.Authenticated;
 
 /**
  * The console's way to finish an authorization from a browser that cannot reach this instance: the owner
@@ -18,7 +19,8 @@ import java.util.Map;
  * form-driven counterpart of {@link GoogleOAuthCallbackResource}, with the same validation, because both
  * go through {@link GoogleAuthorizationService}.
  *
- * <p>Answers the way console actions do: {@code 204} on success, otherwise a JSON {@code error} message
+ * <p>
+ * Answers the way console actions do: {@code 204} on success, otherwise a JSON {@code error} message
  * and the {@code field} to mark. The address travels in the POST body, never in a URL, and neither the
  * message nor any log line carries the authorization code. {@code @Authenticated}: it binds a Google
  * account to the agent, so it is an owner action.
@@ -42,7 +44,7 @@ public class GoogleOAuthPasteResource {
         if (!urls.clientConfigured()) {
             return failure(Response.Status.CONFLICT.getStatusCode(),
                     "This agent has no Google OAuth client yet. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, "
-                    + "restart, then authorize again.");
+                            + "restart, then authorize again.");
         }
         if (url == null || url.isBlank()) {
             return failure(Response.Status.BAD_REQUEST.getStatusCode(),

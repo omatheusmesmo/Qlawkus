@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import io.quarkus.runtime.shutdown.ShutdownListener;
-import org.junit.jupiter.api.Test;
-
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.doThrow;
+
+import org.junit.jupiter.api.Test;
+
+import io.quarkus.runtime.shutdown.ShutdownListener;
 
 /**
  * The listener the platform calls on shutdown stops the running jobs and always acknowledges, so a failing job
