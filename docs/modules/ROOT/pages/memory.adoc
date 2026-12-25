@@ -112,6 +112,8 @@ The agent maintains its own memory so it does not rot:
 |Profile curation |nightly (`POST /api/admin/memory/curate`) |Folds facts into the owner profile, reconciling contradictions. Facts themselves are left untouched.
 |===
 
+With Markdown storage, the console fact list and profile curation use the newest curated facts first. They sort by the saved timestamp before applying their limits. Undated facts follow the dated ones.
+
 == Administration
 
 All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
