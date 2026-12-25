@@ -164,6 +164,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     };
     private boolean stopping;
+    private boolean dispatchRetryPending;
 
     @Inject
     CrewService(SpecialistsConfig config, AgentConfig agent, WorkspaceConfinement workspace, CrewWorkerTurn turn,
@@ -814,11 +815,20 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         timers.shutdownNow();
     }
 
+    private synchronized void retryDispatch() {
+        dispatchRetryPending = false;
+        dispatch();
+    }
+
     private void dispatch() {
+        Set<String> blocked = new HashSet<>();
         while (!stopping && alive.size() < concurrency) {
             Crew crew = null;
             CrewWorker next = null;
             for (Crew candidate : running.values()) {
+                if (blocked.contains(candidate.id())) {
+                    continue;
+                }
                 next = candidate.workers().stream()
                         .filter(worker -> worker.state() == WorkerState.QUEUED && isReady(candidate, worker))
                         .findFirst().orElse(null);
@@ -836,10 +846,21 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace);
             long timeoutMillis = settings.workerTimeout().toMillis();
             job.remainingTimeoutMillis = timeoutMillis;
-            trace.started(next.name());
             Crew updated = crew.update(next.name(), worker -> worker.started(now));
+            // Recovery may run a QUEUED worker again. Never start its side effects before the claim is durable.
+            try {
+                store.save(updated);
+            } catch (SpecialistProblem failure) {
+                Log.warnf("Crew %s stays queued until the board can be saved", crew.id());
+                blocked.add(crew.id());
+                if (!dispatchRetryPending) {
+                    dispatchRetryPending = true;
+                    timers.schedule(this::retryDispatch, 5, TimeUnit.SECONDS);
+                }
+                continue;
+            }
+            trace.started(next.name());
             running.put(crew.id(), updated);
-            saveQuietly(updated);
             alive.add(job);
             executor.execute(() -> work(job));
             if (timeoutMillis > 0) {
