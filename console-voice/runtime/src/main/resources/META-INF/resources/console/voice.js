@@ -63,6 +63,7 @@ function mountVoice(panel) {
     var inputAnalyser = null;
     var outputAnalyser = null;
     var active = false;
+    var generation = 0;
     var textOnly = false;
     var muted = false;
     var connected = false;
@@ -735,6 +736,12 @@ function mountVoice(panel) {
         return navigator.mediaDevices.getUserMedia({ audio: audio });
     }
 
+    function stopTracks(captured) {
+        captured.getTracks().forEach(function (track) {
+            track.stop();
+        });
+    }
+
     function setupAudio(captured) {
         var AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx || typeof AudioWorkletNode === "undefined") {
@@ -745,6 +752,9 @@ function mountVoice(panel) {
             return Promise.reject(microphoneError("AudioWorkletUnavailable"));
         }
         return audioContext.audioWorklet.addModule(workletPath).then(function () {
+            if (stream !== captured) {
+                return;
+            }
             source = audioContext.createMediaStreamSource(captured);
             worklet = new AudioWorkletNode(audioContext, "voice-capture", {
                 numberOfInputs: 1,
@@ -797,19 +807,27 @@ function mountVoice(panel) {
         var device = deviceSelect.value || "";
         setSub("Asking for the microphone.");
         render();
+        var attempt = generation;
         captureMicrophone(device)
             .then(function (captured) {
+                if (attempt !== generation) {
+                    stopTracks(captured);
+                    return;
+                }
                 stream = captured;
                 refreshDevices();
                 return setupAudio(captured);
             })
             .catch(function (error) {
+                if (attempt !== generation) {
+                    return;
+                }
                 showError(micFailureText(error));
                 textOnly = true;
                 releaseAudio();
             })
             .finally(function () {
-                if (active) {
+                if (attempt === generation) {
                     openSocket();
                 }
             });
@@ -828,6 +846,9 @@ function mountVoice(panel) {
         var current = new WebSocket(scheme + window.location.host + url);
         current.binaryType = "arraybuffer";
         socket = current;
+        highestTurn = 0;
+        gate = 0;
+        currentBubble = null;
         setSub(reconnecting ? "Connection dropped. Reconnecting." : "Connecting to the agent.");
         current.onmessage = function (message) {
             if (socket !== current || typeof message.data !== "string") {
@@ -917,9 +938,7 @@ function mountVoice(panel) {
             sink = null;
         }
         if (stream) {
-            stream.getTracks().forEach(function (track) {
-                track.stop();
-            });
+            stopTracks(stream);
             stream = null;
         }
         if (audioContext) {
@@ -934,6 +953,7 @@ function mountVoice(panel) {
 
     function stop() {
         var wasActive = active;
+        generation++;
         active = false;
         textOnly = false;
         muted = false;
