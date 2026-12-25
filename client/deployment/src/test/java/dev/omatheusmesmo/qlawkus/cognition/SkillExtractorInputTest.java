@@ -87,6 +87,34 @@ class SkillExtractorInputTest {
     assertTrue(prompt.contains("step-99"));
   }
 
+  @Test
+  void smallTalkCostsNoModelCall() {
+    observer.onChatCompleted(new ChatCompletedEvent(List.of(
+        UserMessage.from("good morning"), AiMessage.from("Good morning! What can I do for you today?"))));
+
+    assertEquals(List.of(), prompts);
+    assertEquals(List.of(), asked, "the gate can be a model as well");
+  }
+
+  @Test
+  void aProcedureExplainedInWordsIsRead() {
+    observer.onChatCompleted(new ChatCompletedEvent(List.of(UserMessage.from("how do we publish a release?"),
+        AiMessage.from("""
+            1. Set the version in the project file and open a pull request.
+            2. Wait for the checks and merge it, which pushes the tag.
+            3. Read the draft release notes, add what changed for the owner, and publish them.
+            4. Close the milestone and update the roadmap."""))));
+
+    assertEquals(1, prompts.size());
+  }
+
+  @Test
+  void aShortTurnThatUsedAToolIsRead() {
+    observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+
+    assertEquals(1, prompts.size());
+  }
+
   private static List<ChatMessage> deployTurn(String result) {
     List<ChatMessage> turn = new ArrayList<>();
     turn.add(UserMessage.from("deploy the site"));
