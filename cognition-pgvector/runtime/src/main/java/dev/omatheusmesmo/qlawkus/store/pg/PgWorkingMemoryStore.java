@@ -30,14 +30,22 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 @Typed(PgWorkingMemoryStore.class)
 public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore {
 
-    @Inject
-    PgWriteProbe writeProbe;
+    private final PgWriteProbe writeProbe;
+    private final Event<MessagesAppendedEvent> messagesAppended;
+    private final Instance<SessionRetention> sessionRetention;
+
+    /** For the client proxy of {@link HybridWorkingMemoryStore}, which needs one in its superclass. */
+    protected PgWorkingMemoryStore() {
+        this(null, null, null);
+    }
 
     @Inject
-    Event<MessagesAppendedEvent> messagesAppended;
-
-    @Inject
-    Instance<SessionRetention> sessionRetention;
+    public PgWorkingMemoryStore(PgWriteProbe writeProbe, Event<MessagesAppendedEvent> messagesAppended,
+            Instance<SessionRetention> sessionRetention) {
+        this.writeProbe = writeProbe;
+        this.messagesAppended = messagesAppended;
+        this.sessionRetention = sessionRetention;
+    }
 
     @Override
     @Transactional

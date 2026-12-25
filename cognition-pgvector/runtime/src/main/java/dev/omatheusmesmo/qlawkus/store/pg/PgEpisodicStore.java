@@ -18,11 +18,14 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 @Typed(PgEpisodicStore.class)
 public class PgEpisodicStore implements EpisodicStore {
 
-    @Inject
-    PgWriteProbe writeProbe;
+    private final PgWriteProbe writeProbe;
+    private final JournalRepository journals;
 
     @Inject
-    JournalRepository journals;
+    public PgEpisodicStore(PgWriteProbe writeProbe, JournalRepository journals) {
+        this.writeProbe = writeProbe;
+        this.journals = journals;
+    }
 
     @Override
     public boolean existsForDate(LocalDate date) {

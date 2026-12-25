@@ -22,8 +22,12 @@ public class EmbeddingRepository {
 
     private static final String FACT_KEY = "COALESCE(metadata->>'factHash', CAST(embedding_id AS text))";
 
+    private final Instance<EntityManager> entityManagers;
+
     @Inject
-    Instance<EntityManager> entityManagers;
+    public EmbeddingRepository(Instance<EntityManager> entityManagers) {
+        this.entityManagers = entityManagers;
+    }
 
     @Transactional
     public List<String> listSources() {

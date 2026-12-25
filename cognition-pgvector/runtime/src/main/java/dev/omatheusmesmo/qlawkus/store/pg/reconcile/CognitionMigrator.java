@@ -17,8 +17,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class CognitionMigrator {
 
+    private final CognitionReconciler reconciler;
+
     @Inject
-    CognitionReconciler reconciler;
+    public CognitionMigrator(CognitionReconciler reconciler) {
+        this.reconciler = reconciler;
+    }
 
     /** Copies every store one way. {@code FILES_TO_PG} or {@code PG_TO_FILES} only. */
     public Stats migrate(Direction direction) {

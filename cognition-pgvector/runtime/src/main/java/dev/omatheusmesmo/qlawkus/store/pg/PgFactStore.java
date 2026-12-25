@@ -38,28 +38,27 @@ import io.quarkus.logging.Log;
 @Typed(PgFactStore.class)
 public class PgFactStore implements FactStore {
 
-    @Inject
-    PgWriteProbe writeProbe;
-
-    @Inject
-    EmbeddingModel embeddingModel;
-
-    @Inject
-    EmbeddingStore<TextSegment> embeddingStore;
-
-    @Inject
-    EmbeddingRepository embeddingRepository;
-
-    @Inject
-    AgentConfig agentConfig;
-
-    @Inject
-    AgentMeters meters;
-
-    @Inject
-    EmbeddingBackfill backfill;
+    private final PgWriteProbe writeProbe;
+    private final EmbeddingModel embeddingModel;
+    private final EmbeddingStore<TextSegment> embeddingStore;
+    private final EmbeddingRepository embeddingRepository;
+    private final AgentConfig agentConfig;
+    private final AgentMeters meters;
+    private final EmbeddingBackfill backfill;
 
     private FactChunker chunker;
+
+    @Inject
+    public PgFactStore(PgWriteProbe writeProbe, EmbeddingModel embeddingModel, EmbeddingStore<TextSegment> embeddingStore,
+            EmbeddingRepository embeddingRepository, AgentConfig agentConfig, AgentMeters meters, EmbeddingBackfill backfill) {
+        this.writeProbe = writeProbe;
+        this.embeddingModel = embeddingModel;
+        this.embeddingStore = embeddingStore;
+        this.embeddingRepository = embeddingRepository;
+        this.agentConfig = agentConfig;
+        this.meters = meters;
+        this.backfill = backfill;
+    }
 
     @PostConstruct
     void init() {

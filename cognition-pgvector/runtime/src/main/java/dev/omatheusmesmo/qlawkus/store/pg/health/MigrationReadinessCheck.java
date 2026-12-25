@@ -45,13 +45,16 @@ public class MigrationReadinessCheck implements HealthCheck {
 
     static final String NAME = "qlawkus-migrations";
 
-    @Inject
-    Instance<Flyway> flyway;
-
-    @Inject
-    CognitionBackendState backend;
+    private final Instance<Flyway> flyway;
+    private final CognitionBackendState backend;
 
     private volatile boolean settled;
+
+    @Inject
+    public MigrationReadinessCheck(Instance<Flyway> flyway, CognitionBackendState backend) {
+        this.flyway = flyway;
+        this.backend = backend;
+    }
 
     @Override
     public HealthCheckResponse call() {

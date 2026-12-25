@@ -20,14 +20,17 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class CognitionReconcileResource {
 
-    @Inject
-    CognitionReconciler reconciler;
+    private final CognitionReconciler reconciler;
+    private final CognitionMigrator migrator;
+    private final CognitionBackendState backend;
 
     @Inject
-    CognitionMigrator migrator;
-
-    @Inject
-    CognitionBackendState backend;
+    public CognitionReconcileResource(CognitionReconciler reconciler, CognitionMigrator migrator,
+            CognitionBackendState backend) {
+        this.reconciler = reconciler;
+        this.migrator = migrator;
+        this.backend = backend;
+    }
 
     /** Bidirectional, non-destructive union of files and pgvector. Idempotent. */
     @POST

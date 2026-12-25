@@ -17,6 +17,7 @@ class RecordingWriteProbe extends PgWriteProbe {
     }
 
     RecordingWriteProbe(String refusal) {
+        super(null);
         this.refusal = refusal;
     }
 
