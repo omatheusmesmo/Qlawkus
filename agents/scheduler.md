@@ -32,7 +32,7 @@ Pgvector imports legacy files.
 The file stores map `ScheduledTask` and `OwnerChat` field by field through Jackson's tree model (`ScheduledTaskJson`, `OwnerChatJson`), so those records need no native reflection registration; `PersistedStateJsonTest` pins that every component is carried and that files the reflective mapper wrote still read.
 Hybrid reconciles each provider’s latest observation on startup.
 Accepted Discord `/qlawkus verbose` commands record the chat too).
-REST and console callers with no provider deliver to the most recent chat on any provider, and get a plain-words refusal when there is none.
+REST and console callers with no provider deliver to the most recent chat on any provider, and get `TaskDestination.CONVERSATION` when there is none: the run binds the delivery context of a REST turn (provider `rest`, no chat), so approvals and crews behave as they do there, and no `WorkflowResultReadyEvent` or `ScheduledTaskFailedEvent` is fired, because nothing could deliver them. An unattended conversation (heartbeat, crew) is still refused: nobody reads it.
 The user-facing page is `site/content/scheduler.adoc`.
 
 ## Routines

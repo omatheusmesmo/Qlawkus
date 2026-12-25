@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.task;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import java.util.List;
@@ -30,7 +31,7 @@ public class TaskDestinationResolver {
             requireAvailable(provider);
         }
         TaskDestination resolved = choose(origin, provider);
-        if (provider == null) {
+        if (provider == null && !TaskDestination.CONVERSATION.equals(resolved)) {
             requireAvailable(resolved.providerId());
         }
         return resolved;
@@ -66,6 +67,9 @@ public class TaskDestinationResolver {
             throw new Problem("NO_DESTINATION", "no chat to deliver to on " + displayName(provider)
                     + " yet: write to me there first");
         }
+        if (origin.memoryId() != null && !ConversationId.isUnattended(origin.memoryId())) {
+            return TaskDestination.CONVERSATION;
+        }
         throw new Problem("NO_DESTINATION", "no chat to deliver to yet: write to me on Telegram or Discord first");
     }
 
@@ -84,7 +88,8 @@ public class TaskDestinationResolver {
         ownerChats.knownChats().forEach(chat -> providers.add(chat.providerId()));
         savedTasks(null).forEach(task -> providers.add(task.destination().providerId()));
         if (providers.isEmpty()) {
-            return "No messaging destinations are known yet. Ask the owner to send a message from the intended chat.";
+            return "No messaging chat is known yet. A task scheduled now runs and its reply stays in this conversation. "
+                    + "To get replies in a chat, the owner sends one message from it first.";
         }
         var report = new StringBuilder("Scheduling destinations (provider names only):");
         for (String provider : providers) {
@@ -103,6 +108,7 @@ public class TaskDestinationResolver {
         return scheduler.list().stream().map(TaskView::task)
                 .filter(task -> task.status() == TaskStatus.ACTIVE)
                 .filter(task -> !"rest".equalsIgnoreCase(task.destination().providerId()))
+                .filter(task -> !TaskDestination.CONVERSATION.equals(task.destination()))
                 .filter(task -> provider == null || provider.equalsIgnoreCase(task.destination().providerId()))
                 .toList();
     }

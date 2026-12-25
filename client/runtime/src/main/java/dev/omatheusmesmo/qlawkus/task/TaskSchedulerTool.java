@@ -75,9 +75,9 @@ public class TaskSchedulerTool implements ApprovalSummary {
             + "\"0 0 12 15 6 ? 2027\". It runs in the agent's timezone (qlawkus.agent.timezone, America/Sao_Paulo by "
             + "default). The task runs without this conversation in view and must not ask the owner questions, because "
             + "nobody answers them there. The reply goes back to this chat, or from REST or the console to the owner's "
-            + "known chat; use listScheduleDestinations once if unsure. On a destination error, ask the owner the one "
-            + "question the result implies and wait for the answer. Never switch to a different provider or promise "
-            + "console delivery. Tell the owner the task id, next run, timezone and destination from the result. To "
+            + "known chat, or into this conversation when no chat is known. On a destination error, ask the owner the "
+            + "one question the result implies and wait for the answer. Never switch to a different provider. "
+            + "Tell the owner the task id, next run, timezone and destination from the result. To "
             + "confirm a recurring task is really set, use listScheduledTasks rather than assuming it.")
     public String scheduleTask(
             @P(value = "What to do, as a complete instruction with every detail it needs. Omit it (do not send an "
@@ -169,7 +169,7 @@ public class TaskSchedulerTool implements ApprovalSummary {
                     .append(" | next run ").append(formatted(view.nextFire()))
                     .append(" | ").append(schedule(task))
                     .append(" | ").append(state(task))
-                    .append(" | delivers to ").append(where(task.destination()));
+                    .append(" | ").append(where(task.destination()));
             if (task.isCrewTemplate()) {
                 listing.append(" | ").append(task.displayLabel());
             } else {
@@ -220,7 +220,7 @@ public class TaskSchedulerTool implements ApprovalSummary {
     private String scheduled(TaskView view) {
         ScheduledTask task = view.task();
         return "Scheduled task " + task.id() + ". Next run " + formatted(view.nextFire())
-                + " (" + schedule(task) + "), delivers to " + where(task.destination()) + ". " + DURABILITY;
+                + " (" + schedule(task) + "), " + where(task.destination()) + ". " + DURABILITY;
     }
 
     private String schedule(ScheduledTask task) {
@@ -244,7 +244,10 @@ public class TaskSchedulerTool implements ApprovalSummary {
     }
 
     private static String where(TaskDestination destination) {
-        return "your " + displayName(destination.providerId()) + " chat";
+        if (TaskDestination.CONVERSATION.equals(destination)) {
+            return "the reply stays in the conversation that scheduled it, because no messaging chat is known";
+        }
+        return "delivers to your " + displayName(destination.providerId()) + " chat";
     }
 
     private static String displayName(String provider) {

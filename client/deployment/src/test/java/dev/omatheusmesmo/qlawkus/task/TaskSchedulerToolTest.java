@@ -339,15 +339,28 @@ class TaskSchedulerToolTest {
     }
 
     @Test
-    void aRestCallWithNoChatYetSaysSoInPlainWordsAndAsksForNoId() {
+    void aRestCallWithNoChatYetSchedulesIntoItsOwnConversation() {
         delivery.set(ConversationId.REST, "rest", null);
+
+        assertTrue(tool.listScheduleDestinations().contains("this conversation"), tool.listScheduleDestinations());
+        String first = tool.scheduleTask("ping me", RECURRING, null, null);
+        String second = tool.scheduleTask("ping me again", RECURRING, null, null);
+
+        assertTrue(first.startsWith("Scheduled task qlawkus-task-"), first);
+        assertTrue(first.contains("the reply stays in the conversation that scheduled it"), first);
+        assertTrue(second.startsWith("Scheduled task qlawkus-task-"), "a task of its own is no unconfirmed chat: " + second);
+        assertEquals(List.of(TaskDestination.CONVERSATION, TaskDestination.CONVERSATION),
+                tasks.list().stream().map(view -> view.task().destination()).toList());
+        assertTrue(tool.listScheduleDestinations().contains("this conversation"), tool.listScheduleDestinations());
+    }
+
+    @Test
+    void anUnattendedConversationWithNoChatHasNowhereToAnswer() {
+        delivery.set(ConversationId.HEARTBEAT, null, null);
 
         String reply = tool.scheduleTask("ping me", RECURRING, null, null);
 
-        assertTrue(reply.startsWith("Error:"), reply);
-        assertTrue(reply.contains("no chat to deliver to yet"), reply);
-        assertTrue(reply.contains("write to me on Telegram or Discord first"), reply);
-        assertFalse(reply.contains("providerId") || reply.contains("chatId"), reply);
+        assertTrue(reply.contains("NO_DESTINATION"), reply);
         assertEquals(0, tasks.list().size());
     }
 
