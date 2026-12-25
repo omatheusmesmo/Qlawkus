@@ -46,6 +46,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
@@ -643,6 +645,30 @@ class MessagingOrchestratorTest {
 
         verify(orchestrator.ttsRouter).synthesize(anyString(), eq("pt"));
         verify(orchestrator.ttsRouter, never()).synthesize(anyString(), eq("en"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"quero ouvir isso em áudio", "RESPONDE EM ÁUDIO", "áudio", "Prefiro por voz.",
+            "send me a voicenote", "GRAVA UM AUDIO"})
+    void aRequestForVoiceIsRecognizedWithAccentsAndInAnyCase(String request) {
+        enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", request)).await().indefinitely();
+
+        verify(orchestrator.ttsRouter).synthesize(anyString(), eq("pt"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"o radioáudio quebrou", "avoid invoices", "voltagem"})
+    void aWordThatOnlyContainsAVoiceWordIsNotARequestForVoice(String request) {
+        enableVoiceReplies();
+        when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", request)).await().indefinitely();
+
+        verifyNoInteractions(orchestrator.ttsRouter);
     }
 
     @Test

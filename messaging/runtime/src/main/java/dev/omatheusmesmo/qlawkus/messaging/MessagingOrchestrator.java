@@ -590,13 +590,10 @@ public class MessagingOrchestrator {
         }
     }
 
+    /** Unicode word boundaries: an ASCII one never sits between a space and the first letter of "áudio". */
     private static final Pattern VOICE_INTENT_PATTERN = Pattern.compile(
-        "(?i)\\b(?:audio|voice|áudio|voz)\\b"
-        + "|voice\\s*(?:message|note|reply|response)"
-        + "|(?:mensagem|nota|resposta)\\s*(?:de|por)?\\s*(?:voz|áudio)"
-        + "|\\b(?:send|give|reply|respond|record|speak).{0,10}(?:audio|voice)\\b"
-        + "|\\b(?:manda|envia|grava|fala|responde|responda|enviar|mandar|gravar|falar).{0,10}(?:áudio|audio|voz|voice)\\b"
-    );
+            "\\b(?:audio|áudio|voz|voice(?:message|note|reply|response)?)\\b",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private boolean detectVoiceIntent(String text) {
         return text != null && VOICE_INTENT_PATTERN.matcher(text).find();
