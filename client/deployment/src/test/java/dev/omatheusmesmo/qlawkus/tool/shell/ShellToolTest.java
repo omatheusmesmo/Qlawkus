@@ -509,7 +509,7 @@ class ShellToolTest {
 
     @Test
     void commandFilter_allowlistMode_blocksNonAllowlisted() {
-        CommandFilter testFilter = new CommandFilter();
+        CommandFilter testFilter = new CommandFilter(null);
         testFilter.denylist = List.of();
         testFilter.allowlistMode = true;
         testFilter.allowlist = List.of("git *", "ls", "echo *");

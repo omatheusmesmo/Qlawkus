@@ -35,11 +35,14 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class ApplyPatchTool implements ApprovalSummary {
 
-    @Inject
-    FileConfig config;
+    private final FileConfig config;
+    private final WorkspaceConfinement confinement;
 
     @Inject
-    WorkspaceConfinement confinement;
+    public ApplyPatchTool(FileConfig config, WorkspaceConfinement confinement) {
+        this.config = config;
+        this.confinement = confinement;
+    }
 
     @ToolAccess(AccessClass.DELETE)
     @Tool("Apply a multi-file workspace patch in one step (add, update, delete, or move files). "

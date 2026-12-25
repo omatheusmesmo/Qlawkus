@@ -23,20 +23,22 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 @ApplicationScoped
 public class CdiApprovalNotifier implements ApprovalNotifier {
 
-    @Inject
-    Event<WorkflowResultReadyEvent> resultEvent;
+    private final Event<WorkflowResultReadyEvent> resultEvent;
+    private final Event<ApprovalPromptEvent> promptEvent;
+    private final Event<ApprovalBatchPromptEvent> batchPromptEvent;
+    private final Event<ApprovalOutcomeEvent> outcomeEvent;
+    private final Event<ApprovalChangedEvent> changedEvent;
 
     @Inject
-    Event<ApprovalPromptEvent> promptEvent;
-
-    @Inject
-    Event<ApprovalBatchPromptEvent> batchPromptEvent;
-
-    @Inject
-    Event<ApprovalOutcomeEvent> outcomeEvent;
-
-    @Inject
-    Event<ApprovalChangedEvent> changedEvent;
+    public CdiApprovalNotifier(Event<WorkflowResultReadyEvent> resultEvent, Event<ApprovalPromptEvent> promptEvent,
+            Event<ApprovalBatchPromptEvent> batchPromptEvent, Event<ApprovalOutcomeEvent> outcomeEvent,
+            Event<ApprovalChangedEvent> changedEvent) {
+        this.resultEvent = resultEvent;
+        this.promptEvent = promptEvent;
+        this.batchPromptEvent = batchPromptEvent;
+        this.outcomeEvent = outcomeEvent;
+        this.changedEvent = changedEvent;
+    }
 
     @Override
     public void notifyOrigin(ApprovalRequest request, String text) {

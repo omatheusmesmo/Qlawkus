@@ -10,7 +10,7 @@ class CommandFilterTest {
 
     @Test
     void check_denylistMode_allowsEcho() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("sudo *", "rm -rf /*", "mkfs*", "dd if=*", "format", "shutdown", "reboot");
         filter.allowlistMode = false;
         filter.allowlist = List.of();
@@ -20,7 +20,7 @@ class CommandFilterTest {
 
     @Test
     void check_denylistMode_blocksSudo() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("sudo *");
         filter.allowlistMode = false;
 
@@ -29,7 +29,7 @@ class CommandFilterTest {
 
     @Test
     void check_allowlistMode_emptyAllowlist_blocksAll() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of();
         filter.allowlistMode = true;
         filter.allowlist = List.of("none");
@@ -39,7 +39,7 @@ class CommandFilterTest {
 
     @Test
     void check_allowlistMode_specificAllowed() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of();
         filter.allowlistMode = true;
         filter.allowlist = List.of("git *", "ls", "echo *");
@@ -76,21 +76,21 @@ class CommandFilterTest {
 
     @Test
     void getDenylist_returnsImmutableCopy() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("sudo *");
         assertThrows(UnsupportedOperationException.class, () -> filter.getDenylist().add("new"));
     }
 
     @Test
     void getAllowlist_returnsImmutableCopy() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.allowlist = List.of("ls");
         assertThrows(UnsupportedOperationException.class, () -> filter.getAllowlist().add("new"));
     }
 
     @Test
     void isAllowlistMode_reflectsConfig() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.allowlistMode = true;
         assertTrue(filter.isAllowlistMode());
         filter.allowlistMode = false;
@@ -99,7 +99,7 @@ class CommandFilterTest {
 
     @Test
     void check_denylist_ddIfBlocked() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("dd if=*");
         filter.allowlistMode = false;
 
@@ -109,7 +109,7 @@ class CommandFilterTest {
 
     @Test
     void check_denylist_suBlocked() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("su *");
         filter.allowlistMode = false;
 
@@ -144,7 +144,7 @@ class CommandFilterTest {
 
     @Test
     void adversarial_m6AllowlistProfile_blocksDestructiveCommand() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.allowlistMode = true;
         filter.allowlist = List.of("mvn", "mvn *", "npm", "npm *", "gh", "gh *", "git", "git *");
         filter.denylist = List.of();
@@ -168,7 +168,7 @@ class CommandFilterTest {
     }
 
     private CommandFilter defaultDenylistFilter() {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("sudo *", "su *", "rm -rf /*", "mkfs*", "dd if=*", "format", "shutdown", "reboot");
         filter.allowlistMode = false;
         filter.allowlist = List.of();

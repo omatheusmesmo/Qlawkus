@@ -33,14 +33,16 @@ public class ChildEnvironment {
 
     private static final Pattern VALID_NAME = Pattern.compile("[A-Z_][A-Z0-9_]*");
 
-    @Inject
-    ShellConfig shellConfig;
+    private final ShellConfig shellConfig;
+    private final WorkspaceConfinement workspaceConfinement;
+    private final RunAsLauncher runAs;
 
     @Inject
-    WorkspaceConfinement workspaceConfinement;
-
-    @Inject
-    RunAsLauncher runAs = RunAsLauncher.disabled();
+    public ChildEnvironment(ShellConfig shellConfig, WorkspaceConfinement workspaceConfinement, RunAsLauncher runAs) {
+        this.shellConfig = shellConfig;
+        this.workspaceConfinement = workspaceConfinement;
+        this.runAs = runAs;
+    }
 
     /**
      * The environment for one new child process, built from the live process environment.

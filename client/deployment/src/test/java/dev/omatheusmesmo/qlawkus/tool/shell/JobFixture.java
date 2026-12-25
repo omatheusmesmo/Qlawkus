@@ -55,8 +55,7 @@ final class JobFixture {
 
     JobRegistry registry(CommandFilter commandFilter) {
         RunAsLauncher launcher = RunAsLauncher.disabled();
-        SecretRedactor redactor = new SecretRedactor();
-        redactor.childEnvironment = shell.childEnvironment(launcher);
+        SecretRedactor redactor = new SecretRedactor(shell.childEnvironment(launcher));
         return new JobRegistry(launcher, shell.childEnvironment(launcher), shell.confinement, commandFilter, redactor,
                 LIMITS, AgentMeters.disabled(), directory, Clock.systemUTC(), null, (providerId, chatId, text) -> {
                 });
@@ -73,8 +72,7 @@ final class JobFixture {
 
     JobRegistry registry(RunAsLauncher launcher, JobLimits limits, AgentMeters meters, Tracer tracer,
             JobFinishedNotifier notifier) {
-        SecretRedactor redactor = new SecretRedactor();
-        redactor.childEnvironment = shell.childEnvironment(launcher);
+        SecretRedactor redactor = new SecretRedactor(shell.childEnvironment(launcher));
         return new JobRegistry(launcher, shell.childEnvironment(launcher), shell.confinement, filter, redactor,
                 limits, meters, directory, Clock.systemUTC(), tracer, notifier);
     }

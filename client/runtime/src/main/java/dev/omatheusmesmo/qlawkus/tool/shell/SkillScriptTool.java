@@ -51,15 +51,16 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
 
     static final int MAX_ARGUMENT_LENGTH = 4096;
 
-    @Inject
-    SkillStore skills;
+    private final SkillStore skills;
+    private final SkillScriptsConfig config;
+    private final ShellTool shell;
 
     @Inject
-    SkillScriptsConfig config;
-
-    @Inject
-    @QlawTool
-    ShellTool shell;
+    public SkillScriptTool(SkillStore skills, SkillScriptsConfig config, @QlawTool ShellTool shell) {
+        this.skills = skills;
+        this.config = config;
+        this.shell = shell;
+    }
 
     @Override
     public Set<String> followUps() {

@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.omatheusmesmo.qlawkus.config.WorkspaceConfig;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestSecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 
@@ -33,7 +34,7 @@ class WorkspaceArtifactTest {
     void setup() throws IOException {
         workspaceRoot = tempDir.toRealPath();
         artifact = new WorkspaceArtifact(
-                new WorkspaceConfinement() {
+                new WorkspaceConfinement(null, RunAsLauncher.disabled()) {
                     @Override
                     public Path getWorkspacePath() {
                         return workspaceRoot;

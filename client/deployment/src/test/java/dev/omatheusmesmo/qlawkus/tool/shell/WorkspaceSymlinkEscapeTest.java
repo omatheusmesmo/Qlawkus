@@ -56,7 +56,7 @@ class WorkspaceSymlinkEscapeTest {
         Files.createSymbolicLink(workspace.resolve("link-dir"), outside);
         Files.createSymbolicLink(workspace.resolve("dangling"), outside.resolve("not-yet-there.txt"));
         Files.createDirectories(workspace.resolve("real"));
-        confinement = new WorkspaceConfinement();
+        confinement = new WorkspaceConfinement(null, RunAsLauncher.disabled());
         confinement.workspaceRoot = workspace.toString();
         confinement.restrictToWorkspace = true;
         fileConfig = mock(FileConfig.class);
@@ -77,25 +77,17 @@ class WorkspaceSymlinkEscapeTest {
     }
 
     private FileTool fileTool() {
-        FileTool tool = new FileTool();
-        tool.fileConfig = fileConfig;
-        tool.workspaceConfinement = confinement;
+        FileTool tool = new FileTool(fileConfig, confinement);
         tool.init();
         return tool;
     }
 
     private FileEditTool editTool() {
-        FileEditTool tool = new FileEditTool();
-        tool.config = fileConfig;
-        tool.confinement = confinement;
-        return tool;
+        return new FileEditTool(fileConfig, confinement);
     }
 
     private ApplyPatchTool patchTool() {
-        ApplyPatchTool tool = new ApplyPatchTool();
-        tool.config = fileConfig;
-        tool.confinement = confinement;
-        return tool;
+        return new ApplyPatchTool(fileConfig, confinement);
     }
 
     private void assertBlocked(String path) {
@@ -245,7 +237,7 @@ class WorkspaceSymlinkEscapeTest {
         Path alias = Files.createSymbolicLink(workspace.resolve("alias"), workspace.resolve("real"));
         Files.writeString(workspace.resolve("real/secret.txt"), "inside");
         Files.writeString(outside.resolve("victim.txt"), "keep");
-        confinement = new WorkspaceConfinement() {
+        confinement = new WorkspaceConfinement(null, RunAsLauncher.disabled()) {
             @Override
             public ConfinedPath confine(String name) {
                 ConfinedPath confined = super.confine(name);

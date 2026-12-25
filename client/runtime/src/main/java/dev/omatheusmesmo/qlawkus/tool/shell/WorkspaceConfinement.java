@@ -22,11 +22,14 @@ public class WorkspaceConfinement {
 
     private static final int MAX_LINKS = 40;
 
-    @Inject
-    WorkspaceConfig workspaceConfig;
+    private final WorkspaceConfig workspaceConfig;
+    private final RunAsLauncher runAs;
 
     @Inject
-    RunAsLauncher runAs = RunAsLauncher.disabled();
+    public WorkspaceConfinement(WorkspaceConfig workspaceConfig, RunAsLauncher runAs) {
+        this.workspaceConfig = workspaceConfig;
+        this.runAs = runAs;
+    }
 
     /**
      * Workspace root directory. All path operations are confined to this directory and its subdirectories.

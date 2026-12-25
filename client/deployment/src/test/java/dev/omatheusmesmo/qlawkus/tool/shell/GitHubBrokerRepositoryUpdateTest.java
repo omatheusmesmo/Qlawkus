@@ -47,15 +47,15 @@ class GitHubBrokerRepositoryUpdateTest {
         commit(upstream, "second");
         workspace = Files.createDirectories(directory.resolve("workspace")).toRealPath();
 
-        GitHubCommandBroker broker = new GitHubCommandBroker();
-        broker.runAs = RunAsShellFixture.launcher(Path.of("/bin/false"), "/usr/bin:/bin");
-        broker.childEnvironment = mock(ChildEnvironment.class);
-        when(broker.childEnvironment.configuredSecrets()).thenReturn(Map.of("GH_TOKEN", "unit-test-token"));
-        broker.redactor = mock(SecretRedactor.class);
-        when(broker.redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
-        broker.confinement = new WorkspaceConfinement();
-        broker.confinement.workspaceRoot = workspace.toString();
-        broker.confinement.restrictToWorkspace = true;
+        ChildEnvironment childEnvironment = mock(ChildEnvironment.class);
+        SecretRedactor redactor = mock(SecretRedactor.class);
+        WorkspaceConfinement confinement = new WorkspaceConfinement(null, RunAsLauncher.disabled());
+        when(childEnvironment.configuredSecrets()).thenReturn(Map.of("GH_TOKEN", "unit-test-token"));
+        when(redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
+        GitHubCommandBroker broker = new GitHubCommandBroker(childEnvironment, null, null,
+                RunAsShellFixture.launcher(Path.of("/bin/false"), "/usr/bin:/bin"), null, confinement, redactor);
+        confinement.workspaceRoot = workspace.toString();
+        confinement.restrictToWorkspace = true;
         broker.privateConfigDirectory = Files.createDirectories(directory.resolve("private"));
         broker.brokerCapability = "a".repeat(43);
         broker.ghExecutable = script("fake-gh", "#!/bin/sh\necho 1\n").toString();

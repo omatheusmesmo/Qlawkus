@@ -40,11 +40,14 @@ public class FileTool implements ApprovalSummary {
     private static final long KB = 1024;
     private static final long MB = 1024 * KB;
 
-    @Inject
-    FileConfig fileConfig;
+    private final FileConfig fileConfig;
+    private final WorkspaceConfinement workspaceConfinement;
 
     @Inject
-    WorkspaceConfinement workspaceConfinement;
+    public FileTool(FileConfig fileConfig, WorkspaceConfinement workspaceConfinement) {
+        this.fileConfig = fileConfig;
+        this.workspaceConfinement = workspaceConfinement;
+    }
 
     /**
      * Maximum file size in bytes allowed for read operations. Default: 5242880 (5MB).

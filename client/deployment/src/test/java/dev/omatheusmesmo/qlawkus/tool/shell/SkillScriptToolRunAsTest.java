@@ -39,11 +39,7 @@ class SkillScriptToolRunAsTest {
         SkillScriptsConfig config = mock(SkillScriptsConfig.class);
         when(config.enabled()).thenReturn(true);
         when(config.timeout()).thenReturn(Duration.ofSeconds(30));
-        SkillScriptTool tool = new SkillScriptTool();
-        tool.skills = skills;
-        tool.config = config;
-        tool.shell = shell;
-        return tool;
+        return new SkillScriptTool(skills, config, shell);
     }
 
     @Test

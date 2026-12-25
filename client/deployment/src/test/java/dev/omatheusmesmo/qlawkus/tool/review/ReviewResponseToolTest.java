@@ -21,8 +21,7 @@ class ReviewResponseToolTest {
     @BeforeEach
     void setUp() {
         shellTool = Mockito.mock(ShellTool.class);
-        tool = new ReviewResponseTool();
-        tool.shellTool = shellTool;
+        tool = new ReviewResponseTool(shellTool);
     }
 
     @Test

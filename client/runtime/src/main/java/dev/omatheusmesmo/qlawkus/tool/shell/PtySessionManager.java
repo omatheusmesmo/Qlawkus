@@ -39,23 +39,23 @@ public class PtySessionManager {
 
     private static final String TERM_VALUE = "xterm-256color";
 
-    @Inject
-    AgentMeters meters;
+    private final AgentMeters meters;
+    private final ShellConfig shellConfig;
+    private final WorkspaceConfinement workspaceConfinement;
+    private final ChildEnvironment childEnvironment;
+    private final SecretRedactor secretRedactor;
+    private final RunAsLauncher runAs;
 
     @Inject
-    public ShellConfig shellConfig;
-
-    @Inject
-    WorkspaceConfinement workspaceConfinement;
-
-    @Inject
-    ChildEnvironment childEnvironment;
-
-    @Inject
-    SecretRedactor secretRedactor;
-
-    @Inject
-    RunAsLauncher runAs = RunAsLauncher.disabled();
+    public PtySessionManager(AgentMeters meters, ShellConfig shellConfig, WorkspaceConfinement workspaceConfinement,
+            ChildEnvironment childEnvironment, SecretRedactor secretRedactor, RunAsLauncher runAs) {
+        this.meters = meters;
+        this.shellConfig = shellConfig;
+        this.workspaceConfinement = workspaceConfinement;
+        this.childEnvironment = childEnvironment;
+        this.secretRedactor = secretRedactor;
+        this.runAs = runAs;
+    }
 
     /**
      * Maximum number of concurrent PTY sessions. Default: 10.

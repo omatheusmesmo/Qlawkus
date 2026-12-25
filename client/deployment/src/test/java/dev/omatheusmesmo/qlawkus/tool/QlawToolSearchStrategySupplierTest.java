@@ -16,15 +16,16 @@ class QlawToolSearchStrategySupplierTest {
 
     @Test
     void disabledSearchDoesNotUseTheEmbeddingModel() {
-        QlawToolSearchStrategySupplier supplier = supplier(false);
+        EmbeddingModel embeddingModel = mock(EmbeddingModel.class);
+        QlawToolSearchStrategySupplier supplier = supplier(false, embeddingModel);
 
         assertNull(supplier.get());
-        verifyNoInteractions(supplier.embeddingModel);
+        verifyNoInteractions(embeddingModel);
     }
 
     @Test
     void enabledSearchUsesTheExistingEmbeddingModel() {
-        QlawToolSearchStrategySupplier supplier = supplier(true);
+        QlawToolSearchStrategySupplier supplier = supplier(true, mock(EmbeddingModel.class));
 
         assertInstanceOf(VectorToolSearchStrategy.class, supplier.get());
     }
@@ -37,11 +38,9 @@ class QlawToolSearchStrategySupplierTest {
                 "a global strategy bean would silently enable search on unrelated AI services");
     }
 
-    private static QlawToolSearchStrategySupplier supplier(boolean enabled) {
-        QlawToolSearchStrategySupplier supplier = new QlawToolSearchStrategySupplier();
-        supplier.config = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
-        when(supplier.config.toolSearch().enabled()).thenReturn(enabled);
-        supplier.embeddingModel = mock(EmbeddingModel.class);
-        return supplier;
+    private static QlawToolSearchStrategySupplier supplier(boolean enabled, EmbeddingModel embeddingModel) {
+        AgentConfig config = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
+        when(config.toolSearch().enabled()).thenReturn(enabled);
+        return new QlawToolSearchStrategySupplier(config, embeddingModel);
     }
 }

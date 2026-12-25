@@ -8,13 +8,11 @@ public final class TestSecretRedactor {
     }
 
     public static SecretRedactor withSecrets(Map<String, String> secrets) {
-        SecretRedactor redactor = new SecretRedactor();
-        redactor.childEnvironment = new ChildEnvironment() {
+        return new SecretRedactor(new ChildEnvironment(null, null, RunAsLauncher.disabled()) {
             @Override
             public Map<String, String> configuredSecrets() {
                 return secrets;
             }
-        };
-        return redactor;
+        });
     }
 }

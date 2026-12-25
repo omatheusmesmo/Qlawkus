@@ -20,8 +20,7 @@ class CodeQualityAnalysisToolTest {
     @BeforeEach
     void setUp() {
         factStore = Mockito.mock(FactStore.class);
-        tool = new CodeQualityAnalysisTool();
-        tool.factStore = factStore;
+        tool = new CodeQualityAnalysisTool(factStore);
     }
 
     @Test

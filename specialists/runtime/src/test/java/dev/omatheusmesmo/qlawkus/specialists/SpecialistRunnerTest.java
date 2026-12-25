@@ -85,7 +85,7 @@ class SpecialistRunnerTest {
     }
 
     private static SecretRedactor redactor() {
-        return new SecretRedactor() {
+        return new SecretRedactor(null) {
             @Override
             public String redact(String text) {
                 return text;

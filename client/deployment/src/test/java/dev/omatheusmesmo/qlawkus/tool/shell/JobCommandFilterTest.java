@@ -28,7 +28,7 @@ class JobCommandFilterTest {
 
     @Test
     void inAllowlistModeOnlyACommandTheOwnerAllowedStartsAsAJob() throws Exception {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of();
         filter.allowlistMode = true;
         filter.allowlist = List.of("echo *");
@@ -46,7 +46,7 @@ class JobCommandFilterTest {
 
     @Test
     void aDeniedPatternIsRefusedAsAJob() throws Exception {
-        CommandFilter filter = new CommandFilter();
+        CommandFilter filter = new CommandFilter(null);
         filter.denylist = List.of("sudo *");
         filter.allowlistMode = false;
         filter.allowlist = List.of();

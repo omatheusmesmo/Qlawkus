@@ -17,11 +17,14 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 @ApplicationScoped
 public class QlawToolSearchStrategySupplier implements Supplier<ToolSearchStrategy> {
 
-    @Inject
-    AgentConfig config;
+    private final AgentConfig config;
+    private final EmbeddingModel embeddingModel;
 
     @Inject
-    EmbeddingModel embeddingModel;
+    public QlawToolSearchStrategySupplier(AgentConfig config, EmbeddingModel embeddingModel) {
+        this.config = config;
+        this.embeddingModel = embeddingModel;
+    }
 
     @Override
     public ToolSearchStrategy get() {

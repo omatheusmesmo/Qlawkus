@@ -61,8 +61,7 @@ public class ShellTool implements ApprovalSummary {
             + "System packages (apt) do not persist across container rebuilds; add them to "
             + "docker/workspace/.devcontainer/devcontainer.json and rebuild the image.";
 
-    @Inject
-    ShellConfig shellConfig;
+    private final ShellConfig shellConfig;
 
     /**
      * Workspace root directory for shell command execution.
@@ -94,26 +93,27 @@ public class ShellTool implements ApprovalSummary {
      */
     public int defaultTimeout;
 
-    @Inject
-    CommandFilter commandFilter;
+    private final CommandFilter commandFilter;
+    private final WorkspaceConfinement workspaceConfinement;
+    private final ChildEnvironment childEnvironment;
+    private final AgentDeliveryContext delivery;
+    private final ConversationTokens conversations;
+    private final SecretRedactor secretRedactor;
+    private final RunAsLauncher runAs;
 
     @Inject
-    WorkspaceConfinement workspaceConfinement;
-
-    @Inject
-    ChildEnvironment childEnvironment;
-
-    @Inject
-    AgentDeliveryContext delivery;
-
-    @Inject
-    ConversationTokens conversations;
-
-    @Inject
-    SecretRedactor secretRedactor;
-
-    @Inject
-    RunAsLauncher runAs = RunAsLauncher.disabled();
+    public ShellTool(ShellConfig shellConfig, CommandFilter commandFilter, WorkspaceConfinement workspaceConfinement,
+            ChildEnvironment childEnvironment, AgentDeliveryContext delivery, ConversationTokens conversations,
+            SecretRedactor secretRedactor, RunAsLauncher runAs) {
+        this.shellConfig = shellConfig;
+        this.commandFilter = commandFilter;
+        this.workspaceConfinement = workspaceConfinement;
+        this.childEnvironment = childEnvironment;
+        this.delivery = delivery;
+        this.conversations = conversations;
+        this.secretRedactor = secretRedactor;
+        this.runAs = runAs;
+    }
 
     private final Map<Long, TrackedProcess> activeProcesses = new ConcurrentHashMap<>();
     private final AtomicInteger runningCount = new AtomicInteger(0);

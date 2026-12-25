@@ -31,8 +31,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class CommandFilter {
 
+    private final ShellConfig shellConfig;
+
     @Inject
-    ShellConfig shellConfig;
+    public CommandFilter(ShellConfig shellConfig) {
+        this.shellConfig = shellConfig;
+    }
 
     /**
      * Comma-separated list of denied command patterns. Always active in denylist mode.

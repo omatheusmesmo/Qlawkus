@@ -50,8 +50,7 @@ class ChildEnvironmentSecretNameTest {
     private static Map<String, String> configuredSecrets(Map<String, Optional<String>> configured) {
         ShellConfig shellConfig = mock(ShellConfig.class);
         when(shellConfig.secretEnv()).thenReturn(configured);
-        ChildEnvironment environment = new ChildEnvironment();
-        environment.shellConfig = shellConfig;
+        ChildEnvironment environment = new ChildEnvironment(shellConfig, null, RunAsLauncher.disabled());
         return environment.configuredSecrets();
     }
 
