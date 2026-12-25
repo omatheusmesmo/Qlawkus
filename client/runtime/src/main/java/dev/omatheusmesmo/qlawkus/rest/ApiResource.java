@@ -54,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.concurrent.TimeUnit;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -75,6 +76,7 @@ public class ApiResource {
     static final String CANCELLED = "cancelled";
     static final String SESSION = "session";
     static final String REST_PROVIDER = "rest";
+    private static final Pattern LINE_WITH_SPACE = Pattern.compile("(?<![^\\r\\n]) ");
 
     @Inject
     AgentService agentService;
@@ -305,8 +307,12 @@ public class ApiResource {
         };
     }
 
+    /**
+     * Quarkus writes {@code data:} with no space after it, and a client drops the first space it finds there. So a
+     * line that starts with one gets another, or the words of a streamed reply run into each other.
+     */
     private OutboundSseEvent plain(Sse sse, String chunk) {
-        return sse.newEventBuilder().data(chunk).build();
+        return sse.newEventBuilder().data(LINE_WITH_SPACE.matcher(chunk).replaceAll("  ")).build();
     }
 
     private OutboundSseEvent named(Sse sse, String name, ObjectNode payload) {

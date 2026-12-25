@@ -78,11 +78,11 @@ def turn(base, login, message):
                 event = line[6:].strip()
             elif line.startswith("data:") and event is None:
                 first = first or time.perf_counter() - started
-                text.append(line[5:])
+                text.append(line[5:].removeprefix(" "))
             elif not line:
                 event = None
     total = time.perf_counter() - started
-    if "".join(text).replace(" ", "") != REPLY.replace(" ", ""):
+    if "".join(text) != REPLY:
         raise RuntimeError(f"unexpected reply to {message!r}: {''.join(text)[:200]!r}")
     return first, total
 

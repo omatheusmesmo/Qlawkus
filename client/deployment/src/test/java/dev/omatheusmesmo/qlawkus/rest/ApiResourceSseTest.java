@@ -10,6 +10,10 @@ import io.vertx.core.http.HttpMethod;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import java.net.URL;
 import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
@@ -94,6 +98,36 @@ class ApiResourceSseTest {
     assertFalse(result.isBlank(), "SSE stream should produce content");
     assertTrue(result.startsWith("event:session"), "SSE stream should start with session event. Got: " + result);
     assertTrue(result.contains("data:Qlawkus"), "SSE response should emit text tokens with data: prefix. Got: " + result);
+  }
+
+  /** A client that follows the specification drops one space after {@code data:}. */
+  @Test
+  void aClientOfTheSpecificationReadsEverySpaceOfTheReply() throws Exception {
+    wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))
+        .willReturn(WireMock.aResponse().withStatus(200).withHeader("Content-Type", "application/x-ndjson")
+            .withBody(token("Two") + token(" words") + token(":\n\n    indented\n ") + token("  end")
+                + chatNdjsonResponse().lines().toList().getLast() + "\n")));
+    HttpRequest request = HttpRequest.newBuilder(url.toURI().resolve("/api/chat"))
+        .header("Authorization", "Basic " + Base64.getEncoder().encodeToString("qlawkus:qlawkus-test".getBytes()))
+        .header("Content-Type", "application/json").header("Accept", "text/event-stream")
+        .POST(HttpRequest.BodyPublishers.ofString("{\"message\": \"say it with spaces\"}")).build();
+
+    String stream;
+    try (java.net.http.HttpClient http = java.net.http.HttpClient.newHttpClient()) {
+      stream = http.send(request, HttpResponse.BodyHandlers.ofString()).body();
+    }
+
+    String reply = Arrays.stream(stream.split("\n\n")).filter(event -> !event.startsWith("event:"))
+        .map(event -> event.lines().filter(line -> line.startsWith("data:"))
+            .map(line -> line.substring("data:".length())).map(data -> data.startsWith(" ") ? data.substring(1) : data)
+            .collect(Collectors.joining("\n")))
+        .collect(Collectors.joining());
+    assertEquals("Two words:\n\n    indented\n   end", reply, stream);
+  }
+
+  private static String token(String text) {
+    return "{\"model\":\"gemma4:e2b\",\"created_at\":\"2026-04-25T00:00:00Z\",\"message\":{\"role\":\"assistant\","
+        + "\"content\":\"" + text.replace("\n", "\\n") + "\"},\"done\":false}\n";
   }
 
   private static String chatNdjsonResponse() {
