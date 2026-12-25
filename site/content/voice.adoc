@@ -160,7 +160,7 @@ This is separate from the voice notes above. Voice notes transcribe one complete
 1. Open *Chat*, press *Voice* and then *Start*. The browser asks for microphone permission once.
 2. Speak. In hands-free mode the page detects speech and sends the utterance when you stop; after the quiet time (`hangover`, 0.8 seconds by default) the transcript appears and the agent answers. In push-to-talk mode, hold *Space* or the *Hold to talk* button while you speak.
 3. The reply is spoken sentence by sentence and typed into the conversation as it streams. Speak, press *Interrupt*, or press *Escape* to stop it. When nothing is playing, *Escape* closes the layer.
-4. *Mute* keeps the session open without sending audio. *Stop* ends the session: the microphone is released and the server closes it. Closing the layer ends the session the same way.
+4. *Mute* keeps the session open without sending audio. *Stop* or closing the layer ends the session and releases the microphone. If you press *Stop* while the browser is asking for permission, granting it later releases the microphone immediately. Press *Start* again when you want to talk.
 
 The centre of the layer is a visual that needs no text to read:
 
@@ -250,7 +250,7 @@ sentence and speech queue limits still apply afterwards.
 * The browser captures 16-bit mono PCM at the audio context's sample rate, through an AudioWorklet, and sends it as binary frames between a `start` and an `utterance-end` message.
 * The server wraps the utterance as WAV and transcribes it. Each finished utterance is one turn, numbered in order. A typed message is a turn too, without transcription.
 * The agent answers the transcript through the same streamed turn the chat uses. The reply is cut into sentences, and each sentence is synthesized in its language and sent in order.
-* Every event carries its turn number. The page ignores audio and text for a turn older than the newest interrupt it has seen.
+* Each connection starts counting turns at one. After a restart or reconnect, the first reply appears in a new bubble. The page ignores events from the old connection and drops audio and text from interrupted turns.
 
 Protocol, for an integrator writing a different client:
 
@@ -309,6 +309,8 @@ The server enforces these limits, all under `qlawkus.console.voice.*` and visibl
 * Model and user text reach the page only as text content, never as HTML.
 
 === Running the browser check
+
+With Playwright and Chromium installed, run `node --test integration-tests/console-voice/browser/voice-lifecycle-check.mjs` to check late microphone permissions and session restarts. This test uses a simulated microphone and connection and needs no running instance.
 
 The Maven build does not run the browser. `integration-tests/console-voice/browser/voice-check.mjs` drives Chromium with fake media devices against a running instance. It writes its own fake microphone clip (a tone, then silence), and it checks a full utterance: the detected Portuguese language, the Portuguese reply, an interruption with the *Interrupt* button, a typed message, and *Stop*. When `SHOTS_DIR` is set it also saves a screenshot of each state at desktop and phone width, in light and dark. The script exits 0 with a skip message when Playwright is not installed.
 
