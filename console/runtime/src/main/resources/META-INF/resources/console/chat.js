@@ -29,6 +29,7 @@
   var controller = null;
   var turnId = '';
   var stopped = false;
+  var stopping = false;
   var stick = true;
   var maxFiles = parseInt(form.getAttribute('data-max-files'), 10) || 3;
   var maxBytes = parseInt(form.getAttribute('data-max-bytes'), 10) || 2 * 1024 * 1024;
@@ -311,6 +312,7 @@
     this.bubble = message.bubble;
     this.meta = message.meta;
     this.current = null;
+    this.frame = null;
     this.texts = [];
     this.tools = {};
     this.thinking = make('div', 'thinking');
@@ -349,6 +351,17 @@
       this.bubble.appendChild(this.current.node);
     }
     this.current.text += chunk;
+    if (this.frame === null) {
+      this.frame = requestAnimationFrame(this.flush.bind(this));
+    }
+  };
+
+  Reply.prototype.flush = function () {
+    if (this.frame === null) {
+      return;
+    }
+    cancelAnimationFrame(this.frame);
+    this.frame = null;
     QkMarkdown.render(this.current.node, this.current.text);
     this.offerCopy();
     follow();
@@ -371,6 +384,7 @@
     if (mode === 'off') {
       return;
     }
+    this.flush();
     this.settle();
     this.current = null;
     var card = make('div', 'tool is-running');
@@ -447,6 +461,7 @@
   };
 
   Reply.prototype.finish = function (summary) {
+    this.flush();
     this.settle();
     for (var id in this.tools) {
       if (Object.prototype.hasOwnProperty.call(this.tools, id)) {
@@ -627,14 +642,27 @@
   }
 
   function stop() {
-    if (!streaming || stopped) {
+    if (!streaming || stopped || stopping) {
       return;
     }
-    stopped = true;
+    clearError();
     if (turnId) {
+      stopping = true;
+      var active = controller;
+      function rejected() {
+        if (active === controller && !stopped) {
+          stopping = false;
+          showError('Could not stop this reply. Press Stop to try again.');
+        }
+      }
       fetch(endpoint + '/turns/' + turnId + '/cancel', { method: 'POST', credentials: 'same-origin' })
-        .catch(function () {});
+        .then(function (response) {
+          if (!response.ok) {
+            rejected();
+          }
+        }, rejected);
     } else if (controller) {
+      stopped = true;
       controller.abort();
     }
   }
@@ -642,6 +670,7 @@
   function ask(message, files) {
     clearError();
     stick = true;
+    stopping = false;
     stopped = false;
     turnId = '';
     controller = new AbortController();
@@ -709,12 +738,19 @@
           turnId = body.turnId || '';
         } else if (event === 'cancelled') {
           stopped = true;
+          clearError();
         } else if (event === 'tool-start') {
           reply.toolStart(body);
         } else if (event === 'tool-end') {
           reply.toolEnd(body);
         } else if (event === 'done') {
           summary = body;
+          clearError();
+        }
+      }).then(function () {
+        if (!summary && !stopped) {
+          failed = true;
+          showError('The stream ended early. This reply may be incomplete.');
         }
       });
     }).catch(function () {
