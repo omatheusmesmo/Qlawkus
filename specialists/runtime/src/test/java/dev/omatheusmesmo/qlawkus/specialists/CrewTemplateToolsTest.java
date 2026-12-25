@@ -425,6 +425,14 @@ class CrewTemplateToolsTest {
         await(() -> crews.status(crewId).settled());
         assertFalse(starter.isActive(crewId));
         assertFalse(starter.isActive("nonexistent-crew"));
+        assertEquals(new CrewOrigin("telegram:42", "telegram", "42"), crews.status(crewId).origin());
+
+        String localId = starter.start("sched-tpl", Map.of("repo", "acme/app"),
+                ConversationId.SHARED, TaskDestination.CONVERSATION);
+        await(() -> crews.status(localId).settled());
+        CrewOrigin local = crews.status(localId).origin();
+        assertEquals(ConversationId.SHARED, local.memoryId());
+        assertFalse(local.hasChat());
     }
 
     private static final class CapturingApprovalGate implements ApprovalGate {

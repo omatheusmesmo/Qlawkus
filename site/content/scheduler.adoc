@@ -250,7 +250,7 @@ At fire time:
 
 * A one-time task is removed from the scheduler and the store before the model (or crew) is called. A run that then fails is not repeated.
 * Prompt tasks run on the interactive workload, so they are not abandoned by the background bulkhead. Overlapping runs of the same task are skipped.
-* Template-backed schedules start their crew directly through `ScheduledCrewStarter` without an intermediate model turn and deliver the crew's closing reply to the scheduled task's destination. If the crew started by the previous firing of that schedule is still active or queued, the new firing is skipped and logged.
+* Template-backed schedules start their crew directly through `ScheduledCrewStarter` without an intermediate model turn and deliver the crew's closing reply to the scheduled task's destination. With no messaging chat, both the summary and the short notice go to the REST or console conversation that scheduled the template. If the crew started by the previous firing of that schedule is still active or queued, the new firing is skipped and logged.
 * Unattended runs (scheduled tasks, routines, and the heartbeat) cannot call `startCrew`; they may start crews only from confirmed templates (`runCrewTemplate`, which in heartbeat turns also requires the owner to have enabled `unattended` on the template in the console).
 * A reply that is blank delivers nothing.
 * A run that throws logs the failure and tries to send the owner a short notice at the task destination.

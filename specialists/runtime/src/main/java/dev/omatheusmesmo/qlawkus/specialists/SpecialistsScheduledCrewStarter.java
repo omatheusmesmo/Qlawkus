@@ -37,8 +37,10 @@ public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
     @Override
     public String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination) {
         try {
-            Crew crew = templates.run(templateId, values,
-                    new CrewOrigin(memoryId, destination.providerId(), destination.chatId()), null, false);
+            CrewOrigin origin = TaskDestination.CONVERSATION.equals(destination)
+                    ? new CrewOrigin(memoryId, "rest", null)
+                    : new CrewOrigin(memoryId, destination.providerId(), destination.chatId());
+            Crew crew = templates.run(templateId, values, origin, null, false);
             return crew.id();
         } catch (SpecialistProblem failure) {
             throw new IllegalStateException(failure.getMessage(), failure);
