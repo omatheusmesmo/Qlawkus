@@ -73,7 +73,7 @@ The same commands work on every channel you use (Discord, Telegram, Slack text, 
 
 |`/new [title]` |Starts a persistent task session bound to this chat (and thread, when the channel has threads). Becomes the conversation here until you resume another session or start a new one.
 |`/new temp [title]` |Same, but ephemeral: after the idle limit the transcript is archived and the next message here starts in the main conversation unless you open a session again.
-|`/sessions` |Lists active and suspended sessions: number, title, kind, status, idle time, where each is bound.
+|`/sessions` |Lists active and suspended sessions. Cards and text number tasks in the same order, with the main session last. Use these numbers for `/resume` or `/close`.
 |`/resume <number or title prefix>` |Binds the chosen session to this chat and thread and makes it current here.
 |`/close [number]` |Closes the current or chosen session after you confirm with `/close confirm` or `/close <number> confirm`. The main session cannot be closed.
 |`/reset` |Unchanged: clears the *current* session's transcript (see <<_conversation_context,Conversation context>>).
@@ -235,7 +235,7 @@ Crew threads keep their one hour auto archive and persisted crew binding as befo
 
 ==== Telegram forum topics (optional)
 
-When forum topic mode is enabled for the bot in @BotFather and you set `qlawkus.messaging.telegram.topics-enabled=true`, `/new [title]` calls `createForumTopic` and binds `(telegram, chat id, message_thread_id)`. Inbound messages with `is_topic_message` route to that session; replies use `message_thread_id`. A message in the main chat (no topic id) still uses the main session. If topic mode is off or topic creation fails, Telegram uses the same current-session-per-chat model as WhatsApp with the `[task: <title>]` prefix on replies.
+When forum topic mode is enabled for the bot in @BotFather and you set `qlawkus.messaging.telegram.topics-enabled=true`, `/new [title]` calls `createForumTopic` and binds `(telegram, chat id, message_thread_id)`. Inbound messages with `is_topic_message` route to that session; replies use `message_thread_id`. Tapping *Resume* changes the session in the topic that holds the button. The main chat keeps its own session. If topic mode is off or topic creation fails, Telegram uses the same current-session-per-chat model as WhatsApp with the `[task: <title>]` prefix on replies.
 
 == Telegram Bot
 

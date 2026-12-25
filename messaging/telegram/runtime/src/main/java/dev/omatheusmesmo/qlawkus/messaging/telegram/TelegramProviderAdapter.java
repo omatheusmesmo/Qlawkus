@@ -328,7 +328,8 @@ public class TelegramProviderAdapter implements MessagingProvider {
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();
         }
-        MessagingMessage message = command.get();
+        String topicId = topicId(origin);
+        MessagingMessage message = topicId == null ? command.get() : command.get().inTelegramTopic(topicId, "");
         if (!authService.isAuthorized(message)) {
             Log.warnf("Telegram: approval button press rejected userId=%s reason=allowlist", message.userId());
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
@@ -499,12 +500,17 @@ public class TelegramProviderAdapter implements MessagingProvider {
                 : String.valueOf(msg.replyToMessage().messageId());
         MessagingMessage mapped = new MessagingMessage("telegram", chatId, userId, text, extractVoice(msg), attachments)
                 .withReplyTo(replyToMessageId);
-        if (Boolean.TRUE.equals(msg.topicMessage()) && msg.messageThreadId() != null) {
-            String topicId = String.valueOf(msg.messageThreadId());
+        String topicId = topicId(msg);
+        if (topicId != null) {
             String context = config.topicsEnabled() ? sessionTopics.contextForTopic(chatId, topicId) : "";
             return mapped.inTelegramTopic(topicId, context);
         }
         return mapped;
+    }
+
+    private static String topicId(TelegramUpdate.TelegramMessage message) {
+        return Boolean.TRUE.equals(message.topicMessage()) && message.messageThreadId() != null
+                ? String.valueOf(message.messageThreadId()) : null;
     }
 
     private List<ChatAttachment> mapAttachments(TelegramUpdate.TelegramMessage message) {
