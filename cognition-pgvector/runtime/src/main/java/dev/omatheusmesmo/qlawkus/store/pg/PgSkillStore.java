@@ -22,11 +22,14 @@ import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 @Typed(PgSkillStore.class)
 public class PgSkillStore implements SkillStore {
 
-    @Inject
-    PgWriteProbe writeProbe;
+    private final PgWriteProbe writeProbe;
+    private final BundledSkills bundled;
 
     @Inject
-    BundledSkills bundled;
+    public PgSkillStore(PgWriteProbe writeProbe, BundledSkills bundled) {
+        this.writeProbe = writeProbe;
+        this.bundled = bundled;
+    }
 
     @Override
     @Transactional

@@ -27,26 +27,26 @@ import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Stats;
  */
 public class PgvectorDevUIJsonRPCService {
 
-    @Inject
-    CognitionReconciler reconciler;
+    private final CognitionReconciler reconciler;
+    private final CognitionMigrator migrator;
+    private final FactStore factStore;
+    private final EpisodicStore episodicStore;
+    private final WorkingMemoryStore workingMemoryStore;
+    private final SoulStore soulStore;
+    private final UserProfileStore userProfileStore;
 
     @Inject
-    CognitionMigrator migrator;
-
-    @Inject
-    FactStore factStore;
-
-    @Inject
-    EpisodicStore episodicStore;
-
-    @Inject
-    WorkingMemoryStore workingMemoryStore;
-
-    @Inject
-    SoulStore soulStore;
-
-    @Inject
-    UserProfileStore userProfileStore;
+    public PgvectorDevUIJsonRPCService(CognitionReconciler reconciler, CognitionMigrator migrator, FactStore factStore,
+            EpisodicStore episodicStore, WorkingMemoryStore workingMemoryStore, SoulStore soulStore,
+            UserProfileStore userProfileStore) {
+        this.reconciler = reconciler;
+        this.migrator = migrator;
+        this.factStore = factStore;
+        this.episodicStore = episodicStore;
+        this.workingMemoryStore = workingMemoryStore;
+        this.soulStore = soulStore;
+        this.userProfileStore = userProfileStore;
+    }
 
     /**
      * Which implementation each cognition SPI resolved to this build. The names are the honest

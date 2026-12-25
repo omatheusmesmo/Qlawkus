@@ -75,11 +75,8 @@ class MigrationReadinessCheckTest {
         Instance<Flyway> instance = mock(Instance.class);
         when(instance.isResolvable()).thenReturn(true);
         when(instance.get()).thenReturn(flyway);
-        MigrationReadinessCheck check = new MigrationReadinessCheck();
-        check.flyway = instance;
         CognitionBackendState backend = mock(CognitionBackendState.class);
         when(backend.usesPostgres()).thenReturn(usesPostgres);
-        check.backend = backend;
-        return check;
+        return new MigrationReadinessCheck(instance, backend);
     }
 }

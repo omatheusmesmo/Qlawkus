@@ -31,17 +31,19 @@ public class HybridReconcileStartup {
 
     static final String JOB = "hybrid-reconcile";
 
-    @Inject
-    CognitionReconciler reconciler;
+    private final CognitionReconciler reconciler;
+    private final CognitionBackendState backend;
+    private final AgentMeters meters;
+    private final CognitionConfig config;
 
     @Inject
-    CognitionBackendState backend;
-
-    @Inject
-    AgentMeters meters;
-
-    @Inject
-    CognitionConfig config;
+    public HybridReconcileStartup(CognitionReconciler reconciler, CognitionBackendState backend, AgentMeters meters,
+            CognitionConfig config) {
+        this.reconciler = reconciler;
+        this.backend = backend;
+        this.meters = meters;
+        this.config = config;
+    }
 
     void onStart(@Observes StartupEvent event) {
         if (!backend.isHybrid()) {

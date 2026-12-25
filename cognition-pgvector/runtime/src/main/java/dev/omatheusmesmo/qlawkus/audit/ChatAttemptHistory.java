@@ -27,12 +27,16 @@ public class ChatAttemptHistory implements ChatModelListener {
     private record Attempt(String id, UUID runId, String traceId, String workload, String provider, long start) {
     }
 
+    private final DebugHistoryConfig config;
+    private final PgDebugJournal journal;
+    private final ObjectMapper json;
+
     @Inject
-    DebugHistoryConfig config;
-    @Inject
-    PgDebugJournal journal;
-    @Inject
-    ObjectMapper json;
+    public ChatAttemptHistory(DebugHistoryConfig config, PgDebugJournal journal, ObjectMapper json) {
+        this.config = config;
+        this.journal = journal;
+        this.json = json;
+    }
 
     @Override
     public void onRequest(ChatModelRequestContext context) {

@@ -27,16 +27,15 @@ class HybridReconcileStartupTest {
 
     @Test
     void disabledStartupSkipsTheBackgroundReconcile() {
-        var startup = new HybridReconcileStartup();
-        startup.config = mock(CognitionConfig.class);
-        startup.backend = mock(CognitionBackendState.class);
-        when(startup.backend.isHybrid()).thenReturn(true);
-        startup.reconciler = mock(CognitionReconciler.class);
-        startup.meters = mock(AgentMeters.class);
+        CognitionBackendState backend = mock(CognitionBackendState.class);
+        when(backend.isHybrid()).thenReturn(true);
+        CognitionReconciler reconciler = mock(CognitionReconciler.class);
+        AgentMeters meters = mock(AgentMeters.class);
+        var startup = new HybridReconcileStartup(reconciler, backend, meters, mock(CognitionConfig.class));
 
         startup.onStart(mock(StartupEvent.class));
 
-        verifyNoInteractions(startup.meters, startup.reconciler);
+        verifyNoInteractions(meters, reconciler);
     }
 
     @Test
@@ -55,12 +54,9 @@ class HybridReconcileStartupTest {
         });
         CognitionBackendState backend = mock(CognitionBackendState.class);
         when(backend.isHybrid()).thenReturn(true);
-        HybridReconcileStartup startup = new HybridReconcileStartup();
-        startup.reconciler = reconciler;
-        startup.backend = backend;
-        startup.meters = new AgentMeters();
-        startup.config = mock(CognitionConfig.class);
-        when(startup.config.reconcileAtStart()).thenReturn(true);
+        CognitionConfig config = mock(CognitionConfig.class);
+        when(config.reconcileAtStart()).thenReturn(true);
+        HybridReconcileStartup startup = new HybridReconcileStartup(reconciler, backend, AgentMeters.disabled(), config);
 
         startup.onStart(mock(StartupEvent.class));
 

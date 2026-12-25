@@ -40,16 +40,21 @@ public class DebugHistoryRecorder {
     private static final String RUN_PARAMETER = DebugHistoryRecorder.class.getName() + ".runId";
     private static final int EXCERPT_LIMIT = 2048;
 
+    private final DebugHistoryConfig config;
+    private final CognitionBackendState backend;
+    private final PgDebugJournal journal;
+    private final ObjectMapper json;
+    private final SecretRedactor redactor;
+
     @Inject
-    DebugHistoryConfig config;
-    @Inject
-    CognitionBackendState backend;
-    @Inject
-    PgDebugJournal journal;
-    @Inject
-    ObjectMapper json;
-    @Inject
-    SecretRedactor redactor;
+    public DebugHistoryRecorder(DebugHistoryConfig config, CognitionBackendState backend, PgDebugJournal journal,
+            ObjectMapper json, SecretRedactor redactor) {
+        this.config = config;
+        this.backend = backend;
+        this.journal = journal;
+        this.json = json;
+        this.redactor = redactor;
+    }
 
     void task(@Observes TaskAuditEvent event) {
         if (!config.enabled() || !backend.usesPostgres())

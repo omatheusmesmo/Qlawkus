@@ -59,8 +59,12 @@ public class PgWriteProbe {
         }
     }
 
+    private final Instance<DataSource> dataSources;
+
     @Inject
-    Instance<DataSource> dataSources;
+    public PgWriteProbe(Instance<DataSource> dataSources) {
+        this.dataSources = dataSources;
+    }
 
     public void verify(Table table) {
         try (Connection connection = dataSources.get().getConnection()) {

@@ -144,6 +144,10 @@ class HybridFactStoreTest {
         String deletedSource = null;
         long expiredBefore = -1;
 
+        FakeRepo() {
+            super(null);
+        }
+
         @Override
         public boolean existsByContent(String content) {
             return exists;

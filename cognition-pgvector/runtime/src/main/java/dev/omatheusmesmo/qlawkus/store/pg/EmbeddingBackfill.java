@@ -57,21 +57,23 @@ public class EmbeddingBackfill {
     private static final int NAMED_REFUSALS = 10;
     private static final String PROBE = "Qlawkus embedding check";
 
-    @Inject
-    Instance<DataSource> dataSources;
-
-    @Inject
-    EmbeddingModel embeddingModel;
-
-    @Inject
-    AgentMeters meters;
-
-    @Inject
-    CognitionBackendState backend;
+    private final Instance<DataSource> dataSources;
+    private final EmbeddingModel embeddingModel;
+    private final AgentMeters meters;
+    private final CognitionBackendState backend;
 
     private final AtomicBoolean running = new AtomicBoolean();
     private volatile long refusedCount;
     private volatile String lastFailure;
+
+    @Inject
+    public EmbeddingBackfill(Instance<DataSource> dataSources, EmbeddingModel embeddingModel, AgentMeters meters,
+            CognitionBackendState backend) {
+        this.dataSources = dataSources;
+        this.embeddingModel = embeddingModel;
+        this.meters = meters;
+        this.backend = backend;
+    }
 
     boolean isRunning() {
         return running.get();

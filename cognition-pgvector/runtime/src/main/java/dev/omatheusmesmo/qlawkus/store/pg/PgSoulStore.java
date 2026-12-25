@@ -16,8 +16,17 @@ import dev.omatheusmesmo.qlawkus.store.SoulStore;
 @Typed(PgSoulStore.class)
 public class PgSoulStore implements SoulStore {
 
+    private final PgWriteProbe writeProbe;
+
+    /** For the client proxy of {@link HybridSoulStore}, which needs one in its superclass. */
+    protected PgSoulStore() {
+        this(null);
+    }
+
     @Inject
-    PgWriteProbe writeProbe;
+    public PgSoulStore(PgWriteProbe writeProbe) {
+        this.writeProbe = writeProbe;
+    }
 
     @Override
     @Transactional

@@ -16,8 +16,17 @@ import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 @Typed(PgUserProfileStore.class)
 public class PgUserProfileStore implements UserProfileStore {
 
+    private final PgWriteProbe writeProbe;
+
+    /** For the client proxy of {@link HybridUserProfileStore}, which needs one in its superclass. */
+    protected PgUserProfileStore() {
+        this(null);
+    }
+
     @Inject
-    PgWriteProbe writeProbe;
+    public PgUserProfileStore(PgWriteProbe writeProbe) {
+        this.writeProbe = writeProbe;
+    }
 
     @Override
     @Transactional
