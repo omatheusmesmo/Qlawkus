@@ -15,10 +15,10 @@ public record FreeBusyResponse(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record FreeBusyCalendar(
-            List<TimeRange> busy) {
+            List<TimeRange> busy, List<Map<String, String>> errors) {
 
-        public FreeBusyCalendar {
-            busy = busy != null ? busy : List.of();
+        public boolean unavailable() {
+            return busy == null || (errors != null && !errors.isEmpty());
         }
     }
 

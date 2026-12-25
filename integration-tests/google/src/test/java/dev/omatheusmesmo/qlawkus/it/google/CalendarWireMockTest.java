@@ -659,4 +659,47 @@ class CalendarWireMockTest {
                 .withRequestBody(equalToJson("{\"summary\":\"Empty Rule Meeting\"}", true, true))
                 .withRequestBody(notContaining("\"recurrence\"")));
     }
+
+    @Test
+    void freeBusyErrorsDoNotTurnIntoFreeTime() {
+        stubFreeBusy("""
+                {"calendars":{"primary":{"errors":[{"reason":"notFound"}],"busy":[]}}}
+                """);
+
+        assertTrue(calendarTool.checkAvailability("2026-12-01").contains("unavailable"));
+        assertTrue(calendarTool.suggestFocusTime("2026-12-01").contains("unavailable"));
+    }
+
+    @Test
+    void missingCalendarDoesNotMeanTheDayIsFree() {
+        stubFreeBusy("{\"calendars\":{}}");
+
+        assertTrue(calendarTool.checkAvailability("2026-12-01").contains("unavailable"));
+        assertTrue(calendarTool.suggestFocusTime("2026-12-01").contains("unavailable"));
+    }
+
+    @Test
+    void availabilityCoversMidnightToNextMidnightInSaoPaulo() {
+        stubFreeBusy("{\"calendars\":{\"primary\":{\"busy\":[]}}}");
+
+        assertTrue(calendarTool.checkAvailability("2026-12-01").contains("Full day available"));
+        wiremock.verifyThat(1, postRequestedFor(urlPathEqualTo("/calendar/v3/freeBusy"))
+                .withRequestBody(equalToJson("""
+                        {"timeMin":"2026-12-01T03:00:00Z","timeMax":"2026-12-02T03:00:00Z","items":[{"id":"primary"}]}
+                        """)));
+    }
+
+    @Test
+    void focusHoursFollowLocalTime() {
+        stubFreeBusy("{\"calendars\":{\"primary\":{\"busy\":[]}}}");
+
+        String result = calendarTool.suggestFocusTime("2026-12-02");
+
+        assertTrue(result.contains("08:00:00-03:00 to 2026-12-02T18:00:00-03:00"), result);
+    }
+
+    private void stubFreeBusy(String body) {
+        wiremock.register(WireMock.post(urlPathEqualTo("/calendar/v3/freeBusy"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(body)));
+    }
 }
