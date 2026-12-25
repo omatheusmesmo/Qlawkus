@@ -28,6 +28,14 @@ This repository is public. Never put personal data from a real instance into an 
 
 Before writing plumbing (a protocol, parser, file format, client, store, scheduler or UI widget), look for a maintained Quarkus extension, LangChain4j module or library that already solves it, and use it. In the issue or pull request, name what you considered, with its license (compatible with Apache 2.0), its last release and whether it works in a native image. Hand written code needs a stated reason why none of them fits.
 
+## Modern Java
+
+Write new and changed code with the features of the Java release in the root `pom.xml` (`maven.compiler.release`), never preview ones. Prefer the modern form when it says the same thing: a `record` for a data carrier, a `sealed` type with an exhaustive pattern matching `switch` for a closed set of cases, `instanceof` patterns, switch expressions, text blocks, `getFirst()`/`getLast()`/`reversed()`, `Stream.toList()` and `java.time`. A class stays right where a framework needs one (a CDI bean, a JPA entity) or the state is mutable.
+
+When a rule or a tool complains about a modern construct, fix the cause before falling back to an older one. Example: a `record` with a `float[]` component compares it by reference (`java:S6218`), so hold a type that compares by content, such as LangChain4j's `Embedding`, and keep the record.
+
+Do not rewrite untouched code for style alone in an unrelated change.
+
 ## Detail by area
 
 Read the page before changing the area. Each one holds implementation rationale and traps; the user-facing page in `site/content/` is the source of truth for behavior and configuration, so do not copy it here.
