@@ -84,7 +84,7 @@ class ChatMarkdownBrowserTest {
     private void reply(String markdown) {
         StringBuilder body = new StringBuilder();
         for (String line : markdown.split("\n", -1)) {
-            body.append("data:").append(line).append('\n');
+            body.append("data: ").append(line).append('\n');
         }
         body.append('\n').append("event: done\ndata: {}\n\n");
         page.route("**/api/chat", (Route route) -> route.fulfill(new Route.FulfillOptions()

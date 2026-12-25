@@ -591,7 +591,7 @@
       } else if (text.indexOf('event:') === 0) {
         name = text.substring(6).trim();
       } else if (text.indexOf('data:') === 0) {
-        data.push(text.substring(5));
+        data.push(text.substring(text.charAt(5) === ' ' ? 6 : 5));
       }
     }
 
