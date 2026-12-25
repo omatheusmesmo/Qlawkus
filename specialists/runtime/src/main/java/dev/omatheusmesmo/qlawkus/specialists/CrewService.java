@@ -736,9 +736,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 }
                 if (crew.settled()) {
                     if (!crew.notified()) {
-                        Crew closed = crew.markNotified();
-                        store.save(closed);
-                        recovered.add(closed);
+                        recovered.add(crew);
                     }
                     continue;
                 }
@@ -761,7 +759,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         List<CrewWorker> unfinished = unfinished(crew);
         unfinished.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
         Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
-                : worker.finished(WorkerState.CANCELLED, now, null, null)).markNotified();
+                : worker.finished(WorkerState.CANCELLED, now, null, null));
         store.save(closed);
         recovered.add(closed);
         unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
@@ -782,10 +780,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             interrupted.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.INTERRUPTED, now));
             updated = resolveDependencies(updated, null, now);
             if (updated.settled()) {
-                Crew closed = updated.markNotified();
-                store.save(closed);
-                recovered.add(closed);
-                finish(closed, AgentMeters.CREW_ABANDONED, now);
+                store.save(updated);
+                recovered.add(updated);
+                finish(updated, AgentMeters.CREW_ABANDONED, now);
                 continue;
             }
             store.save(updated);
@@ -1360,14 +1357,21 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return true;
     }
 
+    private synchronized void acknowledgeRecovery(String id) {
+        store.find(id).filter(Crew::settled).filter(crew -> !crew.notified())
+                .ifPresent(crew -> saveQuietly(crew.markNotified()));
+    }
+
     private void notice(Crew crew) {
-        if (!crew.origin().hasChat()) {
-            deliverToOriginConversation(crew, CrewCards.plainText(CrewCards.finished(crew)));
-            return;
-        }
+        Runnable delivered = crew.notified() ? () -> { } : () -> acknowledgeRecovery(crew.id());
         try {
+            if (!crew.origin().hasChat()) {
+                deliverToOriginConversation(crew, CrewCards.plainText(CrewCards.finished(crew)));
+                delivered.run();
+                return;
+            }
             notices.accept(new MessageCardReadyEvent(crew.origin().providerId(), crew.origin().chatId(),
-                    CrewCards.finished(crew)));
+                    CrewCards.finished(crew), delivered));
         } catch (RuntimeException failure) {
             Log.warnf("Crew %s message was not sent (%s)", crew.id(), failure.getClass().getSimpleName());
         }

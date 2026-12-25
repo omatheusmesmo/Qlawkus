@@ -84,9 +84,13 @@ public class WorkflowResultDeliveryListener {
 
     void onCardReady(@ObservesAsync MessageCardReadyEvent event) {
         try {
+            notificationService.awaitReady(event.providerId());
             String chatId = deliveryTarget.targetChatId(event.providerId(), event.chatId(), event.card());
-            notificationService.sendCardTracked(event.providerId(), chatId, event.card(), null)
+            var report = notificationService.sendCardTracked(event.providerId(), chatId, event.card(), null)
                     .await().indefinitely();
+            if (report.status() == NotificationService.DeliveryStatus.SENT) {
+                event.onDelivered().run();
+            }
         } catch (RuntimeException failure) {
             Log.warnf("System card could not be delivered provider=%s error=%s", event.providerId(),
                     MessagingLog.exceptionName(failure));

@@ -442,6 +442,7 @@ class CrewServiceTest {
                     }
                 }, executor, notices::add, text -> text, Clock.systemUTC());
         after.recover();
+        notices.getFirst().onDelivered().run();
         after.recover();
 
         assertEquals(List.of(WorkerState.CANCELLED, WorkerState.CANCELLED), states(after, started.id()));
@@ -948,11 +949,35 @@ class CrewServiceTest {
                     throw new AssertionError("an interrupted worker must not run again");
                 }, executor, notices::add, text -> text, Clock.systemUTC());
         after.recover();
+        notices.getFirst().onDelivered().run();
         after.recover();
 
         assertEquals(List.of(WorkerState.INTERRUPTED), states(after, started.id()));
         assertEquals(1, notices.size());
         assertTrue(text(notices.get(0)).contains("a (INTERRUPTED, stopped: interrupted)"), text(notices.get(0)));
+    }
+
+    @Test
+    void anUnacknowledgedRecoveryCardStaysPendingOnDisk() {
+        CrewService before = queueingService(1, 3, 1, false, this::held);
+        String id = before.start("research", tasks("a"), ORIGIN).id();
+        await(() -> running.get() == 1);
+        before.stop();
+        gate.countDown();
+        await(() -> running.get() == 0);
+
+        CrewService after = queueingService(1, 3, 1, true, this::quick);
+        after.recover();
+        assertEquals(1, notices.size());
+        assertFalse(store().find(id).orElseThrow().notified());
+
+        CrewService restarted = queueingService(1, 3, 1, true, this::quick);
+        restarted.recover();
+        assertEquals(2, notices.size());
+        notices.getLast().onDelivered().run();
+        assertTrue(store().find(id).orElseThrow().notified());
+        restarted.recover();
+        assertEquals(2, notices.size());
     }
 
     @Test

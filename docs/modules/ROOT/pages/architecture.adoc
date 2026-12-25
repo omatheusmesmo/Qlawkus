@@ -509,7 +509,7 @@ After a restart the board is read again at startup, once the instance lock is he
 * A crew whose unfinished workers were all running is closed at startup, and the chat gets its notice then.
 * With `false`, a restart cancels every unfinished worker as `CANCELLED`, the behavior before queues existed.
 
-The completion notice of a crew that ends at startup, or soon after, is held until the messaging provider that owns the chat reports it is connected, for at most `qlawkus.messaging.provider-ready-wait` (default 60 seconds), and is then sent anyway. Before this, a Discord Gateway that was still connecting dropped it. Providers that call a plain HTTP API are always ready.
+The completion notice of a crew that ends at startup, or soon after, is held until the messaging provider that owns the chat reports it is connected, for at most `qlawkus.messaging.provider-ready-wait` (default 60 seconds), and is then sent anyway. If a recovery notice fails, recovery continues with the other crews and retries the failed notice on the next restart. The board records delivery once the provider accepts the notice or the local conversation stores it. Providers that call a plain HTTP API are always ready.
 
 What the chat that started the crew gets when the last worker settles is set by `qlawkus.specialists.crew.on-finish`:
 
@@ -522,7 +522,7 @@ The call that writes the reply reads text that workers took from the outside wor
 
 A crew started from REST or the console has no messaging chat. The reply is still written and kept as `summary` on the board, shown by `crewStatus` and the REST output, and the same text is appended to the origin conversation (`qlawkus-shared` when sharing is on) as an assistant message so the console shows it on the next render. A fallback notice does the same when synthesis does not run. If the call fails, times out or answers with nothing, the chat gets the notice instead and the log names the failure class, never the message. The log has one INFO line when the call starts and one when its reply is delivered, stored or replaced by the notice, with the crew id only.
 
-Crews are not resumed after a restart: whatever was queued or running is marked `CANCELLED` at startup and the notice, never a reply, is sent then, because the turn that started the crew is gone and a reply hours later would be a surprise. A messaging provider that is not connected yet at that moment can miss it.
+A crew closed during recovery gets a short notice even when `on-finish=reply`. A crew whose queued workers resume follows the usual completion setting when those workers finish.
 
 The owner can also read and cancel crews on the console's Crews page (xref:console.adoc#_crews[Crews]) or over REST, with the same authentication as the other admin endpoints:
 
