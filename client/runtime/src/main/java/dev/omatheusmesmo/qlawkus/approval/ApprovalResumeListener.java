@@ -16,6 +16,7 @@ import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Resumes the conversation a decided request came from, so the agent can tell the owner what happened
@@ -47,10 +48,15 @@ public class ApprovalResumeListener {
     ApprovalService approvals;
 
     void onOutcome(@ObservesAsync ApprovalOutcomeEvent event) {
-        Infrastructure.getDefaultWorkerPool().execute(() -> withRequestContext(() -> resume(event.request())));
+        Infrastructure.getDefaultWorkerPool().execute(() -> withRequestContext(() -> resume(event)));
     }
 
     void resume(ApprovalRequest request) {
+        resume(new ApprovalOutcomeEvent(request));
+    }
+
+    void resume(ApprovalOutcomeEvent event) {
+        ApprovalRequest request = event.request();
         if (ConversationId.isCrew(request.memoryId())) {
             reportCrewOutcome(request);
             return;
@@ -66,12 +72,13 @@ public class ApprovalResumeListener {
                     .filter(other -> !other.id().equals(request.id())
                             && Objects.equals(request.memoryId(), other.memoryId()))
                     .toList();
-            if (siblings.stream().anyMatch(ApprovalResumeListener::stillRunning)) {
+            if (event.batch().isEmpty() && siblings.stream().anyMatch(ApprovalResumeListener::stillRunning)) {
                 Log.infof("Approval request %s decided while others of its conversation still run; the last one "
                         + "to finish resumes the agent", request.id());
                 return;
             }
-            List<ApprovalRequest> related = siblings.stream().limit(ApprovalResumePrompt.RELATED_MAX).toList();
+            List<ApprovalRequest> related = Stream.concat(event.batch().stream().skip(1), siblings.stream())
+                    .distinct().limit(ApprovalResumePrompt.RELATED_MAX).toList();
             String prompt = ApprovalResumePrompt.render(request, related);
             String response = gate.exclusively(request.memoryId(), () -> agentRunner.chat(request.memoryId(), prompt));
             if (response != null && !response.isBlank()) {

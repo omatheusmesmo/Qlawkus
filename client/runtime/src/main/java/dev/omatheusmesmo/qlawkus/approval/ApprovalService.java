@@ -29,6 +29,7 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -270,6 +271,27 @@ public class ApprovalService implements ApprovalGate {
 
     /** Refuses a pending request. A denied request can never be approved or run afterwards. */
     public Decision deny(String id, String actor) {
+        Decision decision = recordDenial(id, actor);
+        if (decision.accepted()) {
+            notifier.decided(decision.request());
+        }
+        return decision;
+    }
+
+    /** Keep each decision independent, but publish its batch only after the accepted denials are durable. */
+    public List<Decision> denyBatch(List<String> ids, String actor) {
+        List<Decision> decisions = new ArrayList<>();
+        try {
+            for (String id : ids) {
+                decisions.add(recordDenial(id, actor));
+            }
+            return decisions;
+        } finally {
+            notifier.deniedBatch(decisions.stream().filter(Decision::accepted).map(Decision::request).toList());
+        }
+    }
+
+    private Decision recordDenial(String id, String actor) {
         if (store.find(id).isEmpty()) {
             return notFound();
         }
@@ -289,7 +311,6 @@ public class ApprovalService implements ApprovalGate {
         }
         meters.approvalDecision(AgentMeters.DECISION_DENIED);
         Log.infof("Approval request %s denied", id);
-        notifier.decided(settled);
         return new Decision(true, settled, "Denied; the action will not run.");
     }
 
