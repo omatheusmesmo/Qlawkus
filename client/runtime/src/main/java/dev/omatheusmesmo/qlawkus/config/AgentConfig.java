@@ -60,12 +60,11 @@ public interface AgentConfig {
     interface Toolkits {
 
         /**
-         * Leave the tools that are used once in a while (skill hub, MCP connections, crew templates, heartbeat and
-         * permission proposals) out of the model request, and offer one tool that opens a kit of them for the
-         * conversation. Applies to the console, REST and messaging. It saves tokens in every request, and costs one
+         * Leave the tools that are used once in a while (skill hub, MCP connections, crew templates and heartbeat)
+         * out of the model request, and offer one tool that opens a kit of them for the conversation. Applies to the console, REST and messaging. It saves tokens in every request, and costs one
          * more model call the first time that a kit is needed.
          */
-        @WithDefault("false")
+        @WithDefault("true")
         boolean enabled();
     }
 

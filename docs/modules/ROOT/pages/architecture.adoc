@@ -285,20 +285,22 @@ gets the tools of its grant from the start, and with Tool Search on nothing wait
 the search already leaves them out. An extension does the same for its own bean by
 implementing `FollowUpTools`.
 
-On a new instance of the reference distribution the model receives 62 tools in about
-43,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
+The tools that are used once in a while are left out as well: the skill hub, MCP
+connections, crew templates and the heartbeat. The model gets one small tool instead,
+`openToolkit`, which names these toolkits. When it opens one, the tools are there in the
+next round of the same turn, in the console, over REST and in Discord or Telegram.
+Approvals and permissions apply to them as before. A toolkit stays open while the answer
+that opened it is in the conversation. A crew worker is not affected: it gets the tools
+of its grant.
+
+On a new instance of the reference distribution the model receives 50 tools in about
+32,000 characters, next to a system prompt of about 5,000. A test in `app` fails when
 either grows past its stated size, or when a single definition does.
 
-Set `qlawkus.agent.toolkits.enabled=true` to leave out the tools that are used once in a
-while as well: the skill hub, MCP connections, crew templates, the heartbeat and
-permission proposals. The model gets one small tool instead, `openToolkit`, which names
-these toolkits. When it opens one, the tools are there in the next round of the same turn,
-in the console, over REST and in Discord or Telegram. Approvals and permissions apply to
-them as before. A toolkit stays open while the answer that opened it is in the
-conversation. On the same instance this leaves 50 tools in about 32,000 characters.
-It costs one more model call when a toolkit
-is needed, and depends on the model looking for the tool it does not see, so it is off by
-default. A crew worker is not affected: it gets the tools of its grant.
+A toolkit costs one more model call the first time it is needed, and depends on the model
+looking for a tool it does not see. If yours does not, set
+`qlawkus.agent.toolkits.enabled=false` to send every tool from the start: 62 tools in
+about 43,000 characters.
 
 An extension puts its own bean in a toolkit with
 `@Toolkit(name = "...", description = "...")` next to `@QlawTool`. The description is sent in
