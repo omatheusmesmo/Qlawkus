@@ -48,7 +48,7 @@ public class JournalDays {
     public static final int MAX_ATTEMPTS = 3;
     public static final int KEEP_DAYS = 60;
     public static final String DIRECTORY = "journal";
-    static final String FILE = "days.json";
+    static final String FILE_NAME = "days.json";
     private static final int VERSION = 1;
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -82,7 +82,7 @@ public class JournalDays {
     }
 
     public JournalDays(Path directory) {
-        this.file = directory.resolve(FILE);
+        this.file = directory.resolve(FILE_NAME);
     }
 
     /**
@@ -160,7 +160,7 @@ public class JournalDays {
             node.put("attempts", day.attempts());
             node.put("updatedAt", day.updatedAt().toString());
         });
-        Path temp = file.resolveSibling(FILE + ".tmp");
+        Path temp = file.resolveSibling(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(temp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root),

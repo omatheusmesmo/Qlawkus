@@ -35,7 +35,7 @@
     var times = document.querySelectorAll('time[data-relative][datetime]');
     for (var i = 0; i < times.length; i++) {
       var then = Date.parse(times[i].getAttribute('datetime'));
-      if (!isNaN(then)) {
+      if (!Number.isNaN(then)) {
         times[i].textContent = relative(then, now);
       }
     }

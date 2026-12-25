@@ -160,7 +160,7 @@ final class OggOpusWriter {
     private static int crc(byte[] page) {
         int crc = 0;
         for (byte value : page) {
-            crc = (crc << 8) ^ CRC_TABLE[((crc >>> 24) ^ value) & 0xFF];
+            crc = (crc << 8) ^ CRC_TABLE[(crc >>> 24) ^ (value & 0xFF)];
         }
         return crc;
     }

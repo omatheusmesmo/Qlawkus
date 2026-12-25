@@ -133,6 +133,6 @@ class PgSessionStoreTest extends SessionStoreContract {
   }
 
   private MarkdownSessionStore markdown() {
-    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY));
+    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY_NAME));
   }
 }

@@ -49,7 +49,7 @@ class FileApprovalStoreTest {
         new FileApprovalStore(root, 10).create(pending(ID));
         try (Stream<Path> files = Files.list(root)) {
             Path file = files.filter(Files::isRegularFile).findFirst().orElseThrow();
-            Files.writeString(file, Files.readString(file).replaceAll(",?\\s*\"threadId\"\\s*:\\s*null", ""));
+            Files.writeString(file, Files.readString(file).replaceAll("(?:,\\s*+)?+\"threadId\"\\s*+:\\s*+null", ""));
             assertFalse(Files.readString(file).contains("threadId"));
         }
 

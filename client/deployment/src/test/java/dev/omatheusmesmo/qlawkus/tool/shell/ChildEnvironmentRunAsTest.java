@@ -23,7 +23,7 @@ class ChildEnvironmentRunAsTest {
     @Test
     void theEnvironmentIsExactlyTheLaunchersAndCarriesNoSecretOrWorkspaceVariable() throws Exception {
         RunAsShellFixture fixture = new RunAsShellFixture(Files.createDirectories(directory.resolve("workspace")));
-        RunAsLauncher launcher = RunAsShellFixture.launcher(Path.of(RunAsLauncher.SUDO), "/usr/bin:/bin");
+        RunAsLauncher launcher = RunAsShellFixture.launcher(Path.of(RunAsLauncher.SUDO_PATH), "/usr/bin:/bin");
 
         Map<String, String> environment = fixture.childEnvironment(launcher).build();
 
@@ -38,7 +38,7 @@ class ChildEnvironmentRunAsTest {
     @Test
     void theConfiguredSecretsAreReportedAsIgnoredSoTheyCanBeNamedInTheWarning() throws Exception {
         RunAsShellFixture fixture = new RunAsShellFixture(Files.createDirectories(directory.resolve("workspace")));
-        RunAsLauncher launcher = RunAsShellFixture.launcher(Path.of(RunAsLauncher.SUDO), "/usr/bin:/bin");
+        RunAsLauncher launcher = RunAsShellFixture.launcher(Path.of(RunAsLauncher.SUDO_PATH), "/usr/bin:/bin");
 
         assertEquals(Set.of("GH_TOKEN", "QLAWKUS_TEST_SECRET"),
                 fixture.childEnvironment(launcher).configuredSecrets().keySet());

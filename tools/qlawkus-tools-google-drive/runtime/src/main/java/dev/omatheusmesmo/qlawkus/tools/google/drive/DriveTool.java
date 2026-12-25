@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.google.drive;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
@@ -94,7 +95,7 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
             DriveUploadBody body = DriveUploadBody.of(fileName, content, mimeType);
 
             DriveFile uploaded = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL, () ->
-                    uploadClient.upload("multipart", config.fields(), body.contentType(), body.bytes()));
+                    uploadClient.upload("multipart", config.fields(), body.contentType(), body.text().getBytes(StandardCharsets.UTF_8)));
 
             return "File uploaded: " + uploaded.name() + " (ID: " + uploaded.id() + ")\nLink: " + uploaded.webViewLink();
         } catch (Exception e) {

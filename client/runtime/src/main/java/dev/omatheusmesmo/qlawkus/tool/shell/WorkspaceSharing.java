@@ -20,13 +20,13 @@ import java.util.Set;
  */
 final class WorkspaceSharing {
 
-    private static final int GROUP_AND_OTHER = 0077;
+    private static final int GROUP_AND_OTHER = 0_077;
 
-    private static final int PERMISSIONS = 0777;
+    private static final int PERMISSIONS = 0_777;
 
-    private static final int SET_GROUP_ID = 02000;
+    private static final int SET_GROUP_ID = 0_2000;
 
-    private static final int STICKY = 01000;
+    private static final int STICKY = 0_1000;
 
     record Result(int shared, int left) {
     }
@@ -111,12 +111,12 @@ final class WorkspaceSharing {
         private void give(Path path, boolean directory) throws IOException {
             int current = mode(path);
             int owner = current >> 6 & 7;
-            int wanted = current & PERMISSIONS & ~0070 | owner << 3;
+            int wanted = current & PERMISSIONS & ~0_070 | owner << 3;
             if (directory) {
                 wanted |= current & STICKY | SET_GROUP_ID;
             }
             boolean grouped = (int) Files.getAttribute(path, "unix:gid", LinkOption.NOFOLLOW_LINKS) == group;
-            if (grouped && wanted == (current & 07777)) {
+            if (grouped && wanted == (current & 0_7777)) {
                 return;
             }
             if (!grouped) {

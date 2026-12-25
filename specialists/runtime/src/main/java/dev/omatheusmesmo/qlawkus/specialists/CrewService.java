@@ -1260,24 +1260,29 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
+    /** The combined reply, or null when it failed, took too long or this thread was interrupted. */
+    private String synthesizeInTime(Crew crew, boolean cancelled) {
+        CompletableFuture<String> call = CompletableFuture.supplyAsync(() -> synthesize(crew, cancelled), executor);
+        try {
+            return call.get(settings.replyTimeout().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException failure) {
+            call.cancel(true);
+            Log.warnf("Crew reply failed crew=%s error=timeout", crew.id());
+        } catch (ExecutionException failure) {
+            Log.warnf("Crew reply failed crew=%s error=%s", crew.id(), failure.getCause().getClass().getSimpleName());
+        } catch (InterruptedException failure) {
+            call.cancel(true);
+            Thread.currentThread().interrupt();
+            Log.warnf("Crew reply failed crew=%s error=interrupted", crew.id());
+        }
+        return null;
+    }
+
     private void reply(Crew crew, boolean cancelled) {
         Log.infof("Crew reply started crew=%s", crew.id());
         String answer = null;
         try {
-            CompletableFuture<String> call = CompletableFuture.supplyAsync(
-                    () -> synthesize(crew, cancelled), executor);
-            try {
-                answer = call.get(settings.replyTimeout().toMillis(), TimeUnit.MILLISECONDS);
-            } catch (TimeoutException failure) {
-                call.cancel(true);
-                Log.warnf("Crew reply failed crew=%s error=timeout", crew.id());
-            } catch (ExecutionException failure) {
-                Log.warnf("Crew reply failed crew=%s error=%s", crew.id(),
-                        failure.getCause().getClass().getSimpleName());
-            } catch (InterruptedException failure) {
-                call.cancel(true);
-                Log.warnf("Crew reply failed crew=%s error=interrupted", crew.id());
-            }
+            answer = synthesizeInTime(crew, cancelled);
         } catch (RuntimeException failure) {
             Log.warnf("Crew reply failed crew=%s error=%s", crew.id(), failure.getClass().getSimpleName());
         } finally {

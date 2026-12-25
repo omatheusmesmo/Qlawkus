@@ -284,7 +284,7 @@ class ApprovalSummaryCardTest {
         languages = memoryId -> "pt";
         ownerActions.add(new PermissionChangeAction(null));
 
-        service.requestOwnerAction(PermissionChangeAction.NAME, "{\"x\":1}", "calendar delete: deny -> ask", ORIGIN);
+        service.requestOwnerAction(PermissionChangeAction.ACTION_NAME, "{\"x\":1}", "calendar delete: deny -> ask", ORIGIN);
 
         MessageCard card = cards.get(0);
         assertEquals("Aprovar uma mudança de permissão?", card.title());

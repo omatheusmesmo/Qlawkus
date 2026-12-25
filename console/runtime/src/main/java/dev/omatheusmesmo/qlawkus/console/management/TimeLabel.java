@@ -19,14 +19,14 @@ import java.time.format.DateTimeParseException;
 @TemplateData
 public record TimeLabel(String iso, String local, String zone) {
 
-    private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter LOCAL_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
 
     /** The label for {@code instant} in {@code zone}, or null when there is no instant. */
     public static TimeLabel of(Instant instant, ZoneId zone) {
         if (instant == null) {
             return null;
         }
-        return new TimeLabel(instant.toString(), LOCAL.format(instant.atZone(zone)), zone.getId());
+        return new TimeLabel(instant.toString(), LOCAL_FORMAT.format(instant.atZone(zone)), zone.getId());
     }
 
     /** The label for an ISO-8601 instant, or null when the text is absent or not an instant. */

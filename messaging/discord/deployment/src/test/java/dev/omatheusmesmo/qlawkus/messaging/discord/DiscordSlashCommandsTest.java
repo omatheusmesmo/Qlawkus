@@ -213,11 +213,11 @@ class DiscordSlashCommandsTest {
     void labelsArePlainSingleLineText() {
         when(auth.isAuthorized(any())).thenReturn(true);
         when(approvals.list()).thenReturn(List.of(
-                pending(ID, "runShell", "line one\n\n   line\ttwo\u0007‮ <@everyone> **bold**", "discord", "9")));
+                pending(ID, "runShell", "line one\n\n   line\ttwo\u0007\u202E <@everyone> **bold**", "discord", "9")));
 
         String name = commands.suggestions("", "9", "7").get(0).name();
 
-        assertTrue(name.chars().noneMatch(c -> Character.isISOControl(c) || c == '‮'), name);
+        assertTrue(name.chars().noneMatch(c -> Character.isISOControl(c) || c == '\u202E'), name);
         assertTrue(name.contains("line one line two"), name);
     }
 

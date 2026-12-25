@@ -151,7 +151,7 @@ public class CrewTemplateService {
         arguments.put("templateId", draft.id());
         arguments.put("digest", draft.digest());
         String preview = previewOf(draft);
-        Optional<String> requestId = approvals.requestOwnerAction(CrewTemplateAction.NAME,
+        Optional<String> requestId = approvals.requestOwnerAction(CrewTemplateAction.ACTION_NAME,
                 json.writeValueAsString(arguments), preview, origin);
         if (requestId.isEmpty()) {
             throw new SpecialistProblem(409, "Too many approval requests are already waiting for the owner.");

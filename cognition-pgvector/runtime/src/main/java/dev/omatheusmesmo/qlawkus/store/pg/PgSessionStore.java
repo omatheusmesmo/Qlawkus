@@ -23,7 +23,7 @@ public class PgSessionStore implements SessionStore {
 
   @Inject
   public PgSessionStore(AgentConfig config, SessionRepository repository, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownSessionStore.DIRECTORY), repository, writeProbe);
+    this(Path.of(config.state().root(), MarkdownSessionStore.DIRECTORY_NAME), repository, writeProbe);
   }
 
   PgSessionStore(Path directory, SessionRepository repository, PgWriteProbe writeProbe) {

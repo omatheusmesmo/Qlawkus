@@ -95,7 +95,7 @@ public class WhatsAppWebhookResource {
 
     private boolean hasValidSignature(String signature, byte[] payload) {
         Optional<String> configuredSecret = config.appSecret();
-        if (configuredSecret == null || configuredSecret.isEmpty() || configuredSecret.get().isBlank()) {
+        if (configuredSecret.isEmpty() || configuredSecret.get().isBlank()) {
             Log.debug("WhatsApp webhook rejected: app secret is not configured");
             return false;
         }

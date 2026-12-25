@@ -102,7 +102,7 @@ class OwnerChatStoresTest {
 
   @Test
   void aFilesystemFailureCanStillPersistAChatInPostgreSQL() throws Exception {
-    Files.createFile(directory.resolve(MarkdownOwnerChatStore.DIRECTORY));
+    Files.createFile(directory.resolve(MarkdownOwnerChatStore.DIRECTORY_NAME));
     var hybrid = new HybridOwnerChatStore(config(), repository, probe);
 
     assertThrows(RuntimeException.class, () -> hybrid.save(NEW_DISCORD));
@@ -117,6 +117,6 @@ class OwnerChatStoresTest {
   }
 
   private MarkdownOwnerChatStore markdown() {
-    return new MarkdownOwnerChatStore(directory.resolve(MarkdownOwnerChatStore.DIRECTORY));
+    return new MarkdownOwnerChatStore(directory.resolve(MarkdownOwnerChatStore.DIRECTORY_NAME));
   }
 }

@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class RunAsLauncher {
 
-    public static final String SUDO = "/usr/bin/sudo";
+    public static final String SUDO_PATH = "/usr/bin/sudo";
 
     public static final String SHELL = "/bin/sh";
 
@@ -58,7 +58,7 @@ public class RunAsLauncher {
 
     static final String TEMP_DIRECTORY = "/tmp";
 
-    private static final Pattern USER = Pattern.compile("[a-z_][a-z0-9_-]{0,31}");
+    private static final Pattern USER_NAME = Pattern.compile("[a-z_][a-z0-9_-]{0,31}");
 
     private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
@@ -120,7 +120,7 @@ public class RunAsLauncher {
 
     @Inject
     public RunAsLauncher(ShellConfig config) {
-        this(config.runAs().map(String::strip), System.getProperty("user.name", ""), SUDO, System.getenv(),
+        this(config.runAs().map(String::strip), System.getProperty("user.name", ""), SUDO_PATH, System.getenv(),
                 RunAsLauncher::homeFromPasswd);
     }
 
@@ -143,7 +143,7 @@ public class RunAsLauncher {
      * A launcher that is off: commands are started as they always were.
      */
     public static RunAsLauncher disabled() {
-        return new RunAsLauncher(Optional.empty(), "", SUDO, Map.of(), name -> Optional.empty());
+        return new RunAsLauncher(Optional.empty(), "", SUDO_PATH, Map.of(), name -> Optional.empty());
     }
 
     public boolean enabled() {
@@ -431,7 +431,7 @@ public class RunAsLauncher {
      */
     public Launch launch(List<String> argv, Map<String, String> secrets) {
         if (secrets.isEmpty()) {
-            return new Launch(command(argv), new byte[0]);
+            return new Launch(command(argv), "");
         }
         if (!enabled()) {
             throw new IllegalStateException("run-as is not enabled");
@@ -451,24 +451,24 @@ public class RunAsLauncher {
         line.add(PRELUDE);
         line.add("sh");
         line.addAll(argv);
-        return new Launch(List.copyOf(line), framing.toString().getBytes(StandardCharsets.US_ASCII));
+        return new Launch(List.copyOf(line), framing.toString());
     }
 
     /**
-     * A command line and the bytes its process must receive on standard input before anything else.
+     * A command line and the ASCII text its process must receive on standard input before anything else.
      */
-    public record Launch(List<String> command, byte[] stdin) {
+    public record Launch(List<String> command, String stdin) {
 
         /**
-         * Writes the bytes the process reads first and flushes them, leaving standard input open for
+         * Writes the text the process reads first and flushes them, leaving standard input open for
          * the caller. Does nothing when there are none.
          */
         public void feed(Process process) throws IOException {
-            if (stdin.length == 0) {
+            if (stdin.isEmpty()) {
                 return;
             }
             OutputStream out = process.getOutputStream();
-            out.write(stdin);
+            out.write(stdin.getBytes(StandardCharsets.US_ASCII));
             out.flush();
         }
     }
@@ -645,7 +645,7 @@ public class RunAsLauncher {
     }
 
     private static void validate(String name, String agentUser) {
-        if (name == null || !USER.matcher(name).matches()) {
+        if (name == null || !USER_NAME.matcher(name).matches()) {
             throw new IllegalArgumentException("qlawkus.shell.run-as '" + name + "' is not a valid user name");
         }
         if (name.equals("root")) {

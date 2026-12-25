@@ -7,9 +7,13 @@ class VoiceCaptureProcessor extends AudioWorkletProcessor {
 
     process(inputs) {
         var channel = inputs[0] && inputs[0][0];
-        if (!channel) {
-            return true;
+        if (channel) {
+            this.collect(channel);
         }
+        return true;
+    }
+
+    collect(channel) {
         var offset = 0;
         while (offset < channel.length) {
             var take = Math.min(this.chunk.length - this.filled, channel.length - offset);
@@ -22,7 +26,6 @@ class VoiceCaptureProcessor extends AudioWorkletProcessor {
                 this.filled = 0;
             }
         }
-        return true;
     }
 }
 

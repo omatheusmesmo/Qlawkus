@@ -119,8 +119,8 @@ public class PermissionService {
     @Inject
     public PermissionService(PermissionPolicy policy, PermissionsConfig config, AgentConfig agent,
             ApprovalGate approvals, ApprovalReasons approvalReasons) {
-        this(policy, new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY)),
-                new PermissionAuditLog(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY),
+        this(policy, new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY_NAME)),
+                new PermissionAuditLog(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY_NAME),
                         config.auditRetention()), approvals, approvalReasons, Clock.systemUTC());
     }
 
@@ -387,7 +387,7 @@ public class PermissionService {
         arguments.put("actor", actor.name());
         arguments.put("channel", actor.channel());
         try {
-            Optional<String> id = approvals.requestOwnerAction(PermissionChangeAction.NAME,
+            Optional<String> id = approvals.requestOwnerAction(PermissionChangeAction.ACTION_NAME,
                     JSON.writeValueAsString(arguments), change.preview(), origin);
             String summary = change.preview().replaceFirst("^Permission change: ", "");
             String reason = loosens

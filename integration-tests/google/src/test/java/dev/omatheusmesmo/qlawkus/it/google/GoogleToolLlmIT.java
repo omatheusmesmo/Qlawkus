@@ -31,20 +31,12 @@ class GoogleToolLlmIT {
     @Inject
     GoogleCredentialFixture credentials;
 
-    @BeforeEach
-    void authorizeGoogle() {
-        credentials.authorized();
-    }
-
     @Inject
     AgentService agentService;
 
     @BeforeEach
-    void rateLimitPause() {
-    }
-
-    @BeforeEach
     void stubGoogleApis() {
+        credentials.authorized();
         QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
 
         wiremock.register(WireMock.get(urlPathEqualTo("/calendar/v3/calendars/primary/events"))

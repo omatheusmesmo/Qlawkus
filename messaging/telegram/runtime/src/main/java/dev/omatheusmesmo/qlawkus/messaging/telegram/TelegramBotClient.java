@@ -178,7 +178,7 @@ public interface TelegramBotClient {
          * passes explicit options.
          */
         public SendMessageRequest {
-            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.DISABLED : linkPreviewOptions;
+            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.NO_PREVIEW : linkPreviewOptions;
         }
 
         public SendMessageRequest(String chatId, String text, String parseMode) {
@@ -200,7 +200,7 @@ public interface TelegramBotClient {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record LinkPreviewOptions(@JsonProperty("is_disabled") boolean disabled) {
-        static final LinkPreviewOptions DISABLED = new LinkPreviewOptions(true);
+        static final LinkPreviewOptions NO_PREVIEW = new LinkPreviewOptions(true);
     }
 
     record InlineKeyboardMarkup(@JsonProperty("inline_keyboard") List<List<InlineKeyboardButton>> inlineKeyboard) {}
@@ -226,7 +226,7 @@ public interface TelegramBotClient {
     ) {
         /** Previews are off unless a caller passes explicit options; see {@link SendMessageRequest}. */
         public EditMessageTextRequest {
-            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.DISABLED : linkPreviewOptions;
+            linkPreviewOptions = linkPreviewOptions == null ? LinkPreviewOptions.NO_PREVIEW : linkPreviewOptions;
         }
 
         public EditMessageTextRequest(String chatId, long messageId, String text) {

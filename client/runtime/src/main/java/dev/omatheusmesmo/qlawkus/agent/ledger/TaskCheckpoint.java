@@ -24,13 +24,13 @@ public record TaskCheckpoint(
         String next,
         String files) {
 
-    public static final String OBJECTIVE = "Objective";
-    public static final String DONE = "Done";
-    public static final String BLOCKED_BY = "Blocked by";
-    public static final String NEXT = "Next";
-    public static final String FILES = "Files";
+    public static final String OBJECTIVE_SECTION = "Objective";
+    public static final String DONE_SECTION = "Done";
+    public static final String BLOCKED_BY_SECTION = "Blocked by";
+    public static final String NEXT_SECTION = "Next";
+    public static final String FILES_SECTION = "Files";
 
-    public static final List<String> MANDATORY_SECTIONS = List.of(OBJECTIVE, DONE, BLOCKED_BY, NEXT, FILES);
+    public static final List<String> MANDATORY_SECTIONS = List.of(OBJECTIVE_SECTION, DONE_SECTION, BLOCKED_BY_SECTION, NEXT_SECTION, FILES_SECTION);
 
     private static final String NONE = "(none)";
     private static final String NOTES = "Notes";
@@ -129,11 +129,11 @@ public record TaskCheckpoint(
 
     private String section(String heading) {
         return switch (heading) {
-            case OBJECTIVE -> objective == null ? "" : objective;
-            case DONE -> done == null ? "" : done;
-            case BLOCKED_BY -> blockedBy == null ? "" : blockedBy;
-            case NEXT -> next == null ? "" : next;
-            case FILES -> files == null ? "" : files;
+            case OBJECTIVE_SECTION -> objective == null ? "" : objective;
+            case DONE_SECTION -> done == null ? "" : done;
+            case BLOCKED_BY_SECTION -> blockedBy == null ? "" : blockedBy;
+            case NEXT_SECTION -> next == null ? "" : next;
+            case FILES_SECTION -> files == null ? "" : files;
             default -> "";
         };
     }

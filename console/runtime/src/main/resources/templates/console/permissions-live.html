@@ -44,7 +44,7 @@
         </ul>
     </div>
     <p class="muted">The first row sets the default for every group. A group cell overrides that operation for tools in the group. Tool-specific exceptions take precedence over both. The pressed level is the one in force.</p>
-    <div class="permission-table-wrap" role="region" aria-label="Permission matrix" tabindex="0">
+    <div class="permission-table-wrap" role="region" aria-label="Permission matrix">
         <table class="tbl permissions-table">
             <thead>
             <tr>
@@ -68,10 +68,16 @@
                           hx-target="#permission-result" hx-swap="none" data-refresh-target="#permissions-live">
                         <div class="permission-segments">
                             {#for choice in cell.choices}
+                            {#if choice.current}
                             <button class="permission-segment level-{choice.level}" type="submit" name="level"
-                                    value="{choice.level}" aria-pressed="{choice.current}"
+                                    value="{choice.level}" aria-pressed="true"
                                     aria-label="Set {row.label} {cell.label} to {choice.level}"
-                                    {#if choice.current}disabled{/if}>{choice.level}</button>
+                                    disabled>{choice.level}</button>
+                            {#else}
+                            <button class="permission-segment level-{choice.level}" type="submit" name="level"
+                                    value="{choice.level}" aria-pressed="false"
+                                    aria-label="Set {row.label} {cell.label} to {choice.level}">{choice.level}</button>
+                            {/if}
                             {/for}
                         </div>
                     </form>

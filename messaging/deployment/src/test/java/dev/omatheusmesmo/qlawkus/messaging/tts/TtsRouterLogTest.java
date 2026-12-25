@@ -7,11 +7,14 @@ import org.mockito.Mockito;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class TtsRouterLogTest {
+
+    private static final Pattern ELAPSED = Pattern.compile("elapsedMs=\\d");
 
     @Test
     void synthesisLogsProviderLanguageCharsAndOutcomeButNotTheText() {
@@ -27,7 +30,7 @@ class TtsRouterLogTest {
             assertTrue(line.contains("language=pt"), line);
             assertTrue(line.contains("chars=12"), line);
             assertTrue(line.contains("outcome=ok"), line);
-            assertTrue(line.matches(".*elapsedMs=\\d+.*"), line);
+            assertTrue(ELAPSED.matcher(line).find(), line);
             assertTrue(logs.lines().stream().noneMatch(l -> l.message().contains("secret")),
                     () -> "reply text reached a log line: " + logs.lines());
         }

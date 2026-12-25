@@ -55,7 +55,7 @@ class JournalDaysTest {
 
     @Test
     void anUnreadableFileIsTreatedAsEmptyInsteadOfStoppingTheJob() throws Exception {
-        Files.writeString(directory.resolve(JournalDays.FILE), "{ not json");
+        Files.writeString(directory.resolve(JournalDays.FILE_NAME), "{ not json");
 
         JournalDays days = new JournalDays(directory);
 
@@ -73,7 +73,7 @@ class JournalDaysTest {
                   {"date":"2026-08-18","outcome":"failed","error":"IOException","attempts":1,"updatedAt":"2026-08-20T01:00:00Z"}
                 ]}
                 """;
-        Files.writeString(directory.resolve(JournalDays.FILE), json);
+        Files.writeString(directory.resolve(JournalDays.FILE_NAME), json);
 
         List<LocalDate> failed = new JournalDays(directory).failed().stream().map(JournalDays.Day::date).toList();
 
@@ -85,7 +85,7 @@ class JournalDaysTest {
     void theFileKeepsItsDocumentedLayout() throws Exception {
         new JournalDays(directory).record(DAY, Outcome.FAILED, "SocketTimeoutException");
 
-        String text = Files.readString(directory.resolve(JournalDays.FILE));
+        String text = Files.readString(directory.resolve(JournalDays.FILE_NAME));
 
         assertTrue(text.contains("\"version\" : 1"), text);
         assertTrue(text.contains("\"date\" : \"2026-08-20\""), text);

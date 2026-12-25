@@ -596,7 +596,15 @@ public class HttpSkillHub implements SkillHub {
   }
 
   /** One response: a redirect target (no body) or the bounded body of a 2xx. */
-  record Exchange(String redirectTo, byte[] body) {
+  static final class Exchange {
+
+    private final String redirectTo;
+    private final byte[] body;
+
+    Exchange(String redirectTo, byte[] body) {
+      this.redirectTo = redirectTo;
+      this.body = body;
+    }
   }
 
   /**
@@ -608,13 +616,13 @@ public class HttpSkillHub implements SkillHub {
     for (int hop = 0; ; hop++) {
       policy.check(uri);
       Exchange exchange = exchange(uri, limit);
-      if (exchange.redirectTo() == null) {
-        return exchange.body();
+      if (exchange.redirectTo == null) {
+        return exchange.body;
       }
       if (hop >= MAX_REDIRECTS) {
         throw new IllegalStateException("Too many redirects (more than " + MAX_REDIRECTS + ") from " + url);
       }
-      uri = uri.resolve(exchange.redirectTo());
+      uri = uri.resolve(exchange.redirectTo);
     }
   }
 

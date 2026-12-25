@@ -1,8 +1,8 @@
 <section class="voice" id="voice" data-socket="{socketPath}" data-session-id="{sessionId}" data-worklet="/console/voice-capture.js" data-hangover-ms="{hangoverMs}" data-speech-threshold="{speechThreshold}" data-max-utterance-ms="{maxUtteranceMs}">
     <div class="voice-body">
         <div class="voice-stage">
-            <div class="voice-orb-wrap">
-                <canvas class="voice-orb" id="voice-orb" aria-hidden="true"></canvas>
+            <div class="voice-orb-wrap" aria-hidden="true">
+                <canvas class="voice-orb" id="voice-orb"></canvas>
             </div>
             <div class="voice-status">
                 <p class="voice-state" id="voice-state" role="status" aria-live="polite" data-state="idle">Idle</p>
@@ -42,7 +42,7 @@
         </div>
 
         <div class="voice-conversation">
-            <div class="voice-log" id="voice-log" role="log" aria-label="Conversation" tabindex="0"></div>
+            <div class="voice-log" id="voice-log" role="log" aria-label="Conversation"></div>
             <form class="voice-text" id="voice-text-form">
                 <label class="sr-only" for="voice-text">Type a message instead of speaking</label>
                 <input type="text" id="voice-text" maxlength="{maxTextChars}" autocomplete="off" placeholder="Or type a message" disabled>

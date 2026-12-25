@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -145,5 +146,26 @@ class WorkspaceArtifact {
     }
 
     record File(String name, String mediaType, byte[] bytes) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof File(String otherName, String otherMediaType, byte[] otherBytes)
+                    && Objects.equals(name, otherName)
+                    && Objects.equals(mediaType, otherMediaType)
+                    && Arrays.equals(bytes, otherBytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(name, mediaType, Arrays.hashCode(bytes));
+        }
+
+        /** The size only, so a log line never carries the content. */
+        @Override
+        public String toString() {
+            return "File[name=" + name
+                    + ", mediaType=" + mediaType
+                    + ", bytes=" + (bytes == null ? 0 : bytes.length) + " bytes" + "]";
+        }
     }
 }

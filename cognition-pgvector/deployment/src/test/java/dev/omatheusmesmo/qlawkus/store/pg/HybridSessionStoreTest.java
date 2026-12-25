@@ -101,7 +101,7 @@ class HybridSessionStoreTest extends SessionStoreContract {
 
     Path blocked = directory.resolve("blocked");
     Files.createDirectories(blocked);
-    Files.createFile(blocked.resolve(MarkdownSessionStore.DIRECTORY));
+    Files.createFile(blocked.resolve(MarkdownSessionStore.DIRECTORY_NAME));
     AgentConfig broken = mock(AgentConfig.class, RETURNS_DEEP_STUBS);
     when(broken.state().root()).thenReturn(blocked.toString());
     var failing = new HybridSessionStore(broken, repository, probe);
@@ -126,6 +126,6 @@ class HybridSessionStoreTest extends SessionStoreContract {
   }
 
   private MarkdownSessionStore markdown() {
-    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY));
+    return new MarkdownSessionStore(directory.resolve(MarkdownSessionStore.DIRECTORY_NAME));
   }
 }

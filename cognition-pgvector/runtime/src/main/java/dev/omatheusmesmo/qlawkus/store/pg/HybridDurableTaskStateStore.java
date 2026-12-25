@@ -22,7 +22,7 @@ public class HybridDurableTaskStateStore implements DurableTaskStateStore {
   @Inject
   public HybridDurableTaskStateStore(AgentConfig config, DurableTaskStateRepository repository,
       PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), MarkdownDurableTaskStateStore.DIRECTORY), repository, writeProbe);
+    this(Path.of(config.state().root(), MarkdownDurableTaskStateStore.DIRECTORY_NAME), repository, writeProbe);
   }
 
   HybridDurableTaskStateStore(Path directory, DurableTaskStateRepository repository, PgWriteProbe writeProbe) {

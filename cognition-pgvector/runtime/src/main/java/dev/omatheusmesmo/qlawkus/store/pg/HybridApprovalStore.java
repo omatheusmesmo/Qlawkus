@@ -30,7 +30,7 @@ public class HybridApprovalStore implements ApprovalStore {
 
   @Inject
   public HybridApprovalStore(AgentConfig config, ApprovalRequestRepository mirror, PgWriteProbe writeProbe) {
-    this(Path.of(config.state().root(), FileApprovalStore.DIRECTORY), FileApprovalStore.DEFAULT_MAX_TERMINAL,
+    this(Path.of(config.state().root(), FileApprovalStore.DIRECTORY_NAME), FileApprovalStore.DEFAULT_MAX_TERMINAL,
         mirror, writeProbe);
   }
 

@@ -42,7 +42,7 @@ class RealRunAsUserTest {
             if (runAsUser().equals(System.getProperty("user.name"))) {
                 return false;
             }
-            Process process = new ProcessBuilder(RunAsLauncher.SUDO, "-n", "-u", runAsUser(), "/usr/bin/true")
+            Process process = new ProcessBuilder(RunAsLauncher.SUDO_PATH, "-n", "-u", runAsUser(), "/usr/bin/true")
                     .redirectErrorStream(true).start();
             return process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0;
         } catch (Exception unavailable) {
@@ -65,7 +65,7 @@ class RealRunAsUserTest {
         stateDirectory = Files.createDirectories(directory.resolve("state"));
         Files.setPosixFilePermissions(stateDirectory, PosixFilePermissions.fromString("rwx------"));
         Files.writeString(stateDirectory.resolve("canary.txt"), CANARY);
-        launcher = new RunAsLauncher(Optional.of(runAsUser()), System.getProperty("user.name"), RunAsLauncher.SUDO,
+        launcher = new RunAsLauncher(Optional.of(runAsUser()), System.getProperty("user.name"), RunAsLauncher.SUDO_PATH,
                 Map.of("PATH", System.getenv("PATH"), "CANARY_SECRET", CANARY, "LLM_API_KEY", CANARY),
                 RunAsLauncher::homeFromPasswd);
         tool = new RunAsShellFixture(workspace).shellTool(launcher);

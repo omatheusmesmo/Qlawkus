@@ -10,8 +10,8 @@ import java.time.Duration;
  */
 final class ApprovalMessages {
 
-    private static final ApprovalMessages ENGLISH = new ApprovalMessages(false);
-    private static final ApprovalMessages PORTUGUESE = new ApprovalMessages(true);
+    private static final ApprovalMessages IN_ENGLISH = new ApprovalMessages(false);
+    private static final ApprovalMessages IN_PORTUGUESE = new ApprovalMessages(true);
 
     private final boolean portuguese;
 
@@ -20,7 +20,7 @@ final class ApprovalMessages {
     }
 
     static ApprovalMessages of(String language) {
-        return CardLanguage.isPortuguese(language) ? PORTUGUESE : ENGLISH;
+        return CardLanguage.isPortuguese(language) ? IN_PORTUGUESE : IN_ENGLISH;
     }
 
     String genericTitle() {

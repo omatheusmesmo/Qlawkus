@@ -15,7 +15,7 @@ import java.util.Optional;
 @ApplicationScoped
 public class CrewTemplateAction implements OwnerAction {
 
-    public static final String NAME = PREFIX + "crew-template";
+    public static final String ACTION_NAME = PREFIX + "crew-template";
 
     private final CrewTemplateService templates;
 
@@ -26,7 +26,7 @@ public class CrewTemplateAction implements OwnerAction {
 
     @Override
     public String name() {
-        return NAME;
+        return ACTION_NAME;
     }
 
     @Override

@@ -28,7 +28,7 @@ import java.util.Map;
  */
 public final class PermissionStateFile {
 
-    public static final String DIRECTORY = "permissions";
+    public static final String DIRECTORY_NAME = "permissions";
     static final String FILE = "state.json";
     private static final int VERSION = 1;
     private static final ObjectMapper JSON = new ObjectMapper();
