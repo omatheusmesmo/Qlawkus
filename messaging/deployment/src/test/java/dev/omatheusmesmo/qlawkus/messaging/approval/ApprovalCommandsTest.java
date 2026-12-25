@@ -181,4 +181,9 @@ class ApprovalCommandsTest {
     private static MessagingMessage message(String text) {
         return MessagingMessage.text("telegram", "7", "42", text);
     }
+
+    @Test
+    void aVeryLongMessageIsReadWithoutRunningOutOfStack() {
+        assertTrue(ApprovalCommands.isCommand("/approve" + " x".repeat(100_000)));
+    }
 }

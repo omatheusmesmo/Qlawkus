@@ -22,7 +22,7 @@ public class CrewCommands {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern SLASH_COMMAND = Pattern.compile("(?s)/(answer|note|qc)(?:\\s+(.*))?",
             Pattern.CASE_INSENSITIVE);
-    private static final Pattern TWO_PART = Pattern.compile("(?s)(\\S+)\\s+(.+)");
+    private static final Pattern TWO_PART = Pattern.compile("(?s)(\\S++)\\s++(.+)");
     private static final String ANSWER_USAGE = "Usage: /answer <question id> <text>.";
     private static final String NOTE_USAGE = "Usage: /note <crew id> [worker] <text>.";
     private static final String UNAVAILABLE = "Crews are unavailable in this distribution.";

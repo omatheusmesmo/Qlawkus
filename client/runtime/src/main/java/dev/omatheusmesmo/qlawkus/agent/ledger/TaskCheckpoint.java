@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import dev.omatheusmesmo.qlawkus.text.Trailing;
 
 /**
  * Deterministic checkpoint built from a {@link TaskLedger.Snapshot} without calling a model. Holds the five
@@ -33,9 +34,9 @@ public record TaskCheckpoint(
 
     private static final String NONE = "(none)";
     private static final String NOTES = "Notes";
-    private static final Pattern MARKDOWN_HEADING = Pattern.compile("^#{1,6}\\s*(.+?)\\s*$");
+    private static final Pattern MARKDOWN_HEADING = Pattern.compile("#{1,6}+(.+)");
     private static final Pattern INLINE_HEADING = Pattern
-            .compile("^(Objective|Done|Blocked by|Next|Files|Notes)\\s*:\\s*(.*)$", Pattern.CASE_INSENSITIVE);
+            .compile("(Objective|Done|Blocked by|Next|Files|Notes)\\s*+:(.*)", Pattern.CASE_INSENSITIVE);
     private static final Pattern SUMMARY_MARKER = Pattern
             .compile("<(/?)conversation_summary([^>]*)>?", Pattern.CASE_INSENSITIVE);
 
@@ -160,7 +161,7 @@ public record TaskCheckpoint(
                     matchedSection = canonicalHeading(inlineMarkdown.group(1));
                     remainder = inlineMarkdown.group(2).strip();
                 } else {
-                    matchedSection = canonicalHeading(headingText.replaceAll(":+$", "").strip());
+                    matchedSection = canonicalHeading(Trailing.without(headingText, ':').strip());
                 }
             }
             if (matchedSection == null) {

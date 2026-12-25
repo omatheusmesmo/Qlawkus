@@ -361,7 +361,7 @@ public class JobRegistry {
     }
 
     private boolean end(Job job, String state, Integer exitCode, String message) {
-        synchronized (job) {
+        synchronized (job.ending) {
             if (!job.isRunning()) {
                 return false;
             }
@@ -551,6 +551,7 @@ public class JobRegistry {
         final String command;
         final Instant startedAt;
         final JobOutputFile output;
+        final Object ending = new Object();
         volatile Process process;
         volatile Future<?> pump;
         volatile ScheduledFuture<?> timeout;

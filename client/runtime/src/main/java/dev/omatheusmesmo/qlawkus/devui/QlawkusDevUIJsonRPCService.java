@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Backs the Dev UI pages, reading and writing the live agent state through the same SPIs the agent
@@ -88,7 +89,7 @@ public class QlawkusDevUIJsonRPCService {
      * every key being present.
      */
     public Map<String, Object> getSoul() {
-        Soul soul = soulStore.load();
+        Soul soul = Objects.requireNonNullElseGet(soulStore.load(), Soul::new);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("name", orEmpty(soul.name));
         result.put("coreIdentity", orEmpty(soul.coreIdentity));
@@ -102,6 +103,9 @@ public class QlawkusDevUIJsonRPCService {
     /** Rewrites the persona. Takes effect on the next turn, since SoulEngine reads it each time. */
     public Map<String, Object> saveSoul(String name, String coreIdentity, String currentState, String mood) {
         Soul soul = soulStore.load();
+        if (soul == null) {
+            throw new IllegalStateException("There is no persona to change yet.");
+        }
         if (name != null && !name.isBlank()) {
             soul.rename(name);
         }
@@ -120,7 +124,7 @@ public class QlawkusDevUIJsonRPCService {
 
     /** The owner profile injected alongside the persona every turn. Same no-null contract as above. */
     public Map<String, Object> getUserProfile() {
-        UserProfile profile = userProfileStore.load();
+        UserProfile profile = Objects.requireNonNullElseGet(userProfileStore.load(), UserProfile::new);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("name", orEmpty(profile.name));
         result.put("profile", orEmpty(profile.profile));
@@ -130,6 +134,9 @@ public class QlawkusDevUIJsonRPCService {
 
     public Map<String, Object> saveUserProfile(String name, String profileText) {
         UserProfile profile = userProfileStore.load();
+        if (profile == null) {
+            throw new IllegalStateException("There is no owner profile to change yet.");
+        }
         if (name != null && !name.isBlank()) {
             profile.rename(name);
         }

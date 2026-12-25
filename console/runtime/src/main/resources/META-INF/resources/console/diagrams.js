@@ -1,7 +1,7 @@
 (function (root) {
   var SCRIPT = '/_static/mermaid/dist/mermaid.min.js';
   var FENCE_END = /^(?:`{3,}|~{3,})$/;
-  var STYLE_URL = /url\(\s*(?!["']?#)[^)]*\)/gi;
+  var STYLE_URL = /url\((?!\s*["']?#)[^)]*\)/gi;
   var STYLE_IMPORT = /@import[^;]*;?/gi;
   var PROTECTED = [
     'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges',
@@ -161,7 +161,7 @@
     for (var i = 0; i < tokens.length; i++) {
       var block = tokens[i];
       if (block.type === 'code' && (block.lang || '').trim().split(/\s+/)[0] === 'mermaid') {
-        var lines = block.raw.replace(/\s+$/, '').split('\n');
+        var lines = block.raw.trimEnd().split('\n');
         if (lines.length > 1 && FENCE_END.test(lines[lines.length - 1].trim())) {
           found[block.text] = true;
         }

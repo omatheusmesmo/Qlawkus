@@ -38,9 +38,9 @@ public final class RemoteImages {
     /** A definition, also inside a blockquote, with the destination on the same or the next line. */
     private static final Pattern DEFINITION = Pattern.compile(
             "^(?:[ ]{0,3}>){0,16}[ ]{0,3}\\[([^\\]]+)\\]:[\\s>]*(<[^<>\\n]*>|\\S+)", Pattern.MULTILINE);
-    private static final Pattern FENCE_OPEN = Pattern.compile("^\\s{0,3}(`{3,}|~{3,})(.*)$");
+    private static final Pattern FENCE_OPEN = Pattern.compile("\\s{0,3}+(`{3,}+|~{3,}+)(.*)");
     /** A code span ends at the first backtick run of the same length; paragraphs are split before it is matched. */
-    private static final Pattern CODE_SPAN = Pattern.compile("(?<!`)(`+)(?!`)(.+?)(?<!`)\\1(?!`)", Pattern.DOTALL);
+    private static final Pattern CODE_SPAN = Pattern.compile("(`++)(?:[^`]++|(?!\\1(?!`))`++)++\\1(?!`)");
     private static final Pattern BLANK = Pattern.compile("[ \\t\\r>]*");
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]{1,6})|([0-9]{1,7}));");
     private static final Pattern NAMED_ENTITY = Pattern.compile("&[A-Za-z][A-Za-z0-9]*;");

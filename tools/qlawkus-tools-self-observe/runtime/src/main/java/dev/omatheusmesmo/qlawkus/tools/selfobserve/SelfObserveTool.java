@@ -6,6 +6,7 @@ import tools.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
+import dev.omatheusmesmo.qlawkus.text.Trailing;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.logging.Log;
@@ -210,7 +211,7 @@ public class SelfObserveTool implements ConditionalTool {
   }
 
   private URI uri(Backend backend, String path, Map<String, String> params) {
-    String base = backend.url.apply(config).orElseThrow().strip().replaceAll("/+$", "");
+    String base = Trailing.without(backend.url.apply(config).orElseThrow().strip(), '/');
     URI baseUri;
     try {
       baseUri = URI.create(base);

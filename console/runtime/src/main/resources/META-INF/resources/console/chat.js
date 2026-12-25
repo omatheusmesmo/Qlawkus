@@ -722,7 +722,7 @@
         failed = true;
         showError('Lost the connection to the agent. Check your network and try again.');
       }
-    }).then(function () {
+    }).finally(function () {
       reply.finish(summary);
       var worked = Object.keys(reply.tools).length > 0 || (summary && summary.toolCalls > 0);
       if (!reply.hasText() && !worked) {

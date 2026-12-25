@@ -7,6 +7,7 @@ import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.text.Trailing;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.ArchiveSkillReader.ArchivedSkill;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.ArchiveSource;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.FileSource;
@@ -136,7 +137,7 @@ public class HttpSkillHub implements SkillHub {
   }
 
   private List<SkillRef> searchRegistry(String query) {
-    String url = config.baseUrl().replaceAll("/+$", "")
+    String url = Trailing.without(config.baseUrl(), '/')
         + "/api/search?q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
     JsonNode hits = firstArray(readTree(downloadText(url, API_RESPONSE_LIMIT), url),
         "results", "skills", "data", "items");
@@ -839,7 +840,7 @@ public class HttpSkillHub implements SkillHub {
     }
     s = s.replaceAll("/\\.well-known/agent-skills/.*$", "");
     s = s.replaceAll("/\\.well-known/skills/?.*$", "");
-    return s.replaceAll("/+$", "");
+    return Trailing.without(s, '/');
   }
 
   private String stripSkillFile(String url) {

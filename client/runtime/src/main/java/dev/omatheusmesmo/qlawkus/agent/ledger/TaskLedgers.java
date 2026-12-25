@@ -79,7 +79,7 @@ public class TaskLedgers {
             "(?i)(\\bfail(ed|ure|ures|ing)?\\b|\\berror\\b|\\bexception\\b|expected:)");
     private static final Pattern NOISE = Pattern.compile("^(Exit code:|Duration:|stdout:|stderr:).*");
     private static final Pattern SEPARATOR = Pattern.compile("&&|\\|\\||;|\\|");
-    private static final Pattern ENV_PREFIX = Pattern.compile("^([A-Za-z_][A-Za-z0-9_]*=\\S*\\s+)+");
+    private static final Pattern ENV_PREFIX = Pattern.compile("^(?:[A-Za-z_]\\w*+=\\S*+\\s++)++");
 
     private final Settings settings;
     private final SecretRedactor redactor;

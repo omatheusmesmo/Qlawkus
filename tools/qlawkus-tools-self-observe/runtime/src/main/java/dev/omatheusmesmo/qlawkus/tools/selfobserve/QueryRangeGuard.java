@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 public final class QueryRangeGuard {
 
   private static final Pattern RANGE = Pattern.compile("\\[([^\\]]*)]");
-  private static final Pattern OFFSET = Pattern.compile("(?i)\\boffset\\s+-?\\s*([0-9a-z]+)");
+  private static final Pattern OFFSET = Pattern.compile("(?i)\\boffset\\s++(?:-\\s*+)?+([0-9a-z]++)");
 
   private QueryRangeGuard() {
   }

@@ -14,7 +14,7 @@ public record ConfigRootView(String anchor, String prefix, String extensionName,
     /** Builds a view whose anchor is not in {@code taken}, adding the new anchor to it. */
     static ConfigRootView of(Set<String> taken, String prefix, String extensionName,
                              List<ConfigPropertyView> properties) {
-        String base = "cfg-" + prefix.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        String base = "cfg-" + prefix.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("(?:^-)|(?:-$)", "");
         String anchor = base;
         for (int suffix = 2; !taken.add(anchor); suffix++) {
             anchor = base + "-" + suffix;
