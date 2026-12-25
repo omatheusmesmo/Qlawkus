@@ -174,5 +174,28 @@
         <quarkus.native.enabled>true</quarkus.native.enabled>
       </properties>
     </profile>
+    <!-- For a native build whose JVM tests already ran elsewhere. A profile and not a property with a default,
+         because a skipTests written in the pom would win over -DskipTests on the command line. -->
+    <profile>
+      <id>native-surefire-skip</id>
+      <activation>
+        <property>
+          <name>native.surefire.skip</name>
+          <value>true</value>
+        </property>
+      </activation>
+      <build>
+        <pluginManagement>
+          <plugins>
+            <plugin>
+              <artifactId>maven-surefire-plugin</artifactId>
+              <configuration>
+                <skipTests>true</skipTests>
+              </configuration>
+            </plugin>
+          </plugins>
+        </pluginManagement>
+      </build>
+    </profile>
   </profiles>
 </project>

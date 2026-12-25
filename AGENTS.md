@@ -108,6 +108,7 @@ mvn verify
 
 # Native ITs (enable with -Pnative)
 mvn verify -Pnative
+mvn verify -Pnative -Dnative.surefire.skip   # without repeating the JVM tests
 
 # Composition maven-invoker IT (real reactor + qlawkus:generate). Needs qlawkus-composition-model
 # in the local repo, so install first; off by default (skipITs) and under -Pnative.
@@ -231,7 +232,9 @@ The GitHub Actions workflows:
 
 ### Incremental pull request builds
 
-The pull request build runs only what the diff can affect. In `quick-build`, after the full install, Maveniverse Scalpel (`.mvn/extensions.xml`, off by default in `.mvn/maven.config`, switched on only for that step) compares the branch with `origin/<base>` in report mode and lists the impacted modules (direct and downstream, not upstream) in `impacted.txt`. `.github/filter-modules.sh` intersects that list with the top-level modules and the `integration-tests/*` modules to build both matrices, and each JVM job narrows its aggregator with `-pl` through `.github/impacted-pl.sh` (a change in `messaging/slack/runtime` runs the `messaging`, `integration-tests` and `docs` jobs, `-pl slack/deployment,slack/runtime` under `messaging`, and the `messaging` native IT only). `scripts/test-impacted-modules.sh` tests the two scripts, and the quick build runs it.
+The pull request build runs only what the diff can affect. In `quick-build`, after the full install, Maveniverse Scalpel (`.mvn/extensions.xml`, off by default in `.mvn/maven.config`, switched on only for that step) compares the branch with `origin/<base>` in report mode and lists the impacted modules (direct and downstream, not upstream) in `impacted.txt`. `.github/filter-modules.sh` intersects that list with the top-level modules and the `integration-tests/*` modules to build both matrices, and each JVM job narrows its aggregator with `-pl` through `.github/impacted-pl.sh` (a change in `messaging/slack/runtime` runs the `messaging`, `integration-tests` and `docs` jobs, `-pl slack/deployment,slack/runtime` under `messaging`, and the `messaging` native IT only). `.github/native-modules.sh` then leaves out of the native matrix the modules that build no native image (`tool-access`, `live-provider`), whose tests run in the JVM matrix. `scripts/test-impacted-modules.sh` tests the three scripts, and the quick build runs it.
+
+The native jobs pass `-Dnative.surefire.skip`, which turns on the `native-surefire-skip` profile of the root `pom.xml`: the JVM tests of the module ran in the JVM matrix already, so the native job only compiles and runs its `*IT` classes. Do not replace it with `-DskipTests` (failsafe reads that too, so the native tests would be skipped) nor with a `skipTests` property defaulted in the pom (it would win over the `-DskipTests` of the image builds).
 
 Scalpel ignores only documentation (`excludePaths` in `.mvn/maven.config`: `agents/**` and the root `*.md` pages, never a glob like `*.md`, which also matches resources under `src/` such as `default-soul.md`), and `.github/unowned-changes.sh` sends any changed file outside a module directory (`run.sh`, `docker/`, a compose file) to the full matrix, because a file like that lands on the root module and Scalpel reports a partial set for it.
 
