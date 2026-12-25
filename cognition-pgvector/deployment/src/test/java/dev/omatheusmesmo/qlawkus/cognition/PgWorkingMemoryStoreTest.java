@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -116,6 +117,27 @@ class PgWorkingMemoryStoreTest {
 
     assertEquals(2, retrieved.size());
     assertEquals("second", ((UserMessage) retrieved.get(0)).singleText());
+  }
+
+  @Test
+  @Transactional
+  void turnsThatRepeatThemselvesUnderAChangingPromptAreStoredOnceEach() {
+    String sessionId = "repeating-session";
+    List<ChatMessage> conversation = new ArrayList<>();
+    long before = store.count();
+    for (int turn = 1; turn <= 3; turn++) {
+      conversation.add(UserMessage.from("ok"));
+      conversation.add(AiMessage.from("Repeated reply " + turn));
+      List<ChatMessage> window = new ArrayList<>(List.of(SystemMessage.from("It is turn " + turn)));
+      window.addAll(conversation);
+      store.updateMessages(sessionId, window);
+    }
+
+    List<ChatMessage> retrieved = store.getMessages(sessionId);
+
+    assertEquals("It is turn 3", ((SystemMessage) retrieved.getFirst()).text());
+    assertEquals(conversation, retrieved.subList(1, retrieved.size()));
+    assertEquals(before + 7, store.count(), "nothing was archived beside the conversation");
   }
 
   @Test

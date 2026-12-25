@@ -94,7 +94,7 @@ public class PgWorkingMemoryStore implements WorkingMemoryStore, ChatMemoryStore
     for (int i = 0; i < existing.size(); i++) {
       if (!matchedExisting.contains(i)) {
         ChatMessageEntity evicted = existing.get(i);
-        if (archiveEvicted) {
+        if (archiveEvicted && !(i == 0 && reconciled.promptReplaced())) {
           evicted.memoryId = archiveId;
         } else {
           evicted.delete();

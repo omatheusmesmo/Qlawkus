@@ -167,9 +167,9 @@ public class MarkdownWorkingMemoryStore implements WorkingMemoryStore, ChatMemor
     return files.listMemoryIds().stream()
         .filter(memoryId -> !ConversationId.isCrew(memoryId))
         .sorted(Comparator.comparing(memoryId -> ConversationId.archivedAt(memoryId).orElse(Instant.MAX)))
-        .flatMap(memoryId -> files.read(memoryId).stream())
+        .flatMap(memoryId -> files.read(memoryId).stream()
+            .filter(m -> !m.createdAt().isBefore(start) && m.createdAt().isBefore(end)))
         .sorted(Comparator.comparing(StoredMessage::createdAt))
-        .filter(m -> !m.createdAt().isBefore(start) && m.createdAt().isBefore(end))
         .map(StoredMessage::messageJson)
         .map(ChatMessageDeserializer::messageFromJson)
         .toList();
