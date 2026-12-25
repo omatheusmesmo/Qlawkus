@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 public record QueryWindow(Instant start, Instant end, boolean clamped) {
 
   private static final Pattern PROMETHEUS = Pattern.compile("(?:\\d++(?:ms|[smhdwy]))++");
-  private static final Pattern PART = Pattern.compile("(\\d++)(ms|[smhdwy])");
+  private static final Pattern PART = Pattern.compile("\\G(\\d++)(ms|[smhdwy])");
 
   public static QueryWindow resolve(String lookback, Duration max, Instant now) {
     if (lookback == null || lookback.isBlank()) {

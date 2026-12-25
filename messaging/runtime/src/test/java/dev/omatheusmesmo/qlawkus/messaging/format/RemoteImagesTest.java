@@ -3,6 +3,9 @@ package dev.omatheusmesmo.qlawkus.messaging.format;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -268,6 +271,37 @@ class RemoteImagesTest {
         String converted = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> RemoteImages.asLinks(reply));
 
         assertTrue(converted.endsWith("[image: evil.example](https://evil.example/p.png)"));
+    }
+
+    @Test
+    void manyUnclosedBacktickRunsDoNotStall() {
+        String image = "![y](https://evil.example/p.png)";
+        String growingRuns = IntStream.rangeClosed(1, 350).mapToObj(length -> "`".repeat(length) + "a")
+                .collect(Collectors.joining());
+
+        for (String hostile : List.of(growingRuns, "a" + "`".repeat(60_000) + "a")) {
+            String converted = assertTimeoutPreemptively(Duration.ofSeconds(2),
+                    () -> RemoteImages.asLinks(hostile + image));
+
+            assertTrue(converted.endsWith("[image: evil.example](https://evil.example/p.png)"));
+        }
+    }
+
+    @Test
+    void manyUnclosedDefinitionLabelsDoNotStall() {
+        String reply = "[a\n".repeat(60_000) + "![y](https://evil.example/p.png)";
+
+        String converted = assertTimeoutPreemptively(Duration.ofSeconds(2), () -> RemoteImages.asLinks(reply));
+
+        assertTrue(converted.endsWith("[image: evil.example](https://evil.example/p.png)"));
+    }
+
+    @Test
+    void aShorterRunDoesNotCloseALongerOneAndHideTheImage() {
+        assertEquals("``` [image: evil.example](https://evil.example/p.png) `` end",
+                RemoteImages.asLinks("``` ![x](https://evil.example/p.png) `` end"));
+        String code = "``` ![x](https://evil.example/p.png) `` still ``` end";
+        assertEquals(code, RemoteImages.asLinks(code));
     }
 
     @Test

@@ -37,7 +37,7 @@ public final class RateLimitHeaders {
     private static final double EPOCH_THRESHOLD_SECONDS = 1_000_000_000.0;
     private static final Pattern NUMBER = Pattern.compile("[+-]?\\d+(?:\\.\\d+)?");
     private static final Pattern DURATION_WHOLE = Pattern.compile("(?:\\d++(?:\\.\\d++)?+(?:ms|us|\\u00b5s|h|m|s))++");
-    private static final Pattern DURATION_PART = Pattern.compile("(\\d++(?:\\.\\d++)?+)(ms|us|\\u00b5s|h|m|s)");
+    private static final Pattern DURATION_PART = Pattern.compile("\\G(\\d++(?:\\.\\d++)?+)(ms|us|\\u00b5s|h|m|s)");
     private static final List<DateTimeFormatter> HTTP_DATE_FORMATS = List.of(
             DateTimeFormatter.RFC_1123_DATE_TIME,
             new DateTimeFormatterBuilder().appendPattern("EEEE, dd-MMM-yy HH:mm:ss zzz").toFormatter(Locale.US),

@@ -216,6 +216,7 @@ public class McpRegistry implements AutoCloseable {
     Entry entry = connection(id);
     McpConnectionValidator.require(entry.connection.enabled(), "MCP connection is disabled");
     McpClientFactory.Handle handle = await(entry, deadline());
+    if (handle == null) throw new McpRegistryException("MCP connection unavailable");
     entry.requireCurrent(handle);
     String catalog = describe.apply(handle.tools());
     entry.requireCurrent(handle);
