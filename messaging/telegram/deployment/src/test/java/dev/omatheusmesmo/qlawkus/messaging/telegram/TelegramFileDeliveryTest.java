@@ -17,6 +17,7 @@ import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +53,21 @@ class TelegramFileDeliveryTest {
                 .withRequestBody(containing("\r\n\r\n123\r\n"))
                 .withRequestBody(containing("name=\"document\"; filename=\"report.csv\""))
                 .withRequestBody(containing(REPORT)));
+    }
+
+    @Test
+    void aTopicDocumentIncludesBothChatAndThreadIds() {
+        wiremock.register(post(urlEqualTo(SEND_DOCUMENT))
+                .willReturn(okJson("{\"ok\":true,\"result\":{\"message_id\":7}}")));
+
+        adapter.sendFile("123", Optional.of("42"), "report.csv", "text/csv",
+                REPORT.getBytes(StandardCharsets.UTF_8)).await().atMost(Duration.ofSeconds(5));
+
+        wiremock.verifyThat(1, postRequestedFor(urlEqualTo(SEND_DOCUMENT))
+                .withRequestBody(containing("name=\"chat_id\""))
+                .withRequestBody(containing("\r\n\r\n123\r\n"))
+                .withRequestBody(containing("name=\"message_thread_id\""))
+                .withRequestBody(containing("\r\n\r\n42\r\n")));
     }
 
     @Test

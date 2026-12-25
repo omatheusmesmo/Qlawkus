@@ -56,6 +56,14 @@ public interface MessagingProvider {
         return send(chatId, fallbackText);
     }
 
+    /** A file bound to a thread must never fall back to the parent chat. */
+    default Uni<Void> sendFile(String chatId, Optional<String> threadId, String filename, String mediaType, byte[] bytes) {
+        if (threadId.isPresent()) {
+            return Uni.createFrom().failure(new UnsupportedOperationException("Thread file delivery is unavailable"));
+        }
+        return sendFile(chatId, filename, mediaType, bytes);
+    }
+
     /** Completes when the platform acknowledges the file. Unsupported adapters report a failure. */
     default Uni<Void> sendFile(String chatId, String filename, String mediaType, byte[] bytes) {
         return Uni.createFrom().failure(new UnsupportedOperationException("This provider does not support file delivery"));

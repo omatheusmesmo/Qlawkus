@@ -181,6 +181,23 @@ class ArtifactsConsoleTest {
     }
 
     @Test
+    void aThreadFileCannotBeSentFromTheParentOrAnotherThread() throws Exception {
+        context.set("memory", "discord", "777", "889", false);
+        registerReport(Files.writeString(fixtures.resolve("report.txt"), REPORT));
+
+        context.set("memory", "discord", "777");
+        assertTrue(tool.sendArtifact(registeredId).contains("unavailable in this conversation"));
+        context.set("memory", "discord", "777", "890", false);
+        assertTrue(tool.sendArtifact(registeredId).contains("unavailable in this conversation"));
+        assertNull(delivery.last());
+
+        context.set("memory", "discord", "777", "889", false);
+        assertEquals("File delivered: report.txt.", tool.sendArtifact(registeredId));
+        assertEquals("777", delivery.last().chat());
+        assertEquals("889", delivery.last().thread());
+    }
+
+    @Test
     void deliversOnlyToTheBoundChatAndPropagatesProviderFailure() throws Exception {
         Path report = Files.writeString(fixtures.resolve("report.txt"), REPORT);
         context.set("memory", "telegram", "123");
@@ -298,7 +315,12 @@ class ArtifactsConsoleTest {
 
         @Override
         public Uni<Void> send(String providerId, String chatId, ArtifactLibrary.Content file) {
-            last = new Sent(providerId, chatId, file);
+            return send(providerId, chatId, null, file);
+        }
+
+        @Override
+        public Uni<Void> send(String providerId, String chatId, String threadId, ArtifactLibrary.Content file) {
+            last = new Sent(providerId, chatId, threadId, file);
             return fail ? Uni.createFrom().failure(new IllegalStateException("Provider refused the upload"))
                     : Uni.createFrom().voidItem();
         }
@@ -317,6 +339,6 @@ class ArtifactsConsoleTest {
         }
     }
 
-    record Sent(String provider, String chat, ArtifactLibrary.Content content) {
+    record Sent(String provider, String chat, String thread, ArtifactLibrary.Content content) {
     }
 }

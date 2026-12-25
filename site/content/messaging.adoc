@@ -348,7 +348,7 @@ API clients can send `multipart/form-data` to the authenticated `POST /api/chat`
 
 With the optional `artifacts` capability, ask the agent to generate a downloadable Markdown, plain text, CSV or PDF report. In the console, open *Artifacts* to preview or download the file. The link requires your owner login; text previews serve `text/plain` (even for Markdown), while PDF previews serve `application/pdf` inline.
 
-In Discord or Telegram, explicitly ask the agent to send the generated file. Uploads go to the conversation where the artifact was registered. A Discord bot in a guild also needs the *Attach Files* permission. If the provider refuses delivery, the artifact remains available in the console until it expires.
+In Discord or Telegram, explicitly ask the agent to send the generated file. Uploads stay in the original chat and, when applicable, the exact Discord thread or Telegram topic. Files saved before thread information was recorded remain available for console download only. A Discord bot in a guild also needs the *Attach Files* permission. If the provider refuses delivery, the artifact remains available in the console until it expires.
 
 With artifacts enabled, Telegram webhook mode requires `qlawkus.messaging.telegram.webhook-secret-token` for all updates. Polling mode uses the Bot API and the webhook endpoint is inactive.
 

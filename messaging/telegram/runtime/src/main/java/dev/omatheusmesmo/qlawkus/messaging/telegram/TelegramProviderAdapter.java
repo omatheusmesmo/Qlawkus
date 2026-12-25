@@ -147,6 +147,11 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> sendFile(String chatId, String filename, String mediaType, byte[] bytes) {
+        return sendFile(chatId, Optional.empty(), filename, mediaType, bytes);
+    }
+
+    @Override
+    public Uni<Void> sendFile(String chatId, Optional<String> threadId, String filename, String mediaType, byte[] bytes) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
             return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
@@ -154,6 +159,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
         var form = ClientMultipartForm.create()
                 .attribute("chat_id", chatId, null)
                 .binaryFileUpload("document", filename, Buffer.buffer(bytes), mediaType);
+        threadId.ifPresent(id -> form.attribute("message_thread_id", id, null));
         return botClient.sendDocument(token.get(), form)
                 .onItem().invoke(response -> {
                     if (response == null || !response.ok() || response.result() == null) {
