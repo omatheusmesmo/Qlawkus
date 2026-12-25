@@ -5,6 +5,7 @@ import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -23,6 +24,7 @@ final class FakeMcpHttpServer implements AutoCloseable {
     volatile boolean failCalls;
     volatile boolean eventStreamReplies;
     volatile String redirectTo;
+    volatile CompletableFuture<Void> listingGate = CompletableFuture.completedFuture(null);
     volatile Duration toolDelay = Duration.ZERO;
 
     FakeMcpHttpServer() throws Exception {
@@ -77,6 +79,8 @@ final class FakeMcpHttpServer implements AutoCloseable {
                     };
                     if (method.equals("tools/call") && message.path("params").path("name").asString().equals("slow")) {
                         vertx.setTimer(Math.max(1, toolDelay.toMillis()), ignored -> send.run());
+                    } else if (method.equals("tools/list")) {
+                        listingGate.thenRun(send);
                     } else {
                         send.run();
                     }

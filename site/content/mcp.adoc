@@ -66,7 +66,7 @@ Admin API, using the app's existing authentication:
 |Method |Path |Action
 |GET |`/api/admin/mcp/connections` |List definitions, including credential references only
 |PUT |`/api/admin/mcp/connections/<id>` |Validate, test and persist a definition whose id matches the path
-|POST |`/api/admin/mcp/connections/<id>/test` |Return connection availability and discovered tool count
+|POST |`/api/admin/mcp/connections/<id>/test` |Run fresh discovery within the discovery timeout and return availability and tool count. Overlapping tests of the same active connection share one temporary connection. Running tools and their catalog stay in place.
 |DELETE |`/api/admin/mcp/connections/<id>` |Remove the connection and close its client
 |===
 

@@ -225,11 +225,17 @@ public class McpRegistry implements AutoCloseable {
 
   public McpConnectionStatus test(String id) {
     Entry entry = connection(id);
-    if (entry.connection.enabled()) {
+    if (!entry.connection.enabled() || requiresAuthorization(entry.connection)) return status(entry);
+    if (entry.ready == null) {
       entry.retryAfter = 0;
       await(entry, deadline());
+      return status(entry);
     }
-    return status(entry);
+    // A connected transport has already spent its discovery budget. Probe independently so a
+    // test never closes a running tool's connection or replaces its catalog.
+    long deadline = deadline();
+    McpConnectionStatus result = await(entry.probe(), deadline);
+    return result != null ? result : new McpConnectionStatus(id, McpConnectionState.UNAVAILABLE, 0);
   }
 
   /**
@@ -400,7 +406,10 @@ public class McpRegistry implements AutoCloseable {
 
   private McpClientFactory.Handle await(Entry entry, long deadline) {
     if (!entry.connection.enabled()) return null;
-    CompletableFuture<McpClientFactory.Handle> pending = entry.start();
+    return await(entry.start(), deadline);
+  }
+
+  private static <T> T await(CompletableFuture<T> pending, long deadline) {
     if (pending == null) return null;
     try {
       return pending.get(Math.max(1, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
@@ -447,8 +456,26 @@ public class McpRegistry implements AutoCloseable {
     private volatile long retryAfter;
     private volatile String problem;
     private CompletableFuture<McpClientFactory.Handle> pending;
+    private CompletableFuture<McpConnectionStatus> probe;
 
     private Entry(McpConnection connection) { this.connection = connection; }
+
+    private synchronized CompletableFuture<McpConnectionStatus> probe() {
+      if (!active.get()) return null;
+      if (probe != null && !probe.isDone()) return probe;
+      Entry temporary = new Entry(connection);
+      var discovery = temporary.start();
+      if (discovery == null) return CompletableFuture.completedFuture(status(temporary));
+      // The discovery owns cleanup even if a caller times out or is interrupted.
+      probe = discovery.handle((handle, failure) -> {
+        try {
+          return status(temporary);
+        } finally {
+          temporary.close();
+        }
+      });
+      return probe;
+    }
 
     private synchronized CompletableFuture<McpClientFactory.Handle> start() {
       if (!active.get() || !connection.enabled() || requiresAuthorization(connection)) return null;

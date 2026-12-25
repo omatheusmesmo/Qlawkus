@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.FutureTask;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -50,6 +52,57 @@ public class McpRegistryContractTest {
             fixture.registry.put(http("working", server));
             assertEquals("echo:available", body(invoke(fixture.tools(), "mcp_working_echo", "available").resultText()));
             assertEquals(McpConnectionState.UNAVAILABLE, fixture.registry.test("unavailable").state());
+        }
+    }
+
+    @Test
+    void explicitTestChecksALiveServerAndCanRecoverImmediately() throws Exception {
+        try (var server = new FakeMcpHttpServer(); var fixture = fixture()) {
+            fixture.registry.put(http("docs", server));
+            int attempts = server.count("server/discover") + server.count("initialize");
+            int listings = server.count("tools/list");
+            server.failDiscovery = true;
+            fixture.registry.health();
+            assertEquals(attempts, server.count("server/discover") + server.count("initialize"));
+            assertEquals(listings, server.count("tools/list"));
+
+            var failed = fixture.registry.test("docs");
+            assertEquals(McpConnectionState.UNAVAILABLE, failed.state());
+            assertEquals(0, failed.toolCount());
+            assertTrue(server.count("server/discover") + server.count("initialize") > attempts);
+
+            server.failDiscovery = false;
+            server.protocol.toolCount = 2;
+            var recovered = fixture.registry.test("docs");
+            assertEquals(McpConnectionState.READY, recovered.state());
+            assertEquals(2, recovered.toolCount());
+            assertTrue(server.count("tools/list") > listings);
+            assertEquals(4, fixture.tools().tools().size());
+            assertEquals("echo:again", body(invoke(fixture.tools(), "mcp_docs_echo", "again").resultText()));
+        }
+    }
+
+    @Test
+    void overlappingTestsShareOneTemporaryConnection() throws Exception {
+        try (var server = new FakeMcpHttpServer(); var fixture = fixture("qlawkus.mcp.discovery-timeout", "10s")) {
+            fixture.registry.put(http("docs", server));
+            int listings = server.count("tools/list");
+            server.listingGate = new CompletableFuture<>();
+            var first = new FutureTask<>(() -> fixture.registry.test("docs"));
+            var second = new FutureTask<>(() -> fixture.registry.test("docs"));
+            try {
+                Thread.startVirtualThread(first);
+                Awaitility.await().atMost(Duration.ofSeconds(3)).until(() -> server.count("tools/list") > listings);
+                Thread caller = Thread.startVirtualThread(second);
+                Awaitility.await().atMost(Duration.ofSeconds(3)).until(() -> caller.getState() == Thread.State.TIMED_WAITING);
+            } finally {
+                server.listingGate.complete(null);
+            }
+            assertEquals(McpConnectionState.READY, first.get().state());
+            assertEquals(first.get(), second.get());
+            assertEquals(listings + 1, server.count("tools/list"));
+            assertEquals(McpConnectionState.READY, fixture.registry.test("docs").state());
+            assertEquals(listings + 2, server.count("tools/list"));
         }
     }
 
