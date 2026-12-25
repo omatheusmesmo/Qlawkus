@@ -32,6 +32,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,11 +69,15 @@ public class MarkdownFactStore implements FactStore {
   private final FactChunker chunker;
   private final AgentMeters meters;
   private final InMemoryEmbeddingStore<TextSegment> store = new InMemoryEmbeddingStore<>();
-  private final Set<String> indexedFactIds = ConcurrentHashMap.newKeySet();
-  private final Set<String> unindexedFactIds = ConcurrentHashMap.newKeySet();
+  private final Map<String, IndexedFact> indexedFacts = new ConcurrentHashMap<>();
+  private final Set<String> unindexedFacts = ConcurrentHashMap.newKeySet();
+  private final Map<String, Object> pendingWrites = new HashMap<>();
   private final Set<String> refusedFactIds = ConcurrentHashMap.newKeySet();
   private volatile boolean indexing;
   private volatile String lastFailure;
+
+  @ConfigProperty(name = "qlawkus.embedding.vector-size")
+  int configuredDimension;
 
   @Inject
   public MarkdownFactStore(AgentConfig config, EmbeddingModel embeddingModel, AgentMeters meters,
@@ -123,20 +128,26 @@ public class MarkdownFactStore implements FactStore {
   @PostConstruct
   public void load() {
     indexing = true;
-    indexedFactIds.clear();
-    unindexedFactIds.clear();
+    store.removeAll();
+    indexedFacts.clear();
+    unindexedFacts.clear();
     refusedFactIds.clear();
     lastFailure = null;
     try {
       Map<String, float[]> cache = files.loadCache();
+      // Only a standalone store without injected provider settings has to ask the model.
+      int dimension = configuredDimension > 0 || cache.isEmpty() ? configuredDimension : embeddingModel.dimension();
       Map<String, float[]> refreshed = new LinkedHashMap<>();
       boolean changed = false;
       for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
         List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
         try {
-          for (FactChunker.Chunk chunk : chunker.chunk(fact.content(), fact.metadata())) {
-            float[] vector = cache.get(entryId(fact.id(), chunk));
-            if (vector != null) {
+          var chunks = chunker.chunk(fact.content(), fact.metadata());
+          // Before chunk text was part of the key, #0 could be only the opening of a longer fact.
+          boolean legacySplit = chunks.size() == 1 && cache.containsKey(entryId(fact.id(), 1));
+          for (FactChunker.Chunk chunk : chunks) {
+            float[] vector = legacySplit ? null : cache.get(cacheKey(fact.id(), chunk));
+            if (vector != null && (dimension == 0 || vector.length == dimension)) {
               embedded.add(Map.entry(chunk, Embedding.from(vector)));
             } else {
               embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
@@ -144,21 +155,11 @@ public class MarkdownFactStore implements FactStore {
             }
           }
         } catch (RuntimeException e) {
-          Log.warnf(e, "Could not embed fact %s; it is not retrievable until the next boot", fact.id());
-          unindexedFactIds.add(fact.id());
-          lastFailure = Problems.describe(e);
-          if (e instanceof InvalidRequestException) {
-            refusedFactIds.add(fact.id());
-          }
+          Log.warnf(e, "Could not embed fact %s; it is not retrievable until a retry", fact.id());
+          markFailed(fact.id(), e);
           continue;
         }
-        for (Map.Entry<FactChunker.Chunk, Embedding> entry : embedded) {
-          FactChunker.Chunk chunk = entry.getKey();
-          String entryId = entryId(fact.id(), chunk);
-          refreshed.put(entryId, entry.getValue().vector());
-          store.add(entryId, entry.getValue(), segment(chunk.text(), chunk.metadata()));
-        }
-        indexedFactIds.add(fact.id());
+        index(fact.id(), embedded, refreshed);
       }
       if (changed || refreshed.size() != cache.size() || files.cacheHasDecimalVectors()) {
         files.saveCache(refreshed);
@@ -172,36 +173,62 @@ public class MarkdownFactStore implements FactStore {
   @Override
   public void store(String content, Map<String, Object> metadata) {
     String id = FactChunker.factHash(content);
-    if (files.exists(id)) {
-      Log.debugf("Fact already exists, skipping: %s", id);
-      return;
+    MarkdownFactFiles.FactRecord fact;
+    Object write = new Object();
+    synchronized (this) {
+      if (files.exists(id)) {
+        if (!unindexedFacts.contains(id) || pendingWrites.containsKey(id)) return;
+        // A manual edit can change both the body and the metadata without renaming the file.
+        fact = files.read(id);
+      } else {
+        fact = new MarkdownFactFiles.FactRecord(id, content, stringify(metadata));
+        files.write(id, content, fact.metadata());
+      }
+      pendingWrites.put(id, write);
     }
-    Map<String, String> stringMetadata = stringify(metadata);
-    files.write(id, content, stringMetadata);
+
+    // Never hold the cache lock across a provider call or publish a partial fact.
+    List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
     try {
-      List<FactChunker.Chunk> chunks = chunker.chunk(content, stringMetadata);
-      Map<String, float[]> vectors = new LinkedHashMap<>();
+      var chunks = chunker.chunk(fact.content(), fact.metadata());
       meters.embedFact(chunks.size(), () -> {
-        for (FactChunker.Chunk chunk : chunks) {
-          String entryId = entryId(id, chunk);
-          Embedding embedding = embeddingModel.embed(chunk.text()).content();
-          store.add(entryId, embedding, segment(chunk.text(), chunk.metadata()));
-          vectors.put(entryId, embedding.vector());
+        for (var chunk : chunks) {
+          embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
         }
       });
-      addToCache(vectors);
-      unindexedFactIds.remove(id);
-      refusedFactIds.remove(id);
-      indexedFactIds.add(id);
     } catch (RuntimeException e) {
-      unindexedFactIds.add(id);
-      lastFailure = Problems.describe(e);
-      if (e instanceof InvalidRequestException) {
-        refusedFactIds.add(id);
-      } else {
-        refusedFactIds.remove(id);
+      synchronized (this) {
+        if (pendingWrites.remove(id, write)) markFailed(id, e);
       }
       throw e;
+    }
+
+    synchronized (this) {
+      if (!pendingWrites.remove(id, write)) return; // purged while embedding
+      Map<String, float[]> vectors = new LinkedHashMap<>();
+      index(id, embedded, vectors);
+      files.addToCache(vectors);
+      unindexedFacts.remove(id);
+      refusedFactIds.remove(id);
+    }
+  }
+
+  private void index(String id, List<Map.Entry<FactChunker.Chunk, Embedding>> embedded, Map<String, float[]> cache) {
+    for (var entry : embedded) {
+      var chunk = entry.getKey();
+      cache.put(cacheKey(id, chunk), entry.getValue().vector());
+      store.add(entryId(id, chunk), entry.getValue(), segment(chunk.text(), chunk.metadata()));
+    }
+    indexedFacts.put(id, new IndexedFact(embedded.getFirst().getValue(), embedded.size()));
+  }
+
+  private void markFailed(String id, RuntimeException failure) {
+    unindexedFacts.add(id);
+    lastFailure = Problems.describe(failure);
+    if (failure instanceof InvalidRequestException) {
+      refusedFactIds.add(id);
+    } else {
+      refusedFactIds.remove(id);
     }
   }
 
@@ -262,17 +289,38 @@ public class MarkdownFactStore implements FactStore {
     }
   }
 
+  /** The first vector represents the whole fact only for single-chunk entries. */
+  private record IndexedFact(Embedding first, int chunks, double norm) {
+    IndexedFact(Embedding first, int chunks) {
+      this(first, chunks, chunks == 1 ? Math.sqrt(dot(first.vector(), first.vector())) : 0);
+    }
+
+    double distanceTo(IndexedFact other, String text, String otherText) {
+      if (chunks > 1 || other.chunks > 1) {
+        return text.equals(otherText) ? 0 : Double.POSITIVE_INFINITY;
+      }
+      if (first.dimension() != other.first.dimension()) return Double.POSITIVE_INFINITY;
+      if (norm == 0 || other.norm == 0) return 1.0;
+      return 1.0 - dot(first.vector(), other.first.vector()) / (norm * other.norm);
+    }
+
+    private static double dot(float[] a, float[] b) {
+      double sum = 0;
+      for (int i = 0; i < a.length; i++) sum += a[i] * b[i];
+      return sum;
+    }
+  }
+
   @Override
   public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
     List<MarkdownFactFiles.FactRecord> facts = files.loadAll();
-    Map<String, float[]> cache = files.loadCache();
     List<String> toRemove = new ArrayList<>();
     for (int i = 0; i < facts.size(); i++) {
       String idA = facts.get(i).id();
       if (toRemove.contains(idA)) {
         continue;
       }
-      float[] a = cache.get(entryId(idA, 0));
+      IndexedFact a = indexedFacts.get(idA);
       if (a == null) {
         continue;
       }
@@ -281,8 +329,8 @@ public class MarkdownFactStore implements FactStore {
         if (toRemove.contains(idB)) {
           continue;
         }
-        float[] b = cache.get(entryId(idB, 0));
-        if (b != null && cosineDistance(a, b) < maxCosineDistance
+        IndexedFact b = indexedFacts.get(idB);
+        if (b != null && a.distanceTo(b, facts.get(i).content(), facts.get(j).content()) < maxCosineDistance
             && sameFact.test(facts.get(i).content(), facts.get(j).content())) {
           toRemove.add(idB);
         }
@@ -292,6 +340,8 @@ public class MarkdownFactStore implements FactStore {
     return toRemove.size();
   }
 
+  private static final int MAX_REVIEW_PAIRS = 250_000;
+
   private record Pair(DuplicateReview.Position position, String kept, String candidate) {}
 
   @Override
@@ -299,21 +349,36 @@ public class MarkdownFactStore implements FactStore {
     var facts = files.loadAll();
     if (facts.size() < 2) return 0;
     facts.sort(Comparator.comparing(MarkdownFactFiles.FactRecord::id));
-    Map<String, float[]> cache = files.loadCache();
     var nearest = new PriorityQueue<>(Comparator.comparing(Pair::position).reversed());
     long eligible = 0;
+    int scanned = 0;
+    var after = review.after();
+    // Keep the boundary while paging. Deletions could otherwise pull closer pairs behind the cursor.
+    var nextScan = after.until();
+    scan:
     for (int i = 0; i < facts.size(); i++) {
       var kept = facts.get(i);
-      float[] a = cache.get(entryId(kept.id(), 0));
+      int startRow = kept.id().compareTo(after.from().kept());
+      if (startRow < 0) continue;
+      int endRow = nextScan == null ? -1 : kept.id().compareTo(nextScan.kept());
+      if (endRow > 0) break;
+      IndexedFact a = indexedFacts.get(kept.id());
       if (a == null) continue;
       for (int j = i + 1; j < facts.size(); j++) {
         var candidate = facts.get(j);
-        float[] b = cache.get(entryId(candidate.id(), 0));
+        if (startRow == 0 && candidate.id().compareTo(after.from().candidate()) < 0) continue;
+        if (endRow == 0 && candidate.id().compareTo(nextScan.candidate()) >= 0) break scan;
+        if (scanned++ == MAX_REVIEW_PAIRS) {
+          nextScan = new DuplicateReview.ScanKey(kept.id(), candidate.id());
+          break scan;
+        }
+        IndexedFact b = indexedFacts.get(candidate.id());
         if (b == null) continue;
-        double distance = cosineDistance(a, b);
+        double distance = a.distanceTo(b, kept.content(), candidate.content());
         if (!(distance < maxCosineDistance)) continue;
-        var position = new DuplicateReview.Position(distance, kept.id(), candidate.id());
-        if (position.compareTo(review.after()) <= 0) continue;
+        var position = new DuplicateReview.Position(distance, kept.id(), candidate.id(),
+            after.from(), after.until());
+        if (position.compareTo(after) <= 0) continue;
         eligible++;
         if (nearest.size() == review.limit()) {
           if (position.compareTo(nearest.element().position()) >= 0) continue;
@@ -330,25 +395,11 @@ public class MarkdownFactStore implements FactStore {
         toRemove.add(key.candidate());
       }
     }
-    if (!nearest.isEmpty()) review.finishPage(nearest.element().position(), eligible - nearest.size());
+    // Exhaust the current distance page before moving to an unexamined pair, even on a sparse scan.
+    var last = nearest.isEmpty() ? after : nearest.element().position();
+    review.finishPage(last, eligible - nearest.size(), nextScan);
     removeFacts(toRemove);
     return toRemove.size();
-  }
-
-  private static double cosineDistance(float[] a, float[] b) {
-    double dot = 0;
-    double normA = 0;
-    double normB = 0;
-    int len = Math.min(a.length, b.length);
-    for (int i = 0; i < len; i++) {
-      dot += a[i] * b[i];
-      normA += a[i] * a[i];
-      normB += b[i] * b[i];
-    }
-    if (normA == 0 || normB == 0) {
-      return 1.0;
-    }
-    return 1.0 - (dot / (Math.sqrt(normA) * Math.sqrt(normB)));
   }
 
   @Override
@@ -376,13 +427,14 @@ public class MarkdownFactStore implements FactStore {
   }
 
   @Override
-  public long purgeAll() {
+  public synchronized long purgeAll() {
+    pendingWrites.clear();
     List<MarkdownFactFiles.FactRecord> all = files.loadAll();
     all.forEach(fact -> files.delete(fact.id()));
     store.removeAll();
     updateCache(Map::clear);
-    indexedFactIds.clear();
-    unindexedFactIds.clear();
+    indexedFacts.clear();
+    unindexedFacts.clear();
     refusedFactIds.clear();
     lastFailure = null;
     return all.size();
@@ -390,8 +442,8 @@ public class MarkdownFactStore implements FactStore {
 
   @Override
   public IndexStatus indexStatus() {
-    long indexed = indexedFactIds.size();
-    long unindexed = unindexedFactIds.size();
+    long indexed = indexedFacts.size();
+    long unindexed = unindexedFacts.size();
     boolean empty = unindexed == 0;
     return new IndexStatus(indexed + unindexed, indexed, unindexed, indexing,
         empty ? 0 : refusedFactIds.size(), empty ? null : lastFailure);
@@ -413,33 +465,39 @@ public class MarkdownFactStore implements FactStore {
     files.saveCache(cache);
   }
 
-  /** Takes the lock of {@link #updateCache}, which would otherwise drop a vector added while it runs. */
-  private synchronized void addToCache(Map<String, float[]> vectors) {
-    files.addToCache(vectors);
-  }
-
   /** Deletes the {@code .md} files and drops every segment (all {@code <id>#*} entries) they own. */
-  private void removeFacts(Collection<String> factIds) {
+  private synchronized void removeFacts(Collection<String> factIds) {
     if (factIds.isEmpty()) {
       return;
     }
     factIds.forEach(files::delete);
-    indexedFactIds.removeAll(factIds);
-    unindexedFactIds.removeAll(factIds);
+    List<String> entryIds = new ArrayList<>();
+    for (String id : factIds) {
+      pendingWrites.remove(id);
+      IndexedFact indexed = indexedFacts.remove(id);
+      if (indexed != null) {
+        for (int i = 0; i < indexed.chunks(); i++) entryIds.add(entryId(id, i));
+      }
+    }
+    if (!entryIds.isEmpty()) store.removeAll(entryIds);
+    unindexedFacts.removeAll(factIds);
     refusedFactIds.removeAll(factIds);
-    if (unindexedFactIds.isEmpty()) {
+    if (unindexedFacts.isEmpty()) {
       lastFailure = null;
     }
-    updateCache(cache -> {
-      List<String> entryIds = cache.keySet().stream().filter(k -> belongsTo(k, factIds)).toList();
-      store.removeAll(entryIds);
-      entryIds.forEach(cache::remove);
-    });
+    updateCache(cache -> cache.keySet().removeIf(key -> belongsTo(key, factIds)));
   }
 
   private static boolean belongsTo(String entryId, Collection<String> factIds) {
     int hash = entryId.indexOf('#');
     return factIds.contains(hash < 0 ? entryId : entryId.substring(0, hash));
+  }
+
+  /** Keep the original keys for whole, unedited facts whose filename already hashes the embedded text. */
+  private static String cacheKey(String factId, FactChunker.Chunk chunk) {
+    String hash = FactChunker.factHash(chunk.text());
+    String key = entryId(factId, chunk);
+    return factId.equals(hash) ? key : key + "#" + hash;
   }
 
   private static String entryId(String factId, FactChunker.Chunk chunk) {

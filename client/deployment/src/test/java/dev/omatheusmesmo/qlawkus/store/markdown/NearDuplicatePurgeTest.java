@@ -8,6 +8,8 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
+import dev.omatheusmesmo.qlawkus.cognition.review.PassThroughDuplicateJudge;
+import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -102,6 +104,37 @@ class NearDuplicatePurgeTest {
 
     assertEquals(1, store.purgeNearDuplicates(MAX_DISTANCE));
     assertFalse(store.listFactTexts(10).isEmpty());
+  }
+
+  @Test
+  void matchingOpeningsCannotRemoveDifferentTranscripts() {
+    var store = new MarkdownFactStore(tempDir.toString(), new ScriptedEmbeddingModel(), JSON);
+    var source = Map.<String, Object>of("source", MemorySource.TRANSCRIPT.value());
+    String prefix = "The weekly report is due on Friday. ".repeat(44) + "\n\n";
+    store.store(prefix + "Meet in Sydney on Monday.", source);
+    store.store(prefix + "Meet in London on Tuesday.", source);
+
+    var review = DuplicateReview.unlimited(new PassThroughDuplicateJudge()::sameFact);
+    assertEquals(0, store.reviewDuplicates(MAX_DISTANCE, review));
+    assertEquals(0, store.purgeNearDuplicates(MAX_DISTANCE));
+    var hits = store.searchBySource("meeting", MemorySource.TRANSCRIPT.value(), 50, 0.0);
+    assertTrue(hits.stream().anyMatch(text -> text.contains("Sydney")));
+    assertTrue(hits.stream().anyMatch(text -> text.contains("London")));
+  }
+
+  @Test
+  void anExactCopyOfALongTranscriptStillCollapsesToOneEntry() {
+    var files = new MarkdownFactFiles(tempDir, JSON);
+    String text = "The weekly report is due on Friday. ".repeat(44);
+    for (String id : List.of("original", "copy")) {
+      files.write(id, text, Map.of("source", MemorySource.TRANSCRIPT.value()));
+    }
+    var store = new MarkdownFactStore(tempDir.toString(), new ScriptedEmbeddingModel(), JSON);
+    store.load();
+
+    assertEquals(1, store.reviewDuplicates(MAX_DISTANCE,
+        DuplicateReview.unlimited(new PassThroughDuplicateJudge()::sameFact)));
+    assertEquals(1, files.loadAll().size());
   }
 
   /** Puts the two preference facts at a chosen small angle and everything else far away. */

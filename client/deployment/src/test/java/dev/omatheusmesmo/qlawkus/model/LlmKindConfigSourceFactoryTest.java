@@ -62,6 +62,9 @@ class LlmKindConfigSourceFactoryTest {
 
         assertEquals("nvidia/nemotron-3.5-embed-1b",
                 config.getConfigValue("qlawkus.embedding.model-name").getValue());
+        assertEquals("2048", config.getConfigValue("qlawkus.embedding.vector-size").getValue());
+        assertNull(config.getConfigValue("qlawkus.embedding.dimensions").getValue(),
+                "the local cache needs the dimension even when the endpoint rejects it");
         assertEquals(2048, ProviderKind.NVIDIA.embeddingDimensions(),
                 "the model rejects any other dimension, and the pgvector column is sized from this");
     }

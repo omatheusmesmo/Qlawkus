@@ -312,20 +312,25 @@ The memory review job nominates two facts as duplicates by embedding distance al
 
 If the judge times out, the provider is unavailable or probability data is missing, the review keeps both facts and can reconsider the pair on a later pass. The text of both facts is sent to NVIDIA while that provider is the active one. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
 
+For Markdown facts that span more than one segment, review requires identical full text. Two long transcripts can share an opening yet contain different decisions, so matching the opening alone cannot remove either entry.
+
 The decisions appear in the Turn gate row under the question `duplicate-fact`: a pass is a removed duplicate, a skip is a pair kept as distinct, and an error is a pair kept because the judge failed.
 
 Scheduled and manual reviews share a cursor. If a review is already running on this instance,
 another request returns zero immediately and leaves the active review in charge of the cursor.
 Each review can call the judge up to `qlawkus.memory-review.max-judge-calls` times (default 256,
-minimum 1). Failed calls count too. The closest pairs come first, with stable fact identifiers
-breaking ties. Markdown keeps a bounded heap of candidates. PostgreSQL returns a bounded page.
-Both still compare vectors to find candidates, so this setting limits model calls and the size
-of the candidate list in the application, not the number of distance calculations.
+minimum 1). Failed calls count too. PostgreSQL returns a bounded page of the closest pairs.
 
-When candidates remain, the next run continues after the last pair in the page. The cursor is
-in memory. Finishing a pass or restarting the application starts the next pass at the closest
-pair again. New pairs before the cursor wait for the next pass. In the job log, `judged` counts
-judge calls and `remaining` counts candidate pairs beyond this page at selection time.
+Markdown examines up to 250,000 pairs per run in stable fact ID order. It asks about the closest
+pairs within that group first, using IDs to break ties. If the judge budget runs out, the next
+run continues within that group. The group ends at the same pair of IDs even if the review
+removes a fact. The review then advances to the next group, even when no pairs
+were close enough to judge. For example, 5,000 indexed facts have 12,497,500 pairs. With
+no close matches, a full pass takes 50 runs. The manual review command advances the same pass.
+
+The cursor is in memory. Completing a pass or restarting begins a new pass. New pairs before
+the cursor wait for the next pass. In the job log, `judged` counts judge calls and `remaining`
+counts known candidates beyond this page. On Markdown, a zero count can still leave unexamined groups.
 The `deferred` outcome under `duplicate-fact` increments once per run with another page.
 
 == Telemetry

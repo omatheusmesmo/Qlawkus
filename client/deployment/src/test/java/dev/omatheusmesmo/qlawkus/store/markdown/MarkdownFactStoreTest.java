@@ -212,6 +212,96 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
   }
 
   @Test
+  void anEditedFactUsesTheNewTextAndReusesItsNewVectorOnTheNextBoot() {
+    String before = "Meet in Sydney.";
+    String after = "Meet in London.";
+    freshStore(new FakeEmbeddingModel()).store(before, source(MemorySource.REMEMBER_TOOL));
+    new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash(before), after,
+        Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+
+    var reader = new FakeEmbeddingModel();
+    var edited = freshStore(reader);
+    assertEquals(1, reader.embedCalls);
+    assertEquals(List.of(after), edited.search(after, 1, 0.99));
+    assertTrue(edited.search(before, 1, 0.99).isEmpty());
+    var reopened = new FakeEmbeddingModel();
+    freshStore(reopened);
+    assertEquals(0, reopened.embedCalls);
+  }
+
+  @Test
+  void changingDimensionsWithTheSameModelRebuildsIncompatibleVectors() {
+    var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
+    writer.store("Meet in London.", source(MemorySource.REMEMBER_TOOL));
+    var reader = new FakeEmbeddingModel(16);
+    var reopened = new MarkdownFactStore(tempDir.toString(), reader, "model-a", JSON);
+
+    reopened.load();
+
+    assertEquals(1, reader.embedCalls);
+    assertEquals(List.of("Meet in London."), reopened.search("Meet in London.", 1, 0.99));
+  }
+
+  @Test
+  void aLegacyFirstChunkCannotStandInForTheWholeFact() {
+    String text = "Monday in Sydney. Tuesday in London.";
+    String id = FactChunker.factHash(text);
+    factFile(text);
+    new MarkdownFactFiles(tempDir, JSON).saveCache(Map.of(
+        id + "#0", FakeEmbeddingModel.vectorFor("Monday in Sydney.", 32).vector(),
+        id + "#1", FakeEmbeddingModel.vectorFor("Tuesday in London.", 32).vector()));
+
+    var reader = new FakeEmbeddingModel();
+    var store = freshStore(reader);
+    assertEquals(1, reader.embedCalls);
+    assertEquals(List.of(text), store.search(text, 1, 0.99));
+    var reopened = new FakeEmbeddingModel();
+    freshStore(reopened);
+    assertEquals(0, reopened.embedCalls);
+  }
+
+  @Test
+  void retryAfterAnEditIndexesOnlyTheBodyStillOnDisk() {
+    String before = "Meet in Sydney.";
+    String after = "Meet in London.";
+    var files = new MarkdownFactFiles(tempDir, JSON);
+    var model = new FakeEmbeddingModel() {
+      @Override
+      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+        if (embedCalls == 0) {
+          embedCalls++;
+          throw new IllegalStateException("temporary outage");
+        }
+        return super.embedAll(segments);
+      }
+    };
+    var store = freshStore(model);
+    assertThrows(IllegalStateException.class, () -> store.store(before, source(MemorySource.REMEMBER_TOOL)));
+    files.write(FactChunker.factHash(before), after, Map.of("source", MemorySource.TRANSCRIPT.value()));
+
+    store.store(before, source(MemorySource.REMEMBER_TOOL));
+    assertEquals(List.of(after), store.searchBySource(after, MemorySource.TRANSCRIPT.value(), 1, 0.99));
+    assertTrue(store.search(before, 1, 0.99).isEmpty());
+    assertEquals(0, store.indexStatus().unindexed());
+  }
+
+  @Test
+  void changingChunkBoundariesDoesNotReuseAnEarlierVectorAtTheSamePosition() {
+    String text = "The weekly report is due on Friday. ".repeat(10).strip();
+    var writer = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), new FactChunker(90, 0), JSON);
+    writer.store(text, source(MemorySource.TRANSCRIPT));
+    var chunker = new FactChunker(150, 0);
+    var reader = new FakeEmbeddingModel();
+    var reopened = new MarkdownFactStore(tempDir.toString(), reader, chunker, JSON);
+
+    reopened.load();
+
+    String first = chunker.chunk(text, Map.of()).getFirst().text();
+    assertTrue(reader.embedCalls > 0);
+    assertEquals(List.of(first), reopened.search(first, 1, 0.99));
+  }
+
+  @Test
   void storesFactAsFileAndRetrievesItByRelevance() {
     MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
     store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
@@ -399,6 +489,77 @@ private static final ObjectMapper JSON = JsonMapper.builder().build();
 
     assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "success")
         .counter().count());
+  }
+
+  private static final String TRANSCRIPT = "The weekly report is due on Friday. ".repeat(12).strip();
+
+  private MarkdownFactStore failingOnSecondChunk() {
+    var model = new FakeEmbeddingModel() {
+      @Override
+      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+        if (embedCalls == 1) {
+          embedCalls++;
+          throw new IllegalStateException("temporary outage");
+        }
+        return super.embedAll(segments);
+      }
+    };
+    var store = new MarkdownFactStore(tempDir.toString(), model, new FactChunker(100, 0), JSON);
+    assertThrows(IllegalStateException.class, () -> store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT)));
+    assertEquals(1, store.indexStatus().unindexed());
+    return store;
+  }
+
+  @Test
+  void aPartialWriteNeverLeavesSearchableSegmentsEvenAfterPurge() {
+    var store = failingOnSecondChunk();
+    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+    assertEquals(0, store.indexStatus().total());
+    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+  }
+
+  @Test
+  void aFailedFactCanBeRetriedWithoutRestartingOrDuplicatingItsFirstChunk() throws IOException {
+    var store = failingOnSecondChunk();
+    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+    store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+    assertEquals(1, markdownFileCount());
+    assertEquals(1, store.indexStatus().indexed());
+    assertEquals(0, store.indexStatus().unindexed());
+    assertEquals(new FactChunker(100, 0).chunk(TRANSCRIPT, Map.of()).size(),
+        store.searchBySource("weekly report", MemorySource.TRANSCRIPT.value(), 20, 0.0).size());
+    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+  }
+
+  @Test
+  void aPurgeDuringEmbeddingPreventsTheFinishedWriteFromReappearing() {
+    class PurgingModel extends FakeEmbeddingModel {
+      MarkdownFactStore store;
+
+      @Override
+      public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+        if (embedCalls == 0) {
+          assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+        }
+        return super.embedAll(segments);
+      }
+    }
+    var model = new PurgingModel();
+    model.store = freshStore(model);
+    model.store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+    assertEquals(0, model.store.indexStatus().total());
+    assertTrue(model.store.search("weekly report", 10, 0.0).isEmpty());
+  }
+
+  @Test
+  void aMissingCacheCannotLeaveDeletedChunksInMemory() throws IOException {
+    var store = freshStore(new FakeEmbeddingModel());
+    store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
+    Files.delete(tempDir.resolve(".embeddings.added.jsonl"));
+
+    assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
+    assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
   }
 
   /** An embedding model that always rejects, standing in for a provider outage. */

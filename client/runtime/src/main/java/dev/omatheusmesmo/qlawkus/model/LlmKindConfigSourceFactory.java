@@ -126,6 +126,9 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         if (PGVECTOR_PRESENT) {
             emitted.put("quarkus.langchain4j.pgvector.dimension", embDims);
         }
+        // Markdown needs the expected length without probing the provider on an offline boot.
+        emitted.put("qlawkus.embedding.vector-size", embKind.sendsDimensionsParam()
+                ? "${qlawkus.embedding.dimensions}" : embDims);
         if (embKind.sendsDimensionsParam()) {
             emitted.put("qlawkus.embedding.dimensions", embDims);
         }
