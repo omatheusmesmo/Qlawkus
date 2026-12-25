@@ -656,6 +656,21 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void sendFile_usesTheThreadChannelWhenProvided() {
+        var gateway = mockGateway();
+        MessageChannel thread = Mockito.mock(MessageChannel.class);
+        when(gateway.getChannelById(Snowflake.of("889"))).thenReturn(Mono.just(thread));
+        when(thread.createMessage(any(MessageCreateSpec.class))).thenReturn(Mono.just(Mockito.mock(Message.class)));
+        adapter.connect(Mono.just(gateway));
+
+        adapter.sendFile("777", Optional.of("889"), "report.csv", "text/csv", new byte[] {1})
+                .await().atMost(Duration.ofSeconds(5));
+
+        verify(gateway).getChannelById(Snowflake.of("889"));
+        verify(gateway, never()).getChannelById(Snowflake.of("777"));
+    }
+
+    @Test
     void sendFile_retriesAConnectionResetWithAFreshReadableBody() throws IOException {
         var gateway = mockGateway();
         MessageChannel channel = Mockito.mock(MessageChannel.class);

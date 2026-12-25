@@ -35,7 +35,7 @@ class LocalArtifactStore implements ArtifactLibrary {
     static final int MAX_COUNT = 25;
     static final long MAX_TOTAL_BYTES = 20L * 1024 * 1024;
     private static final String SUFFIX = ".artifact";
-    private static final int FORMAT_VERSION = 1;
+    private static final int FORMAT_VERSION = 2;
 
     private final Path directory;
     private final Clock clock;
@@ -175,6 +175,10 @@ class LocalArtifactStore implements ArtifactLibrary {
         if (header.destination() != null) {
             out.writeUTF(header.destination().providerId());
             out.writeUTF(header.destination().chatId());
+            out.writeBoolean(header.destination().threadId() != null);
+            if (header.destination().threadId() != null) {
+                out.writeUTF(header.destination().threadId());
+            }
         }
         out.writeUTF(handle.name());
         out.writeUTF(handle.mediaType());
@@ -183,11 +187,20 @@ class LocalArtifactStore implements ArtifactLibrary {
     }
 
     private static Header readHeader(DataInputStream in, UUID id) throws IOException {
-        if (in.readInt() != FORMAT_VERSION) {
+        int version = in.readInt();
+        if (version != 1 && version != FORMAT_VERSION) {
             throw new IOException("Unknown artifact format");
         }
         String owner = in.readUTF();
-        Destination destination = in.readBoolean() ? new Destination(in.readUTF(), in.readUTF()) : null;
+        Destination destination = null;
+        if (in.readBoolean()) {
+            String provider = in.readUTF();
+            String chat = in.readUTF();
+            // Version 1 cannot distinguish a parent chat from its threads. Allow owner downloads only.
+            if (version >= 2) {
+                destination = new Destination(provider, chat, in.readBoolean() ? in.readUTF() : null);
+            }
+        }
         String name = in.readUTF();
         String mediaType = in.readUTF();
         int size = in.readInt();
@@ -209,7 +222,7 @@ class LocalArtifactStore implements ArtifactLibrary {
         }
     }
 
-    record Destination(String providerId, String chatId) {
+    record Destination(String providerId, String chatId, String threadId) {
     }
 
     private record Header(ArtifactHandle handle, String owner, Destination destination) {

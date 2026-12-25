@@ -935,6 +935,11 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     @Override
+    public Uni<Void> sendFile(String channelId, Optional<String> threadId, String filename, String mediaType, byte[] bytes) {
+        return sendFile(threadId.orElse(channelId), filename, mediaType, bytes);
+    }
+
+    @Override
     public Uni<Void> sendFile(String channelId, String filename, String mediaType, byte[] bytes) {
         GatewayDiscordClient gateway = gatewayClient;
         if (gateway == null) {

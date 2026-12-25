@@ -79,7 +79,7 @@ public class ArtifactTool implements ApprovalSummary {
             if (content.isEmpty()) {
                 return "The artifact is unavailable in this conversation.";
             }
-            delivery.get().send(destination.providerId(), destination.chatId(), content.get())
+            delivery.get().send(destination.providerId(), destination.chatId(), destination.threadId(), content.get())
                     .await().atMost(Duration.ofMinutes(2));
             return "File delivered: " + content.get().handle().name() + ".";
         } catch (IOException | RuntimeException failure) {
@@ -91,7 +91,7 @@ public class ArtifactTool implements ApprovalSummary {
 
     private static Destination destination(AgentDeliveryContext.Snapshot origin) {
         return origin.memoryId() != null && origin.providerId() != null && origin.chatId() != null
-                ? new Destination(origin.providerId(), origin.chatId()) : null;
+                ? new Destination(origin.providerId(), origin.chatId(), origin.threadId()) : null;
     }
 
     @Override
