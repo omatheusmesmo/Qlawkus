@@ -459,6 +459,16 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void aThreadIsItsOwnDestinationForText() {
+        RestChannel thread = mockRestChannel();
+        when(thread.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("1")));
+
+        adapter.send("456", Optional.of("123"), "done").await().atMost(Duration.ofSeconds(3));
+
+        verify(thread).createMessage(any(MessageCreateRequest.class));
+    }
+
+    @Test
     void send_reusesAnEnforcedNonceWhenAConnectionDrops() {
         RestChannel channel = mockRestChannel();
         when(channel.createMessage(any(MessageCreateRequest.class)))

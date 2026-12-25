@@ -56,6 +56,7 @@ class SlackProviderAdapterTest {
         adapter.brand = BRAND;
         adapter.sessionThreads = new SlackSessionThreads(new InMemorySessionStore(), apiClient, config);
 
+        when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
         when(config.botToken()).thenReturn("xoxb-test-token");
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
@@ -113,6 +114,15 @@ class SlackProviderAdapterTest {
 
         assertTrue(json.contains("\"unfurl_links\":false"), json);
         assertTrue(json.contains("\"unfurl_media\":false"), json);
+    }
+
+    @Test
+    void send_rejectsAnUnsuccessfulResponseEvenWhenTheHttpCallSucceeded() {
+        when(apiClient.postMessage(any(), any()))
+                .thenReturn(new SlackApiClient.ApiResponse(false, null, "channel_not_found"));
+
+        assertThrows(IllegalStateException.class,
+                () -> adapter.send("C123", Optional.of(TS), "done").await().indefinitely());
     }
 
     @Test

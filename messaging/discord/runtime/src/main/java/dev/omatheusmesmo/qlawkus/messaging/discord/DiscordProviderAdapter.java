@@ -801,6 +801,11 @@ public class DiscordProviderAdapter implements MessagingProvider {
     }
 
     @Override
+    public Uni<Void> send(String channelId, Optional<String> threadId, String text) {
+        return send(threadId.orElse(channelId), text);
+    }
+
+    @Override
     public Uni<Void> send(String channelId, String text) {
         return postRequest(channelId, DiscordCardMessages.proseRequest(text, newNonce())).replaceWithVoid();
     }
