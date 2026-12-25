@@ -74,6 +74,7 @@ class SlackThreadTest {
                 Optional.empty(), "");
         adapter.sessionThreads = threads;
 
+        when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, "1700.0003", null));
         adapter.send("C1", Optional.of("1700.0002"), "done").await().indefinitely();
 
         ArgumentCaptor<SlackApiClient.PostMessageRequest> sent =

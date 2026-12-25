@@ -83,14 +83,10 @@ public class SlackProviderAdapter implements MessagingProvider {
     @Override
     public Uni<Void> send(String channel, Optional<String> threadId, String text) {
         return Uni.createFrom()
-                .item(() -> {
-                    apiClient.postMessage(
-                            bearer(),
-                            new SlackApiClient.PostMessageRequest(channel, text, threadId.orElse(null), true,
-                                    false, false));
-                    return null;
-                })
+                .item(() -> apiClient.postMessage(bearer(),
+                        new SlackApiClient.PostMessageRequest(channel, text, threadId.orElse(null), true, false, false)))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
+                .map(this::acknowledged)
                 .replaceWithVoid();
     }
 

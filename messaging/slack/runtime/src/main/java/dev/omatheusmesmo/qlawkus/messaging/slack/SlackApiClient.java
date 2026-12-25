@@ -37,7 +37,7 @@ public interface SlackApiClient {
     @Path("/chat.postMessage")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    void postMessage(
+    ApiResponse postMessage(
             @HeaderParam("Authorization") String authorization,
             PostMessageRequest request
     );

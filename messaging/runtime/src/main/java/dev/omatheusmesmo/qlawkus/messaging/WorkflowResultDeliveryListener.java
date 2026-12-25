@@ -16,6 +16,7 @@ import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
+import java.util.Optional;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -66,8 +67,8 @@ public class WorkflowResultDeliveryListener {
         if (event.threadId() != null) {
             String errorType;
             try {
-                var inThread = notificationService.sendTracked(event.providerId(), event.threadId(), event.response(),
-                        null).await().indefinitely();
+                var inThread = notificationService.sendTracked(event.providerId(), event.chatId(),
+                        Optional.of(event.threadId()), event.response(), null).await().indefinitely();
                 if (inThread.status() != NotificationService.DeliveryStatus.FAILED) {
                     return inThread;
                 }
