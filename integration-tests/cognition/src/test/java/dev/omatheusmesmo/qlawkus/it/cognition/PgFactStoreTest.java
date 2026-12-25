@@ -9,7 +9,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
@@ -18,10 +21,15 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+@ConnectWireMock
 class PgFactStoreTest {
+
+    WireMock wiremock;
 
     @Inject
     FactStore factStore;
@@ -39,6 +47,11 @@ class PgFactStoreTest {
     @Transactional
     void cleanup() {
         embeddingRepository.deleteAll();
+    }
+
+    @BeforeEach
+    void stubTheModel() {
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
     }
 
     @Test

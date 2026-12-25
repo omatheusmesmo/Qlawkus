@@ -5,6 +5,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -143,11 +145,11 @@ public class CognitionReconciler {
         long toFiles = 0;
         if (direction.toPg()) {
             for (FactRecord fact : files.loadAll()) {
-                if (embeddingRepository.existsByContentHash(FactChunker.factHash(fact.content()))) {
+                if (embeddingRepository.existsByContent(fact.content())) {
                     continue;
                 }
                 try {
-                    addFactToPg(fact.content(), fact.metadata());
+                    addFactToPg(fact);
                     toPg++;
                 } catch (RuntimeException e) {
                     Log.warn(skippedFactMessage(fact.id(), e), e);
@@ -155,10 +157,14 @@ public class CognitionReconciler {
             }
         }
         if (direction.toFiles()) {
+            Set<String> onDisk = files.loadAll().stream().map(fact -> FactChunker.factHash(fact.content()))
+                    .collect(Collectors.toSet());
             for (FactRow row : embeddingRepository.loadAllFacts()) {
-                String id = FactChunker.factHash(row.text());
-                if (!files.exists(id)) {
-                    files.write(id, row.text(), cleanMetadata(parseMetadata(row.metadataJson())));
+                Map<String, String> metadata = parseMetadata(row.metadataJson());
+                String hash = FactChunker.factHash(row.text());
+                String id = idOf(metadata.get(FactChunker.FACT_HASH), row.text());
+                if (!files.exists(id) && onDisk.add(hash)) {
+                    files.write(id, row.text(), cleanMetadata(metadata));
                     toFiles++;
                 }
             }
@@ -338,8 +344,15 @@ public class CognitionReconciler {
         return skillsConfig.roots().stream().map(Path::of).toList();
     }
 
-    private void addFactToPg(String content, Map<String, String> metadata) {
-        for (FactChunker.Chunk chunk : chunker.chunk(content, metadata)) {
+    /** The name a fact already has, unless its text was edited since it got it. */
+    private static String idOf(String saved, String content) {
+        return saved != null && FactChunker.isIdOf(saved, content) ? saved : FactChunker.factHash(content);
+    }
+
+    /** The row keeps the name of the file, because a purge removes the file by the hash of the row. */
+    private void addFactToPg(FactRecord fact) {
+        String hash = idOf(fact.id(), fact.content());
+        for (FactChunker.Chunk chunk : chunker.chunk(hash, fact.content(), fact.metadata())) {
             Metadata segmentMetadata = new Metadata();
             chunk.metadata().forEach((key, value) -> segmentMetadata.put(key, value == null ? "" : value));
             Embedding embedding = embeddingModel.embed(chunk.text()).content();

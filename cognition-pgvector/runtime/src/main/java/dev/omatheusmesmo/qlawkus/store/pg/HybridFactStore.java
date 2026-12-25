@@ -83,13 +83,12 @@ public class HybridFactStore implements FactStore {
 
     @Override
     public void store(String content, Map<String, Object> metadata) {
-        String factHash = FactChunker.factHash(content);
-        if (embeddingRepository.existsByContentHash(factHash)) {
-            Log.debugf("Fact already exists, skipping: %s", factHash);
+        if (embeddingRepository.existsByContent(content)) {
+            Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
             return;
         }
         Map<String, String> base = stringify(metadata);
-        files.write(factHash, content, base);
+        files.write(FactChunker.factHash(content), content, base);
         List<FactChunker.Chunk> chunks = chunker.chunk(content, base);
         meters.embedFact(chunks.size(), () -> {
             for (FactChunker.Chunk chunk : chunks) {

@@ -87,7 +87,7 @@ def write_facts(root, options):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / ".embeddings.json", "w", encoding="utf-8") as cache:
         for i, (text, fields) in enumerate(facts):
-            fact_id = hashlib.md5(text.encode()).hexdigest()
+            fact_id = hashlib.sha256(text.encode()).hexdigest()
             write(folder / f"{fact_id}.md", frontmatter(fields, text))
             cache.write(("{" if i == 0 else ",") + f'"{fact_id}#0":' + vectors.next(i % 100 == 0))
         cache.write("}")

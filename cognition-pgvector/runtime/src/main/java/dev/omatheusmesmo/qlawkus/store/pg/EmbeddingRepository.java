@@ -1,11 +1,8 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
@@ -17,6 +14,7 @@ import jakarta.transaction.Transactional;
 
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 
 @ApplicationScoped
@@ -214,26 +212,18 @@ public class EmbeddingRepository {
                 .toList();
     }
 
+    /** Whether the fact is stored, under its SHA-256 or under the MD5 that releases up to 0.11.2 gave it. */
     @Transactional
-    public boolean existsByContentHash(String hash) {
+    public boolean existsByContent(String content) {
         Object result = entityManagers.get().createNativeQuery(
-                "SELECT EXISTS(SELECT 1 FROM embeddings WHERE content_hash = ?1)")
-                .setParameter(1, hash)
+                "SELECT EXISTS(SELECT 1 FROM embeddings WHERE content_hash IN (?1, md5(CAST(?2 AS text))))")
+                .setParameter(1, FactChunker.factHash(content))
+                .setParameter(2, content)
                 .getSingleResult();
         return switch (result) {
             case Boolean b -> b;
             case Number n -> n.intValue() != 0;
             default -> false;
         };
-    }
-
-    public static String md5(String text) {
-        try {
-            var digest = MessageDigest.getInstance("MD5");
-            var bytes = digest.digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(bytes);
-        } catch (Exception e) {
-            throw new RuntimeException("MD5 algorithm not available", e);
-        }
     }
 }

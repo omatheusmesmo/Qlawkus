@@ -17,7 +17,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.UserMessage;
@@ -34,13 +37,18 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.pg.ChatMessageEntity;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.store.pg.Journal;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+@ConnectWireMock
 class EpisodicConsolidatorJobTest {
+
+    WireMock wiremock;
 
     @InjectMock
     ChatModel chatModel;
@@ -84,6 +92,11 @@ class EpisodicConsolidatorJobTest {
     @Transactional
     Journal findJournal(LocalDate date) {
         return Journal.findByDate(date);
+    }
+
+    @BeforeEach
+    void stubTheModel() {
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
     }
 
     @Test

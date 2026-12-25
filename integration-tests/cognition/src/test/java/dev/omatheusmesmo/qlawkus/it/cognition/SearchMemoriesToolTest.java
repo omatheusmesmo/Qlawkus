@@ -10,7 +10,10 @@ import jakarta.transaction.Transactional;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.segment.TextSegment;
@@ -19,10 +22,15 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusTestUtils;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+@ConnectWireMock
 class SearchMemoriesToolTest {
+
+    WireMock wiremock;
 
     @Inject
     SearchMemoriesTool searchMemoriesTool;
@@ -67,6 +75,11 @@ class SearchMemoriesToolTest {
             TextSegment seg = TextSegment.from(fact, metadata);
             embeddingStore.add(embeddingModel.embed(seg).content(), seg);
         }
+    }
+
+    @BeforeEach
+    void stubTheModel() {
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
     }
 
     @Test

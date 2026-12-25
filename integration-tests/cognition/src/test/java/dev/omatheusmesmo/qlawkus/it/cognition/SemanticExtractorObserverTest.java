@@ -17,7 +17,10 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.AiMessage;
@@ -34,11 +37,16 @@ import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
 import dev.omatheusmesmo.qlawkus.cognition.SemanticExtractorObserver;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGate;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
+@ConnectWireMock
 class SemanticExtractorObserverTest {
+
+    WireMock wiremock;
 
     @InjectMock
     ChatModel chatModel;
@@ -60,6 +68,11 @@ class SemanticExtractorObserverTest {
 
     @Inject
     Event<ChatCompletedEvent> chatCompleted;
+
+    @BeforeEach
+    void stubTheModel() {
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+    }
 
     @Test
     void onChatCompleted_gateSaysNo_modelIsNeverCalled() throws Exception {
