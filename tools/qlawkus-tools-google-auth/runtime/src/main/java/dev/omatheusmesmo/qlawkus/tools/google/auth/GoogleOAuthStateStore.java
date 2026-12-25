@@ -29,8 +29,12 @@ public class GoogleOAuthStateStore {
     private SecureRandom random;
     private final Map<String, GoogleOAuthState> inMemory = new ConcurrentHashMap<>();
 
+    private final GoogleAuthDatabase database;
+
     @Inject
-    GoogleAuthDatabase database;
+    public GoogleOAuthStateStore(GoogleAuthDatabase database) {
+        this.database = database;
+    }
 
     @PostConstruct
     void init() {

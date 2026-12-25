@@ -19,17 +19,20 @@ import io.quarkus.logging.Log;
 @Logged
 public class GoogleAuthTool {
 
-    @Inject
-    GoogleAuthorizationUrls authorizationUrls;
-
-    @Inject
-    CredentialVaultService vault;
-
-    @Inject
-    Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
+    private final GoogleAuthorizationUrls authorizationUrls;
+    private final CredentialVaultService vault;
+    private final Instance<GoogleAuthDeliveryContext> deliveryContextInstance;
 
     private volatile String lastAuthorizationStatus;
     private volatile Instant lastAuthorizationAt;
+
+    @Inject
+    public GoogleAuthTool(GoogleAuthorizationUrls authorizationUrls, CredentialVaultService vault,
+            Instance<GoogleAuthDeliveryContext> deliveryContextInstance) {
+        this.authorizationUrls = authorizationUrls;
+        this.vault = vault;
+        this.deliveryContextInstance = deliveryContextInstance;
+    }
 
     private String persistedNote(boolean hasRefreshToken) {
         if (!hasRefreshToken || vault.persistent()) {

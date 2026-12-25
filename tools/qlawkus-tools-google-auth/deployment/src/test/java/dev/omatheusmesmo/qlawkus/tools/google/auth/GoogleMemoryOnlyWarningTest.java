@@ -23,13 +23,11 @@ class GoogleMemoryOnlyWarningTest {
 
     @Test
     void aTokenThatCannotBeKeptWarnsWithOnlyTheMissingAliasesAndNeverTheValue() {
-        CredentialVaultService vault = VaultFixture.vault(false, true, Optional.of(PASSPHRASE), false);
         GoogleKeystoreCredential keystore = mock(GoogleKeystoreCredential.class);
         doThrow(new IllegalStateException("keystore is locked")).when(keystore).save(any());
-        vault.keystoreCredential = keystore;
         Scheduler scheduler = mock(Scheduler.class);
         when(scheduler.newJob(anyString())).thenReturn(mock(Scheduler.JobDefinition.class, RETURNS_SELF));
-        vault.scheduler = scheduler;
+        CredentialVaultService vault = VaultFixture.vault(false, true, Optional.of(PASSPHRASE), false, keystore, scheduler);
 
         try (CapturedLogs logs = new CapturedLogs()) {
             vault.onRefreshTokenCaptured(new RefreshTokenCapturedEvent("planted-refresh-token", "scope"));

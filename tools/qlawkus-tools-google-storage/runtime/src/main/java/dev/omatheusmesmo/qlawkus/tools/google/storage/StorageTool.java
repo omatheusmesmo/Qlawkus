@@ -28,19 +28,19 @@ import io.quarkus.logging.Log;
 @Logged
 public class StorageTool implements ConditionalTool {
 
-    @Inject
-    GoogleStorageConfig config;
+    private final GoogleStorageConfig config;
+    private final GoogleStorageRestClient storageClient;
+    private final GoogleStorageDownloadClient downloadClient;
+    private final GoogleApiExecutor apiExecutor;
 
     @Inject
-    @RestClient
-    GoogleStorageRestClient storageClient;
-
-    @Inject
-    @RestClient
-    GoogleStorageDownloadClient downloadClient;
-
-    @Inject
-    GoogleApiExecutor apiExecutor;
+    public StorageTool(GoogleStorageConfig config, @RestClient GoogleStorageRestClient storageClient,
+            @RestClient GoogleStorageDownloadClient downloadClient, GoogleApiExecutor apiExecutor) {
+        this.config = config;
+        this.storageClient = storageClient;
+        this.downloadClient = downloadClient;
+        this.apiExecutor = apiExecutor;
+    }
 
     @Override
     @NoClassInterceptors

@@ -46,15 +46,17 @@ public class SheetsTool implements ApprovalSummary, ConditionalTool {
     private static final String INSERT_ROWS = "INSERT_ROWS";
     private static final String APPEND_RESULT_UNKNOWN = "The append result is unknown. Check the sheet before retrying.";
 
-    @Inject
-    GoogleSheetsConfig config;
+    private final GoogleSheetsConfig config;
+    private final GoogleSheetsRestClient sheetsClient;
+    private final GoogleApiExecutor apiExecutor;
 
     @Inject
-    @RestClient
-    GoogleSheetsRestClient sheetsClient;
-
-    @Inject
-    GoogleApiExecutor apiExecutor;
+    public SheetsTool(GoogleSheetsConfig config, @RestClient GoogleSheetsRestClient sheetsClient,
+            GoogleApiExecutor apiExecutor) {
+        this.config = config;
+        this.sheetsClient = sheetsClient;
+        this.apiExecutor = apiExecutor;
+    }
 
     @Override
     @NoClassInterceptors

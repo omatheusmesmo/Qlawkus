@@ -35,17 +35,19 @@ public class GoogleAuthorizationUrls {
 
     private final AtomicBoolean consentRequired = new AtomicBoolean();
 
-    @Inject
-    GoogleAuthConfig config;
+    private final GoogleAuthConfig config;
+    private final GoogleOAuthStateStore stateStore;
+    private final CredentialVaultService vault;
+    private final Instance<GoogleScopes> googleScopesInstance;
 
     @Inject
-    GoogleOAuthStateStore stateStore;
-
-    @Inject
-    CredentialVaultService vault;
-
-    @Inject
-    Instance<GoogleScopes> googleScopesInstance;
+    public GoogleAuthorizationUrls(GoogleAuthConfig config, GoogleOAuthStateStore stateStore, CredentialVaultService vault,
+            Instance<GoogleScopes> googleScopesInstance) {
+        this.config = config;
+        this.stateStore = stateStore;
+        this.vault = vault;
+        this.googleScopesInstance = googleScopesInstance;
+    }
 
     /**
      * Whether an OAuth client is configured at all. Callers surface this as a diagnostic rather than

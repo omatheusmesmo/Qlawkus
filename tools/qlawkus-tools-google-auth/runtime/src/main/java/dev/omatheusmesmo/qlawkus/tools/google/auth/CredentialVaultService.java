@@ -28,35 +28,33 @@ public class CredentialVaultService {
     private static final String INVALID_GRANT = "invalid_grant";
     private static final Duration NOTICE_COOLDOWN = Duration.ofHours(24);
 
-    @Inject
-    GoogleVaultConfig vaultConfig;
-
-    @Inject
-    GoogleAuthConfig authConfig;
-
-    @Inject
-    @RestClient
-    GoogleDeviceFlowClient deviceFlowClient;
-
-    @Inject
-    Scheduler scheduler;
-
-    @Inject
-    GoogleAuthDatabase database;
-
-    @Inject
-    Instance<GoogleInvalidGrantNotifier> invalidGrantNotifier;
-
-    @Inject
-    GoogleKeystoreCredential keystoreCredential;
-
-    @Inject
-    GoogleTokenStorage storage;
-
-    @Inject
-    StartupWork startupWork;
+    private final GoogleVaultConfig vaultConfig;
+    private final GoogleAuthConfig authConfig;
+    private final GoogleDeviceFlowClient deviceFlowClient;
+    private final Scheduler scheduler;
+    private final GoogleAuthDatabase database;
+    private final Instance<GoogleInvalidGrantNotifier> invalidGrantNotifier;
+    private final GoogleKeystoreCredential keystoreCredential;
+    private final GoogleTokenStorage storage;
+    private final StartupWork startupWork;
 
     private volatile Clock clock = Clock.systemUTC();
+
+    @Inject
+    public CredentialVaultService(GoogleVaultConfig vaultConfig, GoogleAuthConfig authConfig,
+            @RestClient GoogleDeviceFlowClient deviceFlowClient, Scheduler scheduler, GoogleAuthDatabase database,
+            Instance<GoogleInvalidGrantNotifier> invalidGrantNotifier, GoogleKeystoreCredential keystoreCredential,
+            GoogleTokenStorage storage, StartupWork startupWork) {
+        this.vaultConfig = vaultConfig;
+        this.authConfig = authConfig;
+        this.deviceFlowClient = deviceFlowClient;
+        this.scheduler = scheduler;
+        this.database = database;
+        this.invalidGrantNotifier = invalidGrantNotifier;
+        this.keystoreCredential = keystoreCredential;
+        this.storage = storage;
+        this.startupWork = startupWork;
+    }
 
     public void useClock(Clock clock) {
         this.clock = clock == null ? Clock.systemUTC() : clock;

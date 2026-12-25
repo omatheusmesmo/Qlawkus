@@ -67,30 +67,29 @@ public class GoogleAuthorizationService {
         }
     }
 
-    @Inject
-    GoogleAuthConfig config;
+    private final GoogleAuthConfig config;
+    private final GoogleDeviceFlowClient oauthClient;
+    private final GoogleOAuthStateStore stateStore;
+    private final GoogleAuthorizationUrls urls;
+    private final Instance<GoogleScopes> googleScopesInstance;
+    private final Event<RefreshTokenCapturedEvent> refreshTokenEvent;
+    private final Event<OAuthCallbackCompletedEvent> callbackCompletedEvent;
+    private final CredentialVaultService vault;
 
     @Inject
-    @RestClient
-    GoogleDeviceFlowClient oauthClient;
-
-    @Inject
-    GoogleOAuthStateStore stateStore;
-
-    @Inject
-    GoogleAuthorizationUrls urls;
-
-    @Inject
-    Instance<GoogleScopes> googleScopesInstance;
-
-    @Inject
-    Event<RefreshTokenCapturedEvent> refreshTokenEvent;
-
-    @Inject
-    Event<OAuthCallbackCompletedEvent> callbackCompletedEvent;
-
-    @Inject
-    CredentialVaultService vault;
+    public GoogleAuthorizationService(GoogleAuthConfig config, @RestClient GoogleDeviceFlowClient oauthClient,
+            GoogleOAuthStateStore stateStore, GoogleAuthorizationUrls urls, Instance<GoogleScopes> googleScopesInstance,
+            Event<RefreshTokenCapturedEvent> refreshTokenEvent, Event<OAuthCallbackCompletedEvent> callbackCompletedEvent,
+            CredentialVaultService vault) {
+        this.config = config;
+        this.oauthClient = oauthClient;
+        this.stateStore = stateStore;
+        this.urls = urls;
+        this.googleScopesInstance = googleScopesInstance;
+        this.refreshTokenEvent = refreshTokenEvent;
+        this.callbackCompletedEvent = callbackCompletedEvent;
+        this.vault = vault;
+    }
 
     /**
      * Completes the authorization from the address the owner's browser ended on. Only an address whose
