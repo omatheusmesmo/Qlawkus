@@ -33,13 +33,11 @@ class WhatsAppWebhookSecurityTest {
 
     private final WhatsAppConfig config = mock(WhatsAppConfig.class);
     private final WhatsAppProviderAdapter adapter = mock(WhatsAppProviderAdapter.class);
-    private final WhatsAppWebhookResource resource = new WhatsAppWebhookResource();
+    private final WhatsAppWebhookResource resource = new WhatsAppWebhookResource(adapter, config,
+            JsonMapper.builder().build());
 
     @BeforeEach
     void setUp() {
-        resource.config = config;
-        resource.adapter = adapter;
-        resource.objectMapper = JsonMapper.builder().build();
         when(config.verifyToken()).thenReturn(VERIFY_TOKEN);
         when(adapter.mapEvent(any())).thenAnswer(invocation -> {
             WhatsAppEvent.Message msg = invocation.getArgument(0);

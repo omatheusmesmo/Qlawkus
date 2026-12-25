@@ -18,12 +18,14 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class TtsRouter {
 
-    @Inject
-    TtsConfig config;
+    private final TtsConfig config;
+    private final List<TtsClient> clients;
 
     @Inject
-    @All
-    List<TtsClient> clients;
+    public TtsRouter(TtsConfig config, @All List<TtsClient> clients) {
+        this.config = config;
+        this.clients = clients;
+    }
 
     public boolean enabled() {
         return config.enabled() && !config.providers().isEmpty();

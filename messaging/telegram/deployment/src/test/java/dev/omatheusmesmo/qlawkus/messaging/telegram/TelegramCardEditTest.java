@@ -30,11 +30,9 @@ class TelegramCardEditTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = mock(TelegramBotClient.class);
         TelegramConfig config = mock(TelegramConfig.class);
-        adapter.botClient = botClient;
-        adapter.config = config;
+        adapter = new TelegramProviderAdapter(config, botClient, null, null, null, null);
         when(config.botToken()).thenReturn(Optional.of(TOKEN));
     }
 

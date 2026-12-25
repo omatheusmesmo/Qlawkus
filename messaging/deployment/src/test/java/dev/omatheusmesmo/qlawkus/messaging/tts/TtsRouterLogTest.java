@@ -57,13 +57,11 @@ class TtsRouterLogTest {
     }
 
     private static TtsRouter router(TtsConfig.TtsProvider provider, TtsClient client) {
-        TtsRouter router = new TtsRouter();
         TtsConfig config = Mockito.mock(TtsConfig.class);
         when(config.enabled()).thenReturn(true);
         when(config.defaultLanguage()).thenReturn("pt");
         when(config.providers()).thenReturn(Map.of("pt", provider));
-        router.config = config;
-        router.clients = List.of(client);
+        TtsRouter router = new TtsRouter(config, List.of(client));
         return router;
     }
 

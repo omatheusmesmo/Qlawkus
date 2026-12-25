@@ -30,13 +30,10 @@ class TelegramWebhookSecurityTest {
     private final TelegramProviderAdapter adapter = mock(TelegramProviderAdapter.class);
     @SuppressWarnings("unchecked")
     private final Instance<ArtifactLibrary> artifacts = mock(Instance.class);
-    private final TelegramWebhookResource resource = new TelegramWebhookResource();
+    private final TelegramWebhookResource resource = new TelegramWebhookResource(adapter, config, artifacts);
 
     @BeforeEach
-    void configureResource() {
-        resource.config = config;
-        resource.adapter = adapter;
-        resource.artifacts = artifacts;
+    void acceptEveryUpdate() {
         when(adapter.receiveUpdate(any())).thenReturn(Uni.createFrom().item(new MessagingResponse("42", "")));
     }
 
@@ -107,9 +104,7 @@ class TelegramWebhookSecurityTest {
     @Test
     void registrationPassesTheConfiguredSecretAndLeavesPollingAlone() {
         var bot = mock(TelegramBotClient.class);
-        var registration = new TelegramWebhookRegistration();
-        registration.botClient = bot;
-        registration.config = config;
+        var registration = new TelegramWebhookRegistration(config, bot);
         var request = new TelegramBotClient.SetWebhookRequest(WEBHOOK_URL, SECRET);
         when(config.webhookSecretToken()).thenReturn(Optional.of(SECRET));
         when(config.mode()).thenReturn("polling", "webhook");

@@ -15,7 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport.NewSessionPlace;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -68,13 +70,11 @@ class SlackThreadTest {
 
     @Test
     void repliesCarryThreadTsWhenSending() {
-        SlackProviderAdapter adapter = new SlackProviderAdapter();
-        adapter.apiClient = apiClient;
-        adapter.config = config;
-        adapter.orchestrator = mock(dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator.class);
-        adapter.brand = new dev.omatheusmesmo.qlawkus.brand.BrandTokens("Qlawkus", "#F5821F", "#43A35F", "#C0392B",
-                Optional.empty(), "");
-        adapter.sessionThreads = threads;
+        SlackProviderAdapter adapter = new SlackProviderAdapter(config, apiClient,
+                mock(MessagingOrchestrator.class),
+                new BrandTokens("Qlawkus", "#F5821F", "#43A35F", "#C0392B",
+                        Optional.empty(), ""),
+                threads, null);
 
         when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, "1700.0003", null));
         adapter.send("C1", Optional.of("1700.0002"), "done").await().indefinitely();

@@ -22,14 +22,17 @@ public class TelegramWebhookResource {
 
     static final String SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
 
-    @Inject
-    TelegramProviderAdapter adapter;
+    private final TelegramProviderAdapter adapter;
+    private final TelegramConfig config;
+    private final Instance<ArtifactLibrary> artifacts;
 
     @Inject
-    TelegramConfig config;
-
-    @Inject
-    Instance<ArtifactLibrary> artifacts;
+    public TelegramWebhookResource(TelegramProviderAdapter adapter, TelegramConfig config,
+            Instance<ArtifactLibrary> artifacts) {
+        this.adapter = adapter;
+        this.config = config;
+        this.artifacts = artifacts;
+    }
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)

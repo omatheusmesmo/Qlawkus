@@ -31,26 +31,19 @@ import io.quarkiverse.langchain4j.observability.AiServiceSelector;
 @ApplicationScoped
 public class ToolProgressRouter {
 
-    @Inject
-    SecretRedactor redactor;
-
-    @Inject
-    PermissionPolicy permissions;
-
     private final Map<String, ToolProgressTurn> turns = new ConcurrentHashMap<>();
     private final Function<String, AccessClass> classifier;
+    private final SecretRedactor redactor;
 
-    public ToolProgressRouter() {
-        this.classifier = this::accessClassOf;
+    @Inject
+    public ToolProgressRouter(PermissionPolicy permissions, SecretRedactor redactor) {
+        this(toolName -> permissions.matrix().resolve(toolName).accessClass(), redactor);
     }
 
     /** A router that classifies tools with {@code classifier}, for tests that have no permission policy. */
-    public ToolProgressRouter(Function<String, AccessClass> classifier) {
+    public ToolProgressRouter(Function<String, AccessClass> classifier, SecretRedactor redactor) {
         this.classifier = classifier;
-    }
-
-    private AccessClass accessClassOf(String toolName) {
-        return permissions == null ? AccessClass.EXECUTE : permissions.matrix().resolve(toolName).accessClass();
+        this.redactor = redactor;
     }
 
     /** Records that the model asked for a tool in the turn of {@code memoryId}, when a turn is open for it. */

@@ -42,9 +42,7 @@ class SlackWebhookSecurityTest {
     void setUp() {
         adapter = mock(SlackProviderAdapter.class);
         config = mock(SlackConfig.class);
-        resource = new SlackWebhookResource();
-        resource.adapter = adapter;
-        resource.config = config;
+        resource = new SlackWebhookResource(adapter, config);
         resource.clock = Clock.fixed(NOW, ZoneOffset.UTC);
         when(config.signingSecret()).thenReturn(Optional.of(SECRET));
         when(adapter.mapEvent(any())).thenReturn(MessagingMessage.text("slack", "C1", "U1", "hello"));

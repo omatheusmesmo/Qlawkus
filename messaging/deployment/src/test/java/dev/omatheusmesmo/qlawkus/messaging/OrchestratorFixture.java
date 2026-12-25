@@ -37,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.session.SessionCompactionTracker;
 import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -52,7 +53,7 @@ final class OrchestratorFixture {
     Instance<AgentDeliveryContext> deliveryContextInstance = instanceOf(null);
     ProviderRegistry providerRegistry = mock(ProviderRegistry.class);
     ToolProgressSettings toolProgress = mock(ToolProgressSettings.class);
-    ToolProgressRouter progressRouter = new ToolProgressRouter();
+    ToolProgressRouter progressRouter = new ToolProgressRouter(name -> AccessClass.EXECUTE, null);
     MessagingAuthService authService = mock(MessagingAuthService.class);
     PreModelHandlers preModelHandlers = mock(PreModelHandlers.class);
     ApprovalCommands approvalCommands = mock(ApprovalCommands.class);

@@ -16,8 +16,7 @@ class TelegramPollerTest {
 
     @Test
     void pollOnce_advancesOffsetPastHighestUpdateId() {
-        TelegramPoller poller = new TelegramPoller();
-        poller.botClient = botClient;
+        TelegramPoller poller = new TelegramPoller(null, botClient, null);
         when(botClient.getUpdates("tok", 0, 25)).thenReturn(
                 new TelegramBotClient.GetUpdatesResponse(true,
                         List.of(new TelegramUpdate(5L, null), new TelegramUpdate(7L, null))));
@@ -27,10 +26,8 @@ class TelegramPollerTest {
 
     @Test
     void pollOnce_hands_a_button_press_to_the_adapter_and_ignores_empty_updates() {
-        TelegramPoller poller = new TelegramPoller();
         TelegramProviderAdapter adapter = Mockito.mock(TelegramProviderAdapter.class);
-        poller.botClient = botClient;
-        poller.adapter = adapter;
+        TelegramPoller poller = new TelegramPoller(null, botClient, adapter);
         TelegramUpdate press = new TelegramUpdate(9L, null,
                 new TelegramUpdate.TelegramCallbackQuery("cb", null, null, "qa:approve:x"));
         when(adapter.handleCallback(press)).thenReturn(Uni.createFrom().voidItem());
@@ -44,8 +41,7 @@ class TelegramPollerTest {
 
     @Test
     void pollOnce_emptyBatchKeepsOffset() {
-        TelegramPoller poller = new TelegramPoller();
-        poller.botClient = botClient;
+        TelegramPoller poller = new TelegramPoller(null, botClient, null);
         when(botClient.getUpdates("tok", 3, 25)).thenReturn(
                 new TelegramBotClient.GetUpdatesResponse(true, List.of()));
 

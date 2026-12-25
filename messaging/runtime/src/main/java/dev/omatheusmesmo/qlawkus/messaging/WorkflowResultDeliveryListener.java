@@ -24,14 +24,17 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class WorkflowResultDeliveryListener {
 
-    @Inject
-    NotificationService notificationService;
+    private final NotificationService notificationService;
+    private final TaskAudit audit;
+    private final CompositeCardDeliveryTarget deliveryTarget;
 
     @Inject
-    TaskAudit audit;
-
-    @Inject
-    CompositeCardDeliveryTarget deliveryTarget;
+    public WorkflowResultDeliveryListener(NotificationService notificationService, TaskAudit audit,
+            CompositeCardDeliveryTarget deliveryTarget) {
+        this.notificationService = notificationService;
+        this.audit = audit;
+        this.deliveryTarget = deliveryTarget;
+    }
 
     void onWorkflowResultReady(@ObservesAsync WorkflowResultReadyEvent event) {
         Log.infof("WorkflowResultDeliveryListener: delivering workflow result provider=%s chatId=%s responseLen=%d",

@@ -36,9 +36,9 @@ class ToolProgressRouterWorkTest {
 
     @BeforeEach
     void setUp() {
-        router = new ToolProgressRouter(name -> CLASSES.getOrDefault(name, AccessClass.EXECUTE));
-        router.redactor = mock(SecretRedactor.class);
-        when(router.redactor.redact(anyString())).thenAnswer(call -> call.getArgument(0));
+        SecretRedactor redactor = mock(SecretRedactor.class);
+        router = new ToolProgressRouter(name -> CLASSES.getOrDefault(name, AccessClass.EXECUTE), redactor);
+        when(redactor.redact(anyString())).thenAnswer(call -> call.getArgument(0));
     }
 
     @Test

@@ -15,11 +15,14 @@ import io.quarkus.runtime.StartupEvent;
 @ApplicationScoped
 public class MessagingAllowlistStartupWarnings {
 
-    @Inject
-    MessagingAuthConfig config;
+    private final MessagingAuthConfig config;
+    private final ProviderRegistry registry;
 
     @Inject
-    ProviderRegistry registry;
+    public MessagingAllowlistStartupWarnings(MessagingAuthConfig config, ProviderRegistry registry) {
+        this.config = config;
+        this.registry = registry;
+    }
 
     List<String> activeProviderIds;
 

@@ -20,13 +20,16 @@ public class ProviderRegistry implements TaskProviderAvailability {
 
     private static final long READY_POLL_MILLIS = 100;
 
-    @Inject
-    Instance<MessagingProvider> providers;
-
-    @Inject
-    MessagingConfig config;
+    private final Instance<MessagingProvider> providers;
+    private final MessagingConfig config;
 
     private final Map<String, MessagingProvider> active = new LinkedHashMap<>();
+
+    @Inject
+    public ProviderRegistry(Instance<MessagingProvider> providers, MessagingConfig config) {
+        this.providers = providers;
+        this.config = config;
+    }
 
     @PostConstruct
     void init() {

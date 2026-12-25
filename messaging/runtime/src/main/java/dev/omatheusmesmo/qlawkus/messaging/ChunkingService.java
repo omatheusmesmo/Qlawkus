@@ -9,10 +9,14 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class ChunkingService {
 
-    @Inject
-    ProviderRegistry providerRegistry;
+    private final ProviderRegistry providerRegistry;
 
     static final int DEFAULT_LIMIT = 4096;
+
+    @Inject
+    public ChunkingService(ProviderRegistry providerRegistry) {
+        this.providerRegistry = providerRegistry;
+    }
 
     public List<String> chunk(String text, String providerId) {
         if (text == null || text.isBlank()) {

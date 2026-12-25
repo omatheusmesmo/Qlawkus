@@ -29,24 +29,23 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 @ApplicationScoped
 public class SlackProviderAdapter implements MessagingProvider {
 
-    @Inject
-    SlackConfig config;
+    private final SlackConfig config;
+    private final SlackApiClient apiClient;
+    private final MessagingOrchestrator orchestrator;
+    private final BrandTokens brand;
+    private final SlackSessionThreads sessionThreads;
+    private final MessagingAuthService authService;
 
     @Inject
-    @RestClient
-    SlackApiClient apiClient;
-
-    @Inject
-    MessagingOrchestrator orchestrator;
-
-    @Inject
-    BrandTokens brand;
-
-    @Inject
-    SlackSessionThreads sessionThreads;
-
-    @Inject
-    MessagingAuthService authService;
+    public SlackProviderAdapter(SlackConfig config, @RestClient SlackApiClient apiClient, MessagingOrchestrator orchestrator,
+            BrandTokens brand, SlackSessionThreads sessionThreads, MessagingAuthService authService) {
+        this.config = config;
+        this.apiClient = apiClient;
+        this.orchestrator = orchestrator;
+        this.brand = brand;
+        this.sessionThreads = sessionThreads;
+        this.authService = authService;
+    }
 
     @Override
     public String providerId() {

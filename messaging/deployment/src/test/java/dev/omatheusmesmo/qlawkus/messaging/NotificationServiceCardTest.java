@@ -37,10 +37,8 @@ class NotificationServiceCardTest {
 
     @BeforeEach
     void setUp() {
-        service = new NotificationService();
         providerRegistry = mock(ProviderRegistry.class);
-        service.providerRegistry = providerRegistry;
-        service.chunkingService = mock(ChunkingService.class);
+        service = new NotificationService(providerRegistry, null, mock(ChunkingService.class), null);
     }
 
     @Test

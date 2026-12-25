@@ -16,11 +16,15 @@ import io.smallrye.config.Converters;
 @ApplicationScoped
 public class MessagingAuthService {
 
-    @Inject
-    MessagingAuthConfig config;
+    private final MessagingAuthConfig config;
 
     public static final String WILDCARD = "*";
     private static final Converter<List<String>> IDS = Converters.newCollectionConverter(value -> value, ArrayList::new);
+
+    @Inject
+    public MessagingAuthService(MessagingAuthConfig config) {
+        this.config = config;
+    }
 
     public boolean isAuthorized(MessagingMessage message) {
         List<String> allowed = listedIds(config.allowedUsers(), message.providerId());

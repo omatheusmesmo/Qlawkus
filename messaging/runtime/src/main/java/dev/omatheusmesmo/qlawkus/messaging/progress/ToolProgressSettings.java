@@ -19,10 +19,14 @@ public class ToolProgressSettings {
 
     static final String VERBOSE_COMMAND = "/verbose";
 
-    @Inject
-    MessagingConfig config;
+    private final MessagingConfig config;
 
     private final Map<String, ToolProgress> overrides = new ConcurrentHashMap<>();
+
+    @Inject
+    public ToolProgressSettings(MessagingConfig config) {
+        this.config = config;
+    }
 
     public static String key(String providerId, String chatId) {
         return providerId + ":" + chatId;

@@ -44,15 +44,11 @@ class TelegramCrewQuestionTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = mock(TelegramBotClient.class);
         orchestrator = mock(MessagingOrchestrator.class);
         authService = mock(MessagingAuthService.class);
         TelegramConfig config = mock(TelegramConfig.class);
-        adapter.botClient = botClient;
-        adapter.orchestrator = orchestrator;
-        adapter.authService = authService;
-        adapter.config = config;
+        adapter = new TelegramProviderAdapter(config, botClient, orchestrator, authService, null, null);
         when(config.botToken()).thenReturn(Optional.of(TOKEN));
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
         when(orchestrator.answer(any())).thenReturn(Uni.createFrom().item(TurnOutcome.ANSWERED));

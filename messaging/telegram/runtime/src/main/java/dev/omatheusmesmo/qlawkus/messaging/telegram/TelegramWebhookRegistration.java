@@ -20,12 +20,14 @@ public class TelegramWebhookRegistration {
 
     private static final Pattern SECRET_TOKEN = Pattern.compile("[A-Za-z0-9_-]{1,256}");
 
-    @Inject
-    TelegramConfig config;
+    private final TelegramConfig config;
+    private final TelegramBotClient botClient;
 
     @Inject
-    @RestClient
-    TelegramBotClient botClient;
+    public TelegramWebhookRegistration(TelegramConfig config, @RestClient TelegramBotClient botClient) {
+        this.config = config;
+        this.botClient = botClient;
+    }
 
     void start(@Observes StartupEvent ignored) {
         var secret = config.webhookSecretToken();

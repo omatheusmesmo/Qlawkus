@@ -13,9 +13,7 @@ class TtsRouterSpokenLanguagesTest {
 
     @Test
     void exposesOnlyProviderKeysThatAreLanguagesAndNormalizesTheDefault() {
-        TtsRouter router = new TtsRouter();
-        router.clients = List.of();
-        router.config = new TtsConfig() {
+        TtsRouter router = new TtsRouter(new TtsConfig() {
             @Override
             public boolean enabled() {
                 return true;
@@ -30,7 +28,7 @@ class TtsRouterSpokenLanguagesTest {
             public Map<String, TtsProvider> providers() {
                 return Map.of("en", provider(), "pt", provider(), "en_local", provider(), "pt_local", provider());
             }
-        };
+        }, List.of());
 
         TtsRouterSpokenLanguages spoken = new TtsRouterSpokenLanguages(router);
 

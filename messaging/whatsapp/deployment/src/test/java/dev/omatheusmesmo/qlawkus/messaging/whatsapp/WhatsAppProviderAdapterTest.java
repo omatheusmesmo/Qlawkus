@@ -38,14 +38,11 @@ class WhatsAppProviderAdapterTest {
 
     @BeforeEach
     void setUp() {
-        adapter = new WhatsAppProviderAdapter();
         apiClient = Mockito.mock(WhatsAppApiClient.class);
         config = Mockito.mock(WhatsAppConfig.class);
         orchestrator = Mockito.mock(MessagingOrchestrator.class);
 
-        adapter.apiClient = apiClient;
-        adapter.config = config;
-        adapter.orchestrator = orchestrator;
+        adapter = new WhatsAppProviderAdapter(config, apiClient, orchestrator);
 
         when(config.accessToken()).thenReturn("access-token");
         when(config.phoneNumberId()).thenReturn("phone-id");

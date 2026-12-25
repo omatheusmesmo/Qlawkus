@@ -29,10 +29,8 @@ class WorkflowResultDeliveryListenerThreadTest {
     @BeforeEach
     void setUp() {
         notifications = mock(NotificationService.class);
-        listener = new WorkflowResultDeliveryListener();
-        listener.notificationService = notifications;
-        listener.audit = mock(TaskAudit.class);
-        listener.deliveryTarget = mock(CompositeCardDeliveryTarget.class);
+        listener = new WorkflowResultDeliveryListener(notifications, mock(TaskAudit.class),
+                mock(CompositeCardDeliveryTarget.class));
         when(notifications.sendTracked(eq("discord"), eq("42"), anyString(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
         threadReply(DeliveryStatus.SENT);

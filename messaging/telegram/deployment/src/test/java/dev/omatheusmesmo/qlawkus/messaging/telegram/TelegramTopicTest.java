@@ -35,27 +35,26 @@ class TelegramTopicTest {
     private TelegramConfig config;
     private TelegramSessionTopics topics;
     private SessionStore store;
+    private MessagingOrchestrator orchestrator;
+    private MessagingAuthService authService;
 
     @BeforeEach
     void setUp() {
-        adapter = new TelegramProviderAdapter();
         botClient = mock(TelegramBotClient.class);
         config = mock(TelegramConfig.class);
         store = mock(SessionStore.class);
         topics = new TelegramSessionTopics(store, config, botClient);
-        adapter.botClient = botClient;
-        adapter.config = config;
-        adapter.orchestrator = mock(MessagingOrchestrator.class);
-        adapter.sessionTopics = topics;
+        orchestrator = mock(MessagingOrchestrator.class);
+        authService = mock(MessagingAuthService.class);
+        adapter = new TelegramProviderAdapter(config, botClient, orchestrator, authService, null, topics);
         when(config.botToken()).thenReturn(Optional.of("123:token"));
         when(config.topicsEnabled()).thenReturn(true);
-        when(adapter.orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+        when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
     }
 
     @Test
     void aResumeButtonKeepsItsOriginTopicAndIgnoresNonTopicReplyIds() {
-        adapter.authService = mock(MessagingAuthService.class);
-        when(adapter.authService.isAuthorized(any())).thenReturn(true);
+        when(authService.isAuthorized(any())).thenReturn(true);
         var owner = new TelegramUpdate.TelegramUser(7L, "Owner", null);
         for (boolean topic : List.of(true, false)) {
             var origin = new TelegramUpdate.TelegramMessage(10L, owner,
@@ -65,9 +64,9 @@ class TelegramTopicTest {
             adapter.handleCallback(new TelegramUpdate(12L, null, query)).await().indefinitely();
         }
 
-        verify(adapter.orchestrator).process(argThat(m -> "/resume task-invoices".equals(m.text())
+        verify(orchestrator).process(argThat(m -> "/resume task-invoices".equals(m.text())
                 && "7".equals(m.chatId()) && "42".equals(m.threadId())));
-        verify(adapter.orchestrator).process(argThat(m -> "/resume task-invoices".equals(m.text())
+        verify(orchestrator).process(argThat(m -> "/resume task-invoices".equals(m.text())
                 && "7".equals(m.chatId()) && m.threadId() == null));
     }
 
