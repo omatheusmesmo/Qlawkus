@@ -49,12 +49,16 @@ public class PrimaryChatGuard {
     static final List<Class<? extends Throwable>> NON_RETRYABLE =
             List.of(NonRetriableException.class, UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class);
 
+    // Local contention says nothing about the provider. Only the fallback policy depends on the workload.
+    private static final List<Class<? extends Throwable>> BREAKER_IGNORES =
+            concat(NON_RETRYABLE, BulkheadException.class);
+
     /**
      * {@code abortOn} also covers an already-open circuit: retrying into a breaker that just rejected
      * the call wastes the backoff budget on certain rejections, so this aborts straight to fallback.
      */
     static final List<Class<? extends Throwable>> RETRY_ABORTS_ON =
-            concat(concat(concat(NON_RETRYABLE, CircuitBreakerOpenException.class), ModelTimeoutException.class),
+            concat(concat(concat(BREAKER_IGNORES, CircuitBreakerOpenException.class), ModelTimeoutException.class),
                     MissingModelException.class);
 
     static List<Class<? extends Throwable>> concat(
@@ -110,7 +114,7 @@ public class PrimaryChatGuard {
                 .requestVolumeThreshold(config.retryMaxAttempts() + 1)
                 .failureRatio(1.0)
                 .delay(config.circuitBreakerResetTimeout().toMillis(), ChronoUnit.MILLIS)
-                .skipOn(NON_RETRYABLE)
+                .skipOn(BREAKER_IGNORES)
                 .done()
                 .withFallback()
                 .skipOn(rejectionAborts(workload))
@@ -131,7 +135,7 @@ public class PrimaryChatGuard {
         if (workloads.policy(workload).fallbackOnReject()) {
             return NON_RETRYABLE;
         }
-        return concat(NON_RETRYABLE, BulkheadException.class);
+        return BREAKER_IGNORES;
     }
 
     /**
