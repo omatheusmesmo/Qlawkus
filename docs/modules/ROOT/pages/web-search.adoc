@@ -32,12 +32,16 @@ with no endpoint configured, the application still boots and the tool explains w
 
 == Compose backend
 
-Both Compose stacks run a `searxng` service and start it with the agent, with web search already on:
+The full Compose stacks run a `searxng` service and start it with the agent, with web search already on:
 the agent service sets `QLAWKUS_WEB_SEARCH_ENABLED=true` and
 `QLAWKUS_WEB_SEARCH_BASE_URL=http://searxng:8080`. The service has no published host port and no
 dependency on PostgreSQL. Set `QLAWKUS_WEB_SEARCH_ENABLED=false` in `.env` to turn the tool off, or
 `QLAWKUS_WEB_SEARCH_BASE_URL` to point at another instance. Outside Compose the tool is on in the
 reference distribution but has no endpoint until `qlawkus.web-search.base-url` is set.
+
+With `--storage files`, Compose skips SearXNG. The agent leaves search out of its tool list while
+it is disabled. Set both `QLAWKUS_WEB_SEARCH_ENABLED=true` and `QLAWKUS_WEB_SEARCH_BASE_URL`
+to use your own instance.
 
 Changing either value in the console applies on the next restart of the agent.
 
