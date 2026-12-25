@@ -47,6 +47,7 @@ public class McpOAuthService {
     private final Duration timeout;
     private final McpEndpointPolicy endpoints;
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
+    private final SecureRandom random = new SecureRandom();
     private final Object[] tokenLocks = new Object[64];
 
     @Inject
@@ -317,7 +318,7 @@ public class McpOAuthService {
     private Object lock(String id) { return tokenLocks[(id.hashCode() & Integer.MAX_VALUE) % tokenLocks.length]; }
     private static String alias(McpConnection connection) { return "qlawkus.mcp.servers." + connection.id() + ".oauth.tokens"; }
     private static long now() { return Instant.now().getEpochSecond(); }
-    private static String random() { byte[] bytes = new byte[32]; new SecureRandom().nextBytes(bytes); return OidcCommonUtils.base64UrlEncode(bytes); }
+    private String random() { byte[] bytes = new byte[32]; random.nextBytes(bytes); return OidcCommonUtils.base64UrlEncode(bytes); }
     private static byte[] digest(String text) {
         try { return MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)); }
         catch (Exception failure) { throw new McpRegistryException("OAuth digest is unavailable"); }

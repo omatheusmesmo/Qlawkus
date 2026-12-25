@@ -23,6 +23,7 @@ public class AesEncryptor {
     private static final int ARGON2_MEMORY_KB = 65536;
     private static final int ARGON2_PARALLELISM = 4;
 
+    private final SecureRandom random = new SecureRandom();
     private final char[] passphrase;
 
     public AesEncryptor(String passphrase) {
@@ -32,10 +33,10 @@ public class AesEncryptor {
     public String encrypt(String plaintext) {
         try {
             byte[] salt = new byte[ARGON2_SALT_LENGTH];
-            new SecureRandom().nextBytes(salt);
+            random.nextBytes(salt);
 
             byte[] iv = new byte[GCM_IV_LENGTH];
-            new SecureRandom().nextBytes(iv);
+            random.nextBytes(iv);
 
             SecretKeySpec keySpec = deriveKey(salt);
 

@@ -32,7 +32,7 @@ public class PromptReplyLanguageDecision implements ReplyLanguageDecision {
             String answer = model.classify(json.writeValueAsString(input));
             if (answer == null || answer.length() > 256) return fallback;
             answer = answer.trim();
-            if (answer.matches("[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8})*")) return answer;
+            if (answer.matches("[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8}+)*+")) return answer;
             // Some registered models return a JSON object despite the code-only instruction.
             // Accept only the bounded, exact schema, never prose or an embedded code fragment.
             JsonNode result = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(answer);

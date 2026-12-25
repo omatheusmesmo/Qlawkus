@@ -71,7 +71,7 @@
 
     form.addEventListener("submit", event => {
         event.preventDefault();
-        request({
+        void request({
             method: "PUT",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
@@ -82,6 +82,6 @@
             })
         });
     });
-    refreshButton.addEventListener("click", () => request());
-    request();
+    refreshButton.addEventListener("click", () => void request());
+    void request();
 })();

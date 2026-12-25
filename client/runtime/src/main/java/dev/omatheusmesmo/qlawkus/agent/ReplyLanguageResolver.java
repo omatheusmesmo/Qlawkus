@@ -131,7 +131,7 @@ public class ReplyLanguageResolver {
     private static String normalize(String code) {
         if (code == null || code.length() > 35) return null;
         String normalized = code.trim().toLowerCase(Locale.ROOT);
-        if (!normalized.matches("[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*")) return null;
+        if (!normalized.matches("[a-z]{2,3}(?:[-_][a-z0-9]{2,8}+)*+")) return null;
         int separator = normalized.indexOf('-');
         if (separator < 0) separator = normalized.indexOf('_');
         return separator < 0 ? normalized : normalized.substring(0, separator);

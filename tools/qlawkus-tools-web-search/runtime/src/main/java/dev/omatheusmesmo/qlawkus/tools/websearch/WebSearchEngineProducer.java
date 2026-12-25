@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.tools.websearch;
 
 import dev.langchain4j.community.web.search.searxng.SearXNGWebSearchEngine;
 import dev.langchain4j.web.search.WebSearchEngine;
+import dev.omatheusmesmo.qlawkus.text.Trailing;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -47,7 +48,7 @@ public class WebSearchEngineProducer {
                     || uri.getUserInfo() != null || uri.getRawQuery() != null || uri.getRawFragment() != null) {
                 throw new IllegalArgumentException();
             }
-            return uri.toString().replaceAll("/+$", "");
+            return Trailing.without(uri.toString(), '/');
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("qlawkus.web-search.base-url must be an http(s) base URL without credentials, query or fragment.");
         }

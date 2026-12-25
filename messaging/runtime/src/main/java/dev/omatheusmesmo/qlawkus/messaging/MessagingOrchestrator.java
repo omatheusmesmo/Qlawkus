@@ -421,7 +421,7 @@ public class MessagingOrchestrator {
                 break;
             }
         }
-        String result = slug.toString().replaceAll("-+", "-").replaceAll("^-|-$", "");
+        String result = slug.toString().replaceAll("-+", "-").replaceAll("(?:^-)|(?:-$)", "");
         return (result.isBlank() ? "resposta" : result) + "." + VoiceAudio.extension(audio);
     }
 

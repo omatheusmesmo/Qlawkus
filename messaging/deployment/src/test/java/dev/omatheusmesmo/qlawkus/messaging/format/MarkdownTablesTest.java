@@ -63,4 +63,11 @@ class MarkdownTablesTest {
     private static void assertEquals(String expected, String actual) {
         org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
     }
+
+    @Test
+    void aVeryWideTableIsReadWithoutRunningOutOfStack() {
+        String table = "|" + " h |".repeat(20_000) + "\n|" + " --- |".repeat(20_000) + "\n|" + " c |".repeat(20_000);
+
+        assertFalse(MarkdownTables.flatten(table).contains("---"));
+    }
 }

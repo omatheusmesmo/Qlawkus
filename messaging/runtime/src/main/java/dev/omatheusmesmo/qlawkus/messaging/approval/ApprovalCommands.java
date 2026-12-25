@@ -25,7 +25,7 @@ public class ApprovalCommands {
 
     static final int MAX_IDS = 12;
 
-    private static final Pattern COMMAND = Pattern.compile("/(approve|deny)((?:\\s+\\S+)*)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern COMMAND = Pattern.compile("/(approve|deny)((?:\\s++\\S++)*+)", Pattern.CASE_INSENSITIVE);
     private static final String USAGE = "Usage: /approve <id> or /deny <id>.";
     private static final String UNKNOWN_BATCH = "That group of requests is no longer tracked, which happens after a "
             + "restart. Decide each request with /approve <id> or /deny <id>.";

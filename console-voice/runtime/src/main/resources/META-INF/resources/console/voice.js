@@ -714,12 +714,18 @@ function mountVoice(panel) {
         setSub("Threshold set for this room. " + modeHint());
     }
 
+    function microphoneError(name) {
+        var error = new Error(MIC_TEXT[name]);
+        error.name = name;
+        return error;
+    }
+
     function captureMicrophone(device) {
         if (!window.isSecureContext) {
-            return Promise.reject({ name: "InsecureContext" });
+            return Promise.reject(microphoneError("InsecureContext"));
         }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            return Promise.reject({ name: "Unsupported" });
+            return Promise.reject(microphoneError("Unsupported"));
         }
         var audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true };
         if (device) {
@@ -731,11 +737,11 @@ function mountVoice(panel) {
     function setupAudio(captured) {
         var AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx || typeof AudioWorkletNode === "undefined") {
-            return Promise.reject({ name: "AudioWorkletUnavailable" });
+            return Promise.reject(microphoneError("AudioWorkletUnavailable"));
         }
         audioContext = new AudioCtx();
         if (!audioContext.audioWorklet) {
-            return Promise.reject({ name: "AudioWorkletUnavailable" });
+            return Promise.reject(microphoneError("AudioWorkletUnavailable"));
         }
         return audioContext.audioWorklet.addModule(workletPath).then(function () {
             source = audioContext.createMediaStreamSource(captured);
@@ -767,7 +773,7 @@ function mountVoice(panel) {
             }
             return audioContext.resume ? audioContext.resume() : null;
         }, function () {
-            return Promise.reject({ name: "AudioWorkletUnavailable" });
+            return Promise.reject(microphoneError("AudioWorkletUnavailable"));
         });
     }
 
@@ -801,7 +807,7 @@ function mountVoice(panel) {
                 textOnly = true;
                 releaseAudio();
             })
-            .then(function () {
+            .finally(function () {
                 if (active) {
                     openSocket();
                 }

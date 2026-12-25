@@ -70,7 +70,7 @@ final class HtmlText {
         }
 
         String result() {
-            return out.toString().replaceAll("[ \\t]+\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
+            return out.toString().replaceAll("(?<![ \\t])[ \\t]++\\n", "\n").replaceAll("\\n{3,}", "\n\n").strip();
         }
 
         void children(Element element) {

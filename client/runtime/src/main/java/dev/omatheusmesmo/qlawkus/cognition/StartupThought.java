@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
@@ -11,6 +12,8 @@ import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * One sentence in which the agent reflects on its state after a start. It is written when somebody first asks for
@@ -56,8 +59,12 @@ public class StartupThought {
 
   private String write() {
     UserProfile owner = profiles.load();
-    String persona = souls.load().toSystemMessage() + (owner == null ? "" : "\n\n" + owner.toContextBlock());
-    String answer = model.chat(List.of(SystemMessage.from(persona), UserMessage.from(REQUEST))).aiMessage().text();
+    Soul soul = souls.load();
+    String persona = Stream.of(soul == null ? "" : soul.toSystemMessage(), owner == null ? "" : owner.toContextBlock())
+        .filter(block -> !block.isEmpty()).collect(Collectors.joining("\n\n"));
+    List<ChatMessage> messages = persona.isEmpty() ? List.of(UserMessage.from(REQUEST))
+        : List.of(SystemMessage.from(persona), UserMessage.from(REQUEST));
+    String answer = model.chat(messages).aiMessage().text();
     if (answer == null || answer.isBlank()) {
       throw new IllegalStateException("The model answered with no text.");
     }

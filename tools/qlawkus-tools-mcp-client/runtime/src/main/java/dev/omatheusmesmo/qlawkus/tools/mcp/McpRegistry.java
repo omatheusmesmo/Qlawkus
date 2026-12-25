@@ -38,9 +38,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
@@ -330,7 +333,11 @@ public class McpRegistry implements AutoCloseable {
           ToolExecutionResult remote;
           try {
             remote = call.get(config.callTimeout().toMillis(), TimeUnit.MILLISECONDS);
-          } catch (Exception failure) {
+          } catch (InterruptedException stopped) {
+            call.cancel(true);
+            Thread.currentThread().interrupt();
+            return error("MCP_TOOL_UNAVAILABLE");
+          } catch (ExecutionException | TimeoutException failure) {
             call.cancel(true);
             recycleIfUnhealthy(entry, handle);
             return error("MCP_TOOL_UNAVAILABLE");
@@ -346,7 +353,7 @@ public class McpRegistry implements AutoCloseable {
             text = text.replace(secret, "[redacted]");
           return ToolExecutionResult.builder()
               .resultText(McpOutput.render(entry.connection.id(), text, config.maxOutputChars())).build();
-        } catch (Exception failure) {
+        } catch (RuntimeException failure) {
           return error("MCP_TOOL_UNAVAILABLE");
         } finally {
           entry.call.release();
@@ -359,7 +366,9 @@ public class McpRegistry implements AutoCloseable {
     try {
       CompletableFuture.runAsync(handle.client()::checkHealth, operations)
           .get(config.discoveryTimeout().toMillis(), TimeUnit.MILLISECONDS);
-    } catch (Exception unhealthy) {
+    } catch (InterruptedException stopped) {
+      Thread.currentThread().interrupt();
+    } catch (ExecutionException | TimeoutException | RejectedExecutionException unhealthy) {
       entry.recycle(handle);
     }
   }

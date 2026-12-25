@@ -40,6 +40,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Iterator;
@@ -138,6 +139,7 @@ public class GitHubCommandBroker {
     SecretRedactor redactor;
 
     volatile Path privateConfigDirectory;
+    private final SecureRandom random = new SecureRandom();
     private volatile Path clientDirectory;
     private volatile Path emptyTemplateDirectory;
     private volatile Path agentCapabilityDirectory;
@@ -241,9 +243,9 @@ public class GitHubCommandBroker {
         return MessageDigest.isEqual(expected, digest(candidate));
     }
 
-    private static String newBrokerCapability() {
+    private String newBrokerCapability() {
         byte[] secret = new byte[32];
-        new SecureRandom().nextBytes(secret);
+        random.nextBytes(secret);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
     }
 
@@ -1900,7 +1902,7 @@ public class GitHubCommandBroker {
             return;
         }
         try (var paths = Files.walk(root)) {
-            paths.sorted((left, right) -> right.getNameCount() - left.getNameCount())
+            paths.sorted(Comparator.comparingInt(Path::getNameCount).reversed())
                     .forEach(path -> {
                         try {
                             Files.deleteIfExists(path);

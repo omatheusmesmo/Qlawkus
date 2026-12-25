@@ -2,9 +2,11 @@ package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class HtmlTextTest {
@@ -80,5 +82,13 @@ class HtmlTextTest {
     void anUnknownCharsetFallsBackInsteadOfFailing() {
         byte[] utf8 = "<p>olá</p>".getBytes(StandardCharsets.UTF_8);
         assertTrue(HtmlText.convert(utf8, "no-such-charset", "https://example.org/", false).body().contains("olá"));
+    }
+
+    @Test
+    void aPageFullOfSpacesIsConvertedInLinearTime() {
+        byte[] hostile = ("<pre>a" + " ".repeat(1_000_000) + "b</pre>").getBytes(StandardCharsets.UTF_8);
+
+        assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> HtmlText.convert(hostile, "utf-8", "https://example.org/", true));
     }
 }

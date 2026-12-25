@@ -27,6 +27,7 @@ class StartupThoughtTest {
 
   private final List<ChatRequest> requests = new ArrayList<>();
   private final Deque<String> answers = new ArrayDeque<>();
+  private final SoulStore souls = mock(SoulStore.class);
   private StartupThought thought;
 
   @BeforeEach
@@ -36,7 +37,6 @@ class StartupThoughtTest {
     soul.coreIdentity = "A careful assistant.";
     soul.currentState = "Waiting for work.";
     soul.mood = Mood.CURIOUS;
-    SoulStore souls = mock(SoulStore.class);
     when(souls.load()).thenReturn(soul);
     UserProfile owner = new UserProfile();
     owner.profile = "Speaks Portuguese.";
@@ -87,5 +87,16 @@ class StartupThoughtTest {
     assertThrows(IllegalStateException.class, thought::read);
 
     assertEquals("Ready.", thought.read());
+  }
+
+  @Test
+  void anAgentWithoutAPersonaStillThinksAboutItsOwner() {
+    when(souls.load()).thenReturn(null);
+    answers.add("Ready.");
+
+    assertEquals("Ready.", thought.read());
+
+    String persona = ((SystemMessage) requests.getFirst().messages().getFirst()).text();
+    assertTrue(persona.contains("Speaks Portuguese."), persona);
   }
 }

@@ -256,6 +256,25 @@ public class McpRegistryContractTest {
     }
 
     @Test
+    void anInterruptedCallKeepsTheInterruptAndTheConnection() throws Exception {
+        try (var server = new FakeMcpHttpServer(); var fixture = fixture()) {
+            fixture.registry.put(http("docs", server));
+            var tools = fixture.tools();
+            server.toolDelay = Duration.ofSeconds(3);
+            int sessions = server.count("initialize");
+
+            Thread.currentThread().interrupt();
+            var result = invoke(tools, "mcp_docs_slow", "wait");
+
+            assertTrue(Thread.interrupted(), "the caller must still see that it was interrupted");
+            assertTrue(result.isError());
+            server.toolDelay = Duration.ZERO;
+            assertEquals("echo:ok", body(invoke(tools, "mcp_docs_echo", "ok").resultText()));
+            assertEquals(sessions, server.count("initialize"), "a healthy connection must not be opened again");
+        }
+    }
+
+    @Test
     void outputAndAdvertisedToolLimitsAreEnforced() throws Exception {
         try (var server = new FakeMcpHttpServer(); var fixture = fixture("qlawkus.mcp.max-output-chars", "256")) {
             server.protocol.output = "x".repeat(2000);
