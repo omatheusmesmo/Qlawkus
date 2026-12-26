@@ -1,4 +1,6 @@
-"""How each product is started, asked and read. Every difference from its documented default is in `changes`."""
+"""How each product is started, asked and read. Every difference from its documented default is in `changes`.
+
+Only self-hosted agents: programs that use tools and act later on their own. A chat front end does another job."""
 
 import base64
 import json
@@ -142,41 +144,6 @@ class Hermes(Product):
         return {}
 
 
-class OpenWebUi(Product):
-    name = "Open WebUI"
-    image = "ghcr.io/open-webui/open-webui:v0.14.3"
-    source = "https://github.com/open-webui/open-webui"
-    license = "Open WebUI License"
-    documented = "https://docs.openwebui.com/getting-started/quick-start/"
-    port = 8080
-    ready_path = "/health"
-    data_path = "/app/backend/data"
-    steps = 2
-    changes = ["The provider comes from environment variables, the documented alternative to the settings page."]
-    token = None
-    entered = 0.0
-
-    def environment(self, model_url):
-        return {"OPENAI_API_BASE_URL": model_url, "OPENAI_API_KEY": KEY}
-
-    def sign_in(self, agent):
-        account = {"name": "Benchmark", "email": "benchmark@example.com", "password": SECRET}
-        self.enter(agent, "signup", account)
-
-    def new_conversation(self, agent):
-        """The sign-in expires within minutes, and signing in for every question would meet the rate limit."""
-        if time.monotonic() - self.entered > 300:
-            self.enter(agent, "signin", {"email": "benchmark@example.com", "password": SECRET})
-        return {}
-
-    def enter(self, agent, how, account):
-        self.token = agent.post_json(f"/api/v1/auths/{how}", account, {})["token"]
-        self.entered = time.monotonic()
-
-    def question(self, text):
-        return "/api/chat/completions", {"Authorization": f"Bearer {self.token}"}, chat(MODEL, text)
-
-
 def chat(model, text):
     return {"model": model, "stream": True, "messages": [{"role": "user", "content": text}]}
 
@@ -185,4 +152,4 @@ def basic(user, password):
     return "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
 
 
-ALL = {"qlawkus": Qlawkus, "openclaw": OpenClaw, "hermes": Hermes, "open-webui": OpenWebUi}
+ALL = {"qlawkus": Qlawkus, "openclaw": OpenClaw, "hermes": Hermes}

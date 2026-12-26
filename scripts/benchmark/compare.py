@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures self-hosted agents the same way, one at a time, on this machine.
 
-    scripts/benchmark/compare.py qlawkus openclaw hermes open-webui --out results.json
+    scripts/benchmark/compare.py qlawkus openclaw hermes --out results.json
     scripts/benchmark/compare.py --table results.json
     BENCHMARK_API_KEY=... scripts/benchmark/compare.py qlawkus --tasks 3 --provider https://.../v1 --model NAME
 
@@ -350,12 +350,15 @@ def turns(agent, server, options):
         times.append(first * 1000)
         time.sleep(options.gap)
         summaries.append(turn_summary(server.calls[before:], started, ended))
+    before = len(server.calls)
+    time.sleep(options.after)
+    late = [call for call in server.calls[before:] if call["kind"] == "chat"]
     typical = {key: statistics.mean(s[key] for s in summaries) for key in summaries[0]}
     offered = max((call["tools"] for call in server.calls if call["kind"] == "chat"), key=len)
     return {"prompt_tokens": typical["prompt_tokens"], "tools": typical["tools"], "tool_tokens": typical["tool_tokens"],
             "tool_sizes": dict(sorted(offered.items(), key=lambda size: -size[1])),
-            "tokens_per_turn": typical["tokens"],
-            "calls_per_turn": typical["chat_calls"] + typical["chat_calls_after"],
+            "tokens_per_turn": typical["tokens"] + sum(call["tokens"] for call in late) / options.turns,
+            "calls_per_turn": typical["chat_calls"] + typical["chat_calls_after"] + len(late) / options.turns,
             "first_text_ms": statistics.median(times), "first_text_max_ms": max(times),
             **agent.memory("after_turns"), "turns": summaries}
 
@@ -416,7 +419,7 @@ def measure(product, options):
         result["install_s"] = time.monotonic() - started
         result["version"] = version_of(product.image)
         if options.tasks:
-            result.update(do_tasks(agent, server, options.tasks, options.after_tasks))
+            result.update(do_tasks(agent, server, options.tasks, options.after))
             return result
         result.update(image_facts(product.image))
         starts = [agent.restart(options.drop_caches) for _ in range(options.starts)]
@@ -479,8 +482,8 @@ def main():
     parser.add_argument("--fresh", action="store_true", help="remove each image first, so the install includes it")
     parser.add_argument("--drop-caches", action="store_true")
     parser.add_argument("--tasks", type=int, default=0, metavar="ROUNDS", help="do the tasks this many times")
-    parser.add_argument("--after-tasks", type=float, default=120,
-                        help="seconds after the last task in which calls still count")
+    parser.add_argument("--after", type=float, default=120,
+                        help="seconds after the last turn or task in which calls still count")
     parser.add_argument("--provider", help="base URL of the provider, for --tasks")
     parser.add_argument("--model", help="model of that provider")
     parser.add_argument("--per-minute", type=float, default=30, help="most calls a minute to the provider")
