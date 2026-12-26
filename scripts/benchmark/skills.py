@@ -70,12 +70,26 @@ TURNS = {
                         "a pasta dist para o servidor com rsync e no fim confira se a página inicial responde 200.", [],
                         "Certo, sigo essa ordem."),
     },
+    "taught in few words": {
+        "standup": turn("When I say standup, list yesterday's commits and today's meetings in three bullets.", [],
+                        "Got it: yesterday's commits and today's meetings, in three bullets."),
+        "nota": turn("quando eu mandar um recibo, salva em recibos/ com a data no nome e soma no total do mês", [],
+                     "Combinado, vou salvar com a data no nome e somar no total do mês."),
+    },
     "worked out": {
         "3 steps, one failed": turn("Convert talk.mov to an mp4 that plays in the browser.", [
             ran("ffmpeg -i talk.mov talk.mp4", "plays without picture in Firefox: yuv444p", 0),
             ran("ffmpeg -i talk.mov -c:v libx264 -pix_fmt yuv420p -movflags +faststart talk.mp4", "ok"),
             ran("ffprobe -v error -show_entries stream=pix_fmt talk.mp4", "pix_fmt=yuv420p")],
             "Done. It needed yuv420p and faststart to play in the browser."),
+        "2 steps, printer": turn("Print the ticket.pdf on the office printer.", [
+            ran("lp ticket.pdf", "lp: Error - No default destination", 1),
+            ran("lp -d office-hp -o fit-to-page ticket.pdf", "request id is office-hp-12")],
+            "Sent. There is no default printer here, so it needs -d office-hp."),
+        "2 steps, tests": turn("roda os testes do projeto", [
+            ran("npm test", "Error: DATABASE_URL is not set", 1),
+            ran("docker compose up -d db && DATABASE_URL=postgres://localhost/test npm test", "42 passing")],
+            "Os 42 testes passaram. Eles precisam do banco no ar e de DATABASE_URL."),
         "4 steps": turn("The backup did not run last night. Find out why and fix it.", [
             ran("systemctl status backup.timer", "inactive (dead)"), ran("journalctl -u backup -n 20", "No space left on device"),
             ran("docker system prune -f", "Total reclaimed space: 21GB"),

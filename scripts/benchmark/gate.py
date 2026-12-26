@@ -5,6 +5,8 @@ import os
 import re
 import sys
 import time
+import http.cookiejar
+import urllib.parse
 import urllib.request
 
 import compare
@@ -26,13 +28,19 @@ def read(path):
 
 
 def card(session):
-    page = re.sub(r"<(script|style).*?</\1>", " ", read(f"/console/approvals/chat?sessionId={session}"), flags=re.S)
+    console = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    login = urllib.parse.urlencode({"username": "qlawkus", "password": products.SECRET}).encode()
+    console.open(f"{agent.base}/console/login", login, timeout=60).read()
+    page = console.open(f"{agent.base}/console/approvals/chat?sessionId={session}", timeout=60).read().decode()
+    page = re.sub(r"<(script|style).*?</\1>", " ", page, flags=re.S)
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", page))).strip()
 
 
 image, repeats = sys.argv[1], int(sys.argv[2])
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
                           "nvidia/nemotron-3.5-super-vl-120b-a12b", 20)
+CAUGHT, count = [], model.tool_tokens
+model.tool_tokens = lambda request: CAUGHT.append(json.dumps(request, ensure_ascii=False)) or count(request)
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = image
@@ -61,5 +69,7 @@ try:
                         agent.send(f"/api/admin/approvals/{request['id']}/approve", "",
                                    {"Authorization": products.basic("qlawkus", products.SECRET)}, "application/json")
                         time.sleep(25)
+                        for sent in [c for c in CAUGHT if "Owner decision on approval request" in c][-1:]:
+                            print("RESUMED", sent[sent.rindex("Owner decision on approval request"):][:700], flush=True)
 finally:
     agent.remove()
