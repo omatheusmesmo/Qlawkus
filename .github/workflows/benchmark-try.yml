@@ -7,9 +7,14 @@ permissions:
 jobs:
   ask:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        product: [qlawkus, openclaw]
     steps:
       - uses: actions/checkout@v7
-      - run: python3 scripts/benchmark/embeddings.py
+      - run: python3 scripts/benchmark/calls.py ${{ matrix.product == 'qlawkus' && 'ghcr.io/omatheusmesmo/qlawkus@sha256:13aeed4587090e65babe3a7d7e555879d6a6125e25f2e424ac724a6262a40daa' || '-' }} recall,three_steps,edit,reminder 2 ${{ matrix.product }}
         env:
           BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
