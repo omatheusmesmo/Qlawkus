@@ -103,7 +103,8 @@ class ApprovalSummaryCardTest {
         service = new ApprovalService(new FileApprovalStore(root, 100), config, tools, notifier,
                 text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),
                 AgentMeters.disabled(), Clock.fixed(Instant.parse("2026-11-20T10:00:00Z"), ZoneOffset.UTC),
-                ownerActions, tool -> level, summaries, memoryId -> languages.apply(memoryId));
+                ownerActions, tool -> level, summaries, memoryId -> languages.apply(memoryId),
+                memoryId -> languages.apply(memoryId));
     }
 
     @AfterEach

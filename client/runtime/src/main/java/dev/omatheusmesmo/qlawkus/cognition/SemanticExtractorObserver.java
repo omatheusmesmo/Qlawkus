@@ -55,7 +55,7 @@ public class SemanticExtractorObserver {
         if (!agentConfig.semanticExtractor().enabled())
             return;
         List<ChatMessage> exchange = LatestTurn.exchange(event.messages());
-        if (exchange.isEmpty())
+        if (exchange.isEmpty() || LatestTurn.startedByProgram(exchange).isPresent())
             return;
         if (!turnGates.worthIt(QUESTION, exchange))
             return;

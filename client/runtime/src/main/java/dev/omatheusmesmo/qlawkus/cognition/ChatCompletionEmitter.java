@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
@@ -37,12 +38,13 @@ public class ChatCompletionEmitter {
         this.chatCompleted = chatCompleted;
     }
 
+    /** Nobody asked for the turn of a scheduled task or a routine, so it is not read for facts, skills or achievements. */
     void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
         if (!event.completesTurn() || !tracks(event.memoryId()) || !isTurnComplete(event.messages())) {
             return;
         }
         List<ChatMessage> window = workingMemoryStore.getMessages(event.memoryId());
-        if (window.isEmpty()) {
+        if (window.isEmpty() || LatestTurn.startedByProgram(window).filter(ProgramMessage::recurring).isPresent()) {
             return;
         }
         Log.infof("Firing ChatCompletedEvent with %d messages from memoryId=%s",

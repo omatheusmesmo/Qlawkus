@@ -1,9 +1,17 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import jakarta.enterprise.event.Event;
 
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +21,9 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 
 /**
  * Turn-completion detection: a turn is complete only when a final (text) assistant message is
@@ -54,6 +65,31 @@ class ChatCompletionEmitterTest {
     void theHeartbeatConversationIsNotMinedForFactsOrSkills() {
         assertFalse(ChatCompletionEmitter.tracks(ConversationId.HEARTBEAT));
         assertTrue(ChatCompletionEmitter.tracks(ConversationId.SHARED));
+    }
+
+    @Test
+    void nothingIsLearnedFromTheTurnOfAScheduledTask() {
+        List<ChatMessage> owner = List.of(UserMessage.from("remind me tomorrow"), AiMessage.from("Scheduled."));
+        List<ChatMessage> due = List.of(owner.getFirst(), owner.getLast(),
+                UserMessage.from(ProgramMessage.SCHEDULED_TASK.opening() + "id). Remind the owner."),
+                AiMessage.from("Here is your reminder."));
+
+        assertEquals(List.of(new ChatCompletedEvent(owner)), fired(owner));
+        assertEquals(List.of(), fired(due));
+    }
+
+    private static List<ChatCompletedEvent> fired(List<ChatMessage> window) {
+        List<ChatCompletedEvent> events = new ArrayList<>();
+        WorkingMemoryStore store = mock(WorkingMemoryStore.class);
+        when(store.getMessages(ConversationId.SHARED)).thenReturn(window);
+        Event<ChatCompletedEvent> event = mock();
+        when(event.fireAsync(any())).thenAnswer(call -> {
+            events.add(call.getArgument(0));
+            return CompletableFuture.completedStage(null);
+        });
+        new ChatCompletionEmitter(store, event)
+                .onMessagesAppended(new MessagesAppendedEvent(ConversationId.SHARED, List.of(window.getLast())));
+        return events;
     }
 
     @Test

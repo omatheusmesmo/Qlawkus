@@ -8,6 +8,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class ReplyLanguageResolverTest {
     @Test
@@ -46,12 +48,31 @@ class ReplyLanguageResolverTest {
         assertEquals("pt", resolver.settledLanguage("owner"));
         assertEquals(List.of("Apaga o evento|null"), asked);
 
-        AgentReplyStyle next = resolver.resolve("owner", "Hello, delete it", AgentReplyStyle.DEFAULT);
-        assertEquals("pt", next.language());
-        assertFalse(next.languageRequired(), "the model may still follow the message");
-        assertFalse(next.systemContext().contains("Required language"), next.systemContext());
+        assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", "Hello, delete it", AgentReplyStyle.DEFAULT),
+                "the old language is not named to a model that reads a new message");
+        assertEquals("pt", resolver.lastDecided("owner"));
         assertEquals("en", resolver.settledLanguage("owner"));
         assertEquals(List.of("Apaga o evento|null", "Hello, delete it|pt"), asked);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ProgramMessage.class)
+    void aTurnTheProgramStartsFollowsTheLanguageOfTheOwner(ProgramMessage kind) {
+        List<String> asked = new ArrayList<>();
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            asked.add(message);
+            return "pt";
+        });
+        String program = "The owner's weekly" + kind.opening() + "id) and more";
+        assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", program, AgentReplyStyle.DEFAULT));
+
+        resolver.resolve("owner", "Me lembra de beber água", AgentReplyStyle.DEFAULT);
+        AgentReplyStyle style = resolver.resolve("owner", program, AgentReplyStyle.DEFAULT);
+
+        assertEquals("pt", style.language());
+        assertFalse(style.languageRequired(), "the task itself may ask for another language");
+        assertEquals("pt", resolver.settledLanguage("owner"));
+        assertEquals(List.of("Me lembra de beber água"), asked);
     }
 
     @Test

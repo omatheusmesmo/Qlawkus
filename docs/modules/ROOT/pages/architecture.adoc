@@ -122,10 +122,10 @@ to answer the owner's current language rather than copying the language of store
 retrieved documents or tool results. The reference app enables model-assisted selection.
 
 The decision is a call to the model, so a written message never makes it: the prompt tells the model
-to answer in the language of your message, and names the language already decided in that conversation,
-if there is one. The message is kept in memory, and the decision runs only when something needs the
-code, such as the text of an approval card. Live voice always waits for it, because the voice is chosen
-by the language.
+to answer in the language of your message. The message is kept in memory, and the decision runs only
+when something needs the code: the text of an approval card, or a turn you did not start yourself, such
+as a reminder or the rest of a task after you approve a call, which goes on in the language of your last
+message. Live voice always waits for it, because the voice is chosen by the language.
 
 == Workspace file reads
 

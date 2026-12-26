@@ -16,8 +16,8 @@ import io.quarkus.logging.Log;
  * <p>
  * The decision is a model call, so a written turn never makes it: the prompt already tells the model to answer in the
  * language of the owner's message. The message is kept instead, and {@link #settledLanguage} decides on it only when
- * something needs the code, such as the text of an approval card. Speech always decides: its voice is chosen by the
- * language.
+ * something needs the code: the text of an approval card, or a turn that a {@link ProgramMessage} started, whose text
+ * is not in the owner's language. Speech always decides: its voice is chosen by the language.
  */
 @ApplicationScoped
 public class ReplyLanguageResolver {
@@ -47,9 +47,7 @@ public class ReplyLanguageResolver {
         }
         String previous = lastDecided(conversation);
         if (requested.format() == AgentReplyStyle.Format.TEXT && recognizerHint == null && choices.isEmpty()) {
-            keep(conversation, new Known(previous, message == null || message.isBlank() ? null
-                    : message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS))));
-            return previous == null ? requested : new AgentReplyStyle(requested.format(), previous, false);
+            return written(conversation, message, requested, previous);
         }
         String selected = null;
         try {
@@ -68,6 +66,19 @@ public class ReplyLanguageResolver {
         if (selected != null)
             remember(conversation, selected);
         return new AgentReplyStyle(requested.format(), selected);
+    }
+
+    /** The language decided before is not named: nothing has told it apart from the language of this message. */
+    private AgentReplyStyle written(String conversation, String message, AgentReplyStyle requested, String previous) {
+        if (message == null || message.isBlank()) {
+            return requested;
+        }
+        if (ProgramMessage.of(message).isPresent()) {
+            String owners = settledLanguage(conversation);
+            return owners == null ? requested : new AgentReplyStyle(requested.format(), owners, false);
+        }
+        keep(conversation, new Known(previous, message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS))));
+        return requested;
     }
 
     public void forget(String conversation) {
@@ -89,7 +100,10 @@ public class ReplyLanguageResolver {
         }
     }
 
-    /** The language of the conversation, deciding now on its last written message when nothing has yet. */
+    /**
+     * The language of the conversation, deciding now on its last written message when nothing has yet. That is a call
+     * to the model, so a page that shows many conversations asks {@link #lastDecided}.
+     */
     public String settledLanguage(String conversation) {
         Known known = known(conversation);
         if (known == null || known.undecided() == null) {
@@ -109,7 +123,8 @@ public class ReplyLanguageResolver {
         return language;
     }
 
-    private String lastDecided(String conversation) {
+    /** The last language decided for the conversation, or {@code null}. Never calls the model. */
+    public String lastDecided(String conversation) {
         Known known = known(conversation);
         return known == null ? null : known.language();
     }

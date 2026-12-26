@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import java.util.List;
 
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+
 /**
  * The message that tells the agent how a gated call was decided, so the task it was in the middle of
  * can continue or be reported. The outcome summary is third-party text, so it is quoted as data. The
@@ -11,7 +13,7 @@ import java.util.List;
 final class ApprovalResumePrompt {
 
     static final int RELATED_MAX = 20;
-    static final String HEADER = "Owner decision on approval request ";
+    static final String HEADER = ProgramMessage.APPROVAL_DECISION.opening();
 
     private ApprovalResumePrompt() {
     }

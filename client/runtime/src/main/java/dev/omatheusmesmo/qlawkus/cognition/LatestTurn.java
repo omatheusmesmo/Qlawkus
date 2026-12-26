@@ -4,11 +4,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 
 /**
  * The turn that just ended, cut from the conversation {@link ChatCompletedEvent} carries. The event holds the whole
@@ -35,6 +37,13 @@ public final class LatestTurn {
             }
         }
         return turn;
+    }
+
+    /** Which program wrote the message that started the newest turn, empty when the owner did. */
+    static Optional<ProgramMessage> startedByProgram(Iterable<ChatMessage> conversation) {
+        return messages(conversation).stream().findFirst()
+                .map(asked -> ConversationFormatter.format(List.of(asked)))
+                .flatMap(ProgramMessage::of);
     }
 
     /** The newest user message and the final answer that followed it, without the tools in between. */

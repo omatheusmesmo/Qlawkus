@@ -75,6 +75,7 @@ Facts are written from several sources, each tagged so producers and purges neve
 
 What the `semantic-extractor` stores is deliberately narrow:
 
+* It reads only turns you started. The message of a scheduled task, a routine, the heartbeat or a resumed approval is written by the program, so nothing in it is a fact about you.
 * It reads only the latest exchange: the newest user message and the final answer that followed it. Earlier turns are not mined again, and tool results and system messages are never part of its input, so a listing returned by a tool or injected text cannot become a fact about the owner.
 * It stores only the lines the model returns as bullets (a `- ` prefix) that read as a sentence: at least 3 and at most 300 characters, containing a letter, and not starting with a bracket, brace, quote or backtick. A preamble, a code fence or a JSON reply therefore stores nothing, or only the bullets it contains.
 * It stores at most 10 facts per turn. Any further bullets are dropped, and the log counts them.
