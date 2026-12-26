@@ -74,7 +74,7 @@ jobs:
         env:
           IMAGE: ${{ inputs.image }}
         run: >-
-          scripts/benchmark/compare.py qlawkus openclaw hermes open-webui --image "$IMAGE"
+          scripts/benchmark/compare.py qlawkus openclaw hermes --image "$IMAGE"
           --fresh --drop-caches --rest-minutes 60 --out benchmark.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the raw results
@@ -103,7 +103,7 @@ jobs:
           ROUNDS: ${{ inputs.tasks }}
           MODEL: ${{ inputs.model }}
         run: >-
-          scripts/benchmark/compare.py qlawkus openclaw hermes open-webui --image "$IMAGE" --tasks "$ROUNDS"
+          scripts/benchmark/compare.py qlawkus openclaw hermes --image "$IMAGE" --tasks "$ROUNDS"
           --provider https://integrate.api.nvidia.com/v1 --model "$MODEL" --out benchmark-tasks.json
           | tee -a "$GITHUB_STEP_SUMMARY"
 

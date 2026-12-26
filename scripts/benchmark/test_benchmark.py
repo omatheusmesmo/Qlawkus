@@ -191,28 +191,29 @@ class SummaryTest(unittest.TestCase):
                                            result["task_waited_s"]))
         self.assertEqual([1, 1], [len(result["task_notes"]), result["task_calls_after"]])
 
+    def test_work_put_off_until_after_the_last_greeting_is_spread_over_the_greetings(self):
+        calls = []
+
+        def ask(_):
+            calls.append({"kind": "chat", "tokens": 10, "at": 1.0, "tools": {}})
+            return compare.model.REPLY, 0.1, 0.0, 2.0
+
+        def sleep(seconds):
+            if seconds == 120:
+                calls.append({"kind": "chat", "tokens": 30, "at": 9.0, "tools": {}})
+
+        options = types.SimpleNamespace(turns=2, gap=10, after=120)
+        with unittest.mock.patch.object(compare.time, "sleep", sleep):
+            result = compare.turns(types.SimpleNamespace(ask=ask, memory=lambda _: {}), types.SimpleNamespace(calls=calls),
+                                   options)
+
+        self.assertEqual((1.5, 25), (result["calls_per_turn"], result["tokens_per_turn"]))
+
     def test_a_stream_is_read_as_the_standard_says(self):
         stream = [b"event: note\n", b"data: one\n", b"\n", b"data:Done.\n", b"data:- first\n", b"\n",
                   b"data:  two words\r\n", b"\r\n", b": a comment\n", b"\n", b"data: cut short\n"]
         self.assertEqual([("note", "one"), (None, "Done.\n- first"), (None, " two words"), (None, "cut short")],
                          list(compare.events(stream)))
-
-    def test_an_old_sign_in_is_renewed(self):
-        class Asked:
-            paths = []
-
-            def post_json(self, path, payload, headers):
-                self.paths.append(path)
-                return {"token": f"token-{len(self.paths)}"}
-
-        product, agent = products.OpenWebUi(), Asked()
-        product.sign_in(agent)
-        product.new_conversation(agent)
-        self.assertEqual("Bearer token-1", product.question("Hi")[1]["Authorization"])
-        product.entered -= 301
-        self.assertEqual({}, product.new_conversation(agent))
-        self.assertEqual(["/api/v1/auths/signup", "/api/v1/auths/signin"], agent.paths)
-        self.assertEqual("Bearer token-2", product.question("Hi")[1]["Authorization"])
 
     def test_a_secret_in_a_log_is_not_printed(self):
         log = "setup token abc_DEF-123, or open http://localhost:8080/console?token=abc_DEF-123 now"
