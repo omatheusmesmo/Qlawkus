@@ -10,6 +10,6 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
-      - run: python3 scripts/benchmark/wording.py ghcr.io/omatheusmesmo/qlawkus:dev 3
+      - run: python3 scripts/benchmark/embeddings.py
         env:
           BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
