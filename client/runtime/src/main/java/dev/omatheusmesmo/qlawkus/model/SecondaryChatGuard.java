@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.model;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -73,10 +74,10 @@ public class SecondaryChatGuard {
                 .requestVolumeThreshold(RETRIES + 1)
                 .failureRatio(1.0)
                 .delay(config.circuitBreakerResetTimeout().toMillis(), ChronoUnit.MILLIS)
-                .skipOn(ModelScope.BudgetExhausted.class)
+                .skipOn(List.of(ModelScope.BudgetExhausted.class, AbandonedCallException.class))
                 .done()
                 .withFallback()
-                .skipOn(ModelScope.BudgetExhausted.class)
+                .skipOn(List.of(ModelScope.BudgetExhausted.class, AbandonedCallException.class))
                 .handler(this::onFallback)
                 .done()
                 .build();
