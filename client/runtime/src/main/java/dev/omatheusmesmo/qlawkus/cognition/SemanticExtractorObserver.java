@@ -85,14 +85,8 @@ public class SemanticExtractorObserver {
 
             String extractionPrompt = """
                     Extract factual information and user preferences from this conversation.
-                    Return each fact as a separate line prefixed with '- '. If no facts or preferences are present, return nothing.
+                    Return each fact as a separate line prefixed with '- ': one short sentence about the user that will still matter in another conversation, such as who they are, the people in their life, what they do, like or avoid, how they want things done, and their plans and dates. Use only what the user said. What they ask for at this moment, what was answered and what was done to a file are not facts about them. If there is nothing to keep, return nothing at all.
                     Do not return statements about whether a tool, login, service or build is currently working or authenticated: they describe one moment of one task, not the user.
-
-                    Examples:
-                    - User prefers dark theme in IDE
-                    - User works with Java and Quarkus
-                    - User's name is Matheus
-                    - User dislikes var keyword in Java
 
                     Conversation:
                     %s"""
