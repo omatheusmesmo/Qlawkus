@@ -21,6 +21,12 @@ public class RememberFactTool {
             + "build works right now, which can change within the task. Keep it in mind for this task only, and "
             + "remember what is durable about the owner instead.";
 
+    static final String NAME = "rememberFact";
+
+    /** How the answer starts once something the owner said is stored, which the pass after the turn looks for. */
+    static final String STORED = "Stored in long-term memory: ";
+    static final String STORED_FOR_DAYS = "Stored in long-term memory for a few days: ";
+
     private final FactStore factStore;
     private final AgentDeliveryContext delivery;
     private final TransientStateGuard transientState;
@@ -64,12 +70,13 @@ public class RememberFactTool {
         }
         try {
             Instant now = Instant.now();
+            FactOrigin kept = FactOrigin.parse(origin, FactOrigin.OWNER);
             factStore.store(fact, lifetimes.stamp(Map.of(
                     "source", MemorySource.REMEMBER_TOOL.value(),
-                    FactStore.STORED_AT, now.toString()), FactOrigin.parse(origin, FactOrigin.OWNER), now));
+                    FactStore.STORED_AT, now.toString()), kept, now));
             Log.info("RememberFactTool: stored a fact");
             Log.debugf("RememberFactTool: stored fact='%s'", fact);
-            return "Stored in long-term memory: " + fact;
+            return (kept == FactOrigin.OBSERVED ? STORED_FOR_DAYS : STORED) + fact;
         } catch (Exception e) {
             Log.errorf(e, "RememberFactTool: failed to store fact");
             return "Failed to store the fact: " + e.getMessage();
