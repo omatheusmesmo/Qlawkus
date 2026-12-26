@@ -52,7 +52,7 @@ import io.smallrye.faulttolerance.api.TypedGuard;
 public class PrimaryChatGuard {
 
     static final List<Class<? extends Throwable>> NON_RETRYABLE = List.of(NonRetriableException.class,
-            UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class);
+            UnsupportedFeatureException.class, ModelScope.BudgetExhausted.class, AbandonedCallException.class);
 
     // Local contention says nothing about the provider. Only the fallback policy depends on the workload.
     private static final List<Class<? extends Throwable>> BREAKER_IGNORES = concat(NON_RETRYABLE, BulkheadException.class);

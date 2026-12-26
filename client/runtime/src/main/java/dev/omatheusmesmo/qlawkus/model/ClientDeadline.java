@@ -9,6 +9,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
 
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import io.smallrye.faulttolerance.api.TypedGuard;
 
 /**
@@ -38,9 +39,11 @@ public final class ClientDeadline {
     private static final String OPENAI = "openai";
 
     private final TypedGuard<ChatResponse> guard;
+    private final Duration timeout;
 
-    private ClientDeadline(TypedGuard<ChatResponse> guard) {
+    private ClientDeadline(TypedGuard<ChatResponse> guard, Duration timeout) {
         this.guard = guard;
+        this.timeout = timeout;
     }
 
     /**
@@ -54,7 +57,7 @@ public final class ClientDeadline {
                 .map(OPENAI::equalsIgnoreCase)
                 .orElse(true);
         if (!openAi) {
-            return new ClientDeadline(null);
+            return new ClientDeadline(null, null);
         }
         Duration timeout = config.getOptionalValue(OPENAI_TIMEOUT.formatted(modelName), Duration.class)
                 .or(() -> config.getOptionalValue(OPENAI_DEFAULT_TIMEOUT, Duration.class))
@@ -63,7 +66,7 @@ public final class ClientDeadline {
         long millis = timeout.plus(MARGIN).toMillis();
         return new ClientDeadline(TypedGuard.create(ChatResponse.class)
                 .withTimeout().duration(millis, ChronoUnit.MILLIS).done()
-                .build());
+                .build(), timeout);
     }
 
     public boolean active() {
@@ -74,10 +77,21 @@ public final class ClientDeadline {
         if (!active()) {
             return call.get();
         }
+        long started = System.nanoTime();
         try {
             return guard.get(call::get);
-        } catch (TimeoutException timeout) {
-            throw new ModelTimeoutException(timeout);
+        } catch (TimeoutException late) {
+            throw new ModelTimeoutException(late);
+        } catch (RuntimeException failure) {
+            if (isInterrupted(failure) && System.nanoTime() - started < timeout.toNanos()) {
+                throw new AbandonedCallException(failure);
+            }
+            throw failure;
         }
+    }
+
+    /** An interrupt from the client's own timeout looks the same, but never comes before that timeout. */
+    private static boolean isInterrupted(Throwable failure) {
+        return FailureChain.first(failure, InterruptedException.class).isPresent();
     }
 }

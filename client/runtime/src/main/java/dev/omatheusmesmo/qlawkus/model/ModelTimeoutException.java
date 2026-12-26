@@ -47,8 +47,8 @@ public final class ModelTimeoutException extends RuntimeException {
     static <T> T guarding(Supplier<T> call) {
         try {
             return call.get();
-        } catch (ModelTimeoutException timeout) {
-            throw timeout;
+        } catch (ModelTimeoutException | AbandonedCallException known) {
+            throw known;
         } catch (RuntimeException failure) {
             if (isTimeout(failure)) {
                 throw new ModelTimeoutException(failure);
