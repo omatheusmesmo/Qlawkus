@@ -54,6 +54,7 @@ class RecalledFactDateTest {
 
         String text = sent.singleText();
         assertTrue(text.contains("the latest stored_at is right"), text);
+        assertTrue(text.contains("leave stored_at and this note out of the answer"), text);
         assertTrue(text.contains("room 12\nsource: remember-tool\nstored_at: 2026-01-10T09:00:00Z"), text);
         assertTrue(text.contains("room 34\nsource: remember-tool\nstored_at: 2026-03-02T09:00:00Z"), text);
         assertTrue(text.contains("likes tea\nsource: remember-tool"), text);
