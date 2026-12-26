@@ -19,6 +19,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -289,8 +290,18 @@ public class MarkdownFactStore implements FactStore {
 
     @Override
     public List<FactView> listFacts(int limit) {
-        if (limit <= 0)
-            return List.of();
+        return newest(limit)
+                .map(fact -> new FactView(fact.content(), fact.metadata().get("source"), fact.metadata().get(FactOrigin.KEY),
+                        FactExpiry.validUntil(fact.metadata()).orElse(null)))
+                .toList();
+    }
+
+    @Override
+    public List<TextSegment> newestFacts(int limit) {
+        return newest(limit).map(fact -> segment(fact.content(), fact.metadata())).toList();
+    }
+
+    private Stream<MarkdownFactFiles.FactRecord> newest(int limit) {
         record DatedFact(Instant saved, MarkdownFactFiles.FactRecord fact) {
         }
         return files.loadAll().stream()
@@ -301,11 +312,8 @@ public class MarkdownFactStore implements FactStore {
                 })
                 .map(fact -> new DatedFact(savedAt(fact.metadata()), fact))
                 .sorted(Comparator.comparing(DatedFact::saved).reversed().thenComparing(item -> item.fact().id()))
-                .limit(limit)
-                .map(DatedFact::fact)
-                .map(fact -> new FactView(fact.content(), fact.metadata().get("source"), fact.metadata().get(FactOrigin.KEY),
-                        FactExpiry.validUntil(fact.metadata()).orElse(null)))
-                .toList();
+                .limit(Math.max(0, limit))
+                .map(DatedFact::fact);
     }
 
     private static Instant savedAt(Map<String, String> metadata) {

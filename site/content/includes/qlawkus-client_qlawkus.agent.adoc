@@ -574,6 +574,27 @@ endif::add-copy-button-to-env-var[]
 |double
 |`+++0.7+++`
 
+a| [[qlawkus-client_qlawkus-agent-active-memory-outage-results]] [.property-path]##link:#qlawkus-client_qlawkus-agent-active-memory-outage-results[`+++qlawkus.agent.active-memory.outage-results+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.active-memory.outage-results+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How many facts a turn, or a `searchMemories` call, gets while the lookup fails because the embedding model is down. They are chosen by the words they share with the question and by how new they are, which is less precise, so there are more of them than `max-results()`. `0` recalls nothing instead.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_ACTIVE_MEMORY_OUTAGE_RESULTS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_ACTIVE_MEMORY_OUTAGE_RESULTS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++20+++`
+
 a| [[qlawkus-client_qlawkus-agent-transcript-archive-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-transcript-archive-enabled[`+++qlawkus.agent.transcript-archive.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.transcript-archive.enabled+++[]

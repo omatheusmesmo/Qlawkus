@@ -32,8 +32,9 @@ import io.quarkus.arc.Arc;
  *
  * <p>
  * Wired as the {@code retrievalAugmentor} of the agent AI service. Config-gated via
- * {@code qlawkus.agent.active-memory.*}; when disabled it injects nothing, and a failed
- * lookup costs the recalled facts and never the reply ({@link BestEffortRetriever}).
+ * {@code qlawkus.agent.active-memory.*}; when disabled it injects nothing. When the
+ * lookup fails the facts are chosen without vectors ({@link OutageRetriever}), and a failure of that too costs the
+ * recalled facts and never the reply ({@link BestEffortRetriever}).
  */
 @ApplicationScoped
 public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
@@ -67,13 +68,13 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
         if (enabled) {
             EmbeddingStore<TextSegment> store = Arc.container().instance(FactStore.class).get().embeddingStore();
             EmbeddingModel model = Arc.container().instance(EmbeddingModel.class).get();
-            retriever = EmbeddingStoreContentRetriever.builder()
+            retriever = new OutageRetriever(EmbeddingStoreContentRetriever.builder()
                     .embeddingStore(store)
                     .embeddingModel(model)
                     .maxResults(maxResults)
                     .minScore(minScore)
                     .filter(metadataKey("source").isNotEqualTo(MemorySource.TRANSCRIPT.value()))
-                    .build();
+                    .build(), Arc.container().instance(OutageRecall.class).get());
         } else {
             retriever = query -> List.of();
         }

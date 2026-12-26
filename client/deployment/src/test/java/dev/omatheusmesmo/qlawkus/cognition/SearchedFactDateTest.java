@@ -36,8 +36,9 @@ class SearchedFactDateTest {
         facts.store("The dentist is in room 34", Map.of("source", "remember-tool", "stored_at", "2026-03-02T09:00:00Z"));
         facts.store("The owner likes tea", Map.of("source", "semantic-extractor"));
 
-        SearchMemoriesTool tool = new SearchMemoriesTool(facts, fiveResults(), new AgentDeliveryContext(),
-                mock(WorkerMemoryPolicy.class));
+        AgentConfig config = fiveResults();
+        SearchMemoriesTool tool = new SearchMemoriesTool(facts, config, new AgentDeliveryContext(),
+                mock(WorkerMemoryPolicy.class), new OutageRecall(facts, config));
 
         assertEquals(Set.of("The dentist is in room 12 (saved 2026-01-10T09:00:00Z)",
                 "The dentist is in room 34 (saved 2026-03-02T09:00:00Z)",

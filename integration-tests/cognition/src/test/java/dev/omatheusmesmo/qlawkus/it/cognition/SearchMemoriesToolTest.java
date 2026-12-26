@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,6 +80,7 @@ class SearchMemoriesToolTest {
 
     @BeforeEach
     void stubTheModel() {
+        wiremock.resetMappings();
         QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
     }
 
@@ -99,6 +101,24 @@ class SearchMemoriesToolTest {
         List<String> results = searchMemoriesTool.searchMemories("User's dentist is in room 34");
 
         assertTrue(results.contains("User's dentist is in room 34 (saved 2026-03-02T09:00:00Z)"), results.toString());
+    }
+
+    @Test
+    void searchMemories_findsAFactByItsWordsWhileTheEmbeddingModelIsDown() {
+        for (String day : List.of("01", "02", "03")) {
+            TextSegment fact = TextSegment.from("User's dentist said " + day, new Metadata().put("source", "remember-tool")
+                    .put("stored_at", "2026-03-" + day + "T09:00:00Z"));
+            embeddingStore.add(embeddingModel.embed(fact).content(), fact);
+        }
+        seedFacts();
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
+                .willReturn(WireMock.badRequest().withBody("{\"detail\":\"DEGRADED function cannot be invoked\"}")));
+
+        List<String> results = searchMemoriesTool.searchMemories("what did my dentist say?");
+
+        assertEquals(List.of("User's dentist said 03 (saved 2026-03-03T09:00:00Z)",
+                "User's dentist said 02 (saved 2026-03-02T09:00:00Z)",
+                "User's dentist said 01 (saved 2026-03-01T09:00:00Z)"), results.subList(0, 3));
     }
 
     @Test

@@ -133,6 +133,11 @@ public class PgFactStore implements FactStore {
     }
 
     @Override
+    public List<TextSegment> newestFacts(int limit) {
+        return embeddingRepository.newestFacts(limit);
+    }
+
+    @Override
     public long purgeNearDuplicates(double maxCosineDistance, BiPredicate<String, String> sameFact) {
         return reviewDuplicates(maxCosineDistance, DuplicateReview.unlimited(sameFact));
     }

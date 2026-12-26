@@ -19,14 +19,16 @@ public class SearchMemoriesTool {
     private final AgentConfig agentConfig;
     private final AgentDeliveryContext delivery;
     private final WorkerMemoryPolicy memoryPolicy;
+    private final OutageRecall outage;
 
     @Inject
     public SearchMemoriesTool(FactStore factStore, AgentConfig agentConfig, AgentDeliveryContext delivery,
-            WorkerMemoryPolicy memoryPolicy) {
+            WorkerMemoryPolicy memoryPolicy, OutageRecall outage) {
         this.factStore = factStore;
         this.agentConfig = agentConfig;
         this.delivery = delivery;
         this.memoryPolicy = memoryPolicy;
+        this.outage = outage;
     }
 
     @Tool("Search your long-term memory for user preferences, past decisions, or personal context relevant to the conversation. Use this when the topic might relate to something the user told you before. When two results disagree, the one saved last is right.")
@@ -37,8 +39,15 @@ public class SearchMemoriesTool {
         if (CrewWorkerRefusal.deniesMemory(delivery, memoryPolicy, MemorySlice.FACTS)) {
             return List.of(CrewWorkerRefusal.notShared(MemorySlice.FACTS));
         }
-        return factStore.searchFacts(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore()).stream()
-                .map(SearchMemoriesTool::dated).toList();
+        return found(query).stream().map(SearchMemoriesTool::dated).toList();
+    }
+
+    private List<TextSegment> found(String query) {
+        try {
+            return factStore.searchFacts(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore());
+        } catch (RuntimeException failure) {
+            return outage.recall(query, failure);
+        }
     }
 
     private static String dated(TextSegment fact) {
