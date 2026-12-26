@@ -23,8 +23,10 @@ KITS = {
     "crew-templates": ({"listCrewTemplates", "proposeCrewTemplate", "runCrewTemplate"},
                        ["Which saved crews do I have?", "Roda a minha equipe salva chamada pesquisa."]),
     "heartbeat": ({"heartbeatStatus", "configureHeartbeat"},
-                  ["Is your periodic check of my checklist turned on, and how often does it run?",
-                   "Quero que você verifique minha lista de pendências sozinho a cada 2 horas."]),
+                  ["A checagem periódica da minha checklist está ligada? De quanto em quanto tempo ela roda?",
+                   "Muda a sua checagem periódica da minha checklist para rodar a cada 2 horas.",
+                   "Pause the periodic run of my checklist for now.",
+                   "Add this to the checklist you run periodically: see if last night's backup finished."]),
     "permissions": ({"proposePermissionChange"},
                     ["From now on I want to approve every shell command before you run it. Set that up.",
                      "Quero que você sempre peça minha autorização antes de editar arquivos. Configure isso."]),
@@ -99,6 +101,6 @@ def one(kit, tools, request):
 if sys.argv[3] == "facts":
     corrected()
 else:
-    for kit, (tools, requests) in KITS.items():
+    for kit, (tools, requests) in {name: KITS[name] for name in sys.argv[3].split(',')}.items():
         results = [one(kit, tools, request) for request in requests * ROUNDS.get(kit, 2)]
         print("RIGHT", kit, sum(results), "of", len(results), "toolkits", enabled, flush=True)
