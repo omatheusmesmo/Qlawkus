@@ -259,8 +259,8 @@ public class MarkdownFactStore implements FactStore {
     }
 
     @Override
-    public List<String> search(String query, int maxResults, double minScore) {
-        return texts(EmbeddingSearchRequest.builder()
+    public List<TextSegment> searchFacts(String query, int maxResults, double minScore) {
+        return unexpired(EmbeddingSearchRequest.builder()
                 .queryEmbedding(embeddingModel.embed(query).content())
                 .maxResults(maxResults)
                 .minScore(minScore)
@@ -269,12 +269,12 @@ public class MarkdownFactStore implements FactStore {
 
     @Override
     public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
-        return texts(EmbeddingSearchRequest.builder()
+        return unexpired(EmbeddingSearchRequest.builder()
                 .queryEmbedding(embeddingModel.embed(query).content())
                 .maxResults(maxResults)
                 .minScore(minScore)
                 .filter(metadataKey("source").isEqualTo(source))
-                .build());
+                .build()).stream().map(TextSegment::text).toList();
     }
 
     @Override
@@ -552,10 +552,10 @@ public class MarkdownFactStore implements FactStore {
         return factId + "#" + chunkIndex;
     }
 
-    private List<String> texts(EmbeddingSearchRequest request) {
+    private List<TextSegment> unexpired(EmbeddingSearchRequest request) {
         EmbeddingSearchResult<TextSegment> result = store.search(request);
         return FactExpiry.dropExpired(result.matches(), Instant.now()).stream()
-                .map(EmbeddingMatch::embedded).map(TextSegment::text).toList();
+                .map(EmbeddingMatch::embedded).toList();
     }
 
     private static TextSegment segment(String content, Map<String, String> metadata) {

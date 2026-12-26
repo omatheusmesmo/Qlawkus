@@ -91,6 +91,17 @@ class SearchMemoriesToolTest {
     }
 
     @Test
+    void searchMemories_saysWhenAFactWasSaved() {
+        TextSegment fact = TextSegment.from("User's dentist is in room 34",
+                new Metadata().put("source", "remember-tool").put("stored_at", "2026-03-02T09:00:00Z"));
+        embeddingStore.add(embeddingModel.embed(fact).content(), fact);
+
+        List<String> results = searchMemoriesTool.searchMemories("User's dentist is in room 34");
+
+        assertTrue(results.contains("User's dentist is in room 34 (saved 2026-03-02T09:00:00Z)"), results.toString());
+    }
+
+    @Test
     void searchMemories_returnsRelevantFactsForLanguageQuery() {
         seedFacts();
         List<String> results = searchMemoriesTool.searchMemories("programming language Rust");

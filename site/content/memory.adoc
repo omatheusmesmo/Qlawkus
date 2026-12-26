@@ -12,7 +12,7 @@ Most agents handle long-term memory in one of two weak ways: they make recall *d
 
 * *Injected, not tool-dependent.* Relevant memory is retrieved and added to the prompt automatically before every reply. Recall never depends on the model choosing to search - reactive-only recall is unreliable, and the most important memory is the kind the model does not know it should look for.
 * *Retrieved, not wholesale.* Active memory uses Retrieval-Augmented Generation (RAG): each turn, only the facts relevant to the current message are selected (query-relevant top-K) and injected. The full store is never dumped into the prompt, so the per-turn token cost stays roughly constant as memory grows.
-* *Searchable on top, not instead.* None of this removes deliberate search. Two tools let the model reach past what was injected: `searchMemories` queries the curated long-term facts, and `searchTranscripts` queries the raw transcript archive (verbatim exchanges, finer-grained than distilled facts). Automatic injection guarantees recall; tool search is a complement, never the thing recall depends on.
+* *Searchable on top, not instead.* None of this removes deliberate search. Two tools let the model reach past what was injected: `searchMemories` queries the curated long-term facts, each returned with the instant it was saved, and `searchTranscripts` queries the raw transcript archive (verbatim exchanges, finer-grained than distilled facts). Automatic injection guarantees recall; tool search is a complement, never the thing recall depends on.
 
 The result is recall that is both *reliable* (always runs) and *bounded* (only what is relevant), with on-demand search still available - instead of trading those off against each other.
 
