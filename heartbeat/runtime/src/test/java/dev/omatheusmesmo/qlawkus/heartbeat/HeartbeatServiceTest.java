@@ -89,6 +89,27 @@ class HeartbeatServiceTest {
     }
 
     @Test
+    void theDefaultChecklistCallsTheModelOnlyWhenAScheduledTaskHasAProblem() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.configure(new HeartbeatSettings(true, 1, HeartbeatConfig.DEFAULT_PROMPT, null));
+        fixture.observed.set(new HeartbeatObservations(3, 0, true));
+        fixture.minute(heartbeat);
+        assertEquals(Outcome.NO_OP, heartbeat.status().lastRun().outcome());
+        assertEquals(0, heartbeat.status().lastRun().taskIssues());
+        assertEquals(0, fixture.turnCalls.get());
+
+        fixture.observed.set(new HeartbeatObservations(3, 1, true));
+        fixture.minute(heartbeat);
+        assertEquals(1, fixture.turnCalls.get());
+
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the build.", null));
+        fixture.observed.set(new HeartbeatObservations(3, 0, true));
+        fixture.minute(heartbeat);
+        assertEquals(2, fixture.turnCalls.get(), "a checklist of the owner always reaches the model");
+    }
+
+    @Test
     void anAlertWithoutADestinationStaysLocal() {
         var fixture = new Fixture();
         var heartbeat = fixture.service();
