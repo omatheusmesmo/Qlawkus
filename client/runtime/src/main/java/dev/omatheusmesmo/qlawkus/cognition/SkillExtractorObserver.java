@@ -18,6 +18,9 @@ import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
 import io.quarkus.logging.Log;
 
 /**
@@ -35,20 +38,29 @@ public class SkillExtractorObserver {
     /** What was said in a turn this short does not hold the steps of a procedure. */
     static final int SHORT_EXCHANGE_CHARS = 200;
 
-    /** One tool call, such as reading a file, is not a procedure, whatever it returned. */
+    /** One tool call, such as running a command, is not a procedure, whatever it returned. */
     static final int MIN_STEPS = 2;
+
+    /** Work on files alone is worth a look only when it took this many calls. */
+    static final int MANY_CALLS = 5;
+
+    private static final String SHELL = "shell";
+    private static final String SCHEDULER = "task";
 
     private final ChatModel chatModel;
     private final SkillStore skillStore;
     private final SkillsConfig config;
     private final TurnGates turnGates;
+    private final ToolAccessRegistry access;
 
     @Inject
-    public SkillExtractorObserver(ChatModel chatModel, SkillStore skillStore, SkillsConfig config, TurnGates turnGates) {
+    public SkillExtractorObserver(ChatModel chatModel, SkillStore skillStore, SkillsConfig config, TurnGates turnGates,
+            ToolAccessRegistry access) {
         this.chatModel = chatModel;
         this.skillStore = skillStore;
         this.config = config;
         this.turnGates = turnGates;
+        this.access = access;
     }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
@@ -65,9 +77,28 @@ public class SkillExtractorObserver {
         extractAndStore(turn);
     }
 
-    private static boolean holdsNoProcedure(List<ChatMessage> turn) {
-        return turn.stream().filter(ToolExecutionResultMessage.class::isInstance).count() < MIN_STEPS
-                && LatestTurn.transcript(LatestTurn.exchange(turn)).length() <= SHORT_EXCHANGE_CHARS;
+    private boolean holdsNoProcedure(List<ChatMessage> turn) {
+        List<ToolExecutionResultMessage> calls = turn.stream().filter(ToolExecutionResultMessage.class::isInstance)
+                .map(ToolExecutionResultMessage.class::cast).toList();
+        long steps = calls.stream().filter(this::isStep).count();
+        if (steps >= MIN_STEPS || calls.size() >= MANY_CALLS) {
+            return false;
+        }
+        boolean onlyUpkeep = steps == 0 && !calls.isEmpty();
+        List<ChatMessage> said = onlyUpkeep ? List.of(turn.getFirst()) : LatestTurn.exchange(turn);
+        return LatestTurn.transcript(said).length() <= SHORT_EXCHANGE_CHARS;
+    }
+
+    /**
+     * Reading or writing a file is not a step, and neither is a reminder, which the scheduler keeps: the answer to
+     * either only repeats what the owner asked for. A tool the build does not know, such as one of an MCP server, is.
+     */
+    private boolean isStep(ToolExecutionResultMessage call) {
+        return access.entry(call.toolName()).map(tool -> switch (ToolGroups.of(tool)) {
+            case SHELL -> tool.accessClass() == AccessClass.EXECUTE;
+            case SCHEDULER -> false;
+            default -> true;
+        }).orElse(true);
     }
 
     public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
