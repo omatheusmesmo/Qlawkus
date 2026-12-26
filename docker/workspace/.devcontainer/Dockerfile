@@ -2,7 +2,7 @@
 # to add toolchains on demand. "full" is the developer base, and the last stage, so it is what a build
 # with no target gets. Maven and Node.js come from their official images, which Dependabot keeps current;
 # the devcontainer feature for Node.js left its downloads and caches in the layer.
-FROM maven:3.10.3-eclipse-temurin-25 AS maven
+FROM maven:3-eclipse-temurin-27 AS maven
 
 FROM node:26-trixie-slim AS node
 
