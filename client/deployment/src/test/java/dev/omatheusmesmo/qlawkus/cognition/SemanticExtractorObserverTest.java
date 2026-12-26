@@ -207,6 +207,17 @@ class SemanticExtractorObserverTest {
         assertTrue(prompt.contains("Noted, Vim it is."), prompt);
     }
 
+    /** A model with nothing to find repeats what it was shown, and an example fact becomes one about the owner. */
+    @Test
+    void thePromptHoldsNoFactThatAnEchoOfItWouldStore() {
+        when(chatModel.chat(anyString())).thenAnswer(call -> call.getArgument(0));
+
+        observer.extractAndStore(exchange("Who am I?"));
+
+        verify(chatModel).chat(anyString());
+        verifyNoInteractions(factStore);
+    }
+
     @Test
     void toolResultsAndSystemMessagesAreNeverSentToTheModel() {
         List<ChatMessage> window = List.of(
