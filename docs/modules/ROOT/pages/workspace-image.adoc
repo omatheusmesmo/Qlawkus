@@ -29,8 +29,8 @@ No secrets or tokens are baked into any layer of the base or runtime images.
 |===
 |Image |Download |On disk
 
-|`latest-native` |727 MiB |1850 MiB
-|`latest-native-slim` |283 MiB |836 MiB
+|`latest-native` |628 MiB |1590 MiB
+|`latest-native-slim` |254 MiB |689 MiB
 |===
 
 Nothing has to be rebuilt to add a toolchain. Ask the agent for it, or run the command yourself:
