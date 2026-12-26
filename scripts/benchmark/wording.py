@@ -32,7 +32,7 @@ def keep(request):
 
 model.tool_tokens = keep
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
-                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 12, 20)
+                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 30, 20)
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = sys.argv[1]
@@ -68,6 +68,7 @@ for person in PEOPLE:
     agent.ask(question)
     asked[person] = next(r for r in REQUESTS if question in model.request_text(r) and r.get("tools"))
 agent.remove()
+upstream.interval = 5
 
 score = {name: {"right": 0, "wrong": 0, "looked further": 0, "refused": 0, "cites": 0} for name in WORDINGS}
 for person, (old, new) in rooms.items():
