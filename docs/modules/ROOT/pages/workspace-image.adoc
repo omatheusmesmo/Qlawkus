@@ -10,7 +10,7 @@ The `latest` and `latest-native` Qlawkus images start from a single Debian trixi
 
 `docker/workspace/.devcontainer/devcontainer.json` and `docker/workspace/.devcontainer/Dockerfile` support both `linux/amd64` and `linux/arm64` and ship:
 
-* `git`, `gh` (GitHub CLI), `curl`, `jq`, `ripgrep` (`rg`)
+* `git`, `gh` (GitHub CLI), `curl`, `jq`, `bc`, `ripgrep` (`rg`)
 * `build-essential` (`gcc`, `g++`, `make`)
 * `python3`, `python3-venv`, `python3-pip`
 * Node.js LTS (`node`, `npm`)
@@ -23,7 +23,7 @@ No secrets or tokens are baked into any layer of the base or runtime images.
 [#_the_slim_image]
 == The slim image
 
-`latest-native-slim` holds the native agent and what it needs to run commands: `git`, `curl`, `jq`, `rg`, `mise`, `sudo` and the runtime libraries. It leaves out JDK 25, Maven, Node.js, Python, `build-essential` and `gh`. Both sizes were measured on `arm64`:
+`latest-native-slim` holds the native agent and what it needs to run commands: `git`, `curl`, `jq`, `bc`, `rg`, `mise`, `sudo` and the runtime libraries. It leaves out JDK 25, Maven, Node.js, Python, `build-essential` and `gh`. Both sizes were measured on `arm64`:
 
 [cols="2,1,1"]
 |===
