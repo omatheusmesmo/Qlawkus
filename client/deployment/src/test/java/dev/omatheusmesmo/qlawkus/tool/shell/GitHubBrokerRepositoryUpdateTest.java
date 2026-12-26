@@ -30,6 +30,10 @@ class GitHubBrokerRepositoryUpdateTest {
 
     private static final String GITHUB_URL = "https://github.com/owner/sample.git";
 
+    /** Git starts it on its own after a fetch or a commit, and it would write while the directory is being deleted. */
+    private static final Map<String, String> NO_BACKGROUND_MAINTENANCE = Map.of("GIT_CONFIG_COUNT", "1",
+            "GIT_CONFIG_KEY_0", "maintenance.auto", "GIT_CONFIG_VALUE_0", "false");
+
     @TempDir
     Path directory;
 
@@ -59,7 +63,7 @@ class GitHubBrokerRepositoryUpdateTest {
         broker.privateConfigDirectory = Files.createDirectories(directory.resolve("private"));
         broker.brokerCapability = "a".repeat(43);
         broker.ghExecutable = script("fake-gh", "#!/bin/sh\necho 1\n").toString();
-        broker.gitExecutable = script("git-to-upstream", "#!/bin/sh\nexec /usr/bin/git -c 'url."
+        broker.gitExecutable = script("git-to-upstream", "#!/bin/sh\nexec /usr/bin/git -c maintenance.auto=false -c 'url."
                 + upstream.toUri() + ".insteadOf=" + GITHUB_URL + "' \"$@\"\n").toString();
 
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -218,6 +222,7 @@ class GitHubBrokerRepositoryUpdateTest {
         builder.environment().putAll(environment);
         builder.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
         builder.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+        builder.environment().putAll(NO_BACKGROUND_MAINTENANCE);
         builder.environment().put("GIT_AUTHOR_NAME", "Qlawkus Test");
         builder.environment().put("GIT_AUTHOR_EMAIL", "test@example.test");
         builder.environment().put("GIT_COMMITTER_NAME", "Qlawkus Test");
