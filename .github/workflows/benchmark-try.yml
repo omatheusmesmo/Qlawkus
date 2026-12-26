@@ -10,10 +10,11 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
-        decision: ['true', 'false']
+        script: [slow.py, facts.py]
     steps:
       - uses: actions/checkout@v7
-      - run: python3 scripts/benchmark/languages.py ghcr.io/omatheusmesmo/qlawkus@sha256:13aeed4587090e65babe3a7d7e555879d6a6125e25f2e424ac724a6262a40daa ${{ matrix.decision }}
+      - run: python3 scripts/benchmark/${{ matrix.script }} ghcr.io/omatheusmesmo/qlawkus@sha256:13aeed4587090e65babe3a7d7e555879d6a6125e25f2e424ac724a6262a40daa 2
         env:
           BENCHMARK_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
