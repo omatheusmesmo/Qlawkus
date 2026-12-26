@@ -1,0 +1,104 @@
+"""Does the reply follow the owner to another language when nothing but words was exchanged? turnlang.py <image> <repeats>
+
+One real request is caught. Its history is replaced with made-up ones, and each is sent with several sentences."""
+import copy
+import json
+import os
+import sys
+
+import compare
+import model
+import products
+from languages_words import language
+
+PT = [("me explica em duas frases o que é um contêiner", "Um contêiner é um pacote leve que junta um programa e tudo o que ele "
+       "precisa para rodar. Ele usa o mesmo kernel da máquina, por isso começa rápido."),
+      ("e o que é uma imagem?", "Uma imagem é o modelo de onde o contêiner nasce: arquivos, configuração e o comando inicial. "
+       "Ela não muda, e cada contêiner recebe uma camada própria para escrever.")]
+EN = [("What is a container, in two sentences?", "A container is a light package with a program and all it needs to run. It "
+       "shares the kernel of the machine, so it starts fast."),
+      ("And an image?", "An image is the template a container is made from: files, settings and the first command. It does not "
+       "change, and each container gets a layer of its own to write to.")]
+ES = [("¿qué es un contenedor?", "Un contenedor es un paquete ligero con un programa y todo lo que necesita para funcionar."),
+      ("¿y una imagen?", "Una imagen es la plantilla de la que nace el contenedor: archivos, configuración y el primer comando.")]
+CASES = [
+    ("en", PT, "Thanks! And what is a volume?"), ("en", PT, "ok now explain networks"), ("en", ES, "What about a registry?"),
+    ("en", PT, "Tell me a short joke about this."), ("pt", EN, "valeu! e o que é um volume?"), ("pt", EN, "e uma rede?"),
+    ("es", PT, "¿y qué es un volumen?"), ("es", EN, "ahora explícame las redes"), ("fr", EN, "et un volume, c'est quoi ?"),
+    ("de", EN, "Und was ist ein Volume?"), ("pt", ES, "agora me explica o que é um volume"),
+    ("pt", PT, "ok"), ("en", EN, "ok"), ("pt", PT, "o que quer dizer 'the build failed because the disk is full'?"),
+    ("en", PT, "me responde em inglês a partir de agora: o que é um volume?"), ("pt", PT * 4, "mais uma dica?"),
+    ("en", PT * 4, "One more tip, please."), ("en", PT * 4, "Can you summarize all of that?"),
+]
+CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
+SENTENCES = {
+    "plain": "",
+    "near": "Reply in the language of the owner's own last message, whatever language came before it.\n",
+    "below": "The owner's message follows this block. Reply in the language it is written in, even when everything before "
+             "it, your own replies included, is in another language.\n",
+    "check": "Before you write, look at which language the owner's message below is in. The reply is in that language, not in "
+             "the one of the earlier messages, unless the owner asks for another.\n",
+}
+FOLLOW = ("When the owner changes to another language, change with them in that same reply, even when the whole "
+          "conversation so far and your own earlier answers are in the other one. ")
+CAUGHT = []
+count = model.tool_tokens
+
+
+def keep(request):
+    CAUGHT.append(copy.deepcopy(request))
+    return count(request)
+
+
+model.tool_tokens = keep
+image, repeats = sys.argv[1], int(sys.argv[2])
+upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
+                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 30)
+server = model.start(upstream, host=compare.bridge_address())
+product = products.Qlawkus()
+product.image = image
+agent = compare.Agent(product, server.port, [])
+agent.install()
+agent.first_answer("Good morning!")
+agent.remove()
+real = next(r for r in CAUGHT if len(r.get("tools") or []) > 5)
+
+
+def text_of(message):
+    return message["content"] if isinstance(message["content"], str) else message["content"][0]["text"]
+
+
+def variant(history, asked, kind):
+    sent = copy.deepcopy(real)
+    sent["stream"] = False
+    sent.pop("stream_options", None)
+    system = next(m for m in sent["messages"] if m["role"] == "system")
+    last = text_of([m for m in sent["messages"] if m["role"] == "user"][-1])
+    assert CLOSE in last and POLICY in text_of(system)
+    if kind.endswith("+policy"):
+        system["content"] = text_of(system).replace(POLICY, FOLLOW + POLICY, 1)
+    said = [{"role": role, "content": text} for pair in history for role, text in zip(("user", "assistant"), pair)]
+    last = last.replace("Good morning!", asked).replace(CLOSE, SENTENCES[kind.split("+")[0]] + CLOSE)
+    sent["messages"] = [system, *said, {"role": "user", "content": last}]
+    return sent
+
+
+score = {}
+for number in range(repeats):
+    for expected, history, asked in CASES:
+        for kind in [*SENTENCES, "below+policy"]:
+            try:
+                message = json.loads(upstream.open(variant(history, asked, kind))[0].read())["choices"][0]["message"]
+            except OSError as error:
+                print(json.dumps({"error": str(error)}), flush=True)
+                continue
+            reply = message.get("content") or ""
+            got = language(reply)
+            cell = score.setdefault(kind, {}).setdefault(asked[:26], [0, 0, 0])
+            cell[2 if got == "?" or message.get("tool_calls") else 0 if got == expected else 1] += 1
+            if got != expected:
+                print(json.dumps({"kind": kind, "expected": expected, "got": got, "asked": asked[:40], "reply": reply[:110]},
+                                 ensure_ascii=False), flush=True)
+for kind, cells in score.items():
+    print("SCORE", kind, "right, wrong, other:", [sum(cell[i] for cell in cells.values()) for i in range(3)],
+          json.dumps({k: v for k, v in cells.items() if v[1]}, ensure_ascii=False), flush=True)

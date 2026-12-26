@@ -38,9 +38,25 @@ def card(session):
 
 image, repeats = sys.argv[1], int(sys.argv[2])
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
-                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 20)
-CAUGHT, count = [], model.tool_tokens
-model.tool_tokens = lambda request: CAUGHT.append(json.dumps(request, ensure_ascii=False)) or count(request)
+                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 35)
+DECIDED, plain_chat, plain_count = [], model.Handler.chat, model.Handler.count_usage
+
+
+def chat(self, request):
+    self.answered = []
+    plain_chat(self, request)
+    if "LANGUAGE_DECISION" in json.dumps(request.get("messages", [])[:1]):
+        call = next(c for c in reversed(self.server.calls) if c["kind"] == "chat")
+        said = json.loads(b"".join(self.answered) or b"{}").get("choices", [{}])[0].get("message", {}).get("content")
+        DECIDED.append({"said": said, "waited": call.get("waited_s"), "took": call.get("answered_s")})
+
+
+def count_usage(self, line, call):
+    self.answered.append(line)
+    plain_count(self, line, call)
+
+
+model.Handler.chat, model.Handler.count_usage = chat, count_usage
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = image
@@ -54,6 +70,7 @@ try:
             session = fresh(agent)
             product.new_conversation = lambda _: session
             for message in messages:
+                DECIDED.clear()
                 started = time.monotonic()
                 try:
                     reply = agent.ask(message)[0]
@@ -61,15 +78,16 @@ try:
                     reply = "ERROR " + str(compare.explain(error))
                 took = time.monotonic() - started
                 shown = card(session["sessionId"])
+                time.sleep(12)
+                later = card(session["sessionId"])
                 print(json.dumps({"case": name, "asked": message, "s": round(took, 1), "reply in": language(reply),
-                                  "card in": language(shown) if shown else None, "reply": reply[:220], "card": shown[:420]},
+                                  "card in": language(shown) if shown else None,
+                                  "12 s later": language(later) if later else None, "decided": DECIDED[:], "reply": reply[:220], "card": shown[:90]},
                                  ensure_ascii=False), flush=True)
                 for request in json.loads(read("/api/admin/approvals")):
                     if request["status"].upper() == "PENDING":
                         agent.send(f"/api/admin/approvals/{request['id']}/approve", "",
                                    {"Authorization": products.basic("qlawkus", products.SECRET)}, "application/json")
                         time.sleep(25)
-                        for sent in [c for c in CAUGHT if "Owner decision on approval request" in c][-1:]:
-                            print("RESUMED", sent[sent.rindex("Owner decision on approval request"):][:700], flush=True)
 finally:
     agent.remove()
