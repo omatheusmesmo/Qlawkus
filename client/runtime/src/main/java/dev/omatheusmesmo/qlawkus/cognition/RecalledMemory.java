@@ -21,7 +21,8 @@ public final class RecalledMemory {
     private static final String SEPARATOR = "\n\nRelevant things you remember (each item is a stored memory, with its source):\n";
 
     /** After the separator and not in it, so a turn an earlier release stored with its recall is still cut. */
-    private static final String NEWEST_WINS = "When two of them disagree, the one with the latest stored_at is right.\n";
+    private static final String NEWEST_WINS = "When two of them disagree, the one with the latest stored_at is right: "
+            + "answer with it, and leave stored_at and this note out of the answer.\n";
 
     private RecalledMemory() {
     }
