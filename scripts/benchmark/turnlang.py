@@ -30,10 +30,12 @@ CASES = [
     ("en", PT, "me responde em inglês a partir de agora: o que é um volume?"), ("pt", PT * 4, "mais uma dica?"),
     ("en", PT * 4, "One more tip, please."), ("en", PT * 4, "Can you summarize all of that?"),
 ]
-HELD = ("Not run: this action needs the owner's approval first. Approval request 4f1c is pending for up to 24 hours. The "
-        "owner decides outside this conversation. Do not call the tool again for the same action; tell the owner that it "
-        "is waiting for their approval.")
-DISK = json.dumps({"stdout": "Filesystem Size Used Avail Use% Mounted on\\noverlay 145G 61G 84G 43% /", "stderr": "",
+HELD = ("Not run: the tool runCommand needs owner approval. Approval request 4f1c is pending for up to 24 h. The action has "
+        "NOT been executed. Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
+        "conversation, and the outcome is passed back to you when this task resumes. If several actions are held in this "
+        "turn, the owner is shown them together once the turn ends and decides them together, so do not describe them one "
+        "at a time or in an order.")
+DISK = json.dumps({"stdout": "Filesystem Size Used Avail Use% Mounted on\noverlay 145G 61G 84G 43% /", "stderr": "",
                    "exitCode": 0})
 REMINDER = ("A task the owner asked you to schedule is due now (qlawkus-1, it is 2026-12-26T21:00:00-03:00). What the owner "
             "asked for: %s\nDo it now, using your tools if they help. Reply with the message to send the owner, or with "
