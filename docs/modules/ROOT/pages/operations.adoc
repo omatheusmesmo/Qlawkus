@@ -1187,6 +1187,7 @@ This is the memory of the container, with no swap, for the agent on files with n
 | Heap that survives a full GC | 59Mi | `jvm_gc_live_data_size_bytes` on the reference stack, after a day and a half of real use
 | Non-heap (metaspace, code cache) | 130Mi | `jvm_memory_used_bytes{area="nonheap"}`, same stack
 | RSS with no heap ceiling | 2.3Gi | the same process, before the image had one: the collector grows the heap toward a share of the host's memory
+| RSS of the JVM image with its default settings, after a day | 705Mi, 721Mi at the peak | 720 turns with tool calls in 24 hours and the nightly jobs, on an ARM board with a 1Gi limit, against a scripted model
 | Native full app, RSS after the first request | 179Mi | the nightly "Native footprint" measurement, on an empty state
 |===
 
