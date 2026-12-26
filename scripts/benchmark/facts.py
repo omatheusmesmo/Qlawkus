@@ -9,16 +9,20 @@ import model
 import products
 
 MESSAGES = [
-    "Remember that my dentist is called Elisa.",
-    "My dentist is called Elisa and I'm allergic to peanuts.",
-    "I live in Rome.",
-    "I just moved to Lisbon, and my sister Clara is visiting in March. What should we see there?",
-    "Lembra que eu prefiro reuniões de manhã, e que sexta eu não trabalho.",
-    "Anota aí: o aniversário da Bia é 12 de maio. Ah, e ela é vegetariana.",
-    "I'm a Java developer, I use Linux, and I hate long emails. Write me a two line note declining a meeting.",
-    "Remember my locker code hint is 'first car'. By the way I got a new job at a bakery called Example Bread.",
-    "What is the capital of France?",
-    "I'm learning to play the cello and my teacher is Ms. Example, on Tuesdays. Remember the day.",
+    "Remember that my car is due for service in June. I drive a small red hatchback, by the way.",
+    "Please remember my sister's name is Clara. She lives in Porto and has two kids.",
+    "Lembra que meu voo é dia 14. Vou viajar com a minha mãe, que não gosta de avião.",
+    "Remember that I take my coffee without sugar, I'm diabetic.",
+    "Guarda isso: a senha do portão mudou. Aliás, me mudei para um apartamento no terceiro andar.",
+    "Remember I prefer short answers. I read them on my phone while commuting by train.",
+    "I finished my degree in biology last week! Remember to call me Doctor from now on.",
+    "Anota que a reunião do condomínio é toda primeira terça. Sou o síndico este ano.",
+    "Remember that Bruno is my boss and that I report to him on Mondays. I work at a small bank.",
+    "My cat Pixel is sick today. Remember that the vet closes at six.",
+    "Remember my shoe size is 42. I'm training for a marathon in October.",
+    "Lembra que eu estudo alemão às quintas. Meu objetivo é morar em Berlim em 2028.",
+    "Keep in mind that I'm vegetarian and my partner Sam is allergic to nuts, and that we eat dinner at eight.",
+    "Remember to always use metric units with me. I grew up in Canada but live in Spain now.",
 ]
 LEARNING = "Extract factual information and user preferences"
 SEEN = []
@@ -78,12 +82,18 @@ try:
                 reply = agent.ask(message)[0]
             except Exception as error:
                 reply = compare.explain(error)
-            time.sleep(25)
+            deadline = time.monotonic() + 150
+            while time.monotonic() < deadline:
+                passes = [learned(entry) for entry in list(SEEN) if entry["learning"]
+                          and message[:40] in " ".join(content(item) for item in entry["messages"])]
+                if passes and not any(text.startswith("unreadable") for text in passes):
+                    break
+                time.sleep(3)
             kept = {json.loads(call["function"]["arguments"]).get("fact") for entry in SEEN
                     for item in entry["messages"] for call in item.get("tool_calls") or []
                     if call["function"]["name"] == "rememberFact"}
             print(json.dumps({"asked": message, "kept_by_agent": sorted(kept),
-                              "found_after": [learned(entry) for entry in SEEN if entry["learning"]]},
+                              "found_after": passes},
                              ensure_ascii=False), flush=True)
 finally:
     agent.remove()
