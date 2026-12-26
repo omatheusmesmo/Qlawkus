@@ -99,7 +99,7 @@ services:
       service: lgtm
 
   postgres:
-    image: pgvector/pgvector:0.8.7-pg19
+    image: pgvector/pgvector:1.0.0-pg19
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-qlawkus}"
       POSTGRES_USER: "${POSTGRES_USER:-qlawkus}"
