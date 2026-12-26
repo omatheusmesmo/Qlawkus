@@ -111,8 +111,33 @@ class SkillExtractorInputTest {
     }
 
     @Test
-    void aShortTurnThatUsedAToolIsRead() {
+    void oneToolCallIsNotAProcedureHoweverMuchItReturned() {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("what is in notes.txt?"));
+        turn.addAll(round("cat notes.txt", "x".repeat(5_000)));
+        turn.add(AiMessage.from("A list of groceries."));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
+
+        assertEquals(List.of(), prompts);
+        assertEquals(List.of(), asked);
+    }
+
+    @Test
+    void aShortTurnWithTwoStepsIsRead() {
         observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+
+        assertEquals(1, prompts.size());
+    }
+
+    @Test
+    void aProcedureExplainedAfterOneToolCallIsRead() {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("read RELEASE.md and tell me how we publish"));
+        turn.addAll(round("cat RELEASE.md", "ok"));
+        turn.add(AiMessage.from("1. Set the version and open a pull request. ".repeat(6)));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
 
         assertEquals(1, prompts.size());
     }
@@ -120,6 +145,7 @@ class SkillExtractorInputTest {
     private static List<ChatMessage> deployTurn(String result) {
         List<ChatMessage> turn = new ArrayList<>();
         turn.add(UserMessage.from("deploy the site"));
+        turn.addAll(round("make build", "built"));
         turn.addAll(round("make deploy", result));
         turn.add(AiMessage.from("Deployed."));
         return turn;
