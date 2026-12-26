@@ -70,6 +70,8 @@ import tools.jackson.databind.ObjectMapper;
 @DefaultBean
 public class MarkdownFactStore implements FactStore {
 
+    private static final String PROBE = "Qlawkus embedding check";
+
     private final MarkdownFactFiles files;
     private final EmbeddingModel embeddingModel;
     private final FactChunker chunker;
@@ -130,8 +132,8 @@ public class MarkdownFactStore implements FactStore {
      * <p>
      * A fact whose embedding fails is skipped whole, with a warning, instead of failing the load: a
      * {@code @PostConstruct} that throws leaves every caller of the fact store failing, and an embedding
-     * model change re-embeds every fact here at once. The skipped fact was never cached, so the next
-     * boot retries it.
+     * model change re-embeds every fact here at once. The skipped fact was never cached, so
+     * {@link #indexMissing} or the next boot retries it.
      */
     @PostConstruct
     public void load() {
@@ -198,7 +200,46 @@ public class MarkdownFactStore implements FactStore {
             pendingWrites.put(id, write);
         }
 
-        // Never hold the cache lock across a provider call or publish a partial fact.
+        index(id, fact, write);
+    }
+
+    @Override
+    public long indexMissing() {
+        long indexed = 0;
+        for (String id : List.copyOf(unindexedFacts)) {
+            MarkdownFactFiles.FactRecord fact;
+            Object write = new Object();
+            synchronized (this) {
+                if (!unindexedFacts.contains(id) || pendingWrites.containsKey(id) || !files.exists(id)) {
+                    continue;
+                }
+                fact = files.read(id);
+                pendingWrites.put(id, write);
+            }
+            if (index(id, fact, write)) {
+                indexed++;
+            } else if (!modelAnswers()) {
+                break;
+            }
+        }
+        return indexed;
+    }
+
+    /** Tells a model that is down from one that refuses the text of one fact, which must not hold up the others. */
+    private boolean modelAnswers() {
+        try {
+            embeddingModel.embed(PROBE);
+            return true;
+        } catch (RuntimeException stillDown) {
+            return false;
+        }
+    }
+
+    /**
+     * Embeds a fact that is already on disk and makes it searchable, unless it was purged meanwhile. Never holds the
+     * cache lock across a provider call nor publishes a partial fact.
+     */
+    private boolean index(String id, MarkdownFactFiles.FactRecord fact, Object write) {
         List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
         try {
             var chunks = chunker.chunk(fact.content(), fact.metadata());
@@ -209,21 +250,29 @@ public class MarkdownFactStore implements FactStore {
             });
         } catch (RuntimeException e) {
             synchronized (this) {
-                if (pendingWrites.remove(id, write))
+                if (pendingWrites.remove(id, write)) {
+                    if (unindexedFacts.contains(id)) {
+                        Log.debugf("Fact %s still has no embedding (%s)", id, Problems.describe(e));
+                    } else {
+                        Log.warnf("Fact %s is kept without its embedding (%s), which is tried again every few minutes", id,
+                                Problems.describe(e));
+                    }
                     markFailed(id, e);
+                }
             }
-            throw e;
+            return false;
         }
 
         synchronized (this) {
             if (!pendingWrites.remove(id, write))
-                return; // purged while embedding
+                return false; // purged while embedding
             Map<String, float[]> vectors = new LinkedHashMap<>();
             index(id, embedded, vectors);
             files.addToCache(vectors);
             unindexedFacts.remove(id);
             refusedFactIds.remove(id);
         }
+        return true;
     }
 
     /** Files named by an earlier release, or by the owner, are found by their content instead of their name. */

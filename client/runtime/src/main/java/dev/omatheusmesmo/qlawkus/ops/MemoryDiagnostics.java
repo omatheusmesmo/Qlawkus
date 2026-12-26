@@ -19,7 +19,7 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 @ApplicationScoped
 public class MemoryDiagnostics implements DiagnosticsContributor {
 
-    private static final String ACTION = "Run POST /api/admin/cognition/reconcile to rebuild missing vectors (or restart after fixing the embedding model).";
+    private static final String ACTION = "Check the embedding model: missing vectors are tried again every 10 minutes, or at once with POST /api/admin/cognition/reconcile.";
 
     private final FactStore factStore;
     private final AgentMeters meters;

@@ -13,7 +13,7 @@ class EmbeddingBackfillFailureTest {
                 new IllegalStateException("Could not store re-embedded vectors"));
 
         assertTrue(message.startsWith("Re-embedding stored vectors stopped: IllegalStateException."), message);
-        assertTrue(message.contains("rebuilt at the next boot"), message);
+        assertTrue(message.contains("tried again every few minutes"), message);
         assertTrue(message.contains("embedding model and the database"), message);
     }
 

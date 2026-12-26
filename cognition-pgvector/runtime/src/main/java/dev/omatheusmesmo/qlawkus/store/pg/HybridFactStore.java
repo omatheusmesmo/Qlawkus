@@ -14,8 +14,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 
-import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
@@ -47,7 +45,7 @@ public class HybridFactStore implements FactStore {
     private final EmbeddingStore<TextSegment> embeddingStore;
     private final EmbeddingRepository embeddingRepository;
     private final FactChunker chunker;
-    private final AgentMeters meters;
+    private final FactWriter writer;
     private final PgWriteProbe writeProbe;
     private final EmbeddingBackfill backfill;
 
@@ -76,9 +74,9 @@ public class HybridFactStore implements FactStore {
         this.embeddingStore = embeddingStore;
         this.embeddingRepository = embeddingRepository;
         this.chunker = chunker;
-        this.meters = meters;
         this.writeProbe = writeProbe;
         this.backfill = backfill;
+        this.writer = new FactWriter(embeddingModel, embeddingStore, embeddingRepository, meters, backfill);
     }
 
     @Override
@@ -89,15 +87,12 @@ public class HybridFactStore implements FactStore {
         }
         Map<String, String> base = stringify(metadata);
         files.write(FactChunker.factHash(content), content, base);
-        List<FactChunker.Chunk> chunks = chunker.chunk(content, base);
-        meters.embedFact(chunks.size(), () -> {
-            for (FactChunker.Chunk chunk : chunks) {
-                Metadata segmentMetadata = new Metadata();
-                chunk.metadata().forEach(segmentMetadata::put);
-                Embedding embedding = embeddingModel.embed(chunk.text()).content();
-                embeddingStore.add(embedding, TextSegment.from(chunk.text(), segmentMetadata));
-            }
-        });
+        writer.write(chunker.chunk(content, base));
+    }
+
+    @Override
+    public long indexMissing() {
+        return backfill == null ? 0 : backfill.reembedIfMissing();
     }
 
     /** The pgvector mirror, not the {@code .md} files, so recall scales and persists like pgvector. */

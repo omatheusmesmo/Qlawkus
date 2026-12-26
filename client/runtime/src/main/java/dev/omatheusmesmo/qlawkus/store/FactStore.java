@@ -22,11 +22,19 @@ public interface FactStore {
     EmbeddingStore<TextSegment> embeddingStore();
 
     /**
-     * Stores the content as an embedding. Idempotent on identical content (deduplicated by hash).
-     * Propagates a {@link RuntimeException} when the embedding or persistence fails so callers can
-     * report the failure instead of assuming success; best-effort callers should catch it.
+     * Stores the content with its embedding. Idempotent on identical content (deduplicated by hash).
+     * When only the embedding fails the fact is kept without it, counted in {@link #indexStatus} and
+     * left to {@link #indexMissing}. Propagates a {@link RuntimeException} when the fact could not be
+     * kept, so callers can report it instead of assuming success; best-effort callers should catch it.
      */
     void store(String content, Map<String, Object> metadata);
+
+    /**
+     * Computes the embeddings that {@link #store} could not, and returns how many facts or segments
+     * got theirs. It asks nothing of the model or the database while nothing is known to be missing, and
+     * stops at the first sign that the model is still down, so it can be called every few minutes.
+     */
+    long indexMissing();
 
     /**
      * The facts closest to the query, each with the metadata it was saved with, so a caller can tell which of two that

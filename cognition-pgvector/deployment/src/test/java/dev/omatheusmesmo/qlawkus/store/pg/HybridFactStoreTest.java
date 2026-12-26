@@ -23,7 +23,9 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
+import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import tools.jackson.databind.ObjectMapper;
@@ -137,7 +139,7 @@ class HybridFactStoreTest {
     }
 
     /** Fake repository: in-memory flags, no EntityManager, overrides only what the store calls. */
-    private static final class FakeRepo extends EmbeddingRepository {
+    private static class FakeRepo extends EmbeddingRepository {
 
         boolean exists = false;
         int deleteAllCalls = 0;
@@ -178,7 +180,7 @@ class HybridFactStoreTest {
     }
 
     /** Deterministic, offline embedding model: same text always yields the same vector. */
-    private static final class FakeEmbeddingModel implements EmbeddingModel {
+    private static class FakeEmbeddingModel implements EmbeddingModel {
 
         @Override
         public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
@@ -198,6 +200,38 @@ class HybridFactStoreTest {
         public int dimension() {
             return 32;
         }
+    }
+
+    @Test
+    void aModelThatFailsHalfwayLeavesTheWholeFactWithoutVectors() throws IOException {
+        List<FactChunker.Chunk> waiting = new ArrayList<>();
+        FakeRepo repo = new FakeRepo() {
+            @Override
+            public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
+                waiting.addAll(chunks);
+            }
+        };
+        EmbeddingModel failsOnTheSecondSegment = new FakeEmbeddingModel() {
+            private int calls;
+
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                if (++calls > 1) {
+                    throw new IllegalStateException("embedding provider is down");
+                }
+                return super.embedAll(segments);
+            }
+        };
+        InMemoryEmbeddingStore<TextSegment> mirror = new InMemoryEmbeddingStore<>();
+        String fact = "The weekly report is due on Friday. ".repeat(50).strip();
+
+        new HybridFactStore(tempDir.toString(), failsOnTheSecondSegment, mirror, repo, new RecordingWriteProbe(), JSON)
+                .store(fact, source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(1, markdownFileCount());
+        assertEquals(new FactChunker(1200, 120).chunk(fact, Map.of("source", MemorySource.REMEMBER_TOOL.value())), waiting);
+        assertEquals(List.of(), mirror.search(EmbeddingSearchRequest.builder()
+                .queryEmbedding(new FakeEmbeddingModel().embed(fact).content()).maxResults(5).build()).matches());
     }
 
     @Test
