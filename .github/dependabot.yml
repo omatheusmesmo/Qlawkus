@@ -25,7 +25,7 @@ updates:
   - dependencies
 
 # Base images of the in-container builds (UBI OpenJDK, UBI minimal, the Mandrel builder) and of the
-# workspace image (Debian, Maven).
+# workspace image (Debian, Maven, Node.js).
 - package-ecosystem: docker
   directories:
   - /app/src/main/docker

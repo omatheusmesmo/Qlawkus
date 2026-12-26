@@ -57,8 +57,3 @@ install -d -o "${AGENT_UID}" -g "${WORK_GID}" -m 2770 "${HOME_DIR}/workspace"
 
 install -o root -g root -m 0440 /tmp/sudoers-qlawkus /etc/sudoers.d/qlawkus
 visudo -c -f /etc/sudoers.d/qlawkus
-
-if [ -f /etc/npmrc ] && [ -d /usr/local/share/nvm/current ]; then
-  install -d -m 0755 /usr/local/share/nvm/current/etc
-  ln -sfn /etc/npmrc /usr/local/share/nvm/current/etc/npmrc
-fi

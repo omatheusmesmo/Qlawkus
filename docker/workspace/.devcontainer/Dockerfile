@@ -1,7 +1,10 @@
 # Two images from one file. "slim" holds what the agent process and its run-as launcher need, plus mise
 # to add toolchains on demand. "full" is the developer base, and the last stage, so it is what a build
-# with no target gets. Maven comes from its official image, which Dependabot keeps current.
+# with no target gets. Maven and Node.js come from their official images, which Dependabot keeps current;
+# the devcontainer feature for Node.js left its downloads and caches in the layer.
 FROM maven:3.10.3-eclipse-temurin-25 AS maven
+
+FROM node:26-trixie-slim AS node
 
 FROM debian:trixie-slim AS slim
 
@@ -48,6 +51,9 @@ EOF
 FROM slim AS full
 
 COPY --from=maven /usr/share/maven /opt/maven
+COPY --from=node /usr/local/bin/node /usr/local/bin/
+COPY --from=node /usr/local/include/node /usr/local/include/node
+COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 
 RUN set -eu; \
     apt-get update; \
@@ -61,5 +67,13 @@ RUN set -eu; \
     ln -sfn /opt/maven/bin/mvn /usr/local/bin/mvn; \
     ln -sfn "/usr/lib/jvm/java-25-openjdk-$(dpkg --print-architecture)" /usr/lib/jvm/java-25; \
     rm -rf /var/lib/apt/lists/*
+
+RUN set -eu; \
+    ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm; \
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx; \
+    npm install --global --prefix /usr/local --cache /tmp/npm pnpm yarn; \
+    install -d /usr/local/etc; \
+    ln -s /etc/npmrc /usr/local/etc/npmrc; \
+    rm -rf /tmp/npm /tmp/node-compile-cache /root/.npm
 
 ENV JAVA_HOME=/usr/lib/jvm/java-25

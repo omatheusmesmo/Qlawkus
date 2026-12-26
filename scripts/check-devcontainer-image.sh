@@ -69,6 +69,8 @@ checks=("git --version" "curl --version" "jq --version" "rg --version" "mise --v
   "pip --version"
   "node --version"
   "npm --version"
+  "pnpm --version"
+  "yarn --version"
   "java -version 2>&1 | grep -E 'version \"25\\.'"
   "mvn --version"
 )
@@ -93,6 +95,10 @@ else
     /home/agentdev/*) echo "ok   npm prefix: ${npm_prefix}" ;;
     *) echo "FAIL: expected npm prefix under /home/agentdev, got ${npm_prefix}" >&2; exit 1 ;;
   esac
+  leftovers="$(docker run --rm --entrypoint sh --user 0 "${image}" -c \
+    'find / -xdev \( -name _cacache -o -name node-compile-cache -o -name "node-v*.tar.*" \) -prune -print 2>/dev/null')"
+  [ -z "${leftovers}" ] || { echo "FAIL: the image ships download caches: ${leftovers}" >&2; exit 1; }
+  echo "ok   no download caches in the image"
 fi
 
 echo "==> Checking mise persistence across container recreate"

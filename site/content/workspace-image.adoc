@@ -13,7 +13,7 @@ The `latest` and `latest-native` Qlawkus images start from a single Debian trixi
 * `git`, `gh` (GitHub CLI), `curl`, `jq`, `bc`, `ripgrep` (`rg`)
 * `build-essential` (`gcc`, `g++`, `make`)
 * `python3`, `python3-venv`, `python3-pip`
-* Node.js LTS (`node`, `npm`)
+* Node.js LTS (`node`, `npm`, `pnpm`, `yarn`)
 * OpenJDK 25 (`java`, `javac`) and Apache Maven (`mvn`)
 * `mise` for installing additional language runtimes and CLI tools
 * Runtime libraries required for headless PDF extraction, PTY sessions, and privilege separation (`sudo`, `util-linux`, `libfreetype6`, `fontconfig`, `ca-certificates`, `zlib1g`)
