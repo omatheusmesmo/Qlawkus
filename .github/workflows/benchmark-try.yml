@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        script: ["rounds.py ghcr.io/omatheusmesmo/qlawkus@sha256:ecfb21277f89373c5ab235d9e4148244c12ab23bc8e8913eb94dd70e0dc45ba8 4", "calls.py ghcr.io/omatheusmesmo/qlawkus@sha256:ecfb21277f89373c5ab235d9e4148244c12ab23bc8e8913eb94dd70e0dc45ba8 recall,three_steps,edit,reminder 5"]
+        script: ["passing.py ghcr.io/omatheusmesmo/qlawkus@sha256:ecfb21277f89373c5ab235d9e4148244c12ab23bc8e8913eb94dd70e0dc45ba8 4"]
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/benchmark/${{ matrix.script }}
