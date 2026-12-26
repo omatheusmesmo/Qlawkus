@@ -10,9 +10,12 @@ import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Answers;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -25,8 +28,22 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class SkillExtractorInputTest {
+
+    private static final ToolAccessRegistry TOOLS = new ToolAccessRegistry(List.of(
+            tool("runCommand", AccessClass.EXECUTE, "tool.shell.ShellTool"),
+            tool("readFile", AccessClass.READ, "tool.shell.FileTool"),
+            tool("writeFile", AccessClass.UPDATE, "tool.shell.FileTool"),
+            tool("editFile", AccessClass.UPDATE, "tool.shell.FileTool"),
+            tool("globFiles", AccessClass.READ, "tool.shell.FileTool"),
+            tool("scheduleTask", AccessClass.CREATE, "task.TaskSchedulerTool"),
+            tool("readSheet", AccessClass.READ, "tools.google.sheets.SheetsTool"),
+            tool("sendEmail", AccessClass.SEND, "tools.google.gmail.GmailTool")));
 
     private final List<String> prompts = new ArrayList<>();
     private final List<List<ChatMessage>> asked = new ArrayList<>();
@@ -46,7 +63,7 @@ class SkillExtractorInputTest {
             asked.add(call.getArgument(1));
             return true;
         });
-        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates);
+        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates, TOOLS);
     }
 
     @Test
@@ -142,6 +159,40 @@ class SkillExtractorInputTest {
         assertEquals(1, prompts.size());
     }
 
+    @ParameterizedTest(name = "{0}, answered in {1} characters: {2}")
+    @CsvSource(delimiter = '|', value = {
+            "writeFile readFile                               | 100 | false",
+            "writeFile runCommand                             | 100 | false",
+            "globFiles readFile editFile                      | 250 | false",
+            "scheduleTask                                     | 250 | false",
+            "writeFile runCommand runCommand                  | 100 | true",
+            "readSheet sendEmail                              | 100 | true",
+            "remoteTool remoteTool                            | 100 | true",
+            "readFile readFile readFile writeFile editFile    | 100 | true",
+            "runCommand                                       | 250 | true" })
+    void whatTheStepsWereDecidesWhetherATurnIsRead(String tools, int answer, boolean read) {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("do it"));
+        Stream.of(tools.split(" ")).forEach(tool -> turn.addAll(round(tool, "step", "ok")));
+        turn.add(AiMessage.from("x".repeat(answer)));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
+
+        assertEquals(read ? 1 : 0, prompts.size());
+    }
+
+    @Test
+    void aProcedureTheOwnerExplainsIsReadWhateverTheStepsWere() {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("write it down like this: first the title, then the date. ".repeat(4)));
+        turn.addAll(round("writeFile", "notes.txt", "ok"));
+        turn.add(AiMessage.from("Done."));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
+
+        assertEquals(1, prompts.size());
+    }
+
     private static List<ChatMessage> deployTurn(String result) {
         List<ChatMessage> turn = new ArrayList<>();
         turn.add(UserMessage.from("deploy the site"));
@@ -151,8 +202,16 @@ class SkillExtractorInputTest {
         return turn;
     }
 
+    private static ToolAccessEntry tool(String name, AccessClass access, String bean) {
+        return new ToolAccessEntry(name, access, AccessSource.DECLARED, "dev.omatheusmesmo.qlawkus." + bean + "#" + name);
+    }
+
     private static List<ChatMessage> round(String command, String result) {
-        ToolExecutionRequest call = ToolExecutionRequest.builder().id(command).name("runCommand")
+        return round("runCommand", command, result);
+    }
+
+    private static List<ChatMessage> round(String tool, String command, String result) {
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id(command).name(tool)
                 .arguments("{\"command\":\"" + command + "\"}").build();
         return List.of(AiMessage.from(call), ToolExecutionResultMessage.from(call, result));
     }
