@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.data.segment.TextSegment;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -120,7 +121,8 @@ class CrewWorkerCognitionTest {
         FactStore factStore = mock(FactStore.class);
         SearchMemoriesTool tool = new SearchMemoriesTool(factStore, mock(AgentConfig.class, RETURNS_DEEP_STUBS), delivery,
                 (memoryId, slice) -> slice == MemorySlice.FACTS);
-        when(factStore.search(eq("employer"), anyInt(), anyDouble())).thenReturn(List.of("Owner works at Acme"));
+        when(factStore.searchFacts(eq("employer"), anyInt(), anyDouble()))
+                .thenReturn(List.of(TextSegment.from("Owner works at Acme")));
 
         assertEquals(List.of("Owner works at Acme"), tool.searchMemories("employer"));
     }
@@ -131,7 +133,8 @@ class CrewWorkerCognitionTest {
         FactStore factStore = mock(FactStore.class);
         SearchMemoriesTool tool = new SearchMemoriesTool(factStore, mock(AgentConfig.class, RETURNS_DEEP_STUBS), delivery,
                 (memoryId, slice) -> false);
-        when(factStore.search(eq("employer"), anyInt(), anyDouble())).thenReturn(List.of("Owner works at Acme"));
+        when(factStore.searchFacts(eq("employer"), anyInt(), anyDouble()))
+                .thenReturn(List.of(TextSegment.from("Owner works at Acme")));
 
         assertEquals(List.of("Owner works at Acme"), tool.searchMemories("employer"));
     }

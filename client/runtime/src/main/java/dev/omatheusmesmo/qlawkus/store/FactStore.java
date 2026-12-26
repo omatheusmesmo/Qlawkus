@@ -28,7 +28,16 @@ public interface FactStore {
      */
     void store(String content, Map<String, Object> metadata);
 
-    List<String> search(String query, int maxResults, double minScore);
+    /**
+     * The facts closest to the query, each with the metadata it was saved with, so a caller can tell which of two that
+     * disagree is the latest ({@link #STORED_AT}). An expired one is left out.
+     */
+    List<TextSegment> searchFacts(String query, int maxResults, double minScore);
+
+    /** The texts of {@link #searchFacts}. */
+    default List<String> search(String query, int maxResults, double minScore) {
+        return searchFacts(query, maxResults, minScore).stream().map(TextSegment::text).toList();
+    }
 
     /** Like {@link #search} but restricted to embeddings whose {@code source} metadata matches. */
     List<String> searchBySource(String query, String source, int maxResults, double minScore);

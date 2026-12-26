@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.data.segment.TextSegment;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -28,7 +29,7 @@ public class SearchMemoriesTool {
         this.memoryPolicy = memoryPolicy;
     }
 
-    @Tool("Search your long-term memory for user preferences, past decisions, or personal context relevant to the conversation. Use this when the topic might relate to something the user told you before.")
+    @Tool("Search your long-term memory for user preferences, past decisions, or personal context relevant to the conversation. Use this when the topic might relate to something the user told you before. When two results disagree, the one saved last is right.")
     public List<String> searchMemories(
             @P("What to recall from long-term memory about the user, phrased as a search query "
                     + "(a topic, preference, fact, or question), e.g. \"user's GitHub handle\" "
@@ -36,6 +37,12 @@ public class SearchMemoriesTool {
         if (CrewWorkerRefusal.deniesMemory(delivery, memoryPolicy, MemorySlice.FACTS)) {
             return List.of(CrewWorkerRefusal.notShared(MemorySlice.FACTS));
         }
-        return factStore.search(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore());
+        return factStore.searchFacts(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore()).stream()
+                .map(SearchMemoriesTool::dated).toList();
+    }
+
+    private static String dated(TextSegment fact) {
+        String savedAt = fact.metadata().getString(FactStore.STORED_AT);
+        return savedAt == null ? fact.text() : fact.text() + " (saved " + savedAt + ")";
     }
 }

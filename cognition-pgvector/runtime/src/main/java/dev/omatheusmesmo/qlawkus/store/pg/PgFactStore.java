@@ -19,7 +19,6 @@ import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
-import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
@@ -95,36 +94,27 @@ public class PgFactStore implements FactStore {
     }
 
     @Override
-    public List<String> search(String query, int maxResults, double minScore) {
-        Embedding queryEmbedding = embeddingModel.embed(query).content();
-        EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
-                EmbeddingSearchRequest.builder()
-                        .queryEmbedding(queryEmbedding)
-                        .maxResults(maxResults)
-                        .minScore(minScore)
-                        .build());
-
-        return FactExpiry.dropExpired(results.matches(), Instant.now()).stream()
-                .map(EmbeddingMatch::embedded)
-                .map(TextSegment::text)
-                .toList();
+    public List<TextSegment> searchFacts(String query, int maxResults, double minScore) {
+        return unexpired(EmbeddingSearchRequest.builder()
+                .queryEmbedding(embeddingModel.embed(query).content())
+                .maxResults(maxResults)
+                .minScore(minScore)
+                .build());
     }
 
     @Override
     public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
-        Embedding queryEmbedding = embeddingModel.embed(query).content();
-        EmbeddingSearchResult<TextSegment> results = embeddingStore.search(
-                EmbeddingSearchRequest.builder()
-                        .queryEmbedding(queryEmbedding)
-                        .maxResults(maxResults)
-                        .minScore(minScore)
-                        .filter(metadataKey("source").isEqualTo(source))
-                        .build());
+        return unexpired(EmbeddingSearchRequest.builder()
+                .queryEmbedding(embeddingModel.embed(query).content())
+                .maxResults(maxResults)
+                .minScore(minScore)
+                .filter(metadataKey("source").isEqualTo(source))
+                .build()).stream().map(TextSegment::text).toList();
+    }
 
-        return FactExpiry.dropExpired(results.matches(), Instant.now()).stream()
-                .map(EmbeddingMatch::embedded)
-                .map(TextSegment::text)
-                .toList();
+    private List<TextSegment> unexpired(EmbeddingSearchRequest request) {
+        return FactExpiry.dropExpired(embeddingStore.search(request).matches(), Instant.now()).stream()
+                .map(EmbeddingMatch::embedded).toList();
     }
 
     @Override
