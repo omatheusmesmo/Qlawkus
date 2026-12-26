@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.atLeast;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -19,6 +21,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -28,6 +31,9 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 
 class SemanticExtractorObserverTest {
@@ -41,6 +47,22 @@ class SemanticExtractorObserverTest {
         chatModel = mock(ChatModel.class);
         factStore = mock(FactStore.class);
         observer = new SemanticExtractorObserver(chatModel, factStore, null, null, TransientStateGuard.withDefaults());
+    }
+
+    @Test
+    void theAnswerToAnApprovalIsNotReadForFacts() {
+        AgentConfig config = mock(AgentConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(config.semanticExtractor().enabled()).thenReturn(true);
+        TurnGates gates = mock(TurnGates.class);
+        when(gates.worthIt(any(), any())).thenReturn(true);
+        observer = new SemanticExtractorObserver(chatModel, factStore, config, gates, TransientStateGuard.withDefaults());
+
+        observer.onChatCompleted(new ChatCompletedEvent(
+                exchange(ProgramMessage.APPROVAL_DECISION.opening() + "a1 for tool runCommand: EXECUTED.")));
+        verifyNoInteractions(chatModel);
+
+        observer.onChatCompleted(new ChatCompletedEvent(exchange("I work with Java")));
+        verify(chatModel).chat(anyString());
     }
 
     @Test

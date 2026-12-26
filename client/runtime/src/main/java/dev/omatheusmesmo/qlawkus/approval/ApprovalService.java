@@ -96,6 +96,7 @@ public class ApprovalService implements ApprovalGate {
     private final ToolPermissions permissions;
     private final ApprovalCardFactory cards;
     private final Function<String, String> languages;
+    private final Function<String, String> decidedLanguages;
     private final HeldPrompts heldPrompts;
     private final SecureRandom random = new SecureRandom();
 
@@ -105,7 +106,8 @@ public class ApprovalService implements ApprovalGate {
             Instance<OwnerAction> ownerActions, ToolPermissions permissions,
             @Any Instance<ApprovalSummary> summaries, ReplyLanguageResolver replyLanguages) {
         this(store, config, tools, notifier, redactor::redact, ApprovalService::runOnWorker, delivery, meters,
-                Clock.systemUTC(), ownerActions, permissions, summaries, replyLanguages::settledLanguage);
+                Clock.systemUTC(), ownerActions, permissions, summaries, replyLanguages::settledLanguage,
+                replyLanguages::lastDecided);
     }
 
     ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
@@ -121,14 +123,16 @@ public class ApprovalService implements ApprovalGate {
             AgentDeliveryContext delivery, AgentMeters meters, Clock clock, Iterable<OwnerAction> ownerActions,
             ToolPermissions permissions, Iterable<ApprovalSummary> summaries) {
         this(store, config, tools, notifier, redactor, executor, delivery, meters, clock, ownerActions, permissions,
-                summaries, memoryId -> null);
+                summaries, memoryId -> null, memoryId -> null);
     }
 
     ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
             ApprovalNotifier notifier, UnaryOperator<String> redactor, Executor executor,
             AgentDeliveryContext delivery, AgentMeters meters, Clock clock, Iterable<OwnerAction> ownerActions,
-            ToolPermissions permissions, Iterable<ApprovalSummary> summaries, Function<String, String> languages) {
+            ToolPermissions permissions, Iterable<ApprovalSummary> summaries, Function<String, String> languages,
+            Function<String, String> decidedLanguages) {
         this.languages = languages;
+        this.decidedLanguages = decidedLanguages;
         this.cards = new ApprovalCardFactory(summaries, ownerActions, redactor, SUMMARY_MAX_CHARS);
         this.store = store;
         this.config = config;
@@ -329,7 +333,7 @@ public class ApprovalService implements ApprovalGate {
     public MessageCard cardFor(ApprovalRequest request) {
         boolean matrixAsks = !request.isOwnerAction()
                 && permissions.levelOf(request.toolName()) == PermissionLevel.ASK;
-        String language = languages.apply(request.memoryId());
+        String language = decidedLanguages.apply(request.memoryId());
         MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks, language);
         return request.status() == ApprovalStatus.PENDING ? prompt : ApprovalCards.settled(prompt, request, language);
     }

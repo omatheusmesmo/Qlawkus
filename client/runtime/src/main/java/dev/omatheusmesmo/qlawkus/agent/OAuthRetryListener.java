@@ -18,7 +18,8 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 @ApplicationScoped
 public class OAuthRetryListener {
 
-    private static final String RETRY_PROMPT = "Google authorization is now complete. Please continue and complete the request "
+    private static final String RETRY_PROMPT = ProgramMessage.AUTHORIZATION.opening()
+            + "Please continue and complete the request "
             + "I was making before authorization was needed.";
 
     private final AgentRunner agentRunner;

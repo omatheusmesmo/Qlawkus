@@ -4,6 +4,8 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+
 /**
  * Builds what the agent is asked when a routine is due: a fixed header with the date, the owner's
  * instruction or the built-in one, and a fixed reply contract. The header and the contract are not
@@ -36,7 +38,7 @@ final class RoutinePrompts {
         String instruction = custom.filter(text -> !text.isBlank()).map(String::strip)
                 .orElse(routine == Routine.WEEKLY ? WEEKLY : MORNING);
         StringBuilder prompt = new StringBuilder("The owner's ").append(routine.title())
-                .append(" routine is due now (it is ")
+                .append(ProgramMessage.ROUTINE.opening())
                 .append(now.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)).append(").\n")
                 .append(instruction).append('\n');
         if (routine == Routine.MORNING) {

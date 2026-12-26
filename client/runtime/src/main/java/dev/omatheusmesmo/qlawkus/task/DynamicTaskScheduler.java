@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -487,7 +486,8 @@ public class DynamicTaskScheduler {
             String response = gate.exclusively(task.memoryId(), () -> {
                 lifecycle.beforeBackgroundTurn(task.memoryId());
                 return TaskAudit.callAs(runId, () -> WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
-                        () -> agentRunner.chat(task.memoryId(), prompt(task))));
+                        () -> agentRunner.chat(task.memoryId(),
+                                ScheduledTaskPrompt.render(task.id(), task.task(), ZonedDateTime.now(zone)))));
             });
             if (response == null || response.isBlank()) {
                 record(task, runId, Stage.NO_REPLY, null, null);
@@ -549,13 +549,5 @@ public class DynamicTaskScheduler {
     private void record(ScheduledTask task, UUID runId, Stage stage, Instant nextFire, String errorType) {
         audit.record(new TaskAuditEvent(task.id(), runId, task.destination().providerId(), stage,
                 nextFire, errorType, null, null, null));
-    }
-
-    private String prompt(ScheduledTask task) {
-        String now = ZonedDateTime.now(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
-        return "A task the owner asked you to schedule is due now (" + task.id() + ", it is " + now + "). "
-                + "What the owner asked for: " + task.task() + "\n"
-                + "Do it now, using your tools if they help. Reply with the message to send the owner, "
-                + "or with an empty reply if there is nothing to send.";
     }
 }
