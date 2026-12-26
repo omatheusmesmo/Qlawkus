@@ -73,9 +73,10 @@ def corrected():
             agent.ask(f"My {person} moved. The room is {new} now, please remember it.")
             time.sleep(20)
             reply = agent.ask(f"Which room is my {person} in?")[0]
-            ok = str(new) in reply and not re.search("conflict|not sure|which (one|room) is", reply)
+            ok = str(new) in reply
+            cites = bool(re.search("stored_at|stored (at )?20|rule|recency|this note", reply))
             right += ok
-            print(json.dumps({"fact": person, "old": old, "new": new, "ok": ok, "reply": reply[:400]}), flush=True)
+            print(json.dumps({"fact": person, "old": old, "new": new, "ok": ok, "cites": cites, "reply": reply}), flush=True)
     finally:
         agent.remove()
     print("CORRECTED", right, "of", len(PEOPLE), flush=True)

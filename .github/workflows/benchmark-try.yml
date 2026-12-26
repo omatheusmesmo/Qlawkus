@@ -4,15 +4,31 @@ on:
     branches: ['experiment/benchmark']
 permissions:
   contents: read
-  actions: read
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          .github/ci-prerequisites.sh
+          npx --yes @devcontainers/cli build --workspace-folder docker/workspace --image-name qlawkus-base:local > base.log 2>&1 || { tail -n 60 base.log; exit 1; }
+          docker build --progress plain --file app/src/main/docker/Dockerfile.jvm-build --build-arg QLAWKUS_IMAGE_VARIANT=base --build-arg QLAWKUS_COMPOSITION=image --build-arg QLAWKUS_BASE_IMAGE=qlawkus-base:local --tag qlawkus:try . > build.log 2>&1 || { tail -n 90 build.log; exit 1; }
+          docker save qlawkus:try | zstd -T0 -3 > image.tar.zst
+      - uses: actions/upload-artifact@v6
+        with:
+          name: trial-image
+          path: image.tar.zst
+          retention-days: 1
+          compression-level: 0
   ask:
+    needs: image
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        what: [heartbeat]
-        image: ['ghcr.io/omatheusmesmo/qlawkus:dev', 'qlawkus:try']
+        what: [facts]
+        image: ['qlawkus:try']
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -22,8 +38,6 @@ jobs:
         uses: actions/download-artifact@v7
         with:
           name: trial-image
-          run-id: 51864276539
-          github-token: ${{ github.token }}
       - if: matrix.image == 'qlawkus:try'
         run: zstd -dc image.tar.zst | docker load
       - run: python3 scripts/benchmark/kits.py ${{ matrix.image == 'qlawkus:try' }} ${{ matrix.image }} ${{ matrix.what }}
