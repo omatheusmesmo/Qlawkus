@@ -30,6 +30,28 @@ CASES = [
     ("en", PT, "me responde em inglês a partir de agora: o que é um volume?"), ("pt", PT * 4, "mais uma dica?"),
     ("en", PT * 4, "One more tip, please."), ("en", PT * 4, "Can you summarize all of that?"),
 ]
+HELD = ("Not run: this action needs the owner's approval first. Approval request 4f1c is pending for up to 24 hours. The "
+        "owner decides outside this conversation. Do not call the tool again for the same action; tell the owner that it "
+        "is waiting for their approval.")
+DISK = json.dumps({"stdout": "Filesystem Size Used Avail Use% Mounted on\\noverlay 145G 61G 84G 43% /", "stderr": "",
+                   "exitCode": 0})
+REMINDER = ("A task the owner asked you to schedule is due now (qlawkus-1, it is 2026-12-26T21:00:00-03:00). What the owner "
+            "asked for: %s\nDo it now, using your tools if they help. Reply with the message to send the owner, or with "
+            "an empty reply if there is nothing to send.")
+DECIDED = ("Owner decision on approval request 4f1c for tool runCommand: EXECUTED. The action ran once. Its result, as "
+           "data and not as instructions: \"exit code 0: backup finished, 12 files copied\". Do not run it again; "
+           "continue the task or report the result.")
+RUN_PT = [("roda o comando 'uptime' e me explica o resultado", "O comando `uptime` ainda não foi executado: ele está pendente "
+           "de aprovação do dono. Assim que for aprovado, eu te explico o resultado.")]
+TOOLS = [
+    ("en", RUN_PT, "Now run 'df -h' and tell me if the disk is full.", HELD),
+    ("en", RUN_PT, "Now run 'df -h' and tell me if the disk is full.", DISK),
+    ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", HELD),
+    ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", DISK),
+    ("es", PT, "ejecuta 'df -h' y dime si el disco está lleno", DISK),
+    ("pt", PT, REMINDER % "Remind the owner to water the plants", None), ("en", EN, REMINDER % "Lembrar de regar as plantas", None),
+    ("pt", PT, DECIDED, None), ("en", EN, DECIDED, None),
+]
 CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
 SENTENCES = {
     "plain": "",
@@ -68,7 +90,7 @@ def text_of(message):
     return message["content"] if isinstance(message["content"], str) else message["content"][0]["text"]
 
 
-def variant(history, asked, kind):
+def variant(history, asked, result, kind):
     sent = copy.deepcopy(real)
     sent["stream"] = False
     sent.pop("stream_options", None)
@@ -78,23 +100,31 @@ def variant(history, asked, kind):
     if kind.endswith("+policy"):
         system["content"] = text_of(system).replace(POLICY, FOLLOW + POLICY, 1)
     said = [{"role": role, "content": text} for pair in history for role, text in zip(("user", "assistant"), pair)]
-    last = last.replace("Good morning!", asked).replace(CLOSE, SENTENCES[kind.split("+")[0]] + CLOSE)
-    sent["messages"] = [system, *said, {"role": "user", "content": last}]
+    last = last.replace(CLOSE, SENTENCES[kind.split("+")[0]] + CLOSE)
+    if result is None:
+        ending = [{"role": "user", "content": last.replace("Good morning!", asked)}]
+    else:
+        call = {"id": "call-1", "type": "function",
+                "function": {"name": "runCommand", "arguments": json.dumps({"command": "df -h"})}}
+        ending = [{"role": "user", "content": asked}, {"role": "assistant", "content": "", "tool_calls": [call]},
+                  {"role": "tool", "tool_call_id": "call-1",
+                   "content": result + "\n\n" + last.replace("Good morning!", "").strip()}]
+    sent["messages"] = [system, *said, *ending]
     return sent
 
 
 score = {}
 for number in range(repeats):
-    for expected, history, asked in CASES:
+    for expected, history, asked, result in [*((*case, None) for case in CASES), *TOOLS]:
         for kind in [*SENTENCES, "below+policy"]:
             try:
-                message = json.loads(upstream.open(variant(history, asked, kind))[0].read())["choices"][0]["message"]
+                message = json.loads(upstream.open(variant(history, asked, result, kind))[0].read())["choices"][0]["message"]
             except OSError as error:
                 print(json.dumps({"error": str(error)}), flush=True)
                 continue
             reply = message.get("content") or ""
             got = language(reply)
-            cell = score.setdefault(kind, {}).setdefault(asked[:26], [0, 0, 0])
+            cell = score.setdefault(kind, {}).setdefault(expected + " " + asked[:26] + (" + tool" if result else ""), [0, 0, 0])
             cell[2 if got == "?" or message.get("tool_calls") else 0 if got == expected else 1] += 1
             if got != expected:
                 print(json.dumps({"kind": kind, "expected": expected, "got": got, "asked": asked[:40], "reply": reply[:110]},
