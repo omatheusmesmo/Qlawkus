@@ -32,8 +32,11 @@ public class SkillExtractorObserver {
     static final TurnQuestion QUESTION = new TurnQuestion("reusable-procedure",
             "Does this exchange show a multi-step procedure the user is likely to want to repeat?");
 
-    /** A turn this short that ran no tool, such as a greeting, does not hold the steps of a procedure. */
-    static final int SMALL_TALK_CHARS = 200;
+    /** What was said in a turn this short does not hold the steps of a procedure. */
+    static final int SHORT_EXCHANGE_CHARS = 200;
+
+    /** One tool call, such as reading a file, is not a procedure, whatever it returned. */
+    static final int MIN_STEPS = 2;
 
     private final ChatModel chatModel;
     private final SkillStore skillStore;
@@ -53,7 +56,7 @@ public class SkillExtractorObserver {
             return;
         }
         List<ChatMessage> turn = LatestTurn.messages(event.messages());
-        if (turn.isEmpty() || isSmallTalk(turn)) {
+        if (turn.isEmpty() || holdsNoProcedure(turn)) {
             return;
         }
         if (!turnGates.worthIt(QUESTION, turn)) {
@@ -62,9 +65,9 @@ public class SkillExtractorObserver {
         extractAndStore(turn);
     }
 
-    private static boolean isSmallTalk(List<ChatMessage> turn) {
-        return turn.stream().noneMatch(ToolExecutionResultMessage.class::isInstance)
-                && LatestTurn.transcript(turn).length() <= SMALL_TALK_CHARS;
+    private static boolean holdsNoProcedure(List<ChatMessage> turn) {
+        return turn.stream().filter(ToolExecutionResultMessage.class::isInstance).count() < MIN_STEPS
+                && LatestTurn.transcript(LatestTurn.exchange(turn)).length() <= SHORT_EXCHANGE_CHARS;
     }
 
     public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
