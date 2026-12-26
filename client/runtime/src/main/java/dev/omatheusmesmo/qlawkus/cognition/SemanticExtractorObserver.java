@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
@@ -55,12 +56,23 @@ public class SemanticExtractorObserver {
         if (!agentConfig.semanticExtractor().enabled())
             return;
         List<ChatMessage> exchange = LatestTurn.exchange(event.messages());
-        if (exchange.isEmpty() || LatestTurn.startedByProgram(exchange).isPresent())
+        if (exchange.isEmpty() || LatestTurn.startedByProgram(exchange).isPresent()
+                || keptByTheAgent(LatestTurn.messages(event.messages())))
             return;
         if (!turnGates.worthIt(QUESTION, exchange))
             return;
 
         extractAndStore(exchange);
+    }
+
+    /**
+     * The agent reads the same message, and once it stores what the owner said this pass only finds it again in other
+     * words, which leaves two facts for the memory review to merge.
+     */
+    private static boolean keptByTheAgent(List<ChatMessage> turn) {
+        return turn.stream().anyMatch(message -> message instanceof ToolExecutionResultMessage result
+                && RememberFactTool.NAME.equals(result.toolName()) && result.hasSingleText()
+                && result.text().startsWith(RememberFactTool.STORED));
     }
 
     public void extractAndStore(Iterable<ChatMessage> messages) {

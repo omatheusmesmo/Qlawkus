@@ -21,6 +21,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 
@@ -51,11 +53,7 @@ class SemanticExtractorObserverTest {
 
     @Test
     void theAnswerToAnApprovalIsNotReadForFacts() {
-        AgentConfig config = mock(AgentConfig.class, Answers.RETURNS_DEEP_STUBS);
-        when(config.semanticExtractor().enabled()).thenReturn(true);
-        TurnGates gates = mock(TurnGates.class);
-        when(gates.worthIt(any(), any())).thenReturn(true);
-        observer = new SemanticExtractorObserver(chatModel, factStore, config, gates, TransientStateGuard.withDefaults());
+        observer = observing();
 
         observer.onChatCompleted(new ChatCompletedEvent(
                 exchange(ProgramMessage.APPROVAL_DECISION.opening() + "a1 for tool runCommand: EXECUTED.")));
@@ -63,6 +61,40 @@ class SemanticExtractorObserverTest {
 
         observer.onChatCompleted(new ChatCompletedEvent(exchange("I work with Java")));
         verify(chatModel).chat(anyString());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "rememberFact | Stored in long-term memory: User lives in Rome. | 0",
+            "rememberFact | Stored in long-term memory for a few days: The server runs Java 25. | 1",
+            "rememberFact | Failed to store the fact: disk full | 1",
+            "readFile | Stored in long-term memory: a line of a file | 1" })
+    void aTurnWhoseFactsTheAgentKeptIsNotReadAgain(String tool, String result, int calls) {
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id("1").name(tool).arguments("{}").build();
+
+        observing().onChatCompleted(new ChatCompletedEvent(List.of(UserMessage.from("I live in Rome."),
+                AiMessage.from(call), ToolExecutionResultMessage.from(call, result), AiMessage.from("Noted."))));
+
+        verify(chatModel, times(calls)).chat(anyString());
+    }
+
+    @Test
+    void aFactKeptInAnEarlierTurnDoesNotHideThisOne() {
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id("1").name("rememberFact").arguments("{}").build();
+
+        observing().onChatCompleted(new ChatCompletedEvent(List.of(UserMessage.from("I live in Rome."),
+                AiMessage.from(call), ToolExecutionResultMessage.from(call, RememberFactTool.STORED + "User lives in Rome."),
+                AiMessage.from("Noted."), UserMessage.from("My sister is Clara."), AiMessage.from("Nice."))));
+
+        verify(chatModel).chat(anyString());
+    }
+
+    private SemanticExtractorObserver observing() {
+        AgentConfig config = mock(AgentConfig.class, Answers.RETURNS_DEEP_STUBS);
+        when(config.semanticExtractor().enabled()).thenReturn(true);
+        TurnGates gates = mock(TurnGates.class);
+        when(gates.worthIt(any(), any())).thenReturn(true);
+        return new SemanticExtractorObserver(chatModel, factStore, config, gates, TransientStateGuard.withDefaults());
     }
 
     @Test
