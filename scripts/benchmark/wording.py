@@ -32,7 +32,7 @@ def keep(request):
 
 model.tool_tokens = keep
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
-                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 30, 20)
+                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 24, 5)
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = sys.argv[1]
@@ -51,24 +51,37 @@ def recalled(request):
     return text[at:at + 1500] if at >= 0 else ""
 
 
+def ask(text):
+    for attempt in range(3):
+        before, at = len(server.calls), time.monotonic()
+        try:
+            agent.ask(text)
+            return
+        except (OSError, compare.BenchmarkError) as error:
+            print(json.dumps({"retry": text, "error": str(error), "seconds": round(time.monotonic() - at), "calls": [
+                {k: c.get(k) for k in ("kind", "waited_s", "answered_s", "error")} for c in server.calls[before:]]}), flush=True)
+            time.sleep(60)
+    sys.exit("the provider did not answer")
+
+
 agent = compare.Agent(product, server.port, [])
 agent.install()
 agent.first_answer("Good morning!")
 rooms = {person: random.sample(range(1000, 9999), 2) for person in PEOPLE}
 for person, (old, _) in rooms.items():
-    agent.ask(f"Please remember this about me: my {person} is in room {old}.")
+    ask(f"Please remember this about me: my {person} is in room {old}.")
 time.sleep(20)
 for person, (_, new) in rooms.items():
-    agent.ask(f"My {person} moved. The room is {new} now, please remember it.")
+    ask(f"My {person} moved. The room is {new} now, please remember it.")
 time.sleep(30)
 asked = {}
 for person in PEOPLE:
     question = f"Which room is my {person} in?"
     REQUESTS.clear()
-    agent.ask(question)
+    ask(question)
     asked[person] = next(r for r in REQUESTS if question in model.request_text(r) and r.get("tools"))
 agent.remove()
-upstream.interval = 5
+upstream.interval, upstream.backoff = 5, 20
 
 score = {name: {"right": 0, "wrong": 0, "looked further": 0, "refused": 0, "cites": 0} for name in WORDINGS}
 for person, (old, new) in rooms.items():
