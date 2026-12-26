@@ -79,3 +79,6 @@ jobs:
 
       - name: Run container isolation canary
         run: scripts/check-image-isolation.sh qlawkus-isolation-test:jvm
+
+      - name: Check the tools of the agent
+        run: scripts/check-devcontainer-image.sh qlawkus-isolation-test:jvm
