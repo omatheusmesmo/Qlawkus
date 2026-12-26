@@ -94,7 +94,7 @@ class CrewWorkerCognitionTest {
     void aWorkerCannotSearchFactsUnlessTheyWereShared() {
         FactStore factStore = mock(FactStore.class);
         SearchMemoriesTool tool = new SearchMemoriesTool(factStore, mock(AgentConfig.class, RETURNS_DEEP_STUBS), delivery,
-                new DefaultWorkerMemoryPolicy());
+                new DefaultWorkerMemoryPolicy(), mock(OutageRecall.class));
 
         List<String> found = tool.searchMemories("where the owner works");
 
@@ -120,7 +120,7 @@ class CrewWorkerCognitionTest {
     void aWorkerSearchesTheFactsTheOrchestratorShared() {
         FactStore factStore = mock(FactStore.class);
         SearchMemoriesTool tool = new SearchMemoriesTool(factStore, mock(AgentConfig.class, RETURNS_DEEP_STUBS), delivery,
-                (memoryId, slice) -> slice == MemorySlice.FACTS);
+                (memoryId, slice) -> slice == MemorySlice.FACTS, mock(OutageRecall.class));
         when(factStore.searchFacts(eq("employer"), anyInt(), anyDouble()))
                 .thenReturn(List.of(TextSegment.from("Owner works at Acme")));
 
@@ -132,7 +132,7 @@ class CrewWorkerCognitionTest {
         delivery.set("telegram:42", "telegram", "42");
         FactStore factStore = mock(FactStore.class);
         SearchMemoriesTool tool = new SearchMemoriesTool(factStore, mock(AgentConfig.class, RETURNS_DEEP_STUBS), delivery,
-                (memoryId, slice) -> false);
+                (memoryId, slice) -> false, mock(OutageRecall.class));
         when(factStore.searchFacts(eq("employer"), anyInt(), anyDouble()))
                 .thenReturn(List.of(TextSegment.from("Owner works at Acme")));
 

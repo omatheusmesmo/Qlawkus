@@ -390,6 +390,14 @@ public interface AgentConfig {
          */
         @WithDefault("0.7")
         double minScore();
+
+        /**
+         * How many facts a turn, or a {@code searchMemories} call, gets while the lookup fails because the embedding
+         * model is down. They are chosen by the words they share with the question and by how new they are, which is
+         * less precise, so there are more of them than {@link #maxResults()}. {@code 0} recalls nothing instead.
+         */
+        @WithDefault("20")
+        int outageResults();
     }
 
     interface TranscriptArchive {

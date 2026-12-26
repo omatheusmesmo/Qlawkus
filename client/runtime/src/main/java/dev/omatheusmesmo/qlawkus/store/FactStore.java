@@ -57,6 +57,12 @@ public interface FactStore {
     List<FactView> listFacts(int limit);
 
     /**
+     * The same facts as {@link #listFactTexts}, newest first, whole and with the metadata they were saved with, read
+     * without the embedding model. The caller drops the expired ones ({@link FactExpiry}).
+     */
+    List<TextSegment> newestFacts(int limit);
+
+    /**
      * Removes semantically near-duplicate facts, keeping one per cluster. The write-time hash dedup
      * only catches byte-identical facts; this catches reworded variants by cosine distance
      * ({@code maxCosineDistance = 1 - similarity}). Returns how many were removed.

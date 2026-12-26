@@ -12,10 +12,13 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
+import dev.langchain4j.data.document.Metadata;
+import dev.langchain4j.data.segment.TextSegment;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 
 @ApplicationScoped
 public class EmbeddingRepository {
@@ -189,6 +192,29 @@ public class EmbeddingRepository {
         return rows.stream()
                 .map(row -> new FactView((String) row[0], (String) row[1], (String) row[2], validUntil((String) row[3])))
                 .toList();
+    }
+
+    /** The whole facts, newest first by the instant they were saved; one saved before that was recorded comes last. */
+    @Transactional
+    public List<TextSegment> newestFacts(int limit) {
+        List<?> rows = entityManagers.get().createNativeQuery(
+                "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', metadata->>'stored_at', "
+                        + "metadata->>'valid_until' FROM embeddings "
+                        + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
+                        + "AND COALESCE(metadata->>'chunkIndex', '0') = '0' "
+                        + "ORDER BY metadata->>'stored_at' DESC NULLS LAST, embedding_id LIMIT ?1")
+                .setParameter(1, limit)
+                .getResultList();
+        return rows.stream().map(Object[].class::cast).map(row -> {
+            Metadata metadata = new Metadata().put("source", (String) row[1]);
+            if (row[2] instanceof String storedAt) {
+                metadata.put(FactStore.STORED_AT, storedAt);
+            }
+            if (row[3] instanceof String validUntil) {
+                metadata.put(FactExpiry.KEY, validUntil);
+            }
+            return TextSegment.from((String) row[0], metadata);
+        }).toList();
     }
 
     private static Instant validUntil(String stored) {
