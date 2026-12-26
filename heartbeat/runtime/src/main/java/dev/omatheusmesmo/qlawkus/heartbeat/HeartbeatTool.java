@@ -34,7 +34,7 @@ public class HeartbeatTool {
     }
 
     @ToolAccess(AccessClass.READ)
-    @Tool("Show heartbeat state, budgets and known notification providers. The heartbeat is a periodic agent turn that "
+    @Tool("Show the heartbeat checklist, state, budgets and known notification providers. The heartbeat is a periodic agent turn that "
             + "runs the owner's checklist, and scheduled reminders use scheduleTask.")
     public String heartbeatStatus() {
         if (!directOwner()) {
@@ -44,21 +44,21 @@ public class HeartbeatTool {
     }
 
     @ToolAccess(AccessClass.UPDATE)
-    @Tool("Save heartbeat settings only when the owner requests them in this conversation. Every beat runs the "
-            + "instructions as an agent turn with your tools, where anything that changes something waits for the owner's "
-            + "approval, and only a reply other than HEARTBEAT_OK reaches the owner. Write the instructions as a short "
-            + "checklist, and use heartbeatStatus to find a provider already accepted for this owner. "
-            + "Do not reuse a task prompt as a heartbeat.")
+    @Tool("Change heartbeat settings, only when the owner requests it in this conversation. Give only what changes: what "
+            + "you leave out stays as it is. Every beat runs the checklist as an agent turn with your tools, where "
+            + "anything that changes something waits for the owner's approval, and only a reply other than HEARTBEAT_OK "
+            + "reaches the owner. Do not reuse a task prompt as a heartbeat.")
     public String configureHeartbeat(
-            @P("Whether to enable the heartbeat.") boolean enabled,
-            @P("Interval in minutes, at least the configured minimum.") int intervalMinutes,
-            @P("Owner-approved heartbeat instructions, up to 1000 characters.") String prompt,
-            @P(value = "An accepted notification provider name. Omit to keep alerts local.", required = false) String provider) {
+            @P(value = "True to run it, false to pause it.", required = false) Boolean enabled,
+            @P(value = "Interval in minutes, at least the configured minimum.", required = false) Integer intervalMinutes,
+            @P(value = "The whole checklist the owner approved, up to 1000 characters. It replaces the saved one, so to add "
+                    + "or drop an item read that one with heartbeatStatus first.", required = false) String prompt,
+            @P(value = "A provider from heartbeatStatus to send alerts to, or local to keep them local.", required = false) String provider) {
         if (!directOwner()) {
             return "Heartbeat settings require a direct request in an authorized owner conversation.";
         }
         try {
-            return describe(service.configure(new HeartbeatSettings(enabled, intervalMinutes, prompt, provider)));
+            return describe(service.change(saved -> saved.with(enabled, intervalMinutes, prompt, provider)));
         } catch (IllegalArgumentException failure) {
             return failure.getMessage();
         } catch (IllegalStateException failure) {
@@ -81,9 +81,11 @@ public class HeartbeatTool {
     private static String describe(HeartbeatStatus status) {
         String last = status.lastRun() == null ? "none" : status.lastRun().outcome().name();
         return "Heartbeat %s. Interval %d min (minimum %d). Next run %s. Last outcome %s. "
-                .concat("Remaining daily runs %d. Providers %s. Storage available %s.")
+                .concat("Remaining daily runs %d. Alerts go to %s. Providers %s. Storage available %s.\nChecklist:\n%s")
                 .formatted(status.settings().enabled() ? "enabled" : "disabled", status.settings().intervalMinutes(),
                         status.minimumIntervalMinutes(), status.nextRun() == null ? "none" : status.nextRun(),
-                        last, status.remainingDailyRuns(), status.availableProviders(), status.storageAvailable());
+                        last, status.remainingDailyRuns(),
+                        status.settings().provider() == null ? HeartbeatSettings.LOCAL : status.settings().provider(),
+                        status.availableProviders(), status.storageAvailable(), status.settings().prompt());
     }
 }
