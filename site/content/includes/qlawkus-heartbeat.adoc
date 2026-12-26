@@ -162,7 +162,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Initial owner checklist for a new installation, run as an agent turn on every beat.
+Initial owner checklist for a new installation, run as an agent turn on every beat. The default one asks only about scheduled tasks, so it calls the model only when one of them was missed or is invalid.
 
 
 ifdef::add-copy-button-to-env-var[]

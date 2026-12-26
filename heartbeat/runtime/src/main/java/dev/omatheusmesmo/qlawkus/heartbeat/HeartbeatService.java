@@ -226,6 +226,9 @@ public class HeartbeatService {
         if (!sameRun(claim) || remaining(deadline).isZero() || Thread.currentThread().isInterrupted()) {
             return new RunResult(Outcome.TIMEOUT, snapshot, 0);
         }
+        if (nothingToAsk(claim.settings().prompt(), snapshot)) {
+            return new RunResult(Outcome.NO_OP, snapshot, 0);
+        }
         String answer;
         try {
             answer = turn.run(prompt(claim.settings().prompt(), snapshot), currentTarget(claim).orElse(null));
@@ -243,6 +246,11 @@ public class HeartbeatService {
         String alert = reply.alert().length() > MAX_ALERT_CHARS ? reply.alert().substring(0, MAX_ALERT_CHARS - 1) + "…"
                 : reply.alert();
         return new RunResult(notifyOwner(claim, deadline, ALERT_NOTICE, sha256(alert), alert), snapshot, 0);
+    }
+
+    /** The default checklist speaks only of scheduled tasks with a problem, and the snapshot has just counted them. */
+    private static boolean nothingToAsk(String checklist, HeartbeatObservations snapshot) {
+        return HeartbeatConfig.DEFAULT_PROMPT.equals(checklist) && snapshot.taskIssues() == 0;
     }
 
     private String prompt(String checklist, HeartbeatObservations snapshot) {

@@ -69,7 +69,10 @@ public interface HeartbeatConfig {
     @Max(HeartbeatSettings.MAX_INTERVAL_MINUTES)
     int intervalMinutes();
 
-    /** Initial owner checklist for a new installation, run as an agent turn on every beat. */
+    /**
+     * Initial owner checklist for a new installation, run as an agent turn on every beat. The default one asks only
+     * about scheduled tasks, so it calls the model only when one of them was missed or is invalid.
+     */
     @WithDefault(DEFAULT_PROMPT)
     Optional<String> prompt();
 
