@@ -24,6 +24,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -113,6 +114,11 @@ public class HeartbeatService {
                 chats.knownChats().stream().map(OwnerChat::providerId).filter(this::providerAvailable)
                         .distinct().sorted().toList(),
                 currentTarget(current).isPresent(), storageAvailable);
+    }
+
+    /** Saves the current settings as {@code change} returns them, with no other change in between. */
+    synchronized HeartbeatStatus change(UnaryOperator<HeartbeatSettings> change) {
+        return configure(change.apply(state.settings()));
     }
 
     public synchronized HeartbeatStatus configure(HeartbeatSettings settings) {

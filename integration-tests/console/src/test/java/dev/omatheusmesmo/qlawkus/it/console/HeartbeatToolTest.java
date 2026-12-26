@@ -45,6 +45,26 @@ class HeartbeatToolTest {
         }
     }
 
+    @Test
+    void theOwnerChangesOneSettingAndTheModelReadsTheChecklist() {
+        try {
+            delivery.restore(new AgentDeliveryContext.Snapshot("fixture", "rest", null, "qlawkus"));
+            tool.configureHeartbeat(true, 45, "Check the backup.", null);
+
+            assertKept(tool.configureHeartbeat(false, null, null, null), "Heartbeat disabled. Interval 45 min");
+            assertKept(tool.configureHeartbeat(null, 120, null, null), "Heartbeat disabled. Interval 120 min");
+            assertKept(tool.heartbeatStatus(), "Heartbeat disabled. Interval 120 min");
+        } finally {
+            tool.configureHeartbeat(false, 5, "Inspect schedules.", null);
+            delivery.clear();
+        }
+    }
+
+    private static void assertKept(String answer, String settings) {
+        assertTrue(answer.startsWith(settings), answer);
+        assertTrue(answer.endsWith("Checklist:\nCheck the backup."), answer);
+    }
+
     private void assertDenied() {
         assertTrue(tool.heartbeatStatus().contains("authorized owner conversation"));
         assertTrue(tool.configureHeartbeat(false, 5, "Inspect schedules.", null).contains("authorized owner conversation"));
