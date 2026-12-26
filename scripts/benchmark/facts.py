@@ -9,6 +9,9 @@ import model
 import products
 
 MESSAGES = [
+    "I live in Rome.",
+    "I just moved to Lisbon, and my sister Clara is visiting in March. What should we see there?",
+    "I'm a Java developer, I use Linux, and I hate long emails. Write me a two line note declining a meeting.",
     "Remember that my car is due for service in June. I drive a small red hatchback, by the way.",
     "Please remember my sister's name is Clara. She lives in Porto and has two kids.",
     "Lembra que meu voo é dia 14. Vou viajar com a minha mãe, que não gosta de avião.",
@@ -89,11 +92,9 @@ try:
                 if passes and not any(text.startswith("unreadable") for text in passes):
                     break
                 time.sleep(3)
-            kept = {json.loads(call["function"]["arguments"]).get("fact") for entry in SEEN
-                    for item in entry["messages"] for call in item.get("tool_calls") or []
-                    if call["function"]["name"] == "rememberFact"}
-            print(json.dumps({"asked": message, "kept_by_agent": sorted(kept),
-                              "found_after": passes},
+            used = {(call["function"]["name"], call["function"]["arguments"]) for entry in SEEN
+                    for item in entry["messages"] for call in item.get("tool_calls") or []}
+            print(json.dumps({"asked": message, "tools": sorted(used), "reply": reply[:200], "found_after": passes},
                              ensure_ascii=False), flush=True)
 finally:
     agent.remove()
