@@ -122,13 +122,13 @@ uses the same registered `ChatModel` as fact extraction when `qlawkus.reply-lang
 (the reference app enables it; other distributions default to prompt-only inference). The existing
 NVIDIA/secondary/Ollama chain remains authoritative; no parallel provider or credential is registered.
 Classification has no tools, chat memory or RAG, uses the isolated `decision` workload, and has its own
-timeout, bulkhead and breaker. The resolver's bounded 256-conversation cache stores language codes only.
+timeout, bulkhead and breaker. The resolver's bounded 256-conversation cache stores the code and the last written message, bounded to 2000 characters, in memory only.
 Explicit language choices bypass classification; an already prepared voice turn never classifies twice.
-A written turn of a conversation with a settled language never waits for the classification: its style
-carries that language with `languageRequired=false`, so `SoulEngine` names it without imposing it. Do not
-treat such a language as the language of the reply (a TTS path detects it from the reply text), and keep
-`SPEECH` synchronous. A late decision is dropped when a newer message settled the language or the
-conversation was forgotten.
+A written turn never classifies: it was a third of the model calls of an everyday task, for a rule the prompt
+already states. `settledLanguage` decides on the kept message when a card asks, so do not call it on the path of
+every turn. A code from an earlier decision travels with `languageRequired=false`, so `SoulEngine` names it without
+imposing it. Do not treat such a language as the language of the reply (a TTS path detects it from the reply text),
+and keep `SPEECH` synchronous. A decision that ends after a newer message leaves that message undecided.
 TTS provider availability must not constrain the language of the answer. See `site/content/voice.adoc`.
 
 `AgentReplyStyle` is presentation metadata on `AgentTurn`, never text appended to the owner's message.

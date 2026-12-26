@@ -10,9 +10,9 @@ import io.smallrye.config.WithDefault;
 @ConfigMapping(prefix = "qlawkus.reply-language")
 public interface ReplyLanguageConfig {
     /**
-     * Ask the already registered chat model to select the reply language once per turn. Its existing
-     * provider/fallback chain is reused. Disabled distributions rely on the shared prompt policy;
-     * the reference app enables classification for both text and voice.
+     * Ask the already registered chat model to select the reply language of a voice turn, and of a written one only
+     * when something needs its code, such as an approval card. Its existing provider/fallback chain is reused.
+     * Disabled distributions rely on the shared prompt policy; the reference app enables it.
      */
     @WithDefault("false")
     boolean enabled();
