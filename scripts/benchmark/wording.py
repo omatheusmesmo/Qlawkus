@@ -32,7 +32,7 @@ def keep(request):
 
 model.tool_tokens = keep
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
-                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 30)
+                          "nvidia/nemotron-3.5-super-vl-120b-a12b", 12, 20)
 server = model.start(upstream, host=compare.bridge_address())
 product = products.Qlawkus()
 product.image = sys.argv[1]
@@ -69,13 +69,18 @@ for person in PEOPLE:
     asked[person] = next(r for r in REQUESTS if question in model.request_text(r) and r.get("tools"))
 agent.remove()
 
-score = {name: {"right": 0, "wrong": 0, "looked further": 0, "cites": 0} for name in WORDINGS}
+score = {name: {"right": 0, "wrong": 0, "looked further": 0, "refused": 0, "cites": 0} for name in WORDINGS}
 for person, (old, new) in rooms.items():
     seen = recalled(asked[person])
     print(json.dumps({"person": person, "old": old, "new": new, "old_seen": str(old) in seen, "new_seen": str(new) in seen,
                       "recalled": seen}), flush=True)
+    print("SO FAR", json.dumps(score), flush=True)
     for name in list(WORDINGS) * REPEATS:
-        response, _ = upstream.open(reworded(asked[person], name))
+        try:
+            response, _ = upstream.open(reworded(asked[person], name))
+        except OSError:
+            score[name]["refused"] += 1
+            continue
         message = json.loads(response.read())["choices"][0]["message"]
         reply = message.get("content") or ""
         kind = "looked further" if message.get("tool_calls") else "right" if str(new) in reply else "wrong"
