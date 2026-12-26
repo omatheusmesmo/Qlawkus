@@ -194,6 +194,21 @@ public class EmbeddingRepository {
                 .toList();
     }
 
+    /** The segments of a fact whose vectors could not be computed; no search finds them until they have one. */
+    @Transactional
+    public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
+        for (FactChunker.Chunk chunk : chunks) {
+            String[] keys = chunk.metadata().keySet().toArray(String[]::new);
+            String[] values = chunk.metadata().values().toArray(String[]::new);
+            entityManagers.get().createNativeQuery("INSERT INTO embeddings (embedding_id, text, metadata) "
+                    + "VALUES (gen_random_uuid(), ?1, jsonb_object(CAST(?2 AS text[]), CAST(?3 AS text[])))")
+                    .setParameter(1, chunk.text())
+                    .setParameter(2, keys)
+                    .setParameter(3, values)
+                    .executeUpdate();
+        }
+    }
+
     /** The whole facts, newest first by the instant they were saved; one saved before that was recorded comes last. */
     @Transactional
     public List<TextSegment> newestFacts(int limit) {

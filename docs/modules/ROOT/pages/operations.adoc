@@ -594,7 +594,7 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |`qlawkus.embedding.facts` +
 `qlawkus.embedding.segments` +
 `qlawkus.embedding.oversized`
-|Whether facts are embedding, and how far the chunker is fanning them out. A fact that never embeds is the failure that leaves an orphaned markdown file behind.
+|Whether facts are embedding, and how far the chunker is fanning them out. A fact that fails is kept without its vector and tried again every 10 minutes.
 |`outcome`
 
 |`qlawkus.job.duration` +

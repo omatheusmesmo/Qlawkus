@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -34,6 +33,7 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.core.type.TypeReference;
@@ -278,7 +278,8 @@ class MarkdownFactStoreTest {
             }
         };
         var store = freshStore(model);
-        assertThrows(IllegalStateException.class, () -> store.store(before, source(MemorySource.REMEMBER_TOOL)));
+        store.store(before, source(MemorySource.REMEMBER_TOOL));
+        assertEquals(1, store.indexStatus().unindexed());
         files.write(FactChunker.factHash(before), after, Map.of("source", MemorySource.TRANSCRIPT.value()));
 
         store.store(before, source(MemorySource.REMEMBER_TOOL));
@@ -471,8 +472,7 @@ class MarkdownFactStoreTest {
         MarkdownFactStore store = new MarkdownFactStore(
                 tempDir.toString(), new FailingEmbeddingModel(), new FactChunker(1200, 120), meters, JSON);
 
-        assertThrows(RuntimeException.class,
-                () -> store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL)));
+        store.store("the sky is blue", source(MemorySource.REMEMBER_TOOL));
 
         assertEquals(1.0, registry.get(AgentMeters.EMBEDDING_FACTS).tag("outcome", "failure")
                 .counter().count(), "the failed embed must surface as a failed fact");
@@ -507,7 +507,7 @@ class MarkdownFactStoreTest {
             }
         };
         var store = new MarkdownFactStore(tempDir.toString(), model, new FactChunker(100, 0), JSON);
-        assertThrows(IllegalStateException.class, () -> store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT)));
+        store.store(TRANSCRIPT, source(MemorySource.TRANSCRIPT));
         assertEquals(1, store.indexStatus().unindexed());
         return store;
     }
@@ -532,6 +532,75 @@ class MarkdownFactStoreTest {
                 store.searchBySource("weekly report", MemorySource.TRANSCRIPT.value(), 20, 0.0).size());
         assertEquals(1, store.purgeBySource(MemorySource.TRANSCRIPT.value()));
         assertTrue(store.search("weekly report", 10, 0.0).isEmpty());
+    }
+
+    @Test
+    void factsSavedDuringAnOutageAreIndexedOnceTheModelIsBack() {
+        var model = new OutageModel();
+        var store = freshStore(model);
+        store.store("User likes tea", source(MemorySource.REMEMBER_TOOL));
+        store.store("User has a cat", source(MemorySource.REMEMBER_TOOL));
+        model.embedCalls = 0;
+
+        assertEquals(0, store.indexMissing());
+        assertEquals(2, model.embedCalls, "one fact and one check, not every fact that waits");
+
+        model.down = false;
+        assertEquals(2, store.indexMissing());
+        assertEquals(new FactStore.IndexStatus(2, 2, 0, false, 0, null), store.indexStatus());
+        assertEquals(List.of("User has a cat"), store.search("User has a cat", 1, 0.99));
+        model.embedCalls = 0;
+        assertEquals(0, store.indexMissing());
+        assertEquals(0, model.embedCalls);
+    }
+
+    @Test
+    void aTextTheModelRefusesDoesNotKeepTheOthersWaiting() {
+        var model = new OutageModel();
+        var store = freshStore(model);
+        for (String fact : List.of("refused one", "refused two", "refused three", "User likes tea")) {
+            store.store(fact, source(MemorySource.REMEMBER_TOOL));
+        }
+        model.down = false;
+
+        assertEquals(1, store.indexMissing());
+
+        assertEquals(3, store.indexStatus().unindexed());
+        assertEquals(List.of("User likes tea"), store.search("User likes tea", 1, 0.99));
+    }
+
+    @Test
+    void aFileEditedWhileItWaitsIsIndexedInPlace() throws IOException {
+        var model = new OutageModel();
+        var store = freshStore(model);
+        store.store("Meet in Sydney.", source(MemorySource.REMEMBER_TOOL));
+        new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash("Meet in Sydney."), "Meet in London.",
+                Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+        model.down = false;
+
+        assertEquals(1, store.indexMissing());
+
+        assertEquals(1, markdownFileCount());
+        assertEquals(List.of("Meet in London."), store.search("Meet in London.", 1, 0.99));
+    }
+
+    /** Down until told otherwise, and even then it refuses some texts for good. */
+    private static final class OutageModel extends FakeEmbeddingModel {
+
+        boolean down = true;
+
+        OutageModel() {
+            super(32, "refused");
+        }
+
+        @Override
+        public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+            if (down) {
+                embedCalls++;
+                throw new IllegalStateException("embedding provider is down");
+            }
+            return super.embedAll(segments);
+        }
     }
 
     @Test

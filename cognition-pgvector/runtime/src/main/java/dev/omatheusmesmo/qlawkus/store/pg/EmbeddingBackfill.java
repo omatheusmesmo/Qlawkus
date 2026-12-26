@@ -41,7 +41,8 @@ import io.quarkus.runtime.StartupEvent;
  *
  * <p>
  * It is re-runnable by construction: it only ever selects rows that still lack a vector, so a run
- * cut short by a failure or a shutdown resumes where it stopped at the next boot.
+ * cut short by a failure resumes where it stopped a few minutes later ({@link #reembedIfMissing}), as do the facts
+ * saved while the model was down, and one cut short by a shutdown at the next boot.
  *
  * <p>
  * A provider can refuse one text for good (content screening) and reject the whole batch with it.
@@ -63,6 +64,7 @@ public class EmbeddingBackfill {
     private final CognitionBackendState backend;
 
     private final AtomicBoolean running = new AtomicBoolean();
+    private final AtomicBoolean missing = new AtomicBoolean();
     private volatile long refusedCount;
     private volatile String lastFailure;
 
@@ -77,6 +79,19 @@ public class EmbeddingBackfill {
 
     boolean isRunning() {
         return running.get();
+    }
+
+    /** A row was written without a vector, so the next {@link #reembedIfMissing} has work to do. */
+    void somethingIsMissing() {
+        missing.set(true);
+    }
+
+    /**
+     * {@link #reembedMissing} when a row is known to lack its vector: one just written, or what a run that stopped left.
+     * Rows whose text the provider refuses do not count, they wait for the next boot.
+     */
+    long reembedIfMissing() {
+        return missing.get() && !running.get() ? reembedMissing() : 0;
     }
 
     long refusedCount() {
@@ -102,7 +117,7 @@ public class EmbeddingBackfill {
 
     static String stoppedMessage(RuntimeException failure) {
         return "Re-embedding stored vectors stopped: " + Problems.describe(failure)
-                + ". The rest is rebuilt at the next boot; check the embedding model and the database.";
+                + ". The rest is tried again every few minutes; check the embedding model and the database.";
     }
 
     static String refusedMessage(List<UUID> refused) {
@@ -115,6 +130,7 @@ public class EmbeddingBackfill {
     /** Re-embeds every row without a vector that the provider accepts; returns how many it rebuilt. */
     public long reembedMissing() {
         running.set(true);
+        missing.set(false);
         long rebuilt = 0;
         List<UUID> refused = new ArrayList<>();
         AtomicReference<String> failure = new AtomicReference<>();
@@ -140,6 +156,7 @@ public class EmbeddingBackfill {
             }
             return rebuilt;
         } catch (RuntimeException e) {
+            missing.set(true);
             if (failure.get() == null) {
                 failure.set(Problems.describe(e));
             }

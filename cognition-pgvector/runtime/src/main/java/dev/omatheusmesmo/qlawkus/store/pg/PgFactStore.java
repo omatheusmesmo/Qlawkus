@@ -13,8 +13,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 
-import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingMatch;
@@ -42,7 +40,7 @@ public class PgFactStore implements FactStore {
     private final EmbeddingStore<TextSegment> embeddingStore;
     private final EmbeddingRepository embeddingRepository;
     private final AgentConfig agentConfig;
-    private final AgentMeters meters;
+    private final FactWriter writer;
     private final EmbeddingBackfill backfill;
 
     private FactChunker chunker;
@@ -55,8 +53,8 @@ public class PgFactStore implements FactStore {
         this.embeddingStore = embeddingStore;
         this.embeddingRepository = embeddingRepository;
         this.agentConfig = agentConfig;
-        this.meters = meters;
         this.backfill = backfill;
+        this.writer = new FactWriter(embeddingModel, embeddingStore, embeddingRepository, meters, backfill);
     }
 
     @PostConstruct
@@ -71,21 +69,18 @@ public class PgFactStore implements FactStore {
             Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
             return;
         }
-        List<FactChunker.Chunk> chunks = chunker.chunk(content, stringify(metadata));
-        meters.embedFact(chunks.size(), () -> {
-            for (FactChunker.Chunk chunk : chunks) {
-                Metadata segmentMetadata = new Metadata();
-                chunk.metadata().forEach(segmentMetadata::put);
-                Embedding embedding = embeddingModel.embed(chunk.text()).content();
-                embeddingStore.add(embedding, TextSegment.from(chunk.text(), segmentMetadata));
-            }
-        });
+        writer.write(chunker.chunk(content, stringify(metadata)));
     }
 
     private static Map<String, String> stringify(Map<String, Object> metadata) {
         Map<String, String> out = new LinkedHashMap<>();
         metadata.forEach((key, value) -> out.put(key, value == null ? "" : value.toString()));
         return out;
+    }
+
+    @Override
+    public long indexMissing() {
+        return backfill == null ? 0 : backfill.reembedIfMissing();
     }
 
     @Override

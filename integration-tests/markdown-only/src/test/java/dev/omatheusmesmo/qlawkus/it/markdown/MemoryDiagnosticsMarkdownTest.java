@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.it.markdown;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -63,8 +62,7 @@ class MemoryDiagnosticsMarkdownTest {
         store.load();
 
         store.store("the owner enjoys green tea", Map.of("source", "remember-tool"));
-        assertThrows(InvalidRequestException.class,
-                () -> store.store("sensitive-refused-fact payload", Map.of("source", "remember-tool")));
+        store.store("sensitive-refused-fact payload", Map.of("source", "remember-tool"));
 
         MarkdownFactStore reloaded = new MarkdownFactStore(factsRoot.toString(), model, JsonMapper.builder().build());
         reloaded.load();
