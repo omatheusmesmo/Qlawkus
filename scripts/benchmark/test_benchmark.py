@@ -7,7 +7,9 @@ import pathlib
 import re
 import tempfile
 import threading
+import types
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 
@@ -172,6 +174,22 @@ class SummaryTest(unittest.TestCase):
                  {"at": 11.0, "waited_s": 5.0, "answered_s": 2.0},
                  {"at": 30.0}]
         self.assertAlmostEqual(5.0, compare.stalled(calls))
+
+    def test_what_a_product_still_does_after_its_last_task_is_counted(self):
+        calls = []
+        chat = {"kind": "chat", "tokens": 10, "at": 1.0, "waited_s": 4.0, "answered_s": 1.0, "output_tokens": 2}
+
+        def task(_):
+            calls.append(chat)
+            return True
+
+        with unittest.mock.patch.dict(tasks.ALL, {"recall": ("Recall", task)}, clear=True), \
+                unittest.mock.patch.object(compare.time, "sleep", lambda _: calls.append({**chat, "at": 9.0})):
+            result = compare.do_tasks(types.SimpleNamespace(replies=[]), types.SimpleNamespace(calls=calls), 1, 60)
+
+        self.assertEqual((2, 20, 4, 4.0), (result["task_calls"], result["task_tokens"], result["task_output_tokens"],
+                                           result["task_waited_s"]))
+        self.assertEqual([1, 1], [len(result["task_notes"]), result["task_calls_after"]])
 
     def test_a_stream_is_read_as_the_standard_says(self):
         stream = [b"event: note\n", b"data: one\n", b"\n", b"data:Done.\n", b"data:- first\n", b"\n",

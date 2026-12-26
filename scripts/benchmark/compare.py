@@ -71,7 +71,8 @@ TASK_ROWS = [("Version", "version", "{}")] + [(label, name, "{}") for name, (lab
     ("Model calls, all tasks", "task_calls", "{:.0f}"),
     ("Input tokens, all tasks", "task_tokens", "{:.0f}"),
     ("Output tokens, all tasks", "task_output_tokens", "{:.0f}"),
-    ("Time, without the wait for the rate limit", "task_s", "{:.0f} s"),
+    ("Time, without the wait for the provider", "task_s", "{:.0f} s"),
+    ("Wait for the provider: rate limit and refused calls", "task_waited_s", "{:.0f} s"),
 ]
 
 
@@ -359,8 +360,16 @@ def turns(agent, server, options):
             **agent.memory("after_turns"), "turns": summaries}
 
 
-def do_tasks(agent, server, rounds):
-    result = {"task_notes": [], "task_calls": 0, "task_tokens": 0, "task_output_tokens": 0, "task_s": 0.0}
+def count(result, calls):
+    result["task_calls"] += len(calls)
+    result["task_tokens"] += sum(call["tokens"] for call in calls)
+    result["task_output_tokens"] += sum(call.get("output_tokens", 0) for call in calls)
+
+
+def do_tasks(agent, server, rounds, after):
+    """The tasks, and the calls a product still makes on its own in the seconds after the last one."""
+    result = {"task_notes": [], "task_calls": 0, "task_tokens": 0, "task_output_tokens": 0, "task_s": 0.0,
+              "task_waited_s": 0.0}
     for name, (label, run) in tasks.ALL.items():
         passed = 0
         for number in range(rounds):
@@ -370,16 +379,22 @@ def do_tasks(agent, server, rounds):
             except Exception as error:
                 ok, note = False, explain(error)
             calls = [call for call in server.calls[before:] if call["kind"] == "chat"]
-            took = time.monotonic() - started - stalled(calls)
+            waited = stalled(calls)
+            took = time.monotonic() - started - waited
             passed += ok
-            result["task_calls"] += len(calls)
-            result["task_tokens"] += sum(call["tokens"] for call in calls)
-            result["task_output_tokens"] += sum(call.get("output_tokens", 0) for call in calls)
+            count(result, calls)
             result["task_s"] += took
+            result["task_waited_s"] += waited
             result["task_notes"].append({"task": name, "ok": ok, "calls": len(calls), "seconds": round(took, 1),
+                                         "waited": round(waited, 1),
                                          "refused": sum("error" in call for call in calls), "note": note,
                                          "conversation": agent.replies})
         result[name] = f"{passed} of {rounds}"
+    before = len(server.calls)
+    time.sleep(after)
+    calls = [call for call in server.calls[before:] if call["kind"] == "chat"]
+    count(result, calls)
+    result["task_calls_after"] = len(calls)
     return result
 
 
@@ -401,7 +416,7 @@ def measure(product, options):
         result["install_s"] = time.monotonic() - started
         result["version"] = version_of(product.image)
         if options.tasks:
-            result.update(do_tasks(agent, server, options.tasks))
+            result.update(do_tasks(agent, server, options.tasks, options.after_tasks))
             return result
         result.update(image_facts(product.image))
         starts = [agent.restart(options.drop_caches) for _ in range(options.starts)]
@@ -464,6 +479,8 @@ def main():
     parser.add_argument("--fresh", action="store_true", help="remove each image first, so the install includes it")
     parser.add_argument("--drop-caches", action="store_true")
     parser.add_argument("--tasks", type=int, default=0, metavar="ROUNDS", help="do the tasks this many times")
+    parser.add_argument("--after-tasks", type=float, default=120,
+                        help="seconds after the last task in which calls still count")
     parser.add_argument("--provider", help="base URL of the provider, for --tasks")
     parser.add_argument("--model", help="model of that provider")
     parser.add_argument("--per-minute", type=float, default=30, help="most calls a minute to the provider")
