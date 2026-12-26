@@ -127,9 +127,9 @@ Explicit language choices bypass classification; an already prepared voice turn 
 A written turn never classifies: it was a third of the model calls of an everyday task, for a rule the prompt
 already states. `settledLanguage` decides on the kept message when a card asks, so do not call it on the path of every turn, nor
 from a page that shows many cards (`lastDecided` never calls the model). A code decided earlier is not named to a new
-written message, because nothing would correct it when the owner changes language. A turn that a `ProgramMessage`
-starts gets the owner's language with `languageRequired=false`: its own text is English and must not replace the
-owner's message. A new kind of message written by the program needs its constant there, which is also what keeps the
+written message, because nothing would correct it when the owner changes language. A message in `ProgramMessage` is
+English and must not replace the owner's. Its turn makes no decision: with the owner's words in the conversation, the
+real model answered 30 of 30 such turns in the right one of four languages, and a sentence about it changed nothing. A new kind of message written by the program needs its constant there, which is also what keeps the
 fact reader away from it. Do not treat such a language as the language of the reply (a TTS path detects it from the reply text),
 and keep `SPEECH` synchronous. A decision that ends after a newer message leaves that message undecided.
 TTS provider availability must not constrain the language of the answer. See `site/content/voice.adoc`.

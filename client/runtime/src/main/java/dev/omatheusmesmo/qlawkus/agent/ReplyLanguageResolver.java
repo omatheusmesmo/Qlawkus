@@ -16,8 +16,9 @@ import io.quarkus.logging.Log;
  * <p>
  * The decision is a model call, so a written turn never makes it: the prompt already tells the model to answer in the
  * language of the owner's message. The message is kept instead, and {@link #settledLanguage} decides on it only when
- * something needs the code: the text of an approval card, or a turn that a {@link ProgramMessage} started, whose text
- * is not in the owner's language. Speech always decides: its voice is chosen by the language.
+ * something needs the code, such as the text of an approval card. A {@link ProgramMessage} is not kept, because its text
+ * is not the owner's: the model follows the owner's own words in the conversation. Speech always decides: its voice is chosen
+ * by the language.
  */
 @ApplicationScoped
 public class ReplyLanguageResolver {
@@ -74,8 +75,9 @@ public class ReplyLanguageResolver {
             return requested;
         }
         if (ProgramMessage.of(message).isPresent()) {
-            String owners = settledLanguage(conversation);
-            return owners == null ? requested : new AgentReplyStyle(requested.format(), owners, false);
+            Known known = known(conversation);
+            return known == null || known.undecided() != null ? requested
+                    : new AgentReplyStyle(requested.format(), known.language(), false);
         }
         keep(conversation, new Known(previous, message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS))));
         return requested;

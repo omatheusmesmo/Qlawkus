@@ -67,12 +67,14 @@ class ReplyLanguageResolverTest {
         assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", program, AgentReplyStyle.DEFAULT));
 
         resolver.resolve("owner", "Me lembra de beber água", AgentReplyStyle.DEFAULT);
-        AgentReplyStyle style = resolver.resolve("owner", program, AgentReplyStyle.DEFAULT);
+        assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", program, AgentReplyStyle.DEFAULT));
+        assertEquals(List.of(), asked, "the owner's words are in the conversation, so the turn does not wait for a decision");
 
+        assertEquals("pt", resolver.settledLanguage("owner"));
+        assertEquals(List.of("Me lembra de beber água"), asked, "the program's text does not replace the owner's");
+        AgentReplyStyle style = resolver.resolve("owner", program, AgentReplyStyle.DEFAULT);
         assertEquals("pt", style.language());
         assertFalse(style.languageRequired(), "the task itself may ask for another language");
-        assertEquals("pt", resolver.settledLanguage("owner"));
-        assertEquals(List.of("Me lembra de beber água"), asked);
     }
 
     @Test
