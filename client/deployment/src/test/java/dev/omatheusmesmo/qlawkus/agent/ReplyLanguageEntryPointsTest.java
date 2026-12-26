@@ -30,16 +30,15 @@ class ReplyLanguageEntryPointsTest {
         QlawkusAgent agent = mock(QlawkusAgent.class);
         SoulEngine soulEngine = mock(SoulEngine.class);
         TaskLedgers ledgers = mock(TaskLedgers.class);
-        AgentRunner runner = new AgentRunner(agent, soulEngine, null, null,
-                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt"),
+        var languages = new ReplyLanguageResolver(
+                (message, hint, stable, choices, fallback) -> message.startsWith("como") ? "pt" : null);
+        AgentRunner runner = new AgentRunner(agent, soulEngine, null, null, languages,
                 mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
         when(soulEngine.getSystemMessage("messaging"))
                 .thenAnswer(ignored -> Optional.of(AgentTurn.current().replyStyle().systemContext()));
-        when(agent.chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"), eq("como você está?")))
-                .thenReturn("Bem.");
+        when(agent.chat(eq("messaging"), anyString(), eq("como você está?"))).thenReturn("Bem.");
         assertEquals("Bem.", runner.chat("messaging", "como você está?"));
-        verify(agent).chat(eq("messaging"), contains("Write the entire reply in Portuguese (pt)"),
-                eq("como você está?"));
+        assertEquals("pt", languages.settledLanguage("messaging"));
     }
 
     @Test
@@ -63,17 +62,19 @@ class ReplyLanguageEntryPointsTest {
 
     @Test
     void directSynchronousAiServiceCallsUseTheSameResolver() throws Exception {
-        AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null,
-                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt"), mock(TaskLedgers.class));
+        var languages = new ReplyLanguageResolver(
+                (message, hint, stable, choices, fallback) -> message.equals("olá") ? "pt" : null);
+        AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null, languages, mock(TaskLedgers.class));
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
         when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "olá" });
-        when(invocation.proceed()).thenAnswer(ignored -> AgentTurn.current().replyStyle().language());
-        assertEquals("pt", interceptor.logInvocation(invocation));
+        when(invocation.proceed()).thenReturn("Oi.");
+        assertEquals("Oi.", interceptor.logInvocation(invocation));
+        assertEquals("pt", languages.settledLanguage("rest-sync"));
     }
 
     @Test
-    void streamingAndAlreadyPreparedVoiceDoNotClassifyATurnTwiceEvenWhenUnknown() {
+    void aWrittenStreamIsNotClassifiedAndAPreparedVoiceTurnOnlyOnce() {
         AtomicInteger decisions = new AtomicInteger();
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             decisions.incrementAndGet();
@@ -88,10 +89,10 @@ class ReplyLanguageEntryPointsTest {
                 mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry(),
                 new VerificationNotice(mock(TaskLedgers.class), true));
         stream.stream("rest-stream", "olá").collect().asList().await().atMost(Duration.ofSeconds(2));
-        assertEquals(1, decisions.get());
+        assertEquals(0, decisions.get());
         AgentReplyStyle voice = resolver.resolve("voice", "olá", AgentReplyStyle.speech(null));
         stream.streamPrepared("voice", "olá", voice).collect().asList().await().atMost(Duration.ofSeconds(2));
-        assertEquals(2, decisions.get());
+        assertEquals(1, decisions.get());
     }
 
     @Test

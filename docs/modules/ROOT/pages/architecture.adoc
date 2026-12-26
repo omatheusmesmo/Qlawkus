@@ -116,16 +116,16 @@ When enabled with `qlawkus.reply-language.enabled`, the default decision impleme
 already registered chat-model chain, with the same NVIDIA and Ollama configuration used for fact
 extraction. The classification is stateless and tool-free, bounded to 2000 input characters, and
 isolated on the `decision` workload. Distributions may replace the `ReplyLanguageDecision` SPI.
-The 256-entry conversation cache stores codes only; it provides context for ambiguous messages and
+The 256-entry conversation cache stores the code and the last written message; it provides context for ambiguous messages and
 does not override a clear language change. Manual choices win. Model failures retain the prompt rule
 to answer the owner's current language rather than copying the language of stored profile text,
 retrieved documents or tool results. The reference app enables model-assisted selection.
 
-The decision is a call to the model, so a written message waits for it only while the conversation has
-no language yet. After that the turn starts at once: the prompt names the language used so far and lets
-the model change it when your message is clearly in another one. The decision runs beside the turn and
-sets the language for the next message. Live voice always waits, because the voice is chosen by the
-language.
+The decision is a call to the model, so a written message never makes it: the prompt tells the model
+to answer in the language of your message, and names the language already decided in that conversation,
+if there is one. The message is kept in memory, and the decision runs only when something needs the
+code, such as the text of an approval card. Live voice always waits for it, because the voice is chosen
+by the language.
 
 == Workspace file reads
 

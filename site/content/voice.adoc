@@ -189,7 +189,7 @@ The *Language* selector offers *Auto (detect)* and every language a speech provi
 
 Text and voice use the same core `ReplyLanguageResolver`. In the reference app,
 `qlawkus.reply-language.enabled=true` asks the already registered chat model to classify the reply
-language once per turn. This is the same registration used by fact extraction: with the NVIDIA profile,
+language of each voice turn. This is the same registration used by fact extraction: with the NVIDIA profile,
 NVIDIA is tried first, then its configured secondary tier, and Ollama remains the last resort.
 No additional model provider, API key or decision endpoint is required. Other distributions default to
 `false` and keep the shared system-prompt policy without an extra model call.
