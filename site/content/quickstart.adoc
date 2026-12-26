@@ -159,7 +159,7 @@ a few minutes. A cached Maven repo (a BuildKit cache mount) makes later builds f
 Releases and pushes to `main` publish three images to GitHub Container Registry, and `docker run` pulls the one you name (the first guide above shows the full command):
 
 * `ghcr.io/omatheusmesmo/qlawkus:latest-native` is the GraalVM binary on the Debian trixie dev container base, which starts faster than the JVM image. Start with this one.
-* `ghcr.io/omatheusmesmo/qlawkus:latest-native-slim` is the same binary without the developer toolchain: a download of 283 MiB instead of 727 MiB on `arm64`. Pick it when the agent will not work on code, or to add only the toolchains you want (see xref:workspace-image.adoc#_the_slim_image[The slim image]).
+* `ghcr.io/omatheusmesmo/qlawkus:latest-native-slim` is the same binary without the developer toolchain: a download of 254 MiB instead of 628 MiB on `arm64`. Pick it when the agent will not work on code, or to add only the toolchains you want (see xref:workspace-image.adoc#_the_slim_image[The slim image]).
 * `ghcr.io/omatheusmesmo/qlawkus:latest` runs the same agent on a regular JVM on the same dev container base, which suits anyone who wants to attach a debugger or a Java agent.
 
 `latest`, `latest-native` and `latest-native-slim` follow the newest release. A version tag (for example `0.10.0`, with the
