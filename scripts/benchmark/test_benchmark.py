@@ -13,6 +13,7 @@ import urllib.request
 
 import compare
 import model
+import products
 import tasks
 
 
@@ -171,6 +172,29 @@ class SummaryTest(unittest.TestCase):
                  {"at": 11.0, "waited_s": 5.0, "answered_s": 2.0},
                  {"at": 30.0}]
         self.assertAlmostEqual(5.0, compare.stalled(calls))
+
+    def test_a_stream_is_read_as_the_standard_says(self):
+        stream = [b"event: note\n", b"data: one\n", b"\n", b"data:Done.\n", b"data:- first\n", b"\n",
+                  b"data:  two words\r\n", b"\r\n", b": a comment\n", b"\n", b"data: cut short\n"]
+        self.assertEqual([("note", "one"), (None, "Done.\n- first"), (None, " two words"), (None, "cut short")],
+                         list(compare.events(stream)))
+
+    def test_an_old_sign_in_is_renewed(self):
+        class Asked:
+            paths = []
+
+            def post_json(self, path, payload, headers):
+                self.paths.append(path)
+                return {"token": f"token-{len(self.paths)}"}
+
+        product, agent = products.OpenWebUi(), Asked()
+        product.sign_in(agent)
+        product.new_conversation(agent)
+        self.assertEqual("Bearer token-1", product.question("Hi")[1]["Authorization"])
+        product.entered -= 301
+        self.assertEqual({}, product.new_conversation(agent))
+        self.assertEqual(["/api/v1/auths/signup", "/api/v1/auths/signin"], agent.paths)
+        self.assertEqual("Bearer token-2", product.question("Hi")[1]["Authorization"])
 
     def test_a_secret_in_a_log_is_not_printed(self):
         log = "setup token abc_DEF-123, or open http://localhost:8080/console?token=abc_DEF-123 now"

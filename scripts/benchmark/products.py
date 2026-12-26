@@ -154,19 +154,27 @@ class OpenWebUi(Product):
     steps = 2
     changes = ["The provider comes from environment variables, the documented alternative to the settings page."]
     token = None
+    entered = 0.0
 
     def environment(self, model_url):
         return {"OPENAI_API_BASE_URL": model_url, "OPENAI_API_KEY": KEY}
 
     def sign_in(self, agent):
         account = {"name": "Benchmark", "email": "benchmark@example.com", "password": SECRET}
-        self.token = agent.post_json("/api/v1/auths/signup", account, {})["token"]
+        self.enter(agent, "signup", account)
+
+    def new_conversation(self, agent):
+        """The sign-in expires within minutes, and signing in for every question would meet the rate limit."""
+        if time.monotonic() - self.entered > 300:
+            self.enter(agent, "signin", {"email": "benchmark@example.com", "password": SECRET})
+        return {}
+
+    def enter(self, agent, how, account):
+        self.token = agent.post_json(f"/api/v1/auths/{how}", account, {})["token"]
+        self.entered = time.monotonic()
 
     def question(self, text):
         return "/api/chat/completions", {"Authorization": f"Bearer {self.token}"}, chat(MODEL, text)
-
-    def new_conversation(self, agent):
-        return {}
 
 
 def chat(model, text):

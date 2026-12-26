@@ -162,19 +162,13 @@ class Agent:
         """The reply, the seconds until its first text and when the question was sent and the reply ended."""
         conversation = self.product.new_conversation(self)
         path, headers, payload = self.product.question(text)
-        started, first, reply, event = time.monotonic(), None, [], None
+        started, first, reply = time.monotonic(), None, []
         with self.send(path, json.dumps({**payload, **conversation}), headers, "application/json",
                        "text/event-stream") as stream:
-            for raw in stream:
-                line = raw.decode(errors="replace").rstrip("\r\n")
-                if line.startswith("event:"):
-                    event = line[6:].strip()
-                elif line.startswith("data:"):
-                    if part := self.product.text(event, line[5:]):
-                        first = first or time.monotonic() - started
-                        reply.append(part)
-                elif not line:
-                    event = None
+            for event, data in events(stream):
+                if part := self.product.text(event, data):
+                    first = first or time.monotonic() - started
+                    reply.append(part)
         if not reply:
             raise BenchmarkError(f"{self.product.name} answered with no text")
         self.replies.append({"question": text, "reply": "".join(reply)})
@@ -218,6 +212,26 @@ class Agent:
     def remove(self):
         docker("rm", "-f", "-v", self.name, check=False)
         docker("volume", "rm", "-f", self.name, check=False)
+
+
+def events(stream):
+    """The name and the data of each server-sent event: one space after the colon is not data, and the lines of one
+    event are joined."""
+    name, data = None, []
+    for raw in stream:
+        line = raw.decode(errors="replace").rstrip("\r\n")
+        field, _, value = line.partition(":")
+        value = value.removeprefix(" ")
+        if field == "event":
+            name = value
+        elif field == "data":
+            data.append(value)
+        elif not line:
+            if data:
+                yield name, "\n".join(data)
+            name, data = None, []
+    if data:
+        yield name, "\n".join(data)
 
 
 def memory(when, current, stat):
