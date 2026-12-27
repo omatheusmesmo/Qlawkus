@@ -20,15 +20,15 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 
 /**
- * Model-facing tools for listing, proposing, and running saved crew templates. Proposals always create an
+ * Model-facing tools for listing, viewing, proposing, and running saved crew templates. Proposals always create an
  * unconfirmed draft and require owner confirmation; only confirmed templates can be run.
  */
 @QlawTool(capturePayload = false)
-@Toolkit(name = "crew-templates", description = "list, propose and run saved crews")
+@Toolkit(name = "crew-templates", description = "list, view, propose and run saved crews")
 @ApplicationScoped
 public class CrewTemplateTools implements FollowUpTools {
 
-    private static final Set<String> FOLLOW_UPS = Set.of("runCrewTemplate");
+    private static final Set<String> FOLLOW_UPS = Set.of("viewCrewTemplate", "runCrewTemplate");
 
     static final String NO_NESTING = "Not run: a crew worker cannot propose or run crew templates.";
 
@@ -69,28 +69,37 @@ public class CrewTemplateTools implements FollowUpTools {
                 if (!text.isEmpty()) {
                     text.append('\n');
                 }
-                text.append(template.id())
-                        .append(" [").append(template.confirmed() ? "confirmed" : "draft");
-                if (template.unattended()) {
-                    text.append(", unattended");
-                }
-                text.append("] \"").append(template.title()).append('"');
+                text.append(header(template));
                 if (!template.placeholders().isEmpty()) {
                     text.append(" placeholders: ").append(String.join(", ", template.placeholders()));
                 }
                 for (CrewTemplateTask task : template.tasks()) {
-                    text.append("\n- ").append(task.name()).append(": access ").append(task.access().word());
-                    if (!task.tools().isEmpty()) {
-                        text.append(", only ").append(String.join(", ", task.tools()));
-                    }
-                    text.append(", model ").append(task.model().word());
-                    if (!task.after().isEmpty()) {
-                        text.append(", after ").append(String.join(", ", task.after()));
-                    }
-                    if (task.requiresSuccess()) {
-                        text.append(", requires-success");
-                    }
+                    text.append("\n- ").append(task.name()).append(": ").append(grant(task));
                 }
+            }
+            return text.toString();
+        });
+    }
+
+    @ToolAccess(AccessClass.READ)
+    @Tool("Show a saved crew template without running it: its placeholders and each task's grant and full brief. "
+            + "With values, also show the Inputs block every worker's brief would end with.")
+    public String viewCrewTemplate(
+            @P("Crew template id from listCrewTemplates.") String id,
+            @P(value = "Placeholder values to preview, keyed by placeholder name: all of them or none.", required = false) Map<String, String> values) {
+        return authorized(() -> {
+            CrewTemplateService.Preview preview = templates.preview(id, values);
+            CrewTemplate template = preview.template();
+            StringBuilder text = new StringBuilder(header(template));
+            for (CrewTemplateTask task : template.tasks()) {
+                text.append("\n\n").append(task.name()).append(": ").append(grant(task)).append('\n')
+                        .append(task.brief());
+            }
+            if (!template.placeholders().isEmpty()) {
+                preview.inputs().ifPresentOrElse(
+                        inputs -> text.append("\n\nEvery brief above ends with:\n").append(inputs),
+                        () -> text.append("\n\nPlaceholders: ").append(String.join(", ", template.placeholders()))
+                                .append(" (no values given)"));
             }
             return text.toString();
         });
@@ -141,6 +150,26 @@ public class CrewTemplateTools implements FollowUpTools {
                     .orElseGet(() -> "Started crew " + crew.id() + " from template " + id + " with "
                             + crew.workers().size() + " worker(s). Do not wait for it.");
         });
+    }
+
+    private static String header(CrewTemplate template) {
+        return template.id() + " [" + (template.confirmed() ? "confirmed" : "draft")
+                + (template.unattended() ? ", unattended" : "") + "] \"" + template.title() + '"';
+    }
+
+    private static String grant(CrewTemplateTask task) {
+        StringBuilder text = new StringBuilder("access ").append(task.access().word());
+        if (!task.tools().isEmpty()) {
+            text.append(", only ").append(String.join(", ", task.tools()));
+        }
+        text.append(", model ").append(task.model().word());
+        if (!task.after().isEmpty()) {
+            text.append(", after ").append(String.join(", ", task.after()));
+        }
+        if (task.requiresSuccess()) {
+            text.append(", requires-success");
+        }
+        return text.toString();
     }
 
     private boolean insideWorker() {

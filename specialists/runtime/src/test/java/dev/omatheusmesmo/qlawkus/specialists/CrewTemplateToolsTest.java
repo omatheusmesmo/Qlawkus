@@ -329,10 +329,101 @@ class CrewTemplateToolsTest {
     }
 
     @Test
+    void viewCrewTemplateShowsEveryBriefUnresolvedAndResolvedWithoutStartingACrew() {
+        templates.create(new CrewTemplateService.TemplateInput(
+                "repo-audit",
+                "Repo Audit",
+                List.of(new CrewTemplateService.TaskInput("gather", "Read the repository status from Inputs.", "read",
+                        List.of("readFile"), null, List.of(), false),
+                        new CrewTemplateService.TaskInput("verify", "Check the gathered findings twice.", "write",
+                                List.of(), "fallback", List.of("gather"), true)),
+                List.of("repo", "branch"),
+                true));
+        delivery.set("telegram:42", "telegram", "42");
+
+        String unresolved = tools.viewCrewTemplate("repo-audit", null);
+
+        assertTrue(unresolved.contains("repo-audit [confirmed] \"Repo Audit\""), unresolved);
+        assertTrue(unresolved.contains("Read the repository status from Inputs."), unresolved);
+        assertTrue(unresolved.contains("Check the gathered findings twice."), unresolved);
+        assertTrue(unresolved.contains("gather: access read, only readFile, model default"), unresolved);
+        assertTrue(unresolved.contains("verify: access write, model fallback, after gather, requires-success"),
+                unresolved);
+        assertTrue(unresolved.contains("repo, branch (no values given)"), unresolved);
+        assertFalse(unresolved.contains("<crew-inputs>"), unresolved);
+
+        String resolved = tools.viewCrewTemplate("repo-audit", Map.of("repo", "qlawkus", "branch", "main"));
+
+        assertTrue(resolved.contains("Read the repository status from Inputs."), resolved);
+        assertTrue(resolved.contains("<crew-inputs>\n<input name=\"repo\">qlawkus</input>\n"
+                + "<input name=\"branch\">main</input>\n</crew-inputs>"), resolved);
+
+        assertEquals(List.of(), crews.list());
+        assertEquals(List.of(), seenPrompts);
+    }
+
+    @Test
+    void viewCrewTemplateClaimsNoOrderForATaskSavedBeforeTheOneItWaitsFor() {
+        templates.create(new CrewTemplateService.TemplateInput(
+                "verify-first",
+                "Verify First",
+                List.of(new CrewTemplateService.TaskInput("verify", "Check the findings.", "read", List.of(), null,
+                        List.of("gather"), true),
+                        new CrewTemplateService.TaskInput("gather", "Collect the findings.", "read", List.of(), null,
+                                List.of(), false)),
+                List.of(),
+                true));
+        delivery.set("telegram:42", "telegram", "42");
+
+        String view = tools.viewCrewTemplate("verify-first", null);
+
+        assertTrue(view.contains("verify: access read, model default, after gather, requires-success\n"
+                + "Check the findings."), view);
+        assertTrue(view.contains("gather: access read, model default\nCollect the findings."), view);
+        assertFalse(view.contains("(1)"), view);
+        assertFalse(view.contains("(2)"), view);
+    }
+
+    @Test
+    void viewCrewTemplateRefusesWhatARunWouldRefuseAndNeverEchoesACredential() {
+        templates.create(new CrewTemplateService.TemplateInput(
+                "repo-audit",
+                "Repo Audit",
+                List.of(new CrewTemplateService.TaskInput("gather", "Read status.", "read", List.of("readFile"),
+                        null, List.of(), false)),
+                List.of("repo"),
+                false));
+        delivery.set("telegram:42", "telegram", "42");
+
+        String draft = tools.viewCrewTemplate("repo-audit", null);
+        assertTrue(draft.contains("repo-audit [draft]"), draft);
+        assertTrue(tools.viewCrewTemplate("missing", null).startsWith("Error:"));
+        assertTrue(tools.viewCrewTemplate("repo-audit", Map.of("other", "x")).startsWith("Error:"));
+        String secret = tools.viewCrewTemplate("repo-audit", Map.of("repo", "sk-secret-token-1234567890"));
+        assertTrue(secret.startsWith("Error:"), secret);
+        assertFalse(secret.contains("sk-secret-token-1234567890"), secret);
+
+        delivery.clear();
+        assertTrue(tools.viewCrewTemplate("repo-audit", null).contains("authenticated owner conversation"));
+        assertEquals(List.of(), crews.list());
+    }
+
+    @Test
+    void viewCrewTemplateIsOfferedOnceATemplateExists() {
+        assertTrue(tools.followUps().contains("viewCrewTemplate"));
+        assertFalse(tools.hasSubject("viewCrewTemplate", "telegram:42"));
+        templates.create(new CrewTemplateService.TemplateInput("one", "One",
+                List.of(new CrewTemplateService.TaskInput("a", "Do a.", "read", List.of(), null, List.of(), false)),
+                List.of(), true));
+        assertTrue(tools.hasSubject("viewCrewTemplate", "telegram:42"));
+    }
+
+    @Test
     void crewToolAvailabilityWithholdsTemplateToolsWhenCrewsDisabled() {
         CrewToolAvailability disabled = new CrewToolAvailability(
                 settings(false, 4, 2, Duration.ofMinutes(1), 4000, 20), crews, delivery, tool -> AccessClass.READ);
-        for (String name : List.of("listCrewTemplates", "proposeCrewTemplate", "runCrewTemplate")) {
+        for (String name : List.of("listCrewTemplates", "viewCrewTemplate", "proposeCrewTemplate",
+                "runCrewTemplate")) {
             assertFalse(disabled.isOffered(name), name);
         }
     }

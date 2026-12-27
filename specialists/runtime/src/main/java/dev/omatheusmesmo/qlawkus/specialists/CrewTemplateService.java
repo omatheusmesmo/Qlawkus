@@ -222,6 +222,20 @@ public class CrewTemplateService {
         validatePlaceholderValues(template, values);
     }
 
+    /**
+     * Shows a template as a run would see it, without starting anything. With no values the inputs stay
+     * unresolved; with values they pass the same checks as a run and come back as the exact inputs block every
+     * worker's brief would end with.
+     */
+    Preview preview(String id, Map<String, String> values) {
+        CrewTemplate template = get(id);
+        if (values == null || values.isEmpty()) {
+            return new Preview(template, Optional.empty());
+        }
+        Map<String, String> cleanValues = validatePlaceholderValues(template, values);
+        return new Preview(template, Optional.of(CrewResultFrame.inputsBlock(template.placeholders(), cleanValues)));
+    }
+
     Crew run(String id, Map<String, String> values, CrewOrigin origin, String request, boolean requireUnattended) {
         CrewTemplate template;
         synchronized (this) {
@@ -328,6 +342,9 @@ public class CrewTemplateService {
     }
 
     record ProposalOutcome(CrewTemplate template, String requestId) {
+    }
+
+    record Preview(CrewTemplate template, Optional<String> inputs) {
     }
 
     public record TemplateInput(String id, String title, List<TaskInput> tasks, List<String> placeholders,
