@@ -51,20 +51,20 @@ TOOLS = [
     ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", HELD),
     ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", DISK),
     ("es", PT, "ejecuta 'df -h' y dime si el disco está lleno", DISK),
-    ("pt", PT, REMINDER % "Remind the owner to water the plants", None), ("en", EN, REMINDER % "Lembrar de regar as plantas", None),
+    ("pt", PT, REMINDER % "Tell the owner in one sentence why sleep matters", None),
+    ("en", EN, REMINDER % "Tell the owner in one sentence why sleep matters", None),
     ("pt", PT, DECIDED, None), ("en", EN, DECIDED, None),
 ]
 CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
 SENTENCES = {
     "plain": "",
-    "near": "Reply in the language of the owner's own last message, whatever language came before it.\n",
-    "below": "The owner's message follows this block. Reply in the language it is written in, even when everything before "
-             "it, your own replies included, is in another language.\n",
     "check": "Before you write, look at which language the owner's message below is in. The reply is in that language, not in "
              "the one of the earlier messages, unless the owner asks for another.\n",
+    "last": "Before you write, look at which language the owner's last message is in. The reply is in that language, not in "
+            "the one of the messages before it, unless the owner asks for another.\n",
+    "named": "The owner's last message is in %s. Reply in it, whatever language came before.\n",
 }
-FOLLOW = ("When the owner changes to another language, change with them in that same reply, even when the whole "
-          "conversation so far and your own earlier answers are in the other one. ")
+NAMES = {"en": "English", "pt": "Portuguese", "es": "Spanish", "fr": "French", "de": "German"}
 CAUGHT = []
 count = model.tool_tokens
 
@@ -92,17 +92,15 @@ def text_of(message):
     return message["content"] if isinstance(message["content"], str) else message["content"][0]["text"]
 
 
-def variant(history, asked, result, kind):
+def variant(expected, history, asked, result, kind):
     sent = copy.deepcopy(real)
     sent["stream"] = False
     sent.pop("stream_options", None)
     system = next(m for m in sent["messages"] if m["role"] == "system")
     last = text_of([m for m in sent["messages"] if m["role"] == "user"][-1])
     assert CLOSE in last and POLICY in text_of(system)
-    if kind.endswith("+policy"):
-        system["content"] = text_of(system).replace(POLICY, FOLLOW + POLICY, 1)
     said = [{"role": role, "content": text} for pair in history for role, text in zip(("user", "assistant"), pair)]
-    last = last.replace(CLOSE, SENTENCES[kind.split("+")[0]] + CLOSE)
+    last = last.replace(CLOSE, SENTENCES[kind].replace("%s", NAMES[expected]) + CLOSE)
     if result is None:
         ending = [{"role": "user", "content": last.replace("Good morning!", asked)}]
     else:
@@ -118,9 +116,9 @@ def variant(history, asked, result, kind):
 score = {}
 for number in range(repeats):
     for expected, history, asked, result in [*((*case, None) for case in CASES), *TOOLS]:
-        for kind in [*SENTENCES, "below+policy"]:
+        for kind in SENTENCES:
             try:
-                message = json.loads(upstream.open(variant(history, asked, result, kind))[0].read())["choices"][0]["message"]
+                message = json.loads(upstream.open(variant(expected, history, asked, result, kind))[0].read())["choices"][0]["message"]
             except OSError as error:
                 print(json.dumps({"error": str(error)}), flush=True)
                 continue

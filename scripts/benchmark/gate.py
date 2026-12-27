@@ -39,16 +39,20 @@ def card(session):
 image, repeats = sys.argv[1], int(sys.argv[2])
 upstream = model.Upstream("https://integrate.api.nvidia.com/v1", os.environ["BENCHMARK_API_KEY"],
                           "nvidia/nemotron-3.5-super-vl-120b-a12b", 35)
+ASKED = [0]
 DECIDED, plain_chat, plain_count = [], model.Handler.chat, model.Handler.count_usage
 
 
 def chat(self, request):
     self.answered = []
-    plain_chat(self, request)
+    started = time.monotonic()
+    try:
+        plain_chat(self, request)
+    except OSError as closed:
+        self.answered = [json.dumps({"choices": [{"message": {"content": f"closed: {closed}"}}]}).encode()]
     if "LANGUAGE_DECISION" in json.dumps(request.get("messages", [])[:1]):
-        call = next(c for c in reversed(self.server.calls) if c["kind"] == "chat")
         said = json.loads(b"".join(self.answered) or b"{}").get("choices", [{}])[0].get("message", {}).get("content")
-        DECIDED.append({"said": said, "waited": call.get("waited_s"), "took": call.get("answered_s")})
+        DECIDED.append({"said": said, "at": round(started - ASKED[-1], 2), "took": round(time.monotonic() - started, 2)})
 
 
 def count_usage(self, line, call):
@@ -72,6 +76,7 @@ try:
             for message in messages:
                 DECIDED.clear()
                 started = time.monotonic()
+                ASKED[:] = [started]
                 try:
                     reply = agent.ask(message)[0]
                 except Exception as error:
