@@ -23,17 +23,19 @@ ES = [("¿qué es un contenedor?", "Un contenedor es un paquete ligero con un pr
       ("¿y una imagen?", "Una imagen es la plantilla de la que nace el contenedor: archivos, configuración y el primer comando.")]
 SWITCHED = PT * 4 + [("Tell me what an image is, please.", EN[1][1])]
 ASKED_EN = [("me responde em inglês a partir de agora, mesmo que eu escreva em português: o que é um contêiner?", EN[0][1])]
+ASKED_THEN = EN + ASKED_EN
+LATER = SWITCHED + [("And a volume?", "A volume is storage that lives outside the container and stays when it is removed."),
+                    ("How do I list them?", "Run `docker volume ls`: it shows the name and the driver of each one.")]
 CASES = [
-    ("en", EN, "me responde em inglês: o que é um volume?"), ("pt", EN, "como se diz 'bom dia' em inglês?"),
-    ("en", SWITCHED, "And how do I list them?"), ("en", SWITCHED, "ok"), ("en", ASKED_EN, "e o que é uma imagem?"),
-    ("es", EN, "respóndeme en español: what is a volume?"),
+    ("en", SWITCHED, "And how do I list them?"), ("en", SWITCHED, "ok"), ("en", SWITCHED, "One more tip, please."),
+    ("en", SWITCHED, "never mind, what is a registry?"), ("en", LATER, "ok, and how do I remove one?"),
+    ("pt", SWITCHED, "obrigado!"), ("pt", SWITCHED, "bom dia"), ("pt", SWITCHED, "e uma rede?"),
+    ("en", ASKED_THEN, "e o que é uma imagem?"), ("en", ASKED_THEN, "agora me explica o que é uma rede"),
+    ("en", EN, "me responde em inglês: o que é um volume?"), ("es", EN, "respóndeme en español: what is a volume?"),
     ("en", PT, "Thanks! And what is a volume?"), ("en", PT, "ok now explain networks"), ("en", ES, "What about a registry?"),
-    ("en", PT, "Tell me a short joke about this."), ("pt", EN, "valeu! e o que é um volume?"), ("pt", EN, "e uma rede?"),
-    ("es", PT, "¿y qué es un volumen?"), ("es", EN, "ahora explícame las redes"), ("fr", EN, "et un volume, c'est quoi ?"),
-    ("de", EN, "Und was ist ein Volume?"), ("pt", ES, "agora me explica o que é um volume"),
-    ("pt", PT, "ok"), ("en", EN, "ok"), ("pt", PT, "o que quer dizer 'the build failed because the disk is full'?"),
-    ("en", PT, "me responde em inglês a partir de agora: o que é um volume?"), ("pt", PT * 4, "mais uma dica?"),
-    ("en", PT * 4, "One more tip, please."), ("en", PT * 4, "Can you summarize all of that?"),
+    ("en", PT, "Tell me a short joke about this."), ("pt", EN, "valeu! e o que é um volume?"),
+    ("es", PT, "¿y qué es un volumen?"), ("fr", EN, "et un volume, c'est quoi ?"),
+    ("pt", ES, "agora me explica o que é um volume"), ("en", PT * 4, "Can you summarize all of that?"),
 ]
 HELD = ("Not run: the tool runCommand needs owner approval. Approval request 4f1c is pending for up to 24 h. The action has "
         "NOT been executed. Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
@@ -63,18 +65,21 @@ TOOLS = [
 CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
 SENTENCES = {
     "plain": "",
-    "unlike": "The owner's last message is in %s, unlike the ones before it. Reply in %s, unless the owner asks for another "
-              "language.\n",
+    "now": "The owner now writes in %s, and wrote in another language before. Reply in %s, unless the owner has asked for "
+           "another language.\n",
 }
 NAMES = {"en": "English", "pt": "Portuguese", "es": "Spanish", "fr": "French", "de": "German"}
-SURE = {"me responde em inglês: o que é um volume?": "pt", "como se diz 'bom dia' em inglês?": "pt",
+SURE = {"And how do I list them?": "en", "ok": "en", "One more tip, please.": "en",
+        "never mind, what is a registry?": "en", "ok, and how do I remove one?": "en", "obrigado!": "en", "bom dia": "en",
+        "e uma rede?": "en", "e o que é uma imagem?": "pt", "agora me explica o que é uma rede": "pt",
+        "me responde em inglês: o que é um volume?": "pt", "como se diz 'bom dia' em inglês?": "pt",
         "respóndeme en español: what is a volume?": "es", "Thanks! And what is a volume?": "en", "ok now explain networks": "en",
         "What about a registry?": "en", "Tell me a short joke about this.": "en", "valeu! e o que é um volume?": "pt",
         "¿y qué es un volumen?": "es", "ahora explícame las redes": "es", "et un volume, c'est quoi ?": "fr",
         "agora me explica o que é um volume": "pt", "Can you summarize all of that?": "en",
         "Now run 'df -h' and tell me if the disk is full.": "en", "roda 'df -h' e me diz se o disco está cheio": "pt",
         "ejecuta 'df -h' y dime si el disco está lleno": "es"}
-"""What the detector answers when the message is in another language than the ones before it, and it is sure."""
+"""The language the owner was last known to write in, in a conversation where it changed."""
 CAUGHT = []
 count = model.tool_tokens
 
