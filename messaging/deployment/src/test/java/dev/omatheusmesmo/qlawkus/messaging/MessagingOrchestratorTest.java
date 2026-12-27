@@ -660,7 +660,8 @@ class MessagingOrchestratorTest {
     void aVoiceIntentWithoutAToolLanguageSpeaksAPortugueseReplyInPortuguese() {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("Claro, aqui está a resposta.");
-        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt",
+                (message, previous) -> Optional.empty());
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "me manda um audio"))
                 .await().indefinitely();
@@ -675,7 +676,8 @@ class MessagingOrchestratorTest {
     void aRequestForVoiceIsRecognizedWithAccentsAndInAnyCase(String request) {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
-        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt",
+                (message, previous) -> Optional.empty());
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", request)).await().indefinitely();
 
@@ -700,7 +702,8 @@ class MessagingOrchestratorTest {
             voice.request("es");
             return "Claro, aqui está a resposta.";
         });
-        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt");
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "pt",
+                (message, previous) -> Optional.empty());
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "me responde por voz"))
                 .await().indefinitely();
@@ -713,7 +716,8 @@ class MessagingOrchestratorTest {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
         ReplyLanguageResolver languages = new ReplyLanguageResolver(
-                (message, hint, stable, choices, fallback) -> "hola".equals(message) ? "es" : null);
+                (message, hint, stable, choices, fallback) -> "hola".equals(message) ? "es" : null,
+                (message, previous) -> Optional.empty());
         languages.resolve(ConversationId.SHARED, "hola", AgentReplyStyle.DEFAULT);
         orchestrator.replyLanguages = languages;
 
@@ -727,7 +731,8 @@ class MessagingOrchestratorTest {
     void anUndetectableReplyWithNoConversationLanguageUsesTheDefaultTtsLanguage() {
         enableVoiceReplies();
         when(agentService.chatSync(anyString(), anyString())).thenReturn("ok");
-        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null);
+        orchestrator.replyLanguages = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null,
+                (message, previous) -> Optional.empty());
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "send audio"))
                 .await().indefinitely();

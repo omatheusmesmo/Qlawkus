@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -14,9 +15,11 @@ import io.quarkus.logging.Log;
  * One language policy for all channels.
  *
  * <p>
- * The decision is a model call, so a written turn never makes it: the prompt already tells the model to answer in the
- * language of the owner's message. The message is kept instead, and {@link #settledLanguage} decides on it only when
- * something needs the code, such as the text of an approval card. A {@link ProgramMessage} is not kept, because its text
+ * The prompt tells the model to answer in the language of the owner's message, and {@link WrittenLanguage} tells that
+ * language without a call to the model when the message is clear. A model goes on in the language of the conversation
+ * when the owner changes it, so {@link #changeNote} names the new one. When the message is not clear it is kept, and
+ * {@link #settledLanguage} asks the model about it only when something needs the code, such as the text of an approval
+ * card. A {@link ProgramMessage} is not kept, because its text
  * is not the owner's: the model follows the owner's own words in the conversation. Speech always decides: its voice is chosen
  * by the language.
  */
@@ -25,15 +28,30 @@ public class ReplyLanguageResolver {
     private static final int MAX_CONVERSATIONS = 256;
     private static final int MAX_MESSAGE_CHARS = 2000;
     private final ReplyLanguageDecision decision;
+    private final WrittenLanguage writtenLanguage;
     private final Map<String, Known> conversations = new LinkedHashMap<>(16, 0.75f, true);
 
-    /** The last language decided, and the written message that came after it, which nothing has asked about yet. */
-    private record Known(String language, String undecided) {
+    /**
+     * The last language decided, the written message that came after it, which nothing has asked about yet, and
+     * whether the owner changed the language in this conversation.
+     */
+    private record Known(String language, String undecided, boolean changed) {
+
+        private static final Known NOTHING = new Known(null, null, false);
+
+        Known decided(String code) {
+            return new Known(code, null, changed || language != null && !language.equals(code));
+        }
+
+        Known undecided(String message) {
+            return new Known(language, message, changed);
+        }
     }
 
     @Inject
-    public ReplyLanguageResolver(ReplyLanguageDecision decision) {
+    public ReplyLanguageResolver(ReplyLanguageDecision decision, WrittenLanguage writtenLanguage) {
         this.decision = decision;
+        this.writtenLanguage = writtenLanguage;
     }
 
     public AgentReplyStyle resolve(String conversation, String message, AgentReplyStyle requested) {
@@ -48,7 +66,7 @@ public class ReplyLanguageResolver {
         }
         String previous = lastDecided(conversation);
         if (requested.format() == AgentReplyStyle.Format.TEXT && recognizerHint == null && choices.isEmpty()) {
-            return written(conversation, message, requested, previous);
+            return written(conversation, message, requested);
         }
         String selected = null;
         try {
@@ -70,7 +88,7 @@ public class ReplyLanguageResolver {
     }
 
     /** The language decided before is not named: nothing has told it apart from the language of this message. */
-    private AgentReplyStyle written(String conversation, String message, AgentReplyStyle requested, String previous) {
+    private AgentReplyStyle written(String conversation, String message, AgentReplyStyle requested) {
         if (message == null || message.isBlank()) {
             return requested;
         }
@@ -79,8 +97,25 @@ public class ReplyLanguageResolver {
             return known == null || known.undecided() != null ? requested
                     : new AgentReplyStyle(requested.format(), known.language(), false);
         }
-        keep(conversation, new Known(previous, message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS))));
+        String said = message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS));
+        Known known = Objects.requireNonNullElse(known(conversation), Known.NOTHING);
+        keep(conversation, writtenLanguage.of(said, known.language()).map(known::decided)
+                .orElseGet(() -> known.undecided(said)));
         return requested;
+    }
+
+    /**
+     * What to tell the model in a conversation where the owner changed the language, or empty. A message that is not
+     * clear names none: a greeting may be the owner back in the language of before. It states the fact and gives no order,
+     * because an order overruled an owner who had asked for replies in one language whatever they write in.
+     */
+    public String changeNote(String conversation) {
+        Known known = known(conversation);
+        if (known == null || !known.changed() || known.undecided() != null) {
+            return "";
+        }
+        String language = Locale.forLanguageTag(known.language()).getDisplayLanguage(Locale.ENGLISH);
+        return "The owner now writes in %s, and wrote in another language before.".formatted(language);
     }
 
     public void forget(String conversation) {
@@ -120,7 +155,7 @@ public class ReplyLanguageResolver {
         }
         String language = selected == null ? known.language() : selected;
         synchronized (conversations) {
-            conversations.replace(conversation, known, new Known(language, null));
+            conversations.replace(conversation, known, known.decided(language));
         }
         return language;
     }
@@ -138,7 +173,7 @@ public class ReplyLanguageResolver {
     }
 
     private void remember(String conversation, String language) {
-        keep(conversation, new Known(language, null));
+        keep(conversation, Objects.requireNonNullElse(known(conversation), Known.NOTHING).decided(language));
     }
 
     private void keep(String conversation, Known known) {

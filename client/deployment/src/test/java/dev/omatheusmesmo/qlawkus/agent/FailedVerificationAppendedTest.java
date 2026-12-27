@@ -60,7 +60,9 @@ class FailedVerificationAppendedTest {
         SoulEngine soul = mock(SoulEngine.class);
         when(soul.getSystemMessage(anyString())).thenReturn(Optional.empty());
         return new AgentRunner(agent, soul, mock(AgentDeliveryContext.class), mock(SecretRedactor.class),
-                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null)), mock(ConversationLifecycle.class),
+                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null),
+                        (message, previous) -> Optional.empty()),
+                mock(ConversationLifecycle.class),
                 ledgers, new VerificationNotice(ledgers, true));
     }
 }

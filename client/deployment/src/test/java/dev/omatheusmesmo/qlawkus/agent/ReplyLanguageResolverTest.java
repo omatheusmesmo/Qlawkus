@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -18,7 +19,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             calls.incrementAndGet();
             return "en";
-        });
+        }, (message, previous) -> Optional.empty());
         assertEquals("pt", resolver.resolve("owner", "hello", AgentReplyStyle.speech("pt")).language());
         assertEquals(0, calls.get());
     }
@@ -28,7 +29,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             assertTrue(choices.isEmpty(), "TTS availability must not change the requested reply language");
             return "fr";
-        });
+        }, (message, previous) -> Optional.empty());
         assertEquals("fr",
                 resolver.resolve("voice", "bonjour", AgentReplyStyle.speech(null), "en", List.of(), null).language());
     }
@@ -39,7 +40,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             asked.add(message + "|" + stable);
             return message.startsWith("Hello") ? "en" : "pt";
-        });
+        }, (message, previous) -> Optional.empty());
         assertEquals(AgentReplyStyle.DEFAULT.language(), resolver.resolve("owner", "Olá", AgentReplyStyle.DEFAULT).language());
         resolver.resolve("owner", "Apaga o evento", AgentReplyStyle.DEFAULT);
         assertEquals(List.of(), asked);
@@ -62,7 +63,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             asked.add(message);
             return "pt";
-        });
+        }, (message, previous) -> Optional.empty());
         String program = "The owner's weekly" + kind.opening() + "id) and more";
         assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", program, AgentReplyStyle.DEFAULT));
 
@@ -85,7 +86,7 @@ class ReplyLanguageResolverTest {
                 throw new IllegalStateException("provider unavailable");
             }
             return answer.get();
-        });
+        }, (message, previous) -> Optional.empty());
         resolver.resolve("owner", "Olá", AgentReplyStyle.speech(null));
         resolver.resolve("owner", "Hello", AgentReplyStyle.DEFAULT);
         answer.set(null);
@@ -103,7 +104,7 @@ class ReplyLanguageResolverTest {
                 return "pt";
             }
             return "en";
-        });
+        }, (message, previous) -> Optional.empty());
         itself.set(resolver);
         resolver.resolve("owner", "Olá", AgentReplyStyle.DEFAULT);
         assertEquals("pt", resolver.settledLanguage("owner"));
@@ -112,7 +113,8 @@ class ReplyLanguageResolverTest {
 
     @Test
     void theSelectedLanguageGuidesTheSpeechPrompt() {
-        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "PT-br");
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "PT-br",
+                (message, previous) -> Optional.empty());
         assertTrue(resolver.resolve("voice", "bom dia", AgentReplyStyle.speech(null)).systemContext()
                 .contains("Write the entire reply in Portuguese (pt)"));
     }
@@ -120,7 +122,8 @@ class ReplyLanguageResolverTest {
     @Test
     void unknownDecisionDoesNotForceTheLastLanguageOntoANewRequest() {
         AtomicReference<String> answer = new AtomicReference<>("en");
-        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> answer.get());
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> answer.get(),
+                (message, previous) -> Optional.empty());
         resolver.resolve("owner", "hello", AgentReplyStyle.speech(null));
         answer.set("UNKNOWN");
         assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.speech(null)).language());
@@ -132,7 +135,7 @@ class ReplyLanguageResolverTest {
     void providerFailureLeavesTheSharedNaturalLanguagePolicyInCharge() {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             throw new IllegalStateException("private provider response");
-        });
+        }, (message, previous) -> Optional.empty());
         assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", "olá", AgentReplyStyle.DEFAULT));
         assertNull(resolver.resolve("owner", "olá", AgentReplyStyle.speech(null)).language());
     }
@@ -143,7 +146,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             observedStable.set(stable);
             return "pt";
-        });
+        }, (message, previous) -> Optional.empty());
         resolver.resolve("first", "secret owner utterance", AgentReplyStyle.speech(null));
         resolver.resolve("first", "sim", AgentReplyStyle.speech(null));
         assertEquals("pt", observedStable.get());
@@ -157,7 +160,8 @@ class ReplyLanguageResolverTest {
 
     @Test
     void speechAlwaysDecidesBecauseItsVoiceNeedsTheLanguage() {
-        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "en");
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> "en",
+                (message, previous) -> Optional.empty());
         resolver.resolve("owner", "Olá", AgentReplyStyle.DEFAULT);
         assertEquals("en", resolver.resolve("owner", "Hello", AgentReplyStyle.speech(null)).language());
     }
@@ -168,7 +172,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             observedStable.set(stable);
             return "pt";
-        });
+        }, (message, previous) -> Optional.empty());
         for (int i = 0; i < 257; i++)
             resolver.resolve("conversation-" + i, "olá", AgentReplyStyle.speech(null));
         resolver.resolve("conversation-0", "olá", AgentReplyStyle.speech(null));
@@ -181,7 +185,7 @@ class ReplyLanguageResolverTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             observedStable.set(stable);
             return message.startsWith("Claro") ? "pt" : "en";
-        });
+        }, (message, previous) -> Optional.empty());
         assertNull(resolver.settledLanguage("owner"));
         assertEquals("pt", resolver.detectReplyLanguage("owner", "Claro, aqui está a resposta."));
         assertNull(resolver.settledLanguage("owner"));
@@ -196,8 +200,50 @@ class ReplyLanguageResolverTest {
     void aBlankOrFailingReplyDetectionIsUnknown() {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             throw new IllegalStateException("provider unavailable");
-        });
+        }, (message, previous) -> Optional.empty());
         assertNull(resolver.detectReplyLanguage("owner", "   "));
         assertNull(resolver.detectReplyLanguage("owner", "Claro"));
+    }
+
+    @Test
+    void aClearMessageIsDecidedWithoutTheModelAndTheLanguageIsNamedFromTheChangeOn() {
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            throw new AssertionError("the model was asked about " + message);
+        }, (message, previous) -> Optional.of(message.startsWith("Hello") ? "en" : "pt"));
+
+        assertEquals(AgentReplyStyle.DEFAULT, resolver.resolve("owner", "Olá, tudo bem?", AgentReplyStyle.DEFAULT));
+        assertEquals("pt", resolver.settledLanguage("owner"));
+        assertEquals("", resolver.changeNote("owner"), "nothing came before the first message");
+
+        resolver.resolve("owner", "Hello, how are you?", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.lastDecided("owner"));
+        String note = "The owner now writes in English, and wrote in another language before.";
+        assertEquals(note, resolver.changeNote("owner"));
+
+        resolver.resolve("owner", "Hello again", AgentReplyStyle.DEFAULT);
+        assertEquals(note, resolver.changeNote("owner"), "the model goes back to the language of the earlier messages");
+        assertEquals("", resolver.changeNote("another conversation"));
+
+        resolver.forget("owner");
+        assertEquals("", resolver.changeNote("owner"));
+    }
+
+    @Test
+    void aMessageThatSettlesNothingLeavesTheLanguageAsItWasAndIsStillDecidedForACard() {
+        var resolver = new ReplyLanguageResolver(
+                (message, hint, stable, choices, fallback) -> message.equals("ok") ? stable : null,
+                (message, previous) -> message.equals("ok") ? Optional.empty() : Optional.of("en"));
+        resolver.resolve("owner", "Olá", AgentReplyStyle.speech("pt"));
+        resolver.resolve("owner", "Hello, how are you?", AgentReplyStyle.DEFAULT);
+
+        resolver.resolve("owner", "ok", AgentReplyStyle.DEFAULT);
+
+        assertEquals("", resolver.changeNote("owner"), "the owner may be back to the language of before");
+
+        resolver.resolve("owner", "And how do I list them?", AgentReplyStyle.DEFAULT);
+        assertTrue(resolver.changeNote("owner").startsWith("The owner now writes in English"));
+
+        resolver.resolve("owner", "ok", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.settledLanguage("owner"));
     }
 }

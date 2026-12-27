@@ -237,6 +237,7 @@ jakarta.ws.rs:jakarta.ws.rs-api
 jakarta.xml.bind:jakarta.xml.bind-api
 net.java.dev.jna:jna
 net.java.dev.jna:jna-platform
+org.apache.opennlp:opennlp-models-langdetect
 org.apache.opennlp:opennlp-tools
 org.bouncycastle:bcprov-jdk18on
 org.commonmark:commonmark
