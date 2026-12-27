@@ -21,7 +21,8 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 public class CrewToolAvailability implements ToolAvailability {
 
     private static final Set<String> TOOLS = Set.of("startCrew", "crewStatus", "cancelCrew", "listCrewTemplates",
-            "proposeCrewTemplate", "runCrewTemplate", "askOwner", "noteToCrew", "cancelWorker", "retryWorker");
+            "viewCrewTemplate", "proposeCrewTemplate", "runCrewTemplate", "askOwner", "noteToCrew", "cancelWorker",
+            "retryWorker");
 
     private final SpecialistsConfig.CrewSettings settings;
     private final CrewService crews;
