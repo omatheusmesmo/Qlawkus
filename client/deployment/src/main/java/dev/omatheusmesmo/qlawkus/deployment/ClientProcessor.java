@@ -30,6 +30,7 @@ import org.jboss.jandex.Type;
 
 import dev.langchain4j.skills.FileSystemSkill;
 import dev.langchain4j.skills.FileSystemSkillLoader;
+import dev.omatheusmesmo.qlawkus.agent.LocalWrittenLanguage;
 import dev.omatheusmesmo.qlawkus.agent.PromptReplyLanguageDecision;
 import dev.omatheusmesmo.qlawkus.agent.QlawkusAgent;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
@@ -85,6 +86,7 @@ import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildI
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.pkg.builditem.OutputTargetBuildItem;
 import io.quarkus.logging.Log;
+import opennlp.tools.langdetect.LanguageDetectorFactory;
 
 class ClientProcessor {
 
@@ -111,6 +113,17 @@ class ClientProcessor {
     @BuildStep
     NativeImageResourceBundleBuildItem gitIgnoreMessageBundle() {
         return new NativeImageResourceBundleBuildItem(JGitText.class.getName());
+    }
+
+    /** The language detector reads its model and its version from the classpath, and creates the class the model names. */
+    @BuildStep
+    NativeImageResourceBuildItem languageDetectorModel() {
+        return new NativeImageResourceBuildItem(LocalWrittenLanguage.MODEL, "opennlp/tools/util/opennlp.version");
+    }
+
+    @BuildStep
+    ReflectiveClassBuildItem languageDetectorFactory() {
+        return ReflectiveClassBuildItem.builder(LanguageDetectorFactory.class).constructors().build();
     }
 
     /**
@@ -381,6 +394,7 @@ class ClientProcessor {
                 .addBeanClass(Toolkits.class)
                 .addBeanClass(ReplyLanguageResolver.class)
                 .addBeanClass(PromptReplyLanguageDecision.class)
+                .addBeanClass(LocalWrittenLanguage.class)
                 .addBeanClass(ReplyLanguageModel.class)
                 .addBeanClass(CompactionSummaryChatModel.class)
                 .addBeanClass(QlawToolProviderSupplier.class)

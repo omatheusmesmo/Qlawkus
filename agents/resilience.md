@@ -122,12 +122,18 @@ uses the same registered `ChatModel` as fact extraction when `qlawkus.reply-lang
 (the reference app enables it; other distributions default to prompt-only inference). The existing
 NVIDIA/secondary/Ollama chain remains authoritative; no parallel provider or credential is registered.
 Classification has no tools, chat memory or RAG, uses the isolated `decision` workload, and has its own
-timeout, bulkhead and breaker. The resolver's bounded 256-conversation cache stores the code and the last written message, bounded to 2000 characters, in memory only.
+timeout, bulkhead and breaker. The resolver's bounded 256-conversation cache stores the code and a written message the detector could not place, bounded to 2000 characters, in memory only.
 Explicit language choices bypass classification; an already prepared voice turn never classifies twice.
-A written turn never classifies: it was a third of the model calls of an everyday task, for a rule the prompt
-already states. `settledLanguage` decides on the kept message when a card asks, so do not call it on the path of every turn, nor
-from a page that shows many cards (`lastDecided` never calls the model). A code decided earlier is not named to a new
-written message, because nothing would correct it when the owner changes language. A message in `ProgramMessage` is
+A written turn never classifies with the model: it was a third of the model calls of an everyday task, and under load the call took 8 to 19 s
+against its limit of 4 s, so the card came out in English. `LocalWrittenLanguage` (OpenNLP, `WrittenLanguage` SPI) reads the message instead. Its
+thresholds were chosen for no wrong change of language in some 390 short messages, and a wrong one is worse than no answer, so keep
+that bias when you touch them, and test messages that mix languages, which fooled the plain detector in 13 of 18 cases. `changeNote`
+names the new language in the `<turn-context>` block: asked generically to follow the owner's last message, the default model stayed in the old language
+in about 1 of 10 such turns whatever the wording, and never when the language was named. It is named from the change to the end of the conversation, since without it the next message brought the old
+language back, and only on a message the detector is sure of: after a change, a loose "bom dia" or "obrigado" got its answer in the wrong language.
+The note states the fact and gives no order: with "Reply in ..." added, even with "unless the owner has asked for another language", the model
+dropped an earlier "always answer me in English" in 13 of 25 replies, and with the fact alone in none, with no loss in the other cases. `settledLanguage` asks the model about a message the detector could not place, when a card needs it, so do not call it on the path of every turn, nor
+from a page that shows many cards (`lastDecided` never calls the model). A message in `ProgramMessage` is
 English and must not replace the owner's. Its turn makes no decision: with the owner's words in the conversation, the
 real model answered 30 of 30 such turns in the right one of four languages, and a sentence about it changed nothing. A new kind of message written by the program needs its constant there, which is also what keeps the
 fact reader away from it. Do not treat such a language as the language of the reply (a TTS path detects it from the reply text),

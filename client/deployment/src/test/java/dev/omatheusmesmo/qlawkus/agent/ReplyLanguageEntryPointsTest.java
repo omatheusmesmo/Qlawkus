@@ -31,7 +31,8 @@ class ReplyLanguageEntryPointsTest {
         SoulEngine soulEngine = mock(SoulEngine.class);
         TaskLedgers ledgers = mock(TaskLedgers.class);
         var languages = new ReplyLanguageResolver(
-                (message, hint, stable, choices, fallback) -> message.startsWith("como") ? "pt" : null);
+                (message, hint, stable, choices, fallback) -> message.startsWith("como") ? "pt" : null,
+                (message, previous) -> Optional.empty());
         AgentRunner runner = new AgentRunner(agent, soulEngine, null, null, languages,
                 mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
         when(soulEngine.getSystemMessage("messaging"))
@@ -51,7 +52,8 @@ class ReplyLanguageEntryPointsTest {
                 new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
                     decisions.incrementAndGet();
                     return "pt";
-                }), mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
+                }, (message, previous) -> Optional.empty()), mock(ConversationLifecycle.class), ledgers,
+                new VerificationNotice(ledgers, true));
         String worker = ConversationId.crew("0123456789abcdef", "fetch");
         when(soulEngine.getSystemMessage(worker)).thenReturn(Optional.empty());
         when(agent.chat(eq(worker), anyString(), eq("fetch the release notes"))).thenReturn("done");
@@ -63,7 +65,8 @@ class ReplyLanguageEntryPointsTest {
     @Test
     void directSynchronousAiServiceCallsUseTheSameResolver() throws Exception {
         var languages = new ReplyLanguageResolver(
-                (message, hint, stable, choices, fallback) -> message.equals("olá") ? "pt" : null);
+                (message, hint, stable, choices, fallback) -> message.equals("olá") ? "pt" : null,
+                (message, previous) -> Optional.empty());
         AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null, languages, mock(TaskLedgers.class));
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
@@ -79,7 +82,7 @@ class ReplyLanguageEntryPointsTest {
         var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
             decisions.incrementAndGet();
             return null;
-        });
+        }, (message, previous) -> Optional.empty());
         AgentService agent = mock(AgentService.class);
         when(agent.chatEvents(anyString(), anyString())).thenReturn(Multi.createFrom().empty());
         @SuppressWarnings("unchecked")
@@ -146,7 +149,8 @@ class ReplyLanguageEntryPointsTest {
         SoulEngine soulEngine = mock(SoulEngine.class);
         TaskLedgers ledgers = mock(TaskLedgers.class);
         AgentRunner runner = new AgentRunner(agent, soulEngine, null, null,
-                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null,
+                        (message, previous) -> Optional.empty()),
                 mock(ConversationLifecycle.class), ledgers, new VerificationNotice(ledgers, true));
         when(soulEngine.getSystemMessage("messaging")).thenReturn(Optional.empty());
         when(agent.chat(anyString(), anyString(), anyString()))
@@ -155,7 +159,9 @@ class ReplyLanguageEntryPointsTest {
         assertTrue(AgentTurn.forConversation("messaging").isEmpty());
 
         AgentLogInterceptor interceptor = new AgentLogInterceptor(null, null,
-                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null), mock(TaskLedgers.class));
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null,
+                        (message, previous) -> Optional.empty()),
+                mock(TaskLedgers.class));
         InvocationContext invocation = mock(InvocationContext.class);
         when(invocation.getMethod()).thenReturn(AgentService.class.getMethod("chatSync", String.class, String.class));
         when(invocation.getParameters()).thenReturn(new Object[] { "rest-sync", "check the release" });
@@ -173,7 +179,8 @@ class ReplyLanguageEntryPointsTest {
         Event<ToolActivityEvent> activity = mock(Event.class);
         AgentStream stream = new AgentStream(service, activity, mock(SecretRedactor.class),
                 mock(AgentDeliveryContext.class), mock(StreamedToolContext.class),
-                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null),
+                new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null,
+                        (message, previous) -> Optional.empty()),
                 mock(ConversationLifecycle.class), mock(TaskLedgers.class), new TurnRegistry(),
                 new VerificationNotice(mock(TaskLedgers.class), true));
         stream.stream("rest-stream", "check the release").collect().asList().await().atMost(Duration.ofSeconds(2));

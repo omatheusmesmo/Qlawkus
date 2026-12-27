@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.LogRecord;
 
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,9 @@ class AgentRunnerLogTest {
 
     private static AgentRunner runner(QlawkusAgent agent) {
         return new AgentRunner(agent, mock(SoulEngine.class), mock(AgentDeliveryContext.class), redactor(),
-                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null)), mock(ConversationLifecycle.class),
+                new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null),
+                        (message, previous) -> Optional.empty()),
+                mock(ConversationLifecycle.class),
                 mock(TaskLedgers.class), null);
     }
 

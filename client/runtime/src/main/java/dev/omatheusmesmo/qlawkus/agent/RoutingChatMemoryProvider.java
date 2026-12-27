@@ -21,7 +21,8 @@ import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
  * Routes chat memory by conversation identifier: crew worker conversations use the named {@code crew}
  * compaction profile, while non-crew conversations use the {@code owner} compaction profile when
  * enabled or fall back to the configured message-window memory backed by {@link WorkingMemoryStore}. Every memory
- * is wrapped in a {@link TurnContextChatMemory} so the model sees the time and the task ledger on every round.
+ * is wrapped in a {@link TurnContextChatMemory} so the model sees the time, a change of the owner's language and the task
+ * ledger on every round.
  * A {@link RereadGuardChatMemory} sits under it, where the messages are the ones the model gets but still without that
  * context, and learns which file reads the request shows in full. It is there with the guard off too, for the pointers
  * a conversation already stored. The same place tells the {@link UnseenAddressGuard} what the model was shown.
@@ -39,6 +40,7 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
     private final CurrentTime time;
     private final RereadGuard rereads;
     private final UnseenAddressGuard addresses;
+    private final ReplyLanguageResolver languages;
 
     @Inject
     public RoutingChatMemoryProvider(
@@ -48,7 +50,8 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
             TaskLedgers ledgers,
             CurrentTime time,
             RereadGuard rereads,
-            UnseenAddressGuard addresses) {
+            UnseenAddressGuard addresses,
+            ReplyLanguageResolver languages) {
         this.compactionProfiles = compactionProfiles;
         this.store = store;
         this.config = config;
@@ -56,12 +59,18 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
         this.time = time;
         this.rereads = rereads;
         this.addresses = addresses;
+        this.languages = languages;
     }
 
     @Override
     public ChatMemory get(Object memoryId) {
         return new TurnContextChatMemory(new RereadGuardChatMemory(route(memoryId), rereads, addresses::shown),
-                ledgers, time::sentence);
+                ledgers, () -> now(memoryId));
+    }
+
+    private String now(Object memoryId) {
+        String language = memoryId == null ? "" : languages.changeNote(memoryId.toString());
+        return language.isEmpty() ? time.sentence() : time.sentence() + "\n" + language;
     }
 
     private ChatMemory route(Object memoryId) {

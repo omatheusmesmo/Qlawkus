@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -34,7 +35,7 @@ class PromptReplyLanguageDecisionTest {
     @Test
     void theRegisteredNvidiaModelsJsonReplyIsAcceptedWithoutAcceptingProseOrExtraFields() {
         var provider = provider(true);
-        var resolver = new ReplyLanguageResolver(provider);
+        var resolver = new ReplyLanguageResolver(provider, (message, previous) -> Optional.empty());
         when(model.classify(anyString())).thenReturn("{\"language\":\"pt\"}");
         assertEquals("pt", resolver.resolve("voice", "bom dia como ta o projeto",
                 AgentReplyStyle.speech(null), "es", List.of(), null).language());
@@ -57,7 +58,7 @@ class PromptReplyLanguageDecisionTest {
         var provider = provider(true);
         when(model.classify(anyString())).thenThrow(new IllegalStateException("private provider detail"));
         assertNull(provider.decide("olá", null, null, List.of(), null));
-        var resolver = new ReplyLanguageResolver(provider);
+        var resolver = new ReplyLanguageResolver(provider, (message, previous) -> Optional.empty());
         assertEquals("pt", resolver.resolve("voice", "Oi.", AgentReplyStyle.speech(null), "pt-BR", List.of(), null).language());
         assertNull(resolver.resolve("text", "olá", AgentReplyStyle.DEFAULT).language());
     }
