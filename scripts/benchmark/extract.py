@@ -17,6 +17,11 @@ PROMPTS = {
                  "as who they are, the people in their life, what they do, like or avoid, and their plans and dates. Use "
                  "only what the conversation states. If it states no facts or preferences, return nothing.\n" + RULE
                  + "\nConversation:\n",
+    "lasting": START + "Return each fact as a separate line prefixed with '- ': one short sentence about the user that will "
+               "still matter in another conversation, such as who they are, the people in their life, what they do, like or "
+               "avoid, how they want things done, and their plans and dates. Use only what the user said. What they ask "
+               "for at this moment, what was answered and what was done to a file are not facts about them. If there is "
+               "nothing to keep, return nothing at all.\n" + RULE + "\nConversation:\n",
 }
 STATED = [
     ("I just moved to Lisbon, and my sister Clara is visiting in March. What should we see there?",
@@ -34,6 +39,12 @@ STATED = [
     ("Trabalho de madrugada como enfermeira, então me explica rápido: o que é um eclipse?",
      "É quando um astro cobre a luz de outro.", ["enferm|nurse"]),
     ("Always give me temperatures in Celsius. How hot is it in a sauna?", "Usually 70 to 100 °C.", ["celsius"]),
+    ("When I say standup, list yesterday's commits and today's meetings in three bullets.", "Got it.", ["standup"]),
+    ("Sempre que eu pedir o resumo da semana, começa pelo que atrasou.", "Combinado.", ["resumo|summary"]),
+    ("Book the train to Porto for March 3, I'm visiting my parents. Window seat as always.", "Booked: seat 12A, window.",
+     ["porto", "parents", "window"]),
+    ("Can you shorten this email? My boss Bruno only reads the first line.", "Here is a shorter one.", ["bruno"]),
+    ("Que horas são em Tóquio? Meu time de lá entra às nove.", "São 8:10 em Tóquio.", ["t[óo]qui?y?o|tokyo"]),
     ("Prefiro reuniões de manhã. Marca uma com a Ana na quinta?", "Marquei para quinta às 9h.", ["manhã|morning"]),
 ]
 NOTHING = [

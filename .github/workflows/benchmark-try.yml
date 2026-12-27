@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        script: ["turnlang.py ghcr.io/omatheusmesmo/qlawkus@sha256:77300af189468708b29b28ae7e685842043d542c1c6689893c92b50172b3100f 3", "taught.py ghcr.io/omatheusmesmo/qlawkus@sha256:77300af189468708b29b28ae7e685842043d542c1c6689893c92b50172b3100f 4", "gate.py ghcr.io/omatheusmesmo/qlawkus@sha256:77300af189468708b29b28ae7e685842043d542c1c6689893c92b50172b3100f 2"]
+        script: ["extract.py 4"]
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/benchmark/${{ matrix.script }}
