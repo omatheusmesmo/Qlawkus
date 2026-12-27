@@ -21,7 +21,12 @@ EN = [("What is a container, in two sentences?", "A container is a light package
        "change, and each container gets a layer of its own to write to.")]
 ES = [("¿qué es un contenedor?", "Un contenedor es un paquete ligero con un programa y todo lo que necesita para funcionar."),
       ("¿y una imagen?", "Una imagen es la plantilla de la que nace el contenedor: archivos, configuración y el primer comando.")]
+SWITCHED = PT * 4 + [("Tell me what an image is, please.", EN[1][1])]
+ASKED_EN = [("me responde em inglês a partir de agora, mesmo que eu escreva em português: o que é um contêiner?", EN[0][1])]
 CASES = [
+    ("en", EN, "me responde em inglês: o que é um volume?"), ("pt", EN, "como se diz 'bom dia' em inglês?"),
+    ("en", SWITCHED, "And how do I list them?"), ("en", SWITCHED, "ok"), ("en", ASKED_EN, "e o que é uma imagem?"),
+    ("es", EN, "respóndeme en español: what is a volume?"),
     ("en", PT, "Thanks! And what is a volume?"), ("en", PT, "ok now explain networks"), ("en", ES, "What about a registry?"),
     ("en", PT, "Tell me a short joke about this."), ("pt", EN, "valeu! e o que é um volume?"), ("pt", EN, "e uma rede?"),
     ("es", PT, "¿y qué es un volumen?"), ("es", EN, "ahora explícame las redes"), ("fr", EN, "et un volume, c'est quoi ?"),
@@ -58,13 +63,18 @@ TOOLS = [
 CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
 SENTENCES = {
     "plain": "",
-    "check": "Before you write, look at which language the owner's message below is in. The reply is in that language, not in "
-             "the one of the earlier messages, unless the owner asks for another.\n",
-    "last": "Before you write, look at which language the owner's last message is in. The reply is in that language, not in "
-            "the one of the messages before it, unless the owner asks for another.\n",
-    "named": "The owner's last message is in %s. Reply in it, whatever language came before.\n",
+    "unlike": "The owner's last message is in %s, unlike the ones before it. Reply in %s, unless the owner asks for another "
+              "language.\n",
 }
 NAMES = {"en": "English", "pt": "Portuguese", "es": "Spanish", "fr": "French", "de": "German"}
+SURE = {"me responde em inglês: o que é um volume?": "pt", "como se diz 'bom dia' em inglês?": "pt",
+        "respóndeme en español: what is a volume?": "es", "Thanks! And what is a volume?": "en", "ok now explain networks": "en",
+        "What about a registry?": "en", "Tell me a short joke about this.": "en", "valeu! e o que é um volume?": "pt",
+        "¿y qué es un volumen?": "es", "ahora explícame las redes": "es", "et un volume, c'est quoi ?": "fr",
+        "agora me explica o que é um volume": "pt", "Can you summarize all of that?": "en",
+        "Now run 'df -h' and tell me if the disk is full.": "en", "roda 'df -h' e me diz se o disco está cheio": "pt",
+        "ejecuta 'df -h' y dime si el disco está lleno": "es"}
+"""What the detector answers when the message is in another language than the ones before it, and it is sure."""
 CAUGHT = []
 count = model.tool_tokens
 
@@ -92,7 +102,7 @@ def text_of(message):
     return message["content"] if isinstance(message["content"], str) else message["content"][0]["text"]
 
 
-def variant(expected, history, asked, result, kind):
+def variant(history, asked, result, kind):
     sent = copy.deepcopy(real)
     sent["stream"] = False
     sent.pop("stream_options", None)
@@ -100,7 +110,8 @@ def variant(expected, history, asked, result, kind):
     last = text_of([m for m in sent["messages"] if m["role"] == "user"][-1])
     assert CLOSE in last and POLICY in text_of(system)
     said = [{"role": role, "content": text} for pair in history for role, text in zip(("user", "assistant"), pair)]
-    last = last.replace(CLOSE, SENTENCES[kind].replace("%s", NAMES[expected]) + CLOSE)
+    last = last.replace(CLOSE, (SENTENCES[kind].replace("%s", NAMES[SURE.get(asked)])
+                               if SURE.get(asked) else "") + CLOSE)
     if result is None:
         ending = [{"role": "user", "content": last.replace("Good morning!", asked)}]
     else:
@@ -117,8 +128,10 @@ score = {}
 for number in range(repeats):
     for expected, history, asked, result in [*((*case, None) for case in CASES), *TOOLS]:
         for kind in SENTENCES:
+            if kind != "plain" and not SURE.get(asked):
+                continue
             try:
-                message = json.loads(upstream.open(variant(expected, history, asked, result, kind))[0].read())["choices"][0]["message"]
+                message = json.loads(upstream.open(variant(history, asked, result, kind))[0].read())["choices"][0]["message"]
             except OSError as error:
                 print(json.dumps({"error": str(error)}), flush=True)
                 continue
