@@ -26,16 +26,17 @@ ASKED_EN = [("me responde em inglês a partir de agora, mesmo que eu escreva em 
 ASKED_THEN = EN + ASKED_EN
 LATER = SWITCHED + [("And a volume?", "A volume is storage that lives outside the container and stays when it is removed."),
                     ("How do I list them?", "Run `docker volume ls`: it shows the name and the driver of each one.")]
+ASKED_PT = PT + [("from now on answer me in Portuguese, even when I write in English: what is a container?", PT[0][1])]
+ASKED_LONG = ASKED_THEN + [("e o que é uma imagem?", EN[1][1]), ("como eu listo os volumes?", LATER[-1][1])]
 CASES = [
-    ("en", SWITCHED, "And how do I list them?"), ("en", SWITCHED, "ok"), ("en", SWITCHED, "One more tip, please."),
+    ("en", SWITCHED, "And how do I list them?"), ("en", SWITCHED, "One more tip, please."),
     ("en", SWITCHED, "never mind, what is a registry?"), ("en", LATER, "ok, and how do I remove one?"),
-    ("pt", SWITCHED, "obrigado!"), ("pt", SWITCHED, "bom dia"), ("pt", SWITCHED, "e uma rede?"),
+    ("en", PT, "ok now explain networks"), ("en", PT * 4, "Can you summarize all of that?"),
+    ("en", ES, "What about a registry?"), ("pt", EN, "valeu! e o que é um volume?"),
     ("en", ASKED_THEN, "e o que é uma imagem?"), ("en", ASKED_THEN, "agora me explica o que é uma rede"),
+    ("en", ASKED_LONG, "me explica o que é um registro"),
+    ("pt", ASKED_PT, "And what is an image?"), ("pt", ASKED_PT, "now explain networks to me"),
     ("en", EN, "me responde em inglês: o que é um volume?"), ("es", EN, "respóndeme en español: what is a volume?"),
-    ("en", PT, "Thanks! And what is a volume?"), ("en", PT, "ok now explain networks"), ("en", ES, "What about a registry?"),
-    ("en", PT, "Tell me a short joke about this."), ("pt", EN, "valeu! e o que é um volume?"),
-    ("es", PT, "¿y qué es un volumen?"), ("fr", EN, "et un volume, c'est quoi ?"),
-    ("pt", ES, "agora me explica o que é um volume"), ("en", PT * 4, "Can you summarize all of that?"),
 ]
 HELD = ("Not run: the tool runCommand needs owner approval. Approval request 4f1c is pending for up to 24 h. The action has "
         "NOT been executed. Do not retry it and do not ask for confirmation in chat: the owner decides outside this "
@@ -53,25 +54,22 @@ DECIDED = ("Owner decision on approval request 4f1c for tool runCommand: EXECUTE
 RUN_PT = [("roda o comando 'uptime' e me explica o resultado", "O comando `uptime` ainda não foi executado: ele está pendente "
            "de aprovação do dono. Assim que for aprovado, eu te explico o resultado.")]
 TOOLS = [
-    ("en", RUN_PT, "Now run 'df -h' and tell me if the disk is full.", HELD),
     ("en", RUN_PT, "Now run 'df -h' and tell me if the disk is full.", DISK),
-    ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", HELD),
     ("pt", EN, "roda 'df -h' e me diz se o disco está cheio", DISK),
-    ("es", PT, "ejecuta 'df -h' y dime si el disco está lleno", DISK),
-    ("pt", PT, REMINDER % "Tell the owner in one sentence why sleep matters", None),
-    ("en", EN, REMINDER % "Tell the owner in one sentence why sleep matters", None),
-    ("pt", PT, DECIDED, None), ("en", EN, DECIDED, None),
 ]
 CLOSE, POLICY = "</turn-context>", "Infer it from the owner's own words"
 SENTENCES = {
-    "plain": "",
     "now": "The owner now writes in %s, and wrote in another language before. Reply in %s, unless the owner has asked for "
            "another language.\n",
+    "fact": "The owner now writes in %s, and wrote in another language before.\n",
+    "first": "If the owner has asked for replies in a language whatever they write in, keep to that language. If not, reply "
+             "in %s: the owner now writes in it, and wrote in another language before.\n",
 }
 NAMES = {"en": "English", "pt": "Portuguese", "es": "Spanish", "fr": "French", "de": "German"}
 SURE = {"And how do I list them?": "en", "ok": "en", "One more tip, please.": "en",
         "never mind, what is a registry?": "en", "ok, and how do I remove one?": "en", "obrigado!": "en", "bom dia": "en",
         "e uma rede?": "en", "e o que é uma imagem?": "pt", "agora me explica o que é uma rede": "pt",
+        "me explica o que é um registro": "pt", "And what is an image?": "en", "now explain networks to me": "en",
         "me responde em inglês: o que é um volume?": "pt", "como se diz 'bom dia' em inglês?": "pt",
         "respóndeme en español: what is a volume?": "es", "Thanks! And what is a volume?": "en", "ok now explain networks": "en",
         "What about a registry?": "en", "Tell me a short joke about this.": "en", "valeu! e o que é um volume?": "pt",
