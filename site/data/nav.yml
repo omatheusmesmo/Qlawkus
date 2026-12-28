@@ -76,3 +76,6 @@ groups:
       - path: versioning
         file: versioning.adoc
         title: Versioning and compatibility
+      - path: benchmark
+        file: benchmark.adoc
+        title: Benchmark

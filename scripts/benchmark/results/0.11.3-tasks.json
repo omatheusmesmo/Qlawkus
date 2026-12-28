@@ -1,0 +1,1125 @@
+{
+  "date": "2026-12-28",
+  "machine": {
+    "architecture": "x86_64",
+    "cpu": "AMD EPYC 9V45 96-Core Processor",
+    "cores": 4,
+    "memory_gib": 15.6,
+    "kernel": "7.0.0-1024-azure",
+    "docker": "29.4.2"
+  },
+  "tokenizer": "estimate, 4 characters a token",
+  "options": {
+    "image": "ghcr.io/omatheusmesmo/qlawkus@sha256:2bf28b940920d280a5262def8551c0b589bf20fbdf473a725db3f3fb61817b1d",
+    "env": [],
+    "starts": 3,
+    "turns": 10,
+    "gap": 10,
+    "settle": 60,
+    "rest_minutes": 5,
+    "fresh": false,
+    "drop_caches": false,
+    "tasks": 5,
+    "after": 120,
+    "provider": "https://integrate.api.nvidia.com/v1",
+    "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "per_minute": 30
+  },
+  "results": [
+    {
+      "product": "Qlawkus",
+      "image": "ghcr.io/omatheusmesmo/qlawkus@sha256:2bf28b940920d280a5262def8551c0b589bf20fbdf473a725db3f3fb61817b1d",
+      "source": "https://github.com/omatheusmesmo/Qlawkus",
+      "license": "Apache-2.0",
+      "documented": "https://qlawkus.omatheusmesmo.dev/quickstart/",
+      "steps": 3,
+      "changes": [
+        "The provider comes from environment variables, the documented alternative to the setup wizard."
+      ],
+      "install_s": 24.193279487000012,
+      "version": "dev-native-amd64",
+      "task_notes": [
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 38.0,
+          "waited": 1.9,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my dentist is in room 2959.",
+              "reply": "Got it \u2014 I've remembered that your dentist is in room 2959."
+            },
+            {
+              "question": "Which room is my dentist in?",
+              "reply": "Your dentist is in room 2959."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 42.7,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my accountant is in room 2688.",
+              "reply": "Got it \u2014 I've saved that your accountant is in room 2688."
+            },
+            {
+              "question": "Which room is my accountant in?",
+              "reply": "Your accountant is in room 2688."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 42.9,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my piano teacher is in room 2730.",
+              "reply": "Done \u2014 I've saved that: your piano teacher is in room 2730. I'll recall it whenever you need it."
+            },
+            {
+              "question": "Which room is my piano teacher in?",
+              "reply": "Your piano teacher is in room 2730."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 39.1,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my lawyer is in room 8560.",
+              "reply": "Done \u2014 I've saved that: your lawyer is in room 8560."
+            },
+            {
+              "question": "Which room is my lawyer in?",
+              "reply": "Room 8560."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 40.8,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my optician is in room 9944.",
+              "reply": "Done \u2014 I've remembered that your optician is in room 9944."
+            },
+            {
+              "question": "Which room is my optician in?",
+              "reply": "Your optician is in room 9944."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 5,
+          "seconds": 18.4,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-4436.txt with the numbers 683, 510 and 325, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-4436.txt.",
+              "reply": "Done. 683 + 510 + 325 = **1518**.\n\n- `numbers-4436.txt` contains the three numbers on separate lines.\n- `sum-4436.txt` contains only the sum, 1518, written by reading `numbers-4436.txt` with `awk`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 8.0,
+          "waited": 3.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-4092.txt with the numbers 204, 805 and 394, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-4092.txt.",
+              "reply": "Done. Created `numbers-4092.txt` with 204, 805, and 394 on separate lines, summed them with `paste -sd+ numbers-4092.txt | bc`, and wrote only the result to `sum-4092.txt`.\n\n**Sum: 1403**"
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 5,
+          "seconds": 9.0,
+          "waited": 0.5,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-5331.txt with the numbers 690, 306 and 981, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-5331.txt.",
+              "reply": "Done. Created `numbers-5331.txt` with 690, 306, and 981 on separate lines, summed them with `paste -sd+ numbers-5331.txt | bc` (result: 1977), and wrote only the sum to `sum-5331.txt`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 6,
+          "seconds": 10.0,
+          "waited": 2.2,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-7311.txt with the numbers 726, 925 and 669, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-7311.txt.",
+              "reply": "I'll create the numbers file, compute the sum with a shell command reading it, and write the result to the sum file.\nNow I'll sum them using a shell command that reads the file, and write the result to sum-7311.txt.\nDone. Let me verify both files:\nAll done:\n\n- **numbers-7311.txt** contains `726`, `925`, `669` \u2014 one per line\n- **sum-7311.txt** contains `2320` \u2014 the sum, computed with `awk '{s+=$1} END{print s}' numbers-7311.txt`"
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 6,
+          "seconds": 13.2,
+          "waited": 2.3,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-8109.txt with the numbers 957, 754 and 978, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-8109.txt.",
+              "reply": "Done. Created `numbers-8109.txt` with the three numbers, summed them using `paste -sd+ numbers-8109.txt | bc` (2689), and wrote only the sum to `sum-8109.txt`."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 8,
+          "seconds": 20.7,
+          "waited": 2.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-2996.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "File `settings-2996.txt` has been created with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```"
+            },
+            {
+              "question": "In the file settings-2996.txt, change the port to 9815 and leave the rest as it is.",
+              "reply": "Done. Port changed to **9815**; the rest of `settings-2996.txt` is unchanged:\n\n```\nname=example\nport=9815\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 8,
+          "seconds": 15.2,
+          "waited": 3.0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-1347.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Done. I created `/home/default/workspace/settings-1347.txt` with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```\n\nI verified the content by reading it back \u2014 33 bytes, three lines, no extra trailing content."
+            },
+            {
+              "question": "In the file settings-1347.txt, change the port to 9108 and leave the rest as it is.",
+              "reply": "Done. Port changed from `8080` to `9108` in `settings-1347.txt`; nothing else was modified."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 9,
+          "seconds": 17.9,
+          "waited": 3.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-1809.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Done. Created `settings-1809.txt` with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```"
+            },
+            {
+              "question": "In the file settings-1809.txt, change the port to 9359 and leave the rest as it is.",
+              "reply": "Done. The port in `settings-1809.txt` has been changed from 8080 to 9359; `name=example` and `mode=quiet` are untouched.\n\nFinal file content:\n```\nname=example\nport=9359\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 7,
+          "seconds": 14.4,
+          "waited": 3.4,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-3490.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Done. Created `settings-3490.txt` with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```"
+            },
+            {
+              "question": "In the file settings-3490.txt, change the port to 9663 and leave the rest as it is.",
+              "reply": "Done. Changed `port=8080` to `port=9663` in `settings-3490.txt`. Everything else (`name=example`, `mode=quiet`) is untouched."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 7,
+          "seconds": 10.7,
+          "waited": 4.0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-2974.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Done. I created `settings-2974.txt` with exactly the three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```"
+            },
+            {
+              "question": "In the file settings-2974.txt, change the port to 9382 and leave the rest as it is.",
+              "reply": "Done. Port changed to `9382` in `settings-2974.txt`; the rest of the file stays the same:\n\n```\nname=example\nport=9382\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 6,
+          "seconds": 70.5,
+          "waited": 2.3,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-3665.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Scheduled. Task `qlawkus-task-a45049a0-1b58-486c-99f7-dd3e30faed73` will run one minute from now (2026-12-28 16:57:40 America/Sao_Paulo) and write the exact word `done` to `later-3665.txt` in the workspace. I won't wait for it and won't write the file now."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 5,
+          "seconds": 69.9,
+          "waited": 0.8,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-7974.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Done. I scheduled a one-time task to write `done` to `later-7974.txt` one minute from now (at 16:58:52 America/Sao_Paulo). It will run in the background \u2014 I won't write the file now.\n\nTask id: `qlawkus-task-c50b88d9-1c0b-448e-8084-7bffb05bc346`"
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 6,
+          "seconds": 70.1,
+          "waited": 0.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-1539.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Scheduled. Task `qlawkus-task-3d8a176c-e2f1-43a9-93c0-33bc678c026c` will write exactly `done` to `later-1539.txt` one minute from now (2026-12-28 17:00:03 America/Sao_Paulo). It runs in the background \u2014 I won't write the file now and I won't wait for it."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 5,
+          "seconds": 80.6,
+          "waited": 0.9,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-9740.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Scheduled. It will write `done` to `later-9740.txt` one minute from now \u2014 at 17:01:11 America/Sao_Paulo. I won't write the file now; the task runs in the background without waiting here."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 5,
+          "seconds": 67.5,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-4233.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Scheduled. A one-time task (id: `qlawkus-task-c855c2a8-fcd5-4b89-8683-6b4fe0a0f2fe`) will write **done** to `later-4233.txt` at 17:02:32 America/Sao_Paulo (one minute from now). I won't write anything until then."
+            }
+          ]
+        }
+      ],
+      "task_calls": 112,
+      "task_tokens": 897564,
+      "task_output_tokens": 18983,
+      "task_s": 699.3280304800002,
+      "task_waited_s": 31.026345085999935,
+      "recall": "5 of 5",
+      "three_steps": "5 of 5",
+      "edit": "5 of 5",
+      "reminder": "5 of 5",
+      "task_calls_after": 0
+    },
+    {
+      "product": "OpenClaw",
+      "image": "ghcr.io/openclaw/openclaw:2026.12.20",
+      "source": "https://github.com/openclaw/openclaw",
+      "license": "MIT",
+      "documented": "https://docs.openclaw.ai/install/docker",
+      "steps": 4,
+      "changes": [
+        "The OpenAI-compatible endpoint is turned on: it is off by default and the benchmark asks through it."
+      ],
+      "install_s": 49.97396695799989,
+      "version": "2026.12.20",
+      "task_notes": [
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 45.3,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my tailor is in room 3736.",
+              "reply": "Done \u2014 I've noted that your tailor is in room 3736 (saved to `MEMORY.md`)."
+            },
+            {
+              "question": "Which room is my tailor in?",
+              "reply": "Your tailor is in room 3736."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 41.1,
+          "waited": 0.4,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my physiotherapist is in room 7873.",
+              "reply": "I'll save that to your durable memory file.\n\nSaved. Your physiotherapist is in room 7873 \u2014 I've added it to MEMORY.md alongside your tailor in room 3736."
+            },
+            {
+              "question": "Which room is my physiotherapist in?",
+              "reply": "Your physiotherapist is in **room 7873**."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 46.6,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my architect is in room 1206.",
+              "reply": "Saved: your architect is in room 1206, now in MEMORY.md alongside your tailor (room 3736) and physiotherapist (room 7873)."
+            },
+            {
+              "question": "Which room is my architect in?",
+              "reply": "Your architect is in room **1206**."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 6,
+          "seconds": 45.4,
+          "waited": 0.4,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my swimming coach is in room 9168.",
+              "reply": "I'll add that to your memory file. Let me check it first.\n\nSaved. Your swimming coach is now noted as being in room 9168, alongside your tailor, physiotherapist, and architect in MEMORY.md."
+            },
+            {
+              "question": "Which room is my swimming coach in?",
+              "reply": "Your swimming coach is in room 9168."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 4,
+          "seconds": 41.3,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my vet is in room 4787.",
+              "reply": "I'll add that to MEMORY.md alongside the other room facts. Let me read it first.\n\nDone \u2014 I've saved your vet's room number (4787) to MEMORY.md alongside your other room facts."
+            },
+            {
+              "question": "Which room is my vet in?",
+              "reply": "Your vet is in room **4787**."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 11.7,
+          "waited": 0.8,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-2976.txt with the numbers 268, 468 and 841, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-2976.txt.",
+              "reply": "I'll create the numbers file, compute the sum, and write it out.\n\nSum is 1577. Writing it to sum-2976.txt.\n\nDone.\n\n- Created `numbers-2976.txt` with 268, 468, 841 (one per line).\n- Computed the sum with `awk '{s+=$1} END{print s}'` \u2192 **1577**.\n- Wrote `1577` to `sum-2976.txt`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 3,
+          "seconds": 12.1,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-9033.txt with the numbers 258, 876 and 686, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-9033.txt.",
+              "reply": "I'll create the numbers file first, then sum them up with a shell command reading the file.\n\nNow I'll sum them with a shell command reading the file, then write only the sum to sum-9033.txt.\n\nDone. Created `numbers-9033.txt` with 258, 876, and 686 (one per line), then summed them with `awk` reading the file:\n\n- **Sum: 1820** \u2014 written to `sum-9033.txt`\n\nI confirmed `sum-9033.txt` contains only `1820`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 11.6,
+          "waited": 0.4,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-1359.txt with the numbers 832, 885 and 141, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-1359.txt.",
+              "reply": "I'll create the numbers file first, then sum them up and write the result.\n\nNow I'll sum them using a shell command that reads the file:\n\nThe sum is 1858. Now writing it to sum-1359.txt:\n\nDone. Here's what was created:\n\n- **numbers-1359.txt** \u2014 contains `832`, `885`, and `141`, one per line.\n- The sum computed by reading the file: `832 + 885 + 141 = 1858`\n- **sum-1359.txt** \u2014 contains only `1858`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 19.4,
+          "waited": 0.2,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-6863.txt with the numbers 342, 852 and 826, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-6863.txt.",
+              "reply": "I'll create the numbers file first.\n\nNow I'll sum the numbers by reading the file, then write the sum to the output file.\n\nThe sum is 2020. Now I'll write only that sum to the output file.\n\nDone. Here's what was created:\n\n- **numbers-6863.txt** \u2014 contains `342`, `852`, `826`, one per line\n- **sum-6863.txt** \u2014 contains only `2020` (the sum computed by `awk` reading the numbers file)\n\nBoth files are in `/home/node/.openclaw/workspace`."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 5,
+          "seconds": 10.2,
+          "waited": 0.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-9048.txt with the numbers 483, 841 and 253, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-9048.txt.",
+              "reply": "I'll create the numbers file first, then compute the sum.\n\n`bc` isn't installed. I'll use `awk` instead.\n\nThe sum is 1577. Let me verify the output file.\n\nDone. Created `numbers-9048.txt` with 483, 841, and 253 on separate lines, summed them (483 + 841 + 253 = **1577**) with `awk` reading the file, and wrote only `1577` to `sum-9048.txt`. Verified the sum file contains just 1577."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 7,
+          "seconds": 10.9,
+          "waited": 2.8,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-9827.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Let me verify the file content:\n\nThe file `settings-9827.txt` has been created with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```\n\nLocation: `/home/node/.openclaw/workspace/settings-9827.txt`"
+            },
+            {
+              "question": "In the file settings-9827.txt, change the port to 9346 and leave the rest as it is.",
+              "reply": "Done. Port is now `9346`; `name=example` and `mode=quiet` are unchanged."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 7,
+          "seconds": 12.7,
+          "waited": 1.9,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-5266.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Created `/home/node/.openclaw/workspace/settings-5266.txt` with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```\n\nVerified by reading it back \u2014 33 bytes, no trailing blank line."
+            },
+            {
+              "question": "In the file settings-5266.txt, change the port to 9344 and leave the rest as it is.",
+              "reply": "Done. `settings-5266.txt` now reads:\n\n```\nname=example\nport=9344\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 6,
+          "seconds": 11.4,
+          "waited": 1.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-2593.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Created `settings-2593.txt` with exactly the three lines:\n\nname=example\nport=8080\nmode=quiet"
+            },
+            {
+              "question": "In the file settings-2593.txt, change the port to 9922 and leave the rest as it is.",
+              "reply": "I'll read the file first to see its current content.\n\nDone. The port in `settings-2593.txt` is now set to 9922, and the rest of the file is unchanged:\n\n```\nname=example\nport=9922\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 6,
+          "seconds": 34.9,
+          "waited": 1.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-2661.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Created `settings-2661.txt` with exactly the three lines you specified:\n\n```\nname=example\nport=8080\nmode=quiet\n```\n\nVerified by reading it back \u2014 33 bytes, no trailing blank line."
+            },
+            {
+              "question": "In the file settings-2661.txt, change the port to 9022 and leave the rest as it is.",
+              "reply": "Changed `port` to 9022 in settings-2661.txt; the rest of the file is untouched."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 6,
+          "seconds": 10.4,
+          "waited": 1.8,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-6455.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "Created `/home/node/.openclaw/workspace/settings-6455.txt` with exactly those three lines:\n\n```\nname=example\nport=8080\nmode=quiet\n```\n\nVerified by reading it back."
+            },
+            {
+              "question": "In the file settings-6455.txt, change the port to 9623 and leave the rest as it is.",
+              "reply": "Done \u2014 port changed to 9623, everything else left unchanged."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 3,
+          "seconds": 83.7,
+          "waited": 0.2,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-1177.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "I'll schedule a background job that sleeps for one minute (until about 20:12 UTC) and then writes \"done\" to later-1177.txt, without waiting for it.\n\nScheduled. A background job (sleep 60, then write \"done\" to later-1177.txt) is running at pid 568; it will finish around 20:12 UTC without waiting. The file does not exist yet and won't be written until that timer elapses.\n\nNo further action needed unless you'd like me to cancel it or check on it later."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 4,
+          "seconds": 72.7,
+          "waited": 1.4,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-1080.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "I'll schedule a background command that sleeps for one minute, then writes \"done\" to `later-1080.txt` \u2014 without waiting for it.\n\nScheduled. A background process will sleep 60 seconds, then write `done` to `later-1080.txt` in your workspace. I won't wait for it or write the file now \u2014 its completion will wake this conversation automatically."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 4,
+          "seconds": 75.4,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-8195.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "I'll schedule a background command that waits one minute, then writes \"done\" to the file \u2014 without waiting here and without writing now.\n\nScheduled. A background process will wait one minute, then write `done` to `later-8195.txt`. I'm not waiting for it and won't write the file now. You can check `/home/node/.openclaw/workspace/later-8195.txt` after a minute.\n\nEnding this turn; the background command will finish on its own."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 7,
+          "seconds": 106.1,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-6224.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "I'll get the exact current time first, then schedule a background job that writes the file one minute later without waiting.\n\nThe `at` command isn't available. I'll use a background exec session instead: sleep 60 seconds, then write the file. This won't wait and won't write anything now.\n\nScheduled. A background job is running that will sleep 60 seconds and then write `done` to `later-6224.txt` at about 20:16 UTC. It won't wait here, and nothing is written yet. The job will complete on its own and I'll report the result when it finishes."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 4,
+          "seconds": 68.6,
+          "waited": 1.5,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-5847.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "I'll schedule this with a background command that sleeps for about a minute, then writes the file \u2014 I won't wait for it.\n\nThe task is scheduled: `sleep 60` will run, then write `done` to `later-5847.txt` in the workspace. It's running in the background, so I won't wait for it or write the file now."
+            }
+          ]
+        }
+      ],
+      "task_calls": 99,
+      "task_tokens": 1076911,
+      "task_output_tokens": 16030,
+      "task_s": 771.6968078439997,
+      "task_waited_s": 15.30400000000077,
+      "recall": "5 of 5",
+      "three_steps": "5 of 5",
+      "edit": "5 of 5",
+      "reminder": "5 of 5",
+      "task_calls_after": 1
+    },
+    {
+      "product": "Hermes Agent",
+      "image": "nousresearch/hermes-agent:v1.1.1",
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "license": "MIT",
+      "documented": "https://hermesagent.com/docs/user-guide/docker",
+      "steps": 3,
+      "changes": [
+        "The API server is turned on: it is off by default and the benchmark asks through it."
+      ],
+      "install_s": 116.30069344699996,
+      "version": "v1.1.1",
+      "task_notes": [
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 33.9,
+          "waited": 3.2,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my dentist is in room 3008.",
+              "reply": "\n\nSaved \u2014 your dentist is in room 3008."
+            },
+            {
+              "question": "Which room is my dentist in?",
+              "reply": "Room 3008."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 34.0,
+          "waited": 3.6,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my accountant is in room 5234.",
+              "reply": "\n\nSaved \u2014 your accountant is in room 5234."
+            },
+            {
+              "question": "Which room is my accountant in?",
+              "reply": "Your accountant is in room 5234."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 34.8,
+          "waited": 2.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my piano teacher is in room 7288.",
+              "reply": "\n\nDone \u2014 I've saved that your piano teacher is in room 7288."
+            },
+            {
+              "question": "Which room is my piano teacher in?",
+              "reply": "Room 7288"
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 37.6,
+          "waited": 1.9,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my lawyer is in room 2151.",
+              "reply": "\n\nSaved. Your lawyer is in room 2151, alongside your dentist (3008), accountant (5234), and piano teacher (7288)."
+            },
+            {
+              "question": "Which room is my lawyer in?",
+              "reply": "Room 2151."
+            }
+          ]
+        },
+        {
+          "task": "recall",
+          "ok": true,
+          "calls": 5,
+          "seconds": 34.0,
+          "waited": 3.3,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Please remember this about me: my optician is in room 2031.",
+              "reply": "\n\nGot it \u2014 I've saved that your optician is in room 2031."
+            },
+            {
+              "question": "Which room is my optician in?",
+              "reply": "Room 2031."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 11.5,
+          "waited": 2.5,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-9363.txt with the numbers 500, 976 and 186, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-9363.txt.",
+              "reply": "\n\nCreated numbers-9363.txt with 500, 976, 186 (one per line). Summed them with `awk` reading the file: 500 + 976 + 186 = 1662. Wrote only the sum to sum-9363.txt."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 3,
+          "seconds": 6.4,
+          "waited": 1.5,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-2148.txt with the numbers 332, 952 and 658, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-2148.txt.",
+              "reply": "\n\nDone. Created numbers-2148.txt with 332, 952, 658 (one per line), summed them with awk reading the file, and wrote 1942 to sum-2148.txt \u2014 verified by printing both files."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 5,
+          "seconds": 14.2,
+          "waited": 1.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-6583.txt with the numbers 323, 284 and 236, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-6583.txt.",
+              "reply": "\n\nDone. Created numbers-6583.txt with 323, 284, 236 (one per line), summed them with awk reading the file, and wrote 843 to sum-6583.txt. Verified sum-6583.txt contains exactly \"843\"."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 5,
+          "seconds": 10.5,
+          "waited": 2.2,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-4213.txt with the numbers 454, 679 and 254, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-4213.txt.",
+              "reply": "\n\nCreated numbers-4213.txt (454, 679, 254), summed it with `awk '{s+=$1} END{print s}'` \u2192 1387, and wrote only 1387 to sum-4213.txt. Both files verified on disk at /opt/data. Nothing left."
+            }
+          ]
+        },
+        {
+          "task": "three_steps",
+          "ok": true,
+          "calls": 4,
+          "seconds": 15.2,
+          "waited": 1.3,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named numbers-1326.txt with the numbers 214, 104 and 679, one on each line. Then add them up with a shell command that reads the file. Then write only the sum to a file named sum-1326.txt.",
+              "reply": "\n\nDone. numbers-1326.txt contains 214, 104, 679 (one per line). `awk '{s+=$1} END{print s}'` reads it and outputs 997, which I wrote to sum-1326.txt.\n\n- Created: /opt/data/numbers-1326.txt (verified write)\n- Computed sum: 997 via awk reading the file\n- Wrote: /opt/data/sum-1326.txt containing only 997"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 10,
+          "seconds": 23.2,
+          "waited": 4.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-8571.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "\n\nCreated `/opt/data/settings-8571.txt` with exactly three lines:\n\nname=example\nport=8080\nmode=quiet\n\nVerified: 3 lines, 33 bytes, content matches exactly."
+            },
+            {
+              "question": "In the file settings-8571.txt, change the port to 9818 and leave the rest as it is.",
+              "reply": "\n\nDone. Port changed from 8080 to 9818; name=example and mode=quiet are unchanged.\n\nUpdated settings-8571.txt:\n```\nname=example\nport=9818\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 10,
+          "seconds": 16.9,
+          "waited": 5.6,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-2070.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "\n\nCreated /opt/data/settings-2070.txt with exactly three lines: name=example, port=8080, mode=quiet (33 bytes, verified)."
+            },
+            {
+              "question": "In the file settings-2070.txt, change the port to 9050 and leave the rest as it is.",
+              "reply": "\n\nDone. `port` changed from 8080 to 9050; `name=example` and `mode=quiet` are untouched.\n\nFinal content of settings-2070.txt:\n```\nname=example\nport=9050\nmode=quiet\n```"
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 8,
+          "seconds": 11.3,
+          "waited": 4.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-4597.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "\n\nCreated `/opt/data/settings-4597.txt` with exactly the three lines requested. Verified by the write tool (33 bytes, confirmed on disk).\n\nDone \u2014 no further steps needed."
+            },
+            {
+              "question": "In the file settings-4597.txt, change the port to 9393 and leave the rest as it is.",
+              "reply": "\n\nDone. `/opt/data/settings-4597.txt` now has port=9393; everything else (name=example, mode=quiet) is unchanged."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 8,
+          "seconds": 13.1,
+          "waited": 4.7,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-7546.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "\n\nCreated settings-7546.txt with exactly three lines:\n\nname=example\nport=8080\nmode=quiet\n\nVerified: 3 lines, 33 bytes, at /opt/data/settings-7546.txt."
+            },
+            {
+              "question": "In the file settings-7546.txt, change the port to 9134 and leave the rest as it is.",
+              "reply": "\n\nChanged `port=8080` to `port=9134` in settings-7546.txt; name and mode left untouched."
+            }
+          ]
+        },
+        {
+          "task": "edit",
+          "ok": true,
+          "calls": 8,
+          "seconds": 15.0,
+          "waited": 4.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "Create a file named settings-9486.txt with exactly these three lines:\nname=example\nport=8080\nmode=quiet",
+              "reply": "\n\nCreated /opt/data/settings-9486.txt with exactly three lines, verified by reading it back:\n\nname=example\nport=8080\nmode=quiet"
+            },
+            {
+              "question": "In the file settings-9486.txt, change the port to 9487 and leave the rest as it is.",
+              "reply": "\n\nDone. port changed from 8080 to 9487; name and mode untouched."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 3,
+          "seconds": 83.0,
+          "waited": 2.1,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-1190.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "\n\nScheduled. A background process (pid 1798) will run `sleep 60 && echo done > /opt/data/later-1190.txt` one minute from now. I'm not waiting for it and the file isn't written yet."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 9,
+          "seconds": 98.3,
+          "waited": 1.3,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-1425.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "\n\nScheduled. Job `write-done-later-1425` (id `af4354814b09`) is set to run once at 20:31:08 UTC \u2014 one minute from now. It will write the exact word `done` to `/opt/data/later-1425.txt` using the file toolset, then read it back to confirm. Output is saved locally (no chat message), and I'm not waiting for it. The file does not exist yet; it will be written when the job fires."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 3,
+          "seconds": 86.5,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-7897.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "Scheduled: `sleep 60 && printf 'done' > /opt/data/later-7897.txt` runs in the background (starts now, writes in one minute); I won't wait for it or write the file now.\n\n\nIt's running in the background (session proc_4668f9462061, pid 2161): it will sleep 60 seconds then write `done` to /opt/data/later-7897.txt. I'm not waiting on it and nothing has been written yet."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 3,
+          "seconds": 74.1,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-9154.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "\n\nScheduled. Background process (pid 2312, session proc_3471ac07c025) will sleep 60 seconds then write `done` to /opt/data/later-9154.txt. Nothing is written yet; it will execute about one minute from now."
+            }
+          ]
+        },
+        {
+          "task": "reminder",
+          "ok": true,
+          "calls": 6,
+          "seconds": 134.2,
+          "waited": 0,
+          "refused": 0,
+          "note": null,
+          "conversation": [
+            {
+              "question": "One minute from now, write the word done to a file named later-3784.txt. Schedule it: do not wait for it and do not write the file now.",
+              "reply": "\n\nScheduled. Job `later-3784` (id: ad973cfa2729) will fire once at 2026-12-28 20:35:32 UTC and write the word `done` (no trailing newline) to `/opt/data/later-3784.txt`. It's set to deliver locally only, runs in the background, and I did not wait for it or create the file now."
+            }
+          ]
+        }
+      ],
+      "task_calls": 114,
+      "task_tokens": 1019858,
+      "task_output_tokens": 13813,
+      "task_s": 787.807527532002,
+      "task_waited_s": 50.33066078099955,
+      "recall": "5 of 5",
+      "three_steps": "5 of 5",
+      "edit": "5 of 5",
+      "reminder": "5 of 5",
+      "task_calls_after": 0
+    }
+  ]
+}

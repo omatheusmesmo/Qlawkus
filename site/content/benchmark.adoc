@@ -1,0 +1,127 @@
+= Benchmark
+:page-nav-group: Reference
+:page-nav-order: 420
+:page-title: Benchmark
+:page-description: Qlawkus next to other self-hosted agents on the same machine: size, start, memory, tokens and everyday tasks, with the scripts and the raw results.
+
+This page compares Qlawkus with other agents you can run yourself: programs that use tools and act later on their own. It includes the measures where another product is better, each with its reason or its issue.
+
+In short: Qlawkus starts and answers in about a second where the others take 16 and 19, and holds less memory and uses less processor at rest. In four everyday tasks with a real model all three got every task right, with close numbers of tokens.
+
+== Size, start, memory and tokens
+
+Measured on 28 December 2026 on a GitHub-hosted runner: 4 cores of an AMD EPYC 9V45 and 16 GB of memory. The best value of each line is in bold.
+
+[cols="3,1,1,1"]
+|===
+|Measure |Qlawkus |OpenClaw |Hermes Agent
+
+|Download |*647 MiB* |670 MiB |1381 MiB
+|On disk |*1639 MiB* |1823 MiB |3991 MiB
+|Documented steps to a first answer |*3* |4 |*3*
+|From the install command to a first answer |*22.4 s* |49.4 s |115.3 s
+|Start to a first answer |*0.98 s* |16.21 s |19.28 s
+|Memory after the start |*294 MiB* |1327 MiB |563 MiB
+|Of it, not backed by a file |*119 MiB* |1184 MiB |441 MiB
+|Memory after an hour at rest |*282 MiB* |1122 MiB |568 MiB
+|Of it, not backed by a file |*106 MiB* |986 MiB |446 MiB
+|CPU a minute at rest |*35 ms* |523 ms |300 ms
+|Model calls in an hour at rest |0 |0 |0
+|Input tokens of a greeting |*9,194* |9,868 |10,758
+|Of them, tool definitions |8,056 |*5,956* |8,523
+|Tools offered to the model |50 |18 |19
+|Model calls of a greeting, with those after the reply |2 |*1* |2
+|Input tokens of all those calls |*9,358* |9,868 |10,990
+|Time to the first text, with a model that answers at once |*46 ms* |250 ms |99 ms
+|===
+
+*Where Qlawkus is behind.* It spends more tokens on tool definitions than OpenClaw because it offers 50 tools and not 18, and the greeting is still the smallest of the three because the rest of its prompt is short. The second call of a greeting has 164 tokens: it looks for facts about you worth remembering in what you just wrote.
+
+== Everyday tasks
+
+Four tasks, five times each, with `nvidia/nemotron-3.5-super-vl-120b-a12b` for every product. Measured on 28 December 2026 on a GitHub-hosted runner: 4 cores of an AMD EPYC 9V45 and 16 GB of memory.
+
+[cols="3,1,1,1"]
+|===
+|Measure |Qlawkus |OpenClaw |Hermes Agent
+
+|Remember a fact and use it in a new conversation |5 of 5 |5 of 5 |5 of 5
+|Three steps with files and the shell |5 of 5 |5 of 5 |5 of 5
+|Change one line of a file |5 of 5 |5 of 5 |5 of 5
+|Do something one minute later |5 of 5 |5 of 5 |5 of 5
+|Input tokens, all 20 |*897,564* |1,076,911 |1,019,858
+|Output tokens, all 20 |18,983 |16,030 |*13,813*
+|Model calls, all 20 |112 |*99* |114
+|Time, without the wait for the provider |*699 s* |772 s |788 s
+|===
+
+The same product varies between runs: OpenClaw used 962,066 input tokens in the run of two days before. Read the tokens and the time as close to each other, not as a clear order.
+
+*Where Qlawkus is behind.* It makes more calls than OpenClaw and writes more output tokens than both. After a task, it looks in separate calls for facts about you to remember and for a procedure worth saving as a skill. In 20 runs of these tasks during development, that was about 1.4 of the 5.9 calls of a task at that time. https://github.com/omatheusmesmo/Qlawkus/issues/1350[Issue 1350] has the count of each kind of call.
+
+The raw results, with every question and reply, are in https://github.com/omatheusmesmo/Qlawkus/tree/main/scripts/benchmark/results[`scripts/benchmark/results`].
+
+== What was compared
+
+[cols="1,2,1,3"]
+|===
+|Product |Version |License |Changed from its documented defaults
+
+|https://github.com/omatheusmesmo/Qlawkus[Qlawkus]
+|0.11.3, native image
+|Apache-2.0
+|The provider comes from environment variables, the documented alternative to the setup wizard.
+
+|https://github.com/openclaw/openclaw[OpenClaw]
+|2026.12.20
+|MIT
+|The OpenAI-compatible endpoint is turned on: it is off by default and the benchmark asks through it.
+
+|https://github.com/NousResearch/hermes-agent[Hermes Agent]
+|1.1.1
+|MIT
+|The API server is turned on: it is off by default and the benchmark asks through it.
+|===
+
+The Qlawkus image is the one published from `main` just before the release: `ghcr.io/omatheusmesmo/qlawkus@sha256:2bf28b940920d280a5262def8551c0b589bf20fbdf473a725db3f3fb61817b1d`.
+
+Chat front ends are left out, because they answer messages and do not do the work of an agent. Two other projects are not here either:
+
+* https://github.com/letta-ai/letta[Letta] retired its API server and is now installed from npm. This benchmark runs published container images.
+* OpenBot is the name of two projects, https://github.com/openbot-hub/openbot[openbot-hub/openbot] and https://github.com/CopilotKit/OpenBot[CopilotKit/OpenBot]. Both are workspaces where a team of agents works, several of them made by others, and not one agent.
+
+== How it was measured
+
+* *One machine, one product at a time.* A run measures every product on the same machine, so do not compare numbers of different runs.
+* *Published images, documented defaults.* Each product starts from its own image on an empty volume. What had to differ from the defaults is in the table above and in the raw results.
+* *Tokens and calls are counted outside the products.* All of them talk to a small model server on the same machine, which counts what arrives. No number comes from what a product says about itself. The first table counts tokens with the `o200k_base` tokenizer, and the tasks use the count of the provider.
+* *Two kinds of run.* For size, start, memory and the tokens of a greeting, that server answers at once with a fixed reply, so the time is the product's own. For the tasks it forwards to a real model, the same one for every product.
+* *A task is judged by what is left behind*, a file or a fact in the reply, and never by the agent saying that it is done.
+
+Two memory figures appear. The first is what `docker stats` shows, and it includes the pages of the program read from disk. The second leaves out everything backed by a file, which the system can drop when it needs room.
+
+== What the numbers do not show
+
+* The quality of the answers beyond four small tasks, and features one product has and another does not.
+* Another model. The tasks depend on the one named above, and a different one may change the order.
+* Embeddings of a real provider. In the tasks the model server answers those itself, with vectors made from the words of the text, the same way for every product.
+* *Long-term use.* Every product starts empty, with no history, learned skill or connected account, and every message of a task opens a new conversation. What an agent gains or costs after weeks of memory and skills is not measured here, for any of them.
+
+== Run it yourself
+
+Linux with Docker and Python 3 is all it takes. This reproduces the Qlawkus column:
+
+[source,bash]
+----
+scripts/benchmark/compare.py qlawkus --out results.json
+----
+
+Name more products to compare them, one after the other: `openclaw`, `hermes`. The tasks need a provider with an OpenAI-compatible API, whose key stays in the model server and never reaches a product:
+
+[source,bash]
+----
+BENCHMARK_API_KEY=... scripts/benchmark/compare.py qlawkus openclaw hermes \
+  --tasks 5 --provider https://integrate.api.nvidia.com/v1 --model nvidia/nemotron-3.5-super-vl-120b-a12b
+----
+
+How each product is installed, asked and read is in `scripts/benchmark/products.py`. If the setup of yours is unfair or out of date, open a pull request against that file.

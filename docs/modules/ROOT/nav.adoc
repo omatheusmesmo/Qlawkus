@@ -41,6 +41,7 @@
 
 * xref:config-reference.adoc[Configuration]
 * xref:versioning.adoc[Versioning and compatibility]
+* xref:benchmark.adoc[Benchmark]
 
 [.list-top-item]
 .Development

@@ -82,6 +82,7 @@ Dev Services starts the local PostgreSQL and Ollama dependencies. Open [http://l
 - [Memory and storage](https://qlawkus.omatheusmesmo.dev/memory/), [skills](https://qlawkus.omatheusmesmo.dev/skills/), and [permissions](https://qlawkus.omatheusmesmo.dev/approvals/)
 - [Console](https://qlawkus.omatheusmesmo.dev/console/), [messaging](https://qlawkus.omatheusmesmo.dev/messaging/), [voice](https://qlawkus.omatheusmesmo.dev/voice/), [Google Workspace](https://qlawkus.omatheusmesmo.dev/google-workspace/), and [secrets and GitHub identity](https://qlawkus.omatheusmesmo.dev/secrets/)
 - [Configuration reference](https://qlawkus.omatheusmesmo.dev/config-reference/) and [operations](https://qlawkus.omatheusmesmo.dev/operations/)
+- [Benchmark](https://qlawkus.omatheusmesmo.dev/benchmark/): size, start, memory, tokens and everyday tasks next to OpenClaw and Hermes Agent
 - [Versioning and compatibility](https://qlawkus.omatheusmesmo.dev/versioning/): what an upgrade can change
 
 ## Contributing
