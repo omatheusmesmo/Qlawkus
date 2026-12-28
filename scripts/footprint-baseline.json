@@ -1,9 +1,9 @@
 {
-  "source": "Nightly run 51442879025, 2026-12-24, one run of three starts on Quarkus 4 with the full app's libraries trimmed. Binary sizes: nightly run 51542039920 of the same day, after the token tables (d9325caa6) and the unused Discord payload methods (111a5aa91) left the binary, plus the 10,568,188 bytes of the language detector's model, added after that run. Margins come from the 17 nightly runs on main that measured from 2026-10-29 (run 40838319192) to 2026-11-20 (run 44711167469), before the upgrade to Quarkus 4 (bc7c34ed1): they sit above the largest excess over the median of those nights, size 0.8%, RSS 0.7%, start time 57.6% (markdown-only) and 12.5% (full-app). That start time excess is about 38 ms in both, which is 28% of the full app's start here. Idle CPU and threads: nightly run 51650443120 of 2026-12-24, measured twice on two runners with the same result, so their margins are chosen and not taken from past nights: the kernel counts CPU in steps of 10 ms, and 200% still fails the 187 ms a minute of the 0.11.2 image.",
+  "source": "Nightly run 51442879025, 2026-12-24, one run of three starts on Quarkus 4 with the full app's libraries trimmed. Binary sizes: nightly run 51542039920 of the same day, after the token tables (d9325caa6) and the unused Discord payload methods (111a5aa91) left the binary, plus the 10,568,188 bytes of the language detector's model, added after that run. Margins come from the 17 nightly runs on main that measured from 2026-10-29 (run 40838319192) to 2026-11-20 (run 44711167469), before the upgrade to Quarkus 4 (bc7c34ed1): they sit above the largest excess over the median of those nights, size 0.8%, RSS 0.7%, start time 57.6% (markdown-only) and 12.5% (full-app). Start time: the median of the five nightly runs from 2026-12-23 (51442879025) to 2026-12-28 (52262905501), because the runner alone moves it: measured again on another runner, the binary that took 196 ms took 131, and the one that took 134 took 189. Each margin still holds the 38 ms by which the slowest of the 17 nights passed their median. Idle CPU and threads: nightly run 51650443120 of 2026-12-24, measured twice on two runners with the same result, so their margins are chosen and not taken from past nights: the kernel counts CPU in steps of 10 ms, and 200% still fails the 187 ms a minute of the 0.11.2 image.",
   "distributions": {
     "markdown-only": {
       "size_bytes": {"value": 154684996, "margin_percent": 3},
-      "ttfr_median_ms": {"value": 68, "margin_percent": 75},
+      "ttfr_median_ms": {"value": 92, "margin_percent": 45},
       "rss_startup_avg_mib": {"value": 120.4, "margin_percent": 3},
       "rss_first_request_avg_mib": {"value": 124.3, "margin_percent": 3},
       "idle_cpu_ms": {"value": 50, "margin_percent": 200},
@@ -11,7 +11,7 @@
     },
     "full-app": {
       "size_bytes": {"value": 329403972, "margin_percent": 3},
-      "ttfr_median_ms": {"value": 134, "margin_percent": 40},
+      "ttfr_median_ms": {"value": 182, "margin_percent": 25},
       "rss_startup_avg_mib": {"value": 207.2, "margin_percent": 3},
       "rss_first_request_avg_mib": {"value": 213.3, "margin_percent": 3},
       "idle_cpu_ms": {"value": 30, "margin_percent": 200},
