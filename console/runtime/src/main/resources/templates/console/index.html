@@ -44,6 +44,13 @@
             <p class="muted">Loading approvals...</p>
         </div>
     </section>
+    <section class="panel card" aria-labelledby="card-security">
+        <h2 class="panel-title" id="card-security">Security</h2>
+        <div class="panel-body" id="security-live" hx-get="/console/overview/security"
+             hx-trigger="load, qk-refresh" hx-swap="innerHTML">
+            <p class="muted">Loading security...</p>
+        </div>
+    </section>
     <section class="panel card" aria-labelledby="card-model">
         <h2 class="panel-title" id="card-model">Model</h2>
         <div class="panel-body" hx-get="/console/overview/model"

@@ -389,7 +389,7 @@ Every text color is checked against its background for at least 4.5:1 contrast i
 
 == Health cards
 
-The Overview answers "is the agent all right?" without opening another page. Six cards sit under the status panel, and each one polls its own endpoint, so a slow source never holds the others back. Polling pauses while the browser tab is hidden and resumes when it is shown again.
+The Overview answers "is the agent all right?" without opening another page. Seven cards sit under the status panel, and each one reads its own endpoint, so a slow source never holds the others back. Polling pauses while the browser tab is hidden and resumes when it is shown again.
 
 [cols="1,3"]
 |===
@@ -399,6 +399,7 @@ The Overview answers "is the agent all right?" without opening another page. Six
 |*Last redeploy* |Outcome, the phase that failed, total time, and the last success of the most recent run the redeploy loop reported, linking to the phase timings on the Schedule page. Refreshes every minute.
 |*Memory* |How many journals the agent holds, the newest day, the number of skills in the index and the sources its facts came from, linking to the Memory and Skills pages. Refreshes every minute.
 |*Approvals* |How many tool calls wait for the owner's decision, and the names of the tools the approval gate covers (`qlawkus.approval.tools`). With no tool named it says every tool runs without asking. It shows counts and names only, never the arguments of a waiting request, and links to the Approvals page. Refreshes every 10 seconds.
+|*Security* |The risky settings the instance runs with, each with what can go wrong and what to set. *This is on purpose* asks for a reason and stops the warning; the finding stays on the card with the reason. Loaded with the page and not refreshed, so it never takes away what you are typing. See xref:operations.adoc#_risky_settings[Risky settings].
 |===
 
 Above the cards, the *Thought* panel shows one sentence in which the agent reflects on its state after a start. It is written the first time the Overview is opened after a start, with one short model call that carries only the persona and the owner's profile, and it is kept until the next start: a start with nobody watching costs no tokens. Set `qlawkus.startup-thought.enabled=false` (`QLAWKUS_STARTUP_THOUGHT_ENABLED=false`) to remove it. It is hidden until the first-run setup is finished.

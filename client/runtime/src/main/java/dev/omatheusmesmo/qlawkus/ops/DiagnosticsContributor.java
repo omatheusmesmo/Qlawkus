@@ -9,4 +9,9 @@ import java.util.List;
 public interface DiagnosticsContributor {
 
     List<DiagnosticLine> lines();
+
+    /** Lines for the log at the start that do not mean that something is broken. The model does not get them. */
+    default List<String> warnings() {
+        return List.of();
+    }
 }

@@ -1,0 +1,31 @@
+{#if !open && !accepted}
+<p class="muted">No risky setting found.</p>
+{/if}
+<ul class="health-list security-list">
+    {#for row in open}
+    <li class="security-row" data-check="{row.id}" data-acknowledged="false">
+        <p class="security-head"><span class="health-name">{row.risk}</span> <span class="pill {#if row.high}pill-err{#else}pill-warn{/if}">{#if row.high}high{#else}medium{/if}</span></p>
+        <p class="security-action">{row.action}.</p>
+        <p class="mono security-state">{row.state}</p>
+        {#if row.earlier}<p class="muted">You accepted an earlier value: <span class="mono">{row.earlier}</span></p>{/if}
+        <details>
+            <summary>This is on purpose</summary>
+            <form class="security-form" hx-put="/api/admin/security/{row.id}/acknowledgement" hx-target="#security-live"
+                  hx-swap="none" data-refresh-target="#security-live">
+                <label class="field"><span class="field-label">Why</span>
+                    <input class="input" name="reason" required maxlength="500" autocomplete="off"></label>
+                <button class="btn btn-secondary btn-sm" type="submit" data-ok="Noted. It will not warn again.">Stop warning</button>
+            </form>
+        </details>
+    </li>
+    {/for}
+    {#for row in accepted}
+    <li class="security-row" data-check="{row.id}" data-acknowledged="true">
+        <p class="security-head"><span class="health-name">{row.risk}</span> <span class="pill">accepted</span></p>
+        <p>{row.reason}</p>
+        <p class="muted">{row.by}, {#include console/time t=row.at /}</p>
+        <button class="btn btn-secondary btn-sm" type="button" hx-delete="/api/admin/security/{row.id}/acknowledgement"
+                hx-target="#security-live" hx-swap="none" data-refresh-target="#security-live" data-ok="It warns again.">Warn again</button>
+    </li>
+    {/for}
+</ul>
