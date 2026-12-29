@@ -1,0 +1,32 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-egress-mode]] [.property-path]##link:#qlawkus-client_qlawkus-egress-mode[`+++qlawkus.egress.mode+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.egress.mode+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What happens to a request of the agent. `report` lets every request through and keeps the hosts in memory until the next start, for the owner to read. `off` keeps nothing.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_EGRESS_MODE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_EGRESS_MODE+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`off`, `report`
+|`+++report+++`
+
+|===
+

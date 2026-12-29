@@ -143,6 +143,7 @@ class DashboardMetricsTest {
         meters.exposureAsk("dashboard-probe");
         meters.canaryTrip("dashboard-probe");
         meters.redacted("dashboard-probe", 1);
+        meters.egressRequest("dashboard-probe");
         meters.crewFinished(AgentMeters.CREW_DONE, took);
         meters.crewWorkerFinished(AgentMeters.WORKER_DONE, took);
         meters.crewWorkerTokens(100);

@@ -165,6 +165,9 @@ public class AgentMeters {
     /** Values hidden from a model provider, by the detector that found them. */
     public static final String REDACTION_REPLACED = "qlawkus.redaction.replaced";
 
+    /** Requests of the agent itself, by the client they left through. The host is no tag: the model chooses hosts. */
+    public static final String EGRESS_REQUESTS = "qlawkus.egress.requests";
+
     public static final String CREW_RUNS = "qlawkus.crew.runs";
     public static final String CREW_DURATION = "qlawkus.crew.duration";
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
@@ -257,6 +260,7 @@ public class AgentMeters {
     private static final String TAG_STRATEGY = "strategy";
     private static final String TAG_STEP = "step";
     private static final String TAG_DETECTOR = "detector";
+    private static final String TAG_ROUTE = "route";
     private static final String TAG_DEGRADED = "degraded";
     private static final String TAG_FALLBACK = "fallback";
 
@@ -747,6 +751,13 @@ public class AgentMeters {
                 .increment(Math.max(0, tokensSaved));
         if (took != null && !took.isNegative()) {
             registry.timer(MEMORY_COMPACTION_DURATION, Tags.of(TAG_PROFILE, profileTag)).record(took);
+        }
+    }
+
+    /** Counts one request of the agent, by the client it left through. */
+    public void egressRequest(String route) {
+        if (registry != null) {
+            registry.counter(EGRESS_REQUESTS, Tags.of(TAG_ROUTE, route)).increment();
         }
     }
 

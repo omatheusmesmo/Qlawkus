@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -27,6 +28,8 @@ import dev.langchain4j.http.client.sse.HttpStreamingEvent;
 import dev.langchain4j.http.client.sse.ServerSentEvent;
 import dev.langchain4j.http.client.sse.ServerSentEventListener;
 import dev.langchain4j.http.client.sse.ServerSentEventParser;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
 import io.vertx.core.Context;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
@@ -63,11 +66,13 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
     private final HttpClientAgent client;
     private final Duration readTimeout;
     private final Context context;
+    private final EgressLedger egress;
 
-    McpHttpClient(HttpClientAgent client, Duration readTimeout, Context context) {
+    McpHttpClient(HttpClientAgent client, Duration readTimeout, Context context, EgressLedger egress) {
         this.client = client;
         this.readTimeout = readTimeout;
         this.context = context;
+        this.egress = egress;
     }
 
     @Override
@@ -140,6 +145,7 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
         void start() {
             subscriber.onSubscribe(this);
             try {
+                egress.record(EgressRoute.MCP, URI.create(request.url()));
                 client.request(options(request)).compose(sent -> {
                     synchronized (this) {
                         inFlight = sent;

@@ -25,6 +25,7 @@ import dev.langchain4j.http.client.sse.HttpErrorResponseReceived;
 import dev.langchain4j.http.client.sse.HttpResponseReceived;
 import dev.langchain4j.http.client.sse.HttpStreamingEvent;
 import dev.langchain4j.http.client.sse.ServerSentEvent;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
 
@@ -34,6 +35,7 @@ class McpHttpClientTest {
     private HttpServer server;
     private McpHttpClient client;
     private final AtomicInteger redirectTargetHits = new AtomicInteger();
+    private final EgressLedger egress = McpFixture.ledger();
     private int port;
 
     @BeforeEach
@@ -62,7 +64,7 @@ class McpHttpClientTest {
             }
         }).listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
         port = server.actualPort();
-        client = (McpHttpClient) new McpHttpClientBuilder(vertx, new McpEndpointPolicy(true))
+        client = (McpHttpClient) new McpHttpClientBuilder(vertx, new McpEndpointPolicy(true), egress)
                 .connectTimeout(Duration.ofSeconds(2)).build();
     }
 
@@ -126,6 +128,8 @@ class McpHttpClientTest {
         Outcome outcome = run(post, Long.MAX_VALUE);
 
         assertEquals("p1POST{\"a\":1}", ((ServerSentEvent) outcome.events.get(1)).data());
+        assertEquals(List.of("127.0.0.1:" + port + " 1"), egress.destinations().stream()
+                .map(seen -> seen.host() + ":" + seen.port() + " " + seen.requests()).toList());
     }
 
     @Test

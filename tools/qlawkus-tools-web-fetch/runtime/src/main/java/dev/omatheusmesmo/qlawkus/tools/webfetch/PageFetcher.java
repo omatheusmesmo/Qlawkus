@@ -22,6 +22,8 @@ import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.faulttolerance.Retry;
 
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import io.netty.channel.ConnectTimeoutException;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
@@ -105,16 +107,18 @@ public class PageFetcher {
     private final WebFetchConfig config;
     private final FetchPolicy policy;
     private final Vertx vertx;
+    private final EgressLedger egress;
     private final HttpClient client;
     private final Duration timeout;
     private final long byteCap;
     private final int maxRedirects;
 
     @Inject
-    public PageFetcher(WebFetchConfig config, FetchPolicy policy, Vertx vertx) {
+    public PageFetcher(WebFetchConfig config, FetchPolicy policy, Vertx vertx, EgressLedger egress) {
         this.config = config;
         this.policy = policy;
         this.vertx = vertx;
+        this.egress = egress;
         this.timeout = Duration.ofSeconds(Math.clamp(config.timeout().toSeconds(), 1, 120));
         this.byteCap = Math.clamp(config.maxResponseBytes(), MIN_BYTES, MAX_BYTES);
         this.maxRedirects = Math.clamp(config.maxRedirects(), 0, 10);
@@ -151,6 +155,7 @@ public class PageFetcher {
     @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = TransientHttpException.class)
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
     Exchange exchange(URI uri, InetAddress pinned) {
+        egress.record(EgressRoute.WEB_FETCH, uri);
         CompletableFuture<Exchange> result = new CompletableFuture<>();
         AtomicReference<HttpClientRequest> inFlight = new AtomicReference<>();
         RequestOptions options = new RequestOptions()

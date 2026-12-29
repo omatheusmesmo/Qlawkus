@@ -20,6 +20,9 @@ import org.junit.jupiter.api.Test;
 
 import com.sun.net.httpserver.HttpServer;
 
+import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.vertx.core.Vertx;
 
 /**
@@ -58,24 +61,32 @@ class PinnedConnectionTest {
 
     @Test
     void theConnectionGoesToTheValidatedAddressWithoutLookingTheNameUpAgain() {
-        PageFetcher fetcher = new PageFetcher(new StubConfig(), vouchingForLoopback(), vertx);
+        EgressLedger ledger = ledger();
+        PageFetcher fetcher = new PageFetcher(new StubConfig(), vouchingForLoopback(), vertx, ledger);
         URI uri = URI.create("http://" + HOST + ":" + server.getAddress().getPort() + "/page");
 
         PageFetcher.Page page = fetcher.fetch(uri);
 
         assertEquals("pinned", new String(page.body(), StandardCharsets.UTF_8));
         assertEquals(HOST + ":" + server.getAddress().getPort(), hostHeader.get());
+        assertEquals(List.of(HOST), ledger.destinations().stream().map(EgressLedger.Destination::host).toList());
     }
 
     @Test
     void aNameTheSystemCannotResolveStillFailsWhenThePolicyDoesNotVouchForIt() {
         FetchPolicy unresolvable = new FetchPolicy(List.of(), true);
-        PageFetcher fetcher = new PageFetcher(new StubConfig(), unresolvable, vertx);
+        EgressLedger ledger = ledger();
+        PageFetcher fetcher = new PageFetcher(new StubConfig(), unresolvable, vertx, ledger);
 
         FetchFailure failure = assertThrows(FetchFailure.class,
                 () -> fetcher.fetch(URI.create("http://" + HOST + "/page")));
 
         assertTrue(failure.getMessage().contains("Could not resolve"));
+        assertEquals(List.of(), ledger.destinations(), "nothing left the agent");
+    }
+
+    static EgressLedger ledger() {
+        return new EgressLedger(() -> AgentEgressConfig.Mode.REPORT, AgentMeters.disabled());
     }
 
     private static FetchPolicy vouchingForLoopback() {
