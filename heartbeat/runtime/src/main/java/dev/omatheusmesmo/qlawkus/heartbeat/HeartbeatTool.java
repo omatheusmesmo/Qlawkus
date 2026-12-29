@@ -1,23 +1,31 @@
 package dev.omatheusmesmo.qlawkus.heartbeat;
 
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 
 @QlawTool(capturePayload = false)
 @Toolkit(name = "heartbeat", description = "read and change the periodic checklist run")
 @ApplicationScoped
-public class HeartbeatTool {
+public class HeartbeatTool implements ApprovalSummary {
 
     private final HeartbeatService service;
     private final AgentDeliveryContext delivery;
@@ -44,6 +52,7 @@ public class HeartbeatTool {
     }
 
     @ToolAccess(AccessClass.UPDATE)
+    @OutlivesTheTurn
     @Tool("Change heartbeat settings, only when the owner requests it in this conversation. Give only what changes: what "
             + "you leave out stays as it is. Every beat runs the checklist as an agent turn with your tools, where "
             + "anything that changes something waits for the owner's approval, and only a reply other than HEARTBEAT_OK "
@@ -70,6 +79,9 @@ public class HeartbeatTool {
         if (TaskAudit.currentRun() != null) {
             return false;
         }
+        if (ApprovedExecution.active()) {
+            return true;
+        }
         var context = delivery.snapshot();
         if (context.authenticatedOwner() != null) {
             return auth.username().equals(context.authenticatedOwner());
@@ -87,5 +99,15 @@ public class HeartbeatTool {
                         last, status.remainingDailyRuns(),
                         status.settings().provider() == null ? HeartbeatSettings.LOCAL : status.settings().provider(),
                         status.availableProviders(), status.storageAvailable(), status.settings().prompt());
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return HeartbeatSummaries.TABLE.describe(toolName, arguments);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return HeartbeatSummaries.TABLE.describe(toolName, arguments, language);
     }
 }

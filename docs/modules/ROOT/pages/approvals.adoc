@@ -19,7 +19,7 @@ qlawkus.approval.tools=sendEmail,deleteFile
 
 An extension asks for the gate by publishing an `ApprovalRequirement` bean (`boolean requires(String toolName)`). The Skill Hub does so for its writing tools and the MCP client for `configureMcpConnection`, both only while their own `approval-mode` is `hitl` (see <<The hitl modes of Skill Hub and MCP>>). The skill scripts do the same for `runInstalledSkillScript`: every run of a script that a Skill Hub install wrote is gated whatever the hub's mode is (see xref:skills.adoc#_skills_with_scripts[Skills with scripts]). A requirement can only add tools to the gated set, never remove one the operator named. The permission matrix (see <<Tool permissions>>) is a third source: a tool whose cell says `ask` is gated the same way, and like the other two it can only add. The Google Calendar and Drive extensions used to publish a requirement for `updateEvent`, `deleteEvent` and `trashFile`; they now suggest matrix defaults instead, with the same switches (`qlawkus.google.calendar.require-approval` and `qlawkus.google.drive.trash-needs-approval`).
 
-Tools declared directly on the AI service (the memory and skill tools, for example) are **not gated**. The gate sits in the tool chain of each `@QlawTool`, so a tool that must be approved has to be one of those. Gating is by name, not by the kind of action: nothing is gated by default, and reads and reversible local operations stay unguarded unless you name them.
+Tools declared directly on the AI service (`rememberFact`, the memory searches and the skill tools) are **not gated**. The gate sits in the tool chain of each `@QlawTool`, so a tool that must be approved has to be one of those. Gating is by name, not by the kind of action: nothing is gated by default, and reads and reversible local operations stay unguarded unless you name them.
 
 == After reading content from outside
 
@@ -36,10 +36,14 @@ What the agent learned from such content counts too. A fact, a journal, a transc
 | Sending or replying to an email, sharing a file, submitting a code review, publishing a skill, writing to Cloud Storage | Waits for you
 | Running a command, a script, a background job or a terminal session | Waits for you
 | Creating an event with guests, or changing one | Waits for you
+| Scheduling a task, creating a specialist, changing the heartbeat, installing a skill from a text | Waits for you
+| Changing your profile, your name, or the agent's name, identity or current state | Waits for you
 | A remote MCP tool that does more than read | Waits for you
 | Searching the web, or opening a page you, another page or a search result named | Runs
 | Anything that stays with you, such as writing a file, a draft or an event without guests | Runs
 |===
+
+The last two rows send nothing out. They write a text that a later turn follows, and that turn could not tell that it came from a page, so you see the text on the card before it takes effect. "Read this page and remind me on Monday" therefore asks once.
 
 Your next message starts afresh. A turn that only reads and answers asks nothing. The card says what was read, for example "Held because the agent read content from outside (getEmail) before asking for this."
 
@@ -50,7 +54,7 @@ To turn it off, which also logs a warning at every start:
 qlawkus.guard.exposure=off
 ----
 
-What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. It does not look at the agent's own answer in the chat. And the owner profile, a scheduled task or a specialist that the agent writes after reading something from outside carries no mark.
+What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. It does not look at the agent's own answer in the chat. A crew started after reading something from outside does not know it, so a command of a worker follows the permission matrix. And with `qlawkus.skill-hub.approval-mode=yolo` a skill is installed from a repository without asking.
 
 The counter `qlawkus.guard.exposure.asks`, tagged with the tool, shows how often it asks.
 

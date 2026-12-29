@@ -47,7 +47,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
  * Pins, for every tool of every Qlawkus extension, the access class, its source, whether what it returns was written by
- * someone else, and whether a call can take data out. When a tool is
+ * someone else, whether a call can take data out, and whether it writes what a later turn follows. When a tool is
  * added, renamed or reclassified this fails with the two lists to compare; run it with
  * {@code -Dqlawkus.tool-access.update=true} to rewrite {@code src/test/resources/tool-access.snapshot}
  * and review the diff of that file.
@@ -130,7 +130,7 @@ class ToolAccessSnapshotTest {
         return entries.stream()
                 .map(entry -> entry.tool() + "\t" + entry.accessClass() + "\t" + entry.source() + "\t"
                         + (OutsideContent.returnsOutsideContent(entry) ? "outside" : "own") + "\t" + leaves(entry.egress())
-                        + "\n")
+                        + (entry.outlivesTheTurn() ? "\toutlives the turn" : "") + "\n")
                 .collect(Collectors.joining());
     }
 

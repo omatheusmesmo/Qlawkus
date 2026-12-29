@@ -26,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
@@ -187,6 +188,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
                                 + "through runInstalledSkillScript, which waits for the owner's approval.");
     }
 
+    @OutlivesTheTurn
     @Tool("""
             Install a SKILL.md the owner pasted into the chat. The text must hold a frontmatter with a name. \
             The same validation and approval apply as installSkill: in HITL mode the call is held \

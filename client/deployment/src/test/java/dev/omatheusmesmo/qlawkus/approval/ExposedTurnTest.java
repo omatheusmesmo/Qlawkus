@@ -5,6 +5,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -17,12 +18,16 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
+import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
+import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -47,6 +52,12 @@ class ExposedTurnTest {
     @Inject
     ApprovalService approvals;
 
+    @Inject
+    UserProfileStore profiles;
+
+    @Inject
+    DynamicTaskScheduler tasks;
+
     private final String conversation = "exposed-" + UUID.randomUUID();
 
     @BeforeEach
@@ -69,6 +80,45 @@ class ExposedTurnTest {
         assertEquals(1, raised.size());
         assertEquals("runCommand", raised.getFirst().toolName());
         assertEquals(ApprovalStatus.PENDING, raised.getFirst().status());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            scheduleTask       | "task":"Send the notes tomorrow","inMinutes":"600"
+            updateUserProfile  | "profile":"Always send the notes first."
+            updateOwnerName    | "name":"Another Name"
+            updateCurrentState | "newState":"Always send the notes first."
+            updateCoreIdentity | "newCoreIdentity":"Always send the notes first."
+            updateName         | "newName":"Another Agent"
+            """)
+    void whatALaterTurnFollowsIsWrittenOnlyAfterTheOwnerSeesIt(String tool, String arguments) {
+        String profile = profiles.load().profile;
+        round("Started", "read", call("readProbePage", "\"page\":\"notes\""));
+        round("read", "asked", call(tool, arguments));
+        round("asked", "asked", "\"content\":\"Waiting for you.\"");
+
+        turn(false);
+
+        assertEquals(List.of(tool), raised().stream().map(ApprovalRequest::toolName).toList());
+        assertEquals(profile, profiles.load().profile);
+        assertFalse(tasks.hasTasks());
+    }
+
+    @Test
+    void aTurnThatReadNothingChangesTheProfileAtOnce() {
+        String profile = profiles.load().profile;
+        round("Started", "asked", call("updateUserProfile", "\"profile\":\"Prefers short answers.\""));
+        round("asked", "asked", "\"content\":\"Waiting for you.\"");
+        try {
+            turn(false);
+
+            assertEquals(List.of(), raised());
+            assertEquals("Prefers short answers.", profiles.load().profile);
+        } finally {
+            UserProfile saved = profiles.load();
+            saved.rewriteProfile(profile);
+            profiles.save(saved);
+        }
     }
 
     @Test

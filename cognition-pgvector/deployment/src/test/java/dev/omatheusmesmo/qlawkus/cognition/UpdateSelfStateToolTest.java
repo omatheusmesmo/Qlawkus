@@ -10,12 +10,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.store.pg.SoulEntity;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.test.junit.QuarkusTest;
 
 @QuarkusTest
 class UpdateSelfStateToolTest {
 
     @Inject
+    @QlawTool
     UpdateSelfStateTool updateSelfStateTool;
 
     @AfterEach

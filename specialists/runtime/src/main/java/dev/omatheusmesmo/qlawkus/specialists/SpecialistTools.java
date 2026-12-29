@@ -2,25 +2,31 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
-public class SpecialistTools {
+public class SpecialistTools implements ApprovalSummary {
 
     private static final String NOT_IN_A_CREW = "Not run: a crew worker cannot create or run specialists.";
 
@@ -39,6 +45,7 @@ public class SpecialistTools {
         this.json = json;
     }
 
+    @OutlivesTheTurn
     @Tool("Create a reusable read-only specialist for the owner when separating a recurring kind of analysis helps. "
             + "List existing specialists first and reuse a suitable one. The specialist receives a text snapshot and "
             + "returns evidence to this turn. Its registration survives restarts and appears in the owner's console.")
@@ -113,5 +120,15 @@ public class SpecialistTools {
         } catch (IllegalArgumentException failure) {
             throw SpecialistProblem.invalid("Choose a supported " + type.getSimpleName().toLowerCase(Locale.ROOT) + ".");
         }
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return SpecialistSummaries.TABLE.describe(toolName, arguments);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return SpecialistSummaries.TABLE.describe(toolName, arguments, language);
     }
 }

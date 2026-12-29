@@ -24,6 +24,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import io.quarkus.logging.Log;
 
 @QlawTool
@@ -84,6 +85,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         return scheduleTask(task, cron, inMinutes, providerId, null, null);
     }
 
+    @OutlivesTheTurn
     @Tool("Schedule a reminder, a recurring job or a confirmed crew template to run later at the owner's request, and "
             + "deliver its reply to a chat. Give either task or crewTemplate, never both, and exactly one timing: "
             + "inMinutes (\"in 20 minutes\" is inMinutes 20) or cron. Cron is Quartz: seconds minutes hours "

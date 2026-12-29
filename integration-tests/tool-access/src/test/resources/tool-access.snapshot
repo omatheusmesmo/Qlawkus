@@ -12,11 +12,11 @@ checkGoogleAuthorization	READ	INFERRED	own	stays
 checkMyHealth	READ	DECLARED	own	stays
 checkSecurity	READ	INFERRED	own	stays
 closeSession	EXECUTE	FALLBACK	own	stays
-configureHeartbeat	UPDATE	DECLARED	own	stays
+configureHeartbeat	UPDATE	DECLARED	own	stays	outlives the turn
 configureMcpConnection	EXECUTE	FALLBACK	own	leaves
 createEmailDraft	CREATE	INFERRED	own	stays
 createEvent	CREATE	INFERRED	own	leaves with attendeeEmails
-createSpecialist	CREATE	INFERRED	own	stays
+createSpecialist	CREATE	INFERRED	own	stays	outlives the turn
 crewStatus	READ	DECLARED	outside	stays
 deleteAchievement	DELETE	INFERRED	own	stays
 deleteEvent	DELETE	INFERRED	own	stays
@@ -34,7 +34,7 @@ globFiles	READ	INFERRED	own	stays
 grepFiles	READ	INFERRED	own	stays
 heartbeatStatus	READ	DECLARED	own	stays
 installSkill	CREATE	INFERRED	own	stays
-installSkillFromText	CREATE	INFERRED	own	stays
+installSkillFromText	CREATE	INFERRED	own	stays	outlives the turn
 installSkillsFromSource	CREATE	INFERRED	own	stays
 jobOutput	READ	DECLARED	own	stays
 jobStatus	READ	DECLARED	own	stays
@@ -80,7 +80,7 @@ runInstalledSkillScript	EXECUTE	INFERRED	own	leaves
 runLocalTests	EXECUTE	INFERRED	own	leaves
 runSkillScript	EXECUTE	INFERRED	own	leaves
 runSpecialists	READ	DECLARED	outside	stays
-scheduleTask	CREATE	INFERRED	own	stays
+scheduleTask	CREATE	INFERRED	own	stays	outlives the turn
 searchEmails	READ	INFERRED	outside	stays
 searchSkillHub	READ	INFERRED	outside	stays
 searchWeb	READ	INFERRED	outside	stays
@@ -101,8 +101,14 @@ trashFile	DELETE	INFERRED	own	stays
 untrashEmail	UPDATE	INFERRED	own	stays
 untrashFile	UPDATE	INFERRED	own	stays
 updateCell	UPDATE	INFERRED	own	stays
+updateCoreIdentity	UPDATE	INFERRED	own	stays	outlives the turn
+updateCurrentState	UPDATE	INFERRED	own	stays	outlives the turn
 updateEvent	UPDATE	INFERRED	own	leaves
+updateMood	UPDATE	INFERRED	own	stays
+updateName	UPDATE	INFERRED	own	stays	outlives the turn
+updateOwnerName	UPDATE	INFERRED	own	stays	outlives the turn
 updateSkill	UPDATE	INFERRED	own	stays
+updateUserProfile	UPDATE	INFERRED	own	stays	outlives the turn
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
 viewCrewTemplate	READ	DECLARED	own	stays
