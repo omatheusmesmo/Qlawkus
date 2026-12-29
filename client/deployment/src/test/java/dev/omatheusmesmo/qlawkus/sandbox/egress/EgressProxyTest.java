@@ -54,7 +54,7 @@ class EgressProxyTest {
         })).listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().join().actualPort();
         EgressAllowlist allowed = EgressAllowlist.of(List.of("allowed.example:" + origin, "inside.example:" + origin,
                 "down.example:1", "missing.example:" + origin));
-        proxy = new EgressProxy(allowed, EgressProxyTest::resolve,
+        proxy = new EgressProxy(allowed::allows, EgressProxyTest::resolve,
                 address -> "127.0.0.2".equals(address.getHostAddress()), token -> {
                     tokens.add(token);
                     return Optional.of("conversation");
@@ -87,7 +87,7 @@ class EgressProxyTest {
                 + "\r\n\r\n");
 
         assertTrue(answer.startsWith("HTTP/1.1 403"), answer);
-        assertTrue(answer.contains("evil.example") && answer.contains("qlawkus.sandbox.egress.allow"), answer);
+        assertTrue(answer.contains("evil.example") && answer.contains("Only the owner can change the list"), answer);
         assertTrue(received.isEmpty());
     }
 

@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.sandbox.egress;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,16 +60,25 @@ public final class EgressAllowlist {
                 && !NUMBER.matcher(labels.getLast()).matches();
     }
 
+    /** Whether {@code text} can stand in a list. */
+    static boolean isEntry(String text) {
+        return find(text).isPresent();
+    }
+
     private static Entry parse(String text) {
+        return find(text).orElseThrow(() -> refused(text));
+    }
+
+    private static Optional<Entry> find(String text) {
         Matcher entry = ENTRY.matcher(normalize(text));
         if (!entry.matches() || !isHostName(entry.group(2))) {
-            throw refused(text);
+            return Optional.empty();
         }
         OptionalInt port = entry.group(3) == null ? OptionalInt.empty() : OptionalInt.of(Integer.parseInt(entry.group(3)));
         if (port.isPresent() && (port.getAsInt() == 0 || port.getAsInt() > LAST_PORT)) {
-            throw refused(text);
+            return Optional.empty();
         }
-        return new Entry(entry.group(2), entry.group(1) != null, port);
+        return Optional.of(new Entry(entry.group(2), entry.group(1) != null, port));
     }
 
     private static IllegalArgumentException refused(String text) {
