@@ -1,0 +1,17 @@
+#!/bin/sh
+# Loads the rule that keeps the commands of the agent off the network. It takes no arguments, because sudo lets the
+# agent run it as root. It needs the NET_ADMIN capability and changes nothing without it.
+set -eu
+[ "$#" -eq 0 ] || exit 64
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+# A network interface with a device behind it belongs to the host. The container shares the network of the host
+# then, and the rule would cut off whoever has the same user id there.
+for device in /sys/class/net/*/device; do
+  if [ -e "${device}" ]; then
+    echo "The container shares the network of the host, so the rule is not loaded" >&2
+    exit 65
+  fi
+done
+
+exec nft -f /etc/qlawkus/egress.nft

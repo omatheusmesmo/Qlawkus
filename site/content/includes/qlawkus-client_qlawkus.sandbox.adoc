@@ -15,7 +15,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-What a command can reach: `open` leaves the network as it is, `allowlist` points commands at a proxy inside the agent that connects only to the hosts of `qlawkus.sandbox.egress.allow`. It needs `qlawkus.shell.run-as`.
+What a command can reach. `open` leaves the network as it is. `allowlist` points commands at a proxy inside the agent that connects only to the hosts of `qlawkus.sandbox.egress.allow`. A rule in the kernel keeps commands from going around it, when the container may load one (`NET_ADMIN`). `auto` is `allowlist` with that rule and `open` without it. `enforced` refuses every command without it. All but `open` need `qlawkus.shell.run-as`.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -25,7 +25,7 @@ ifndef::add-copy-button-to-env-var[]
 Environment variable: `+++QLAWKUS_SANDBOX_EGRESS_MODE+++`
 endif::add-copy-button-to-env-var[]
 --
-a|`open`, `allowlist`
+a|`open`, `auto`, `allowlist`, `enforced`
 |`+++open+++`
 
 a| [[qlawkus-client_qlawkus-sandbox-egress-allow]] [.property-path]##link:#qlawkus-client_qlawkus-sandbox-egress-allow[`+++qlawkus.sandbox.egress.allow+++`]##
@@ -36,7 +36,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-The hosts commands can reach in the `allowlist` mode, on ports 80 and 443. `++*++.example.com` stands for every name below `example.com` and not for `example.com` itself. Add `:port` for another port. Setting it replaces the whole list.
+The hosts commands can reach when the list applies, on ports 80 and 443. `++*++.example.com` stands for every name below `example.com` and not for `example.com` itself. Add `:port` for another port. Setting it replaces the whole list.
 
 
 ifdef::add-copy-button-to-env-var[]

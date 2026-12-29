@@ -57,3 +57,8 @@ install -d -o "${AGENT_UID}" -g "${WORK_GID}" -m 2770 "${HOME_DIR}/workspace"
 
 install -o root -g root -m 0440 /tmp/sudoers-qlawkus /etc/sudoers.d/qlawkus
 visudo -c -f /etc/sudoers.d/qlawkus
+
+# The rule that keeps commands off the network, and the script that loads it. Only root can change either.
+install -o root -g root -m 0755 /tmp/qlawkus-egress-lock /usr/local/sbin/qlawkus-egress-lock
+install -d -o root -g root -m 0755 /etc/qlawkus
+install -o root -g root -m 0644 /tmp/egress.nft /etc/qlawkus/egress.nft

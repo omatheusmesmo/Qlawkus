@@ -260,6 +260,13 @@ jobs:
           IMAGE="$(head -n1 <<< "${IMAGE}")"
           scripts/check-image-isolation.sh "${IMAGE}"
 
+      - name: Keep commands to the listed hosts
+        env:
+          IMAGE: ${{ steps.meta.outputs.tags }}
+        run: |
+          IMAGE="$(head -n1 <<< "${IMAGE}")"
+          scripts/check-image-egress.sh "${IMAGE}"
+
       - name: Verify devcontainer and devtools capabilities
         env:
           IMAGE: ${{ steps.meta.outputs.tags }}
@@ -289,6 +296,7 @@ jobs:
             --tag "${SLIM}" .
           scripts/smoke-image.sh "${SLIM}"
           scripts/check-image-isolation.sh "${SLIM}"
+          EGRESS_MODEL_IMAGE="${IMAGE}" scripts/check-image-egress.sh "${SLIM}"
           scripts/check-devcontainer-image.sh "${SLIM}" --slim
           scripts/scan-image.sh "${SLIM}" "${RUNNER_TEMP}/image-scan/slim"
           docker image ls --format '{{.Repository}}:{{.Tag}} {{.Size}}' | grep qlawkus

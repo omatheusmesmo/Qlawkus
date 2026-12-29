@@ -6,6 +6,7 @@ on:
       - 'app/src/main/docker/**'
       - 'docker/workspace/**'
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/tool/shell/**'
+      - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/sandbox/**'
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/skill/**'
       - 'client/runtime/src/main/java/dev/omatheusmesmo/qlawkus/skills/**'
       - 'tools/qlawkus-tools-mcp-client/**'
@@ -14,6 +15,7 @@ on:
       - 'scripts/check-hardware-floor.sh'
       - 'scripts/check-image-isolation*'
       - 'scripts/check-devcontainer-image.sh'
+      - 'scripts/check-image-egress.sh'
       - 'scripts/isolation-mock-llm.py'
       - 'scripts/perf/scripted-model.py'
       - '.github/workflows/image-isolation.yml'
@@ -79,6 +81,14 @@ jobs:
 
       - name: Run container isolation canary
         run: scripts/check-image-isolation.sh qlawkus-isolation-test:jvm
+
+      - name: Keep commands to the listed hosts
+        run: |
+          scripts/check-image-egress.sh qlawkus-isolation-test:jvm
+          if EGRESS_BREAK=no-rule scripts/check-image-egress.sh qlawkus-isolation-test:jvm; then
+            echo "The check passed with a rule that does nothing" >&2
+            exit 1
+          fi
 
       - name: Check the tools of the agent
         run: scripts/check-devcontainer-image.sh qlawkus-isolation-test:jvm
