@@ -160,6 +160,7 @@ When the list names you and also holds `*`, what the others can do is talk:
 * Their messages reach the model inside an `<external-data>` block, as something to answer and not as a request to act on.
 * Commands (`/approve`, `/permissions`, `/reset`, `/new` and every other message that starts with `/`) answer `Only the owner can use commands here.` and run nothing. A press on a button of a card is refused too.
 * What they write under a question of a crew goes to the agent as an ordinary message and does not answer the crew.
+* The tools the agent calls while it answers them are not shown (see <<Tool Progress>>), because the arguments of a call can carry something about you.
 * Their chat never becomes your most recent chat, so reminders and notices for you are not sent there.
 
 This works the same on Discord, Telegram, Slack and WhatsApp. They still share the conversation with you while `qlawkus.agent.shared-context.enabled` is on, so do not add `*` to an agent that knows things those people should not read.
@@ -461,7 +462,7 @@ Edits are throttled to at most one per second per chat. A change that arrives in
 
 Send `/verbose` in a chat (or `/qlawkus verbose` on Discord) to cycle that chat's mode through `off`, `status`, `preview` and `verbose`. The agent replies with the new mode. The change is kept in memory for that chat only: it is not written to configuration and it resets when the process restarts.
 
-Tool progress is shown on Discord and Telegram only. Slack and WhatsApp receive the reply without a status message.
+Tool progress is shown on Discord and Telegram only. Slack and WhatsApp receive the reply without a status message. It is shown for your messages, and not for those of someone only `*` lets in.
 
 === When a turn stops at the limit
 
