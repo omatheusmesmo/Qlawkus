@@ -46,6 +46,9 @@ jobs:
       - name: Test the docs navigation generator and drift check
         run: scripts/test-docs-nav.sh
 
+      - name: Test the teardown of the docs previews
+        run: scripts/test-teardown-docs-previews.sh
+
       # Generate the config reference into site/content/includes, the navigation into site/data and
       # docs/modules/ROOT/nav.adoc, and mirror site/content into docs/ (the verify phase).
       - name: Generate config reference, navigation and mirror
