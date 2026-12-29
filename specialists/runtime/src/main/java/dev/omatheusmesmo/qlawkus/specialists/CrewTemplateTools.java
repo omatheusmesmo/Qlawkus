@@ -142,7 +142,9 @@ public class CrewTemplateTools implements FollowUpTools {
             AgentDeliveryContext.Snapshot origin = delivery.snapshot();
             String request = AgentTurn.forConversation(origin.memoryId()).flatMap(AgentTurn::request).orElse(null);
             Crew crew = templates.run(id, values,
-                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request,
+                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId(),
+                            crews.readOutside(origin.memoryId())),
+                    request,
                     ConversationId.HEARTBEAT.equals(origin.memoryId()));
             return crews.placeOf(crew.id())
                     .map(place -> "Queued crew " + crew.id() + " from template " + id + " with "

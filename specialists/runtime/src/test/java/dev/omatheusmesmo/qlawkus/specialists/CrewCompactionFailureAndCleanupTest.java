@@ -71,7 +71,7 @@ class CrewCompactionFailureAndCleanupTest {
             }
         };
 
-        AgentCrewWorkerTurn turn = new AgentCrewWorkerTurn(null, new AgentDeliveryContext(), store, provider);
+        AgentCrewWorkerTurn turn = new AgentCrewWorkerTurn(null, new AgentDeliveryContext(), store, provider, null);
         turn.forget("qlawkus-crew-cleanup-a");
         turn.forget("qlawkus-crew-cleanup-fail");
 

@@ -7,6 +7,7 @@ import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.arc.Arc;
@@ -27,17 +28,20 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
     private final AgentDeliveryContext delivery;
     private final WorkingMemoryStore memory;
     private final ChatMemoryProvider chatMemories;
+    private final OutsideContent outside;
 
     @Inject
     public AgentCrewWorkerTurn(
             AgentRunner agent,
             AgentDeliveryContext delivery,
             WorkingMemoryStore memory,
-            ChatMemoryProvider chatMemories) {
+            ChatMemoryProvider chatMemories,
+            OutsideContent outside) {
         this.agent = agent;
         this.delivery = delivery;
         this.memory = memory;
         this.chatMemories = chatMemories;
+        this.outside = outside;
     }
 
     @Override
@@ -59,6 +63,11 @@ public class AgentCrewWorkerTurn implements CrewWorkerTurn {
                 requests.terminate();
             }
         }
+    }
+
+    @Override
+    public boolean readOutside(String conversation) {
+        return outside.sinceTheOwnerWrote(conversation).isPresent();
     }
 
     /**

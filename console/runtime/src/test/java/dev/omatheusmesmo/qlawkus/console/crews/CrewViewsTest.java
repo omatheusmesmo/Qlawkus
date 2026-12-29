@@ -182,7 +182,7 @@ class CrewViewsTest {
                 QuestionState.PENDING, T0.plusSeconds(30), null, null, null, null, null, null));
 
         CrewWorker running = new CrewWorker("ask", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
-                T0, T0, null, null, null, List.of(), 0L, questions, List.of(), 0);
+                T0, T0, null, null, null, List.of(), 0L, questions, List.of(), 0, false);
         Crew crew = crew("o".repeat(16), T0, running);
 
         WorkerView view = CrewViews.view(crew, T0, ZONE).workers().get(0);
@@ -206,12 +206,12 @@ class CrewViewsTest {
                 null, "owner");
 
         CrewWorker running = new CrewWorker("run", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
-                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(queuedNote, deliveredNote), 0);
+                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(queuedNote, deliveredNote), 0, false);
         CrewWorker failed = new CrewWorker("fail", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.FAILED,
                 T0, T0, T0.plusSeconds(4), null, "RuntimeException", List.of(), 0L, List.of(), List.of(undeliveredNote),
-                0);
+                0, false);
         CrewWorker done = new CrewWorker("done", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.DONE,
-                T0, T0, T0.plusSeconds(4), "ok", null, List.of(), 0L, List.of(), List.of(), 0);
+                T0, T0, T0.plusSeconds(4), "ok", null, List.of(), 0L, List.of(), List.of(), 0, false);
 
         CrewView crewView = CrewViews.view(crew("p".repeat(16), T0, running, failed, done), T0, ZONE);
 
@@ -233,7 +233,7 @@ class CrewViewsTest {
         CrewNote undated = new CrewNote("n1", "undated note", NoteStatus.QUEUED, null, null, "owner");
         CrewNote dated = new CrewNote("n2", "dated note", NoteStatus.QUEUED, T0, null, "owner");
         CrewWorker worker = new CrewWorker("run", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.RUNNING,
-                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(undated, dated), 0);
+                T0, T0, null, null, null, List.of(), 0L, List.of(), List.of(undated, dated), 0, false);
 
         CrewView crewView = CrewViews.view(crew("q".repeat(16), T0, worker), T0, ZONE);
 

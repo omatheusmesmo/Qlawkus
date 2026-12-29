@@ -84,7 +84,9 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
         return authorized(() -> {
             String request = AgentTurn.forConversation(origin.memoryId()).flatMap(AgentTurn::request).orElse(null);
             Crew crew = crews.start(title, tasks,
-                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId()), request);
+                    new CrewOrigin(origin.memoryId(), origin.providerId(), origin.chatId(),
+                            crews.readOutside(origin.memoryId())),
+                    request);
             return crews.placeOf(crew.id())
                     .map(place -> "Queued crew " + crew.id() + " with " + crew.workers().size()
                             + " worker(s) at position " + place.position() + ", behind " + place.ahead()
@@ -140,7 +142,8 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
         if (insideWorker()) {
             return NO_NESTING;
         }
-        return authorized(() -> crews.addNote(id, worker, note, Principals.AGENT));
+        return authorized(() -> crews.addNote(id, worker, note, Principals.AGENT,
+                crews.readOutside(delivery.memoryId())));
     }
 
     @ToolAccess(AccessClass.DELETE)
@@ -166,7 +169,8 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
             return NO_NESTING;
         }
         return authorized(() -> {
-            Crew crew = crews.retryWorker(id, worker, note);
+            Crew crew = crews.retryWorker(id, worker, note, Principals.AGENT,
+                    crews.readOutside(delivery.memoryId()));
             return describe(crew, crews.placeOf(id));
         });
     }

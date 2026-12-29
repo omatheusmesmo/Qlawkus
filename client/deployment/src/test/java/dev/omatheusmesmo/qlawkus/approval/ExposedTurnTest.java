@@ -9,12 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,6 +55,9 @@ class ExposedTurnTest {
     ApprovalService approvals;
 
     @Inject
+    ApprovalStore requests;
+
+    @Inject
     UserProfileStore profiles;
 
     @Inject
@@ -65,6 +70,13 @@ class ExposedTurnTest {
         wiremock.resetMappings();
         wiremock.resetScenarios();
         wiremock.resetRequests();
+    }
+
+    /** The store outlives the run, and enough open requests make the guard refuse a new one instead of asking. */
+    @AfterEach
+    void leaveNoRequestWaiting() {
+        raised().forEach(raised -> requests.transition(raised.id(), ApprovalStatus.PENDING,
+                request -> request.decide(ApprovalStatus.DENIED, Instant.now(), "test")));
     }
 
     @ParameterizedTest
