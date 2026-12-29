@@ -39,6 +39,12 @@ groups:
       - path: secrets
         file: secrets.adoc
         title: Secrets
+      - path: threat-model
+        file: threat-model.adoc
+        title: Threat Model
+      - path: hardening
+        file: hardening.adoc
+        title: Hardening
       - path: workspace-image
         file: workspace-image.adoc
         title: Workspace Image

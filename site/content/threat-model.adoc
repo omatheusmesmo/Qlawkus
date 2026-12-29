@@ -1,0 +1,128 @@
+= Threat Model
+:page-nav-group: Platform
+:page-nav-order: 241
+:page-title: Threat Model
+:page-description: What Qlawkus protects, from whom, which control covers each threat and which risks are accepted.
+
+Qlawkus reads your mail, runs commands and answers people in your name. This page says what can go wrong, what stops it, and what nothing stops. For the settings to change before you expose an instance, see xref:hardening.adoc[Hardening].
+
+The design assumes that *the model can be fooled*. A control counts here only if it holds when the model obeys an attacker. What the system prompt asks of the model helps, and is never listed as a control.
+
+== What is protected
+
+|===
+| Asset | Where it lives
+
+| Your secrets: provider keys, bot tokens, the Google authorization, the GitHub token | The encrypted keystore (see xref:secrets.adoc[Secrets])
+| What the agent knows about you: profile, facts, journals, transcripts | Files under the state directories, and PostgreSQL when it is configured
+| Your accounts: mail, calendar, files, repositories, remote MCP servers | Outside. The agent holds the credentials to act on them
+| Your reputation: what is sent, published or committed in your name | The messaging channels, mail and GitHub
+| The machine the agent runs on | The container and its host
+|===
+
+== Who is trusted
+
+|===
+| Party | Trust
+
+| You, the owner | Full. There is one owner. The admin password and the user ids in `qlawkus.messaging.auth.allowed-users` identify you.
+| Someone else in a chat | None. Their message is read as data (see xref:messaging.adoc[Messaging]).
+| Web pages, search results, emails, shared files, calendar events | None.
+| Remote MCP servers and skills written by others | None for what they say. Connecting a server or installing a skill is your decision, and it gives them a place in the agent's work.
+| The model | To do its job, not to keep a secret or to refuse an attacker.
+| The model provider | It receives every request in full: your messages, what was recalled about you and what the tools returned. Choose one you trust, or a local model.
+| The host, its administrator, and whoever can read the volumes | Full. Nothing here protects you from them.
+|===
+
+== Threats and what covers them
+
+The list follows the https://genai.owasp.org/top-10-for-agentic-applications-2026/[OWASP Top 10 for Agentic Applications 2026].
+
+=== Agent goal hijack (ASI01)
+
+A page, an email or a message tells the agent to do something you did not ask for.
+
+*Control.* After reading content from outside, a call that can take data out waits for you (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]), and so does one that opens an address the agent put together (see xref:approvals.adoc#_addresses_the_agent_put_together[Addresses the agent put together]). A planted secret tells you when something tried to collect credentials. https://github.com/omatheusmesmo/Qlawkus/tree/main/integration-tests/guard[Every build attacks the agent] from start to end with a model that obeys the attacker.
+
+*Accepted risk.* Private text can leave in a web search. The answer in the chat is not checked for what it says. A page can still make the agent waste its time or tell you something false.
+
+=== Tool misuse and exploitation (ASI02)
+
+The agent uses a tool it is allowed to use in a harmful way.
+
+*Control.* The permission matrix decides by group and operation (see xref:approvals.adoc#_tool_permissions[Tool permissions]). The reference distribution asks before it deletes or sends. The model can propose a change of the matrix and cannot apply it. Reading a page never reaches a private address, at any redirect (see xref:web-fetch.adoc[Web Fetch]).
+
+*Accepted risk.* Creating, updating and running commands go ahead without asking until you say otherwise. A mistake of the model there is not caught.
+
+=== Identity and privilege abuse (ASI03)
+
+Someone acts as you, or the agent uses more access than the task needs.
+
+*Control.* The admin API and the console need the password, stored as an Argon2id hash. A channel with an empty list of allowed users answers nobody. Commands run as another user, who cannot read the keystore or the agent's environment, and the GitHub token stays with a broker the commands talk to (see xref:secrets.adoc#_running_commands_as_a_separate_user[Running commands as a separate user]). A crew worker can be given less access than the agent, never more.
+
+*Accepted risk.* There is one admin role and no second factor. The console slows down repeated wrong passwords, and HTTP Basic on `/api` does not, so the length of the password is what protects it. Within the reach of a token, a command can do everything the token allows.
+
+=== Agentic supply chain (ASI04)
+
+A skill, a remote server, an image or a library is malicious or becomes so.
+
+*Control.* A script that came with an installed skill asks on every run. A change of the MCP connections asks by default. Images are scanned before they are published, signed, and carry a build provenance you can check (see xref:operations.adoc#_verify_an_image[Verify an image]).
+
+*Accepted risk.* The reference distribution installs a skill as soon as the agent asks for one, and the text of a skill is an instruction to the agent. What a remote server declares about its own tools is believed.
+
+=== Unexpected code execution (ASI05)
+
+An attacker gets a command to run.
+
+*Control.* After reading content from outside, a command, a script, a job or a terminal session waits for you. The commands run as a user without privileges, in the workspace, with an environment made from scratch, and fail when that user cannot be used.
+
+*Accepted risk.* The boundary is a Unix user inside one container. *A kernel or container escape is not contained*, and the command filter is a safety net for mistakes that an attacker can write around. A command can reach any public address and the networks the container can reach.
+
+=== Memory and context poisoning (ASI06)
+
+Something the agent read stays in its memory and acts later.
+
+*Control.* A fact, a journal, a transcript or a skill that came from outside content is marked, and a turn that uses it waits like the turn that read the page (see xref:memory.adoc#_where_a_fact_came_from_and_when_it_goes_stale[Where a fact came from]). Setting a task, a specialist or the heartbeat from outside content waits for you, and so does changing your profile.
+
+*Accepted risk.* A false fact can be stored and repeated to you. Content that was compacted out of the conversation no longer counts as read.
+
+=== Insecure communication between agents (ASI07)
+
+One agent feeds another with something false or hostile.
+
+*Control.* Crews and specialists run inside the same process and are not reachable from the network. A worker inherits that its request followed outside content, and its report is read as outside content.
+
+*Accepted risk.* None beyond those of the entries above. Qlawkus does not talk to agents of other systems, except through the MCP servers you connect.
+
+=== Cascading failures (ASI08)
+
+One failure spreads, or a loop burns money.
+
+*Control.* Model calls have a timeout, a limited number of retries, a circuit breaker and a limit on parallel work. A turn has a ceiling of tool calls, a crew has a ceiling of workers, and a tool that keeps failing is taken out for a while (see xref:operations.adoc#_tools_that_keep_failing[Tools that keep failing]).
+
+*Accepted risk.* There is no spending limit. Set one at the provider.
+
+=== Human-agent trust exploitation (ASI09)
+
+You approve something harmful because the agent presents it well.
+
+*Control.* The card is built from the call, not by the model: it shows the recipient, the subject or the address, and why the call was held. An approval covers those exact arguments, once, and expires.
+
+*Accepted risk.* You can still say yes to a bad request. A held call that you did not expect is a reason to look at what the agent just read.
+
+=== Rogue agents (ASI10)
+
+The agent keeps acting against your interest, for example after a takeover.
+
+*Control.* No tool can approve a request or apply a permission. The Stop button of the console chat ends a turn, and `POST /api/chat/turns/{turnId}/cancel` does the same: no further tool call starts. The console lists what the agent did in the background and every change of permission.
+
+*Accepted risk.* The records live in the agent's own state directory. They show a misbehaving model, not an attacker who owns the process.
+
+== Out of scope
+
+* Someone with access to the host, the volumes or the container runtime.
+* An attacker who already has your admin password or one of your accounts.
+* What the model provider and the messaging platforms do with what they receive.
+* Several owners on one instance. Run one instance for each person.
+
+To report a hole, follow the https://github.com/omatheusmesmo/Qlawkus/security/policy[security policy].

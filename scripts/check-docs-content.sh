@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when the docs drift from the product: every console page in the sidebar needs a section in
 # console.adoc and a screenshot in both themes, every diagram needs <title> and <desc>, every
-# image an page references must exist, and every xref target must be a page that exists.
+# image an page references must exist, every xref target must be a page that exists, and every
+# setting the security pages name must be in the generated configuration reference.
 # Usage: scripts/check-docs-content.sh   (from anywhere; no build, no network)
 set -euo pipefail
 
@@ -47,6 +48,13 @@ done < <(grep -rhoE '(image::?|src="|srcset=")\{(image-root|html-image-root)\}[^
 if grep -rnE '(image::?|src="|srcset=")\.\./images/' "$content"/*.adoc; then
   fail "an image path is hard-coded to ../images/; use {image-root} or {html-image-root} so the Roq site and Antora both resolve it"
 fi
+
+for page in threat-model hardening; do
+  [ -s "$content/$page.adoc" ] || { fail "missing security page $page.adoc"; continue; }
+  while IFS= read -r setting; do
+    grep -qF -e "+++$setting" -e "+++${setting%.*}.\"" "$content"/includes/*.adoc || fail "$page.adoc names a setting that does not exist: $setting"
+  done < <(grep -oE 'qlawkus(\.[a-z0-9-]+)+' "$content/$page.adoc" | sort -u)
+done
 
 while IFS= read -r ref; do
   page="${ref%%#*}"
