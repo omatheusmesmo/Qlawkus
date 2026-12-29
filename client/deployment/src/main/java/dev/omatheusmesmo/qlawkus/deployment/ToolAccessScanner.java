@@ -8,18 +8,22 @@ import java.util.TreeMap;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
+import org.jboss.jandex.AnnotationValue;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
+import org.jboss.jandex.MethodParameterInfo;
 
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClassInference;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.Egress;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 
 /**
  * Finds every {@code @Tool} method of every {@code @QlawTool} bean in the index and decides its
@@ -32,6 +36,7 @@ public final class ToolAccessScanner {
     private static final DotName QLAW_TOOL = DotName.createSimple(QlawTool.class.getName());
     private static final DotName TOOL = DotName.createSimple(Tool.class.getName());
     private static final DotName TOOL_ACCESS = DotName.createSimple(ToolAccess.class.getName());
+    private static final DotName TOOL_EGRESS = DotName.createSimple(ToolEgress.class.getName());
 
     private ToolAccessScanner() {
     }
@@ -61,6 +66,23 @@ public final class ToolAccessScanner {
     }
 
     private static ToolAccessEntry classify(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel) {
+        ToolAccessEntry entry = byClass(bean, method, beanLevel);
+        AnnotationInstance declared = method.annotation(TOOL_EGRESS);
+        if (declared == null) {
+            return entry;
+        }
+        AnnotationValue possible = declared.value();
+        AnnotationValue onlyWith = declared.value("onlyWith");
+        List<String> arguments = onlyWith == null ? List.of() : List.of(onlyWith.asStringArray());
+        List<String> parameters = method.parameters().stream().map(MethodParameterInfo::name).toList();
+        if (!parameters.containsAll(arguments)) {
+            throw new IllegalStateException(entry.origin() + " has no parameter for @ToolEgress(onlyWith = " + arguments + ")");
+        }
+        return new ToolAccessEntry(entry.tool(), entry.accessClass(), entry.source(), entry.origin(),
+                new Egress(possible == null || possible.asBoolean(), arguments));
+    }
+
+    private static ToolAccessEntry byClass(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel) {
         String tool = toolName(method);
         String origin = bean.name() + "#" + method.name();
         AnnotationInstance declared = method.annotation(TOOL_ACCESS);

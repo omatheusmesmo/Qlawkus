@@ -674,6 +674,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |Unattended calls held for the owner, and why: the heartbeat's floor, its `read-only` mode, or a tool the build did not classify. A crew worker held by the floor is counted under `source` `crew`. It is counted where the requirement decides, once per call and before a repeated heartbeat ask is reused, so a heartbeat that asks for the same send every beat counts on every beat. Read it with `reused` to tell a checklist that repeats one action from one that keeps asking for something new. See xref:approvals.adoc#_the_heartbeat[The heartbeat].
 |`source` (`heartbeat`, `crew`, `other`), `reason` (`floor`, `read_only`, `unclassified`)
 
+|`qlawkus.guard.exposure.asks`
+|Calls that waited for the owner because the turn had read content from outside. Compare it with the calls of the same tool to see whether it asks too often.
+|`tool`
+
 |`qlawkus.crew.runs` +
 `qlawkus.crew.duration` +
 `qlawkus.crew.workers` +

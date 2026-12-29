@@ -1,0 +1,32 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-guard-exposure]] [.property-path]##link:#qlawkus-client_qlawkus-guard-exposure[`+++qlawkus.guard.exposure+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.guard.exposure+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What happens to a call that can take data out (sending, running a command, a remote MCP tool that changes something) once the turn has read text someone other than the owner wrote, such as a web page or an email. With `ask` it waits for the owner, whatever the permission matrix allows. The owner's next message starts afresh.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_GUARD_EXPOSURE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_GUARD_EXPOSURE+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`ask`, `off`
+|`+++ask+++`
+
+|===
+

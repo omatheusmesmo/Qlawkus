@@ -196,6 +196,11 @@ public class ApprovalService implements ApprovalGate {
 
     private static void logHeld(Optional<UnattendedHolds.Hold> hold, String toolName, String requestId,
             boolean reused) {
+        if (hold.filter(held -> UnattendedHolds.REASON_OUTSIDE_CONTENT.equals(held.reason())).isPresent()) {
+            Log.infof("Call held after outside content readWith=%s tool=%s request=%s reused=%s", hold.get().readWith(),
+                    toolName, requestId, reused);
+            return;
+        }
         hold.ifPresent(held -> Log.infof("Unattended call held source=%s reason=%s tool=%s request=%s reused=%s",
                 held.source(), held.reason(), toolName, requestId, reused));
     }

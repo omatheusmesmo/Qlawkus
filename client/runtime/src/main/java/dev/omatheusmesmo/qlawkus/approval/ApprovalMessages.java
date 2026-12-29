@@ -94,6 +94,12 @@ final class ApprovalMessages {
         return portuguese ? "Retido porque ninguém está acompanhando." : "Held because nobody is watching.";
     }
 
+    String heldAfterReading(String tool) {
+        String read = tool == null ? "" : " (" + tool + ")";
+        return portuguese ? "Retido porque o agente leu conteúdo de fora" + read + " antes de pedir isto."
+                : "Held because the agent read content from outside" + read + " before asking for this.";
+    }
+
     String ownerActionWaits() {
         return portuguese ? "Uma mudança como essa sempre espera por você." : "A change like this always waits for you.";
     }

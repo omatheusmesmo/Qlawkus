@@ -49,6 +49,9 @@ include::includes/qlawkus-client_qlawkus.skill-scripts.adoc[]
 === Approval
 include::includes/qlawkus-client_qlawkus.approval.adoc[]
 
+=== Guard
+include::includes/qlawkus-client_qlawkus.guard.adoc[]
+
 === Activity
 include::includes/qlawkus-client_qlawkus.activity.adoc[]
 

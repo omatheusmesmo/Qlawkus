@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 
 @QlawTool
 public class InteractiveShellTool implements FollowUpTools {
@@ -85,6 +86,7 @@ public class InteractiveShellTool implements FollowUpTools {
 
     @Tool("Close an interactive PTY session, terminating its process. "
             + "Parameter: sessionId (required) — the session ID to close")
+    @ToolEgress(false)
     public String closeSession(String sessionId) {
         try {
             sessionManager.closeSession(sessionId);

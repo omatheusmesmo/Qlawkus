@@ -56,6 +56,11 @@ public final class UntrustedFrame {
         return said + open + ToolResultCap.truncate(defuse(body == null ? "" : body), room - said.length()) + close;
     }
 
+    /** Whether the text carries an {@code <external-data>} block. */
+    static boolean isIn(String text) {
+        return text.contains("<external-data ");
+    }
+
     /** Breaks every block marker in the text, whatever its case or spacing, and leaves other markup alone. */
     public static String defuse(String text) {
         return MARKER.matcher(text).replaceAll("[$1$2");

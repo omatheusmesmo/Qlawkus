@@ -6,7 +6,7 @@
 
 An autonomous agent needs a boundary the model cannot cross on its own. Owner approvals are that boundary for the tools you name: a call to one of them is recorded, shown to the owner, and does not run until the owner approves it. The model cannot approve its own request, and a confirmation it writes into the conversation is never treated as one.
 
-Gating a tool is **opt-in**: with no tool named, tools run without asking. One check is on from the start and looks at the call instead of the tool: a web address the agent put together itself after reading content from outside (see <<Addresses the agent put together>>).
+Gating a tool is **opt-in**: with no tool named, tools run without asking. Two checks are on from the start and look at the call instead of the tool: one that could send data out after the agent read something another person wrote (see <<After reading content from outside>>), and one that would open a web address the agent put together itself (see <<Addresses the agent put together>>).
 
 == What is gated
 
@@ -20,6 +20,37 @@ qlawkus.approval.tools=sendEmail,deleteFile
 An extension asks for the gate by publishing an `ApprovalRequirement` bean (`boolean requires(String toolName)`). The Skill Hub does so for its writing tools and the MCP client for `configureMcpConnection`, both only while their own `approval-mode` is `hitl` (see <<The hitl modes of Skill Hub and MCP>>). The skill scripts do the same for `runInstalledSkillScript`: every run of a script that a Skill Hub install wrote is gated whatever the hub's mode is (see xref:skills.adoc#_skills_with_scripts[Skills with scripts]). A requirement can only add tools to the gated set, never remove one the operator named. The permission matrix (see <<Tool permissions>>) is a third source: a tool whose cell says `ask` is gated the same way, and like the other two it can only add. The Google Calendar and Drive extensions used to publish a requirement for `updateEvent`, `deleteEvent` and `trashFile`; they now suggest matrix defaults instead, with the same switches (`qlawkus.google.calendar.require-approval` and `qlawkus.google.drive.trash-needs-approval`).
 
 Tools declared directly on the AI service (the memory and skill tools, for example) are **not gated**. The gate sits in the tool chain of each `@QlawTool`, so a tool that must be approved has to be one of those. Gating is by name, not by the kind of action: nothing is gated by default, and reads and reversible local operations stay unguarded unless you name them.
+
+== After reading content from outside
+
+A web page, an email or a shared file can contain text that asks the agent to read something private and send it on. The agent is told that such text is data, but a model can still obey it. So once it has read something another person wrote, a call that can take data out waits for you, whatever the permission matrix allows.
+
+What counts as reading content from outside: a web page or a search, email, calendar events, files in Drive, Sheets and Cloud Storage, the Skill Hub, a crew's or a specialist's report, a remote MCP tool, a file attached to the message, and a message from someone else in the chat.
+
+[cols="1,2"]
+|===
+| Call | After reading content from outside
+
+| Sending or replying to an email, sharing a file, submitting a code review, publishing a skill, writing to Cloud Storage | Waits for you
+| Running a command, a script, a background job or a terminal session | Waits for you
+| Creating an event with guests, or changing one | Waits for you
+| A remote MCP tool that does more than read | Waits for you
+| Searching the web, or opening a page you, another page or a search result named | Runs
+| Anything that stays with you, such as writing a file, a draft or an event without guests | Runs
+|===
+
+Your next message starts afresh. A turn that only reads and answers asks nothing. The card says what was read, for example "Held because the agent read content from outside (getEmail) before asking for this."
+
+To turn it off, which also logs a warning at every start:
+
+[source,properties]
+----
+qlawkus.guard.exposure=off
+----
+
+What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. And it does not look at the agent's own answer in the chat.
+
+The counter `qlawkus.guard.exposure.asks`, tagged with the tool, shows how often it asks.
 
 == Addresses the agent put together
 
@@ -398,6 +429,7 @@ The full reference is in xref:config-reference.adoc#_approval[Configuration Refe
 | `qlawkus.approval.max-pending` | `50` | Requests that may wait at once. A call beyond this is refused, not queued.
 | `qlawkus.approval.preview-max-chars` | `500` | Longest argument text shown in a preview.
 | `qlawkus.approval.hold-unseen-addresses` | `true` | Hold a call that would reach an address the agent put together after reading content from outside (see <<Addresses the agent put together>>).
+| `qlawkus.guard.exposure` | `ask` | Hold a call that can take data out after the agent read content from outside. `off` leaves it to the permission matrix (see <<After reading content from outside>>).
 |===
 
 == Limits

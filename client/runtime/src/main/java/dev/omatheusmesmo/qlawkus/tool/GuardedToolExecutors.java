@@ -12,7 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
+import dev.omatheusmesmo.qlawkus.approval.CallHolds;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
@@ -53,7 +53,7 @@ public class GuardedToolExecutors {
     private final RereadGuard rereads;
     private final ApprovalGate approvals;
     private final ApprovalPolicy approvalPolicy;
-    private final UnseenAddressGuard addresses;
+    private final CallHolds holds;
     private final AgentDeliveryContext delivery;
     private final Instance<ToolCallVeto> vetoes;
     private final Instance<CrewNoteDelivery> noteDelivery;
@@ -62,7 +62,7 @@ public class GuardedToolExecutors {
     @Inject
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
-            UnseenAddressGuard addresses, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
+            CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
             Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer) {
         this.meters = meters;
         this.streamedTools = streamedTools;
@@ -71,7 +71,7 @@ public class GuardedToolExecutors {
         this.rereads = rereads;
         this.approvals = approvals;
         this.approvalPolicy = approvalPolicy;
-        this.addresses = addresses;
+        this.holds = holds;
         this.delivery = delivery;
         this.vetoes = vetoes;
         this.noteDelivery = noteDelivery;
@@ -101,7 +101,7 @@ public class GuardedToolExecutors {
 
     private ToolExecutor gated(String name, ToolExecutor invoker) {
         ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
-        ApprovalToolExecutor.CallHold hold = addresses == null ? ApprovalToolExecutor.CallHold.NONE : addresses::holds;
+        ApprovalToolExecutor.CallHold hold = holds == null ? ApprovalToolExecutor.CallHold.NONE : holds;
         return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, hold, approvals, delivery);
     }
 

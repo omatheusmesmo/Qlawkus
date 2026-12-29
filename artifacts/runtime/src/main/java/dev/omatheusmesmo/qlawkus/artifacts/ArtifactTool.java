@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import io.quarkus.logging.Log;
 
 @QlawTool
@@ -68,6 +69,7 @@ public class ArtifactTool implements ApprovalSummary {
     @Tool("Send a registered artifact as a file only when the owner asks to receive it in the current messaging "
             + "conversation. Use the ID returned by registerArtifact. The file must have been registered in this "
             + "same conversation. In the web console, give the authenticated download link instead.")
+    @ToolEgress(false)
     public String sendArtifact(@P("Opaque artifact ID returned by registerArtifact.") String artifactId) {
         Destination destination = destination(context.snapshot());
         if (destination == null || !delivery.isResolvable()) {

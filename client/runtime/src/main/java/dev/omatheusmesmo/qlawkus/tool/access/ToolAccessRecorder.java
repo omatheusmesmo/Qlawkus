@@ -15,10 +15,11 @@ import io.quarkus.runtime.annotations.Recorder;
 public class ToolAccessRecorder {
 
     public RuntimeValue<ToolAccessRegistry> create(List<String> tools, List<AccessClass> classes,
-            List<AccessSource> sources, List<String> origins) {
+            List<AccessSource> sources, List<String> origins, List<Boolean> egress, List<List<String>> egressOnlyWith) {
         List<ToolAccessEntry> entries = new ArrayList<>();
         for (int i = 0; i < tools.size(); i++) {
-            entries.add(new ToolAccessEntry(tools.get(i), classes.get(i), sources.get(i), origins.get(i)));
+            entries.add(new ToolAccessEntry(tools.get(i), classes.get(i), sources.get(i), origins.get(i),
+                    new Egress(egress.get(i), egressOnlyWith.get(i))));
         }
         return new RuntimeValue<>(new ToolAccessRegistry(entries));
     }
