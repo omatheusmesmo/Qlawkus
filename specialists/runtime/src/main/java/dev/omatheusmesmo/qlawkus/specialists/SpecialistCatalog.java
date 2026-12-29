@@ -48,6 +48,14 @@ class SpecialistCatalog {
         return List.copyOf(load().values());
     }
 
+    synchronized SpecialistDefinition get(String id) {
+        var definition = load().get(id);
+        if (definition == null) {
+            throw new SpecialistProblem(404, "That specialist does not exist. List the catalog for its ids.");
+        }
+        return definition;
+    }
+
     List<SpecialistsConfig.Tier> models() {
         return config.allowedModels().stream().distinct().toList();
     }

@@ -69,11 +69,20 @@ public class SpecialistTools implements ApprovalSummary {
     public String listSpecialists() {
         return authorized(() -> {
             String entries = catalog.list().stream()
-                    .map(definition -> definition.id() + " (" + definition.model() + ", "
-                            + (definition.enabled() ? "enabled" : "disabled") + ")")
+                    .map(SpecialistTools::summary)
                     .collect(Collectors.joining("\n"));
             return "Permitted model tiers: " + catalog.models() + "\n"
                     + (entries.isEmpty() ? "No specialists registered." : entries);
+        });
+    }
+
+    @ToolAccess(AccessClass.READ)
+    @Tool("Show one saved specialist without running it: its tier, whether it is enabled, and its full "
+            + "instructions. Read them before choosing it for a run.")
+    public String viewSpecialist(@P("A specialist id from listSpecialists.") String id) {
+        return authorized(() -> {
+            var definition = catalog.get(id);
+            return summary(definition) + "\nInstructions:\n" + definition.instructions();
         });
     }
 
@@ -98,6 +107,11 @@ public class SpecialistTools implements ApprovalSummary {
                 throw SpecialistProblem.unavailable();
             }
         });
+    }
+
+    private static String summary(SpecialistDefinition definition) {
+        return definition.id() + " (" + definition.model() + ", " + (definition.enabled() ? "enabled" : "disabled")
+                + ")";
     }
 
     private String authorized(Supplier<String> action) {
