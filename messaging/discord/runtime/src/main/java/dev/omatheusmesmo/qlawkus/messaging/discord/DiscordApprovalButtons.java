@@ -26,9 +26,9 @@ final class DiscordApprovalButtons {
     enum Outcome {
         /** Not a button this feature created (or a forged payload): nothing to do. */
         IGNORE,
-        /** A well-formed press by someone who is not on the allowlist: refused, the buttons stay. */
+        /** A well-formed press by someone other than the owner: refused, the buttons stay. */
         REJECT,
-        /** A well-formed press by an allowlisted user: run the command. */
+        /** A well-formed press by the owner: run the command. */
         DECIDE
     }
 
@@ -67,7 +67,7 @@ final class DiscordApprovalButtons {
         if (command.isEmpty()) {
             return new Press(Outcome.IGNORE, null);
         }
-        if (!auth.isAuthorized(command.get())) {
+        if (!auth.mayCommand(command.get())) {
             return new Press(Outcome.REJECT, null);
         }
         return new Press(Outcome.DECIDE, command.get());

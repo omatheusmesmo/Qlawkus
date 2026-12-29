@@ -45,6 +45,14 @@ public class MessagingAuthService {
                 && (message.userId() == null || !allowed.contains(message.userId()));
     }
 
+    /**
+     * Whether the sender may use commands and press buttons. Someone only the wildcard lets in may talk to the agent
+     * and nothing else.
+     */
+    public boolean mayCommand(MessagingMessage message) {
+        return isAuthorized(message) && !isGuest(message);
+    }
+
     static List<String> listedIds(Map<String, Optional<String>> allowedUsers, String providerId) {
         if (allowedUsers == null) {
             return List.of();

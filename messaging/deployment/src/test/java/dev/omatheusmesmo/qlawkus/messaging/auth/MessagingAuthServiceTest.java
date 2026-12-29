@@ -128,4 +128,16 @@ class MessagingAuthServiceTest {
         assertFalse(authService.isGuest(MessagingMessage.text("discord", "ch", "someone", "hi")));
         assertFalse(authService.isGuest(MessagingMessage.text("telegram", "ch", "b", "hi")));
     }
+
+    @Test
+    void mayCommand_onlySomeoneTheListNamesUnlessItNamesNobody() {
+        when(config.allowedUsers()).thenReturn(Map.of("discord", Optional.of("owner-id,*"), "telegram", Optional.of("*"),
+                "slack", Optional.of("a,b")));
+
+        assertTrue(authService.mayCommand(MessagingMessage.text("discord", "ch", "owner-id", "/reset")));
+        assertFalse(authService.mayCommand(MessagingMessage.text("discord", "ch", "someone", "/reset")));
+        assertTrue(authService.mayCommand(MessagingMessage.text("telegram", "ch", "someone", "/reset")));
+        assertTrue(authService.mayCommand(MessagingMessage.text("slack", "ch", "b", "/reset")));
+        assertFalse(authService.mayCommand(MessagingMessage.text("slack", "ch", "someone", "/reset")));
+    }
 }

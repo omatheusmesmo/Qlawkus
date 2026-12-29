@@ -62,7 +62,7 @@ The counter `qlawkus.guard.exposure.asks`, tagged with the tool, shows how often
 
 A web page, an email or a remote tool can contain text that tries to steer the agent, and an address can carry data out just by being opened. So a call that would reach a web address waits for you when both are true:
 
-* the conversation shows content from outside: a page, search results, an email, a calendar event, a Drive, Sheets or storage file, the Skill Hub, a crew's report or a remote MCP tool
+* the conversation shows content from outside: a page, search results, an email, a calendar event, a Drive, Sheets or storage file, the Skill Hub, a crew's report, a remote MCP tool, a chat message of someone else (see xref:messaging.adoc[Messaging]) or a recalled fact that was learned from any of these
 * the address is one you did not write
 
 What counts as a known address depends on what the call does:
@@ -70,12 +70,12 @@ What counts as a known address depends on what the call does:
 |===
 | Call | Runs without asking when every address in it
 
-| `fetchUrl` | is in one of your messages, or on a page or in a search result the agent read
-| Handing work to another turn (a crew, a specialist, a scheduled task, the heartbeat checklist) | is in one of your messages, or on a page or in a search result the agent read
+| `fetchUrl` | is in a chat message, yours or someone else's, or on a page or in a search result the agent read
+| Handing work to another turn (a crew, a specialist, a scheduled task, the heartbeat checklist) | is in a chat message, yours or someone else's, or on a page or in a search result the agent read
 | A command, a script or a remote MCP tool of class `EXECUTE` | is in one of your messages
 |===
 
-A command is stricter because the shell can fill private data into an address a page supplied. The card shows the address, with both ends of a long one, and you decide as with any other request (see <<How the owner decides>>).
+A command is stricter because the shell can fill private data into an address a page or another person supplied. The card shows the address, with both ends of a long one, and you decide as with any other request (see <<How the owner decides>>).
 
 The check is on by default. To turn it off:
 

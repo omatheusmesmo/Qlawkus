@@ -327,7 +327,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
         }
         String topicId = topicId(origin);
         MessagingMessage message = topicId == null ? command.get() : command.get().inTelegramTopic(topicId, "");
-        if (!authService.isAuthorized(message)) {
+        if (!authService.mayCommand(message)) {
             Log.warnf("Telegram: approval button press rejected userId=%s reason=allowlist", message.userId());
             return Uni.createFrom().item(() -> acknowledge(token.get(), press.id()))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool()).replaceWithVoid();

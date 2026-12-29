@@ -42,7 +42,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void anAllowlistedUsersSlashApproveIsThePlainApproveCommandFromThatUser() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = commands.decision("approve", ID, "9", "7");
 
@@ -56,14 +56,14 @@ class DiscordSlashCommandsTest {
 
     @Test
     void aSlashDenyIsThePlainDenyCommand() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals("/deny " + ID, commands.decision("deny", ID, "9", "7").command().text());
     }
 
     @Test
     void aSlashCommandFromAUserOutsideTheAllowlistDecidesNothing() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
 
         DiscordApprovalButtons.Press press = commands.decision("approve", ID, "9", "666");
 
@@ -73,36 +73,36 @@ class DiscordSlashCommandsTest {
 
     @Test
     void theAllowlistIsAskedAboutTheUserWhoTypedTheCommand() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         commands.decision("approve", ID, "9", "7");
 
         ArgumentCaptor<MessagingMessage> asked = ArgumentCaptor.forClass(MessagingMessage.class);
-        verify(auth).isAuthorized(asked.capture());
+        verify(auth).mayCommand(asked.capture());
         assertEquals("7", asked.getValue().userId());
         assertEquals("discord", asked.getValue().providerId());
     }
 
     @Test
     void aMalformedIdIsIgnoredWithoutAskingTheAllowlist() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.decision("approve", "nope", "9", "7").outcome());
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.decision("approve", ID + " extra", "9", "7").outcome());
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.decision("approve", "", "9", "7").outcome());
-        verify(auth, never()).isAuthorized(any());
+        verify(auth, never()).mayCommand(any());
     }
 
     @Test
     void aVerbOtherThanApproveOrDenyIsIgnored() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.decision("forget", ID, "9", "7").outcome());
     }
 
     @Test
     void crewStatusIsAnOrdinaryTurnFromTheUserWhoAskedAndNamesTheCrewStatusTool() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = commands.crewStatus("9", "7");
 
@@ -114,14 +114,14 @@ class DiscordSlashCommandsTest {
 
     @Test
     void crewStatusFromAUserOutsideTheAllowlistIsRejected() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
 
         assertEquals(DiscordApprovalButtons.Outcome.REJECT, commands.crewStatus("9", "666").outcome());
     }
 
     @Test
     void resetIsThePlainResetCommandFromTheUserWhoTypedIt() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = commands.reset("9", "7");
 
@@ -133,14 +133,14 @@ class DiscordSlashCommandsTest {
 
     @Test
     void resetFromAUserOutsideTheAllowlistIsRejected() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
 
         assertEquals(DiscordApprovalButtons.Outcome.REJECT, commands.reset("9", "666").outcome());
     }
 
     @Test
     void noteBecomesAPlainNoteCommandWithOrWithoutAWorker() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press wholeCrew = commands.note("7f3a", "", "skip archived repos", "9", "7");
         assertEquals(DiscordApprovalButtons.Outcome.DECIDE, wholeCrew.outcome());
@@ -152,16 +152,16 @@ class DiscordSlashCommandsTest {
 
     @Test
     void noteWithNoCrewOrTextIsIgnored() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.note("", "", "x", "9", "7").outcome());
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.note("7f3a", "", "", "9", "7").outcome());
-        verify(auth, never()).isAuthorized(any());
+        verify(auth, never()).mayCommand(any());
     }
 
     @Test
     void autocompleteForAUserOutsideTheAllowlistIsEmptyAndNeverReadsTheQueue() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
         when(approvals.list()).thenReturn(List.of(pending(ID, "shell", "rm -rf", "discord", "9")));
 
         assertTrue(commands.suggestions("", "9", "666").isEmpty());
@@ -170,7 +170,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void autocompleteListsOnlyPendingRequestsOfThisDiscordConversation() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         when(approvals.list()).thenReturn(List.of(
                 pending(ID, "shell", "ls", "discord", "9"),
                 pending(OTHER_ID, "shell", "ls", "discord", "10"),
@@ -188,7 +188,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void autocompleteLabelsNameTheToolAndThePreviewAndStayWithinDiscordsLimit() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         when(approvals.list()).thenReturn(List.of(
                 pending(ID, "runShell", "ls -la", "discord", "9"),
                 pending(OTHER_ID, "writeFile", "x".repeat(500), "discord", "9")));
@@ -205,7 +205,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void aBlankPreviewFallsBackToRunAndTheToolName() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         when(approvals.list()).thenReturn(List.of(pending(ID, "runShell", "  ", "discord", "9")));
 
         assertTrue(commands.suggestions("", "9", "7").get(0).name().contains("Run runShell"));
@@ -213,7 +213,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void labelsArePlainSingleLineText() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         when(approvals.list()).thenReturn(List.of(
                 pending(ID, "runShell", "line one\n\n   line\ttwo\u0007\u202E <@everyone> **bold**", "discord", "9")));
 
@@ -225,7 +225,7 @@ class DiscordSlashCommandsTest {
 
     @Test
     void autocompleteAtMostTwentyFiveChoicesAndFiltersByWhatWasTyped() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         List<ApprovalRequest> many = new ArrayList<>();
         for (int i = 0; i < 40; i++) {
             many.add(pending(String.format("%032x", i), "shell", "cmd " + i, "discord", "9"));

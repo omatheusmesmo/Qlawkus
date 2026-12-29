@@ -83,7 +83,7 @@ class TelegramCrewQuestionTest {
 
     @Test
     void qcButtonPressRoutesThroughOrchestratorAndRemovesButtonsOnlyForOwner() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
         TelegramUpdate.TelegramMessage origin = new TelegramUpdate.TelegramMessage(900L,
                 new TelegramUpdate.TelegramUser(1L, "bot", null),
                 new TelegramUpdate.TelegramChat(42L, "private"), "Worker question", null);
@@ -97,7 +97,7 @@ class TelegramCrewQuestionTest {
         assertEquals("/qc " + QID + " 1", processed.getValue().text());
         verify(botClient).editMessageReplyMarkup(eq(TOKEN), any());
 
-        when(authService.isAuthorized(any())).thenReturn(false);
+        when(authService.mayCommand(any())).thenReturn(false);
         TelegramUpdate strangerPress = new TelegramUpdate(2L, null, new TelegramUpdate.TelegramCallbackQuery("cb-2",
                 new TelegramUpdate.TelegramUser(666L, "Stranger", null), origin, "qc:" + QID + ":0"));
         adapter.handleCallback(strangerPress).await().indefinitely();

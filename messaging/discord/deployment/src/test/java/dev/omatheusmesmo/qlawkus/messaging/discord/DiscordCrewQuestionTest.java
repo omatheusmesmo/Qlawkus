@@ -75,7 +75,7 @@ class DiscordCrewQuestionTest {
                 new CardAction("repo-a", payload, "/answer " + QID + " repo-a", CardTone.NEUTRAL)));
         assertEquals(payload, row.components().get().getFirst().customId().get());
 
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         ButtonInteractionEvent event = mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn(payload);
         InteractionCallbackSpecDeferEditMono defer = mock(InteractionCallbackSpecDeferEditMono.class);
@@ -97,7 +97,7 @@ class DiscordCrewQuestionTest {
 
     @Test
     void qcButtonPressByNonOwnerIsRejectedAndDoesNotCallOrchestrator() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
         ButtonInteractionEvent event = mock(ButtonInteractionEvent.class);
         when(event.getCustomId()).thenReturn(CrewQuestionCallbacks.payload(QID, 1));
         Interaction interaction = mock(Interaction.class);
@@ -131,7 +131,7 @@ class DiscordCrewQuestionTest {
 
     @Test
     void noteSlashCommandRoutesThroughOrchestratorWithoutCoordinatorModel() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         ChatInputInteractionEvent event = mock(ChatInputInteractionEvent.class);
         Interaction interaction = mock(Interaction.class);
         User user = mock(User.class);

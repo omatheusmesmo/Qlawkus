@@ -131,7 +131,7 @@ public class SlackProviderAdapter implements MessagingProvider {
             return Uni.createFrom().voidItem();
         }
         MessagingMessage message = command.get();
-        if (!authService.isAuthorized(message)) {
+        if (!authService.mayCommand(message)) {
             Log.warnf("Slack: button press rejected userId=%s reason=allowlist", message.userId());
             return Uni.createFrom().voidItem();
         }

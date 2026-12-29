@@ -54,7 +54,7 @@ class TelegramTopicTest {
 
     @Test
     void aResumeButtonKeepsItsOriginTopicAndIgnoresNonTopicReplyIds() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
         var owner = new TelegramUpdate.TelegramUser(7L, "Owner", null);
         for (boolean topic : List.of(true, false)) {
             var origin = new TelegramUpdate.TelegramMessage(10L, owner,

@@ -57,7 +57,7 @@ The announcement is sent by the channel the message came from, in the same chat 
 
 You can also ask the agent to clear the context at any time, on any channel. Say things like "clear the context", "reset", "start over", "new topic", or "forget our conversation", and the agent clears the short-term conversation when that turn ends, even if the turn fails afterwards, so the next message starts fresh. This does *not* erase long-term saved facts about you; only the running back-and-forth is cleared.
 
-Asking in words relies on the model choosing to clear. To clear for certain, send `/reset`: on Telegram and in the console chat type it as a message (Telegram lists it in the `/` menu), on Discord use the `/reset` slash command. It is answered before the model is called and never reaches it. When no reply is being written, the conversation is cleared at once and the agent says so; when a reply is still running in that conversation, it is cleared as soon as that reply finishes, so the reply is not cut in half. Only a user on the allowlist can send it, and the conversation of a background crew is never cleared by it. When no reply is running and the task has created pull requests or issues, or has a checkpoint, the reply says they are kept and asks whether to clear them too; no command answers that question yet, so they stay until the session is closed or expires. A reset sent while a reply is running is cleared when that reply finishes, and that confirmation does not mention them.
+Asking in words relies on the model choosing to clear. To clear for certain, send `/reset`: on Telegram and in the console chat type it as a message (Telegram lists it in the `/` menu), on Discord use the `/reset` slash command. It is answered before the model is called and never reaches it. When no reply is being written, the conversation is cleared at once and the agent says so; when a reply is still running in that conversation, it is cleared as soon as that reply finishes, so the reply is not cut in half. Only a user the allowlist names can send it, and the conversation of a background crew is never cleared by it. When no reply is running and the task has created pull requests or issues, or has a checkpoint, the reply says they are kept and asks whether to clear them too; no command answers that question yet, so they stay until the session is closed or expires. A reset sent while a reply is running is cleared when that reply finishes, and that confirmation does not mention them.
 
 Clearing, by the idle reset of an ephemeral conversation or on request, never loses the day: the cleared messages are archived out of the conversation window, the nightly journal still summarizes them, and archives older than 7 days are removed. A reset also drops the saved summary of a persistent conversation, which stays open: a reset means start over. The log shows each change at `INFO` (`SessionLifecycle: conversation id=... idle >= 60 min, suspended with a summary` or `context reset`, `ConversationLifecycle: ... cleared on request` or `... cleared by /reset`).
 
@@ -65,7 +65,7 @@ Clearing, by the idle reset of an ephemeral conversation or on request, never lo
 
 Besides the shared main conversation, you can start *task sessions*: separate transcripts for a job (a migration, a feature branch, research) that survive idle time like the main one, without splitting facts or the owner profile across channels.
 
-The same commands work on every channel you use (Discord, Telegram, Slack text, WhatsApp text). They are answered before the model runs, and only a user on the allowlist can send them.
+The same commands work on every channel you use (Discord, Telegram, Slack text, WhatsApp text). They are answered before the model runs, and only a user the allowlist names can send them.
 
 [cols="2,4",options="header"]
 |===
@@ -153,7 +153,16 @@ export QLAWKUS_MESSAGING_AUTH_ALLOWED_USERS_DISCORD=123456789
 
 To find your ID, enable Developer Mode in Discord (User Settings, Advanced), then right-click your name and choose Copy User ID.
 
-`*` lets anyone who can reach the bot talk to the agent. Use it only for a throwaway bot. Next to your own identifier (`123456789,*`) it lets the agent tell you from the others: their messages reach the model inside an `<external-data>` block, as something to answer and not as a request to act on. With `*` alone nobody is named, so every sender is taken for the owner. This covers what the model reads: commands such as `/approve` still work for everyone the list lets in. An unset or empty list rejects everyone. Identifiers are matched exactly; blank entries never grant access.
+`*` lets anyone who can reach the bot talk to the agent. Use it only for a throwaway bot. Next to your own identifier (`123456789,*`) it lets the agent tell you from the others. With `*` alone nobody is named, so every sender is taken for the owner. An unset or empty list rejects everyone. Identifiers are matched exactly; blank entries never grant access.
+
+When the list names you and also holds `*`, what the others can do is talk:
+
+* Their messages reach the model inside an `<external-data>` block, as something to answer and not as a request to act on.
+* Commands (`/approve`, `/permissions`, `/reset`, `/new` and every other message that starts with `/`) answer `Only the owner can use commands here.` and run nothing. A press on a button of a card is refused too.
+* What they write under a question of a crew goes to the agent as an ordinary message and does not answer the crew.
+* Their chat never becomes your most recent chat, so reminders and notices for you are not sent there.
+
+This works the same on Discord, Telegram, Slack and WhatsApp. They still share the conversation with you while `qlawkus.agent.shared-context.enabled` is on, so do not add `*` to an agent that knows things those people should not read.
 
 === 4. Slash Commands
 

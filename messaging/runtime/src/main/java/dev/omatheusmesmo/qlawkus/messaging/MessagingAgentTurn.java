@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
@@ -119,7 +120,7 @@ class MessagingAgentTurn {
     /** The owner's words as written; anyone else's as framed data, since only the owner may ask for something. */
     private String attributed(String text, MessagingMessage message) {
         return authService.isGuest(message)
-                ? UntrustedFrame.render("message", message.providerId() + " user " + message.userId(),
+                ? UntrustedFrame.render(UnseenAddressGuard.CHAT_MESSAGE, message.providerId() + " user " + message.userId(),
                         "Someone other than the owner wrote this message in the chat.", text, UntrustedFrame.MAX_CHARS)
                 : text;
     }

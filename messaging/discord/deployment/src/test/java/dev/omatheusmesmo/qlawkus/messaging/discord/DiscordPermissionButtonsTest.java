@@ -24,7 +24,7 @@ class DiscordPermissionButtonsTest {
 
     @Test
     void anAllowlistedPressRunsTheLiveCellCycleCommandAsThePressingUser() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = DiscordPermissionButtons.classify("qp:c:calendar:delete", "9", "7",
                 auth);
@@ -38,7 +38,7 @@ class DiscordPermissionButtonsTest {
 
     @Test
     void aPressOutsideTheAllowlistIsRejectedWithoutACommand() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
 
         DiscordApprovalButtons.Press press = DiscordPermissionButtons.classify("qp:p:readonly", "9", "666", auth);
 
@@ -53,6 +53,6 @@ class DiscordPermissionButtonsTest {
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE, press.outcome());
         assertNull(press.command());
-        verify(auth, never()).isAuthorized(any());
+        verify(auth, never()).mayCommand(any());
     }
 }

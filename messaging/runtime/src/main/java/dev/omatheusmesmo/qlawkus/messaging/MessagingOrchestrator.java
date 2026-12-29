@@ -65,12 +65,12 @@ public class MessagingOrchestrator {
     }
 
     /**
-     * Cycles the tool-progress mode of the message's chat. Checks the allowlist itself, because the
+     * Cycles the tool-progress mode of the message's chat. Checks the sender itself, because the
      * Discord slash command reaches it without going through {@link #process}. The caller must
      * run on a worker because recording the authorized chat may write to disk or PostgreSQL.
      */
     public String cycleToolProgress(MessagingMessage message) {
-        if (!authService.isAuthorized(message)) {
+        if (!authService.mayCommand(message)) {
             MessagingLog.warn(message.providerId(), null, "Command rejected provider=%s userId=%s reason=allowlist",
                     message.providerId(), message.userId());
             return "Not authorized.";
@@ -81,7 +81,9 @@ public class MessagingOrchestrator {
 
     private Uni<TurnOutcome> processAuthorized(MessagingMessage message) {
         String channel = message.providerId();
-        ownerChats.remember(channel, message.chatId());
+        if (!authService.isGuest(message)) {
+            ownerChats.remember(channel, message.chatId());
+        }
         String conversation = memoryId(message);
         MessagingLog.info(channel, conversation, "Message accepted provider=%s chatId=%s userId=%s kind=%s length=%d",
                 channel, message.chatId(), message.userId(), kindOf(message), lengthOf(message));

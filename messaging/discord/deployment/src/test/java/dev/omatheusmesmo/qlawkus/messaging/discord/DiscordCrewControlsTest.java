@@ -46,7 +46,7 @@ class DiscordCrewControlsTest {
     @Test
     void aPressByAnAllowlistedUserIsAFixedOwnerTurnNamingTheCrew() {
         MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         List<CardAction> actions = DiscordCrewControls.withControls(RUNNING, CREW, CrewLiveCardEvent.Phase.STARTED)
                 .actions();
 
@@ -65,7 +65,7 @@ class DiscordCrewControlsTest {
     @Test
     void aPressBySomeoneOffTheAllowlistIsRefused() {
         MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
         String payload = DiscordCrewControls.withControls(RUNNING, CREW, CrewLiveCardEvent.Phase.STARTED)
                 .actions().get(1).payload();
 
@@ -76,7 +76,7 @@ class DiscordCrewControlsTest {
     @Test
     void aPayloadThatIsNotACrewControlOrCarriesAnOddIdIsIgnored() {
         MessagingAuthService auth = mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE,
                 DiscordCrewControls.classify("qa:approve:0123", "9", "7", auth).outcome());

@@ -49,7 +49,7 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void anAllowlistedUsersApprovePressIsTheTypedApproveCommandFromThatUser() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = DiscordApprovalButtons.classify(ApprovalCallbacks.approve(ID), "9", "7", auth);
 
@@ -63,7 +63,7 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void aDenyPressIsTheTypedDenyCommand() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.Press press = DiscordApprovalButtons.classify(ApprovalCallbacks.deny(ID), "9", "7", auth);
 
@@ -72,7 +72,7 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void aPressByAUserOutsideTheAllowlistIsRejectedAndCarriesNoCommand() {
-        when(auth.isAuthorized(any())).thenReturn(false);
+        when(auth.mayCommand(any())).thenReturn(false);
 
         DiscordApprovalButtons.Press press = DiscordApprovalButtons.classify(ApprovalCallbacks.approve(ID), "9", "666", auth);
 
@@ -82,24 +82,24 @@ class DiscordApprovalButtonsTest {
 
     @Test
     void theAllowlistIsAskedAboutThePressingUserNotAboutThePromptsRecipient() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         DiscordApprovalButtons.classify(ApprovalCallbacks.approve(ID), "9", "7", auth);
 
         ArgumentCaptor<MessagingMessage> asked = ArgumentCaptor.forClass(MessagingMessage.class);
-        verify(auth).isAuthorized(asked.capture());
+        verify(auth).mayCommand(asked.capture());
         assertEquals("7", asked.getValue().userId());
         assertEquals("discord", asked.getValue().providerId());
     }
 
     @Test
     void aButtonThisFeatureDidNotCreateOrAForgedPayloadIsIgnoredWithoutAskingTheAllowlist() {
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
 
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE,
                 DiscordApprovalButtons.classify("poll:vote:1", "9", "7", auth).outcome());
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE,
                 DiscordApprovalButtons.classify("qa:approve:forged", "9", "7", auth).outcome());
-        verify(auth, never()).isAuthorized(any());
+        verify(auth, never()).mayCommand(any());
     }
 }

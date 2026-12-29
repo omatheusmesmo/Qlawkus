@@ -182,7 +182,7 @@ A task has one destination: a messaging provider and a chat on it. Ids for chats
 
 An instance with no Telegram, Discord or other chat still schedules. The task runs with the same tools, in the conversation that scheduled it, and its reply is added to that conversation: open it in the console to read it. The schedule reply says so (`the reply stays in the conversation that scheduled it`). Such a task keeps that destination after you connect a chat, so cancel it and schedule it again to get its replies there. A run that fails sends no notice, and shows in the log and on the Activity page.
 
-The most recent chat is kept by `OwnerChatDirectory`. Each inbound message that the messaging orchestrator accepts, after the allowlist check, records its provider and chat there, so the latest accepted message sets the most recent chat. A rejected message records nothing. The directory keeps one chat per provider.
+The most recent chat is kept by `OwnerChatDirectory`. Each inbound message that the messaging orchestrator accepts from the owner, after the allowlist check, records its provider and chat there, so the latest one sets the most recent chat. A rejected message records nothing, and neither does one from someone only the `*` of the allowlist lets in. The directory keeps one chat per provider.
 
 After an upgrade, an active schedule can identify a known chat when its saved conversation matches its messaging destination. When the directory is empty and several chats qualify, the tool asks which provider to use or asks for one message from the intended chat. An old schedule attached only to shared memory needs that same confirmation.
 
