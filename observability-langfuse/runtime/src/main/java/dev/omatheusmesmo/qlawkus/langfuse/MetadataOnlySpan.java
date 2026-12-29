@@ -3,24 +3,30 @@ package dev.omatheusmesmo.qlawkus.langfuse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
-import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.common.InstrumentationLibraryInfo;
+import io.opentelemetry.sdk.common.InstrumentationScopeInfo;
 import io.opentelemetry.sdk.resources.Resource;
+import io.opentelemetry.sdk.trace.ReadableSpan;
 import io.opentelemetry.sdk.trace.data.DelegatingSpanData;
 import io.opentelemetry.sdk.trace.data.EventData;
 import io.opentelemetry.sdk.trace.data.LinkData;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.sdk.trace.data.StatusData;
-import io.opentelemetry.sdk.trace.export.SpanExporter;
 
-/** Keeps the Langfuse export copy independent of any local trace content settings. */
-final class LangfuseMetadataExporter implements SpanExporter {
+/**
+ * A finished span reduced to its metadata before the Langfuse extension sees it, so nothing it adds, filters or
+ * logs on the way out can read a prompt, an answer or a tool argument. The span the other exporters get is
+ * untouched, whatever the local trace content settings are.
+ */
+record MetadataOnlySpan(ReadableSpan delegate) implements ReadableSpan {
 
     static final AttributeKey<String> TURN_SESSION = AttributeKey.stringKey("qlawkus.langfuse.session");
     static final AttributeKey<String> WORKLOAD = AttributeKey.stringKey("qlawkus.workload");
@@ -34,28 +40,62 @@ final class LangfuseMetadataExporter implements SpanExporter {
             "gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.system", "gen_ai.request.model",
             "gen_ai.response.model", "gen_ai.response.finish_reasons", "gen_ai.usage.input_tokens",
             "gen_ai.usage.output_tokens", "gen_ai.tool.name", "gen_ai.tool.type", "gen_ai.tool.call.id",
-            "langfuse.environment", "qlawkus.workload");
+            "qlawkus.workload");
     private static final Set<String> RESOURCE_METADATA = Set.of("service.name", "service.namespace", "service.version");
 
-    private final SpanExporter delegate;
-
-    LangfuseMetadataExporter(SpanExporter delegate) {
-        this.delegate = delegate;
+    @Override
+    public SpanData toSpanData() {
+        return metadata(delegate.toSpanData());
     }
 
     @Override
-    public CompletableResultCode export(Collection<SpanData> spans) {
-        return delegate.export(spans.stream().map(LangfuseMetadataExporter::metadata).toList());
+    public String getName() {
+        return toSpanData().getName();
     }
 
     @Override
-    public CompletableResultCode flush() {
-        return delegate.flush();
+    public Attributes getAttributes() {
+        return toSpanData().getAttributes();
     }
 
     @Override
-    public CompletableResultCode shutdown() {
-        return delegate.shutdown();
+    public <T> T getAttribute(AttributeKey<T> key) {
+        return getAttributes().get(key);
+    }
+
+    @Override
+    public SpanContext getSpanContext() {
+        return delegate.getSpanContext();
+    }
+
+    @Override
+    public SpanContext getParentSpanContext() {
+        return delegate.getParentSpanContext();
+    }
+
+    @Override
+    public InstrumentationLibraryInfo getInstrumentationLibraryInfo() {
+        return delegate.getInstrumentationLibraryInfo();
+    }
+
+    @Override
+    public InstrumentationScopeInfo getInstrumentationScopeInfo() {
+        return delegate.getInstrumentationScopeInfo();
+    }
+
+    @Override
+    public boolean hasEnded() {
+        return delegate.hasEnded();
+    }
+
+    @Override
+    public long getLatencyNanos() {
+        return delegate.getLatencyNanos();
+    }
+
+    @Override
+    public SpanKind getKind() {
+        return delegate.getKind();
     }
 
     static String sessionId(String conversation) {

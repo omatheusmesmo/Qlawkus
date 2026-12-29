@@ -26,11 +26,21 @@ public class ExportFixture implements QuarkusTestResourceLifecycleManager {
     static final BlockingQueue<ExportTraceServiceRequest> LANGFUSE = new LinkedBlockingQueue<>();
     static final BlockingQueue<String> AUTH = new LinkedBlockingQueue<>();
     private static final String STORE_PASSWORD = "fixture-keystore-password";
+    static final String SETTINGS = "settings";
+    private String settings;
     private HttpServer server;
     private Path keystore;
 
     @Override
+    public void init(Map<String, String> initArgs) {
+        settings = initArgs.get(SETTINGS);
+    }
+
+    @Override
     public Map<String, String> start() {
+        TEMPO.clear();
+        LANGFUSE.clear();
+        AUTH.clear();
         try {
             keystore = Files.createTempFile("qlawkus-langfuse-test-", ".p12");
             Files.delete(keystore);
@@ -50,8 +60,8 @@ public class ExportFixture implements QuarkusTestResourceLifecycleManager {
                     return 350;
                 }
             });
-            writer.setSecret("quarkus.langfuse.public-key", "pk-fixture");
-            writer.setSecret("quarkus.langfuse.secret-key", "sk-fixture");
+            writer.setSecret(settings + ".public-key", "pk-fixture");
+            writer.setSecret(settings + ".secret-key", "sk-fixture");
 
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/v1/traces", exchange -> export(exchange, TEMPO));
@@ -67,7 +77,7 @@ public class ExportFixture implements QuarkusTestResourceLifecycleManager {
             server.start();
             String url = "http://127.0.0.1:" + server.getAddress().getPort();
             return Map.of(
-                    "quarkus.langfuse.base-url", url,
+                    settings + ".base-url", url,
                     "quarkus.otel.exporter.otlp.traces.endpoint", url,
                     "qlawkus.secrets.keystore-path", keystore.toString(),
                     "qlawkus.secrets.keystore-password", STORE_PASSWORD,

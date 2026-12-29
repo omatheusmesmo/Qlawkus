@@ -8,7 +8,7 @@ import org.jboss.jandex.ClassType;
 
 import dev.omatheusmesmo.qlawkus.langfuse.LangfuseExportRecorder;
 import io.opentelemetry.sdk.trace.SpanProcessor;
-import io.quarkiverse.langfuse.deployment.config.LangfuseBuildTimeConfig;
+import io.quarkiverse.aitelemetry.langfuse.deployment.config.LangfuseBuildTimeConfig;
 import io.quarkus.arc.deployment.OpenTelemetrySdkBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -33,8 +33,9 @@ class LangfuseExportProcessor {
             CoreVertxBuildItem vertx, LangfuseExportRecorder recorder,
             BuildProducer<SyntheticBeanBuildItem> beans) {
         if (upstream.otel().enabled()) {
-            throw new ConfigurationException("Set quarkus.langfuse.otel.enabled=false when using observability.langfuse."
-                    + " Qlawkus registers its own filtered Langfuse processor.");
+            throw new ConfigurationException(
+                    "Set quarkus.ai-telemetry.langfuse.otel.enabled=false when using observability.langfuse."
+                            + " Qlawkus registers its own filtered Langfuse processor.");
         }
         if (sdk.map(OpenTelemetrySdkBuildItem::isTracingBuildTimeEnabled).orElse(false)) {
             beans.produce(SyntheticBeanBuildItem.configure(SpanProcessor.class)

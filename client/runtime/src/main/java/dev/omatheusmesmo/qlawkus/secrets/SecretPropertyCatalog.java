@@ -28,6 +28,8 @@ public final class SecretPropertyCatalog {
             "qlawkus.messaging.telegram.webhook-secret-token",
             "qlawkus.messaging.whatsapp.app-secret",
             "qlawkus.messaging.transcription.api-key",
+            "quarkus.ai-telemetry.langfuse.public-key",
+            "quarkus.ai-telemetry.langfuse.secret-key",
             "quarkus.langfuse.public-key",
             "quarkus.langfuse.secret-key",
             "quarkus.datasource.password",

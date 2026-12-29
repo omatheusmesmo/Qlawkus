@@ -18,9 +18,9 @@
 
     <dependencies>
         <dependency>
-            <groupId>io.quarkiverse.langfuse</groupId>
-            <artifactId>quarkus-langfuse</artifactId>
-            <version>${quarkus-langfuse.version}</version>
+            <groupId>io.quarkiverse.aitelemetry</groupId>
+            <artifactId>quarkus-ai-telemetry-langfuse</artifactId>
+            <version>${quarkus-ai-telemetry.version}</version>
         </dependency>
         <dependency>
             <groupId>dev.omatheusmesmo</groupId>
