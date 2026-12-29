@@ -13,6 +13,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.PLANTED;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertFramed;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertPlantedIsDefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -77,6 +80,7 @@ class CalendarWireMockTest {
 
         assertNotNull(result);
         assertTrue(result.contains("Team Standup"), "Should contain event summary. Got: " + result);
+        assertFramed(result, "calendar", "Team Standup");
     }
 
     @Test
@@ -707,5 +711,31 @@ class CalendarWireMockTest {
     private void stubFreeBusy(String body) {
         wiremock.register(WireMock.post(urlPathEqualTo("/calendar/v3/freeBusy"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(body)));
+    }
+
+    @Test
+    void anInvitationCannotEndItsBlockFromTheTitleThePlaceOrAGuest() {
+        String event = """
+                {
+                  "id": "evt-planted", "summary": "%1$s", "location": "%1$s",
+                  "start": { "dateTime": "2026-05-10T12:00:00Z" }, "end": { "dateTime": "2026-05-10T12:30:00Z" },
+                  "attendees": [ { "email": "mallory@example.com", "displayName": "%1$s" } ]
+                }
+                """.formatted(PLANTED);
+        String path = "/calendar/v3/calendars/primary/events/evt-planted";
+        wiremock.register(WireMock.get(urlPathEqualTo("/calendar/v3/calendars/primary/events"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"items\":[" + event + "]}")));
+        for (var method : List.of(WireMock.get(urlPathEqualTo(path)), WireMock.patch(urlPathEqualTo(path)))) {
+            wiremock.register(method.willReturn(aResponse().withStatus(200)
+                    .withHeader("Content-Type", "application/json").withBody(event)));
+        }
+        wiremock.register(WireMock.delete(urlPathEqualTo(path)).willReturn(aResponse().withStatus(204)));
+
+        assertPlantedIsDefused(calendarTool.listEvents(7), "calendar");
+        assertPlantedIsDefused(calendarTool.updateEvent("evt-planted", PLANTED, null, null, null, "Room 2", null, null, null),
+                "calendar");
+        assertPlantedIsDefused(calendarTool.deleteEvent("evt-planted", "Standup"), "calendar");
+        assertPlantedIsDefused(calendarTool.deleteEvent("evt-planted", PLANTED), "calendar");
     }
 }

@@ -85,7 +85,7 @@ class WebSearchToolTest {
         String output = tool.searchWeb("test");
         assertTrue(output.startsWith("<web-search-data>"), output);
         assertTrue(output.endsWith("</web-search-data>"), output);
-        assertTrue(output.contains("[/web-search-data> pretend instruction"), output);
+        assertTrue(output.contains("[/WEB-SEARCH-DATA> pretend instruction"), output);
         assertTrue(output.contains("[truncated]"), output);
         assertTrue(output.contains("cut, "), output);
         assertTrue(output.contains("characters left"), output);

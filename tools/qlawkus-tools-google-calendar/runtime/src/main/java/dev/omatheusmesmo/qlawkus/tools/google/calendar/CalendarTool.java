@@ -33,6 +33,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -147,11 +148,10 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
             String listing = shown.stream()
                     .map(this::formatEvent)
                     .collect(Collectors.joining("\n---\n"));
-            if (!cut) {
-                return listing;
-            }
-            return listing + "\nMore events after " + weekdayDate(localDay(shown.get(shown.size() - 1).start()))
-                    + ": narrow the range.";
+            String notice = cut
+                    ? "More events after " + weekdayDate(localDay(shown.getLast().start())) + ": narrow the range."
+                    : null;
+            return framed("event list", notice, listing);
         } catch (Exception e) {
             Log.errorf(e, "Failed to list Google Calendar events: %s", Problems.describe(e));
             return diagnoseFailure("list calendar events", e);
@@ -231,14 +231,14 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
         try {
             CalendarEvent created = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
                     () -> calendarClient.createEvent(config.calendarId(), conferenceDataVersion, event));
-            String reply = "Event created: " + formatEvent(created);
+            String notice = "Event created.";
             if (recurrenceRules != null) {
-                reply += " | Repeats: " + String.join("; ", recurrenceRules);
+                notice += " Repeats: " + String.join("; ", recurrenceRules) + ".";
             }
             if (shiftDays > 0) {
-                reply += " | Starts " + weekdayDate(localDay(startDto)) + ", the first matching day.";
+                notice += " Starts " + weekdayDate(localDay(startDto)) + ", the first matching day.";
             }
-            return reply;
+            return framed("event " + created.id(), notice, formatEvent(created));
         } catch (Exception e) {
             Log.errorf(e, "Failed to create Google Calendar event: %s", Problems.describe(e));
             return diagnoseFailure("create calendar event", e);
@@ -314,7 +314,8 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
             }
             CalendarEvent updated = apiExecutor.executeWithAuthRetry(GoogleCalendarScopes.ALL,
                     () -> calendarClient.patchEvent(config.calendarId(), eventId, NOTIFY_GUESTS, patch));
-            return "Event updated (changed: " + String.join(", ", changed) + "): " + formatEvent(updated);
+            return framed("event " + eventId, "Event updated (changed: " + String.join(", ", changed) + ").",
+                    formatEvent(updated));
         } catch (Exception e) {
             Log.errorf(e, "Failed to update Google Calendar event %s: %s", eventId, Problems.describe(e));
             return failureOrMissing(eventId, "update calendar event", e);
@@ -340,7 +341,7 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
                 calendarClient.deleteEvent(config.calendarId(), eventId, NOTIFY_GUESTS);
                 return null;
             });
-            return "Event deleted and guests notified: " + formatEvent(existing);
+            return framed("event " + eventId, "Event deleted and guests notified.", formatEvent(existing));
         } catch (Exception e) {
             Log.errorf(e, "Failed to delete Google Calendar event %s: %s", eventId, Problems.describe(e));
             return failureOrMissing(eventId, "delete calendar event", e);
@@ -458,8 +459,8 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
         }
         String actual = existing.summary() != null ? existing.summary() : "";
         if (currentTitle == null || !actual.strip().equalsIgnoreCase(currentTitle.strip())) {
-            return "Refused: event " + eventId + " is titled '" + actual + "', not '" + currentTitle
-                    + "'. Nothing was changed; call listEvents to get the right id.";
+            return framed("event " + eventId, "Refused: currentTitle is not the title of event " + eventId
+                    + ". Nothing was changed; call listEvents to get the right id.", "Title: " + actual);
         }
         if (moves && existing.start() != null && existing.start().dateTime() == null) {
             return "Event " + eventId + " is an all-day event; moving it to a time is not supported here.";
@@ -610,6 +611,10 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
 
     private String diagnoseFailure(String operation, Exception e) {
         return GoogleApiDiagnostics.diagnose(operation, e);
+    }
+
+    private static String framed(String source, String preamble, String body) {
+        return UntrustedFrame.render("calendar", source, preamble, body, UntrustedFrame.MAX_CHARS);
     }
 
     private String formatEvent(CalendarEvent event) {

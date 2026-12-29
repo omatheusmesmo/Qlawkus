@@ -40,6 +40,12 @@ class CrewContextCompactionTest {
 
     private static final String TS = "2026-04-25T00:00:00Z";
 
+    /**
+     * Characters of the system prompt and one search output together that leave a crew worker over its budget once the
+     * older outputs are pruned, and under it once the repeated calls are collapsed. The range is about 700 wide.
+     */
+    private static final int OVER_UNTIL_COLLAPSED = 36_160;
+
     WireMock wiremock;
 
     @Inject
@@ -170,7 +176,9 @@ class CrewContextCompactionTest {
         String scenario = "scenario-" + token;
 
         String query = "same-query-" + token;
-        CompactionProbeTool.SEARCH_OUTPUTS.put(query, sizedToolOutput("SEARCH_UNIQUE_MARKER_", "_SEARCH_TAIL", 34_800));
+        int promptChars = soulEngine.getSystemMessage(crewId).orElseThrow().length();
+        CompactionProbeTool.SEARCH_OUTPUTS.put(query,
+                sizedToolOutput("SEARCH_UNIQUE_MARKER_", "_SEARCH_TAIL", OVER_UNTIL_COLLAPSED - promptChars));
 
         for (int round = 1; round <= 4; round++) {
             wiremock.register(WireMock.post(WireMock.urlEqualTo("/api/chat"))

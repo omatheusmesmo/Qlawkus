@@ -21,6 +21,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import io.quarkiverse.langchain4j.ModelName;
 
 @ApplicationScoped
@@ -75,7 +76,8 @@ public class ModelAttachmentChat implements AttachmentChat {
                     throw new AttachmentRejected(
                             "Image analysis is unavailable. Configure an image-capable model for attachments.");
                 }
-                content.add(TextContent.from(label + " extracted text:\n" + PdfText.extract(bytes)));
+                content.add(TextContent.from(label + " extracted text:\n" + UntrustedFrame.render("attachment",
+                        "attachment " + (i + 1), null, PdfText.extract(bytes), UntrustedFrame.MAX_CHARS)));
                 continue;
             }
             if (fileModel.isPresent() && !fileModel.equals(tier)) {

@@ -5,6 +5,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.PLANTED;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertFramed;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertPlantedIsDefused;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
@@ -53,6 +56,7 @@ class SheetsWireMockTest {
         String result = sheetsTool.readSheet("sheet-1", "Sheet1!A1:B2");
 
         assertTrue(result.contains("Alice"), "Should contain cell value. Got: " + result);
+        assertFramed(result, "sheets", "Alice");
     }
 
     @Test
@@ -177,5 +181,14 @@ class SheetsWireMockTest {
 
         wiremock.verifyThat(1, postRequestedFor(path)
                 .withRequestBody(equalToJson("{\"values\":[[\"1\",\"one\\ntwo \\\"quoted\\\"\"]]}")));
+    }
+
+    @Test
+    void aCellCannotEndItsBlock() {
+        wiremock.register(WireMock.get(WireMock.urlPathMatching("/v4/spreadsheets/sheet-planted/values/.*"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"range\":\"Sheet1!A1\",\"values\":[[\"" + PLANTED + "\"]]}")));
+
+        assertPlantedIsDefused(sheetsTool.readSheet("sheet-planted", "Sheet1!A1"), "sheets");
     }
 }

@@ -22,6 +22,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -83,7 +84,7 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
                 return "No messages found.";
             }
 
-            return result.messages().stream()
+            return framed("message list", null, result.messages().stream()
                     .map(ref -> {
                         try {
                             GmailMessage msg = apiExecutor.executeWithAuthRetry(READ_SCOPES,
@@ -93,7 +94,7 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
                             return ref.id() + ": (failed to load)";
                         }
                     })
-                    .collect(Collectors.joining("\n---\n"));
+                    .collect(Collectors.joining("\n---\n")));
         } catch (Exception e) {
             Log.errorf(e, "Failed to list Gmail messages: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("list Gmail messages", e);
@@ -107,7 +108,7 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
         try {
             GmailMessage msg = apiExecutor.executeWithAuthRetry(READ_SCOPES,
                     () -> gmailClient.getMessage(config.userId(), messageId, "full"));
-            return formatMessageFull(msg);
+            return framed("message " + messageId, null, formatMessageFull(msg));
         } catch (Exception e) {
             Log.errorf(e, "Failed to get Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("get Gmail message", e);
@@ -182,7 +183,7 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
                 return null;
             });
             markSent(dedupKey);
-            return "Reply sent to " + recipients + ": " + subject;
+            return framed("message " + messageId, "Reply sent.", "To: " + recipients + "\nSubject: " + subject);
         } catch (Exception e) {
             Log.errorf(e, "Failed to reply to Gmail message %s: %s", messageId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("reply to Gmail message", e);
@@ -299,6 +300,10 @@ public class GmailTool implements ApprovalSummary, ConditionalTool {
     private void markSent(String dedupKey) {
         recentSends.put(dedupKey, System.currentTimeMillis());
         recentSends.entrySet().removeIf(e -> (System.currentTimeMillis() - e.getValue()) > SEND_DEDUP_WINDOW_MS);
+    }
+
+    private static String framed(String source, String preamble, String body) {
+        return UntrustedFrame.render("gmail", source, preamble, body, UntrustedFrame.MAX_CHARS);
     }
 
     private String formatMessageSummary(GmailMessage msg) {

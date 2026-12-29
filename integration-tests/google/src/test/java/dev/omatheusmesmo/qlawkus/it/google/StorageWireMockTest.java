@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.it.google;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertFramed;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.inject.Inject;
@@ -108,5 +109,6 @@ class StorageWireMockTest {
         String result = storageTool.downloadObject("my-bucket", "report.txt");
 
         assertTrue(result.contains("Hello from GCS"), "Should contain object content. Got: " + result);
+        assertFramed(result, "storage", "Hello from GCS");
     }
 }

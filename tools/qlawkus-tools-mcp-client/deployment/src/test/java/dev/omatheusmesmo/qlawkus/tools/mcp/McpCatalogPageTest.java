@@ -50,6 +50,6 @@ class McpCatalogPageTest {
             assertTrue(next > offset);
             offset = next;
         } while (true);
-        assertEquals(text.replace("</", "&lt;/"), received.toString());
+        assertEquals(text.replace("</", "[/"), received.toString());
     }
 }
