@@ -1,0 +1,53 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-sandbox-egress-mode]] [.property-path]##link:#qlawkus-client_qlawkus-sandbox-egress-mode[`+++qlawkus.sandbox.egress.mode+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.sandbox.egress.mode+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What a command can reach: `open` leaves the network as it is, `allowlist` points commands at a proxy inside the agent that connects only to the hosts of `qlawkus.sandbox.egress.allow`. It needs `qlawkus.shell.run-as`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SANDBOX_EGRESS_MODE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SANDBOX_EGRESS_MODE+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`open`, `allowlist`
+|`+++open+++`
+
+a| [[qlawkus-client_qlawkus-sandbox-egress-allow]] [.property-path]##link:#qlawkus-client_qlawkus-sandbox-egress-allow[`+++qlawkus.sandbox.egress.allow+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.sandbox.egress.allow+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The hosts commands can reach in the `allowlist` mode, on ports 80 and 443. `++*++.example.com` stands for every name below `example.com` and not for `example.com` itself. Add `:port` for another port. Setting it replaces the whole list.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SANDBOX_EGRESS_ALLOW+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SANDBOX_EGRESS_ALLOW+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++github.com+++`, `+++api.github.com+++`, `+++codeload.github.com+++`, `+++*.githubusercontent.com+++`, `+++registry.npmjs.org+++`, `+++nodejs.org+++`, `+++pypi.org+++`, `+++files.pythonhosted.org+++`, `+++repo.maven.apache.org+++`, `+++repo1.maven.org+++`, `+++mise-versions.jdx.dev+++`, `+++mise-java.jdx.dev+++`
+
+|===
+

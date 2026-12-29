@@ -55,7 +55,7 @@ Give each account the least it needs: a fine-grained GitHub token for the reposi
 |===
 
 * Do not start the container with `--privileged`, extra capabilities, the Docker socket or mounts from the host you would not hand to the model.
-* Commands can open connections to the networks the container can reach. Put it on a network of its own, and block what it has no business with in the firewall of the host.
+* Commands can open connections to the networks the container can reach. xref:secrets.adoc#network-of-commands[A list of hosts] keeps the ordinary tools to the hosts you name. A command can go around it, so also put the container on a network of its own, and block what it has no business with in the firewall of the host.
 * A kernel escape is not contained. When that matters, run the container inside a virtual machine.
 
 == Secrets and data

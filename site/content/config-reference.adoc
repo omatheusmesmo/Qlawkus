@@ -88,6 +88,9 @@ include::includes/qlawkus-client_qlawkus.file.adoc[]
 === Sandboxed shell
 include::includes/qlawkus-client_qlawkus.shell.adoc[]
 
+=== Network of the commands
+include::includes/qlawkus-client_qlawkus.sandbox.adoc[]
+
 === Secrets
 include::includes/qlawkus-client_qlawkus.secrets.adoc[]
 

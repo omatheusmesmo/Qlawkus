@@ -85,6 +85,26 @@ class ShellToolRunAsTest {
     }
 
     @Test
+    void aCommandIsToldToUseTheProxyAndSaysWhichConversationItBelongsTo() throws Exception {
+        RunAsLauncher launcher = launcher(FakeSudo.working(directory, log), "/usr/bin:/bin");
+        launcher.throughProxy(new CommandProxy(4321));
+        ShellTool tool = tool(launcher);
+
+        String outside = tool.runCommand("echo $HTTPS_PROXY $http_proxy $NO_PROXY $NODE_USE_ENV_PROXY $MAVEN_OPTS", null, 20)
+                .stdout();
+        String inside;
+        try (AgentDeliveryContext.Scope ignored = fixture.delivery.scoped("task-0f8e2a6c", "telegram", "chat-1", false)) {
+            inside = tool.runCommand("echo $QLAWKUS_CONVERSATION_TOKEN $HTTPS_PROXY $https_proxy", null, 20).stdout();
+        }
+
+        assertTrue(outside.startsWith("http://127.0.0.1:4321 http://127.0.0.1:4321 localhost,127.0.0.1,::1 1 "
+                + "-Dhttp.proxyHost=127.0.0.1 -Dhttp.proxyPort=4321 -Dhttps.proxyHost=127.0.0.1 "), outside);
+        String[] values = inside.strip().split(" ");
+        assertEquals("http://c:" + values[0] + "@127.0.0.1:4321", values[1]);
+        assertEquals(values[1], values[2]);
+    }
+
+    @Test
     void theCommandSeesOnlyTheBaseVariablesNeverTheAgentsSecretsOrTheWorkspaceFile() throws Exception {
         ShellTool tool = tool(launcher(FakeSudo.working(directory, log), "/usr/bin:/bin"));
 

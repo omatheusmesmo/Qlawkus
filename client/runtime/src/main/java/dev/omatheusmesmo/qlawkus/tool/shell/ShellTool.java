@@ -542,7 +542,8 @@ public class ShellTool implements ApprovalSummary {
         }
         String token = conversations.newToken();
         conversations.bind(token, delivery.memoryId());
-        return ConversationTokens.exportStatement(token) + command;
+        return ConversationTokens.exportStatement(token)
+                + runAs.proxy().map(proxy -> proxy.exportStatement(token)).orElse("") + command;
     }
 
     public static List<String> shellCommand(String command) {
