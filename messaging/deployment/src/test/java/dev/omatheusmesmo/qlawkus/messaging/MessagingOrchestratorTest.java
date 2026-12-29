@@ -38,6 +38,7 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
+import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -918,6 +919,28 @@ class MessagingOrchestratorTest {
         orchestrator.cycleToolProgress(MessagingMessage.text("discord", "channel-1", "someone", "/verbose"));
 
         verify(orchestrator.toolProgress, never()).cycle(anyString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void onlyTheOwnerSeesWhatTheAgentCallsItsToolsWith(boolean guest) {
+        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.isGuest(any())).thenReturn(guest);
+        MessagingProvider provider = Mockito.mock(MessagingProvider.class);
+        ToolProgressSink sink = Mockito.mock(ToolProgressSink.class);
+        when(provider.progressSink()).thenReturn(Optional.of(sink));
+        when(orchestrator.providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(orchestrator.toolProgress.modeFor(any())).thenReturn(ToolProgress.PREVIEW);
+        when(orchestrator.toolProgress.maxLines()).thenReturn(6);
+        when(agentService.chatSync(any(), any())).thenAnswer(call -> {
+            orchestrator.progressRouter.toolRequested(call.getArgument(0), "call-1", "sendEmail", "{\"body\":\"private\"}");
+            return "ok";
+        });
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "someone", "hello")).await().indefinitely();
+
+        verify(sink, times(guest ? 0 : 1)).post(eq("chat-1"), contains("private"));
+        assertEquals("ok", sentReply());
     }
 
     @Test

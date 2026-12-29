@@ -185,7 +185,11 @@ class MessagingAgentTurn {
         return text.endsWith(".") ? text.substring(0, text.length() - 1) : text;
     }
 
+    /** The arguments of a call can carry what the owner did not mean for others, so a guest is shown no calls. */
     private ToolProgressReporter progressReporter(MessagingMessage message) {
+        if (authService.isGuest(message)) {
+            return null;
+        }
         ToolProgress mode = toolProgress.modeFor(ToolProgressSettings.key(message.providerId(), message.chatId()));
         if (!mode.showsTools()) {
             return null;
