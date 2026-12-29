@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fails when the docs drift from the product: every console page in the sidebar needs a section in
 # console.adoc and a screenshot in both themes, every diagram needs <title> and <desc>, every
-# image an page references must exist, every xref target must be a page that exists, and every
-# setting the security pages name must be in the generated configuration reference.
+# image an page references must exist, every xref target must be a page that exists, every
+# setting the security pages name must be in the generated configuration reference, and that
+# reference must show the generated table of every setting of the core agent.
 # Usage: scripts/check-docs-content.sh   (from anywhere; no build, no network)
 set -euo pipefail
 
@@ -60,6 +61,14 @@ while IFS= read -r ref; do
   page="${ref%%#*}"
   [ -e "$content/$page" ] || fail "xref to a page that does not exist: $ref"
 done < <(grep -rhoE 'xref:[^[]+' "$content"/*.adoc | sed 's/^xref://' | sort -u)
+
+while IFS= read -r table; do
+  [ -s "$content/$table" ] || fail "an include points at a file that does not exist: $table"
+done < <(grep -rhoE '^include::[^[]+' "$content"/*.adoc | sed 's/^include:://' | sort -u)
+
+for table in "$content"/includes/qlawkus-client_qlawkus.*.adoc; do
+  grep -qF "include::includes/${table##*/}[" "$content/config-reference.adoc" || fail "config-reference.adoc does not include ${table##*/}"
+done
 
 for guide in quickstart; do
   grep -q "^== .*[Ff]irst agent in " "$content/$guide.adoc" || fail "$guide.adoc has no 'first agent' guide"

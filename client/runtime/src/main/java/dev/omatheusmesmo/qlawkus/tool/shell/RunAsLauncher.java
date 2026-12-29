@@ -126,6 +126,8 @@ public class RunAsLauncher {
 
     private final Map<String, String> added = new ConcurrentHashMap<>();
 
+    private volatile Optional<CommandProxy> proxy = Optional.empty();
+
     @Inject
     public RunAsLauncher(ShellConfig config) {
         this(config.runAs().map(String::strip), System.getProperty("user.name", ""), SUDO_PATH, System.getenv(),
@@ -397,6 +399,16 @@ public class RunAsLauncher {
     void addVariable(String variable, String value) {
         requireVariable(variable, value);
         added.put(variable, value);
+    }
+
+    /** Points every command started from now on at {@code commandProxy}. A command can still choose to go around it. */
+    public void throughProxy(CommandProxy commandProxy) {
+        commandProxy.variables().forEach(this::addVariable);
+        proxy = Optional.of(commandProxy);
+    }
+
+    Optional<CommandProxy> proxy() {
+        return proxy;
     }
 
     /**
