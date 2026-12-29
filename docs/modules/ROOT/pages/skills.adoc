@@ -179,7 +179,7 @@ A selection is capped by `qlawkus.skill-hub.max-installs-per-call` (default 10).
 |Rule |What it does
 
 |https only |Plain `http://` links are refused by the outbound policy, on the first request and on every redirect.
-|No loopback, private or reserved targets |Every address a host resolves to is checked. Loopback, link-local, private (RFC 1918 and unique-local), carrier-grade NAT, `0.0.0.0/8` and multicast addresses are refused, including after a redirect. A redirect is followed at most three times, each hop resolved and checked again.
+|No loopback, private or reserved targets |Every address a host resolves to is checked. Loopback, link-local, private (RFC 1918 and unique-local), carrier-grade NAT, multicast and reserved addresses, and an IPv4 of those kinds inside a NAT64 or 6to4 address, are refused, including after a redirect. A redirect is followed at most three times, each hop resolved and checked again.
 |No credentials in URLs |A link carrying `user:password` is refused, and the password is never echoed back.
 |Size caps |A SKILL.md is capped at `max-skill-bytes` (default 256 KiB), an archive download at `archive.max-bytes` (10 MiB). Responses are read under the cap and the download stops at it.
 |Archive limits |`archive.max-entries` (500) and `archive.max-expanded-bytes` (20 MiB, declared and decompressed). Entries with absolute paths, backslashes, `..` segments, symlinks, hard links or encryption are refused before any skill is read.

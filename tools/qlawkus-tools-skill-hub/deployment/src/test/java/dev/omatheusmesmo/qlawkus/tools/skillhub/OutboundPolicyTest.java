@@ -5,9 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.UnknownHostException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,16 +20,17 @@ class OutboundPolicyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "127.0.0.1", "::1", "10.1.2.3", "172.16.0.9", "192.168.0.1", "169.254.169.254", "fe80::1",
-            "fd00::1", "100.64.1.1", "0.0.0.0", "224.0.0.1" })
-    void loopbackPrivateAndReservedAddressesAreRefused(String literal) throws UnknownHostException {
-        assertTrue(OutboundPolicy.isPrivate(InetAddress.getByName(literal)), literal);
+            "127.0.0.1", "[::1]", "10.1.2.3", "169.254.169.254", "100.64.1.1", "198.18.0.1", "240.0.0.1",
+            "[64:ff9b::a00:5]", "[2002:a00:5::]", "[64:ff9b::e000:1]" })
+    void loopbackPrivateAndReservedAddressesAreRefused(String host) {
+        assertThrows(IllegalArgumentException.class,
+                () -> new OutboundPolicy().check(URI.create("https://" + host + "/SKILL.md")), host);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "8.8.8.8", "1.1.1.1", "2606:4700:4700::1111" })
-    void publicAddressesAreAllowed(String literal) throws UnknownHostException {
-        assertFalse(OutboundPolicy.isPrivate(InetAddress.getByName(literal)), literal);
+    @ValueSource(strings = { "8.8.8.8", "1.1.1.1", "[2606:4700:4700::1111]" })
+    void publicAddressesAreAllowed(String host) {
+        assertDoesNotThrow(() -> new OutboundPolicy().check(URI.create("https://" + host + "/SKILL.md")), host);
     }
 
     @Test

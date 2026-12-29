@@ -38,6 +38,7 @@ class McpEndpointPolicyTest {
                 "http://10.0.0.5/mcp", "http://172.16.0.1/mcp", "http://192.168.1.1/mcp",
                 "http://169.254.169.254/latest/meta-data", "http://[fd00::1]/mcp", "http://[fe80::1]/mcp",
                 "http://100.64.0.1/mcp", "http://0.0.0.0/mcp", "http://[::ffff:127.0.0.1]/mcp",
+                "http://198.18.0.1/mcp", "http://[64:ff9b::a00:5]/mcp", "http://[2002:a00:5::]/mcp",
                 "http://internal.example/mcp")) {
             assertThrows(McpRegistryException.class, () -> policy(false).require(url), url);
         }

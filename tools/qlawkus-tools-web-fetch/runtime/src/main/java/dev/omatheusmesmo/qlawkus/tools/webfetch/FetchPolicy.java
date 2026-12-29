@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.http.PublicAddresses;
 import io.quarkus.arc.DefaultBean;
 
 /**
@@ -27,10 +28,6 @@ import io.quarkus.arc.DefaultBean;
 @ApplicationScoped
 @DefaultBean
 public class FetchPolicy {
-
-    private static final int FIRST_OCTET_RESERVED = 240;
-    private static final int UNIQUE_LOCAL_MASK = 0xfe;
-    private static final int UNIQUE_LOCAL_PREFIX = 0xfc;
 
     private final Set<String> blocked;
     private final boolean allowLoopback;
@@ -96,7 +93,7 @@ public class FetchPolicy {
                 throw new FetchRefusedException("Refused '" + uri + "': the address " + address.getHostAddress()
                         + " is blocked by qlawkus.web-fetch.blocked-domains.");
             }
-            if (isPrivate(address) && !(allowLoopback && address.isLoopbackAddress())) {
+            if (PublicAddresses.isPrivate(address) && !(allowLoopback && address.isLoopbackAddress())) {
                 throw new FetchRefusedException("Refused '" + uri + "': host '" + name + "' resolves to a private "
                         + "or loopback address (" + address.getHostAddress() + "). Only public hosts are fetched.");
             }
@@ -118,51 +115,5 @@ public class FetchPolicy {
             lower = lower.substring(1, lower.length() - 1);
         }
         return lower.endsWith(".") ? lower.substring(0, lower.length() - 1) : lower;
-    }
-
-    static boolean isPrivate(InetAddress address) {
-        if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress()
-                || address.isAnyLocalAddress() || address.isMulticastAddress()) {
-            return true;
-        }
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 4) {
-            return isReservedV4(bytes[0] & 0xff, bytes[1] & 0xff, bytes[2] & 0xff);
-        }
-        if ((bytes[0] & UNIQUE_LOCAL_MASK) == UNIQUE_LOCAL_PREFIX) {
-            return true;
-        }
-        if (isNat64(bytes)) {
-            return isReservedV4(bytes[12] & 0xff, bytes[13] & 0xff, bytes[14] & 0xff);
-        }
-        if ((bytes[0] & 0xff) == 0x20 && (bytes[1] & 0xff) == 0x02) {
-            return isReservedV4(bytes[2] & 0xff, bytes[3] & 0xff, bytes[4] & 0xff);
-        }
-        return false;
-    }
-
-    private static boolean isReservedV4(int first, int second, int third) {
-        return first == 0
-                || first == 127
-                || first >= FIRST_OCTET_RESERVED
-                || (first == 100 && second >= 64 && second <= 127)
-                || (first == 192 && second == 0 && third == 0)
-                || (first == 198 && (second == 18 || second == 19))
-                || first == 10
-                || (first == 172 && second >= 16 && second <= 31)
-                || (first == 192 && second == 168)
-                || (first == 169 && second == 254);
-    }
-
-    private static boolean isNat64(byte[] bytes) {
-        if (bytes[0] != 0 || bytes[1] != 0x64 || (bytes[2] & 0xff) != 0xff || bytes[3] != (byte) 0x9b) {
-            return false;
-        }
-        for (int i = 4; i < 12; i++) {
-            if (bytes[i] != 0) {
-                return false;
-            }
-        }
-        return true;
     }
 }
