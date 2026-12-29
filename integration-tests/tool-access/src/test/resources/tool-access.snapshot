@@ -1,110 +1,110 @@
-addAchievement	CREATE	INFERRED
-analyzeCodeQuality	READ	INFERRED
-appendRows	CREATE	DECLARED
-applyPatch	DELETE	DECLARED
-askOwner	READ	DECLARED
-authorizeMcpConnection	CREATE	DECLARED
-cancelCrew	UPDATE	DECLARED
-cancelScheduledTask	DELETE	INFERRED
-cancelWorker	DELETE	DECLARED
-checkAvailability	READ	INFERRED
-checkGoogleAuthorization	READ	INFERRED
-checkMyHealth	READ	DECLARED
-checkSecurity	READ	INFERRED
-closeSession	EXECUTE	FALLBACK
-configureHeartbeat	UPDATE	DECLARED
-configureMcpConnection	EXECUTE	FALLBACK
-createEmailDraft	CREATE	INFERRED
-createEvent	CREATE	INFERRED
-createSpecialist	CREATE	INFERRED
-crewStatus	READ	DECLARED
-deleteAchievement	DELETE	INFERRED
-deleteEvent	DELETE	INFERRED
-deleteFile	DELETE	INFERRED
-disconnectMcpAuthorization	DELETE	DECLARED
-downloadFile	READ	INFERRED
-downloadObject	READ	INFERRED
-editFile	UPDATE	INFERRED
-fetchUrl	READ	INFERRED
-findTraces	READ	INFERRED
-generateMarkdownReport	READ	INFERRED
-getEmail	READ	INFERRED
-getTrace	READ	INFERRED
-globFiles	READ	INFERRED
-grepFiles	READ	INFERRED
-heartbeatStatus	READ	DECLARED
-installSkill	CREATE	INFERRED
-installSkillFromText	CREATE	INFERRED
-installSkillsFromSource	CREATE	INFERRED
-jobOutput	READ	DECLARED
-jobStatus	READ	DECLARED
-killProcess	EXECUTE	FALLBACK
-listActiveProcesses	READ	INFERRED
-listBuckets	READ	INFERRED
-listCrewTemplates	READ	DECLARED
-listDriveFiles	READ	INFERRED
-listEmails	READ	INFERRED
-listEnvironment	READ	INFERRED
-listEvents	READ	INFERRED
-listFiles	READ	INFERRED
-listJobs	READ	DECLARED
-listMcpConnections	READ	INFERRED
-listMcpTools	READ	INFERRED
-listScheduleDestinations	READ	INFERRED
-listScheduledTasks	READ	INFERRED
-listSessions	READ	INFERRED
-listSkillSources	READ	INFERRED
-listSkillsInSource	READ	INFERRED
-listSpecialists	READ	INFERRED
-makeDirectory	CREATE	DECLARED
-mcpAuthorizationStatus	READ	DECLARED
-modifyEmailLabels	UPDATE	DECLARED
-noteToCrew	UPDATE	DECLARED
-openToolkit	READ	DECLARED
-proposeCrewTemplate	READ	DECLARED
-proposePermissionChange	READ	DECLARED
-publishSkill	CREATE	DECLARED
-queryLogs	READ	INFERRED
-queryMetrics	READ	INFERRED
-readFile	READ	INFERRED
-readSession	READ	INFERRED
-readSheet	READ	INFERRED
-registerArtifact	CREATE	DECLARED
-removeMcpConnection	DELETE	INFERRED
-replyToEmail	SEND	INFERRED
-respondWithVoice	READ	DECLARED
-retryWorker	EXECUTE	DECLARED
-runCommand	EXECUTE	INFERRED
-runCrewTemplate	EXECUTE	DECLARED
-runInstalledSkillScript	EXECUTE	INFERRED
-runLocalTests	EXECUTE	INFERRED
-runSkillScript	EXECUTE	INFERRED
-runSpecialists	READ	DECLARED
-scheduleTask	CREATE	INFERRED
-searchEmails	READ	INFERRED
-searchSkillHub	READ	INFERRED
-searchWeb	READ	INFERRED
-sendArtifact	SEND	INFERRED
-sendEmail	SEND	INFERRED
-sendInput	EXECUTE	DECLARED
-shareFile	SEND	INFERRED
-startCrew	EXECUTE	DECLARED
-startGoogleAuthorization	CREATE	DECLARED
-startJob	EXECUTE	DECLARED
-startSession	EXECUTE	FALLBACK
-stopJob	EXECUTE	DECLARED
-submitReview	SEND	DECLARED
-suggestFocusTime	READ	INFERRED
-testMcpConnection	READ	INFERRED
-trashEmail	DELETE	INFERRED
-trashFile	DELETE	INFERRED
-untrashEmail	UPDATE	INFERRED
-untrashFile	UPDATE	INFERRED
-updateCell	UPDATE	INFERRED
-updateEvent	UPDATE	INFERRED
-updateSkill	UPDATE	INFERRED
-uploadFile	CREATE	DECLARED
-uploadObject	UPDATE	DECLARED
-viewCrewTemplate	READ	DECLARED
-writeFile	UPDATE	INFERRED
-writeSheet	UPDATE	INFERRED
+addAchievement	CREATE	INFERRED	own	stays
+analyzeCodeQuality	READ	INFERRED	own	stays
+appendRows	CREATE	DECLARED	own	stays
+applyPatch	DELETE	DECLARED	own	stays
+askOwner	READ	DECLARED	own	stays
+authorizeMcpConnection	CREATE	DECLARED	own	stays
+cancelCrew	UPDATE	DECLARED	own	stays
+cancelScheduledTask	DELETE	INFERRED	own	stays
+cancelWorker	DELETE	DECLARED	own	stays
+checkAvailability	READ	INFERRED	outside	stays
+checkGoogleAuthorization	READ	INFERRED	own	stays
+checkMyHealth	READ	DECLARED	own	stays
+checkSecurity	READ	INFERRED	own	stays
+closeSession	EXECUTE	FALLBACK	own	stays
+configureHeartbeat	UPDATE	DECLARED	own	stays
+configureMcpConnection	EXECUTE	FALLBACK	own	leaves
+createEmailDraft	CREATE	INFERRED	own	stays
+createEvent	CREATE	INFERRED	own	leaves with attendeeEmails
+createSpecialist	CREATE	INFERRED	own	stays
+crewStatus	READ	DECLARED	outside	stays
+deleteAchievement	DELETE	INFERRED	own	stays
+deleteEvent	DELETE	INFERRED	own	stays
+deleteFile	DELETE	INFERRED	own	stays
+disconnectMcpAuthorization	DELETE	DECLARED	own	stays
+downloadFile	READ	INFERRED	outside	stays
+downloadObject	READ	INFERRED	outside	stays
+editFile	UPDATE	INFERRED	own	stays
+fetchUrl	READ	INFERRED	outside	stays
+findTraces	READ	INFERRED	own	stays
+generateMarkdownReport	READ	INFERRED	own	stays
+getEmail	READ	INFERRED	outside	stays
+getTrace	READ	INFERRED	own	stays
+globFiles	READ	INFERRED	own	stays
+grepFiles	READ	INFERRED	own	stays
+heartbeatStatus	READ	DECLARED	own	stays
+installSkill	CREATE	INFERRED	own	stays
+installSkillFromText	CREATE	INFERRED	own	stays
+installSkillsFromSource	CREATE	INFERRED	own	stays
+jobOutput	READ	DECLARED	own	stays
+jobStatus	READ	DECLARED	own	stays
+killProcess	EXECUTE	FALLBACK	own	stays
+listActiveProcesses	READ	INFERRED	own	stays
+listBuckets	READ	INFERRED	outside	stays
+listCrewTemplates	READ	DECLARED	own	stays
+listDriveFiles	READ	INFERRED	outside	stays
+listEmails	READ	INFERRED	outside	stays
+listEnvironment	READ	INFERRED	own	stays
+listEvents	READ	INFERRED	outside	stays
+listFiles	READ	INFERRED	own	stays
+listJobs	READ	DECLARED	own	stays
+listMcpConnections	READ	INFERRED	own	stays
+listMcpTools	READ	INFERRED	own	stays
+listScheduleDestinations	READ	INFERRED	own	stays
+listScheduledTasks	READ	INFERRED	own	stays
+listSessions	READ	INFERRED	own	stays
+listSkillSources	READ	INFERRED	outside	stays
+listSkillsInSource	READ	INFERRED	outside	stays
+listSpecialists	READ	INFERRED	own	stays
+makeDirectory	CREATE	DECLARED	own	stays
+mcpAuthorizationStatus	READ	DECLARED	own	stays
+modifyEmailLabels	UPDATE	DECLARED	own	stays
+noteToCrew	UPDATE	DECLARED	own	stays
+openToolkit	READ	DECLARED	own	stays
+proposeCrewTemplate	READ	DECLARED	own	stays
+proposePermissionChange	READ	DECLARED	own	stays
+publishSkill	CREATE	DECLARED	own	leaves
+queryLogs	READ	INFERRED	own	stays
+queryMetrics	READ	INFERRED	own	stays
+readFile	READ	INFERRED	own	stays
+readSession	READ	INFERRED	own	stays
+readSheet	READ	INFERRED	outside	stays
+registerArtifact	CREATE	DECLARED	own	stays
+removeMcpConnection	DELETE	INFERRED	own	stays
+replyToEmail	SEND	INFERRED	own	leaves
+respondWithVoice	READ	DECLARED	own	stays
+retryWorker	EXECUTE	DECLARED	own	stays
+runCommand	EXECUTE	INFERRED	own	leaves
+runCrewTemplate	EXECUTE	DECLARED	own	stays
+runInstalledSkillScript	EXECUTE	INFERRED	own	leaves
+runLocalTests	EXECUTE	INFERRED	own	leaves
+runSkillScript	EXECUTE	INFERRED	own	leaves
+runSpecialists	READ	DECLARED	outside	stays
+scheduleTask	CREATE	INFERRED	own	stays
+searchEmails	READ	INFERRED	outside	stays
+searchSkillHub	READ	INFERRED	outside	stays
+searchWeb	READ	INFERRED	outside	stays
+sendArtifact	SEND	INFERRED	own	stays
+sendEmail	SEND	INFERRED	own	leaves
+sendInput	EXECUTE	DECLARED	own	leaves
+shareFile	SEND	INFERRED	own	leaves
+startCrew	EXECUTE	DECLARED	own	stays
+startGoogleAuthorization	CREATE	DECLARED	own	stays
+startJob	EXECUTE	DECLARED	own	leaves
+startSession	EXECUTE	FALLBACK	own	leaves
+stopJob	EXECUTE	DECLARED	own	stays
+submitReview	SEND	DECLARED	own	leaves
+suggestFocusTime	READ	INFERRED	outside	stays
+testMcpConnection	READ	INFERRED	own	stays
+trashEmail	DELETE	INFERRED	own	stays
+trashFile	DELETE	INFERRED	own	stays
+untrashEmail	UPDATE	INFERRED	own	stays
+untrashFile	UPDATE	INFERRED	own	stays
+updateCell	UPDATE	INFERRED	own	stays
+updateEvent	UPDATE	INFERRED	own	leaves
+updateSkill	UPDATE	INFERRED	own	stays
+uploadFile	CREATE	DECLARED	own	stays
+uploadObject	UPDATE	DECLARED	own	leaves
+viewCrewTemplate	READ	DECLARED	own	stays
+writeFile	UPDATE	INFERRED	own	stays
+writeSheet	UPDATE	INFERRED	own	stays

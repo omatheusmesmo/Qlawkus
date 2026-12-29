@@ -1,9 +1,7 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,13 +18,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.Content;
-import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
-import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
 
 /**
  * Holds a call that would reach a web address the model put together after it was shown content from outside. A page, an
@@ -59,38 +55,23 @@ public class UnseenAddressGuard {
     public static final Set<String> HANDOVERS = Set.of("runSpecialists", "startCrew", "runCrewTemplate", "retryWorker",
             "scheduleTask", "configureHeartbeat", "createSpecialist");
 
-    private static final int MAX_CONVERSATIONS = 32;
     private static final Set<String> PAGES = Set.of("webfetch", "websearch");
-    private static final Set<String> OUTSIDE = Set.of("webfetch", "websearch", "gmail", "calendar", "drive", "sheets",
-            "storage", "skillhub", "specialists", ToolGroups.EXTERNAL);
     private static final Pattern ADDRESS = Pattern.compile("https?://[^\\s\"'<>|;`\\\\]+", Pattern.CASE_INSENSITIVE);
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final boolean enabled;
     private final ToolAccessRegistry access;
-    private final Map<String, List<ChatMessage>> contexts = Collections.synchronizedMap(
-            new LinkedHashMap<>(16, 0.75f, true) {
-                @Override
-                protected boolean removeEldestEntry(Map.Entry<String, List<ChatMessage>> eldest) {
-                    return size() > MAX_CONVERSATIONS;
-                }
-            });
+    private final OutsideContent outside;
 
     @Inject
-    public UnseenAddressGuard(ApprovalConfig config, ToolAccessRegistry access) {
-        this(config.holdUnseenAddresses(), access);
+    public UnseenAddressGuard(ApprovalConfig config, ToolAccessRegistry access, OutsideContent outside) {
+        this(config.holdUnseenAddresses(), access, outside);
     }
 
-    UnseenAddressGuard(boolean enabled, ToolAccessRegistry access) {
+    UnseenAddressGuard(boolean enabled, ToolAccessRegistry access, OutsideContent outside) {
         this.enabled = enabled;
         this.access = access;
-    }
-
-    /** Records the messages about to be sent to the model in this conversation. */
-    public void shown(Object memoryId, List<ChatMessage> context) {
-        if (enabled) {
-            contexts.put(String.valueOf(memoryId), List.copyOf(context));
-        }
+        this.outside = outside;
     }
 
     /** Whether this call has to wait for the owner because of an address in its arguments. */
@@ -103,11 +84,11 @@ public class UnseenAddressGuard {
         if (addresses.isEmpty()) {
             return false;
         }
-        List<ChatMessage> context = contexts.get(String.valueOf(memoryId));
+        List<ChatMessage> context = outside.contextOf(memoryId).orElse(null);
         if (context == null) {
             return true;
         }
-        return context.stream().anyMatch(this::isOutside)
+        return context.stream().anyMatch(outside::isOutside)
                 && !addresses.stream().allMatch(address -> isKnown(address, context, linksCount));
     }
 
@@ -119,35 +100,18 @@ public class UnseenAddressGuard {
                     callArguments.put(String.valueOf(call.id()), String.join("\n", addressesIn(call.arguments())));
                 }
             } else if (message instanceof UserMessage user) {
-                String text = textOf(user);
+                String text = OutsideContent.textOf(user);
                 if (!text.startsWith(ApprovalResumePrompt.HEADER) && mentions(text, address)) {
                     return true;
                 }
-            } else if (linksCount && message instanceof ToolExecutionResultMessage result && PAGES.contains(groupOf(result))
+            } else if (linksCount && message instanceof ToolExecutionResultMessage result
+                    && PAGES.contains(outside.groupOf(result))
                     && !mentions(callArguments.getOrDefault(String.valueOf(result.id()), ""), address)
                     && mentions(result.text(), address)) {
                 return true;
             }
         }
         return false;
-    }
-
-    private boolean isOutside(ChatMessage message) {
-        return message instanceof ToolExecutionResultMessage result && OUTSIDE.contains(groupOf(result));
-    }
-
-    private String groupOf(ToolExecutionResultMessage result) {
-        return access.entry(result.toolName()).map(ToolGroups::of).orElse(ToolGroups.EXTERNAL);
-    }
-
-    private static String textOf(UserMessage message) {
-        StringBuilder text = new StringBuilder();
-        for (Content content : message.contents()) {
-            if (content instanceof TextContent part) {
-                text.append(part.text()).append('\n');
-            }
-        }
-        return text.toString();
     }
 
     /** Whether the text holds the address as a whole, or as the start of a longer one, with or without its scheme. */

@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 
 /**
  * Model-facing tools for listing, viewing, proposing, and running saved crew templates. Proposals always create an
@@ -130,6 +131,7 @@ public class CrewTemplateTools implements FollowUpTools {
     @Tool("Run an owner-confirmed crew template in the background. Unconfirmed drafts cannot be run. "
             + "Supply a value (up to 200 characters) for every placeholder declared on the template; values are "
             + "passed as data inside the Inputs block. Returns at once with the crew id.")
+    @ToolEgress(false)
     public String runCrewTemplate(
             @P("Confirmed crew template id from listCrewTemplates.") String id,
             @P(value = "Placeholder values keyed by placeholder name.", required = false) Map<String, String> values) {

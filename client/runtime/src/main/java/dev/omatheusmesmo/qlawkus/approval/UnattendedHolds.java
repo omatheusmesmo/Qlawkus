@@ -6,7 +6,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 
 /**
- * Carries the reason an unattended call was held from the requirement that decided it to the approval
+ * Carries the reason a call was held from the requirement or the guard that decided it to the approval
  * service that records the request. The requirement counts the hold; the service logs it next to the request
  * id and whether that request was reused, which only the service knows.
  *
@@ -17,10 +17,20 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
  */
 public final class UnattendedHolds {
 
+    static final String REASON_OUTSIDE_CONTENT = "outside_content";
+
     private static final ThreadLocal<Hold> CURRENT = new ThreadLocal<>();
 
-    /** The conversation kind that made the call and the reason it was held. */
-    public record Hold(String source, String reason) {
+    /**
+     * The conversation kind that made the call and the reason it was held.
+     *
+     * @param readWith the tool that read the outside content the call was held for, or {@code null}
+     */
+    public record Hold(String source, String reason, String readWith) {
+
+        public Hold(String source, String reason) {
+            this(source, reason, null);
+        }
     }
 
     private UnattendedHolds() {
@@ -31,6 +41,12 @@ public final class UnattendedHolds {
         String source = sourceOf(memoryId);
         meters.unattendedHold(source, reason);
         CURRENT.set(new Hold(source, reason));
+    }
+
+    /** Counts one call held because its turn read outside content, and keeps it like {@link #record}. */
+    public static void recordExposure(AgentMeters meters, String toolName, Optional<String> readWith) {
+        meters.exposureAsk(toolName);
+        CURRENT.set(new Hold(null, REASON_OUTSIDE_CONTENT, readWith.orElse(null)));
     }
 
     static Optional<Hold> take() {

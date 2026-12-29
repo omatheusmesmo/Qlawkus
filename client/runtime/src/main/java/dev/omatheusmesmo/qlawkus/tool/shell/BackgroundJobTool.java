@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 
 /**
  * Runs long commands, such as a build or a test run, in the background: {@code startJob} returns at once with an id,
@@ -95,6 +96,7 @@ public class BackgroundJobTool implements ApprovalSummary, FollowUpTools {
 
     @Tool("Stop a background job and every process it started. A job that already ended keeps its outcome.")
     @ToolAccess(AccessClass.EXECUTE)
+    @ToolEgress(false)
     public JobInfo stopJob(@P("The id startJob returned") String id) {
         return jobs.stop(delivery.memoryId(), id);
     }

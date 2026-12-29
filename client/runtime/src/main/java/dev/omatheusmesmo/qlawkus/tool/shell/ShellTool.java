@@ -32,6 +32,7 @@ import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import io.quarkus.logging.Log;
 
 @QlawTool
@@ -386,6 +387,7 @@ public class ShellTool implements ApprovalSummary {
 
     @Tool("Kill a running process by PID. Use listActiveProcesses to find the PID first. " +
             "Parameter: pid (required) — the process ID to kill")
+    @ToolEgress(false)
     public CommandResult killProcess(long pid) {
         TrackedProcess tracked = activeProcesses.get(pid);
         if (tracked == null) {

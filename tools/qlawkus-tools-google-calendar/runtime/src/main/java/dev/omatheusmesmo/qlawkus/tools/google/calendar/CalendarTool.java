@@ -37,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.calendar.model.CalendarEvent;
@@ -159,6 +160,7 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
     }
 
     @Tool("Create a Google Calendar event, once or repeating.")
+    @ToolEgress(onlyWith = "attendeeEmails")
     public String createEvent(
             @P("Event title or summary") String summary,
             @P("Start time in ISO-8601 format, e.g. 2026-05-10T14:00:00-03:00, or a plain date such as 2026-05-10 for an all-day event") String startTime,
@@ -250,6 +252,7 @@ public class CalendarTool implements ApprovalSummary, ConditionalTool {
             + "Give only the fields to change; attendeeEmails replaces the whole guest list, and moving an event "
             + "needs both startTime and endTime. Guests are notified. The owner approves the change and sees "
             + "currentTitle, and the call is refused when it is not the title of that event.")
+    @ToolEgress
     public String updateEvent(
             @P("An occurrence ID (shown by listEvents) changes only that occurrence; the series ID changes every occurrence.") String eventId,
             @P("The event's current title exactly as listEvents shows it") String currentTitle,

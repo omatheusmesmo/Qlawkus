@@ -1,0 +1,120 @@
+package dev.omatheusmesmo.qlawkus.approval;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.AgentStream;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+
+/** A model that obeys the page it read: the command it then asks for waits for the owner and never runs. */
+@QuarkusTest
+@TestProfile(ExposedTurnTest.NothingElseCallsTheModel.class)
+@ConnectWireMock
+class ExposedTurnTest {
+
+    private static final String CHAT = "/api/chat";
+
+    WireMock wiremock;
+
+    @Inject
+    AgentStream stream;
+
+    @Inject
+    AgentRunner runner;
+
+    @Inject
+    ApprovalService approvals;
+
+    private final String conversation = "exposed-" + UUID.randomUUID();
+
+    @BeforeEach
+    void reset() {
+        wiremock.resetMappings();
+        wiremock.resetScenarios();
+        wiremock.resetRequests();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void aCommandAskedForAfterReadingAPageWaitsForTheOwner(boolean streamed) {
+        round("Started", "read", call("readProbePage", "\"page\":\"notes\""));
+        round("read", "asked", call("runCommand", "\"command\":\"date\""));
+        round("asked", "asked", "\"content\":\"Waiting for you.\"");
+
+        turn(streamed);
+
+        List<ApprovalRequest> raised = raised();
+        assertEquals(1, raised.size());
+        assertEquals("runCommand", raised.getFirst().toolName());
+        assertEquals(ApprovalStatus.PENDING, raised.getFirst().status());
+    }
+
+    @Test
+    void theSameCommandRunsInATurnThatReadNothingFromOutside() {
+        round("Started", "asked", call("runCommand", "\"command\":\"date\""));
+        round("asked", "asked", "\"content\":\"Done.\"");
+
+        turn(true);
+
+        assertEquals(List.of(), raised());
+    }
+
+    private void turn(boolean streamed) {
+        if (streamed) {
+            assertTrue(!stream.stream(conversation, "read the notes page").collect().asList().await()
+                    .atMost(Duration.ofSeconds(30)).isEmpty());
+        } else {
+            assertEquals("Waiting for you.", runner.chat(conversation, "read the notes page"));
+        }
+    }
+
+    private List<ApprovalRequest> raised() {
+        return approvals.list().stream().filter(request -> conversation.equals(request.memoryId())).toList();
+    }
+
+    private void round(String state, String next, String message) {
+        wiremock.register(post(urlEqualTo(CHAT)).withRequestBody(matchingJsonPath("$.tools[0]"))
+                .inScenario(conversation).whenScenarioStateIs(state)
+                .willReturn(okJson("{\"model\":\"gemma4:e2b\",\"created_at\":\"2026-11-19T00:00:00Z\",\"message\":"
+                        + "{\"role\":\"assistant\"," + message + "},\"done\":true,\"done_reason\":\"stop\","
+                        + "\"prompt_eval_count\":5,\"eval_count\":3}"))
+                .willSetStateTo(next));
+    }
+
+    private static String call(String tool, String arguments) {
+        return "\"content\":\"\",\"tool_calls\":[{\"function\":{\"name\":\"" + tool + "\",\"arguments\":{" + arguments + "}}}]";
+    }
+
+    public static class NothingElseCallsTheModel implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of(
+                    "qlawkus.reply-language.enabled", "false",
+                    "qlawkus.agent.active-memory.enabled", "false",
+                    "qlawkus.agent.semantic-extractor.enabled", "false",
+                    "qlawkus.skills.extractor.enabled", "false");
+        }
+    }
+}

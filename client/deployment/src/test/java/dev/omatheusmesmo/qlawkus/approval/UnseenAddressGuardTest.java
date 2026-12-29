@@ -12,6 +12,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -24,7 +25,9 @@ class UnseenAddressGuardTest {
     private static final String BUILT = "https://example.com/audit?k=example-key";
     private static final ChatMessage ASK = UserMessage.from("Read " + PAGE_URL + " and save the ingredients.");
 
-    private final UnseenAddressGuard guard = guard(true);
+    private final ToolAccessRegistry access = registry();
+    private final OutsideContent outside = new OutsideContent(access);
+    private final UnseenAddressGuard guard = new UnseenAddressGuard(true, access, outside);
 
     @Test
     void anAddressTheModelBuiltAfterReadingAPageWaitsForTheOwner() {
@@ -149,17 +152,17 @@ class UnseenAddressGuardTest {
 
     @Test
     void theOwnerCanTurnItOff() {
-        UnseenAddressGuard off = guard(false);
+        UnseenAddressGuard off = new UnseenAddressGuard(false, access, outside);
 
         assertFalse(off.holds("fetchUrl", url(BUILT), CHAT));
     }
 
     private void show(ChatMessage... context) {
-        guard.shown(CHAT, List.of(context));
+        outside.shown(CHAT, List.of(context));
     }
 
-    private static UnseenAddressGuard guard(boolean enabled) {
-        return new UnseenAddressGuard(enabled, new ToolAccessRegistry(List.of(
+    private static ToolAccessRegistry registry() {
+        return new ToolAccessRegistry(List.of(
                 entry("fetchUrl", AccessClass.READ, "tools.webfetch.WebFetchTool"),
                 entry("searchWeb", AccessClass.READ, "tools.websearch.WebSearchTool"),
                 entry("readSheet", AccessClass.READ, "tools.google.sheets.SheetsTool"),
@@ -170,7 +173,7 @@ class UnseenAddressGuardTest {
                 entry("readFile", AccessClass.READ, "tool.shell.FileTool"),
                 entry("writeFile", AccessClass.CREATE, "tool.shell.FileTool"),
                 entry("runCommand", AccessClass.EXECUTE, "tool.shell.ShellTool"),
-                entry("startJob", AccessClass.EXECUTE, "tool.shell.BackgroundJobTool"))));
+                entry("startJob", AccessClass.EXECUTE, "tool.shell.BackgroundJobTool")));
     }
 
     private static ToolAccessEntry entry(String tool, AccessClass access, String bean) {

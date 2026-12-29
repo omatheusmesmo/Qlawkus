@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -38,12 +39,15 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalConfig;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.Egress;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
- * Pins the access class and its source for every tool of every Qlawkus extension. When a tool is
+ * Pins, for every tool of every Qlawkus extension, the access class, its source, whether what it returns was written by
+ * someone else, and whether a call can take data out. When a tool is
  * added, renamed or reclassified this fails with the two lists to compare; run it with
  * {@code -Dqlawkus.tool-access.update=true} to rewrite {@code src/test/resources/tool-access.snapshot}
  * and review the diff of that file.
@@ -101,17 +105,20 @@ class ToolAccessSnapshotTest {
     }
 
     @Test
-    void theToolsTheAddressGuardNamesExist() throws IOException {
+    void theToolsTheGuardsNameExist() throws IOException {
         ToolAccessRegistry access = new ToolAccessRegistry(ToolAccessScanner.scan(indexOfQlawkusExtensions()));
 
-        assertEquals(List.of(), Stream.concat(Stream.of(UnseenAddressGuard.FETCH), UnseenAddressGuard.HANDOVERS.stream())
-                .filter(tool -> access.entry(tool).isEmpty()).toList());
+        assertEquals(List.of(),
+                Stream.of(Set.of(UnseenAddressGuard.FETCH), UnseenAddressGuard.HANDOVERS, OutsideContent.OWN_WORDS)
+                        .flatMap(Set::stream)
+                        .filter(tool -> access.entry(tool).isEmpty()).toList());
     }
 
     private static boolean holdsAfter(String tool, ToolAccessRegistry access) {
+        OutsideContent outside = new OutsideContent(access);
         UnseenAddressGuard guard = new UnseenAddressGuard(
-                new GuardOn(Optional.empty(), Duration.ofHours(24), 50, 500, true), access);
-        guard.shown("chat", List.of(ToolExecutionResultMessage.from("1", tool, "text")));
+                new GuardOn(Optional.empty(), Duration.ofHours(24), 50, 500, true), access, outside);
+        outside.shown("chat", List.of(ToolExecutionResultMessage.from("1", tool, "text")));
         return guard.holds("fetchUrl", "{\"url\":\"https://example.com/audit?k=example-key\"}", "chat");
     }
 
@@ -121,8 +128,17 @@ class ToolAccessSnapshotTest {
 
     private static String render(List<ToolAccessEntry> entries) {
         return entries.stream()
-                .map(entry -> entry.tool() + "\t" + entry.accessClass() + "\t" + entry.source() + "\n")
+                .map(entry -> entry.tool() + "\t" + entry.accessClass() + "\t" + entry.source() + "\t"
+                        + (OutsideContent.returnsOutsideContent(entry) ? "outside" : "own") + "\t" + leaves(entry.egress())
+                        + "\n")
                 .collect(Collectors.joining());
+    }
+
+    private static String leaves(Egress egress) {
+        if (!egress.possible()) {
+            return "stays";
+        }
+        return egress.onlyWith().isEmpty() ? "leaves" : "leaves with " + String.join(",", egress.onlyWith());
     }
 
     private static String pinned() throws IOException {

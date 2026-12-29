@@ -9,9 +9,9 @@ import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TurnContextChatMemory;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.cognition.CurrentTime;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuardChatMemory;
@@ -25,7 +25,7 @@ import io.quarkiverse.langchain4j.compaction.CompactionProfiles;
  * ledger on every round.
  * A {@link RereadGuardChatMemory} sits under it, where the messages are the ones the model gets but still without that
  * context, and learns which file reads the request shows in full. It is there with the guard off too, for the pointers
- * a conversation already stored. The same place tells the {@link UnseenAddressGuard} what the model was shown.
+ * a conversation already stored. The same place tells {@link OutsideContent} what the model was shown.
  */
 @ApplicationScoped
 public class RoutingChatMemoryProvider implements ChatMemoryProvider {
@@ -39,7 +39,7 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
     private final TaskLedgers ledgers;
     private final CurrentTime time;
     private final RereadGuard rereads;
-    private final UnseenAddressGuard addresses;
+    private final OutsideContent outside;
     private final ReplyLanguageResolver languages;
 
     @Inject
@@ -50,7 +50,7 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
             TaskLedgers ledgers,
             CurrentTime time,
             RereadGuard rereads,
-            UnseenAddressGuard addresses,
+            OutsideContent outside,
             ReplyLanguageResolver languages) {
         this.compactionProfiles = compactionProfiles;
         this.store = store;
@@ -58,13 +58,13 @@ public class RoutingChatMemoryProvider implements ChatMemoryProvider {
         this.ledgers = ledgers;
         this.time = time;
         this.rereads = rereads;
-        this.addresses = addresses;
+        this.outside = outside;
         this.languages = languages;
     }
 
     @Override
     public ChatMemory get(Object memoryId) {
-        return new TurnContextChatMemory(new RereadGuardChatMemory(route(memoryId), rereads, addresses::shown),
+        return new TurnContextChatMemory(new RereadGuardChatMemory(route(memoryId), rereads, outside::shown),
                 ledgers, () -> now(memoryId));
     }
 

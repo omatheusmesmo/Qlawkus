@@ -33,12 +33,18 @@ Text someone other than the owner wrote reaches the model inside a block that sa
 What the tool says about the text goes in the preamble: inside the block the model reads it as the third party speaking. A confirmation that repeats a title, a file name or a sender carries third-party text too.
 The upstream `ToolOutputGuardrail` was considered and not used: it sees the finished result, where the words of the tool and those of the third party can no longer be told apart.
 
+## Exposure guard (`guard.ExposureGuard`)
+
+`ApprovalToolExecutor` takes a `CallHold` beside the per-tool predicate: a hold is decided for one call, so the tool itself stays ungated. `CallHolds` asks the two guards, this one first because its reason goes on the card (`UnattendedHolds.recordExposure`).
+There is no "exposed" flag to keep in step: `OutsideContent.sinceTheOwnerWrote` walks the context of the last request backwards to the owner's last message. A `ProgramMessage` or a derived message does not end the walk, so a resumed turn stays exposed. A new message the program writes needs its constant there, or it would clear the exposure.
+Whether a tool takes data out is `Egress`: `SEND` and `EXECUTE` do, others do not, and `@ToolEgress` on the method corrects that (`onlyWith` names arguments, which the build checks). `ToolAccessSnapshotTest` pins it, and whether the result counts as outside content, for every tool: review both columns when a tool is added.
+Search and page reading are left out on purpose: one search and three results would be three approvals. The address guard covers the address the model built.
+
 ## Address guard (`UnseenAddressGuard`)
 
-`ApprovalToolExecutor` takes a `CallHold` beside the per-tool predicate: a hold is decided from the arguments, so the tool itself stays ungated. `UnseenAddressGuard` is the only one.
-Its evidence is the exact context of the last request, handed over by `RereadGuardChatMemory` through `RoutingChatMemoryProvider` (`view` on the sync path, `messages()` on the streaming path), so a new chat memory must keep that wrapper; a conversation the guard was never shown is held.
+Its evidence is the exact context of the last request, which `OutsideContent` keeps. It is handed over by `RereadGuardChatMemory` through `RoutingChatMemoryProvider` (`view` on the sync path, `messages()` on the streaming path), so a new chat memory must keep that wrapper; a conversation the guard was never shown is held.
 An address counts as known only from text the model could not have written: owner messages (not the one starting with `ApprovalResumePrompt.HEADER`, which quotes the held call) and, for `FETCH` and `HANDOVERS`, page and search results whose own call did not carry it. Never add a source the model can write to (a sheet, an event, a crew report) to `PAGES`: it could store an address and read it back.
-`HANDOVERS` lists the tools whose text becomes a user message in another turn. A new tool that starts a turn goes there, and a new tool group that returns text from outside goes in `OUTSIDE`. `ToolAccessSnapshotTest` checks both lists against the real tools.
+`HANDOVERS` lists the tools whose text becomes a user message in another turn. A new tool that starts a turn goes there, and a new tool group that returns text from outside goes in `OutsideContent.GROUPS`. `ToolAccessSnapshotTest` checks both lists against the real tools.
 
 ## Access classes (`client/runtime/.../tool/access`, `ToolAccessScanner` in `client/deployment`)
 

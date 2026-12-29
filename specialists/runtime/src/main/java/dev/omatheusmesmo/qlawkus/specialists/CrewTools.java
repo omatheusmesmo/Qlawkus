@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 
 @QlawTool(capturePayload = false)
 @ApplicationScoped
@@ -70,6 +71,7 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
             + "It returns at once and notifies the owner when every worker has finished, so do not wait or poll. "
             + "A worker sees only its own brief and none of the owner's memory unless its task lists memory. "
             + "A crew waits in a queue while others run; when the queue is full the start is refused.")
+    @ToolEgress(false)
     public String startCrew(@P("Short title shown to the owner.") String title,
             @P("The tasks, one worker each.") List<CrewTask> tasks) {
         if (insideWorker()) {
@@ -155,6 +157,7 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
 
     @ToolAccess(AccessClass.EXECUTE)
     @Tool("Retry one worker that ended FAILED or TIMEOUT with the same grant and an optional note.")
+    @ToolEgress(false)
     public String retryWorker(
             @P("The crew id.") String id,
             @P("The worker name.") String worker,

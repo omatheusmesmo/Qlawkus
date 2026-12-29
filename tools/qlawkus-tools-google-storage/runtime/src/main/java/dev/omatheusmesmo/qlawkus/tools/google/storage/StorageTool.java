@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiDiagnostics;
 import dev.omatheusmesmo.qlawkus.tools.google.auth.GoogleApiExecutor;
 import dev.omatheusmesmo.qlawkus.tools.google.storage.model.StorageBucket;
@@ -78,6 +79,7 @@ public class StorageTool implements ConditionalTool {
 
     @ToolAccess(AccessClass.UPDATE)
     @Tool("Upload a text object to a Google Cloud Storage bucket. Provide bucket name, object name, and text content.")
+    @ToolEgress
     public String uploadObject(
             @P("GCS bucket name") String bucketName,
             @P("Object name (key), e.g. 'reports/daily.txt'") String objectName,

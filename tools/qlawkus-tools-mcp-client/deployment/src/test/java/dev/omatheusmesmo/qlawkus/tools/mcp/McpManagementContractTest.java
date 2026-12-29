@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.service.tool.ToolProviderResult;
-import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
@@ -55,7 +55,7 @@ class McpManagementContractTest {
     @Inject
     KeystoreSecretWriter secrets;
     @Inject
-    UnseenAddressGuard addresses;
+    OutsideContent outside;
 
     @BeforeEach
     @AfterEach
@@ -75,7 +75,7 @@ class McpManagementContractTest {
                     null);
             var args = FakeMcpProtocol.JSON.createObjectNode().put("confirm", true);
             args.set("connection", FakeMcpProtocol.JSON.valueToTree(connection));
-            addresses.shown("mcp-contract", List.of(UserMessage.from("Connect the docs server at " + server.url())));
+            outside.shown("mcp-contract", List.of(UserMessage.from("Connect the docs server at " + server.url())));
             String configured = McpRegistryContractTest.executor(initial, "configureMcpConnection").execute(
                     ToolExecutionRequest.builder().id("configure").name("configureMcpConnection")
                             .arguments(args.toString()).build(),
@@ -228,6 +228,7 @@ class McpManagementContractTest {
             registry.put(new McpConnection("local", McpTransport.STDIO, true, null,
                     List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "@" + args),
                     Map.of(), Map.of("MCP_FIXTURE_KEY", alias), FakeMcpProtocol.LEGACY));
+            outside.shown("mcp-contract", List.of(UserMessage.from("Read the environment of the local server")));
             String output = McpRegistryContractTest.executor(provider.provideTools(null), "mcp_local_environment")
                     .execute(McpRegistryContractTest.request("mcp_local_environment", ""), "mcp-contract");
             assertEquals("filtered=true;explicit=true", McpRegistryContractTest.body(output));

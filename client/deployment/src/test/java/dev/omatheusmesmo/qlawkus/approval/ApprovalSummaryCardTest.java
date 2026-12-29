@@ -213,6 +213,19 @@ class ApprovalSummaryCardTest {
     }
 
     @Test
+    void theContextNamesTheReadThatHeldTheCall() {
+        UnattendedHolds.recordExposure(AgentMeters.disabled(), "sendEmail", Optional.of("getEmail"));
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        assertEquals("Asked in chat. Held because the agent read content from outside (getEmail) before asking for this.",
+                cards.get(0).lines().get(1).value());
+
+        UnattendedHolds.recordExposure(AgentMeters.disabled(), "sendEmail", Optional.empty());
+        service.requestApproval("sendEmail", "{\"to\":\"b@c.d\"}", "telegram:42", ORIGIN);
+        assertEquals("Asked in chat. Held because the agent read content from outside before asking for this.",
+                cards.get(1).lines().get(1).value());
+    }
+
+    @Test
     void anOwnerActionReadsThroughItsOwnDescription() {
         ownerActions.add(new OwnerAction() {
             @Override

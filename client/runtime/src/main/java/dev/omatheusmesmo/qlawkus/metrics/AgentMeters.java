@@ -158,6 +158,8 @@ public class AgentMeters {
     /** The {@code reason} tag of {@link #APPROVAL_UNATTENDED} for a tool the build did not classify, held in read-only mode. */
     public static final String UNATTENDED_REASON_UNCLASSIFIED = "unclassified";
 
+    public static final String EXPOSURE_ASKS = "qlawkus.guard.exposure.asks";
+
     public static final String CREW_RUNS = "qlawkus.crew.runs";
     public static final String CREW_DURATION = "qlawkus.crew.duration";
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
@@ -558,6 +560,13 @@ public class AgentMeters {
     public void unattendedHold(String source, String reason) {
         if (registry != null) {
             registry.counter(APPROVAL_UNATTENDED, Tags.of(TAG_SOURCE, source, TAG_REASON, reason)).increment();
+        }
+    }
+
+    /** Counts one call that waits for the owner because its turn read outside content, by the tool that was called. */
+    public void exposureAsk(String tool) {
+        if (registry != null) {
+            registry.counter(EXPOSURE_ASKS, Tags.of(TAG_TOOL, tool)).increment();
         }
     }
 

@@ -27,6 +27,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.logging.Log;
@@ -252,6 +253,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             Publish one of your own skills so it can be shared: renders it to a SKILL.md under the \
             configured publish directory. This does NOT push to any registry - the owner reviews the file \
             and pushes it from the host. Honors the same HITL/YOLO approval mode as install.""")
+    @ToolEgress
     public String publishSkill(
             @P("The exact name of a skill in your procedural memory to publish") String name,
             @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
