@@ -43,7 +43,7 @@ import io.quarkus.test.junit.TestProfile;
 @QuarkusTest
 @TestProfile(RecalledOutsideTurnTest.OnlyTheTurnCallsTheModel.class)
 @ConnectWireMock
-class RecalledOutsideTurnTest {
+public class RecalledOutsideTurnTest {
 
     WireMock wiremock;
 
