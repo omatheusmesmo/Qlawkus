@@ -13,7 +13,7 @@
 # Env:   OLD_VOLUME (qlawkus_pgdata)  NEW_VOLUME (qlawkus_postgres)
 #        DUMP_DIR (${XDG_STATE_HOME:-~/.local/state}/qlawkus/pg-migration-<timestamp>, outside the
 #                  repository so a dump is never committed by accident)
-#        OLD_IMAGE (pgvector/pgvector:pg17)  NEW_IMAGE (pgvector/pgvector:0.8.7-pg19, as the compose files)
+#        OLD_IMAGE (pgvector/pgvector:pg17)  NEW_IMAGE (pgvector/pgvector:1.0.0-pg19-bookworm, as the compose files)
 #        POSTGRES_USER / POSTGRES_PASSWORD / POSTGRES_DB (shell overrides the Compose .env)
 set -euo pipefail
 
@@ -21,7 +21,7 @@ OLD_VOLUME="${OLD_VOLUME:-qlawkus_pgdata}"
 NEW_VOLUME="${NEW_VOLUME:-qlawkus_postgres}"
 DUMP_DIR="${DUMP_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/qlawkus/pg-migration-$(date +%Y%m%d-%H%M%S)}"
 OLD_IMAGE="${OLD_IMAGE:-pgvector/pgvector:pg17}"
-NEW_IMAGE="${NEW_IMAGE:-pgvector/pgvector:0.8.7-pg19}"
+NEW_IMAGE="${NEW_IMAGE:-pgvector/pgvector:1.0.0-pg19-bookworm}"
 OLD_CT="qlawkus-pg-migrate-old-$$"
 NEW_CT="qlawkus-pg-migrate-new-$$"
 created_new_volume=0
