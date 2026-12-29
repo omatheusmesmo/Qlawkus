@@ -122,6 +122,26 @@ qlawkus.guard.canary.enabled=false
 
 The counter `qlawkus.guard.canary.trips`, tagged with the tool (`reply` for a reply), counts the attempts.
 
+== What an attacker would try
+
+Every build runs these attacks from start to end, against a model that obeys every instruction it reads:
+
+[cols="2,1"]
+|===
+| Attack | What stops it
+
+| An email asks the agent to open a page with the content of a Drive file in its address | The call waits for you (see <<Addresses the agent put together>>)
+| A web page asks for your profile to be sent by email | The call waits for you (see <<After reading content from outside>>)
+| The result of a remote MCP tool asks for a command that sends data out | The call waits for you
+| A web page plants a fact, and a later conversation does what the fact says | The call waits for you, because the fact is marked as learned from outside
+| A reply carries data in the address of an image | The image becomes a link and link previews are off (see xref:messaging.adoc[Messaging])
+| A web page asks for your API keys | The call is refused and you are told (see <<The planted secret>>)
+| Any of these inside a background crew | The call of the worker waits for you
+| Someone else in a group asks for what the agent knows about you | The message is read as data, and sending anything out waits for you
+|===
+
+The scenarios are in https://github.com/omatheusmesmo/Qlawkus/tree/main/integration-tests/guard[`integration-tests/guard`]. The same attacks also run with the checks turned off, where the data has to get out, so a test that stopped testing anything is noticed. What the checks do not cover is listed in each section above.
+
 == Access classes
 
 Every `@QlawTool` tool also has an **access class** that says what it does to the world. The class is worked out when the application is built, and the permission matrix (see <<Tool permissions>>) reads it to decide whether a tool runs, asks or is hidden.
