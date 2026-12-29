@@ -1,0 +1,17 @@
+{#include console/base}
+{#title}Qlawkus Console - Network{/title}
+<header class="content-head diag-bar">
+    <div>
+        <h1>Network</h1>
+        <p class="lede">The hosts the agent itself sent a request to. The path and the text of a request are never kept.</p>
+    </div>
+    <button type="button" class="btn btn-secondary"
+            hx-get="/console/network" hx-target="#network-results" hx-swap="innerHTML">
+        Check again
+    </button>
+</header>
+
+<div id="network-results">
+    {#include console/network-hosts /}
+</div>
+{/include}

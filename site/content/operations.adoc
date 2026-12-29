@@ -342,6 +342,16 @@ the cursor wait for the next pass. In the job log, `judged` counts judge calls a
 counts known candidates beyond this page. On Markdown, a zero count can still leave unexamined groups.
 The `deferred` outcome under `duplicate-fact` increments once per run with another page.
 
+== Outbound traffic
+
+The agent keeps a list of the hosts it sends requests to, and can be held to the ones you allow:
+
+* xref:secrets.adoc#network-of-the-agent[Which hosts the agent itself reaches] has a table of every connection and whether the list covers it. The console shows the hosts on its xref:console.adoc#_network[Network page].
+* xref:secrets.adoc#limit-the-agent[Let the agent reach only the hosts you list] turns the list into a limit.
+* xref:secrets.adoc#network-of-commands[The commands of the agent] have a list of their own.
+
+None of it is a boundary against the agent process. A network policy or a firewall outside the container is.
+
 == Telemetry
 
 Metrics and tracing arrive as a composable capability rather than a hand-edited dependency. Select it in `agent.yml`:

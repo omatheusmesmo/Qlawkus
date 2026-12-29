@@ -1,0 +1,14 @@
+<table class="tbl tbl-stack">
+    <thead><tr><th>Host</th><th>Through</th><th>Requests</th><th>{lastLabel}</th><th>List</th></tr></thead>
+    <tbody>
+    {#for row in rows}
+        <tr data-host="{row.address}" data-allowed="{row.allowed}">
+            <td class="mono" data-label="Host">{row.address}</td>
+            <td class="mono" data-label="Through">{row.route}</td>
+            <td data-label="Requests">{row.requests}</td>
+            <td class="mono nowrap" data-label="{lastLabel}">{#include console/time t=row.last /}</td>
+            <td data-label="List"><span class="pill {#if row.allowed}pill-ok{#else}pill-err{/if}">{#if row.allowed}Allowed{#else}Not listed{/if}</span></td>
+        </tr>
+    {/for}
+    </tbody>
+</table>

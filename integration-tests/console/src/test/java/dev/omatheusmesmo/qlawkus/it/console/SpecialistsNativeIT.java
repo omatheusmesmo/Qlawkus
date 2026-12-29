@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
 import java.io.IOException;
@@ -38,6 +39,8 @@ class SpecialistsNativeIT {
                 {"pattern":"SEQUENCE","specialists":["native-review"],"snapshot":"native fixture"}
                 """).post(API + "/runs").then().statusCode(200)
                 .body("[0].status", equalTo("COMPLETE")).body("[0].evidence", equalTo("Native evidence."));
+        ConsoleAuth.session().get("/console/network").then().statusCode(200)
+                .body(containsString("data-host=\"127.0.0.1:"));
         owner().get(API).then().statusCode(200).body("specialists[0].id", equalTo("native-review"));
         owner().delete(API + "/native-review").then().statusCode(204);
     }
