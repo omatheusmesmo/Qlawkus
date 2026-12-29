@@ -34,8 +34,8 @@ public class OutsideContent {
             "storage", "skillhub", "specialists", ToolGroups.EXTERNAL);
 
     /** Tools of those groups that return only what the owner or the agent wrote here. */
-    public static final Set<String> OWN_WORDS = Set.of("askOwner", "listSpecialists", "listCrewTemplates",
-            "viewCrewTemplate", "proposeCrewTemplate");
+    public static final Set<String> OWN_WORDS = Set.of("askOwner", "listSpecialists", "viewSpecialist",
+            "listCrewTemplates", "viewCrewTemplate", "proposeCrewTemplate");
 
     /**
      * Where the outside content of a turn came from.

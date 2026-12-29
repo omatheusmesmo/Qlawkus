@@ -347,7 +347,7 @@ changes how the model chooses an action, not how it receives relevant memories.
 
 == Bounded specialist delegation
 
-The optional `specialists` capability ships a durable catalog with the reference distribution. Use *Specialists* in the authenticated console to create, edit, disable or remove an entry. The main agent can call `createSpecialist`, `listSpecialists` and `runSpecialists` from an owner conversation. Catalog changes apply immediately and persist in `specialists.json` under `qlawkus.agent.state.root`.
+The optional `specialists` capability ships a durable catalog with the reference distribution. Use *Specialists* in the authenticated console to create, edit, disable or remove an entry. The main agent can call `createSpecialist`, `listSpecialists`, `viewSpecialist` and `runSpecialists` from an owner conversation. `viewSpecialist(id)` shows one entry's tier, whether it is enabled and its full instructions, without running it or calling a model. Catalog changes apply immediately and persist in `specialists.json` under `qlawkus.agent.state.root`.
 
 Specialists receive an explicit text snapshot and return evidence to the caller. Runs accept one or two entries and choose the sequence or parallel pattern at invocation time. The second worker in a sequence receives the first successful result alongside the original snapshot. Parallel workers independently receive the original snapshot. The runner uses the Quarkus virtual-thread executor and LangChain4j chat models. It allows one active run, a 45-second shared deadline, a 4 KiB snapshot and at most 256 requested output tokens per worker.
 

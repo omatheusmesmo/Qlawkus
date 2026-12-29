@@ -106,5 +106,6 @@ updateSkill	UPDATE	INFERRED	own	stays
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
 viewCrewTemplate	READ	DECLARED	own	stays
+viewSpecialist	READ	DECLARED	own	stays
 writeFile	UPDATE	INFERRED	own	stays
 writeSheet	UPDATE	INFERRED	own	stays
