@@ -496,7 +496,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
         if (command.isEmpty()) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.IGNORE, null);
         }
-        if (!authService.isAuthorized(command.get())) {
+        if (!authService.mayCommand(command.get())) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.REJECT, null);
         }
         return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.DECIDE, command.get());

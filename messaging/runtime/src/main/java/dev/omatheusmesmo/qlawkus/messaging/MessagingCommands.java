@@ -31,6 +31,8 @@ import io.smallrye.mutiny.infrastructure.Infrastructure;
 @ApplicationScoped
 class MessagingCommands {
 
+    private static final String OWNER_ONLY = "Only the owner can use commands here.";
+
     private final PreModelHandlers preModelHandlers;
     private final ConversationLifecycle conversationLifecycle;
     private final TaskStatusService taskStatus;
@@ -74,14 +76,26 @@ class MessagingCommands {
     /**
      * The answer to a message that needs no turn of the agent, or empty when it needs one. The order is part of the
      * contract: a file is analyzed whatever its caption says, unless the caption is claimed by a step before it.
+     * Someone other than the owner gets no command, and what they write under a question of a crew is a message like
+     * any other.
      */
     Optional<Uni<TurnOutcome>> tryHandle(MessagingMessage message, String conversation) {
+        if (authService.isGuest(message)) {
+            return isCommand(message.text())
+                    ? Optional.of(replies.sendReply(message, OWNER_ONLY, conversation))
+                    : attachments(message, conversation);
+        }
         return beforeSessions(message, conversation)
                 .or(() -> sessionCommand(message, conversation))
                 .or(() -> attachments(message, conversation))
                 .or(() -> toolProgressOrApproval(message, conversation))
                 .or(() -> permissionCommand(message, conversation))
                 .or(() -> crewCommand(message, conversation));
+    }
+
+    /** Whether the text is meant for the program: every command starts with a slash, and a handler may claim more. */
+    private boolean isCommand(String text) {
+        return text != null && text.strip().startsWith("/") || preModelHandlers.claims(text);
     }
 
     /** Cycles the tool-progress mode of the message's chat, whose sender was already checked. */
@@ -118,7 +132,7 @@ class MessagingCommands {
             return cardsFromWorker(message, conversation, () -> sessionControlCards.overview(message));
         }
         return Optional.of(Uni.createFrom()
-                .item(() -> sessionCommands.handle(message, authService::isAuthorized))
+                .item(() -> sessionCommands.handle(message, authService::mayCommand))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .flatMap(reply -> replies.sendSessionCommandReply(channel, reply, conversation)));
     }
@@ -133,7 +147,7 @@ class MessagingCommands {
         }
         if (ApprovalCommands.isCommand(message.text())) {
             return replyFromWorker(message, conversation,
-                    () -> approvalCommands.handle(message, authService::isAuthorized));
+                    () -> approvalCommands.handle(message, authService::mayCommand));
         }
         return Optional.empty();
     }
@@ -147,16 +161,16 @@ class MessagingCommands {
             return cardsFromWorker(message, conversation, permissionControlCards::overview);
         }
         return replyFromWorker(message, conversation,
-                () -> permissionCommands.handle(message, authService::isAuthorized));
+                () -> permissionCommands.handle(message, authService::mayCommand));
     }
 
     private Optional<Uni<TurnOutcome>> crewCommand(MessagingMessage message, String conversation) {
         if (CrewCommands.isCommand(message.text())) {
-            return replyFromWorker(message, conversation, () -> crewCommands.handle(message, authService::isAuthorized));
+            return replyFromWorker(message, conversation, () -> crewCommands.handle(message, authService::mayCommand));
         }
         Optional<String> answer = message.replyToMessageId() != null
-                ? crewCommands.tryHandleReply(message, authService::isAuthorized)
-                : crewCommands.tryHandleThreadAnswer(message, authService::isAuthorized);
+                ? crewCommands.tryHandleReply(message, authService::mayCommand)
+                : crewCommands.tryHandleThreadAnswer(message, authService::mayCommand);
         return answer.map(text -> replies.sendReply(message, text, conversation));
     }
 

@@ -18,7 +18,7 @@ final class DiscordSessionButtons {
         if (command.isEmpty()) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.IGNORE, null);
         }
-        if (!auth.isAuthorized(command.get())) {
+        if (!auth.mayCommand(command.get())) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.REJECT, null);
         }
         return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.DECIDE, command.get());

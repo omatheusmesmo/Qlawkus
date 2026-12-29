@@ -80,6 +80,7 @@ final class OrchestratorFixture {
 
     OrchestratorFixture() {
         when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenCallRealMethod();
         when(toolProgress.modeFor(any())).thenReturn(ToolProgress.OFF);
         when(ttsConfig.defaultLanguage()).thenReturn("en");
         when(notificationService.send(any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());

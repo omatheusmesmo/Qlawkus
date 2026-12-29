@@ -51,7 +51,7 @@ final class DiscordCrewControls {
         }
         String turn = String.format("status".equals(matched.group(1)) ? STATUS_TURN : CANCEL_TURN, matched.group(2));
         MessagingMessage command = MessagingMessage.text("discord", channelId, userId, turn);
-        if (!auth.isAuthorized(command)) {
+        if (!auth.mayCommand(command)) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.REJECT, null);
         }
         return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.DECIDE, command);

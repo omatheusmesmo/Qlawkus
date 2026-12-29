@@ -208,7 +208,7 @@ class DiscordProviderAdapterTest {
     @Test
     void decideApprovalButtonDefersEditAndDoesNotStripComponentsV2() {
         MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         String id = "0123456789abcdef0123456789abcdef";
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
                 Mockito.mock(DiscordSlashCommands.class), appEmojis,
@@ -236,7 +236,7 @@ class DiscordProviderAdapterTest {
     @Test
     void aCancelCrewPressBecomesTheFixedCrewTurnFromThePresser() {
         MessagingAuthService auth = Mockito.mock(MessagingAuthService.class);
-        when(auth.isAuthorized(any())).thenReturn(true);
+        when(auth.mayCommand(any())).thenReturn(true);
         adapter = new DiscordProviderAdapter(config, downloader, orchestrator, registrar, auth, BRAND, presence,
                 Mockito.mock(DiscordSlashCommands.class), appEmojis,
                 DiscordTestSessions.crewSessions(new InMemorySessionStore()),

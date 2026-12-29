@@ -158,7 +158,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void theOwnersPressRunsThePlainApproveCommandAndRemovesTheButtons() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handleCallback(press("7", "42", 900L, ApprovalCallbacks.approve(ID))).await().indefinitely();
 
@@ -177,7 +177,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aDenyPressRunsTheDenyCommand() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handleCallback(press("7", "42", 900L, ApprovalCallbacks.deny(ID))).await().indefinitely();
 
@@ -188,7 +188,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void anAllowlistedPermissionPressRunsItsCommandAndKeepsTheMatrixKeyboard() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handleCallback(press("7", "42", 900L, "qp:c:calendar:delete")).await().indefinitely();
 
@@ -202,7 +202,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aPermissionPressByANonOwnerDoesNotChangePolicyOrRemoveTheKeyboard() {
-        when(authService.isAuthorized(any())).thenReturn(false);
+        when(authService.mayCommand(any())).thenReturn(false);
 
         adapter.handleCallback(press("666", "42", 900L, "qp:p:readonly")).await().indefinitely();
 
@@ -213,7 +213,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aPressByANonOwnerDecidesNothingAndLeavesTheButtonsForTheOwner() {
-        when(authService.isAuthorized(any())).thenReturn(false);
+        when(authService.mayCommand(any())).thenReturn(false);
 
         adapter.handleCallback(press("666", "42", 900L, ApprovalCallbacks.approve(ID))).await().indefinitely();
 
@@ -227,7 +227,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aForgedPayloadIsAcknowledgedAndNeverProcessed() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handleCallback(press("7", "42", 900L, "qa:approve:not-a-real-id")).await().indefinitely();
         adapter.handleCallback(press("7", "42", 900L, "something-else")).await().indefinitely();
@@ -238,7 +238,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aFailedDecisionKeepsTheButtonsSoTheOwnerCanTryAgain() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().failure(new IllegalStateException("down")));
 
         adapter.handleCallback(press("7", "42", 900L, ApprovalCallbacks.approve(ID))).await().indefinitely();
@@ -249,7 +249,7 @@ class TelegramApprovalButtonsTest {
 
     @Test
     void aPressWithNoOriginatingMessageIsIgnored() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
         TelegramUpdate update = new TelegramUpdate(1L, null, new TelegramUpdate.TelegramCallbackQuery("cb-1",
                 new TelegramUpdate.TelegramUser(7L, "Owner", null), null, ApprovalCallbacks.approve(ID)));
 

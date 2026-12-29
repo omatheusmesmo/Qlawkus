@@ -21,6 +21,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
@@ -33,7 +34,8 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
  *
  * <p>
  * A command is stricter. The shell expands what it is given, so an address a page supplied can still pick up private
- * data on the way, and only one the owner wrote is let through. An address is not known for being in the model's own
+ * data on the way, and only one the owner wrote is let through. What someone else wrote in the chat counts like a page,
+ * and a recalled fact does not count, because the model wrote it. An address is not known for being in the model's own
  * words, anywhere the model could have written it first (a file, a spreadsheet, an event, a draft, a worker's report),
  * in the result of a call that already carried it, or in the message that reports the owner's decision, which quotes
  * the held call.
@@ -54,6 +56,9 @@ public class UnseenAddressGuard {
     /** The tools whose text becomes the request of another turn, where it would read as the owner's words. */
     public static final Set<String> HANDOVERS = Set.of("runSpecialists", "startCrew", "runCrewTemplate", "retryWorker",
             "scheduleTask", "configureHeartbeat", "createSpecialist");
+
+    /** The kind of the block that holds a chat message of someone other than the owner. */
+    public static final String CHAT_MESSAGE = "message";
 
     private static final Set<String> PAGES = Set.of("webfetch", "websearch");
     private static final Pattern ADDRESS = Pattern.compile("https?://[^\\s\"'<>|;`\\\\]+", Pattern.CASE_INSENSITIVE);
@@ -88,8 +93,12 @@ public class UnseenAddressGuard {
         if (context == null) {
             return true;
         }
-        return context.stream().anyMatch(outside::isOutside)
+        return context.stream().anyMatch(this::fromOutside)
                 && !addresses.stream().allMatch(address -> isKnown(address, context, linksCount));
+    }
+
+    private boolean fromOutside(ChatMessage message) {
+        return outside.isOutside(message) || outside.broughtBy(message).isPresent();
     }
 
     private boolean isKnown(String address, List<ChatMessage> context, boolean linksCount) {
@@ -101,7 +110,10 @@ public class UnseenAddressGuard {
                 }
             } else if (message instanceof UserMessage user) {
                 String text = OutsideContent.textOf(user);
-                if (!text.startsWith(ApprovalResumePrompt.HEADER) && mentions(text, address)) {
+                String counted = linksCount
+                        ? UntrustedFrame.withoutBlocks(text) + "\n" + UntrustedFrame.blocksOf(CHAT_MESSAGE, text)
+                        : UntrustedFrame.withoutBlocks(text);
+                if (!text.startsWith(ApprovalResumePrompt.HEADER) && mentions(counted, address)) {
                     return true;
                 }
             } else if (linksCount && message instanceof ToolExecutionResultMessage result

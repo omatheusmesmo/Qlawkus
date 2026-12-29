@@ -81,7 +81,7 @@ class DiscordSlashCommands {
      * user outside the allowlist. Each label is one line of plain text no longer than Discord allows.
      */
     List<ApplicationCommandOptionChoiceData> suggestions(String typed, String channelId, String userId) {
-        if (!auth.isAuthorized(MessagingMessage.text(PROVIDER, channelId, userId, "/approve"))) {
+        if (!auth.mayCommand(MessagingMessage.text(PROVIDER, channelId, userId, "/approve"))) {
             return List.of();
         }
         String needle = typed == null ? "" : typed.strip().toLowerCase(Locale.ROOT);
@@ -155,7 +155,7 @@ class DiscordSlashCommands {
     }
 
     private DiscordApprovalButtons.Press authorize(MessagingMessage command) {
-        if (!auth.isAuthorized(command)) {
+        if (!auth.mayCommand(command)) {
             return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.REJECT, null);
         }
         return new DiscordApprovalButtons.Press(DiscordApprovalButtons.Outcome.DECIDE, command);

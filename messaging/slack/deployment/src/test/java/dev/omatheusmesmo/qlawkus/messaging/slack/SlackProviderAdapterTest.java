@@ -229,7 +229,7 @@ class SlackProviderAdapterTest {
 
     @Test
     void aPressOnApproveBecomesTheTypedCommandFromThePresser() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handlePress(press("U1", "C1", ApprovalCards.approvePayload(ID))).await().indefinitely();
 
@@ -242,7 +242,7 @@ class SlackProviderAdapterTest {
 
     @Test
     void aPressFromSomeoneOutsideTheAllowlistIsRefused() {
-        when(authService.isAuthorized(any())).thenReturn(false);
+        when(authService.mayCommand(any())).thenReturn(false);
 
         adapter.handlePress(press("U9", "C1", ApprovalCards.approvePayload(ID))).await().indefinitely();
 
@@ -251,7 +251,7 @@ class SlackProviderAdapterTest {
 
     @Test
     void aPressWithAPayloadThisFeatureDidNotCreateIsIgnored() {
-        when(authService.isAuthorized(any())).thenReturn(true);
+        when(authService.mayCommand(any())).thenReturn(true);
 
         adapter.handlePress(press("U1", "C1", "something-else")).await().indefinitely();
         adapter.handlePress(new SlackInteraction("view_submission", null, null, null)).await().indefinitely();
