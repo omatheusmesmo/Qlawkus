@@ -813,6 +813,7 @@ Qlawkus ready
   memory           facts=120 indexed=120
   messaging        adapters=discord,telegram enabled=2
   model            kind=nvidia primary=nvidia/nemotron-3.5-super-vl-120b-a12b secondary=on fallback=on
+  security         findings=0 acknowledged=0
   storage          backend=markdown
 WARN google: datasource=off vault=keystore authorized=no. Google is not authorized: authorize it from the console or with startGoogleAuthorization.
 ----
@@ -827,7 +828,82 @@ Two warnings are expected at boot and need no action. Quarkus logs `Deprecated c
 
 The `model` line is `DEGRADED` while the API key is missing and while the primary model's circuit is open, that is, while another tier is answering. The action then says to check the provider or to raise `LLM_TIMEOUT` if it only answers slowly.
 
-The report covers the core, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
+The report covers the core, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today, and the <<_risky_settings,risky settings>>. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
+
+=== Risky settings
+
+The startup report also says how many risky settings the instance runs with, and logs one WARN for each:
+
+----
+  security         findings=1 acknowledged=0
+WARN security: skill-install-unreviewed: approval-mode=yolo. Set qlawkus.skill-hub.approval-mode=hitl
+----
+
+They do not make the instance degraded, because nothing is broken. The xref:console.adoc#_overview[Overview] of the console shows them with what can go wrong, and `GET /api/admin/security` returns them as JSON. The checks read the settings in force, so a permission you change in the console counts at once. A module that is not in the build is not checked.
+
+[cols="2,3,1"]
+|===
+|Check |It is a finding when |Level
+
+|[[security-commands-run-as-agent]]`commands-run-as-agent`
+|`qlawkus.shell.run-as` is not set, and commands are not denied. The published images set it.
+|High
+
+|[[security-workspace-unconfined]]`workspace-unconfined`
+|`qlawkus.workspace.restrict-to-workspace` is `false`.
+|High
+
+|[[security-exposure-guard-off]]`exposure-guard-off`
+|`qlawkus.guard.exposure` is `off`.
+|High
+
+|[[security-skill-install-unreviewed]]`skill-install-unreviewed`
+|The skill hub is on and `qlawkus.skill-hub.approval-mode` is `yolo`, as the reference distribution ships it.
+|High
+
+|[[security-mcp-configure-unreviewed]]`mcp-configure-unreviewed`
+|`qlawkus.mcp.approval-mode` is `yolo`.
+|High
+
+|[[security-messaging-open-to-anyone]]`messaging-open-to-anyone`
+|A channel that is on has `*` in `qlawkus.messaging.auth.allowed-users`.
+|High
+
+|[[security-sends-or-deletes-not-asked]]`sends-or-deletes-not-asked`
+|The default permission to send or to delete is `allow`.
+|Medium
+
+|[[security-unseen-addresses-not-held]]`unseen-addresses-not-held`
+|`qlawkus.approval.hold-unseen-addresses` is `false`.
+|Medium
+
+|[[security-canary-off]]`canary-off`
+|`qlawkus.guard.canary.enabled` is `false`.
+|Medium
+
+|[[security-secrets-passed-to-commands]]`secrets-passed-to-commands`
+|`qlawkus.shell.secret-env` passes a secret while `qlawkus.shell.run-as` is not set. The finding names the variables and never their values.
+|Medium
+
+|[[security-mcp-private-endpoints]]`mcp-private-endpoints`
+|`qlawkus.mcp.allow-private-endpoints` is `true`.
+|Medium
+|===
+
+When a setting is a deliberate choice, say so with a reason and it stops warning. Use *This is on purpose* on the card, or the API:
+
+[source,bash]
+----
+curl -u qlawkus -X PUT -H 'Content-Type: application/json' \
+  -d '{"reason":"A test instance with no private data"}' \
+  http://localhost:8742/api/admin/security/skill-install-unreviewed/acknowledgement
+----
+
+The finding stays on the card with your reason, who gave it and when. It covers the value it was given for: if the setting changes to another risky value, it warns again. `DELETE` on the same address takes it back. Acknowledgements are kept in `<qlawkus.agent.state.root>/security/acknowledgements.json`.
+
+The agent sees only the two counts and has no tool for the rest. The warnings are in the log, so an agent that can xref:operations.adoc#_the_agent_reading_its_own_telemetry[search its own logs] can read them there.
+
+What no setting shows is not checked: how the port is published, whether a proxy with TLS is in front, the database password and what an account token allows.
 
 === How to read an agent turn
 

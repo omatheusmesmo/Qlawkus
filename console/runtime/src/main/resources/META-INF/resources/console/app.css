@@ -423,6 +423,16 @@ body {
 .health-row[data-status="DOWN"] .health-reason { color: var(--danger); }
 .health-row[data-status="DEGRADED"] .health-reason { color: var(--warn-ink); }
 
+.security-row { padding: 11px 0; border-top: 1px solid var(--border); }
+.security-row:first-child { padding-top: 0; border-top: 0; }
+.security-row p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.security-row .health-name { text-transform: none; }
+.security-head { display: flex; gap: 10px; align-items: start; justify-content: space-between; }
+.security-head .pill { flex: none; white-space: nowrap; }
+.security-state { font-size: 12.5px; color: var(--muted); }
+.security-form { display: grid; gap: 10px; justify-items: start; margin-top: 10px; }
+.security-form .field { width: 100%; }
+
 .upcoming-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .upcoming-row {
   display: grid;

@@ -40,9 +40,6 @@ public class MessagingAllowlistStartupWarnings {
             if (listed.isEmpty()) {
                 lines.add("Messaging channel " + providerId + " has no allowlist: every message is rejected until"
                         + " qlawkus.messaging.auth.allowed-users." + providerId + " lists a user id");
-            } else if (listed.contains(MessagingAuthService.WILDCARD)) {
-                lines.add("Messaging channel " + providerId + " accepts messages from anyone"
-                        + " (qlawkus.messaging.auth.allowed-users." + providerId + "=*)");
             }
         }
         return lines;

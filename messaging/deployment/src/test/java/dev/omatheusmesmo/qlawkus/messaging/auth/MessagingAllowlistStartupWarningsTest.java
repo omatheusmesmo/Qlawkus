@@ -35,10 +35,8 @@ class MessagingAllowlistStartupWarningsTest {
     }
 
     @Test
-    void wildcard_warnsThatAnyoneIsAccepted() {
-        assertEquals(List.of(
-                "Messaging channel discord accepts messages from anyone (qlawkus.messaging.auth.allowed-users.discord=*)"),
-                warnings(Map.of("discord", Optional.of("*")), "discord").messages());
+    void wildcard_isLeftToTheSecurityFindings() {
+        assertTrue(warnings(Map.of("discord", Optional.of("*")), "discord").messages().isEmpty());
     }
 
     @Test

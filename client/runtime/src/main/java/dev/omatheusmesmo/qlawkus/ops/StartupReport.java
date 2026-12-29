@@ -44,6 +44,9 @@ public class StartupReport {
             Log.info(block(lines));
             lines.stream().filter(line -> line.severity() == DEGRADED).map(StartupReport::warning)
                     .forEach(warning -> Log.warn(warning));
+            for (DiagnosticsContributor contributor : contributors) {
+                contributor.warnings().forEach(warning -> Log.warn(warning));
+            }
         } catch (RuntimeException e) {
             Log.warnf("Startup report not written: %s", e.getClass().getSimpleName());
         }

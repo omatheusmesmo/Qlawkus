@@ -28,12 +28,17 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class StartupReportInBackgroundTest {
 
+    /** In every line of these tests, because the report of the application under test can come at any moment. */
+    private static final String PLANTED = "planted=yes";
+
     private final List<String> logged = new CopyOnWriteArrayList<>();
     private final Logger logger = Logger.getLogger(StartupReport.class.getName());
     private final Handler handler = new Handler() {
         @Override
         public void publish(LogRecord record) {
-            logged.add(record.getMessage());
+            if (record.getMessage().contains(PLANTED)) {
+                logged.add(record.getMessage());
+            }
         }
 
         @Override
@@ -71,6 +76,24 @@ class StartupReportInBackgroundTest {
         release.countDown();
         Awaitility.await().until(() -> logged.size() == 2);
         assertEquals(List.of("Qlawkus ready\n  slow             planted=yes", "slow: planted=yes. Fix it."), logged);
+    }
+
+    @Test
+    void aWarningThatIsNotAFailureIsLoggedAfterTheBlock() {
+        reportOf(new DiagnosticsContributor() {
+            @Override
+            public List<DiagnosticLine> lines() {
+                return List.of(new DiagnosticLine("fixture", PLANTED, DiagnosticLine.Severity.OK, null));
+            }
+
+            @Override
+            public List<String> warnings() {
+                return List.of("fixture: planted=yes. Look at this");
+            }
+        }).onStart(new StartupEvent());
+
+        Awaitility.await().until(() -> logged.size() == 2);
+        assertEquals(List.of("Qlawkus ready\n  fixture          planted=yes", "fixture: planted=yes. Look at this"), logged);
     }
 
     private static boolean awaitQuietly(CountDownLatch latch) {

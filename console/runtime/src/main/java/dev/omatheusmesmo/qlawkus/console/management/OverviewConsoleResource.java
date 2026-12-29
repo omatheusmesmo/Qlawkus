@@ -20,6 +20,8 @@ import dev.omatheusmesmo.qlawkus.compose.RedeployHistoryService;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelChainStatus;
+import dev.omatheusmesmo.qlawkus.ops.security.SecurityFinding;
+import dev.omatheusmesmo.qlawkus.ops.security.SecurityReport;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -51,6 +53,7 @@ public class OverviewConsoleResource {
     private final Template model;
     private final Template approvals;
     private final Template thought;
+    private final Template security;
     private final Template failed;
     private final Instance<ReadinessSource> readiness;
     private final Scheduler scheduler;
@@ -64,6 +67,7 @@ public class OverviewConsoleResource {
     private final ApprovalConfig approvalConfig;
     private final SecretRedactor redactor;
     private final StartupThought startupThought;
+    private final SecurityReport securityReport;
 
     public OverviewConsoleResource(@Location("console/overview/health.html") Template health,
             @Location("console/overview/upcoming.html") Template upcoming,
@@ -72,11 +76,12 @@ public class OverviewConsoleResource {
             @Location("console/overview/model.html") Template model,
             @Location("console/overview/approvals.html") Template approvals,
             @Location("console/overview/thought.html") Template thought,
+            @Location("console/overview/security.html") Template security,
             @Location("console/overview/error.html") Template failed,
             Instance<ReadinessSource> readiness, Scheduler scheduler, DynamicTaskScheduler tasks,
             RedeployHistoryService redeploys, FactStore facts, EpisodicStore journals, SkillStore skills,
             ModelChainStatus chain, ApprovalGate gate, ApprovalConfig approvalConfig, SecretRedactor redactor,
-            StartupThought startupThought) {
+            StartupThought startupThought, SecurityReport securityReport) {
         this.health = health;
         this.upcoming = upcoming;
         this.redeploy = redeploy;
@@ -84,6 +89,7 @@ public class OverviewConsoleResource {
         this.model = model;
         this.approvals = approvals;
         this.thought = thought;
+        this.security = security;
         this.failed = failed;
         this.readiness = readiness;
         this.scheduler = scheduler;
@@ -97,6 +103,7 @@ public class OverviewConsoleResource {
         this.approvalConfig = approvalConfig;
         this.redactor = redactor;
         this.startupThought = startupThought;
+        this.securityReport = securityReport;
     }
 
     @GET
@@ -175,6 +182,23 @@ public class OverviewConsoleResource {
     private TemplateInstance approvalsCard() {
         List<String> gated = approvalConfig.tools().orElse(List.of());
         return approvals.data("pending", gate.pendingCount()).data("gated", gated);
+    }
+
+    /** Has a form in it, so the page never polls it: a refresh would take away what the owner is typing. */
+    @GET
+    @Path("/security")
+    public TemplateInstance security() {
+        return card("Security", this::securityCard);
+    }
+
+    private TemplateInstance securityCard() {
+        List<SecurityFinding> findings = securityReport.findings();
+        return security.data("open", findings.stream().filter(finding -> !finding.acknowledged()).map(this::row).toList())
+                .data("accepted", findings.stream().filter(SecurityFinding::acknowledged).map(this::row).toList());
+    }
+
+    private SecurityRow row(SecurityFinding finding) {
+        return SecurityRow.of(finding, tasks.zone());
     }
 
     /** The one card that may call the model, so the page asks for it once and never polls it. */

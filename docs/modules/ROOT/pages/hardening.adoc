@@ -6,6 +6,8 @@
 
 A checklist for an instance that matters. The reasons are in the xref:threat-model.adoc[Threat Model]. "Shipped" is what the published image and the Compose files do before you change anything.
 
+The agent checks the settings below that are risky and names them in the log at start and on the *Security* card of the console, with what to change (see xref:operations.adoc#_risky_settings[Risky settings]). It cannot see how the port is published or what an account token allows, so read those items yourself.
+
 == Before anyone else can reach it
 
 . *Set the admin password at once.* Until you do, whoever has the token from the log can. Use a long one: failed sign-ins are limited per address (`qlawkus.sign-in.max-attempts`), and an attacker can have many.
@@ -20,10 +22,10 @@ A checklist for an instance that matters. The reasons are in the xref:threat-mod
 |===
 | Setting | Shipped | Recommendation
 
-| `qlawkus.messaging.auth.allowed-users` | Empty, which answers nobody | Your own ids only. Do not add `*`: anyone in the chat can then ask, and an answer can hold what the agent knows about you.
-| `qlawkus.guard.exposure` | `ask` | Leave it on.
-| `qlawkus.approval.hold-unseen-addresses` | `true` | Leave it on.
-| `qlawkus.guard.canary.enabled` | `true` | Leave it on.
+| `qlawkus.messaging.auth.allowed-users` | Empty, which answers nobody | Your own ids only. Do not add `*`: anyone in the chat can then ask, and an answer can hold what the agent knows about you. (xref:operations.adoc#security-messaging-open-to-anyone[check])
+| `qlawkus.guard.exposure` | `ask` | Leave it on. (xref:operations.adoc#security-exposure-guard-off[check])
+| `qlawkus.approval.hold-unseen-addresses` | `true` | Leave it on. (xref:operations.adoc#security-unseen-addresses-not-held[check])
+| `qlawkus.guard.canary.enabled` | `true` | Leave it on. (xref:operations.adoc#security-canary-off[check])
 |===
 
 == What it may do
@@ -32,11 +34,11 @@ A checklist for an instance that matters. The reasons are in the xref:threat-mod
 |===
 | Setting | Shipped | Recommendation
 
-| `qlawkus.permissions.default.delete`, `qlawkus.permissions.default.send` | `ask` | Leave them.
+| `qlawkus.permissions.default.delete`, `qlawkus.permissions.default.send` | `ask` | Leave them. (xref:operations.adoc#security-sends-or-deletes-not-asked[check])
 | `qlawkus.permissions.default.execute` | Not set, which allows | `ask` when a wrong command would hurt, or `deny` for an agent that needs no shell.
-| `qlawkus.skill-hub.approval-mode` | `yolo` | `hitl`, so that you see a skill before it is installed.
-| `qlawkus.mcp.approval-mode` | `hitl` | Leave it.
-| `qlawkus.mcp.allow-private-endpoints` | `false` | Leave it, unless you run a server of your own on a private address.
+| `qlawkus.skill-hub.approval-mode` | `yolo` | `hitl`, so that you see a skill before it is installed. (xref:operations.adoc#security-skill-install-unreviewed[check])
+| `qlawkus.mcp.approval-mode` | `hitl` | Leave it. (xref:operations.adoc#security-mcp-configure-unreviewed[check])
+| `qlawkus.mcp.allow-private-endpoints` | `false` | Leave it, unless you run a server of your own on a private address. (xref:operations.adoc#security-mcp-private-endpoints[check])
 |===
 
 Give each account the least it needs: a fine-grained GitHub token for the repositories the agent works on, with an expiry, and only the Google permissions of the tools you use. No setting here can take back what a token allows. Leave out of the build what you do not use (see xref:composition.adoc[Composition]): a tool that is not there cannot be misused.
@@ -47,9 +49,9 @@ Give each account the least it needs: a fine-grained GitHub token for the reposi
 |===
 | Setting | Shipped | Recommendation
 
-| `qlawkus.shell.run-as` | `agentdev` in the images, not set elsewhere | Leave it. An empty value lets commands read the keystore.
-| `qlawkus.workspace.restrict-to-workspace` | `true` | Leave it.
-| `qlawkus.shell.secret-env` | Empty | Leave it empty. A secret passed to commands is a secret the model can read.
+| `qlawkus.shell.run-as` | `agentdev` in the images, not set elsewhere | Leave it. An empty value lets commands read the keystore. (xref:operations.adoc#security-commands-run-as-agent[check])
+| `qlawkus.workspace.restrict-to-workspace` | `true` | Leave it. (xref:operations.adoc#security-workspace-unconfined[check])
+| `qlawkus.shell.secret-env` | Empty | Leave it empty. A secret passed to commands is a secret the model can read. (xref:operations.adoc#security-secrets-passed-to-commands[check])
 |===
 
 * Do not start the container with `--privileged`, extra capabilities, the Docker socket or mounts from the host you would not hand to the model.
