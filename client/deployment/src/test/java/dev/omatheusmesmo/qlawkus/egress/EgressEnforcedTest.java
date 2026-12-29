@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.net.URI;
 import java.util.Map;
 
+import jakarta.enterprise.inject.Any;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -68,6 +70,10 @@ class EgressEnforcedTest {
 
     @Inject
     EgressLedger ledger;
+
+    @Inject
+    @Any
+    Instance<EgressEndpoints> own;
 
     @RestClient
     FixedClient fixed;
@@ -145,6 +151,12 @@ class EgressEnforcedTest {
     void aClientWithAnAddressOfItsOwnNeedsNoEntry() {
         assertLeft(FIXED_PORT, fixed::get);
         assertLeft(CONFIGURED_PORT, configured::get);
+    }
+
+    @Test
+    void theIdentityCheckOfTheOwnerNeedsNoEntry() {
+        assertTrue(own.stream().flatMap(module -> module.endpoints().stream())
+                .anyMatch(URI.create("https://api.github.com")::equals));
     }
 
     @Test

@@ -35,30 +35,19 @@ public class FixedRestClients implements EgressEndpoints {
         if (known == null) {
             Map<String, RestClientConfig> configured = ConfigProvider.getConfig().unwrap(SmallRyeConfig.class)
                     .getConfigMapping(RestClientsConfig.class).clients();
-            known = declared.entrySet().stream()
+            known = EgressEndpoints.addresses(declared.entrySet().stream()
                     .flatMap(client -> address(Optional.ofNullable(configured.get(client.getKey())), client.getValue())
-                            .stream())
-                    .toList();
+                            .stream()));
             resolved = known;
         }
         return known;
     }
 
     /** In the order Quarkus looks for it. */
-    static Optional<URI> address(Optional<RestClientConfig> configured, String declared) {
+    private static Optional<String> address(Optional<RestClientConfig> configured, String declared) {
         return configured.flatMap(RestClientConfig::overrideUri)
                 .or(() -> configured.flatMap(RestClientConfig::uriReload))
                 .or(() -> configured.flatMap(RestClientConfig::urlReload))
-                .or(() -> Optional.of(declared).filter(address -> !address.isBlank()))
-                .flatMap(FixedRestClients::parse);
-    }
-
-    /** Empty for a malformed address, which the client itself reports when it is used. */
-    private static Optional<URI> parse(String address) {
-        try {
-            return Optional.of(URI.create(address));
-        } catch (IllegalArgumentException malformed) {
-            return Optional.empty();
-        }
+                .or(() -> Optional.of(declared).filter(address -> !address.isBlank()));
     }
 }

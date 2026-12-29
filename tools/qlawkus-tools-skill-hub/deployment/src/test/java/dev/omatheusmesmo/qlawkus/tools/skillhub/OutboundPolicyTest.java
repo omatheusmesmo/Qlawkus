@@ -6,10 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressPolicy;
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 /**
  * The outbound guard every skill-hub request passes through: https only, no credentials, and no
@@ -31,6 +40,16 @@ class OutboundPolicyTest {
     @ValueSource(strings = { "8.8.8.8", "1.1.1.1", "[2606:4700:4700::1111]" })
     void publicAddressesAreAllowed(String host) {
         assertDoesNotThrow(() -> new OutboundPolicy().check(URI.create("https://" + host + "/SKILL.md")), host);
+    }
+
+    @Test
+    void aHostOffTheListIsRefusedBeforeItsNameIsLookedUp() {
+        AgentEgressConfig config = new SmallRyeConfigBuilder().withMapping(AgentEgressConfig.class)
+                .withDefaultValue("qlawkus.egress.mode", "enforce").build().getConfigMapping(AgentEgressConfig.class);
+        OutboundPolicy policy = new OutboundPolicy(new EgressGate(new EgressPolicy(config, List.of()),
+                new EgressLedger(config, AgentMeters.disabled())));
+
+        assertThrows(EgressRefusedException.class, () -> policy.check(URI.create("https://no-such-name.invalid/SKILL.md")));
     }
 
     @Test

@@ -36,11 +36,10 @@ public class ModelEndpoints implements EgressEndpoints {
         if (fallback.fallbackEnabled()) {
             tiers.add(ServedTier.FALLBACK);
         }
-        this.endpoints = Stream.concat(
+        this.endpoints = EgressEndpoints.addresses(Stream.concat(
                 tiers.stream().flatMap(tier -> Stream.of("chat-model", "embedding-model")
                         .flatMap(kind -> address(config, tier, kind).stream())),
-                config.getOptionalValue("qlawkus.embedding.base-url", String.class).stream())
-                .distinct().map(URI::create).toList();
+                config.getOptionalValue("qlawkus.embedding.base-url", String.class).stream()));
     }
 
     @Override
