@@ -2,10 +2,15 @@ package dev.omatheusmesmo.qlawkus.decision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -17,11 +22,14 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.TextInput;
 import dev.langchain4j.model.decision.response.DecisionResponse;
 import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
+import dev.omatheusmesmo.qlawkus.config.RedactionConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.opentelemetry.api.OpenTelemetry;
 
 /** Which decision model answers, and that turning the local one on keeps the text off the remote one. */
@@ -75,8 +83,43 @@ class DecisionProvidersTest {
         assertEquals(0.9, active.thresholds().duplicate());
     }
 
+    @Test
+    void neitherModelReceivesAValueTheOwnerHides() {
+        List<String> received = new ArrayList<>();
+        NvidiaDecisionModel recordingRemote = new NvidiaDecisionModel(new ChatModel() {
+            @Override
+            public ChatResponse chat(ChatRequest request) {
+                received.add(((UserMessage) request.messages().getLast()).singleText());
+                throw new IllegalStateException("seen enough");
+            }
+        }, "remote-fixture", hidingEmails());
+        DecisionModel recordingLocal = new DecisionModel() {
+            @Override
+            public DecisionResponse doDecide(DecisionRequest request) {
+                received.add(((TextInput) request.input()).text());
+                throw new IllegalStateException("seen enough");
+            }
+        };
+        List<ChatMessage> turn = List.of(UserMessage.from("Write to jane@example.com"));
+
+        for (OllamaDecisionConfig ollama : List.of(OllamaSettings.off(), OllamaSettings.on(0.5, 0.75))) {
+            DecisionTurnGate gate = new DecisionTurnGate(
+                    new DecisionProviders(new RemoteSettings(), recordingRemote, ollama, recordingLocal, hidingEmails()),
+                    call());
+            assertThrows(RuntimeException.class, () -> gate.worthIt(DURABLE, turn));
+        }
+
+        assertEquals(2, received.size());
+        received.forEach(text -> assertTrue(text.contains("Write to [EMAIL]"), text));
+    }
+
+    private static Redaction hidingEmails() {
+        return new Redaction(new Settings(true, Set.of(RedactionConfig.BuiltIn.EMAIL),
+                Map.of(), true, Duration.ofSeconds(5)), AgentMeters.disabled());
+    }
+
     private DecisionProviders providers(OllamaDecisionConfig ollama, DecisionModel local) {
-        return new DecisionProviders(new RemoteSettings(), remote, ollama, local);
+        return new DecisionProviders(new RemoteSettings(), remote, ollama, local, Redaction.disabled());
     }
 
     private DecisionTurnGate gate(OllamaDecisionConfig ollama, DecisionModel local) {
@@ -136,5 +179,9 @@ class DecisionProvidersTest {
         public double duplicateThreshold() {
             return 0.9;
         }
+    }
+
+    private record Settings(boolean enabled, Set<RedactionConfig.BuiltIn> detectors, Map<String, String> patterns,
+            boolean restoreInReplies, Duration budget) implements RedactionConfig {
     }
 }

@@ -91,6 +91,9 @@ include::includes/qlawkus-client_qlawkus.shell.adoc[]
 === Secrets
 include::includes/qlawkus-client_qlawkus.secrets.adoc[]
 
+=== Redaction
+include::includes/qlawkus-client_qlawkus.redaction.adoc[]
+
 === Admin authentication
 include::includes/qlawkus-client_qlawkus.admin.adoc[]
 

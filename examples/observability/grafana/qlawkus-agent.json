@@ -2527,6 +2527,48 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Values hidden from the model provider by detector",
+      "description": "Values that redaction replaced with a placeholder before a request left. Zero while redaction is off.",
+      "id": 64,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 213
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (detector) (increase(qlawkus_redaction_replaced_total[$__rate_interval]))",
+          "legendFormat": "{{detector}}",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }

@@ -35,8 +35,8 @@ public class CompactionSummaryChatModel implements ChatModel {
 
     @Inject
     public CompactionSummaryChatModel(
-            @ModelName("secondary") ChatModel secondary,
-            @ModelName("fallback") ChatModel fallback,
+            @ModelTier("secondary") ChatModel secondary,
+            @ModelTier("fallback") ChatModel fallback,
             PrimaryChatGuard guard,
             ModelFallbackConfig config,
             SecretRedactor redactor) {

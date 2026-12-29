@@ -1,0 +1,109 @@
+= Hiding Values from the Provider
+:page-nav-group: Platform
+:page-nav-order: 244
+:page-title: Hiding Values from the Provider
+:page-description: Replace card numbers, keys, emails, phone numbers and your own patterns with placeholders in every text sent to a model provider.
+
+A model provider receives your messages, what was recalled about you and what the tools returned. With redaction on, the values you choose are replaced with placeholders before the text is sent, and the real values are put back into the answer. It is off by default, and requests are then sent exactly as they are.
+
+== Turn it on
+
+[source,properties]
+----
+qlawkus.redaction.enabled=true
+qlawkus.redaction.detectors=card,token,email,phone
+----
+
+As environment variables: `QLAWKUS_REDACTION_ENABLED=true` and `QLAWKUS_REDACTION_DETECTORS=card,token,email,phone`.
+
+[cols="1,3,1"]
+|===
+|Detector |What it finds |In use by default
+
+|`card`
+|Payment card numbers of 13 to 19 digits, with or without spaces or dashes, that start like a card and pass the check digit.
+|Yes
+
+|`token`
+|API keys and access tokens with a known shape, such as GitHub tokens, provider keys, Discord and Telegram bot tokens and `Bearer` credentials.
+|Yes
+
+|`email`
+|Email addresses.
+|No
+
+|`phone`
+|Phone numbers written with a leading `+` and the country code.
+|No
+|===
+
+"In use by default" applies once redaction is on. Each kind is chosen separately, so you can hide cards and keys and leave email addresses alone.
+
+== Your own patterns
+
+Add a pattern for a national id, a customer number or an internal code. The key names it and appears in the placeholder. The value is a Java regular expression.
+
+[source,properties]
+----
+qlawkus.redaction.patterns."TICKET"=ACME-\\d{4}
+----
+
+A pattern that is not valid, or that takes the name of a built-in detector, stops the start with a message that names it.
+
+== What you read and what the provider reads
+
+Suppose the `email` detector is on and you ask who wrote to you.
+
+[cols="1,3"]
+|===
+|Who |Text
+
+|The provider reads
+|`From: Jane Example <[EMAIL_7Q2KM4XA]>`
+
+|The provider answers
+|`Jane Example wrote to you, from [EMAIL_7Q2KM4XA].`
+
+|You read
+|`Jane Example wrote to you, from jane@example.com.`
+|===
+
+You still see who wrote to you. Names are not hidden: no detector looks for them.
+
+The same value has the same placeholder until the agent restarts, so the model can follow one address through a conversation. The provider cannot test a guess against a placeholder. A placeholder from another conversation is never replaced with a value.
+
+To read the placeholders yourself, set `qlawkus.redaction.restore-in-replies=false`. They then stay in the replies too, and in the facts and journals written from them.
+
+=== What a tool receives
+
+When the model calls a tool, email addresses and phone numbers are put back, so it can still send an email. A card number, a key and a match of your own patterns stay hidden there, whatever the setting above says. Text from outside that steers the model cannot make a tool send them. The price is that the agent cannot fill in a card number for you.
+
+== Where it applies
+
+* Chat, on the primary, the secondary and the fallback model, for you, background work and crews. This includes a local Ollama.
+* The text that is embedded for memory and search, and the text sent to the decision model. There the placeholder is `[EMAIL]`, with no tag.
+* The text sent to a speech provider. A spoken reply says "email" where the written one shows the address.
+
+Turning a detector on or off changes the text that is embedded. Facts embedded before the change keep their vector, so a search for one that contains such a value can match a little worse.
+
+== When a value cannot be hidden
+
+The detectors have 500 ms for each request (`qlawkus.redaction.budget`). If a pattern takes longer, the request is not sent to any provider, and the reply says which pattern was the cause. Text that is only embedded or judged is not sent either: that turn goes on without recall or without the decision.
+
+The `qlawkus.redaction.replaced` meter counts the values that were hidden, by detector. It never holds a value.
+
+== What it does not guarantee
+
+* It finds shapes, not meaning. A card number written in words, a phone number with no country code, a password with no known shape, a name or an address is sent as it is.
+* Images, PDF files and voice messages are sent as they are. A card in a photo is visible to the provider.
+* A value split over two messages is not found.
+* A tool that talks to a service, such as a web search, sends what the model gave it. Redaction covers the model providers only.
+* Your own data on disk is not changed: facts, journals and the chat history keep the real values.
+* Restored values go to whoever reads the reply. In a chat with guests, they read them too.
+* A model that you add to your own distribution under another name is not covered.
+
+For work that must not leave the machine, use a local model.
+
+== Reference
+
+See xref:config-reference.adoc#_redaction[Redaction] in the configuration reference.

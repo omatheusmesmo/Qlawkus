@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 
 class TtsRouterLogTest {
 
@@ -61,7 +62,7 @@ class TtsRouterLogTest {
         when(config.enabled()).thenReturn(true);
         when(config.defaultLanguage()).thenReturn("pt");
         when(config.providers()).thenReturn(Map.of("pt", provider));
-        TtsRouter router = new TtsRouter(config, List.of(client));
+        TtsRouter router = new TtsRouter(config, List.of(client), Redaction.disabled());
         return router;
     }
 

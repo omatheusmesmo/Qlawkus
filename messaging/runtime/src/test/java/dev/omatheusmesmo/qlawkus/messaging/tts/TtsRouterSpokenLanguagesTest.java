@@ -9,6 +9,8 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
+
 class TtsRouterSpokenLanguagesTest {
 
     @Test
@@ -28,7 +30,7 @@ class TtsRouterSpokenLanguagesTest {
             public Map<String, TtsProvider> providers() {
                 return Map.of("en", provider(), "pt", provider(), "en_local", provider(), "pt_local", provider());
             }
-        }, List.of());
+        }, List.of(), Redaction.disabled());
 
         TtsRouterSpokenLanguages spoken = new TtsRouterSpokenLanguages(router);
 

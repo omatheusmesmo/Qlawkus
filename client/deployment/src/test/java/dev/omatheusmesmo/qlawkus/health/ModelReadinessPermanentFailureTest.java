@@ -44,6 +44,7 @@ import dev.omatheusmesmo.qlawkus.model.PrimaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.SecondaryChatGuard;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
@@ -269,7 +270,8 @@ class ModelReadinessPermanentFailureTest {
                 throw new ModelNotFoundException(new HttpException(404, "no such model"));
             }
         };
-        FallbackEmbeddingModel model = new FallbackEmbeddingModel(primary, primary, embeddingGuard, fallbackDisabled());
+        FallbackEmbeddingModel model = new FallbackEmbeddingModel(primary, primary, embeddingGuard, fallbackDisabled(),
+                Redaction.disabled());
 
         for (int i = 0; i < THRESHOLD; i++) {
             assertThrows(ModelNotFoundException.class, () -> model.embed("query"));

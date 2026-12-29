@@ -12,7 +12,6 @@ import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
 
 /**
  * Thin core wrapper around the declarative {@link QlawkusAgent}. Computes the dynamic soul
@@ -58,9 +57,9 @@ public class AgentRunner {
         } catch (RuntimeException e) {
             failure = FailureSummary.of(e, redactor::redact);
             if (!ConversationId.isCrew(memoryId)) {
-                Optional<CompactionException> compaction = ModelProblems.compactionException(e);
-                if (compaction.isPresent()) {
-                    return ModelProblems.handleOwnerCompactionOverflow(memoryId, compaction.get());
+                Optional<String> reply = ModelProblems.ownerReply(memoryId, e);
+                if (reply.isPresent()) {
+                    return reply.get();
                 }
             }
             throw e;

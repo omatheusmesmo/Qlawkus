@@ -28,6 +28,9 @@ import org.jboss.jandex.IndexView;
 import org.jboss.jandex.RecordComponentInfo;
 import org.jboss.jandex.Type;
 
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.skills.FileSystemSkill;
 import dev.langchain4j.skills.FileSystemSkillLoader;
 import dev.omatheusmesmo.qlawkus.agent.LocalWrittenLanguage;
@@ -45,9 +48,12 @@ import dev.omatheusmesmo.qlawkus.health.ModelReadinessCheck;
 import dev.omatheusmesmo.qlawkus.metrics.Metered;
 import dev.omatheusmesmo.qlawkus.metrics.StoreMeterInterceptor;
 import dev.omatheusmesmo.qlawkus.model.CompactionSummaryChatModel;
+import dev.omatheusmesmo.qlawkus.model.FallbackEmbeddingModel;
 import dev.omatheusmesmo.qlawkus.model.LlmKindConfigBuilder;
+import dev.omatheusmesmo.qlawkus.model.PrimaryEmbedding;
 import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
 import dev.omatheusmesmo.qlawkus.ops.StartupWorkShutdownListener;
+import dev.omatheusmesmo.qlawkus.redaction.ModelTiers;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.SkillsRecorder;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -61,11 +67,15 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRecorder;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.shell.JobShutdownListener;
 import dev.omatheusmesmo.qlawkus.tool.shell.PtyShutdownListener;
+import io.quarkiverse.langchain4j.ModelName;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.ExcludedTypeBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
+import io.quarkus.arc.deployment.ValidationPhaseBuildItem;
+import io.quarkus.arc.deployment.ValidationPhaseBuildItem.ValidationErrorBuildItem;
 import io.quarkus.arc.processor.DotNames;
+import io.quarkus.arc.processor.InjectionPointInfo;
 import io.quarkus.deployment.ApplicationArchive;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
@@ -76,6 +86,7 @@ import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
+import io.quarkus.deployment.builditem.LaunchModeBuildItem;
 import io.quarkus.deployment.builditem.RunTimeConfigBuilderBuildItem;
 import io.quarkus.deployment.builditem.ShutdownListenerBuildItem;
 import io.quarkus.deployment.builditem.StaticInitConfigBuilderBuildItem;
@@ -98,6 +109,14 @@ class ClientProcessor {
     private static final String LANGCHAIN4J_JACKSON_PACKAGE = "io.quarkiverse.langchain4j.runtime.jackson.";
     private static final String BUNDLED_SKILLS_PATH = "META-INF/qlawkus-skills";
     private static final String SKILL_FILE = "SKILL.md";
+
+    private static final Set<DotName> MODELS = Set.of(DotName.createSimple(ChatModel.class),
+            DotName.createSimple(StreamingChatModel.class), DotName.createSimple(EmbeddingModel.class));
+    private static final DotName MODEL_NAME = DotName.createSimple(ModelName.class);
+    private static final DotName PRIMARY_EMBEDDING = DotName.createSimple(PrimaryEmbedding.class);
+    private static final Set<DotName> REDACTING_BEANS = Set.of(DotName.createSimple(ModelTiers.class),
+            DotName.createSimple(FallbackEmbeddingModel.class));
+    private static final Set<String> MODEL_TIERS = Set.of("primary", "secondary", "fallback");
 
     @BuildStep
     FeatureBuildItem feature() {
@@ -262,6 +281,35 @@ class ClientProcessor {
     ServiceProviderBuildItem registerFaultToleranceSpiProvider() {
         return ServiceProviderBuildItem.allProvidersFromClassPath(
                 "io.smallrye.faulttolerance.api.Spi");
+    }
+
+    /**
+     * Refuses a bean that takes a model tier straight from the provider: with {@code qlawkus.redaction} on, it would send
+     * the values as they are. Tests are left out: they are beans too, and one that talks to a provider directly is right
+     * to.
+     */
+    @BuildStep
+    void requireModelTiers(ValidationPhaseBuildItem validation, LaunchModeBuildItem launch,
+            BuildProducer<ValidationErrorBuildItem> errors) {
+        if (launch.isTest()) {
+            return;
+        }
+        for (InjectionPointInfo point : validation.getContext().getInjectionPoints()) {
+            if (MODELS.contains(point.getRequiredType().name()) && takesABareTier(point)) {
+                errors.produce(new ValidationErrorBuildItem(new IllegalStateException(point.getTargetInfo()
+                        + " takes a model tier straight from the provider, so qlawkus.redaction would not reach it. Use "
+                        + "@ModelTier for a chat model, and EmbeddingModel with no qualifier for embeddings.")));
+            }
+        }
+    }
+
+    private static boolean takesABareTier(InjectionPointInfo point) {
+        boolean bare = point.getRequiredQualifiers().stream().anyMatch(qualifier -> PRIMARY_EMBEDDING.equals(qualifier.name())
+                || MODEL_NAME.equals(qualifier.name()) && MODEL_TIERS.contains(qualifier.value().asString()));
+        return bare && point.getTargetBean()
+                .map(bean -> bean.isClassBean() ? bean : bean.getDeclaringBean())
+                .map(bean -> !REDACTING_BEANS.contains(bean.getBeanClass()))
+                .orElse(true);
     }
 
     /**

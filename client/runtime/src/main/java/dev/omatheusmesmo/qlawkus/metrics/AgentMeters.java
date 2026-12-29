@@ -162,6 +162,9 @@ public class AgentMeters {
 
     public static final String CANARY_TRIPS = "qlawkus.guard.canary.trips";
 
+    /** Values hidden from a model provider, by the detector that found them. */
+    public static final String REDACTION_REPLACED = "qlawkus.redaction.replaced";
+
     public static final String CREW_RUNS = "qlawkus.crew.runs";
     public static final String CREW_DURATION = "qlawkus.crew.duration";
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
@@ -253,6 +256,7 @@ public class AgentMeters {
     private static final String TAG_PROFILE = "profile";
     private static final String TAG_STRATEGY = "strategy";
     private static final String TAG_STEP = "step";
+    private static final String TAG_DETECTOR = "detector";
     private static final String TAG_DEGRADED = "degraded";
     private static final String TAG_FALLBACK = "fallback";
 
@@ -576,6 +580,13 @@ public class AgentMeters {
     public void canaryTrip(String exit) {
         if (registry != null) {
             registry.counter(CANARY_TRIPS, Tags.of(TAG_TOOL, exit)).increment();
+        }
+    }
+
+    /** Counts the values one detector had replaced in one request to a model provider. */
+    public void redacted(String detector, int values) {
+        if (registry != null) {
+            registry.counter(REDACTION_REPLACED, Tags.of(TAG_DETECTOR, detector)).increment(values);
         }
     }
 

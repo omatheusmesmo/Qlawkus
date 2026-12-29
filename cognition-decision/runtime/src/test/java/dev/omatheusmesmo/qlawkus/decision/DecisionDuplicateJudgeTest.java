@@ -19,6 +19,7 @@ import dev.langchain4j.model.openai.LogProb;
 import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 
@@ -28,7 +29,7 @@ class DecisionDuplicateJudgeTest {
 
     private DecisionDuplicateJudge judge(boolean enabled, ChatModel chat) {
         return new DecisionDuplicateJudge(new DecisionProviders(new Settings(enabled), new NvidiaDecisionModel(chat),
-                OllamaSettings.off(), null),
+                OllamaSettings.off(), null, Redaction.disabled()),
                 new DecisionCall(new AgentMeters(registry), OpenTelemetry.noop().getTracer("test")));
     }
 

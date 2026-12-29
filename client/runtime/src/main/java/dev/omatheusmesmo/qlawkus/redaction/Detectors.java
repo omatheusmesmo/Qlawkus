@@ -28,7 +28,11 @@ public final class Detectors {
     private static final Pattern INTERNATIONAL_PHONE = Pattern
             .compile("(?<![\\w+])\\+[1-9](?:(?:[ .-]|[ .-]?\\(|\\)[ .-]?)?\\d){7,14}(?!\\w)");
 
-    /** 13 to 19 digits, optionally grouped by single spaces or dashes, accepted only when the Luhn check passes. */
+    /**
+     * 13 to 19 digits, optionally grouped by a dash or by one or two spaces, accepted only when they start like a payment
+     * card and the Luhn check passes. One number in ten passes Luhn by chance, so without the first digits a timestamp in
+     * milliseconds or a chat id would be hidden from the model, and the tool it calls next would get a placeholder.
+     */
     public static final Detector CARD = new Detector() {
         @Override
         public String name() {
@@ -130,11 +134,26 @@ public final class Detectors {
         int last = Math.min(digitAt.size() - 1, first + MAX_CARD_DIGITS - 1);
         for (int end = last; end >= first + MIN_CARD_DIGITS - 1; end--) {
             boolean endsGroup = end == digitAt.size() - 1 || digitAt.get(end + 1) != digitAt.get(end) + 1;
-            if (endsGroup && luhn(text, digitAt, first, end)) {
+            if (endsGroup && startsLikeACard(text, digitAt, first) && luhn(text, digitAt, first, end)) {
                 return end;
             }
         }
         return -1;
+    }
+
+    /** 3 to 6 covers Visa, Mastercard, American Express, Discover, JCB, Diners, Maestro, UnionPay, Elo and Hipercard. */
+    private static boolean startsLikeACard(CharSequence text, List<Integer> digitAt, int first) {
+        char leading = text.charAt(digitAt.get(first));
+        if (leading >= '3' && leading <= '6') {
+            return true;
+        }
+        int prefix = 0;
+        for (int i = first; i < first + 4; i++) {
+            prefix = prefix * 10 + text.charAt(digitAt.get(i)) - '0';
+        }
+        boolean mastercard = prefix >= 2221 && prefix <= 2720;
+        boolean rupay = prefix / 100 == 81 || prefix / 100 == 82;
+        return mastercard || rupay;
     }
 
     private static int nextGroupStart(List<Integer> digitAt, int from) {

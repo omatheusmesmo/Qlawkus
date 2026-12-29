@@ -43,6 +43,16 @@ class RedactionDetectorsTest {
     }
 
     @Test
+    void card_ignoresIdsAndTimestampsThatPassLuhnByChance() {
+        assertTrue(found(Detectors.CARD, "at 1767024000005 in chat 1318237427381297154").isEmpty());
+    }
+
+    @Test
+    void card_matchesTheTwoSeriesOfMastercard() {
+        assertEquals(List.of("2223003122003222"), found(Detectors.CARD, "card 2223003122003222"));
+    }
+
+    @Test
     void card_ignoresDigitsInsideALongerIdentifier() {
         assertTrue(found(Detectors.CARD, "order4111111111111111").isEmpty());
         assertTrue(found(Detectors.CARD, "4111111111111111abc").isEmpty());

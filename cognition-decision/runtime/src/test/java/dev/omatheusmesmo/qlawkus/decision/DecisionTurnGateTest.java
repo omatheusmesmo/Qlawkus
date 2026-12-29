@@ -23,6 +23,7 @@ import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 
@@ -102,7 +103,8 @@ class DecisionTurnGateTest {
                         .build();
             }
         };
-        var gate = gate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model"), new AgentMeters(registry));
+        var gate = gate(new Settings(true, 0.5), new NvidiaDecisionModel(model, "fixture-model", Redaction.disabled()),
+                new AgentMeters(registry));
 
         var failure = assertThrows(IllegalStateException.class,
                 () -> gate.worthIt(DURABLE, List.of(UserMessage.from(prompt))));
@@ -116,7 +118,7 @@ class DecisionTurnGateTest {
     }
 
     private static DecisionTurnGate gate(NvidiaDecisionConfig config, NvidiaDecisionModel model, AgentMeters meters) {
-        return new DecisionTurnGate(new DecisionProviders(config, model, OllamaSettings.off(), null),
+        return new DecisionTurnGate(new DecisionProviders(config, model, OllamaSettings.off(), null, Redaction.disabled()),
                 new DecisionCall(meters, OpenTelemetry.noop().getTracer("test")));
     }
 
