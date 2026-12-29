@@ -182,6 +182,61 @@
     {/if}
 </section>
 
+<section class="panel" id="github" aria-labelledby="permission-github-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Account of commands</p>
+            <h2 id="permission-github-title">GitHub connection</h2>
+        </div>
+        {#if github}
+        <span class="pill pill-ok">connected</span>
+        {#else}
+        <span class="pill">not connected</span>
+        {/if}
+    </div>
+    {#if github}
+    <p class="muted">Every command can do what this token allows, and none can read it.</p>
+    <ul class="host-list">
+        <li class="host-item">
+            <div class="host-name">
+                <span class="mono">{#if github.login}@{github.login}{#else}configured token{/if}</span>
+                {#if github.gitName && github.gitEmail}<span class="muted host-source">commits as {github.gitName} &lt;{github.gitEmail}&gt;</span>{/if}
+                {#if !githubOwned}<span class="muted host-source">from the configuration</span>{/if}
+            </div>
+            <form hx-delete="/api/admin/github" hx-target="#permission-result" hx-swap="none"
+                  data-confirm-action="Disconnect" data-confirm-target="GitHub"
+                  data-confirm="Commands lose the account at once. The token stays valid until you revoke it on GitHub."
+                  data-refresh-target="#permissions-live">
+                <button class="btn btn-secondary btn-sm" type="submit" data-ok="GitHub is disconnected.">Disconnect</button>
+            </form>
+        </li>
+    </ul>
+    {#else}
+    <p class="muted">Commands use <span class="mono">git</span> without an account, and <span class="mono">gh</span> does not work.</p>
+    {/if}
+    {#if githubPossible}
+    <form class="host-form" hx-put="/api/admin/github" hx-target="#permission-result" hx-swap="none"
+          data-refresh-target="#permissions-live">
+        <label class="field">
+            <span class="field-label">{#if github}New access token{#else}Access token{/if}</span>
+            <input class="input" type="password" name="token" required autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+            <span class="field-label">Author name (optional)</span>
+            <input class="input" type="text" name="gitName" autocomplete="off">
+        </label>
+        <label class="field">
+            <span class="field-label">Author email (optional)</span>
+            <input class="input" type="email" name="gitEmail" autocomplete="off">
+        </label>
+        <button class="btn btn-primary" type="submit" data-ok="GitHub is connected.">{#if github}Replace{#else}Connect{/if}</button>
+    </form>
+    <p class="muted">Use a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> with an expiry, for the repositories the agent works on and nothing more.</p>
+    {#else}
+    <p class="muted">Connecting needs <span class="mono">qlawkus.shell.run-as</span>, which the images set. It keeps the token away from commands.</p>
+    {/if}
+</section>
+
 <section class="panel" aria-labelledby="permission-audit-title">
     <div class="section-heading">
         <div>
