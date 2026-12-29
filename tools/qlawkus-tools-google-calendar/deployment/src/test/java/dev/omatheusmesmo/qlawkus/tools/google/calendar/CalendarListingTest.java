@@ -91,8 +91,8 @@ class CalendarListingTest {
         LocalDate last = first.plusDays(CAP - 1);
         assertTrue(result.contains("Event 249 | Start:"), "The 250th instance must be listed. Got: " + result);
         assertFalse(result.contains("Event 250"), "Nothing past the cap may be listed. Got: " + result);
-        assertTrue(result.endsWith("\nMore events after " + last.format(WEEKDAY_DATE) + ": narrow the range."),
-                "Got: " + result);
+        assertTrue(result.startsWith("More events after " + last.format(WEEKDAY_DATE) + ": narrow the range.\n<external-data "),
+                "The notice is the tool's, so it stays outside the block. Got: " + result);
         wiremock.verifyThat(CAP / PAGE_SIZE, getRequestedFor(urlPathEqualTo(EVENTS_PATH)));
     }
 

@@ -60,6 +60,7 @@ class ChatAttachmentTest {
                 .body(containsString("event:done"));
         wiremock.verifyThat(postRequestedFor(urlEqualTo(MODEL_ENDPOINT))
                 .withRequestBody(containing("Attachment 1 (application/pdf) extracted text"))
+                .withRequestBody(containing("<external-data kind=\\\"attachment\\\" source=\\\"attachment 1\\\">"))
                 .withRequestBody(containing("Private fixture sentence"))
                 .withRequestBody(notContaining("owner-only.pdf")));
         assertEquals(before, memory.getMessages(ConversationId.SHARED));

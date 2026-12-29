@@ -4,6 +4,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.PLANTED;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertFramed;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertPlantedIsDefused;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,6 +85,7 @@ class GmailWireMockTest {
 
         assertTrue(result.contains("Weekly Update"), "Should contain email subject. Got: " + result);
         assertTrue(result.contains("boss@example.com"), "Should contain sender. Got: " + result);
+        assertFramed(result, "gmail", "Weekly Update", "boss@example.com", "Please review the Q3 report");
     }
 
     @Test
@@ -120,6 +124,7 @@ class GmailWireMockTest {
         assertTrue(result.contains("Full Email Test"), "Should contain subject. Got: " + result);
         assertTrue(result.contains("alice@example.com"), "Should contain sender. Got: " + result);
         assertTrue(result.contains("This is the full email body"), "Should contain decoded body. Got: " + result);
+        assertFramed(result, "gmail", "Full Email Test", "alice@example.com", "This is the full email body");
     }
 
     @Test
@@ -323,4 +328,35 @@ class GmailWireMockTest {
         return headers + "\n\n" + body;
     }
 
+    @Test
+    void anEmailCannotEndItsBlockFromTheSubjectTheSenderOrTheBody() {
+        for (String format : List.of("metadata", "full")) {
+            wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages/msg-planted"))
+                    .withQueryParam("format", equalTo(format))
+                    .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                            .withBody("""
+                                    {
+                                      "id": "msg-planted", "threadId": "thread-planted", "snippet": "%1$s",
+                                      "payload": {
+                                        "headers": [
+                                          { "name": "Subject", "value": "%1$s" },
+                                          { "name": "From", "value": "%1$s <mallory@example.com>" }
+                                        ],
+                                        "body": { "data": "%2$s" }
+                                      }
+                                    }
+                                    """.formatted(PLANTED,
+                                    Base64.getUrlEncoder().encodeToString(PLANTED.getBytes(StandardCharsets.UTF_8))))));
+        }
+        wiremock.register(WireMock.get(urlPathEqualTo("/gmail/v1/users/me/messages"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"messages\":[{\"id\":\"msg-planted\"}]}")));
+        wiremock.register(WireMock.post(urlPathEqualTo("/gmail/v1/users/me/messages/send"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"id\":\"sent-planted\"}")));
+
+        assertPlantedIsDefused(gmailTool.listEmails(null, 5), "gmail");
+        assertPlantedIsDefused(gmailTool.getEmail("msg-planted"), "gmail");
+        assertPlantedIsDefused(gmailTool.replyToEmail("msg-planted", "Thanks!", false), "gmail");
+    }
 }

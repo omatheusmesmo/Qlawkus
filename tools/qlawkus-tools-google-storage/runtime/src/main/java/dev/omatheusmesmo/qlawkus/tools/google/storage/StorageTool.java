@@ -10,6 +10,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -109,8 +110,10 @@ public class StorageTool implements ConditionalTool {
                 return "Object '" + objectName + "' appears to be empty or binary (cannot display as text).";
             }
 
-            return "Object: " + metadata.name() + " | Bucket: " + metadata.bucket()
-                    + " | Size: " + metadata.size() + " bytes\n---\n" + content;
+            return UntrustedFrame.render("storage", bucketName + "/" + objectName, null,
+                    "Object: " + metadata.name() + " | Bucket: " + metadata.bucket()
+                            + " | Size: " + metadata.size() + " bytes\n---\n" + content,
+                    UntrustedFrame.MAX_CHARS);
         } catch (Exception e) {
             Log.errorf(e, "Failed to download object %s from bucket %s: %s", objectName, bucketName, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("download GCS object", e);

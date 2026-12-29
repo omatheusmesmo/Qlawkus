@@ -23,6 +23,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
@@ -77,15 +78,15 @@ public class SheetsTool implements ApprovalSummary, ConditionalTool {
                 return "No data found in range " + range + ".";
             }
 
-            StringBuilder output = new StringBuilder();
-            output.append("Range: ").append(result.range()).append("\n");
+            StringBuilder output = new StringBuilder("Range: ").append(result.range()).append("\n");
 
             for (List<String> row : result.values()) {
                 output.append(row.stream().map(v -> v != null ? v : "").collect(Collectors.joining(" | ")));
                 output.append("\n");
             }
 
-            return output.toString().trim();
+            return UntrustedFrame.render("sheets", spreadsheetId + " " + range, null, output.toString().trim(),
+                    UntrustedFrame.MAX_CHARS);
         } catch (Exception e) {
             Log.errorf(e, "Failed to read sheet %s range %s: %s", spreadsheetId, range, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("read Google Sheet", e);

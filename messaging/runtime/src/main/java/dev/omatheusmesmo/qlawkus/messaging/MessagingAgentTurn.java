@@ -14,6 +14,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
+import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressReporter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSettings;
@@ -37,6 +39,7 @@ class MessagingAgentTurn {
             "\\b(?:audio|áudio|voz|voice(?:message|note|reply|response)?)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
+    private final MessagingAuthService authService;
     private final AgentService agentService;
     private final Instance<AgentRunner> agentRunnerInstance;
     private final Instance<AgentDeliveryContext> deliveryContextInstance;
@@ -52,12 +55,14 @@ class MessagingAgentTurn {
     private final MessagingReplies replies;
 
     @Inject
-    MessagingAgentTurn(AgentService agentService, Instance<AgentRunner> agentRunnerInstance,
+    MessagingAgentTurn(MessagingAuthService authService, AgentService agentService,
+            Instance<AgentRunner> agentRunnerInstance,
             Instance<AgentDeliveryContext> deliveryContextInstance, ConversationLifecycle conversationLifecycle,
             SessionCompactionTracker sessionCompaction, VoiceTranscriptionService transcriptionService,
             VoiceResponsePreference voicePreference, TtsRouter ttsRouter, ToolProgressSettings toolProgress,
             ToolProgressRouter progressRouter, ProviderRegistry providerRegistry, AgentMeters meters,
             MessagingReplies replies) {
+        this.authService = authService;
         this.agentService = agentService;
         this.agentRunnerInstance = agentRunnerInstance;
         this.deliveryContextInstance = deliveryContextInstance;
@@ -97,7 +102,7 @@ class MessagingAgentTurn {
         try {
             replies.announce(conversationLifecycle.beginTurn(conversationId), message, conversationId);
             sessionCompaction.beginTurn(conversationId);
-            String response = invokeAgent(conversationId, message.forModel(text), message);
+            String response = invokeAgent(conversationId, message.forModel(attributed(text, message)), message);
             announceCompaction(conversationId, message);
             return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
         } finally {
@@ -109,6 +114,14 @@ class MessagingAgentTurn {
                 requestContext.terminate();
             }
         }
+    }
+
+    /** The owner's words as written; anyone else's as framed data, since only the owner may ask for something. */
+    private String attributed(String text, MessagingMessage message) {
+        return authService.isGuest(message)
+                ? UntrustedFrame.render("message", message.providerId() + " user " + message.userId(),
+                        "Someone other than the owner wrote this message in the chat.", text, UntrustedFrame.MAX_CHARS)
+                : text;
     }
 
     private void announceCompaction(String conversationId, MessagingMessage message) {

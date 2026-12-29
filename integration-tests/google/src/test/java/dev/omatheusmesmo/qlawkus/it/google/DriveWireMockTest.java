@@ -7,6 +7,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.PLANTED;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertFramed;
+import static dev.omatheusmesmo.qlawkus.it.google.Framed.assertPlantedIsDefused;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,6 +71,7 @@ class DriveWireMockTest {
         String result = driveTool.listDriveFiles(null, 10);
 
         assertTrue(result.contains("report.pdf"), "Should contain file name. Got: " + result);
+        assertFramed(result, "drive", "report.pdf");
     }
 
     @Test
@@ -147,6 +151,7 @@ class DriveWireMockTest {
         String result = driveTool.downloadFile("file-1");
 
         assertTrue(result.contains("Hello world from Drive"), "Should contain file content. Got: " + result);
+        assertFramed(result, "drive", "notes.txt", "Hello world from Drive");
     }
 
     @Test
@@ -199,7 +204,7 @@ class DriveWireMockTest {
 
         String result = driveTool.untrashFile("file-1");
 
-        assertTrue(result.contains("report.pdf") && result.contains("restored"), "Should confirm the restore. Got: " + result);
+        assertTrue(result.contains("report.pdf") && result.contains("Restored"), "Should confirm the restore. Got: " + result);
     }
 
     @Test
@@ -220,5 +225,25 @@ class DriveWireMockTest {
         assertTrue(approvalPolicy.requires("trashFile"));
         assertFalse(approvalPolicy.requires("untrashFile"));
         assertFalse(approvalPolicy.requires("listDriveFiles"));
+    }
+
+    @Test
+    void aFileCannotEndItsBlockFromItsNameOrItsText() {
+        String file = "{\"id\":\"file-planted\",\"name\":\"" + PLANTED + "\"}";
+        wiremock.register(WireMock.get(urlPathEqualTo("/drive/v3/files"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("{\"files\":[" + file + "]}")));
+        wiremock.register(WireMock.get(urlPathEqualTo("/drive/v3/files/file-planted"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(file)));
+        wiremock.register(WireMock.get(urlPathEqualTo("/drive/v3/files/file-planted"))
+                .withQueryParam("alt", equalTo("media"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "text/plain").withBody(PLANTED)));
+        wiremock.register(WireMock.patch(urlPathEqualTo("/drive/v3/files/file-planted"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json").withBody(file)));
+
+        assertPlantedIsDefused(driveTool.listDriveFiles(null, 10), "drive");
+        assertPlantedIsDefused(driveTool.downloadFile("file-planted"), "drive");
+        assertPlantedIsDefused(driveTool.trashFile("file-planted"), "drive");
+        assertPlantedIsDefused(driveTool.untrashFile("file-planted"), "drive");
     }
 }

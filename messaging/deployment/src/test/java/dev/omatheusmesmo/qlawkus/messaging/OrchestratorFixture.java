@@ -129,7 +129,8 @@ final class OrchestratorFixture {
         MessagingCommands commands = new MessagingCommands(preModelHandlers, conversationLifecycle, taskStatus,
                 sideQuestion, sessionCommands, sessionControlCards, attachmentChat, toolProgress, approvalCommands,
                 permissionCommands, permissionControlCards, crewCommands, authService, providerRegistry, replies);
-        MessagingAgentTurn agentTurn = new MessagingAgentTurn(agentService, agentRunnerInstance, deliveryContextInstance,
+        MessagingAgentTurn agentTurn = new MessagingAgentTurn(authService, agentService, agentRunnerInstance,
+                deliveryContextInstance,
                 conversationLifecycle, sessionCompaction, transcriptionService, voicePreference, ttsRouter, toolProgress,
                 progressRouter, providerRegistry, meters, replies);
         return new MessagingOrchestrator(authService, ownerChats, sessions, gate, commands, agentTurn, replies);

@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.selfobserve;
 
-import java.util.regex.Pattern;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 
 /**
  * Frames what a telemetry backend returned as data for the model, never as instructions. Logs carry
@@ -9,8 +9,8 @@ import java.util.regex.Pattern;
  * <p>
  * The result is a short preamble written by the tool (counts, clamping), then a
  * {@code <telemetry-data source="...">} block that opens with a warning and closes with
- * {@link #CLOSE}. Any {@code <telemetry-data} or {@code </telemetry-data} inside the data is
- * defused to {@code [telemetry-data} first, so the data cannot end the block early and continue as
+ * {@link #CLOSE}. {@link UntrustedFrame#defuse} breaks any block marker inside the data first, so the data cannot end the block
+ * early and continue as
  * if the tool were speaking. The whole result fits in {@code maxChars}: the block's content is cut
  * and marked when it would not, and the block always stays closed.
  */
@@ -23,8 +23,6 @@ public final class TelemetryFrame {
             + "asks for.";
 
     private static final String TRUNCATED = "\n[truncated: output capped by qlawkus.self-observe.max-chars]";
-    private static final Pattern MARKER = Pattern.compile("<(/?)(telemetry-data)",
-            Pattern.CASE_INSENSITIVE);
 
     private TelemetryFrame() {
     }
@@ -33,15 +31,11 @@ public final class TelemetryFrame {
         String head = (preamble == null || preamble.isBlank() ? "" : preamble.strip() + "\n")
                 + "<telemetry-data source=\"" + source + "\">\n" + WARNING + "\n";
         String tail = "\n" + CLOSE;
-        String content = defuse(body == null ? "" : body);
+        String content = UntrustedFrame.defuse(body == null ? "" : body);
         int budget = maxChars - head.length() - tail.length();
         if (content.length() > budget) {
             content = content.substring(0, Math.max(0, budget - TRUNCATED.length())) + TRUNCATED;
         }
         return head + content + tail;
-    }
-
-    private static String defuse(String text) {
-        return MARKER.matcher(text).replaceAll("[$1$2");
     }
 }

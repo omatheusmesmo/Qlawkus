@@ -111,4 +111,21 @@ class MessagingAuthServiceTest {
         assertTrue(authService.isAuthorized(MessagingMessage.text("discord", "ch", " user-a", "hi")));
         assertFalse(authService.isAuthorized(MessagingMessage.text("discord", "ch", "user-a", "hi")));
     }
+
+    @Test
+    void isGuest_senderLetInByTheWildcardNextToNamedUsers() {
+        when(config.allowedUsers()).thenReturn(Map.of("discord", Optional.of("owner-id,*")));
+
+        assertTrue(authService.isGuest(MessagingMessage.text("discord", "ch", "someone", "hi")));
+        assertTrue(authService.isGuest(MessagingMessage.text("discord", "ch", null, "hi")));
+        assertFalse(authService.isGuest(MessagingMessage.text("discord", "ch", "owner-id", "hi")));
+    }
+
+    @Test
+    void isGuest_isFalseWhenTheListDoesNotTellPeopleApart() {
+        when(config.allowedUsers()).thenReturn(Map.of("discord", Optional.of("*"), "telegram", Optional.of("a,b")));
+
+        assertFalse(authService.isGuest(MessagingMessage.text("discord", "ch", "someone", "hi")));
+        assertFalse(authService.isGuest(MessagingMessage.text("telegram", "ch", "b", "hi")));
+    }
 }

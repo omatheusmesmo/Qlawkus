@@ -16,6 +16,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.Logged;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.tool.ConditionalTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -75,9 +76,9 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
                 return "No files found.";
             }
 
-            return result.files().stream()
+            return framed("file list", null, result.files().stream()
                     .map(this::formatFileSummary)
-                    .collect(Collectors.joining("\n---\n"));
+                    .collect(Collectors.joining("\n---\n")));
         } catch (Exception e) {
             Log.errorf(e, "Failed to list Drive files: %s", Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("list Drive files", e);
@@ -117,10 +118,11 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
                     () -> downloadClient.downloadFile(fileId, "media"));
 
             if (content == null || content.isBlank()) {
-                return "File '" + metadata.name() + "' appears to be empty or binary (cannot display as text).";
+                return framed("file " + fileId, "The file appears to be empty or binary (cannot display as text).",
+                        "File: " + metadata.name());
             }
 
-            return "File: " + metadata.name() + "\n---\n" + content;
+            return framed("file " + fileId, null, "File: " + metadata.name() + "\n---\n" + content);
         } catch (Exception e) {
             Log.errorf(e, "Failed to download Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("download Drive file", e);
@@ -153,7 +155,7 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
         try {
             DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
                     () -> driveClient.updateFile(fileId, new DriveTrashRequest(true), "id,name,trashed"));
-            return "File '" + file.name() + "' (ID: " + fileId + ") moved to trash.";
+            return framed("file " + fileId, "Moved to trash.", "File: " + file.name());
         } catch (Exception e) {
             Log.errorf(e, "Failed to trash Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("trash Drive file", e);
@@ -167,11 +169,15 @@ public class DriveTool implements ApprovalSummary, ConditionalTool {
         try {
             DriveFile file = apiExecutor.executeWithAuthRetry(GoogleDriveScopes.ALL,
                     () -> driveClient.updateFile(fileId, new DriveTrashRequest(false), "id,name,trashed"));
-            return "File '" + file.name() + "' (ID: " + fileId + ") restored from trash.";
+            return framed("file " + fileId, "Restored from trash.", "File: " + file.name());
         } catch (Exception e) {
             Log.errorf(e, "Failed to untrash Drive file %s: %s", fileId, Problems.describe(e));
             return GoogleApiDiagnostics.diagnose("untrash Drive file", e);
         }
+    }
+
+    private static String framed(String source, String preamble, String body) {
+        return UntrustedFrame.render("drive", source, preamble, body, UntrustedFrame.MAX_CHARS);
     }
 
     private String formatFileSummary(DriveFile file) {

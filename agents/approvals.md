@@ -26,6 +26,13 @@ A Telegram webhook callback needs the configured secret header (403 otherwise).
 Slack has no buttons (no interactivity endpoint).
 Documented in `site/content/approvals.adoc`.
 
+## Third-party text (`guard.UntrustedFrame`)
+
+Text someone other than the owner wrote reaches the model inside a block that says so. `UntrustedFrame.render` writes `<external-data kind= source=>` for the Google tools, PDF text and messages from guests (`MessagingAuthService.isGuest`); `UntrustedFrame.block` writes the same shape under an older element name, which web fetch and web search keep. MCP and telemetry build their own block, for paging and for their own truncation notice, and share only `defuse`.
+`defuse` breaks the markers of every block, not only its own, so text framed by one tool cannot pose as another part of the prompt, such as `<owner-note>`. A new block name goes in its `MARKER` list, and in the sentence of `SoulEngine.executionBias` when its content comes from outside.
+What the tool says about the text goes in the preamble: inside the block the model reads it as the third party speaking. A confirmation that repeats a title, a file name or a sender carries third-party text too.
+The upstream `ToolOutputGuardrail` was considered and not used: it sees the finished result, where the words of the tool and those of the third party can no longer be told apart.
+
 ## Address guard (`UnseenAddressGuard`)
 
 `ApprovalToolExecutor` takes a `CallHold` beside the per-tool predicate: a hold is decided from the arguments, so the tool itself stays ungated. `UnseenAddressGuard` is the only one.

@@ -34,6 +34,17 @@ public class MessagingAuthService {
         return message.userId() != null && allowed.contains(message.userId());
     }
 
+    /**
+     * Whether the sender is known to be someone other than the owner: the list names people and also holds
+     * {@code *}, and it was the wildcard that let this sender in. A list with only {@code *} names nobody, so it
+     * cannot tell.
+     */
+    public boolean isGuest(MessagingMessage message) {
+        List<String> allowed = listedIds(config.allowedUsers(), message.providerId());
+        return allowed.contains(WILDCARD) && allowed.stream().anyMatch(id -> !WILDCARD.equals(id))
+                && (message.userId() == null || !allowed.contains(message.userId()));
+    }
+
     static List<String> listedIds(Map<String, Optional<String>> allowedUsers, String providerId) {
         if (allowedUsers == null) {
             return List.of();
