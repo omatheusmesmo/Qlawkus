@@ -22,8 +22,9 @@ After `up` the script waits for `/q/health/ready` (`QLAWKUS_READY_TIMEOUT`, defa
 It also reads `/etc/resolv.conf` of every container (through `docker cp`, the native image has no shell) and flags one on a user-defined network whose resolver is not 127.0.0.11, the leftover of a failed `up` that cannot resolve `postgres`; `--recreate` (alias `restart`) force-recreates only the app service.
 `scripts/test-run-sh.sh` checks all of this against a fake `docker` on the PATH, starting nothing.
 
-**PostgreSQL 19 layout.** The `postgres` service is `pgvector/pgvector:0.8.7-pg19` with volume `qlawkus_postgres` mounted at `/var/lib/postgresql` (18+ keeps the cluster in `/var/lib/postgresql/<major>/docker`, so a later major can be upgraded in place with `pg_upgrade`).
+**PostgreSQL 19 layout.** The `postgres` service is `pgvector/pgvector:1.0.0-pg19-bookworm` with volume `qlawkus_postgres` mounted at `/var/lib/postgresql` (18+ keeps the cluster in `/var/lib/postgresql/<major>/docker`, so a later major can be upgraded in place with `pg_upgrade`).
 A volume written by 17 or older cannot be read by 19.
+Keep the `-bookworm` suffix: the tag without it moved to Debian trixie at 1.0.0, whose glibc sorts text differently, and a cluster created on bookworm then warns of a collation version mismatch and needs its text indexes rebuilt.
 Rollback is the old volume plus the previous compose files.
 
 **Ahead of time cache of the JVM image.** `Dockerfile.jvm-build` packages the app as `aot-jar` and boots it once in the `aot-training` stage (`train-aot.sh`), where it also takes the first-run password and answers one chat turn from `scripts/perf/scripted-model.py` on the loopback, and the final stage copies only `app.aot` out of it. Quarkus can record the cache itself (`quarkus.package.jar.aot.enabled`), but it does so with the JDK of the build stage, and the JVM accepts a cache only from the same JDK and the same jars, compared by size and modification time. So nothing after the training stage may touch a file under `/deployments`.

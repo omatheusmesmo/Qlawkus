@@ -25,7 +25,7 @@ case "$1" in
     echo "env QLAWKUS_IMAGE_TAG=${QLAWKUS_IMAGE_TAG:-}" >> "$s/calls"
     case "$sub" in
       config)
-        if [ "${1:-}" = "--images" ]; then echo "pgvector/pgvector:0.8.7-pg19"; else echo "name: qlawkus"; fi ;;
+        if [ "${1:-}" = "--images" ]; then echo "pgvector/pgvector:1.0.0-pg19-bookworm"; else echo "name: qlawkus"; fi ;;
       up) exit "$(cat "$s/up_exit" 2>/dev/null || echo 0)" ;;
       ps)
         case " $* " in

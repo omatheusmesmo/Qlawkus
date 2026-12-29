@@ -135,7 +135,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.7-pg19
+        image: pgvector/pgvector:1.0.0-pg19-bookworm
         env:
           POSTGRES_DB: qlawkus
           POSTGRES_USER: qlawkus

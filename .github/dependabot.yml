@@ -12,7 +12,7 @@ updates:
 # Image tags in the Compose stacks. Bumping grafana/otel-lgtm also means re-copying the image's
 # prometheus.yaml into docker/lgtm/prometheus.yaml (see the header there). Bumping pgvector/pgvector
 # to another PostgreSQL major needs scripts/migrate-postgres.sh first: a major cannot read another's
-# data files. Tags are pinned to an exact version on purpose so these updates are reviewable.
+# data files, and leaving its Debian release (-bookworm) needs the text indexes rebuilt. Tags are pinned to an exact version on purpose so these updates are reviewable.
 - package-ecosystem: docker-compose
   directories:
   - /
