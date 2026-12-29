@@ -478,11 +478,13 @@ Open one result. The turn is the root span, and each tool call is a child named 
 
 The reference app includes the `observability.langfuse` capability. A custom distribution can select it in `agent.yml` alongside `observability`. It exports to an existing Langfuse Cloud or self-hosted project. Langfuse Dev Services are off by default.
 
-Set `quarkus.langfuse.base-url` to the project's server URL (for example, `https://cloud.langfuse.com`) and store the two project keys in the xref:secrets.adoc#_what_to_store[keystore]. The Compose stacks already enable the OpenTelemetry SDK. For a standalone run, set `quarkus.otel.sdk.disabled=false` and configure your collector if you use Tempo. Restart the agent to apply the settings. To stop exporting to Langfuse, set `qlawkus.observability.langfuse.enabled=false`.
+Set `quarkus.ai-telemetry.langfuse.base-url` to the project's server URL (for example, `https://cloud.langfuse.com`) and store the two project keys in the xref:secrets.adoc#_what_to_store[keystore]. The Compose stacks already enable the OpenTelemetry SDK. For a standalone run, set `quarkus.otel.sdk.disabled=false` and configure your collector if you use Tempo. Restart the agent to apply the settings. To stop exporting to Langfuse, set `qlawkus.observability.langfuse.enabled=false`.
+
+Up to 0.11.3 these settings started with `quarkus.langfuse`. The earlier names, keystore entries and `QUARKUS_LANGFUSE_*` variables included, still work in 0.12 and give way to the new ones when both are set. Move to the new names, because a later release will stop reading the old ones.
 
 Langfuse receives model and tool names, token counts, timing, status codes and trace relationships. When a conversation is known, a SHA-256 hash of its ID groups turns into a session, and the user is labelled `owner`. The `qlawkus.workload` attribute distinguishes interactive turns from batch jobs. The session ID is pseudonymous and lets the Langfuse project correlate turns from the same conversation.
 
-Qlawkus strips prompts, completions, tool arguments and results, exception messages, and raw conversation and user IDs from the Langfuse export. The same filter applies when local tracing is configured to capture content. Tempo receives traces according to its existing local settings. Keep `quarkus.langfuse.otel.enabled=false` so the Qlawkus processor is the sole Langfuse exporter.
+Qlawkus strips prompts, completions, tool arguments and results, exception messages, and raw conversation and user IDs from the Langfuse export. The same filter applies when local tracing is configured to capture content. Tempo receives traces according to its existing local settings. Keep `quarkus.ai-telemetry.langfuse.otel.enabled=false` so the Qlawkus processor is the sole Langfuse exporter.
 
 Langfuse estimates generation cost from its model prices. Configure the price for your provider and tier in Langfuse if the default differs from what you pay, including free-tier NVIDIA NIM.
 
