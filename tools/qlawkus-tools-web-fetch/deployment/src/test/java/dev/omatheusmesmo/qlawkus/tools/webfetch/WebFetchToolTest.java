@@ -26,6 +26,8 @@ import com.sun.net.httpserver.HttpServer;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
 import io.quarkus.test.junit.QuarkusTest;
@@ -59,6 +61,9 @@ class WebFetchToolTest {
     @Inject
     AgentDeliveryContext delivery;
 
+    @Inject
+    EgressLedger egress;
+
     @BeforeAll
     static void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -75,6 +80,12 @@ class WebFetchToolTest {
     @BeforeEach
     void reset() {
         calls.clear();
+    }
+
+    private long requestsToTheServer() {
+        return egress.destinations().stream()
+                .filter(seen -> seen.route() == EgressRoute.WEB_FETCH && seen.port() == server.getAddress().getPort())
+                .mapToLong(EgressLedger.Destination::requests).sum();
     }
 
     private static void route(HttpExchange exchange) throws IOException {
@@ -223,7 +234,11 @@ class WebFetchToolTest {
 
     @Test
     void followsAnAllowedRedirect() {
+        long before = requestsToTheServer();
+
         String output = tool.fetchUrl(base + "/redirect", null);
+
+        assertEquals(before + 2, requestsToTheServer(), "the page and the redirect to it are two requests");
         assertTrue(output.contains("# Heading"), output);
         assertTrue(output.contains(base + "/page"), "the final address is reported: " + output);
     }

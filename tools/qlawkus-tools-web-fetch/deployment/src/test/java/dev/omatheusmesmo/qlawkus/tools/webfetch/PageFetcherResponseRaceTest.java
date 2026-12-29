@@ -86,7 +86,7 @@ class PageFetcherResponseRaceTest {
                 return new InetAddress[] { InetAddress.getLoopbackAddress() };
             }
         };
-        return new PageFetcher(new PinnedConnectionTest.StubConfig(), loopback, intercepted);
+        return new PageFetcher(new PinnedConnectionTest.StubConfig(), loopback, intercepted, PinnedConnectionTest.ledger());
     }
 
     @SuppressWarnings("unchecked")

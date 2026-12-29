@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -18,6 +19,7 @@ import com.sun.net.httpserver.HttpServer;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -41,6 +43,9 @@ class WebSearchToolTest {
 
     @Inject
     AgentDeliveryContext delivery;
+
+    @Inject
+    EgressLedger egress;
 
     /**
      * The breaker is shared by every test of this application and opens after three failures in a row, so each
@@ -74,6 +79,21 @@ class WebSearchToolTest {
         assertTrue(URLDecoder.decode(SearchServer.query, StandardCharsets.UTF_8).contains("q=" + query));
         assertEquals(1, SearchServer.calls.get());
         assertEquals(0, SearchServer.resultPageCalls.get());
+    }
+
+    @Test
+    void theSearchServiceIsInTheListOfHostsTheAgentReached() {
+        int port = URI.create(config.baseUrl().orElseThrow()).getPort();
+        long before = requestsTo(port);
+
+        tool.searchWeb("listed");
+
+        assertEquals(before + 1, requestsTo(port));
+    }
+
+    private long requestsTo(int port) {
+        return egress.destinations().stream().filter(seen -> seen.port() == port)
+                .mapToLong(EgressLedger.Destination::requests).sum();
     }
 
     @Test

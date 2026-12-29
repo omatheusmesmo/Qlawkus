@@ -91,6 +91,9 @@ include::includes/qlawkus-client_qlawkus.shell.adoc[]
 === Network of the commands
 include::includes/qlawkus-client_qlawkus.sandbox.adoc[]
 
+=== Network of the agent
+include::includes/qlawkus-client_qlawkus.egress.adoc[]
+
 === Secrets
 include::includes/qlawkus-client_qlawkus.secrets.adoc[]
 

@@ -35,6 +35,7 @@ import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
@@ -68,20 +69,14 @@ public class McpRegistry implements AutoCloseable {
     @Inject
     public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
             ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, @VirtualThreads ExecutorService executor,
-            RunAsLauncher runAs) {
+            RunAsLauncher runAs, EgressLedger egress) {
         this(config, agentConfig, secrets, mapper, vertx, oauth, executor,
-                new McpEndpointPolicy(config.allowPrivateEndpoints()), runAs);
+                new McpEndpointPolicy(config.allowPrivateEndpoints()), runAs, egress);
     }
 
     public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
             ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, ExecutorService executor,
-            McpEndpointPolicy endpoints) {
-        this(config, agentConfig, secrets, mapper, vertx, oauth, executor, endpoints, RunAsLauncher.disabled());
-    }
-
-    public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
-            ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, ExecutorService executor,
-            McpEndpointPolicy endpoints, RunAsLauncher runAs) {
+            McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressLedger egress) {
         this.config = config;
         this.mapper = mapper;
         String root = agentConfig.state().root();
@@ -91,7 +86,7 @@ public class McpRegistry implements AutoCloseable {
         this.oauth = oauth;
         this.operations = executor;
         this.endpoints = endpoints;
-        this.factory = new McpClientFactory(config, secrets, vertx, executor, oauth, endpoints, runAs);
+        this.factory = new McpClientFactory(config, secrets, vertx, executor, oauth, endpoints, runAs, egress);
     }
 
     /**

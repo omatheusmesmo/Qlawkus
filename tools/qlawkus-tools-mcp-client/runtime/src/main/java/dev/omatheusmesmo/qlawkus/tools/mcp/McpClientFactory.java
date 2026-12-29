@@ -16,6 +16,7 @@ import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
@@ -30,9 +31,10 @@ final class McpClientFactory {
     private final McpOAuthService oauth;
     private final McpEndpointPolicy endpoints;
     private final RunAsLauncher runAs;
+    private final EgressLedger egress;
 
     McpClientFactory(McpConfig config, KeystoreSecretWriter secrets, Vertx vertx, ExecutorService ioExecutor,
-            McpOAuthService oauth, McpEndpointPolicy endpoints, RunAsLauncher runAs) {
+            McpOAuthService oauth, McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressLedger egress) {
         this.config = config;
         this.secrets = secrets;
         this.vertx = vertx;
@@ -40,6 +42,7 @@ final class McpClientFactory {
         this.oauth = oauth;
         this.endpoints = endpoints;
         this.runAs = runAs;
+        this.egress = egress;
     }
 
     Handle connect(McpConnection connection) {
@@ -54,7 +57,7 @@ final class McpClientFactory {
             endpoints.require(connection);
             progress.enter("transport setup");
             if (isHttp(connection)) {
-                McpHttpClientBuilder http = new McpHttpClientBuilder(vertx, endpoints)
+                McpHttpClientBuilder http = new McpHttpClientBuilder(vertx, endpoints, egress)
                         .connectTimeout(config.discoveryTimeout());
                 transport = StreamableHttpMcpTransport.builder()
                         .url(connection.url())

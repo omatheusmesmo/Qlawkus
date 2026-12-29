@@ -705,6 +705,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |Stored facts that currently lack an embedding vector and cannot match retrieval; returns to `0` once rebuilt.
 |untagged
 
+|`qlawkus.egress.requests`
+|Requests the agent itself sent, by the client they left through. The hosts are in xref:secrets.adoc#network-of-the-agent[`GET /api/admin/egress`] and never in the meter.
+|`route` (`rest-client`, `web-fetch`, `mcp`)
+
 |`qlawkus.redaction.replaced`
 |How many values were hidden from the model providers, counted in each request that carried them. See xref:redaction.adoc[Hiding Values from the Provider].
 |`detector`

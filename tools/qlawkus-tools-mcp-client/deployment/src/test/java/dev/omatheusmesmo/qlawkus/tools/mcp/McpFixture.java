@@ -9,6 +9,9 @@ import java.util.concurrent.TimeUnit;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
+import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.runtime.configuration.DurationConverter;
@@ -52,10 +55,14 @@ final class McpFixture implements AutoCloseable {
         config = smallRye.getConfigMapping(McpConfig.class);
         var agent = smallRye.getConfigMapping(AgentConfig.class);
         registry = new McpRegistry(config, agent, secrets, JsonMapper.builder().build(), vertx, null, executor,
-                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy, runAs);
+                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy, runAs, ledger());
         var initialize = McpRegistry.class.getDeclaredMethod("initialize");
         initialize.setAccessible(true);
         initialize.invoke(registry);
+    }
+
+    static EgressLedger ledger() {
+        return new EgressLedger(() -> AgentEgressConfig.Mode.REPORT, AgentMeters.disabled());
     }
 
     ToolProviderResult tools() {
