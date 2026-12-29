@@ -8,7 +8,7 @@ A checklist for an instance that matters. The reasons are in the xref:threat-mod
 
 == Before anyone else can reach it
 
-. *Set the admin password at once.* Until you do, whoever has the token from the log can. Use a long one: HTTP Basic on `/api` does not slow down a guessing attack.
+. *Set the admin password at once.* Until you do, whoever has the token from the log can. Use a long one: failed sign-ins are limited per address (`qlawkus.sign-in.max-attempts`), and an attacker can have many.
 . *Keep the port off the internet.* The agent listens with plain HTTP, and `8742:8080` publishes it on every interface of the host. Publish `127.0.0.1:8742:8080` and reach it through a VPN, or put a reverse proxy with TLS in front.
 . *Behind a reverse proxy, name it.* Set `quarkus.http.proxy.proxy-address-forwarding=true` and `quarkus.http.proxy.trusted-proxies` to the address of the proxy. Without them the console cookie is not marked `Secure`, and every visitor shares one count of failed sign-ins.
 . *Never publish port 9000.* The metrics and the operations page answer there without a password (see xref:operations.adoc#_keep_the_scrape_endpoint_private[Keep the scrape endpoint private]).

@@ -13,7 +13,6 @@ import dev.omatheusmesmo.qlawkus.console.ConsoleStatus;
 import dev.omatheusmesmo.qlawkus.console.auth.ConsoleAuthFilter;
 import dev.omatheusmesmo.qlawkus.console.auth.ConsoleFormSecurity;
 import dev.omatheusmesmo.qlawkus.console.auth.ConsoleSessionStore;
-import dev.omatheusmesmo.qlawkus.console.auth.LoginRateLimiter;
 import dev.omatheusmesmo.qlawkus.console.auth.LoginResource;
 import dev.omatheusmesmo.qlawkus.console.management.ActivityConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ApprovalsConsoleResource;
@@ -108,7 +107,7 @@ class ConsoleProcessor {
         }
         return AdditionalBeanBuildItem.builder()
                 .addBeanClasses(ConsoleFormSecurity.class, ConsoleAuthFilter.class,
-                        ConsoleSessionStore.class, LoginRateLimiter.class, LoginResource.class)
+                        ConsoleSessionStore.class, LoginResource.class)
                 .setUnremovable()
                 .build();
     }

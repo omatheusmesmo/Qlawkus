@@ -60,7 +60,7 @@ Someone acts as you, or the agent uses more access than the task needs.
 
 *Control.* The admin API and the console need the password, stored as an Argon2id hash. A channel with an empty list of allowed users answers nobody. Commands run as another user, who cannot read the keystore or the agent's environment, and the GitHub token stays with a broker the commands talk to (see xref:secrets.adoc#_running_commands_as_a_separate_user[Running commands as a separate user]). A crew worker can be given less access than the agent, never more.
 
-*Accepted risk.* There is one admin role and no second factor. The console slows down repeated wrong passwords, and HTTP Basic on `/api` does not, so the length of the password is what protects it. Within the reach of a token, a command can do everything the token allows.
+*Accepted risk.* There is one admin role and no second factor. Repeated wrong passwords are limited per address, on the console and on `/api`, so an attacker with many addresses is held back only by the length of the password. Within the reach of a token, a command can do everything the token allows.
 
 === Agentic supply chain (ASI04)
 

@@ -91,48 +91,6 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-console_qlawkus-console[icon:question-circle[title=More information about the Duration format]]
 |`+++12H+++`
 
-a| [[qlawkus-console_qlawkus-console-login-max-attempts]] [.property-path]##link:#qlawkus-console_qlawkus-console-login-max-attempts[`+++qlawkus.console.login.max-attempts+++`]##
-ifdef::add-copy-button-to-config-props[]
-config_property_copy_button:+++qlawkus.console.login.max-attempts+++[]
-endif::add-copy-button-to-config-props[]
-
-
-[.description]
---
-Maximum number of failed console login attempts allowed per client IP within the rate-limit window.
-
-
-ifdef::add-copy-button-to-env-var[]
-Environment variable: env_var_with_copy_button:+++QLAWKUS_CONSOLE_LOGIN_MAX_ATTEMPTS+++[]
-endif::add-copy-button-to-env-var[]
-ifndef::add-copy-button-to-env-var[]
-Environment variable: `+++QLAWKUS_CONSOLE_LOGIN_MAX_ATTEMPTS+++`
-endif::add-copy-button-to-env-var[]
---
-|int
-|`+++5+++`
-
-a| [[qlawkus-console_qlawkus-console-login-window]] [.property-path]##link:#qlawkus-console_qlawkus-console-login-window[`+++qlawkus.console.login.window+++`]##
-ifdef::add-copy-button-to-config-props[]
-config_property_copy_button:+++qlawkus.console.login.window+++[]
-endif::add-copy-button-to-config-props[]
-
-
-[.description]
---
-Sliding window duration for per-IP failed console login rate limiting.
-
-
-ifdef::add-copy-button-to-env-var[]
-Environment variable: env_var_with_copy_button:+++QLAWKUS_CONSOLE_LOGIN_WINDOW+++[]
-endif::add-copy-button-to-env-var[]
-ifndef::add-copy-button-to-env-var[]
-Environment variable: `+++QLAWKUS_CONSOLE_LOGIN_WINDOW+++`
-endif::add-copy-button-to-env-var[]
---
-|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-console_qlawkus-console[icon:question-circle[title=More information about the Duration format]]
-|`+++5M+++`
-
 a| [[qlawkus-console_qlawkus-console-schedule-templates-file]] [.property-path]##link:#qlawkus-console_qlawkus-console-schedule-templates-file[`+++qlawkus.console.schedule.templates-file+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.console.schedule.templates-file+++[]

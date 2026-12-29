@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.Optional;
 
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import io.quarkus.runtime.annotations.ConfigDocIgnore;
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
@@ -37,7 +38,7 @@ public interface ConsoleConfig {
     Session session();
 
     /**
-     * Console login rate-limiting settings.
+     * Earlier names of the sign-in limit, now {@code qlawkus.sign-in}.
      */
     Login login();
 
@@ -77,18 +78,19 @@ public interface ConsoleConfig {
         Duration maxLifetime();
     }
 
+    /**
+     * The names the sign-in limit had up to 0.11.3. The defaults of {@code qlawkus.sign-in} read them.
+     */
     interface Login {
 
-        /**
-         * Maximum number of failed console login attempts allowed per client IP within the rate-limit window.
-         */
-        @WithDefault("5")
-        int maxAttempts();
+        /** @deprecated Use {@code qlawkus.sign-in.max-attempts}. */
+        @ConfigDocIgnore
+        @Deprecated(since = "0.12.0")
+        Optional<Integer> maxAttempts();
 
-        /**
-         * Sliding window duration for per-IP failed console login rate limiting.
-         */
-        @WithDefault("5M")
-        Duration window();
+        /** @deprecated Use {@code qlawkus.sign-in.window}. */
+        @ConfigDocIgnore
+        @Deprecated(since = "0.12.0")
+        Optional<Duration> window();
     }
 }

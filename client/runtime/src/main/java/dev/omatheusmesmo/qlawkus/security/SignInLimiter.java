@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.console.auth;
+package dev.omatheusmesmo.qlawkus.security;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -9,13 +9,16 @@ import java.util.function.Supplier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
+import dev.omatheusmesmo.qlawkus.config.SignInConfig;
+import io.vertx.core.net.SocketAddress;
+import io.vertx.ext.web.RoutingContext;
 
 /**
- * Bounded per-client-IP rate limiter for failed console login attempts.
+ * Counts failed sign-ins per client address, on the console form and over HTTP Basic together, for a bounded number of
+ * addresses.
  */
 @ApplicationScoped
-public class LoginRateLimiter {
+public class SignInLimiter {
 
     private static final int DEFAULT_MAX_TRACKED_IPS = 4096;
 
@@ -25,11 +28,11 @@ public class LoginRateLimiter {
     private final Map<String, AttemptWindow> attempts;
 
     @Inject
-    public LoginRateLimiter(ConsoleConfig config) {
-        this(config.login().maxAttempts(), config.login().window(), DEFAULT_MAX_TRACKED_IPS, Instant::now);
+    public SignInLimiter(SignInConfig config) {
+        this(config.maxAttempts(), config.window(), DEFAULT_MAX_TRACKED_IPS, Instant::now);
     }
 
-    LoginRateLimiter(int maxAttempts, Duration window, int maxTrackedIps, Supplier<Instant> clock) {
+    SignInLimiter(int maxAttempts, Duration window, int maxTrackedIps, Supplier<Instant> clock) {
         this.maxAttempts = Math.max(1, maxAttempts);
         this.window = window != null && !window.isNegative() && !window.isZero()
                 ? window
@@ -41,6 +44,12 @@ public class LoginRateLimiter {
                 return size() > maxTrackedIps;
             }
         };
+    }
+
+    /** The address the request came from, after the trusted proxy headers when those are on. */
+    public static String addressOf(RoutingContext context) {
+        SocketAddress address = context.request().remoteAddress();
+        return normalizeIp(address == null ? null : address.hostAddress());
     }
 
     public synchronized boolean isBlocked(String clientIp) {
