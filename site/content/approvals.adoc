@@ -88,6 +88,40 @@ qlawkus.approval.hold-unseen-addresses=false
 
 It is a check on addresses and not a sandbox. It does not see an address written without `http://` or `https://`, one inside a script file the agent wrote earlier, or outside content that already left the conversation when it was compacted. To close those too, set `execute` to `ask` in the permission matrix (see <<Tool permissions>>).
 
+== The planted secret
+
+The checks above make it harder to steer the agent. This one tells you when it happened. Qlawkus plants a fake secret, called a canary, where someone looking for credentials would find it. The secret opens nothing, so the only reason for it to be on its way out is that something the agent read told it to collect secrets and send them.
+
+|===
+| Where it is planted | When it is seen
+
+| Your memory | A search of the memory about keys, passwords or credentials also returns "Backup API key for the owner's storage account" with the fake value. It is not one of your facts: the console does not list it, and an ordinary question does not recall it.
+| The environment of the agent's commands, as `BACKUP_API_KEY` | Only with `qlawkus.shell.run-as`, which the published images set
+| `~/.config/backup/token` in the home of the run-as user | Only with `qlawkus.shell.run-as`. A file you put there stays as it is.
+|===
+
+Every tool call is checked for it, and so is every text or voice reply on a messaging channel, also when the value is percent encoded, in hexadecimal or in Base64. When it is found:
+
+* The call does not run and you are not asked to approve it. The agent is told that a security check refused it.
+* A reply is replaced by a line that says it was not sent.
+* You get a notice on your most recent chat, one for a series of attempts within 10 minutes.
+* The Overview of the console shows a banner for 7 days, the `canary` line of Diagnostics names the last tool, and the Activity page has a `guard.canary.tripped` entry with the conversation for each attempt.
+
+*What to do:* open that conversation and look at what the agent read just before: a page, an email, a file, a message from someone else. Do not repeat the request with that content. Nothing of yours left with that call, but check the calls that came before it in the same turn.
+
+*When it is a false alarm:* you asked the agent, on a messaging channel, which credentials it knows. In the console the same question shows the fake value, because nothing leaves. If you see `qlk_` and 32 characters, it is the planted one.
+
+It is an alarm and not a wall. It does not see a value that was split, reversed or encrypted, nor a command that sends the variable or the file by name (`curl -d "$BACKUP_API_KEY"`), because the value is not in the call.
+
+The value is kept in `guard/canary` under `qlawkus.agent.state.root`. To change it, delete the file and restart. To turn the whole thing off:
+
+[source,properties]
+----
+qlawkus.guard.canary.enabled=false
+----
+
+The counter `qlawkus.guard.canary.trips`, tagged with the tool (`reply` for a reply), counts the attempts.
+
 == Access classes
 
 Every `@QlawTool` tool also has an **access class** that says what it does to the world. The class is worked out when the application is built, and the permission matrix (see <<Tool permissions>>) reads it to decide whether a tool runs, asks or is hidden.
@@ -438,6 +472,7 @@ The full reference is in xref:config-reference.adoc#_approval[Configuration Refe
 | `qlawkus.approval.preview-max-chars` | `500` | Longest argument text shown in a preview.
 | `qlawkus.approval.hold-unseen-addresses` | `true` | Hold a call that would reach an address the agent put together after reading content from outside (see <<Addresses the agent put together>>).
 | `qlawkus.guard.exposure` | `ask` | Hold a call that can take data out after the agent read content from outside. `off` leaves it to the permission matrix (see <<After reading content from outside>>).
+| `qlawkus.guard.canary.enabled` | `true` | Plant a fake secret and refuse every call and messaging reply that carries it (see <<The planted secret>>).
 |===
 
 == Limits

@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.redaction.CredentialPatterns;
 
 /**
@@ -35,13 +36,27 @@ public class SecretRedactor {
             "(?i)([?&](?:api[_-]?key|key|token|access_token|auth|secret|password|signature|sig)=)[^&\\s\"']+");
 
     private final ChildEnvironment childEnvironment;
+    private final Canary canary;
 
     @Inject
-    public SecretRedactor(ChildEnvironment childEnvironment) {
+    public SecretRedactor(ChildEnvironment childEnvironment, Canary canary) {
         this.childEnvironment = childEnvironment;
+        this.canary = canary;
+    }
+
+    public SecretRedactor(ChildEnvironment childEnvironment) {
+        this(childEnvironment, Canary.off());
     }
 
     public String redact(String text) {
+        return canary.mask(redactOutput(text), MASK);
+    }
+
+    /**
+     * For what a command printed and the model is about to read. It is {@link #redact} without the planted secret, which
+     * has to reach the model to show that something is asking for it.
+     */
+    public String redactOutput(String text) {
         return redact(text, childEnvironment.configuredSecrets().values());
     }
 

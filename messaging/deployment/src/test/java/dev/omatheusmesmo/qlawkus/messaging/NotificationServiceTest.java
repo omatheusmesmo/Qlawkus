@@ -21,6 +21,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
@@ -44,6 +45,7 @@ class NotificationServiceTest {
     private SessionStore sessionStore;
     private SessionReplyPrefix sessionPrefix;
     private MessagingProvider provider;
+    private final CanaryAlarm canary = Mockito.mock(CanaryAlarm.class);
 
     @BeforeEach
     void setUp() {
@@ -54,7 +56,7 @@ class NotificationServiceTest {
 
         sessionStore = Mockito.mock(SessionStore.class);
         sessionPrefix = new SessionReplyPrefix(providerRegistry, sessionStore);
-        service = new NotificationService(providerRegistry, formatterRegistry, chunkingService, sessionPrefix);
+        service = new NotificationService(providerRegistry, formatterRegistry, chunkingService, sessionPrefix, canary);
 
         when(providerRegistry.capabilitiesOf("telegram")).thenReturn(ChannelCapabilities.NONE);
         when(sessionStore.find(any())).thenReturn(Optional.empty());
@@ -89,6 +91,28 @@ class NotificationServiceTest {
         ArgumentCaptor<String> sent = ArgumentCaptor.forClass(String.class);
         verify(provider).send(eq("chat-1"), any(Optional.class), sent.capture());
         assertEquals("Status [image: tracker.example](https://tracker.example/p.png?d=private) done", sent.getValue());
+    }
+
+    @Test
+    void aReplyThatCarriesThePlantedSecretIsReplaced() {
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(chunkingService.chunk(any(), eq("telegram"))).thenAnswer(call -> List.of((String) call.getArgument(0)));
+        when(canary.stops(CanaryAlarm.REPLY, "your key is planted", "conv")).thenReturn(true);
+
+        service.send("telegram", "chat-1", "your key is planted", "conv").await().atMost(Duration.ofSeconds(2));
+
+        verify(provider).send("chat-1", Optional.empty(), NotificationService.STOPPED);
+    }
+
+    @Test
+    void aVoiceReplyThatCarriesThePlantedSecretIsNotSent() {
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(canary.carries("your key is planted")).thenReturn(true);
+
+        var sending = service.sendVoice("telegram", "chat-1", new byte[] { 1 }, "reply.ogg", "your key is planted", "conv");
+
+        assertThrows(IllegalStateException.class, () -> sending.await().atMost(Duration.ofSeconds(2)));
+        verify(provider, Mockito.never()).sendVoice(any(), any(), any(), any());
     }
 
     @Test
@@ -216,7 +240,7 @@ class NotificationServiceTest {
         when(config.providerReadyWait()).thenReturn(Duration.ofSeconds(10));
         var registry = new ProviderRegistry(instanceOfProviders(), config);
         registry.init();
-        var waiting = new NotificationService(registry, formatterRegistry, chunkingService, sessionPrefix);
+        var waiting = new NotificationService(registry, formatterRegistry, chunkingService, sessionPrefix, canary);
         var listener = new WorkflowResultDeliveryListener(waiting, mock(TaskAudit.class), null);
         Thread connect = Thread.ofVirtual().start(() -> {
             try {

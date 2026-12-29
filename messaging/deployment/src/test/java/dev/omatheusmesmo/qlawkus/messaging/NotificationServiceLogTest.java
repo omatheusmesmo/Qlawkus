@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.logging.MessagingLogCapture;
@@ -43,7 +44,7 @@ class NotificationServiceLogTest {
         when(sessionStore.find(any())).thenReturn(Optional.empty());
         when(providerRegistry.capabilitiesOf(any())).thenReturn(ChannelCapabilities.NONE);
         service = new NotificationService(providerRegistry, formatterRegistry, chunkingService,
-                new SessionReplyPrefix(providerRegistry, sessionStore));
+                new SessionReplyPrefix(providerRegistry, sessionStore), CanaryAlarm.off());
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override

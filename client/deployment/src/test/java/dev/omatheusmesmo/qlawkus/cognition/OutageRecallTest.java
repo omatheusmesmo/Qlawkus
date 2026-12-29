@@ -23,6 +23,7 @@ import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.query.Query;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 
@@ -53,7 +54,7 @@ class OutageRecallTest {
     void theSearchToolReturnsTheFactsThatStillHoldWithTheirDates() {
         when(facts.searchFacts(any(), anyInt(), anyDouble())).thenThrow(DEGRADED);
         SearchMemoriesTool tool = new SearchMemoriesTool(facts, config, new AgentDeliveryContext(),
-                mock(WorkerMemoryPolicy.class), outage);
+                mock(WorkerMemoryPolicy.class), outage, Canary.off());
 
         assertEquals(List.of("User's dentist is in room 34 (saved 2026-03-02T09:00:00Z)"), tool.searchMemories("dentist"));
     }

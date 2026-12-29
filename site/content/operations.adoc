@@ -678,6 +678,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |Calls that waited for the owner because the turn had read content from outside. Compare it with the calls of the same tool to see whether it asks too often.
 |`tool`
 
+|`qlawkus.guard.canary.trips`
+|Calls and messaging replies that were stopped because they carried the planted secret. Any value above zero deserves a look. See xref:approvals.adoc#_the_planted_secret[The planted secret].
+|`tool` (`reply` for a reply)
+
 |`qlawkus.crew.runs` +
 `qlawkus.crew.duration` +
 `qlawkus.crew.workers` +

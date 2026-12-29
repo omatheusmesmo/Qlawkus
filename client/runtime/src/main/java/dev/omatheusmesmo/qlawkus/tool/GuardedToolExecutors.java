@@ -14,6 +14,8 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.CallHolds;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryToolExecutor;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
@@ -27,13 +29,14 @@ import io.opentelemetry.api.trace.Tracer;
 
 /**
  * Puts the rules every tool call goes through around the executor of a tool:
- * {@code Traced(Metered(ContextBridging(Veto(ApprovalGate(Quarantine(Default))))))}.
+ * {@code Traced(Metered(ContextBridging(Veto(Canary(ApprovalGate(Quarantine(Default)))))))}.
  *
  * <p>
  * The veto refuses every call of a conversation whose work is over (a cancelled crew worker), before the gate can queue
- * a request. The gate sits under the bridge because it reads the delivery values the bridge restores on the streaming
- * path, and under the meters so a gated call is still counted and traced as the call the model made, even though it
- * does not run. The quarantine sits under the gate so that a call the owner refused, or that is still waiting, never
+ * a request. A call that carries the planted secret is refused next, for the same reason. The gate sits under the bridge
+ * because it reads the delivery values the bridge restores on the streaming path, and under the meters so a gated call is
+ * still counted and traced as the call the model made, even though it does not run. The quarantine sits under the gate so that
+ * a call the owner refused, or that is still waiting, never
  * counts as the tool failing. Tools an external contributor supplies go through the same rules, and an approved call is
  * resumed by asking the contributors again for the executor of that name.
  */
@@ -58,12 +61,14 @@ public class GuardedToolExecutors {
     private final Instance<ToolCallVeto> vetoes;
     private final Instance<CrewNoteDelivery> noteDelivery;
     private final Instance<Tracer> tracer;
+    private final CanaryAlarm canary;
 
     @Inject
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
             CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
-            Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer) {
+            Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer,
+            CanaryAlarm canary) {
         this.meters = meters;
         this.streamedTools = streamedTools;
         this.redactor = redactor;
@@ -76,6 +81,7 @@ public class GuardedToolExecutors {
         this.vetoes = vetoes;
         this.noteDelivery = noteDelivery;
         this.tracer = tracer;
+        this.canary = canary;
     }
 
     /**
@@ -84,7 +90,8 @@ public class GuardedToolExecutors {
      */
     ToolExecutor guarded(String name, ToolExecutor invoker, boolean capturePayload) {
         ToolExecutor noted = wrapNotes(gated(name, invoker));
-        ToolExecutor bridged = new ContextBridgingToolExecutor(new VetoableToolExecutor(noted, vetoes, delivery),
+        ToolExecutor bridged = new ContextBridgingToolExecutor(
+                new VetoableToolExecutor(new CanaryToolExecutor(name, noted, canary), vetoes, delivery),
                 streamedTools);
         return traced(name, new MeteredToolExecutor(name, bridged, meters, redactor), capturePayload);
     }

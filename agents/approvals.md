@@ -50,6 +50,13 @@ Its evidence is the exact context of the last request, which `OutsideContent` ke
 An address counts as known only from text the model could not have written: owner messages (not the one starting with `ApprovalResumePrompt.HEADER`, which quotes the held call) and, for `FETCH` and `HANDOVERS`, page and search results whose own call did not carry it, and the `<external-data>` block of a guest's message (`CHAT_MESSAGE`). Every other block in a user message is left out, because a recalled fact is the model's own text. Never add a source the model can write to (a sheet, an event, a crew report) to `PAGES`: it could store an address and read it back.
 `HANDOVERS` lists the tools whose text becomes a user message in another turn. A new tool that starts a turn goes there, and a new tool group that returns text from outside goes in `OutsideContent.GROUPS`. `ToolAccessSnapshotTest` checks both lists against the real tools.
 
+## Planted secret (`guard/canary`)
+
+`Canary` holds the value, `CanaryAlarm.stops` is the one place that raises the alarm, and the caller refuses. `CanaryToolExecutor` sits above the approval gate, so the owner is never asked to allow such a call, and it checks every tool whatever its class: writing a file can be the first of two steps.
+`SecretRedactor.redact` masks the value and `redactOutput` does not. A command's output that goes to the model uses `redactOutput`, or the value planted in the environment would never reach the model and could never trip; everything for a log, a store or a card uses `redact`.
+The value lives under the state root and not in the keystore: it protects nothing, and a keystore write at first boot would touch the owner's `~/.qlawkus/secrets.p12` from every test that boots the extension. In the memory it is an answer of `searchMemories` (`Canary.recalledFor`) and not a stored fact, so no embedding, review, journal or console page has to know about it.
+A new way to send text out (a channel that does not go through `NotificationService`, a remote endpoint) must ask `CanaryAlarm.stops` before it sends.
+
 ## Access classes (`client/runtime/.../tool/access`, `ToolAccessScanner` in `client/deployment`)
 
 Step 1 of #607. The class only describes a tool; the permission matrix below is what reads it.

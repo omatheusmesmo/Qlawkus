@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import io.smallrye.mutiny.Uni;
 
 class NotificationServiceCardTest {
@@ -38,7 +39,7 @@ class NotificationServiceCardTest {
     @BeforeEach
     void setUp() {
         providerRegistry = mock(ProviderRegistry.class);
-        service = new NotificationService(providerRegistry, null, mock(ChunkingService.class), null);
+        service = new NotificationService(providerRegistry, null, mock(ChunkingService.class), null, CanaryAlarm.off());
     }
 
     @Test

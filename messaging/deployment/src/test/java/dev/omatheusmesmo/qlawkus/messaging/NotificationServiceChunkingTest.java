@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
@@ -43,7 +44,7 @@ class NotificationServiceChunkingTest {
         SessionStore sessionStore = Mockito.mock(SessionStore.class);
         when(sessionStore.find(any())).thenReturn(Optional.empty());
         service = new NotificationService(providerRegistry, formatterRegistry, new ChunkingService(providerRegistry),
-                new SessionReplyPrefix(providerRegistry, sessionStore));
+                new SessionReplyPrefix(providerRegistry, sessionStore), CanaryAlarm.off());
 
         MessageFormatter passThrough = new MessageFormatter() {
             @Override

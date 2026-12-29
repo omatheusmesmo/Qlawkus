@@ -35,6 +35,7 @@ import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionAuditLog;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
@@ -137,7 +138,7 @@ class ContributorApprovalResumeTest {
         when(gate.requestApproval(any(), any(), any(), any())).thenAnswer(call -> service.requestApproval(
                 call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
         return new GuardedToolExecutors(AgentMeters.disabled(), streamed, null, null, null, gate, approvalPolicy, null,
-                delivery, null, null, emptyInstance());
+                delivery, null, null, emptyInstance(), CanaryAlarm.off());
     }
 
     private ToolExecutor catalogExecutor() {

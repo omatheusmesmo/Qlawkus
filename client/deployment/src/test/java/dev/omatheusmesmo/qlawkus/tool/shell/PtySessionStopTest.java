@@ -63,6 +63,7 @@ class PtySessionStopTest {
         ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher);
         SecretRedactor redactor = mock(SecretRedactor.class);
         when(redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
+        when(redactor.redactOutput(any())).thenAnswer(call -> call.getArgument(0));
         PtySessionManager result = new PtySessionManager(null, shellConfig, confinement, environment, redactor, launcher);
         result.workspaceRoot = workspace.toString();
         result.maxSessions = 5;

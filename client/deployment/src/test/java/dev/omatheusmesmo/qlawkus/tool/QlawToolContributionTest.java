@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.StreamedToolContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
@@ -180,7 +181,7 @@ class QlawToolContributionTest {
     private GuardedToolExecutors executors(Instance<Tracer> tracer) {
         when(streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
         return new GuardedToolExecutors(meters, streamedTools, null, null, null, approvals, approvalPolicy, null, delivery,
-                null, null, tracer);
+                null, null, tracer, CanaryAlarm.off());
     }
 
     @SafeVarargs

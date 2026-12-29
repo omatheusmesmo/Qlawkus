@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
 import dev.omatheusmesmo.qlawkus.messaging.format.RemoteImages;
@@ -44,18 +45,24 @@ public class NotificationService {
     private static final String CARD = "card";
     private static final String CARD_EDIT = "card-edit";
 
+    /** Sent in place of a reply that carries the planted secret. It says nothing about the secret to whoever reads it. */
+    static final String STOPPED = "I did not send my reply, because a security check found data in it that must not leave "
+            + "this agent. The owner can see it in Diagnostics.";
+
     private final ProviderRegistry providerRegistry;
     private final FormatterRegistry formatterRegistry;
     private final ChunkingService chunkingService;
     private final SessionReplyPrefix sessionPrefix;
+    private final CanaryAlarm canary;
 
     @Inject
     public NotificationService(ProviderRegistry providerRegistry, FormatterRegistry formatterRegistry,
-            ChunkingService chunkingService, SessionReplyPrefix sessionPrefix) {
+            ChunkingService chunkingService, SessionReplyPrefix sessionPrefix, CanaryAlarm canary) {
         this.providerRegistry = providerRegistry;
         this.formatterRegistry = formatterRegistry;
         this.chunkingService = chunkingService;
         this.sessionPrefix = sessionPrefix;
+        this.canary = canary;
     }
 
     /** Waits, within the configured bound, for the provider to be ready. See {@link ProviderRegistry#awaitReady}. */
@@ -87,11 +94,12 @@ public class NotificationService {
 
     public Uni<DeliveryReport> sendTracked(String providerId, String chatId, Optional<String> threadId, String text,
             String conversation) {
+        String reply = canary.stops(CanaryAlarm.REPLY, text, conversation) ? STOPPED : text;
         return providerRegistry.getProvider(providerId)
                 .map(provider -> {
                     MessageFormatter formatter = formatterRegistry.forFormat(provider.supportedFormat());
                     String formatted = formatter
-                            .format(RemoteImages.asLinks(sessionPrefix.apply(providerId, conversation, text)));
+                            .format(RemoteImages.asLinks(sessionPrefix.apply(providerId, conversation, reply)));
                     List<String> chunks = chunkingService.chunk(formatted, providerId);
                     return sendParts(providerId, provider, chatId, threadId, chunks, conversation);
                 })
@@ -177,10 +185,14 @@ public class NotificationService {
     }
 
     /**
-     * Sends an audio reply. A failure is logged and then propagated, so the caller can fall back to text.
+     * Sends an audio reply. A failure is logged and then propagated, so the caller can fall back to text. A reply that
+     * carries the planted secret fails too, and the text that replaces it says that it was stopped.
      */
     public Uni<Void> sendVoice(String providerId, String chatId, byte[] audio, String filename, String fallbackText,
             String conversation) {
+        if (canary.carries(fallbackText)) {
+            return Uni.createFrom().failure(new IllegalStateException("The reply carried the planted secret"));
+        }
         return providerRegistry.getProvider(providerId)
                 .map(provider -> Uni.createFrom().item(System::nanoTime)
                         .flatMap(startNanos -> provider.sendVoice(chatId, audio, filename, fallbackText)

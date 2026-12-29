@@ -160,6 +160,8 @@ public class AgentMeters {
 
     public static final String EXPOSURE_ASKS = "qlawkus.guard.exposure.asks";
 
+    public static final String CANARY_TRIPS = "qlawkus.guard.canary.trips";
+
     public static final String CREW_RUNS = "qlawkus.crew.runs";
     public static final String CREW_DURATION = "qlawkus.crew.duration";
     public static final String CREW_WORKERS = "qlawkus.crew.workers";
@@ -567,6 +569,13 @@ public class AgentMeters {
     public void exposureAsk(String tool) {
         if (registry != null) {
             registry.counter(EXPOSURE_ASKS, Tags.of(TAG_TOOL, tool)).increment();
+        }
+    }
+
+    /** Counts a call or a reply that was stopped because it carried the planted secret. */
+    public void canaryTrip(String exit) {
+        if (registry != null) {
+            registry.counter(CANARY_TRIPS, Tags.of(TAG_TOOL, exit)).increment();
         }
     }
 
