@@ -28,6 +28,7 @@ import io.quarkus.deployment.builditem.nativeimage.NativeImageResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveMethodBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedClassBuildItem;
+import io.quarkus.deployment.builditem.nativeimage.RuntimeInitializedPackageBuildItem;
 import io.quarkus.deployment.pkg.steps.NativeOrNativeSourcesBuild;
 
 class DiscordProcessor {
@@ -177,5 +178,11 @@ class DiscordProcessor {
     @BuildStep
     RuntimeInitializedClassBuildItem initJdkSslContextAtRuntime() {
         return new RuntimeInitializedClassBuildItem("io.netty.handler.ssl.JdkSslContext");
+    }
+
+    /** Reactor Netty asks for QUIC support in a static initializer, which loads a native library the image does not have. */
+    @BuildStep
+    RuntimeInitializedPackageBuildItem initQuicAtRuntime() {
+        return new RuntimeInitializedPackageBuildItem("io.netty.handler.codec.quic");
     }
 }
