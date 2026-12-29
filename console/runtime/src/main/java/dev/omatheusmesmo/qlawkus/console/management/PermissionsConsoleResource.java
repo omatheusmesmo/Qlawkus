@@ -24,6 +24,9 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressHosts;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressStartup;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnection;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnectionService;
+import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
@@ -31,7 +34,7 @@ import io.quarkus.security.Authenticated;
 
 /**
  * Owner-facing permission matrix and audit history. The page and its live fragment only read
- * {@link PermissionService} and {@link EgressHosts}; every write is an HTMX request to the admin API.
+ * {@link PermissionService}, {@link EgressHosts} and {@link GitHubConnection}; every write is an HTMX request to the admin API.
  */
 @Path("/console/permissions")
 @Authenticated
@@ -49,17 +52,24 @@ public class PermissionsConsoleResource {
     private final ExposureConfig exposure;
     private final EgressHosts hosts;
     private final EgressStartup network;
+    private final GitHubConnection github;
+    private final GitHubConnectionService githubChanges;
+    private final RunAsLauncher runAs;
 
     @Inject
     public PermissionsConsoleResource(@Location("console/permissions.html") Template page,
             @Location("console/permissions-live.html") Template live, PermissionService permissions,
-            ExposureConfig exposure, EgressHosts hosts, EgressStartup network) {
+            ExposureConfig exposure, EgressHosts hosts, EgressStartup network, GitHubConnection github,
+            GitHubConnectionService githubChanges, RunAsLauncher runAs) {
         this.page = page;
         this.live = live;
         this.permissions = permissions;
         this.exposure = exposure;
         this.hosts = hosts;
         this.network = network;
+        this.github = github;
+        this.githubChanges = githubChanges;
+        this.runAs = runAs;
     }
 
     @GET
@@ -86,7 +96,8 @@ public class PermissionsConsoleResource {
                             explanation.level().label(), String.join(" ", explanation.reasons()));
                 })
                 .toList();
-        List<PermissionAuditView> audit = Stream.of(permissions.audit(), hosts.audit()).flatMap(List::stream)
+        List<PermissionAuditView> audit = Stream
+                .of(permissions.audit(), hosts.audit(), githubChanges.audit()).flatMap(List::stream)
                 .sorted(Comparator.comparing(PermissionAuditEntry::at).reversed()).limit(100)
                 .map(PermissionAuditView::of).toList();
         return template
@@ -99,6 +110,9 @@ public class PermissionsConsoleResource {
                 .data("asksAfterReading", exposure.exposure() == ExposureConfig.Exposure.ASK)
                 .data("reach", network.reach().map(Enum::name).orElse("UNKNOWN"))
                 .data("hosts", hosts.list())
+                .data("github", github.current().map(GitHubAccount::of).orElse(null))
+                .data("githubOwned", github.ownedByOwner())
+                .data("githubPossible", runAs.enabled())
                 .data("audit", audit);
     }
 
@@ -126,6 +140,15 @@ public class PermissionsConsoleResource {
     private static String label(String value) {
         String lower = value.toLowerCase(Locale.ROOT);
         return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    /** What the page shows of the connection, which leaves the token out of its reach. */
+    public record GitHubAccount(String login, String gitName, String gitEmail) {
+
+        private static GitHubAccount of(GitHubConnection.Connection connection) {
+            return new GitHubAccount(connection.login().orElse(null), connection.gitName().orElse(null),
+                    connection.gitEmail().orElse(null));
+        }
     }
 
     public record MatrixRow(String group, String label, boolean defaults, List<MatrixCell> cells) {

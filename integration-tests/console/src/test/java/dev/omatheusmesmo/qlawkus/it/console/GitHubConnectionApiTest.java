@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 
 /** The owner's API for the GitHub connection, over HTTP. */
@@ -87,6 +88,36 @@ class GitHubConnectionApiTest {
                 .body("[0].before", equalTo("@octocat"))
                 .body("[0].after", equalTo("none"))
                 .body(not(containsString(TOKEN)));
+    }
+
+    @Test
+    void thePermissionsPageShowsTheAccountAndNeverTheToken() {
+        page().body(containsString("not connected"))
+                .body(containsString("hx-put=\"/api/admin/github\""))
+                .body(not(containsString("hx-delete=\"/api/admin/github\"")));
+
+        admin().contentType(ContentType.URLENC).formParam("token", TOKEN).formParam("gitName", "<b>Example</b>")
+                .when().put(GITHUB).then().statusCode(200);
+
+        page().body(containsString("@octocat"))
+                .body(containsString("hx-delete=\"/api/admin/github\""))
+                .body(containsString("&lt;b&gt;Example&lt;/b&gt;"))
+                .body(containsString("github owner"))
+                .body(not(containsString("<b>Example</b>")))
+                .body(not(containsString("from the configuration")))
+                .body(not(containsString(TOKEN)));
+    }
+
+    @Test
+    void withoutRunAsThePageSaysWhatIsMissing() {
+        when(runAs.enabled()).thenReturn(false);
+
+        page().body(containsString("Connecting needs"))
+                .body(not(containsString("hx-put=\"/api/admin/github\"")));
+    }
+
+    private static ValidatableResponse page() {
+        return ConsoleAuth.session().when().get("/console/permissions/live").then().statusCode(200);
     }
 
     @Test
