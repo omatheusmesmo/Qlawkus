@@ -61,7 +61,7 @@ The skills page links to the panel only when `ConsoleNavigation.hasFeature("skil
 The page renders the installed skills (name, recorded source, install time, update and uninstall actions) from `SkillInstallPage.model()`, which reads `SkillStore` and `SkillHubConfig`.
 Docs: the install panel section of `site/content/skills.adoc`.
 
-The GitHub step of the setup wizard validates a PAT through `GitHubIdentityLookup` calling only `GET https://api.github.com/user`, then writes the token and selected Git identity through `KeystoreSecretWriter`; token values never appear in the result view. `RunAsGitHubCredentials` provisions the CLI credential at startup for run-as images. The Google step also carries a paste form (`hx-post="/api/google/oauth/paste"`, field `url`, result div `#google-paste-result`). The console does not depend on `qlawkus-tools-google-auth`: the form only knows the URL, and the endpoint answers in the console convention (204, or 400 with `{error, field}`). See `agents/secrets.md`.
+The GitHub step of the setup wizard only calls `GitHubConnectionService.connect`, which `GitHubAdminResource` calls too, so both validate, store and audit alike; token values never appear in the result view. The Google step also carries a paste form (`hx-post="/api/google/oauth/paste"`, field `url`, result div `#google-paste-result`). The console does not depend on `qlawkus-tools-google-auth`: the form only knows the URL, and the endpoint answers in the console convention (204, or 400 with `{error, field}`). See `agents/secrets.md`.
 
 ## Shell stylesheet
 

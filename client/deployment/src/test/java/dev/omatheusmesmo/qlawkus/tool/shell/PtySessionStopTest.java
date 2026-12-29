@@ -60,7 +60,8 @@ class PtySessionStopTest {
         when(confinement.confineWorkdir(any())).thenReturn(ConfinedPath.allowed(workspace, ""));
         when(confinement.getWorkspacePath()).thenReturn(workspace);
         when(confinement.getWorkspaceEnv()).thenReturn(Map.of());
-        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher);
+        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher,
+                RunAsShellFixture.githubConnection(shellConfig));
         SecretRedactor redactor = mock(SecretRedactor.class);
         when(redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
         when(redactor.redactOutput(any())).thenAnswer(call -> call.getArgument(0));

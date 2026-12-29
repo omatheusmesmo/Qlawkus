@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.console.onboarding;
+package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;

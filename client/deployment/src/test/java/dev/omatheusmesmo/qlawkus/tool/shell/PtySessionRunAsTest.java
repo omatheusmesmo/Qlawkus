@@ -69,7 +69,8 @@ class PtySessionRunAsTest {
         when(confinement.confineWorkdir(any())).thenReturn(ConfinedPath.allowed(workspace, ""));
         when(confinement.getWorkspacePath()).thenReturn(workspace);
         when(confinement.getWorkspaceEnv()).thenReturn(Map.of());
-        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher);
+        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher,
+                RunAsShellFixture.githubConnection(shellConfig));
         SecretRedactor redactor = mock(SecretRedactor.class);
         when(redactor.redact(any())).thenReturn("text for a log");
         when(redactor.redactOutput(any())).thenAnswer(call -> call.getArgument(0));

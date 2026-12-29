@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.console.onboarding;
+package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import java.net.URI;
 import java.util.Optional;
