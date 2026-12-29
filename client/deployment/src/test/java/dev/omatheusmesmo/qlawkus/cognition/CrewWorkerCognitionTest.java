@@ -52,9 +52,9 @@ class CrewWorkerCognitionTest {
     @Test
     void aWorkerCannotStoreAFact() {
         FactStore factStore = mock(FactStore.class);
-        RememberFactTool tool = new RememberFactTool(factStore, delivery, null, null);
+        RememberFactTool tool = new RememberFactTool(factStore, delivery, null, null, null);
 
-        assertTrue(tool.rememberFact("User likes tea", null).startsWith("Not run"));
+        assertTrue(tool.rememberFact("User likes tea", null, WORKER).startsWith("Not run"));
         verifyNoInteractions(factStore);
     }
 
@@ -83,9 +83,9 @@ class CrewWorkerCognitionTest {
     @Test
     void aWorkerCannotWriteOrDeleteASkill() {
         InMemorySkillStore store = new InMemorySkillStore();
-        ManageSkillTool tool = new ManageSkillTool(store, delivery);
+        ManageSkillTool tool = new ManageSkillTool(store, delivery, null);
 
-        assertTrue(tool.createOrUpdateSkill("from-worker", "d", "b").startsWith("Not run"));
+        assertTrue(tool.createOrUpdateSkill("from-worker", "d", "b", WORKER).startsWith("Not run"));
         assertTrue(tool.deleteSkill("from-worker").startsWith("Not run"));
         assertTrue(store.get("from-worker").isEmpty());
     }
@@ -143,7 +143,7 @@ class CrewWorkerCognitionTest {
     void workerMessagesAreNotArchivedAsTranscripts() {
         FactStore factStore = mock(FactStore.class);
         AgentConfig agentConfig = mock(AgentConfig.class);
-        TranscriptArchiveObserver observer = new TranscriptArchiveObserver(factStore, agentConfig);
+        TranscriptArchiveObserver observer = new TranscriptArchiveObserver(factStore, agentConfig, null);
         AgentConfig.TranscriptArchive archive = () -> true;
         when(agentConfig.transcriptArchive()).thenReturn(archive);
 

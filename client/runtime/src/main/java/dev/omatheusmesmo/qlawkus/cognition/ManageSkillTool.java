@@ -5,7 +5,10 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
@@ -22,15 +25,13 @@ public class ManageSkillTool {
     private final SkillStore skillStore;
 
     private final AgentDeliveryContext delivery;
+    private final OutsideContent outside;
 
     @Inject
-    public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery) {
+    public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery, OutsideContent outside) {
         this.skillStore = skillStore;
         this.delivery = delivery;
-    }
-
-    public ManageSkillTool(SkillStore skillStore) {
-        this(skillStore, null);
+        this.outside = outside;
     }
 
     @Tool("""
@@ -42,7 +43,8 @@ public class ManageSkillTool {
     public String createOrUpdateSkill(
             @P("Short kebab-case skill name, e.g. \"post-weekly-update\"") String name,
             @P("One-line description shown in the skills index") String description,
-            @P("The full instructions as Markdown (ordered steps)") String instructions) {
+            @P("The full instructions as Markdown (ordered steps)") String instructions,
+            @ToolMemoryId Object memoryId) {
         if (CrewWorkerRefusal.applies(delivery)) {
             return CrewWorkerRefusal.MESSAGE;
         }
@@ -50,9 +52,10 @@ public class ManageSkillTool {
             return "A skill needs a non-empty name.";
         }
         try {
+            String steps = instructions == null ? "" : instructions;
             Skill saved = skillStore.save(new Skill(name.strip(),
                     description == null ? "" : description.strip(),
-                    instructions == null ? "" : instructions));
+                    outside.sinceTheOwnerWrote(memoryId).isPresent() ? OutsideMarks.onSkill(steps) : steps));
             return "Saved skill: " + saved.name();
         } catch (RuntimeException e) {
             Log.warnf(e, "ManageSkillTool: failed to save skill %s", name);

@@ -50,6 +50,7 @@ class PermissionsConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("<h1>Permissions</h1>"))
                 .body(containsString("Operation defaults"))
+                .body(containsString("After the agent reads content from outside, a call that can send data out waits for you"))
                 .body(containsString("Group"))
                 .body(containsString("hx-post=\"/api/admin/permissions/presets/readonly\""))
                 .body(containsString("Why?"))

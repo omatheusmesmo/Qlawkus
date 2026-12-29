@@ -17,6 +17,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -41,15 +42,17 @@ public class SemanticExtractorObserver {
     private final AgentConfig agentConfig;
     private final TurnGates turnGates;
     private final TransientStateGuard transientState;
+    private final OutsideContent outside;
 
     @Inject
     public SemanticExtractorObserver(ChatModel chatModel, FactStore factStore, AgentConfig agentConfig, TurnGates turnGates,
-            TransientStateGuard transientState) {
+            TransientStateGuard transientState, OutsideContent outside) {
         this.chatModel = chatModel;
         this.factStore = factStore;
         this.agentConfig = agentConfig;
         this.turnGates = turnGates;
         this.transientState = transientState;
+        this.outside = outside;
     }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
@@ -62,7 +65,7 @@ public class SemanticExtractorObserver {
         if (!turnGates.worthIt(QUESTION, exchange))
             return;
 
-        extractAndStore(exchange);
+        extractAndStore(event.messages());
     }
 
     /**
@@ -75,7 +78,8 @@ public class SemanticExtractorObserver {
                 && result.text().startsWith(RememberFactTool.STORED));
     }
 
-    public void extractAndStore(Iterable<ChatMessage> messages) {
+    /** Reads what was said in the last turn of {@code messages}, whose tools tell where the facts come from. */
+    public void extractAndStore(List<ChatMessage> messages) {
         try {
             List<ChatMessage> exchange = LatestTurn.exchange(messages);
             if (exchange.isEmpty())
@@ -100,6 +104,7 @@ public class SemanticExtractorObserver {
             List<String> kept = facts.subList(0, Math.min(facts.size(), MAX_FACTS_PER_EXTRACTION));
             int dropped = facts.size() - kept.size();
 
+            FactOrigin origin = outside.sinceTheOwnerWrote(messages).isPresent() ? FactOrigin.EXTERNAL : FactOrigin.INFERRED;
             int stored = 0;
             int failed = 0;
             for (String fact : kept) {
@@ -107,7 +112,7 @@ public class SemanticExtractorObserver {
                     factStore.store(fact, Map.of(
                             "source", MemorySource.SEMANTIC_EXTRACTOR.value(),
                             FactStore.STORED_AT, Instant.now().toString(),
-                            FactOrigin.KEY, FactOrigin.INFERRED.value()));
+                            FactOrigin.KEY, origin.value()));
                     stored++;
                     Log.debugf("Semantic fact extracted: %s", fact);
                 } catch (Exception e) {

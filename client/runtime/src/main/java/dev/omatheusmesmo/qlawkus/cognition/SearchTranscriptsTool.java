@@ -39,7 +39,8 @@ public class SearchTranscriptsTool {
         if (CrewWorkerRefusal.deniesMemory(delivery, memoryPolicy, MemorySlice.TRANSCRIPTS)) {
             return List.of(CrewWorkerRefusal.notShared(MemorySlice.TRANSCRIPTS));
         }
-        return factStore.searchBySource(query, MemorySource.TRANSCRIPT.value(),
-                agentConfig.transcriptSearch().maxResults(), agentConfig.transcriptSearch().minScore());
+        return factStore.searchFactsBySource(query, MemorySource.TRANSCRIPT.value(),
+                agentConfig.transcriptSearch().maxResults(), agentConfig.transcriptSearch().minScore()).stream()
+                .map(OutsideMemoryRetriever::textOf).toList();
     }
 }

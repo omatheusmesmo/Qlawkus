@@ -27,6 +27,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
@@ -63,7 +64,8 @@ class SkillExtractorInputTest {
             asked.add(call.getArgument(1));
             return true;
         });
-        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates, TOOLS);
+        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates, TOOLS,
+                new OutsideContent(TOOLS));
     }
 
     @Test

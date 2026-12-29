@@ -33,11 +33,13 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays.Outcome;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 
 /**
@@ -69,7 +71,7 @@ class EpisodicConsolidatorFailureTest {
         when(redactor.redact(anyString()))
                 .thenAnswer(call -> call.<String> getArgument(0).replace("sk-live-123456789", "[redacted]"));
         job = new EpisodicConsolidatorJob(AgentMeters.disabled(), chatModel, factStore, workingMemoryStore, episodicStore,
-                mock(ActivityLog.class), days, redactor);
+                mock(ActivityLog.class), days, redactor, new OutsideContent(new ToolAccessRegistry(List.of())));
         when(workingMemoryStore.findByDateRange(DATE)).thenReturn(List.<ChatMessage> of(UserMessage.from("hi")));
     }
 

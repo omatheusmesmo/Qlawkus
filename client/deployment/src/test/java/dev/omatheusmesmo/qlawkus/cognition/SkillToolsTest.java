@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class SkillToolsTest {
 
@@ -32,9 +36,9 @@ class SkillToolsTest {
     @Test
     void createOrUpdateSkill_savesToStore() {
         InMemorySkillStore store = new InMemorySkillStore();
-        ManageSkillTool tool = new ManageSkillTool(store);
+        ManageSkillTool tool = new ManageSkillTool(store, null, new OutsideContent(new ToolAccessRegistry(List.of())));
 
-        String result = tool.createOrUpdateSkill("post-update", "Post weekly update", "do it");
+        String result = tool.createOrUpdateSkill("post-update", "Post weekly update", "do it", "chat");
         assertEquals("Saved skill: post-update", result);
         assertTrue(store.get("post-update").isPresent());
         assertEquals("Post weekly update", store.get("post-update").get().description());
@@ -42,15 +46,15 @@ class SkillToolsTest {
 
     @Test
     void createOrUpdateSkill_rejectsBlankName() {
-        ManageSkillTool tool = new ManageSkillTool(new InMemorySkillStore());
-        assertTrue(tool.createOrUpdateSkill("  ", "d", "b").contains("non-empty name"));
+        ManageSkillTool tool = new ManageSkillTool(new InMemorySkillStore(), null, null);
+        assertTrue(tool.createOrUpdateSkill("  ", "d", "b", "chat").contains("non-empty name"));
     }
 
     @Test
     void deleteSkill_removesOrReportsMissing() {
         InMemorySkillStore store = new InMemorySkillStore();
         store.save(new Skill("temp", "temporary", "body"));
-        ManageSkillTool tool = new ManageSkillTool(store);
+        ManageSkillTool tool = new ManageSkillTool(store, null, new OutsideContent(new ToolAccessRegistry(List.of())));
 
         assertEquals("Deleted skill: temp", tool.deleteSkill("temp"));
         assertFalse(store.get("temp").isPresent());

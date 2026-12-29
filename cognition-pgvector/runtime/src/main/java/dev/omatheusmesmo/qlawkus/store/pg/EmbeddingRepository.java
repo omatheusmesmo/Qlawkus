@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 
 @ApplicationScoped
@@ -214,7 +215,7 @@ public class EmbeddingRepository {
     public List<TextSegment> newestFacts(int limit) {
         List<?> rows = entityManagers.get().createNativeQuery(
                 "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', metadata->>'stored_at', "
-                        + "metadata->>'valid_until' FROM embeddings "
+                        + "metadata->>'valid_until', metadata->>'origin' FROM embeddings "
                         + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
                         + "AND COALESCE(metadata->>'chunkIndex', '0') = '0' "
                         + "ORDER BY metadata->>'stored_at' DESC NULLS LAST, embedding_id LIMIT ?1")
@@ -227,6 +228,9 @@ public class EmbeddingRepository {
             }
             if (row[3] instanceof String validUntil) {
                 metadata.put(FactExpiry.KEY, validUntil);
+            }
+            if (row[4] instanceof String origin) {
+                metadata.put(FactOrigin.KEY, origin);
             }
             return TextSegment.from((String) row[0], metadata);
         }).toList();

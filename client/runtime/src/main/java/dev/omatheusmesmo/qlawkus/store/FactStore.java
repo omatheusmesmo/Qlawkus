@@ -47,8 +47,13 @@ public interface FactStore {
         return searchFacts(query, maxResults, minScore).stream().map(TextSegment::text).toList();
     }
 
-    /** Like {@link #search} but restricted to embeddings whose {@code source} metadata matches. */
-    List<String> searchBySource(String query, String source, int maxResults, double minScore);
+    /** Like {@link #searchFacts} but restricted to embeddings whose {@code source} metadata matches. */
+    List<TextSegment> searchFactsBySource(String query, String source, int maxResults, double minScore);
+
+    /** The texts of {@link #searchFactsBySource}. */
+    default List<String> searchBySource(String query, String source, int maxResults, double minScore) {
+        return searchFactsBySource(query, source, maxResults, minScore).stream().map(TextSegment::text).toList();
+    }
 
     List<String> listSources();
 

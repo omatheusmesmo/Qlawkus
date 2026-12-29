@@ -5,6 +5,7 @@ import java.util.List;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 
 /**
  * The block active memory adds to the owner's message for one turn, and its removal before that turn is stored.
@@ -14,7 +15,8 @@ import dev.langchain4j.data.message.UserMessage;
  * message in the window would carry the memories recalled for it and resend them on every later turn, including
  * facts the curation has since corrected or deleted. During a turn the memory buffers its messages (the default
  * deferred flush), so the model still sees what was recalled on each call of that turn; the stores apply
- * {@link #withoutRecall} only to what they persist.
+ * {@link #withoutRecall} only to what they persist. A message that loses a memory learned from outside content keeps an
+ * attribute that says so ({@link OutsideMarks}), for whatever is learned from that turn.
  */
 public final class RecalledMemory {
 
@@ -49,7 +51,8 @@ public final class RecalledMemory {
         return UserMessage.builder()
                 .name(user.name())
                 .addContent(TextContent.from(text.substring(0, recalled)))
-                .attributes(user.attributes())
+                .attributes(OutsideMarks.isIn(text.substring(recalled)) ? OutsideMarks.onMessage(user.attributes())
+                        : user.attributes())
                 .build();
     }
 }

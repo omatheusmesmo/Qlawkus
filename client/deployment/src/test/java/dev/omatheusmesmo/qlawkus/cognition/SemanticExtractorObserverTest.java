@@ -36,7 +36,9 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class SemanticExtractorObserverTest {
 
@@ -48,7 +50,8 @@ class SemanticExtractorObserverTest {
     void setUp() {
         chatModel = mock(ChatModel.class);
         factStore = mock(FactStore.class);
-        observer = new SemanticExtractorObserver(chatModel, factStore, null, null, TransientStateGuard.withDefaults());
+        observer = new SemanticExtractorObserver(chatModel, factStore, null, null, TransientStateGuard.withDefaults(),
+                new OutsideContent(new ToolAccessRegistry(List.of())));
     }
 
     @Test
@@ -94,7 +97,8 @@ class SemanticExtractorObserverTest {
         when(config.semanticExtractor().enabled()).thenReturn(true);
         TurnGates gates = mock(TurnGates.class);
         when(gates.worthIt(any(), any())).thenReturn(true);
-        return new SemanticExtractorObserver(chatModel, factStore, config, gates, TransientStateGuard.withDefaults());
+        return new SemanticExtractorObserver(chatModel, factStore, config, gates, TransientStateGuard.withDefaults(),
+                new OutsideContent(new ToolAccessRegistry(List.of())));
     }
 
     @Test

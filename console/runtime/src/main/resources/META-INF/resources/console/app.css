@@ -824,6 +824,7 @@ p.ov-label { margin: 0 0 8px; }
 .chip-origin { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .chip-origin[data-origin="owner"] { background: var(--up-soft); border-color: var(--up); color: var(--text); }
 .chip-origin[data-origin="observed"] { background: color-mix(in srgb, var(--note) 14%, transparent); border-color: var(--note); color: var(--text); }
+.chip-origin[data-origin="external"] { background: color-mix(in srgb, var(--warn) 14%, transparent); border-color: var(--warn); color: var(--text); }
 .chip-expiry[data-state="temporary"] { color: var(--warn-ink); }
 .chip-expiry[data-state="expired"] { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger); }
 .mem-journals { list-style: none; margin: 0; padding: 0; }

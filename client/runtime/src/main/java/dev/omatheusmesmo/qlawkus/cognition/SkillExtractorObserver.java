@@ -15,6 +15,8 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
@@ -52,15 +54,17 @@ public class SkillExtractorObserver {
     private final SkillsConfig config;
     private final TurnGates turnGates;
     private final ToolAccessRegistry access;
+    private final OutsideContent outside;
 
     @Inject
     public SkillExtractorObserver(ChatModel chatModel, SkillStore skillStore, SkillsConfig config, TurnGates turnGates,
-            ToolAccessRegistry access) {
+            ToolAccessRegistry access, OutsideContent outside) {
         this.chatModel = chatModel;
         this.skillStore = skillStore;
         this.config = config;
         this.turnGates = turnGates;
         this.access = access;
+        this.outside = outside;
     }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
@@ -74,7 +78,7 @@ public class SkillExtractorObserver {
         if (!turnGates.worthIt(QUESTION, turn)) {
             return;
         }
-        extractAndStore(turn);
+        extractAndStore(event.messages());
     }
 
     private boolean holdsNoProcedure(List<ChatMessage> turn) {
@@ -101,7 +105,8 @@ public class SkillExtractorObserver {
         }).orElse(true);
     }
 
-    public Optional<Skill> extractAndStore(Iterable<ChatMessage> messages) {
+    /** Distills the last turn of {@code messages}. */
+    public Optional<Skill> extractAndStore(List<ChatMessage> messages) {
         try {
             String conversation = LatestTurn.transcript(LatestTurn.messages(messages));
             String prompt = """
@@ -122,7 +127,9 @@ public class SkillExtractorObserver {
                     %s""".formatted(conversation);
 
             Optional<Skill> skill = parse(WorkloadContext.callAs(WorkloadContext.BATCH,
-                    () -> chatModel.chat(prompt)));
+                    () -> chatModel.chat(prompt)))
+                    .map(learned -> outside.sinceTheOwnerWrote(messages).isEmpty() ? learned
+                            : new Skill(learned.name(), learned.description(), OutsideMarks.onSkill(learned.body())));
             skill.ifPresent(s -> {
                 skillStore.save(s);
                 Log.infof("Skill distilled: %s", s.name());
