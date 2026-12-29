@@ -284,4 +284,12 @@ reset
 run --help
 expect "help exits zero" 0 "Usage: ./run.sh" ""
 
+for file in docker-compose.yml docker-compose.local.yml; do
+  if grep -q '"${POSTGRES_BIND:-127.0.0.1}:5432:5432"' "$root/$file"; then
+    echo "ok   $file publishes the database on this machine only"
+  else
+    echo "FAIL: $file publishes the database to the network"; failures=$((failures + 1))
+  fi
+done
+
 [ "$failures" = 0 ] && echo "all run.sh checks passed" || { echo "$failures run.sh check(s) failed"; exit 1; }
