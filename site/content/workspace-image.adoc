@@ -43,6 +43,8 @@ docker exec qlawkus sudo -n -u agentdev env -i HOME=/home/agentdev PATH=/usr/bin
 
 `mise` writes to `/home/agentdev`, so the tools stay when the container is replaced, as long as the `qlawkus_agentdev_home` volume is mounted. Nothing is downloaded on its own: a missing tool stays missing until the agent or you run that command.
 
+Maven comes from Maven Central: `/etc/mise/config.toml` in the image sends `mise` there instead of `archive.apache.org`, which is often slow or down. A `url_replacements` setting of your own in `/home/agentdev/.config/mise/config.toml` applies before it.
+
 Two things need the full image: system packages that only `apt` has, such as a C compiler, and an agent with no internet access, which cannot download a toolchain.
 
 To build the slim base yourself, use the `slim` stage of the same Dockerfile:

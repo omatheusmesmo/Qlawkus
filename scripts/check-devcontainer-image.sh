@@ -46,6 +46,16 @@ run_as_agentdev() {
     _ "${run_as_path}" "${cmd}"
 }
 
+add_with_mise() {
+  local attempt
+  for attempt in 1 2 3; do
+    run_as_agentdev "mise use -g $1" && return 0
+    echo "mise could not add $1 (attempt ${attempt} of 3)" >&2
+    [ "${attempt}" -eq 3 ] || sleep 15
+  done
+  return 1
+}
+
 echo "==> Checking run-as identity and privileges on ${image}"
 actual_user="$(run_as_agentdev 'id -un')"
 [ "${actual_user}" = "agentdev" ] || { echo "FAIL: expected agentdev, got ${actual_user}" >&2; exit 1; }
@@ -88,7 +98,7 @@ if [ -n "${variant}" ]; then
   done
   echo "ok   no developer toolchain in the image"
   echo "==> Adding toolchains with mise"
-  run_as_agentdev 'mise use -g node@lts python@3.13 java@temurin-25 maven@3.9'
+  add_with_mise 'node@lts python@3.13 java@temurin-25 maven@3.9'
 else
   npm_prefix="$(run_as_agentdev 'npm config get prefix')"
   case "${npm_prefix}" in
@@ -102,7 +112,7 @@ else
 fi
 
 echo "==> Checking mise persistence across container recreate"
-run_as_agentdev 'mise use -g shfmt@3.10.0'
+add_with_mise shfmt@3.10.0
 docker rm -f "${probe_container}" >/dev/null
 
 shfmt_version="$(docker run --rm --entrypoint sh --user 185 -v "${agentdev_vol}:/home/agentdev" "${image}" -c \
