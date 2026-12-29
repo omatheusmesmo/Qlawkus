@@ -1,0 +1,71 @@
+= Hardening
+:page-nav-group: Platform
+:page-nav-order: 242
+:page-title: Hardening
+:page-description: What to check before other people or other networks can reach your agent, with the setting and the shipped value of each item.
+
+A checklist for an instance that matters. The reasons are in the xref:threat-model.adoc[Threat Model]. "Shipped" is what the published image and the Compose files do before you change anything.
+
+== Before anyone else can reach it
+
+. *Set the admin password at once.* Until you do, whoever has the token from the log can. Use a long one: HTTP Basic on `/api` does not slow down a guessing attack.
+. *Keep the port off the internet.* The agent listens with plain HTTP, and `8742:8080` publishes it on every interface of the host. Publish `127.0.0.1:8742:8080` and reach it through a VPN, or put a reverse proxy with TLS in front.
+. *Behind a reverse proxy, name it.* Set `quarkus.http.proxy.proxy-address-forwarding=true` and `quarkus.http.proxy.trusted-proxies` to the address of the proxy. Without them the console cookie is not marked `Secure`, and every visitor shares one count of failed sign-ins.
+. *Never publish port 9000.* The metrics and the operations page answer there without a password (see xref:operations.adoc#_keep_the_scrape_endpoint_private[Keep the scrape endpoint private]).
+. *Change the database password* when you use PostgreSQL. `.env.example` ships a known one.
+
+== Who may talk to it
+
+[cols="2,1,3"]
+|===
+| Setting | Shipped | Recommendation
+
+| `qlawkus.messaging.auth.allowed-users` | Empty, which answers nobody | Your own ids only. Do not add `*`: anyone in the chat can then ask, and an answer can hold what the agent knows about you.
+| `qlawkus.guard.exposure` | `ask` | Leave it on.
+| `qlawkus.approval.hold-unseen-addresses` | `true` | Leave it on.
+| `qlawkus.guard.canary.enabled` | `true` | Leave it on.
+|===
+
+== What it may do
+
+[cols="2,1,3"]
+|===
+| Setting | Shipped | Recommendation
+
+| `qlawkus.permissions.default.delete`, `qlawkus.permissions.default.send` | `ask` | Leave them.
+| `qlawkus.permissions.default.execute` | Not set, which allows | `ask` when a wrong command would hurt, or `deny` for an agent that needs no shell.
+| `qlawkus.skill-hub.approval-mode` | `yolo` | `hitl`, so that you see a skill before it is installed.
+| `qlawkus.mcp.approval-mode` | `hitl` | Leave it.
+| `qlawkus.mcp.allow-private-endpoints` | `false` | Leave it, unless you run a server of your own on a private address.
+|===
+
+Give each account the least it needs: a fine-grained GitHub token for the repositories the agent works on, with an expiry, and only the Google permissions of the tools you use. No setting here can take back what a token allows. Leave out of the build what you do not use (see xref:composition.adoc[Composition]): a tool that is not there cannot be misused.
+
+== Where commands run
+
+[cols="2,1,3"]
+|===
+| Setting | Shipped | Recommendation
+
+| `qlawkus.shell.run-as` | `agentdev` in the images, not set elsewhere | Leave it. An empty value lets commands read the keystore.
+| `qlawkus.workspace.restrict-to-workspace` | `true` | Leave it.
+| `qlawkus.shell.secret-env` | Empty | Leave it empty. A secret passed to commands is a secret the model can read.
+|===
+
+* Do not start the container with `--privileged`, extra capabilities, the Docker socket or mounts from the host you would not hand to the model.
+* Commands can open connections to the networks the container can reach. Put it on a network of its own, and block what it has no business with in the firewall of the host.
+* A kernel escape is not contained. When that matters, run the container inside a virtual machine.
+
+== Secrets and data
+
+* Set `QLAWKUS_SECRETS_KEYSTORE_PASSWORD` yourself. The generated password sits on the same volume as the keystore, so a copy of the volume holds both.
+* Only the keystore is encrypted. Facts, journals and transcripts are plain files: encrypt the disk and the backups (see xref:storage.adoc[Storage]).
+* `qlawkus.debug-history.capture-text` keeps excerpts of the conversation in the database. It is off, so leave it off.
+* The model provider receives every request in full. For work that must not leave the machine, use a local model.
+
+== Keep it that way
+
+* Update to each release: only the latest minor version gets security fixes. Check the image before you run it (see xref:operations.adoc#_verify_an_image[Verify an image]).
+* Back up before an update, and try a restore once.
+* Look at the Activity page and at the audit of permissions from time to time. A held call you did not expect is worth a look at what the agent had just read.
+* Set a spending limit at the model provider. Qlawkus has none.
