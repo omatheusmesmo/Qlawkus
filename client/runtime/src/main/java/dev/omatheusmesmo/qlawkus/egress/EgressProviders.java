@@ -11,12 +11,12 @@ public final class EgressProviders {
     private EgressProviders() {
     }
 
-    /** The providers of one client, with the filter that lists its requests. */
+    /** The providers of one client, with the filter that checks and lists its requests. */
     public static List<Object> with(List<Object> providers) {
-        if (providers.stream().anyMatch(EgressReportFilter.class::isInstance)) {
+        if (providers.stream().anyMatch(EgressFilter.class::isInstance)) {
             return providers;
         }
-        return Stream.concat(providers.stream(), Stream.of(Arc.container().instance(EgressReportFilter.class).get()))
+        return Stream.concat(providers.stream(), Stream.of(Arc.container().instance(EgressFilter.class).get()))
                 .toList();
     }
 }

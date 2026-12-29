@@ -2,11 +2,16 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
 
 import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +24,14 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.output.TokenUsage;
+import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
+import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressPolicy;
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
+import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
@@ -93,6 +106,32 @@ class FallbackTierPolicyTest {
 
         assertEquals("from-ollama", model.chat(request()).aiMessage().text());
         assertEquals(1, ollama.get());
+    }
+
+    @Test
+    void aTierWhoseHostIsNotListedIsTheTurnsFailureNotASwitchToAnother() {
+        AtomicInteger attempts = new AtomicInteger();
+        AtomicInteger others = new AtomicInteger();
+        ChatModel refused = scripted(() -> {
+            attempts.incrementAndGet();
+            throw refusedByTheList();
+        });
+        ChatModel down = scripted(() -> {
+            throw new RuntimeException("primary is down");
+        });
+
+        FallbackChatModel first = new FallbackChatModel(refused, counting(others, "from-secondary"),
+                counting(others, "from-ollama"), chatGuard, secondaryGuard, enabled(true));
+        RuntimeException failure = assertThrows(RuntimeException.class, () -> first.chat(request()));
+        assertTrue(EgressRefusedException.in(failure).isPresent(), failure.toString());
+        assertEquals(1, attempts.get(), "the host is as unlisted on a second attempt");
+
+        FallbackChatModel second = new FallbackChatModel(down, refused, counting(others, "from-ollama"), chatGuard,
+                secondaryGuard, enabled(true));
+        failure = assertThrows(RuntimeException.class, () -> second.chat(request()));
+        assertTrue(EgressRefusedException.in(failure).isPresent(), failure.toString());
+        assertEquals(2, attempts.get());
+        assertEquals(0, others.get(), "a wrong address must not move the conversation to another provider");
     }
 
     @Test
@@ -244,6 +283,17 @@ class FallbackTierPolicyTest {
         ModelScope.callAs(null, tally, () -> model.chat(request()));
 
         assertEquals(42, reported.get());
+    }
+
+    /** As it reaches the guards: inside the exception of the REST client. */
+    private static ProcessingException refusedByTheList() {
+        AgentEgressConfig config = Mockito.mock(AgentEgressConfig.class);
+        Mockito.when(config.mode()).thenReturn(AgentEgressConfig.Mode.ENFORCE);
+        Mockito.when(config.allow()).thenReturn(Optional.empty());
+        EgressGate gate = new EgressGate(new EgressPolicy(config, List.<EgressEndpoints> of()),
+                new EgressLedger(config, AgentMeters.disabled()));
+        return new ProcessingException(assertThrows(EgressRefusedException.class,
+                () -> gate.pass(EgressRoute.REST_CLIENT, URI.create("https://model.example/v1"))));
     }
 
     private static ModelFallbackConfig enabled(boolean secondaryEnabled) {

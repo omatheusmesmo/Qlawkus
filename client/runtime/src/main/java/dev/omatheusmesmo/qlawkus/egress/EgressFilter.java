@@ -8,22 +8,23 @@ import org.jboss.resteasy.reactive.client.spi.ResteasyReactiveClientRequestConte
 import org.jboss.resteasy.reactive.client.spi.ResteasyReactiveClientRequestFilter;
 
 /**
- * Lists the requests of every REST client, those of the model providers included. The annotation alone registers it for
+ * Checks and lists the requests of every REST client, those of the model providers included. The annotation alone registers it
+ * for
  * all of them. It runs after the other filters, because one of those can end a request that then never leaves.
  */
 @Provider
 @Priority(Integer.MAX_VALUE)
-public class EgressReportFilter implements ResteasyReactiveClientRequestFilter {
+public class EgressFilter implements ResteasyReactiveClientRequestFilter {
 
-    private final EgressLedger ledger;
+    private final EgressGate gate;
 
     @Inject
-    public EgressReportFilter(EgressLedger ledger) {
-        this.ledger = ledger;
+    public EgressFilter(EgressGate gate) {
+        this.gate = gate;
     }
 
     @Override
     public void filter(ResteasyReactiveClientRequestContext request) {
-        ledger.record(EgressRoute.REST_CLIENT, request.getUri());
+        gate.pass(EgressRoute.REST_CLIENT, request.getUri());
     }
 }

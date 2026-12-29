@@ -26,6 +26,7 @@ import dev.langchain4j.http.client.sse.HttpResponseReceived;
 import dev.langchain4j.http.client.sse.HttpStreamingEvent;
 import dev.langchain4j.http.client.sse.ServerSentEvent;
 import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServer;
 
@@ -64,7 +65,7 @@ class McpHttpClientTest {
             }
         }).listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().get(10, TimeUnit.SECONDS);
         port = server.actualPort();
-        client = (McpHttpClient) new McpHttpClientBuilder(vertx, new McpEndpointPolicy(true), egress)
+        client = (McpHttpClient) new McpHttpClientBuilder(vertx, new McpEndpointPolicy(true), McpFixture.gate(egress))
                 .connectTimeout(Duration.ofSeconds(2)).build();
     }
 
@@ -130,6 +131,20 @@ class McpHttpClientTest {
         assertEquals("p1POST{\"a\":1}", ((ServerSentEvent) outcome.events.get(1)).data());
         assertEquals(List.of("127.0.0.1:" + port + " 1"), egress.destinations().stream()
                 .map(seen -> seen.host() + ":" + seen.port() + " " + seen.requests()).toList());
+    }
+
+    @Test
+    void aServerOffTheListIsNeverAsked() throws Exception {
+        McpHttpClient listed = (McpHttpClient) new McpHttpClientBuilder(vertx, new McpEndpointPolicy(true),
+                McpFixture.gate(egress, "qlawkus.egress.mode", "enforce")).connectTimeout(Duration.ofSeconds(2)).build();
+        Outcome outcome = new Outcome(Long.MAX_VALUE);
+
+        listed.stream(get("/target"), new DefaultServerSentEventParser()).subscribe(outcome);
+
+        assertTrue(outcome.done.await(10, TimeUnit.SECONDS), "the stream must terminate");
+        assertInstanceOf(EgressRefusedException.class, outcome.error);
+        assertEquals(0, redirectTargetHits.get());
+        listed.close();
     }
 
     @Test

@@ -48,9 +48,10 @@ The breaker is shared by the whole application, so a test class that fails the b
 @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
 ```
 
-Two rules keep that correct rather than decorative.
+Three rules keep that correct rather than decorative.
 It goes on **one HTTP call, not one logical operation**, so a multi-request `install` cannot re-run its first request because the third failed.
 And a permanent status (401, 403, 404) propagates immediately, since retrying something that will never resolve only delays surfacing it.
+And so does a request the agent itself refused (`qlawkus.egress.mode=enforce`): it arrives as a `ProcessingException` like a network failure, so build the exception with `HttpRetryClassifier.unanswered`, which tells the two apart ([secrets.md](secrets.md)).
 
 **Health checks go through the store SPIs, not through storage.** `health/CognitionReadinessCheck` reads through the SPIs and calls each store's `verifyWritable()`, so one check is correct on `markdown`, `pgvector` and `hybrid` with no conditional: each backend resolves its own store.
 Only the turn path blocks (persona, owner and skill index reads, working-memory write); the other writes report `degraded` and stay UP, because the agent is single-instance and DOWN means nobody answers.

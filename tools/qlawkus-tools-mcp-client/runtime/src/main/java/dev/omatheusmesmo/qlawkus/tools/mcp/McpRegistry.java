@@ -35,7 +35,7 @@ import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
-import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
@@ -69,14 +69,14 @@ public class McpRegistry implements AutoCloseable {
     @Inject
     public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
             ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, @VirtualThreads ExecutorService executor,
-            RunAsLauncher runAs, EgressLedger egress) {
+            RunAsLauncher runAs, EgressGate egress) {
         this(config, agentConfig, secrets, mapper, vertx, oauth, executor,
                 new McpEndpointPolicy(config.allowPrivateEndpoints()), runAs, egress);
     }
 
     public McpRegistry(McpConfig config, AgentConfig agentConfig, KeystoreSecretWriter secrets,
             ObjectMapper mapper, Vertx vertx, McpOAuthService oauth, ExecutorService executor,
-            McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressLedger egress) {
+            McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressGate egress) {
         this.config = config;
         this.mapper = mapper;
         String root = agentConfig.state().root();

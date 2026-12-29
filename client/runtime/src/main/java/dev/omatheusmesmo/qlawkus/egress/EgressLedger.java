@@ -5,13 +5,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -20,8 +17,8 @@ import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig.Mode;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 
 /**
- * The hosts the agent sent a request to since it started. It holds a host and a port and never the rest of an address,
- * which can carry private text or a key, and it is not written to disk.
+ * The hosts the agent sent a request to since it started, and the ones it was kept from. It holds a host and a port and
+ * never the rest of an address, which can carry private text or a key, and it is not written to disk.
  *
  * <p>
  * It is called on event loops, so it neither blocks nor looks a name up.
@@ -32,12 +29,8 @@ public class EgressLedger {
     /** The model chooses the pages it reads, so the list has an end. */
     static final int CAPACITY = 512;
 
-    private static final int HTTP = 80;
-
-    private static final int HTTPS = 443;
-
-    /** {@link URI#getHost} is null for a name with an underscore, which a compose service can have. */
-    private static final Pattern AUTHORITY = Pattern.compile("(\\[[^\\]]+\\]|[^:]+)(?::([0-9]{1,5}))?");
+    /** A refused host costs the model nothing to name, so this list is shorter and drops the oldest. */
+    static final int REFUSED_CAPACITY = 128;
 
     private final AgentEgressConfig config;
 
@@ -47,7 +40,9 @@ public class EgressLedger {
 
     private final Instant since;
 
-    private final Map<Target, Traffic> seen = new ConcurrentHashMap<>();
+    private final Map<Key, Traffic> seen = new ConcurrentHashMap<>();
+
+    private final Map<Key, Traffic> refused = new ConcurrentHashMap<>();
 
     private final LongAdder unlisted = new LongAdder();
 
@@ -64,18 +59,33 @@ public class EgressLedger {
     }
 
     /** Notes a request that is about to leave. */
-    public void record(EgressRoute route, URI address) {
+    void record(EgressRoute route, URI address) {
         if (config.mode() == Mode.OFF) {
             return;
         }
-        meters.egressRequest(route.label());
-        target(route, address).ifPresent(this::count);
+        meters.egressRequest(route.label(), true);
+        EgressTarget.of(address).ifPresent(target -> count(new Key(target, route)));
+    }
+
+    /** Notes a request that was not sent. */
+    void refuse(EgressRoute route, URI address) {
+        meters.egressRequest(route.label(), false);
+        EgressTarget.of(address).ifPresent(target -> {
+            again(refused, new Key(target, route));
+            while (refused.size() > REFUSED_CAPACITY) {
+                oldest(refused).ifPresent(refused::remove);
+            }
+        });
     }
 
     /** The most recently reached first. */
     public List<Destination> destinations() {
-        return seen.entrySet().stream().map(entry -> entry.getValue().at(entry.getKey()))
-                .sorted(Comparator.comparing(Destination::last).reversed().thenComparing(Destination::host)).toList();
+        return latestFirst(seen);
+    }
+
+    /** The hosts a request was not sent to, the most recent first. */
+    public List<Destination> refused() {
+        return latestFirst(refused);
     }
 
     /** How many requests went to a host that found the list full. */
@@ -91,41 +101,33 @@ public class EgressLedger {
         return config.mode();
     }
 
-    private void count(Target target) {
-        Instant now = clock.instant();
-        Traffic known = seen.computeIfPresent(target, (key, traffic) -> traffic.again(now));
-        if (known != null) {
-            return;
-        }
-        if (seen.size() >= CAPACITY) {
+    private void count(Key key) {
+        if (seen.size() >= CAPACITY && !seen.containsKey(key)) {
             unlisted.increment();
             return;
         }
-        seen.merge(target, new Traffic(now, now, 1), (traffic, first) -> traffic.again(now));
+        again(seen, key);
     }
 
-    private static Optional<Target> target(EgressRoute route, URI address) {
-        String text = address.getRawAuthority();
-        if (text == null) {
-            return Optional.empty();
-        }
-        Matcher authority = AUTHORITY.matcher(text.substring(text.lastIndexOf('@') + 1));
-        if (!authority.matches()) {
-            return Optional.empty();
-        }
-        int port = authority.group(2) == null ? standardPort(address) : Integer.parseInt(authority.group(2));
-        return Optional.of(new Target(authority.group(1).toLowerCase(Locale.ROOT), port, route));
+    private void again(Map<Key, Traffic> list, Key key) {
+        Instant now = clock.instant();
+        list.merge(key, new Traffic(now, now, 1), (traffic, first) -> traffic.again(now));
     }
 
-    private static int standardPort(URI address) {
-        return "http".equalsIgnoreCase(address.getScheme()) || "ws".equalsIgnoreCase(address.getScheme()) ? HTTP : HTTPS;
+    private static Optional<Key> oldest(Map<Key, Traffic> list) {
+        return list.entrySet().stream().min(Comparator.comparing(entry -> entry.getValue().last())).map(Map.Entry::getKey);
+    }
+
+    private static List<Destination> latestFirst(Map<Key, Traffic> list) {
+        return list.entrySet().stream().map(entry -> entry.getValue().at(entry.getKey()))
+                .sorted(Comparator.comparing(Destination::last).reversed().thenComparing(Destination::host)).toList();
     }
 
     /** Where the agent sent requests, through which client, and when. */
     public record Destination(String host, int port, EgressRoute route, Instant first, Instant last, long requests) {
     }
 
-    private record Target(String host, int port, EgressRoute route) {
+    private record Key(EgressTarget target, EgressRoute route) {
     }
 
     private record Traffic(Instant first, Instant last, long requests) {
@@ -134,8 +136,8 @@ public class EgressLedger {
             return new Traffic(first, now, requests + 1);
         }
 
-        Destination at(Target target) {
-            return new Destination(target.host(), target.port(), target.route(), first, last, requests);
+        Destination at(Key key) {
+            return new Destination(key.target().host(), key.target().port(), key.route(), first, last, requests);
         }
     }
 }

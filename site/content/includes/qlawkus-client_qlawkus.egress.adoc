@@ -15,7 +15,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-What happens to a request of the agent. `report` lets every request through and keeps the hosts in memory until the next start, for the owner to read. `off` keeps nothing.
+What happens to a request of the agent. `report` lets every request through and keeps the hosts in memory until the next start, for the owner to read. `enforce` also refuses a request to a host that is neither in `qlawkus.egress.allow` nor an address of the configuration, such as the model provider. `off` keeps nothing.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -25,8 +25,29 @@ ifndef::add-copy-button-to-env-var[]
 Environment variable: `+++QLAWKUS_EGRESS_MODE+++`
 endif::add-copy-button-to-env-var[]
 --
-a|`off`, `report`
+a|`off`, `report`, `enforce`
 |`+++report+++`
+
+a| [[qlawkus-client_qlawkus-egress-allow]] [.property-path]##link:#qlawkus-client_qlawkus-egress-allow[`+++qlawkus.egress.allow+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.egress.allow+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The hosts the agent can reach with `qlawkus.egress.mode=enforce`, on ports 80 and 443, besides the ones it is configured to use. `++*++.example.com` stands for every name below `example.com` and not for `example.com` itself. Add `:port` for another port.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_EGRESS_ALLOW+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_EGRESS_ALLOW+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|
 
 |===
 

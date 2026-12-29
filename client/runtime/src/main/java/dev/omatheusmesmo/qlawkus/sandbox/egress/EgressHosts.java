@@ -33,6 +33,8 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class EgressHosts {
 
+    private static final String ALLOW = "qlawkus.sandbox.egress.allow";
+
     private static final int LONGEST_REASON = 200;
 
     private static final Outcome NO_LIST = new Outcome(Status.REJECTED,
@@ -52,7 +54,7 @@ public class EgressHosts {
 
     private Optional<EgressHostsFile.Changes> loaded = Optional.empty();
 
-    private volatile EgressAllowlist allowed = EgressAllowlist.of(List.of());
+    private volatile EgressAllowlist allowed = EgressAllowlist.of(ALLOW, List.of());
 
     /** A host of the list, and whether the configuration names it or the owner added it. */
     public record Listed(String host, boolean configured) {
@@ -78,7 +80,7 @@ public class EgressHosts {
      * @throws IllegalArgumentException when an entry is not a host
      */
     synchronized void load() {
-        EgressAllowlist.of(config.allow());
+        EgressAllowlist.of(ALLOW, config.allow());
         install(file.load());
     }
 
@@ -202,7 +204,7 @@ public class EgressHosts {
     }
 
     private void install(EgressHostsFile.Changes next) {
-        allowed = EgressAllowlist.of(hosts(next));
+        allowed = EgressAllowlist.of(ALLOW, hosts(next));
         loaded = Optional.of(next);
     }
 

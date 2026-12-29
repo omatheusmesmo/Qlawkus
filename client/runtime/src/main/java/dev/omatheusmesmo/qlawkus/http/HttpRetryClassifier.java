@@ -1,6 +1,9 @@
 package dev.omatheusmesmo.qlawkus.http;
 
+import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.core.Response;
+
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 
 /**
  * Shared body for a REST client's {@code @io.quarkus.rest.client.reactive.ClientExceptionMapper}
@@ -19,5 +22,14 @@ public final class HttpRetryClassifier {
             return new TransientHttpException(status, response.getStatusInfo().getReasonPhrase());
         }
         return null;
+    }
+
+    /**
+     * For a request that got no answer: worth another attempt, unless the agent itself did not send it because the host
+     * is not on the list of the owner.
+     */
+    public static RuntimeException unanswered(String message, ProcessingException failure) {
+        return EgressRefusedException.in(failure).<RuntimeException> map(refusal -> refusal)
+                .orElseGet(() -> new TransientHttpException(message, failure));
     }
 }

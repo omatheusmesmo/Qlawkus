@@ -27,6 +27,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
@@ -587,7 +588,7 @@ public class HttpSkillHub implements SkillHub {
         } catch (WebApplicationException e) {
             response = e.getResponse();
         } catch (ProcessingException e) {
-            throw new TransientHttpException("Request failed: " + uri, e);
+            throw HttpRetryClassifier.unanswered("Request failed: " + uri, e);
         }
         int status = response.getStatus();
         try {

@@ -28,7 +28,7 @@ import dev.langchain4j.http.client.sse.HttpStreamingEvent;
 import dev.langchain4j.http.client.sse.ServerSentEvent;
 import dev.langchain4j.http.client.sse.ServerSentEventListener;
 import dev.langchain4j.http.client.sse.ServerSentEventParser;
-import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
 import io.vertx.core.Context;
 import io.vertx.core.Future;
@@ -66,9 +66,9 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
     private final HttpClientAgent client;
     private final Duration readTimeout;
     private final Context context;
-    private final EgressLedger egress;
+    private final EgressGate egress;
 
-    McpHttpClient(HttpClientAgent client, Duration readTimeout, Context context, EgressLedger egress) {
+    McpHttpClient(HttpClientAgent client, Duration readTimeout, Context context, EgressGate egress) {
         this.client = client;
         this.readTimeout = readTimeout;
         this.context = context;
@@ -145,7 +145,7 @@ final class McpHttpClient implements HttpClient, AutoCloseable {
         void start() {
             subscriber.onSubscribe(this);
             try {
-                egress.record(EgressRoute.MCP, URI.create(request.url()));
+                egress.pass(EgressRoute.MCP, URI.create(request.url()));
                 client.request(options(request)).compose(sent -> {
                     synchronized (this) {
                         inFlight = sent;

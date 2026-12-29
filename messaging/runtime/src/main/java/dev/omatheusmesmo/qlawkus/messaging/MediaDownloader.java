@@ -15,6 +15,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 
 /**
@@ -80,7 +81,7 @@ public class MediaDownloader {
         } catch (WebApplicationException e) {
             return e.getResponse();
         } catch (ProcessingException e) {
-            throw new TransientHttpException("media download failed", e);
+            throw HttpRetryClassifier.unanswered("media download failed", e);
         }
     }
 

@@ -22,7 +22,7 @@ import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.faulttolerance.Retry;
 
-import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.egress.EgressRoute;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import io.netty.channel.ConnectTimeoutException;
@@ -107,14 +107,14 @@ public class PageFetcher {
     private final WebFetchConfig config;
     private final FetchPolicy policy;
     private final Vertx vertx;
-    private final EgressLedger egress;
+    private final EgressGate egress;
     private final HttpClient client;
     private final Duration timeout;
     private final long byteCap;
     private final int maxRedirects;
 
     @Inject
-    public PageFetcher(WebFetchConfig config, FetchPolicy policy, Vertx vertx, EgressLedger egress) {
+    public PageFetcher(WebFetchConfig config, FetchPolicy policy, Vertx vertx, EgressGate egress) {
         this.config = config;
         this.policy = policy;
         this.vertx = vertx;
@@ -131,6 +131,7 @@ public class PageFetcher {
     Page fetch(URI start) {
         URI current = start;
         for (int hop = 0;; hop++) {
+            egress.check(EgressRoute.WEB_FETCH, current);
             InetAddress[] validated = resolve(current);
             Exchange exchange = exchange(current, validated[0]);
             if (exchange.page() != null) {
@@ -155,7 +156,7 @@ public class PageFetcher {
     @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = TransientHttpException.class)
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
     Exchange exchange(URI uri, InetAddress pinned) {
-        egress.record(EgressRoute.WEB_FETCH, uri);
+        egress.pass(EgressRoute.WEB_FETCH, uri);
         CompletableFuture<Exchange> result = new CompletableFuture<>();
         AtomicReference<HttpClientRequest> inFlight = new AtomicReference<>();
         RequestOptions options = new RequestOptions()

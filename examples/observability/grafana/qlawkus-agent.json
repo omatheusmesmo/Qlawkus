@@ -2573,7 +2573,7 @@
     {
       "type": "timeseries",
       "title": "Requests of the agent by client",
-      "description": "Requests the agent itself sent per second, by the client they left through. GET /api/admin/egress lists the hosts. Requests of commands are not here.",
+      "description": "Requests of the agent itself per second, by the client they were for and whether they left. GET /api/admin/egress lists the hosts. Requests of commands are not here.",
       "id": 65,
       "datasource": {
         "type": "prometheus",
@@ -2606,8 +2606,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (route) (rate(qlawkus_egress_requests_total[$__rate_interval]))",
-          "legendFormat": "{{route}}",
+          "expr": "sum by (route, decision) (rate(qlawkus_egress_requests_total[$__rate_interval]))",
+          "legendFormat": "{{route}} {{decision}}",
           "refId": "A"
         }
       ]

@@ -9,7 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The hosts commands can reach. An entry is a host name, or {@code *.} and the domain it stands below, with an
+ * A list of hosts that can be reached. An entry is a host name, or {@code *.} and the domain it stands below, with an
  * optional port.
  */
 public final class EgressAllowlist {
@@ -33,10 +33,12 @@ public final class EgressAllowlist {
     }
 
     /**
+     * @param key the configuration key the entries come from, named when one is refused
      * @throws IllegalArgumentException when an entry is not a host, or stands for a whole top level domain
      */
-    public static EgressAllowlist of(Collection<String> entries) {
-        return new EgressAllowlist(entries.stream().map(EgressAllowlist::parse).toList());
+    public static EgressAllowlist of(String key, Collection<String> entries) {
+        return new EgressAllowlist(entries.stream()
+                .map(text -> find(text).orElseThrow(() -> refused(key, text))).toList());
     }
 
     public boolean allows(String host, int port) {
@@ -65,10 +67,6 @@ public final class EgressAllowlist {
         return find(text).isPresent();
     }
 
-    private static Entry parse(String text) {
-        return find(text).orElseThrow(() -> refused(text));
-    }
-
     private static Optional<Entry> find(String text) {
         Matcher entry = ENTRY.matcher(normalize(text));
         if (!entry.matches() || !isHostName(entry.group(2))) {
@@ -81,8 +79,8 @@ public final class EgressAllowlist {
         return Optional.of(new Entry(entry.group(2), entry.group(1) != null, port));
     }
 
-    private static IllegalArgumentException refused(String text) {
-        return new IllegalArgumentException("'" + text + "' is not a host of qlawkus.sandbox.egress.allow. "
+    private static IllegalArgumentException refused(String key, String text) {
+        return new IllegalArgumentException("'" + text + "' is not a host of " + key + ". "
                 + "Write a name such as example.com, *.example.com or example.com:8443");
     }
 
