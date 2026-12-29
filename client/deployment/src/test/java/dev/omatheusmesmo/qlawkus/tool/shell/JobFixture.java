@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.Duration;
 
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.opentelemetry.api.trace.Tracer;
 
@@ -26,6 +27,8 @@ final class JobFixture {
     final Path directory;
 
     final CommandFilter filter = mock(CommandFilter.class);
+
+    Canary canary = Canary.off();
 
     JobFixture(Path root) throws Exception {
         shell = new RunAsShellFixture(Files.createDirectories(root.resolve("workspace")));
@@ -72,7 +75,7 @@ final class JobFixture {
 
     JobRegistry registry(RunAsLauncher launcher, JobLimits limits, AgentMeters meters, Tracer tracer,
             JobFinishedNotifier notifier) {
-        SecretRedactor redactor = new SecretRedactor(shell.childEnvironment(launcher));
+        SecretRedactor redactor = new SecretRedactor(shell.childEnvironment(launcher), canary);
         return new JobRegistry(launcher, shell.childEnvironment(launcher), shell.confinement, filter, redactor,
                 limits, meters, directory, Clock.systemUTC(), tracer, notifier);
     }

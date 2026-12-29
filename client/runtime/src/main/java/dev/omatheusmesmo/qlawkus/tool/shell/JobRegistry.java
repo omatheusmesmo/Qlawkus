@@ -406,7 +406,7 @@ public class JobRegistry {
         String text = new String(line.toByteArray(), StandardCharsets.UTF_8);
         line.reset();
         try {
-            job.output.append(redactor.redact(text).getBytes(StandardCharsets.UTF_8));
+            job.output.append(redactor.redactOutput(text).getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             Log.warnf("Jobs: cannot write the output of job %s: %s", job.id, e.getMessage());
         }

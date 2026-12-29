@@ -61,6 +61,11 @@ final class RunAsShellFixture {
     ShellTool shellTool(RunAsLauncher launcher) {
         SecretRedactor redactor = mock(SecretRedactor.class);
         when(redactor.redact(any())).thenAnswer(call -> call.getArgument(0));
+        when(redactor.redactOutput(any())).thenAnswer(call -> call.getArgument(0));
+        return shellTool(launcher, redactor);
+    }
+
+    ShellTool shellTool(RunAsLauncher launcher, SecretRedactor redactor) {
         CommandFilter filter = mock(CommandFilter.class);
         when(filter.check(any())).thenReturn(new SecurityResult(false, "", "", ""));
         ShellTool tool = new ShellTool(shellConfig, filter, confinement, childEnvironment(launcher), delivery,

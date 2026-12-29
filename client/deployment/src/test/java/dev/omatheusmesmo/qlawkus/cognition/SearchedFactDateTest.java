@@ -19,6 +19,7 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -38,7 +39,7 @@ class SearchedFactDateTest {
 
         AgentConfig config = fiveResults();
         SearchMemoriesTool tool = new SearchMemoriesTool(facts, config, new AgentDeliveryContext(),
-                mock(WorkerMemoryPolicy.class), new OutageRecall(facts, config));
+                mock(WorkerMemoryPolicy.class), new OutageRecall(facts, config), Canary.off());
 
         assertEquals(Set.of("The dentist is in room 12 (saved 2026-01-10T09:00:00Z)",
                 "The dentist is in room 34 (saved 2026-03-02T09:00:00Z)",

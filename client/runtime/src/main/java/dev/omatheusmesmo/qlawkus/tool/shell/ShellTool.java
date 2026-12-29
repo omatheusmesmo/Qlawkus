@@ -523,7 +523,7 @@ public class ShellTool implements ApprovalSummary {
     }
 
     private String redacted(OutputCapture capture) {
-        return secretRedactor.redact(capture.getOutput());
+        return secretRedactor.redactOutput(capture.getOutput());
     }
 
     private CommandResult blockedResult(SecurityResult security, long start) {

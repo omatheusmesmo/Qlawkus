@@ -39,7 +39,7 @@ import io.quarkus.test.junit.TestProfile;
 @QuarkusTest
 @TestProfile(ExposedTurnTest.NothingElseCallsTheModel.class)
 @ConnectWireMock
-class ExposedTurnTest {
+public class ExposedTurnTest {
 
     private static final String CHAT = "/api/chat";
 

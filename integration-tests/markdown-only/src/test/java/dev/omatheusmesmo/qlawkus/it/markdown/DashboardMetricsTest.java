@@ -141,6 +141,7 @@ class DashboardMetricsTest {
         meters.approvalNeedsReview();
         meters.unattendedHold(AgentMeters.UNATTENDED_SOURCE_HEARTBEAT, AgentMeters.UNATTENDED_REASON_FLOOR);
         meters.exposureAsk("dashboard-probe");
+        meters.canaryTrip("dashboard-probe");
         meters.crewFinished(AgentMeters.CREW_DONE, took);
         meters.crewWorkerFinished(AgentMeters.WORKER_DONE, took);
         meters.crewWorkerTokens(100);

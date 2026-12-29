@@ -223,7 +223,7 @@ public class PtySessionManager {
         session.touchActivity();
 
         List<String> lines = session.getOutputBuffer().getLinesFrom(offset).stream()
-                .map(secretRedactor::redact)
+                .map(secretRedactor::redactOutput)
                 .toList();
         boolean hasMore = session.getOutputBuffer().hasMoreAfter(offset + lines.size());
         boolean promptDetected = session.isPromptDetected();

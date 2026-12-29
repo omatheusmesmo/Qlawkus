@@ -28,5 +28,26 @@ endif::add-copy-button-to-env-var[]
 a|`ask`, `off`
 |`+++ask+++`
 
+a| [[qlawkus-client_qlawkus-guard-canary-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-guard-canary-enabled[`+++qlawkus.guard.canary.enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.guard.canary.enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether to plant a fake secret where someone looking for credentials would find it, and to refuse every tool call and messaging reply that carries it. The secret opens nothing. When it shows up on a way out, something the agent read is steering it, and you get a notice.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_GUARD_CANARY_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_GUARD_CANARY_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 |===
 

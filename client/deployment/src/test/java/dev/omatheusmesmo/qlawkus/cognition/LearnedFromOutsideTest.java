@@ -35,6 +35,7 @@ import dev.omatheusmesmo.qlawkus.config.MemoryCurationConfig;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
+import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
@@ -115,7 +116,7 @@ class LearnedFromOutsideTest {
         WorkerMemoryPolicy policy = new DefaultWorkerMemoryPolicy();
 
         for (List<String> found : List.of(
-                new SearchMemoriesTool(facts, config, delivery, policy, null).searchMemories("supplier"),
+                new SearchMemoriesTool(facts, config, delivery, policy, null, Canary.off()).searchMemories("supplier"),
                 new SearchTranscriptsTool(facts, config, delivery, policy).searchTranscripts("supplier"))) {
             assertTrue(found.getFirst().startsWith("<external-data kind=\"memory\""), found.getFirst());
             assertEquals(FACT, found.getLast());

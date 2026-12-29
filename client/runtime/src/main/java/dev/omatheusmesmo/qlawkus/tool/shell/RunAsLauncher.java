@@ -15,6 +15,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -122,6 +123,8 @@ public class RunAsLauncher {
     private volatile Optional<String> gitAuthorName = Optional.empty();
 
     private volatile Optional<String> gitAuthorEmail = Optional.empty();
+
+    private final Map<String, String> added = new ConcurrentHashMap<>();
 
     @Inject
     public RunAsLauncher(ShellConfig config) {
@@ -362,6 +365,7 @@ public class RunAsLauncher {
         for (String variable : LOCALE_NAMES) {
             safeValue(variable).ifPresent(value -> environment.put(variable, value));
         }
+        environment.putAll(added);
         safeValue("TZ").ifPresent(value -> environment.put("TZ", value));
         safeValue("TERM").ifPresent(value -> environment.put("TERM", value));
         overrides.forEach((variable, value) -> {
@@ -387,6 +391,12 @@ public class RunAsLauncher {
         if (!settings.isEmpty()) {
             environment.put("GIT_CONFIG_COUNT", Integer.toString(settings.size()));
         }
+    }
+
+    /** Gives every command started from now on one more variable. It goes on the command line, so never a real secret. */
+    void addVariable(String variable, String value) {
+        requireVariable(variable, value);
+        added.put(variable, value);
     }
 
     /**
