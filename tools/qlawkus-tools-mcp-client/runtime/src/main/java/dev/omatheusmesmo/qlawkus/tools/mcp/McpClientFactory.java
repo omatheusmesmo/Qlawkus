@@ -16,7 +16,7 @@ import dev.langchain4j.mcp.client.McpClient;
 import dev.langchain4j.mcp.client.transport.McpTransport;
 import dev.langchain4j.mcp.client.transport.http.StreamableHttpMcpTransport;
 import dev.langchain4j.mcp.client.transport.stdio.StdioMcpTransport;
-import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuthService;
@@ -31,10 +31,10 @@ final class McpClientFactory {
     private final McpOAuthService oauth;
     private final McpEndpointPolicy endpoints;
     private final RunAsLauncher runAs;
-    private final EgressLedger egress;
+    private final EgressGate egress;
 
     McpClientFactory(McpConfig config, KeystoreSecretWriter secrets, Vertx vertx, ExecutorService ioExecutor,
-            McpOAuthService oauth, McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressLedger egress) {
+            McpOAuthService oauth, McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressGate egress) {
         this.config = config;
         this.secrets = secrets;
         this.vertx = vertx;

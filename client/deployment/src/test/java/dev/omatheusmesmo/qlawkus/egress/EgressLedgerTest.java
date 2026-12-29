@@ -29,7 +29,7 @@ class EgressLedgerTest {
 
     private EgressLedger ledger(AgentEgressConfig.Mode mode) {
         InstantSource source = now::get;
-        return new EgressLedger(() -> mode, new AgentMeters(registry), source.withZone(ZoneOffset.UTC));
+        return new EgressLedger(EgressGateTest.config(mode), new AgentMeters(registry), source.withZone(ZoneOffset.UTC));
     }
 
     @Test
@@ -113,7 +113,21 @@ class EgressLedgerTest {
     void theMeterSaysHowARequestLeftAndNeverWhereItWent() {
         ledger.record(EgressRoute.WEB_FETCH, URI.create("https://example.com/"));
 
-        assertEquals(1, registry.get(AgentMeters.EGRESS_REQUESTS).tag("route", "web-fetch").counter().count());
-        assertEquals(1, registry.get(AgentMeters.EGRESS_REQUESTS).counter().getId().getTags().size());
+        assertEquals(1, registry.get(AgentMeters.EGRESS_REQUESTS).tag("route", "web-fetch").tag("decision", "allowed")
+                .counter().count());
+        assertEquals(2, registry.get(AgentMeters.EGRESS_REQUESTS).counter().getId().getTags().size());
+    }
+
+    @Test
+    void theRefusedListKeepsTheMostRecentHosts() {
+        for (int i = 0; i < EgressLedger.REFUSED_CAPACITY + 1; i++) {
+            now.set(START.plusSeconds(i));
+            ledger.refuse(EgressRoute.WEB_FETCH, URI.create("https://host-" + i + ".example.com/"));
+        }
+
+        assertEquals(EgressLedger.REFUSED_CAPACITY, ledger.refused().size());
+        assertEquals("host-" + EgressLedger.REFUSED_CAPACITY + ".example.com", ledger.refused().getFirst().host());
+        assertTrue(ledger.refused().stream().noneMatch(seen -> seen.host().equals("host-0.example.com")));
+        assertEquals(List.of(), ledger.destinations());
     }
 }

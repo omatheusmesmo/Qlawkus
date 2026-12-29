@@ -261,6 +261,7 @@ public class AgentMeters {
     private static final String TAG_STEP = "step";
     private static final String TAG_DETECTOR = "detector";
     private static final String TAG_ROUTE = "route";
+    private static final String TAG_DECISION = "decision";
     private static final String TAG_DEGRADED = "degraded";
     private static final String TAG_FALLBACK = "fallback";
 
@@ -754,10 +755,11 @@ public class AgentMeters {
         }
     }
 
-    /** Counts one request of the agent, by the client it left through. */
-    public void egressRequest(String route) {
+    /** Counts one request of the agent, by the client it was for and whether it left. */
+    public void egressRequest(String route, boolean allowed) {
         if (registry != null) {
-            registry.counter(EGRESS_REQUESTS, Tags.of(TAG_ROUTE, route)).increment();
+            registry.counter(EGRESS_REQUESTS, Tags.of(TAG_ROUTE, route, TAG_DECISION, allowed ? "allowed" : "refused"))
+                    .increment();
         }
     }
 

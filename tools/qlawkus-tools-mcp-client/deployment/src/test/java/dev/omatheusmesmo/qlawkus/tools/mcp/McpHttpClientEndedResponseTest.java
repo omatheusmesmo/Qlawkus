@@ -74,7 +74,8 @@ class McpHttpClientEndedResponseTest {
     });
     private final Vertx vertx = Vertx.vertx();
     private final Context context = vertx.getOrCreateContext();
-    private final McpHttpClient client = new McpHttpClient(agent, Duration.ofSeconds(5), context, McpFixture.ledger());
+    private final McpHttpClient client = new McpHttpClient(agent, Duration.ofSeconds(5), context,
+            McpFixture.gate(McpFixture.ledger()));
 
     @AfterEach
     void close() throws Exception {

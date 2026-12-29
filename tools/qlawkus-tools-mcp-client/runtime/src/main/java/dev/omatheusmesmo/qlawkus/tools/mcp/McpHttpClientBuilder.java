@@ -4,7 +4,7 @@ import java.time.Duration;
 
 import dev.langchain4j.http.client.HttpClient;
 import dev.langchain4j.http.client.HttpClientBuilder;
-import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpClientAgent;
 import io.vertx.core.http.HttpClientOptions;
@@ -18,11 +18,11 @@ import io.vertx.core.http.HttpClientOptions;
 final class McpHttpClientBuilder implements HttpClientBuilder {
     private final Vertx vertx;
     private final McpEndpointPolicy endpoints;
-    private final EgressLedger egress;
+    private final EgressGate egress;
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration readTimeout = Duration.ZERO;
 
-    McpHttpClientBuilder(Vertx vertx, McpEndpointPolicy endpoints, EgressLedger egress) {
+    McpHttpClientBuilder(Vertx vertx, McpEndpointPolicy endpoints, EgressGate egress) {
         this.vertx = vertx;
         this.endpoints = endpoints;
         this.egress = egress;

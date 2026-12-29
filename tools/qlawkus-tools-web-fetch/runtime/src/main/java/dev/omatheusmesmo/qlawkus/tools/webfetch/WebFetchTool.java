@@ -18,6 +18,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
@@ -72,7 +73,7 @@ public class WebFetchTool implements ApprovalSummary {
             PageFetcher.Page page = fetcher.fetch(uri);
             LOG.infof("Web fetch host=%s status=%d bytes=%d", page.uri().getHost(), page.status(), page.body().length);
             return render(page, wanted.equals(MARKDOWN));
-        } catch (FetchRefusedException | FetchFailure refused) {
+        } catch (FetchRefusedException | FetchFailure | EgressRefusedException refused) {
             return refused.getMessage();
         } catch (TransientHttpException transientFailure) {
             return "The site could not be reached after retrying (" + transientFailure.getMessage() + ").";

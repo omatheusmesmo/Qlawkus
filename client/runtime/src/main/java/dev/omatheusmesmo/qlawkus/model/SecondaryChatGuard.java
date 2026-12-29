@@ -11,6 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.redaction.RedactionFailedException;
 import io.quarkus.logging.Log;
@@ -43,7 +44,7 @@ public class SecondaryChatGuard {
 
     /** Failures that say nothing about the provider and that another tier would repeat. */
     private static final List<Class<? extends Throwable>> NOT_THE_PROVIDER = List.of(ModelScope.BudgetExhausted.class,
-            AbandonedCallException.class, RedactionFailedException.class);
+            AbandonedCallException.class, RedactionFailedException.class, EgressRefusedException.class);
 
     static final int RETRIES = 1;
 

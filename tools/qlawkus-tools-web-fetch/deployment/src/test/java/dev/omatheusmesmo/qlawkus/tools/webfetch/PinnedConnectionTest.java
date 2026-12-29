@@ -21,8 +21,12 @@ import org.junit.jupiter.api.Test;
 import com.sun.net.httpserver.HttpServer;
 
 import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import io.smallrye.config.SmallRyeConfigBuilder;
 import io.vertx.core.Vertx;
 
 /**
@@ -62,7 +66,7 @@ class PinnedConnectionTest {
     @Test
     void theConnectionGoesToTheValidatedAddressWithoutLookingTheNameUpAgain() {
         EgressLedger ledger = ledger();
-        PageFetcher fetcher = new PageFetcher(new StubConfig(), vouchingForLoopback(), vertx, ledger);
+        PageFetcher fetcher = new PageFetcher(new StubConfig(), vouchingForLoopback(), vertx, gate(ledger));
         URI uri = URI.create("http://" + HOST + ":" + server.getAddress().getPort() + "/page");
 
         PageFetcher.Page page = fetcher.fetch(uri);
@@ -76,7 +80,7 @@ class PinnedConnectionTest {
     void aNameTheSystemCannotResolveStillFailsWhenThePolicyDoesNotVouchForIt() {
         FetchPolicy unresolvable = new FetchPolicy(List.of(), true);
         EgressLedger ledger = ledger();
-        PageFetcher fetcher = new PageFetcher(new StubConfig(), unresolvable, vertx, ledger);
+        PageFetcher fetcher = new PageFetcher(new StubConfig(), unresolvable, vertx, gate(ledger));
 
         FetchFailure failure = assertThrows(FetchFailure.class,
                 () -> fetcher.fetch(URI.create("http://" + HOST + "/page")));
@@ -86,7 +90,20 @@ class PinnedConnectionTest {
     }
 
     static EgressLedger ledger() {
-        return new EgressLedger(() -> AgentEgressConfig.Mode.REPORT, AgentMeters.disabled());
+        return new EgressLedger(egress(), AgentMeters.disabled());
+    }
+
+    /** A gate for {@code settings}, given as keys and values, that knows no address of its own. */
+    static EgressGate gate(EgressLedger ledger, String... settings) {
+        return new EgressGate(new EgressPolicy(egress(settings), List.<EgressEndpoints> of()), ledger);
+    }
+
+    private static AgentEgressConfig egress(String... settings) {
+        SmallRyeConfigBuilder values = new SmallRyeConfigBuilder().withMapping(AgentEgressConfig.class);
+        for (int i = 0; i < settings.length; i += 2) {
+            values.withDefaultValue(settings[i], settings[i + 1]);
+        }
+        return values.build().getConfigMapping(AgentEgressConfig.class);
     }
 
     private static FetchPolicy vouchingForLoopback() {

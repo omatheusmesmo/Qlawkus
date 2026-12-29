@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.redaction.RedactionFailedException;
 import io.quarkiverse.langchain4j.compaction.CompactionException;
@@ -47,9 +48,9 @@ public final class ModelProblems {
         if (ModelTimeoutException.isTimeout(failure)) {
             return TIMEOUT_CAUSE + " " + TIMEOUT_ACTION;
         }
-        Optional<RedactionFailedException> redaction = RedactionFailedException.in(failure);
-        if (redaction.isPresent()) {
-            return redaction.get().getMessage();
+        Optional<String> unsent = unsent(failure);
+        if (unsent.isPresent()) {
+            return unsent.get();
         }
         String cause = Problems.describe(failure) + ".";
         Integer status = Problems.httpStatus(failure);
@@ -158,16 +159,23 @@ public final class ModelProblems {
 
     /**
      * What to answer the owner instead of failing the turn, when the failure is one only the owner can act on: a
-     * conversation that does not fit, or values that could not be hidden from the provider.
+     * conversation that does not fit, values that could not be hidden from the provider, or a provider that is not on
+     * the list of hosts.
      */
     public static Optional<String> ownerReply(String memoryId, Throwable failure) {
         Optional<CompactionException> compaction = compactionException(failure);
         if (compaction.isPresent()) {
             return Optional.of(handleOwnerCompactionOverflow(memoryId, compaction.get()));
         }
-        Optional<RedactionFailedException> redaction = RedactionFailedException.in(failure);
-        redaction.ifPresent(cause -> Log.warnf("Request not sent for conversation=%s: %s", memoryId, cause.getMessage()));
-        return redaction.map(Throwable::getMessage);
+        Optional<String> unsent = unsent(failure);
+        unsent.ifPresent(reason -> Log.warnf("Request not sent for conversation=%s: %s", memoryId, reason));
+        return unsent;
+    }
+
+    /** Why the agent itself did not send the request, when that is the failure. */
+    private static Optional<String> unsent(Throwable failure) {
+        return RedactionFailedException.in(failure).map(Throwable::getMessage)
+                .or(() -> EgressRefusedException.in(failure).map(Throwable::getMessage));
     }
 
     private static boolean saysContextTooLong(String message) {

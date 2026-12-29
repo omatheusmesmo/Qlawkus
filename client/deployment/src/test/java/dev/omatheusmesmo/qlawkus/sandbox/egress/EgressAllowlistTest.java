@@ -12,7 +12,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class EgressAllowlistTest {
 
-    private final EgressAllowlist list = EgressAllowlist.of(List.of("github.com", "*.example.com", "Git.Example.org:8443"));
+    private final EgressAllowlist list = EgressAllowlist.of("a.key",
+            List.of("github.com", "*.example.com", "Git.Example.org:8443"));
 
     @ParameterizedTest
     @ValueSource(strings = { "github.com", "GitHub.com", "github.com.", "a.example.com", "a.b.example.com" })
@@ -40,6 +41,6 @@ class EgressAllowlistTest {
             "github.com:0", "github.com:70000", "github.com/path", "*.*.com", "", "a..com", "example.0x7f", "-a.com", "a-.com",
             ".com", "*.127.1" })
     void anEntryThatIsNotAHostIsRefused(String entry) {
-        assertThrows(IllegalArgumentException.class, () -> EgressAllowlist.of(List.of(entry)), entry);
+        assertThrows(IllegalArgumentException.class, () -> EgressAllowlist.of("a.key", List.of(entry)), entry);
     }
 }

@@ -16,6 +16,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import tools.jackson.core.JacksonException;
@@ -67,7 +68,7 @@ public class TelemetryHttp {
                         + QueryWindow.format(config.timeout()) + " (qlawkus.self-observe.timeout). The query is "
                         + "too expensive: narrow the window, the selector or the query itself.");
             }
-            throw new TransientHttpException(backend + " is unreachable: " + e.getMessage(), e);
+            throw HttpRetryClassifier.unanswered(backend + " is unreachable: " + e.getMessage(), e);
         }
         int status = response.getStatus();
         try (InputStream body = response.readEntity(InputStream.class)) {

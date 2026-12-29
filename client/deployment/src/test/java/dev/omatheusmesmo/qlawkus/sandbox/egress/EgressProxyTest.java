@@ -52,7 +52,7 @@ class EgressProxyTest {
                 request.response().putHeader("X-Origin", "yes").end("hello");
             }
         })).listen(0, "127.0.0.1").toCompletionStage().toCompletableFuture().join().actualPort();
-        EgressAllowlist allowed = EgressAllowlist.of(List.of("allowed.example:" + origin, "inside.example:" + origin,
+        EgressAllowlist allowed = EgressAllowlist.of("a.key", List.of("allowed.example:" + origin, "inside.example:" + origin,
                 "down.example:1", "missing.example:" + origin));
         proxy = new EgressProxy(allowed::allows, EgressProxyTest::resolve,
                 address -> "127.0.0.2".equals(address.getHostAddress()), token -> {

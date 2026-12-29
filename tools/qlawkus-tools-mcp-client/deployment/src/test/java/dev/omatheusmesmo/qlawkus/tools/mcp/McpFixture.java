@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -10,7 +11,10 @@ import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import dev.omatheusmesmo.qlawkus.egress.AgentEgressConfig;
+import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
+import dev.omatheusmesmo.qlawkus.egress.EgressGate;
 import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.egress.EgressPolicy;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
@@ -55,14 +59,27 @@ final class McpFixture implements AutoCloseable {
         config = smallRye.getConfigMapping(McpConfig.class);
         var agent = smallRye.getConfigMapping(AgentConfig.class);
         registry = new McpRegistry(config, agent, secrets, JsonMapper.builder().build(), vertx, null, executor,
-                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy, runAs, ledger());
+                policy == null ? new McpEndpointPolicy(config.allowPrivateEndpoints()) : policy, runAs, gate(ledger()));
         var initialize = McpRegistry.class.getDeclaredMethod("initialize");
         initialize.setAccessible(true);
         initialize.invoke(registry);
     }
 
     static EgressLedger ledger() {
-        return new EgressLedger(() -> AgentEgressConfig.Mode.REPORT, AgentMeters.disabled());
+        return new EgressLedger(egress(), AgentMeters.disabled());
+    }
+
+    /** A gate for {@code settings}, given as keys and values, that knows no address of its own. */
+    static EgressGate gate(EgressLedger ledger, String... settings) {
+        return new EgressGate(new EgressPolicy(egress(settings), List.<EgressEndpoints> of()), ledger);
+    }
+
+    private static AgentEgressConfig egress(String... settings) {
+        var values = new SmallRyeConfigBuilder().withMapping(AgentEgressConfig.class);
+        for (int i = 0; i < settings.length; i += 2) {
+            values.withDefaultValue(settings[i], settings[i + 1]);
+        }
+        return values.build().getConfigMapping(AgentEgressConfig.class);
     }
 
     ToolProviderResult tools() {
