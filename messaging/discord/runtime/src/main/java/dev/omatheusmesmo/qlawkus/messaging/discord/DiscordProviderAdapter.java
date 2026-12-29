@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -754,8 +755,8 @@ public class DiscordProviderAdapter implements MessagingProvider {
         }
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null
                 || (uri.getPort() != -1 && uri.getPort() != 443)
-                || !("cdn.discordapp.com".equalsIgnoreCase(uri.getHost())
-                        || "media.discordapp.net".equalsIgnoreCase(uri.getHost()))
+                || uri.getHost() == null
+                || !DiscordMediaEndpoints.HOSTS.contains(uri.getHost().toLowerCase(Locale.ROOT))
                 || !uri.getPath().startsWith("/attachments/")) {
             throw new AttachmentRejected("Discord attachment URL is outside its media hosts.");
         }

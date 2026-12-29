@@ -30,7 +30,8 @@ import io.quarkus.test.junit.TestProfile;
 
 /**
  * The published image can take its post-turn decisions from a model on the owner's Ollama, chosen by runtime
- * settings alone: the model named there is the one asked, not the one the extension fixed at build time.
+ * settings alone: the model named there is the one asked, not the one the extension fixed at build time. The list of hosts
+ * is enforced and empty, which must not keep the agent from that model.
  */
 @QuarkusTest
 @ConnectWireMock
@@ -79,6 +80,7 @@ class LocalDecisionModelTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
+                    "qlawkus.egress.mode", "enforce",
                     "qlawkus.decision.ollama.enabled", "true",
                     "qlawkus.decision.ollama.model", "runtime-model",
                     "quarkus.langchain4j.ollama.\"decision\".base-url",

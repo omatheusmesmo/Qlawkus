@@ -66,8 +66,8 @@ import tools.jackson.databind.ObjectMapper;
 @DefaultBean
 public class HttpSkillHub implements SkillHub {
 
-    private static final String GITHUB_RAW = "https://raw.githubusercontent.com";
-    private static final String GITHUB_API = "https://api.github.com";
+    static final String GITHUB_RAW = "https://raw.githubusercontent.com";
+    static final String GITHUB_API = "https://api.github.com";
     private static final String ROOT_SKILL = "SKILL.md";
     private static final List<String> DEFAULT_BRANCHES = List.of("main", "master");
     private static final long API_RESPONSE_LIMIT = 8L * 1024 * 1024;
@@ -861,7 +861,7 @@ public class HttpSkillHub implements SkillHub {
         return false;
     }
 
-    private String normalizeWellKnown(String host) {
+    static String normalizeWellKnown(String host) {
         String s = host.strip();
         if (!s.startsWith("http://") && !s.startsWith("https://")) {
             s = "https://" + s;

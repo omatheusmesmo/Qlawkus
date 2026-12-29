@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,6 +32,8 @@ import dev.omatheusmesmo.qlawkus.config.RedactionConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.opentelemetry.api.OpenTelemetry;
+import io.smallrye.config.SmallRyeConfig;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 /** Which decision model answers, and that turning the local one on keeps the text off the remote one. */
 class DecisionProvidersTest {
@@ -111,6 +114,21 @@ class DecisionProvidersTest {
 
         assertEquals(2, received.size());
         received.forEach(text -> assertTrue(text.contains("Write to [EMAIL]"), text));
+    }
+
+    @Test
+    void onlyTheAddressOfTheModelInUseIsLetThrough() {
+        SmallRyeConfig config = new SmallRyeConfigBuilder()
+                .withDefaultValue("quarkus.langchain4j.ollama.\"" + OllamaDecisionModelName.NAME + "\".base-url",
+                        "http://ollama.example:11434")
+                .build();
+        NvidiaDecisionModel withoutKey = new NvidiaDecisionModel(new RemoteSettings(), config, Redaction.disabled());
+
+        assertEquals(List.of(URI.create("http://ollama.example:11434")),
+                new DecisionEndpoints(OllamaSettings.on(0.5, 0.75), remote, config).endpoints());
+        assertEquals(List.of(URI.create(NvidiaDecisionModel.NVIDIA_ENDPOINT)),
+                new DecisionEndpoints(OllamaSettings.off(), remote, config).endpoints());
+        assertEquals(List.of(), new DecisionEndpoints(OllamaSettings.off(), withoutKey, config).endpoints());
     }
 
     private static Redaction hidingEmails() {

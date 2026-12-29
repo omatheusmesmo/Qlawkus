@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import java.net.URI;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -10,9 +11,11 @@ import jakarta.ws.rs.core.Response;
 
 import org.eclipse.microprofile.rest.client.RestClientBuilder;
 
+import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
+
 /** Validates a GitHub token and resolves only the account's public profile fields. */
 @ApplicationScoped
-public class GitHubIdentityLookup {
+public class GitHubIdentityLookup implements EgressEndpoints {
 
     private static final URI API = URI.create("https://api.github.com");
     private static final String API_VERSION = "2022-11-28";
@@ -31,6 +34,11 @@ public class GitHubIdentityLookup {
 
     GitHubIdentityLookup(GitHubUserClient client) {
         this.client = client;
+    }
+
+    @Override
+    public List<URI> endpoints() {
+        return List.of(API);
     }
 
     /** Returns empty for rejected tokens, malformed replies, redirects, and network failures. */

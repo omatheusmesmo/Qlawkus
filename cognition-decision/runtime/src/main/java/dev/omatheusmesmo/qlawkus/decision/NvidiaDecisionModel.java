@@ -35,7 +35,7 @@ import io.smallrye.common.annotation.Identifier;
 @Identifier("nvidia-turn-gate")
 public class NvidiaDecisionModel implements DecisionModel {
 
-    private static final String NVIDIA_ENDPOINT = ProviderKind.NVIDIA.baseUrl();
+    static final String NVIDIA_ENDPOINT = ProviderKind.NVIDIA.baseUrl();
     private static final String PRIMARY_MODEL = "quarkus.langchain4j.openai.\"primary\".";
 
     private static final SystemMessage CLASSIFIER = SystemMessage.from(
