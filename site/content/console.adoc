@@ -2,9 +2,9 @@
 :page-nav-group: Platform
 :page-nav-order: 210
 :page-title: Console
-:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, MCP connections and schedule, each with a screenshot.
+:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, network, MCP connections and schedule, each with a screenshot.
 
-The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
+The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, network, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
 
 The console never re-implements admin logic. Its read views inject the same SPIs the agent uses (`FactStore`, `SkillStore`, the live Quarkus `Scheduler`, the config-metadata index); every mutating action is driven from the page by HTMX against the existing `/api/admin/*` endpoints. So the UI and the API can never drift, and anything the console does is equally scriptable with `curl`.
 
@@ -62,7 +62,7 @@ Once forwarded headers are trusted, any client that can reach the agent port dir
 
 == Navigation
 
-The sidebar groups the pages: *Agent* (Overview, Chat, Approvals, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
+The sidebar groups the pages: *Agent* (Overview, Chat, Sessions, Approvals, Permissions, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, Diagnostics, Network, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
 
 On a narrow screen (900 px or less) the sidebar becomes a slim top bar with a menu button. The menu opens as a drawer: focus moves into it, Tab stays inside it, and Escape or a tap outside closes it and returns focus to the button. The first Tab stop on every page is a link that skips straight to the content.
 
@@ -326,6 +326,18 @@ Voice is not a page of its own: it is a full-screen layer on the Chat page. With
 ++++
 
 `/console/diagnostics` reads the same live `StartupReport` probes as the chat `diagnostics` tool and sorts every `Degraded` subsystem to the top, paired with a summary of what failed or fell back and a concrete action (including direct links to the relevant console page such as `/console/config`, `/console/cognition` or `/console/mcp` when applicable). Clicking *Check again* refreshes the list through HTMX without reloading the page. When one or more subsystems are degraded, `/console` also shows a banner linking straight to `/console/diagnostics` so problems stand out from Overview without adding noise when everything is green. See xref:operations.adoc#_troubleshooting[Operations > Troubleshooting].
+
+=== Network
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/network-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/network-light.png" alt="The Network page with a refused host and the hosts the agent reached" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/network` shows the hosts the agent itself sent a request to since it started, how often, when last, and whether your list lets them through. With `qlawkus.egress.mode=enforce` it also shows the hosts the agent was kept from; with `report`, how many of the hosts would be refused, so you can write the list before you turn it on. The page only shows them: the list is read when the agent starts. It never shows the path or the text of a request. Commands and Discord are not here. See xref:secrets.adoc#limit-the-agent[Let the agent reach only the hosts you list].
 
 === MCP connections
 

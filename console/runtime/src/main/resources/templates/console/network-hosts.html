@@ -1,0 +1,33 @@
+<section class="panel" data-egress-mode="{network.mode}">
+    <h2 class="panel-title">
+        {#if network.mode == 'ENFORCE'}Only the hosts you listed{#else if network.mode == 'REPORT'}Every host is let through{#else}Not watched{/if}
+    </h2>
+    {#if network.mode == 'ENFORCE'}
+    <p>A request to any other host is refused. Services you configured need no entry.</p>
+    {#else if network.mode == 'REPORT'}
+    <p>{#if network.offTheList == 0}None of the hosts below would be refused{#else if network.offTheList == 1}1 of the hosts below would be refused{#else}{network.offTheList} of the hosts below would be refused{/if} with <code>qlawkus.egress.mode=enforce</code>.</p>
+    {#else}
+    <p>Set <code>qlawkus.egress.mode</code> to <code>report</code> to see the hosts, or to <code>enforce</code> to limit them.</p>
+    {/if}
+    <p class="muted">The list is in <code>qlawkus.egress.allow</code> and is read when the agent starts. Commands have a list of their own, and requests to Discord are not seen here.</p>
+</section>
+{#if network.refused}
+<section class="panel" id="network-refused">
+    <h2 class="panel-title">Refused</h2>
+    {#include console/network-table rows=network.refused lastLabel='Last try' /}
+</section>
+{/if}
+{#if network.mode != 'OFF'}
+<section class="panel" id="network-reached">
+    <h2 class="panel-title">Reached</h2>
+    <p class="muted">The agent started {#include console/time t=network.since /}</p>
+    {#if network.reached}
+    {#include console/network-table rows=network.reached lastLabel='Last request' /}
+    {#else}
+    <p class="muted">No request has left yet.</p>
+    {/if}
+    {#if network.unlisted > 0}
+    <p class="muted">The list is full. Requests to hosts that are not shown: {network.unlisted}.</p>
+    {/if}
+</section>
+{/if}
