@@ -32,8 +32,15 @@ RUN set -eu; \
     rm -rf /var/lib/apt/lists/*
 
 RUN printf '[global]\nbreak-system-packages = true\n' > /etc/pip.conf \
-    && printf 'prefix=${HOME}/.npm-global\n' > /etc/npmrc \
-    && cat <<'EOF' > /etc/profile.d/qlawkus-tools.sh
+    && printf 'prefix=${HOME}/.npm-global\n' > /etc/npmrc
+
+# mise takes Maven from archive.apache.org, which is often slow or down. Maven Central has the same files.
+RUN install -d /etc/mise && cat <<'EOF' > /etc/mise/config.toml
+[settings.url_replacements]
+'regex:^https://archive\.apache\.org/dist/maven/maven-\d+/([^/]+)/binaries/' = 'https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$1/'
+EOF
+
+RUN cat <<'EOF' > /etc/profile.d/qlawkus-tools.sh
 if [ -n "${HOME:-}" ]; then
     export MISE_DATA_DIR="${HOME}/.local/share/mise"
     export MISE_CONFIG_DIR="${HOME}/.config/mise"
