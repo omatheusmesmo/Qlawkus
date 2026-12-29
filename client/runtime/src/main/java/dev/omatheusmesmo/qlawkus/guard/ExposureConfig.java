@@ -19,6 +19,7 @@ public interface ExposureConfig {
 
     /**
      * What happens to a call that can take data out (sending, running a command, a remote MCP tool that changes something)
+     * or that writes what a later turn follows (a scheduled task, the owner profile, a specialist, the heartbeat checklist)
      * once the turn has read text someone other than the owner wrote, such as a web page or an email. With {@code ask}
      * it waits for the owner, whatever the permission matrix allows. The owner's next message starts afresh.
      */

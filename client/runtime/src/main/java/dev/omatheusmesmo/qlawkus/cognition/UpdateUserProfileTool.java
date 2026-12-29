@@ -1,20 +1,29 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
+import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 
 /**
  * Lets the agent maintain its owner's profile ({@link UserProfile}), which is injected into the
  * system prompt every turn. Mirrors {@link UpdateSelfStateTool} (which maintains the agent's own
  * {@link Soul}); this one maintains what the agent knows about the person it serves.
  */
+@QlawTool
 @ApplicationScoped
-public class UpdateUserProfileTool {
+public class UpdateUserProfileTool implements ApprovalSummary {
 
     private final UserProfileStore userProfileStore;
     private final AgentDeliveryContext delivery;
@@ -25,6 +34,7 @@ public class UpdateUserProfileTool {
         this.delivery = delivery;
     }
 
+    @OutlivesTheTurn
     @Tool("""
             Record or update what you know about your owner (the single person you serve). Use this for \
             durable, profile-level facts: their name, role, location, stack, preferences, ongoing \
@@ -47,6 +57,7 @@ public class UpdateUserProfileTool {
         return "Owner profile updated.";
     }
 
+    @OutlivesTheTurn
     @Tool("Set or update your owner's name (the person you serve).")
     public String updateOwnerName(@P("The owner's name") String name) {
         if (CrewWorkerRefusal.applies(delivery)) {
@@ -62,5 +73,15 @@ public class UpdateUserProfileTool {
         userProfile.rename(name);
         userProfileStore.save(userProfile);
         return "Owner name set to: " + name;
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments) {
+        return ProfileSummaries.TABLE.describe(toolName, arguments);
+    }
+
+    @Override
+    public Optional<ApprovalEffect> describe(String toolName, JsonNode arguments, String language) {
+        return ProfileSummaries.TABLE.describe(toolName, arguments, language);
     }
 }

@@ -45,9 +45,9 @@
     </div>
     <p class="muted">The first row sets the default for every group. A group cell overrides that operation for tools in the group. Tool-specific exceptions take precedence over both. The pressed level is the one in force.</p>
     {#if asksAfterReading}
-    <p class="muted"><span class="pill pill-ok">on</span> After the agent reads content from outside, a call that can send data out waits for you, also where a cell says allow.</p>
+    <p class="muted"><span class="pill pill-ok">on</span> After the agent reads content from outside, a call that can send data out or leave instructions for later waits for you, also where a cell says allow.</p>
     {#else}
-    <p class="muted"><span class="pill pill-warn">off</span> After the agent reads content from outside, a call that can send data out follows this matrix, because <span class="mono">qlawkus.guard.exposure</span> is off.</p>
+    <p class="muted"><span class="pill pill-warn">off</span> After the agent reads content from outside, a call that can send data out or leave instructions for later follows this matrix, because <span class="mono">qlawkus.guard.exposure</span> is off.</p>
     {/if}
     <div class="permission-table-wrap" role="region" aria-label="Permission matrix">
         <table class="tbl permissions-table">

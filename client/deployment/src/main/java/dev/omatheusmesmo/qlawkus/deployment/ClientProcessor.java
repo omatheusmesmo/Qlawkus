@@ -469,7 +469,8 @@ class ClientProcessor {
                         entries.stream().map(ToolAccessEntry::source).toList(),
                         entries.stream().map(ToolAccessEntry::origin).toList(),
                         entries.stream().map(entry -> entry.egress().possible()).toList(),
-                        entries.stream().map(entry -> entry.egress().onlyWith()).toList()))
+                        entries.stream().map(entry -> entry.egress().onlyWith()).toList(),
+                        entries.stream().map(ToolAccessEntry::outlivesTheTurn).toList()))
                 .unremovable()
                 .done();
     }

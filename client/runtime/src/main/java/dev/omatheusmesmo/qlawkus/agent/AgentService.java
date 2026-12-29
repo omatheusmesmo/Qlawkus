@@ -11,8 +11,6 @@ import dev.omatheusmesmo.qlawkus.cognition.RememberFactTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchTranscriptsTool;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
-import dev.omatheusmesmo.qlawkus.cognition.UpdateSelfStateTool;
-import dev.omatheusmesmo.qlawkus.cognition.UpdateUserProfileTool;
 import dev.omatheusmesmo.qlawkus.cognition.ViewSkillTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProviderSupplier;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolSearchStrategySupplier;
@@ -30,8 +28,7 @@ import io.smallrye.mutiny.Multi;
  * {@code ChatModel}/{@code StreamingChatModel} instead, where a retry only replays the one failed
  * model call - see {@link dev.omatheusmesmo.qlawkus.model.PrimaryChatGuard}.
  */
-@RegisterAiService(systemMessageProviderSupplier = SoulEngine.class, tools = { UpdateSelfStateTool.class,
-        UpdateUserProfileTool.class, SearchMemoriesTool.class,
+@RegisterAiService(systemMessageProviderSupplier = SoulEngine.class, tools = { SearchMemoriesTool.class,
         SearchTranscriptsTool.class, RememberFactTool.class,
         ClearContextTool.class, ViewSkillTool.class,
         ManageSkillTool.class }, toolProviderSupplier = QlawToolProviderSupplier.class, toolSearchStrategySupplier = QlawToolSearchStrategySupplier.class, retrievalAugmentor = ActiveMemoryAugmentor.class, maxSequentialToolInvocations = AgentToolLimits.MAX_SEQUENTIAL_TOOL_INVOCATIONS, toolHallucinationStrategy = UnknownToolResult.class)

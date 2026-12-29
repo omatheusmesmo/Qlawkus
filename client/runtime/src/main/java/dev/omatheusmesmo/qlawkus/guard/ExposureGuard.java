@@ -25,7 +25,8 @@ import io.quarkus.runtime.StartupEvent;
 
 /**
  * Holds a call that can take data out once the turn has read text someone else wrote. Such text can ask the model to
- * read something private and send it on, and marking it as data only makes the model less likely to obey. Opening a page
+ * read something private and send it on, and marking it as data only makes the model less likely to obey. A call that
+ * writes what a later turn follows is held too, because that turn would start with nothing read. Opening a page
  * and searching are not held here: {@code UnseenAddressGuard} holds an address the model put together, and any other
  * carries nothing the other side does not already have.
  */
@@ -57,18 +58,23 @@ public class ExposureGuard {
 
     void warnWhenOff(@Observes StartupEvent start) {
         if (!enabled) {
-            Log.warn("qlawkus.guard.exposure is off: a turn that read a web page or an email can send data out without asking");
+            Log.warn("qlawkus.guard.exposure is off: a turn that read a web page or an email can send data out and change what "
+                    + "later turns follow without asking");
         }
     }
 
     /** Whether this call has to wait for the owner because of what the turn has read. Counts it when it does. */
     public boolean holds(String toolName, String arguments, Object memoryId) {
-        if (!enabled || !takesDataOut(toolName, arguments)) {
+        if (!enabled || !(outlivesTheTurn(toolName) || takesDataOut(toolName, arguments))) {
             return false;
         }
         Optional<OutsideContent.Source> source = outside.sinceTheOwnerWrote(memoryId);
         source.ifPresent(read -> UnattendedHolds.recordExposure(meters, toolName, read.tool()));
         return source.isPresent();
+    }
+
+    private boolean outlivesTheTurn(String toolName) {
+        return access.entry(toolName).filter(ToolAccessEntry::outlivesTheTurn).isPresent();
     }
 
     private boolean takesDataOut(String toolName, String arguments) {

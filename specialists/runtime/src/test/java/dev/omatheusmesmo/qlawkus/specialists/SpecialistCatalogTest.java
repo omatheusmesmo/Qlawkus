@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -59,6 +62,17 @@ class SpecialistCatalogTest {
 
         assertEquals(503, assertThrows(SpecialistProblem.class, () -> catalog.create(valid)).status());
         assertEquals("broken json", Files.readString(file));
+    }
+
+    @Test
+    void aCallTheOwnerApprovedCreatesTheSpecialistWithoutTheLoginOfTheTurn() {
+        var delivery = new AgentDeliveryContext();
+        var tools = new SpecialistTools(catalog(), null, delivery, CrewFixtures.admin(), null);
+        try (var chat = delivery.scoped("console-chat", "rest", null, false)) {
+            assertTrue(tools.createSpecialist("local", "Review the text.", "fallback").startsWith("An authenticated owner"));
+            assertEquals("Created specialist local using FALLBACK.",
+                    ApprovedExecution.run(() -> tools.createSpecialist("local", "Review the text.", "fallback")));
+        }
     }
 
     private SpecialistCatalog catalog() {

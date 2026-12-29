@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatTool;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -31,6 +32,12 @@ class HeartbeatToolTest {
             assertDenied();
             delivery.restore(new AgentDeliveryContext.Snapshot("fixture", "rest", null, "other"));
             assertDenied();
+            delivery.set("fixture", "rest", null);
+            assertDenied();
+            ApprovedExecution.run(() -> {
+                assertConfigured();
+                return null;
+            });
 
             delivery.restore(new AgentDeliveryContext.Snapshot("fixture", "rest", null, "qlawkus"));
             assertConfigured();

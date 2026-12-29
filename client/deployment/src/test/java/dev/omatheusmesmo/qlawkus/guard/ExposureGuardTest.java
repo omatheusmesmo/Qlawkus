@@ -38,13 +38,15 @@ class ExposureGuardTest {
                     new Egress(true, List.of("attendeeEmails"))),
             entry("readFile", AccessClass.READ, "tool.shell.FileTool", Egress.NEVER),
             entry("runCommand", AccessClass.EXECUTE, "tool.shell.ShellTool", Egress.ALWAYS),
-            entry("stopJob", AccessClass.EXECUTE, "tool.shell.BackgroundJobTool", Egress.NEVER)));
+            entry("stopJob", AccessClass.EXECUTE, "tool.shell.BackgroundJobTool", Egress.NEVER),
+            new ToolAccessEntry("scheduleTask", AccessClass.CREATE, AccessSource.INFERRED,
+                    "dev.omatheusmesmo.qlawkus.task.TaskSchedulerTool#scheduleTask", Egress.NEVER, true)));
     private final OutsideContent outside = new OutsideContent(access);
     private final ExposureGuard guard = guard(true);
 
     @ParameterizedTest
-    @ValueSource(strings = { "sendEmail", "runCommand", "mcp_post", "mcp_unknown" })
-    void whatCanTakeDataOutWaitsOnceTheTurnReadOutsideContent(String tool) {
+    @ValueSource(strings = { "sendEmail", "runCommand", "scheduleTask", "mcp_post", "mcp_unknown" })
+    void whatCanTakeDataOutOrOutlivesTheTurnWaitsOnceItReadOutsideContent(String tool) {
         show(ASK, result("readFile"));
         assertFalse(guard.holds(tool, "{}", CHAT));
 
@@ -114,6 +116,7 @@ class ExposureGuardTest {
         show(ASK, PAGE);
 
         assertFalse(guard(false).holds("sendEmail", "{}", CHAT));
+        assertFalse(guard(false).holds("scheduleTask", "{}", CHAT));
     }
 
     private void show(ChatMessage... context) {

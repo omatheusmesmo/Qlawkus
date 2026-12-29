@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClassInference;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.Egress;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
@@ -37,6 +38,7 @@ public final class ToolAccessScanner {
     private static final DotName TOOL = DotName.createSimple(Tool.class.getName());
     private static final DotName TOOL_ACCESS = DotName.createSimple(ToolAccess.class.getName());
     private static final DotName TOOL_EGRESS = DotName.createSimple(ToolEgress.class.getName());
+    private static final DotName OUTLIVES_THE_TURN = DotName.createSimple(OutlivesTheTurn.class.getName());
 
     private ToolAccessScanner() {
     }
@@ -67,9 +69,14 @@ public final class ToolAccessScanner {
 
     private static ToolAccessEntry classify(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel) {
         ToolAccessEntry entry = byClass(bean, method, beanLevel);
+        return new ToolAccessEntry(entry.tool(), entry.accessClass(), entry.source(), entry.origin(), egress(entry, method),
+                method.hasAnnotation(OUTLIVES_THE_TURN));
+    }
+
+    private static Egress egress(ToolAccessEntry entry, MethodInfo method) {
         AnnotationInstance declared = method.annotation(TOOL_EGRESS);
         if (declared == null) {
-            return entry;
+            return entry.egress();
         }
         AnnotationValue possible = declared.value();
         AnnotationValue onlyWith = declared.value("onlyWith");
@@ -78,8 +85,7 @@ public final class ToolAccessScanner {
         if (!parameters.containsAll(arguments)) {
             throw new IllegalStateException(entry.origin() + " has no parameter for @ToolEgress(onlyWith = " + arguments + ")");
         }
-        return new ToolAccessEntry(entry.tool(), entry.accessClass(), entry.source(), entry.origin(),
-                new Egress(possible == null || possible.asBoolean(), arguments));
+        return new Egress(possible == null || possible.asBoolean(), arguments);
     }
 
     private static ToolAccessEntry byClass(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel) {

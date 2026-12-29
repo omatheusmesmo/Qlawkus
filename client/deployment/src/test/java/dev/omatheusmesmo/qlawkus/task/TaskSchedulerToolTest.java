@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
 import dev.langchain4j.model.chat.request.json.JsonStringSchema;
@@ -37,6 +38,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
@@ -53,6 +55,7 @@ import io.quarkus.test.junit.QuarkusTest;
 class TaskSchedulerToolTest {
 
     private static final String RECURRING = "0 0 9 * * ? 2099";
+    private static final String CONVERSATION = "task-tool-test";
     private static final Pattern ID = Pattern.compile("qlawkus-task-[0-9a-f-]{36}");
 
     @Inject
@@ -79,6 +82,9 @@ class TaskSchedulerToolTest {
 
     @Inject
     AgentConfig config;
+
+    @Inject
+    OutsideContent outside;
 
     @InjectMock
     OwnerChatDirectory owners;
@@ -159,6 +165,7 @@ class TaskSchedulerToolTest {
     @Test
     void aBlankOptionalArgumentSentAsAnEmptyStringIsAbsentNotAConversionError() {
         delivery.set("telegram:42", "telegram", "42");
+        outside.shown(CONVERSATION, List.of(UserMessage.from("Remind me to stretch every morning.")));
 
         String reply = execute("scheduleTask",
                 "{\"task\":\"stretch\",\"cron\":\"0 0 9 * * ? 2099\",\"inMinutes\":\"\",\"providerId\":\"\"}");
@@ -622,7 +629,7 @@ class TaskSchedulerToolTest {
                 .map(Map.Entry::getValue)
                 .findFirst().orElseThrow();
         return executor.execute(ToolExecutionRequest.builder().name(name).arguments(arguments).build(),
-                "task-tool-test");
+                CONVERSATION);
     }
 
     private static String descriptionOf(JsonSchemaElement element) {

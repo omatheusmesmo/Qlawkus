@@ -31,6 +31,15 @@ public final class ApprovalText {
         return value.isEmpty() ? fallback : "\"" + clip(value) + "\"";
     }
 
+    /**
+     * The field quoted in full, or {@code fallback} when it is absent. For a text the owner has to read to decide, so put
+     * it last: the card cuts a line that is too long at the end.
+     */
+    public static String whole(JsonNode arguments, String field, String fallback) {
+        String value = text(arguments, field);
+        return value.isEmpty() ? fallback : "\"" + value + "\"";
+    }
+
     /** The field as a short plain phrase, or {@code fallback} when it is absent. */
     public static String plain(JsonNode arguments, String field, String fallback) {
         String value = text(arguments, field);
