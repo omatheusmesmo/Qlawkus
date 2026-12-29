@@ -6,6 +6,7 @@ import java.net.UnknownHostException;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import dev.omatheusmesmo.qlawkus.http.PublicAddresses;
 import io.quarkus.arc.DefaultBean;
 
 /**
@@ -20,11 +21,6 @@ import io.quarkus.arc.DefaultBean;
 @ApplicationScoped
 @DefaultBean
 public class OutboundPolicy {
-
-    private static final int CARRIER_GRADE_NAT_SECOND_OCTET_MASK = 0xc0;
-    private static final int CARRIER_GRADE_NAT_SECOND_OCTET = 64;
-    private static final int UNIQUE_LOCAL_MASK = 0xfe;
-    private static final int UNIQUE_LOCAL_PREFIX = 0xfc;
 
     private final boolean httpsOnly;
     private final boolean allowLoopback;
@@ -64,23 +60,10 @@ public class OutboundPolicy {
             throw new IllegalStateException("Could not resolve host '" + host + "' for " + uri + ".", e);
         }
         for (InetAddress address : addresses) {
-            if (isPrivate(address) && !(allowLoopback && address.isLoopbackAddress())) {
+            if (PublicAddresses.isPrivate(address) && !(allowLoopback && address.isLoopbackAddress())) {
                 throw new IllegalArgumentException("Refused '" + uri + "': host '" + host + "' resolves to a private "
                         + "or loopback address (" + address.getHostAddress() + "). Only public hosts are fetched.");
             }
         }
-    }
-
-    static boolean isPrivate(InetAddress address) {
-        if (address.isLoopbackAddress() || address.isLinkLocalAddress() || address.isSiteLocalAddress()
-                || address.isAnyLocalAddress() || address.isMulticastAddress()) {
-            return true;
-        }
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 4) {
-            return bytes[0] == 0
-                    || (bytes[0] == 100 && (bytes[1] & CARRIER_GRADE_NAT_SECOND_OCTET_MASK) == CARRIER_GRADE_NAT_SECOND_OCTET);
-        }
-        return (bytes[0] & UNIQUE_LOCAL_MASK) == UNIQUE_LOCAL_PREFIX;
     }
 }

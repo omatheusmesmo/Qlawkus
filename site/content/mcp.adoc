@@ -85,9 +85,9 @@ that sends a credential header needs HTTPS, except on a loopback address.
 
 Unless `qlawkus.mcp.allow-private-endpoints=true`, every address an HTTP endpoint (and an OAuth
 token or revocation endpoint) resolves to must be public. Loopback, private, link-local (including
-cloud metadata addresses), carrier-grade NAT, unique-local IPv6 and multicast ranges are refused,
-as is a host that does not resolve. The check runs when a connection is saved or enabled and again
-before each connection attempt, so a bootstrap or stored connection that the policy forbids stays
+cloud metadata addresses), carrier-grade NAT, unique-local IPv6, multicast and reserved ranges are
+refused, also as an IPv4 inside a NAT64 or 6to4 address, as is a host that does not resolve. The
+check runs when a connection is saved or enabled and again before each connection attempt, so a bootstrap or stored connection that the policy forbids stays
 `UNAVAILABLE` and is never contacted. The HTTP client resolves the name again when it connects, so
 each MCP connection hands the upstream transport its own Vert.x HTTP client (no other HTTP client in
 the agent is affected), which carries a connection handler that inspects the address the socket

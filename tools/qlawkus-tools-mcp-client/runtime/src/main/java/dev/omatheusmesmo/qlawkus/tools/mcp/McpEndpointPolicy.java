@@ -4,6 +4,7 @@ import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
 
+import dev.omatheusmesmo.qlawkus.http.PublicAddresses;
 import dev.omatheusmesmo.qlawkus.tools.mcp.auth.McpOAuth;
 import io.vertx.core.http.HttpClientBuilder;
 import io.vertx.core.net.SocketAddress;
@@ -64,7 +65,7 @@ public final class McpEndpointPolicy {
         }
         McpConnectionValidator.require(addresses.length > 0, "MCP endpoint host could not be resolved");
         for (InetAddress address : addresses) {
-            McpConnectionValidator.require(isPublic(address),
+            McpConnectionValidator.require(!PublicAddresses.isPrivate(address),
                     "MCP endpoint resolves to a private or loopback address; the owner can allow it with qlawkus.mcp.allow-private-endpoints");
         }
     }
@@ -85,22 +86,10 @@ public final class McpEndpointPolicy {
 
     private static boolean isPublic(SocketAddress peer) {
         try {
-            return peer != null && peer.hostAddress() != null && isPublic(InetAddress.ofLiteral(peer.hostAddress()));
+            return peer != null && peer.hostAddress() != null
+                    && !PublicAddresses.isPrivate(InetAddress.ofLiteral(peer.hostAddress()));
         } catch (IllegalArgumentException notLiteral) {
             return false;
         }
-    }
-
-    static boolean isPublic(InetAddress address) {
-        if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress() || address.isMulticastAddress())
-            return false;
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 4) {
-            int first = bytes[0] & 0xff;
-            int second = bytes[1] & 0xff;
-            return first != 0 && !(first == 100 && second >= 64 && second <= 127);
-        }
-        return (bytes[0] & 0xfe) != 0xfc;
     }
 }
