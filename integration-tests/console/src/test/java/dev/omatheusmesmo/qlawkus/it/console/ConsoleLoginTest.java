@@ -44,8 +44,8 @@ class ConsoleLoginTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
-                    "qlawkus.console.login.max-attempts", "3",
-                    "qlawkus.console.login.window", "PT5M");
+                    "qlawkus.sign-in.max-attempts", "3",
+                    "qlawkus.sign-in.window", "PT5M");
         }
     }
 
@@ -227,6 +227,10 @@ class ConsoleLoginTest {
                     .body(containsString("Too many failed sign-in attempts"));
             assertFalse(rateLimited.cookies().containsKey(COOKIE_NAME),
                     "rate-limited login must not issue a session cookie");
+
+            given().auth().preemptive().basic(USER, PASS)
+                    .when().get("/api/admin/diagnostics")
+                    .then().statusCode(429);
         } finally {
             root.removeHandler(capture);
         }

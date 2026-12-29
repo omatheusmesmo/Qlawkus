@@ -14,6 +14,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import dev.omatheusmesmo.qlawkus.console.ConsoleConfig;
 import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunRedirect;
 import dev.omatheusmesmo.qlawkus.security.AdminSetupService;
+import dev.omatheusmesmo.qlawkus.security.SignInLimiter;
 import io.quarkus.logging.Log;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
@@ -51,7 +52,7 @@ public class ConsoleAuthFilter {
     private static final String RATE_LIMIT_MESSAGE = "Too many failed sign-in attempts. Wait and try again.";
 
     private final ConsoleSessionStore sessionStore;
-    private final LoginRateLimiter rateLimiter;
+    private final SignInLimiter signInLimiter;
     private final ConsoleConfig consoleConfig;
     private final Instance<AdminSetupService> setup;
     private final Template loginPage;
@@ -62,12 +63,12 @@ public class ConsoleAuthFilter {
 
     @Inject
     public ConsoleAuthFilter(ConsoleSessionStore sessionStore,
-            LoginRateLimiter rateLimiter,
+            SignInLimiter signInLimiter,
             ConsoleConfig consoleConfig,
             Instance<AdminSetupService> setup,
             @Location("console/login.html") Template loginPage) {
         this.sessionStore = sessionStore;
-        this.rateLimiter = rateLimiter;
+        this.signInLimiter = signInLimiter;
         this.consoleConfig = consoleConfig;
         this.setup = setup;
         this.loginPage = loginPage;
@@ -129,9 +130,9 @@ public class ConsoleAuthFilter {
     }
 
     private void handleLoginPost(RoutingContext ctx) {
-        String clientIp = clientIp(ctx.request());
-        if (rateLimiter.isBlocked(clientIp)) {
-            long retryAfter = rateLimiter.retryAfterSeconds(clientIp);
+        String client = SignInLimiter.addressOf(ctx);
+        if (signInLimiter.isBlocked(client)) {
+            long retryAfter = signInLimiter.retryAfterSeconds(client);
             String body = loginPage.data("error", RATE_LIMIT_MESSAGE).render();
             ctx.response()
                     .setStatusCode(TOO_MANY_REQUESTS)
@@ -145,10 +146,10 @@ public class ConsoleAuthFilter {
         ctx.addBodyEndHandler(ignored -> {
             String issued = extractIssuedCookie(ctx.response().headers().getAll(HttpHeaders.SET_COOKIE));
             if (issued != null) {
-                rateLimiter.recordSuccess(clientIp);
+                signInLimiter.recordSuccess(client);
                 sessionStore.registerSession(issued);
             } else {
-                rateLimiter.recordFailure(clientIp);
+                signInLimiter.recordFailure(client);
                 Log.warn("Console login failed");
             }
         });
@@ -207,14 +208,6 @@ public class ConsoleAuthFilter {
             }
         }
         return null;
-    }
-
-    private static String clientIp(HttpServerRequest request) {
-        if (request.remoteAddress() == null) {
-            return "unknown";
-        }
-        String host = request.remoteAddress().hostAddress();
-        return host == null || host.isBlank() ? "unknown" : host;
     }
 
     private static String normalizeLocation(String location) {

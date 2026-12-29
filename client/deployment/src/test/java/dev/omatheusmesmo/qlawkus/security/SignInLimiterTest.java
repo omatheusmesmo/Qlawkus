@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.console.auth;
+package dev.omatheusmesmo.qlawkus.security;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -11,14 +11,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for per-IP failed login rate limiting.
+ * Unit tests for the per-address limit of failed sign-ins.
  */
-class LoginRateLimiterTest {
+class SignInLimiterTest {
 
     @Test
     void blocksAfterMaxAttemptsWithinWindowAndResetsOnSuccessOrExpiry() {
         AtomicReference<Instant> clock = new AtomicReference<>(Instant.parse("2026-12-01T12:00:00Z"));
-        LoginRateLimiter limiter = new LoginRateLimiter(3, Duration.ofMinutes(5), 100, clock::get);
+        SignInLimiter limiter = new SignInLimiter(3, Duration.ofMinutes(5), 100, clock::get);
 
         assertFalse(limiter.isBlocked("10.0.0.1"));
         limiter.recordFailure("10.0.0.1");
@@ -44,7 +44,7 @@ class LoginRateLimiterTest {
     @Test
     void boundsTrackedIpEntries() {
         AtomicReference<Instant> clock = new AtomicReference<>(Instant.parse("2026-12-01T12:00:00Z"));
-        LoginRateLimiter limiter = new LoginRateLimiter(2, Duration.ofMinutes(5), 3, clock::get);
+        SignInLimiter limiter = new SignInLimiter(2, Duration.ofMinutes(5), 3, clock::get);
 
         limiter.recordFailure("10.0.0.1");
         limiter.recordFailure("10.0.0.2");

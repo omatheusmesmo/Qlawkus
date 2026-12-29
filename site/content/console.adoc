@@ -24,11 +24,13 @@ The session cookie is issued with `HttpOnly`, `SameSite=Strict`, and `Secure` wh
 
 |`qlawkus.console.session.idle-timeout` |`30M` |Idle timeout before a session cookie expires (`quarkus.http.auth.form.timeout`).
 |`qlawkus.console.session.max-lifetime` |`12H` |Maximum absolute lifetime of a session across activity and cookie refreshes.
-|`qlawkus.console.login.max-attempts` |`5` |Failed login attempts allowed per client IP within the rate-limit window before returning `429`.
-|`qlawkus.console.login.window` |`5M` |Window duration for per-IP failed login rate limiting.
+|`qlawkus.sign-in.max-attempts` |`5` |Failed sign-ins allowed per client address within the window before the answer is `429`.
+|`qlawkus.sign-in.window` |`5M` |How long failed sign-ins count, from the first one.
 |===
 
-Failed sign-in attempts show a generic error without revealing whether the username or password was wrong, count toward the per-IP rate limit, and log `Console login failed` without the username or password.
+Failed sign-in attempts show a generic error without revealing whether the username or password was wrong, count toward the limit of their address, and log `Console login failed` without the username or password.
+
+The form and HTTP Basic share one count, so an address that reaches the limit is refused on both, with the right password too, until the window ends. Over HTTP Basic the answer is `429` with a `Retry-After` header and an `error` message, before the password is checked. A sign-in on the form clears the count; a right password over HTTP Basic does not. The names used up to 0.11.3, `qlawkus.console.login.max-attempts` and `qlawkus.console.login.window`, still apply.
 
 == Cross-site requests are refused
 

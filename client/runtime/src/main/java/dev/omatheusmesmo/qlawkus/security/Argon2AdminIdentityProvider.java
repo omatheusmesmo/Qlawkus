@@ -14,7 +14,9 @@ import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.identity.request.UsernamePasswordAuthenticationRequest;
 import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
+import io.quarkus.vertx.http.runtime.security.HttpSecurityUtils;
 import io.smallrye.mutiny.Uni;
+import io.vertx.ext.web.RoutingContext;
 
 /**
  * Verifies the single admin credential with Argon2id, database-free, so the bundled distribution can
@@ -38,12 +40,14 @@ public class Argon2AdminIdentityProvider
     private final String username;
     private final String role;
     private final AdminCredential credential;
+    private final SignInLimiter limiter;
 
     @Inject
-    public Argon2AdminIdentityProvider(AdminAuthConfig config, AdminCredential credential) {
+    public Argon2AdminIdentityProvider(AdminAuthConfig config, AdminCredential credential, SignInLimiter limiter) {
         this.username = config.username();
         this.role = config.role();
         this.credential = credential;
+        this.limiter = limiter;
     }
 
     @Override
@@ -56,7 +60,7 @@ public class Argon2AdminIdentityProvider
             AuthenticationRequestContext context) {
         return context.runBlocking(() -> {
             char[] password = ((PasswordCredential) request.getPassword()).getPassword();
-            if (!verify(request.getUsername(), password)) {
+            if (isLimited(request) || !verify(request.getUsername(), password)) {
                 throw new AuthenticationFailedException();
             }
             return QuarkusSecurityIdentity.builder()
@@ -64,6 +68,15 @@ public class Argon2AdminIdentityProvider
                     .addRole(role)
                     .build();
         });
+    }
+
+    /**
+     * Asked again right before the hash, because attempts sent at the same time all pass {@link SignInLimitFilter} before
+     * the first of them has failed.
+     */
+    boolean isLimited(UsernamePasswordAuthenticationRequest request) {
+        RoutingContext http = HttpSecurityUtils.getRoutingContextAttribute(request);
+        return http != null && limiter.isBlocked(SignInLimiter.addressOf(http));
     }
 
     boolean verify(String suppliedUsername, char[] suppliedPassword) {

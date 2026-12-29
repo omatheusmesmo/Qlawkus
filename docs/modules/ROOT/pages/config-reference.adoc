@@ -94,6 +94,9 @@ include::includes/qlawkus-client_qlawkus.secrets.adoc[]
 === Admin authentication
 include::includes/qlawkus-client_qlawkus.admin.adoc[]
 
+=== Sign-in limit
+include::includes/qlawkus-client_qlawkus.sign-in.adoc[]
+
 === Diagnostics tool
 include::includes/qlawkus-client_qlawkus.diagnostics.adoc[]
 
