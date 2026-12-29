@@ -49,16 +49,20 @@ public class EgressStartup {
 
     private final EgressLock lock;
 
+    private final EgressHosts hosts;
+
     private final CompletableFuture<Reach> reach = new CompletableFuture<>();
 
     private volatile EgressProxy proxy;
 
     @Inject
-    public EgressStartup(EgressConfig config, RunAsLauncher runAs, ConversationTokens conversations, EgressLock lock) {
+    public EgressStartup(EgressConfig config, RunAsLauncher runAs, ConversationTokens conversations, EgressLock lock,
+            EgressHosts hosts) {
         this.config = config;
         this.runAs = runAs;
         this.conversations = conversations;
         this.lock = lock;
+        this.hosts = hosts;
     }
 
     void onStart(@Observes @Priority(Interceptor.Priority.PLATFORM_BEFORE) StartupEvent start) {
@@ -66,9 +70,9 @@ public class EgressStartup {
             reach.complete(Reach.ANYWHERE);
             return;
         }
-        EgressAllowlist allowed = EgressAllowlist.of(config.allow());
+        hosts.load();
         if (runAs.enabled()) {
-            runAs.prepareInBackground(() -> decide(allowed));
+            runAs.prepareInBackground(this::decide);
             return;
         }
         if (config.mode() == Mode.ENFORCED) {
@@ -82,7 +86,7 @@ public class EgressStartup {
         reach.complete(Reach.ANYWHERE);
     }
 
-    private void decide(EgressAllowlist allowed) {
+    private void decide() {
         boolean locked = lock.engage();
         if (!locked && config.mode() == Mode.ENFORCED) {
             reach.complete(Reach.ANYWHERE);
@@ -91,17 +95,17 @@ public class EgressStartup {
         }
         if (!locked && config.mode() == Mode.AUTO) {
             Log.info("Commands reach every host. " + HOW_TO_LOCK
-                    + " and they reach only the hosts of qlawkus.sandbox.egress.allow");
+                    + " and they reach only the hosts of the list");
             reach.complete(Reach.ANYWHERE);
             return;
         }
-        proxy = new EgressProxy(allowed, InetAddress::getAllByName, PublicAddresses::isPrivate,
+        proxy = new EgressProxy(hosts::allows, InetAddress::getAllByName, PublicAddresses::isPrivate,
                 conversations::conversationOf);
         runAs.throughProxy(new CommandProxy(proxy.start()));
         if (locked) {
-            Log.info("Commands reach only the hosts of qlawkus.sandbox.egress.allow");
+            Log.info("Commands reach only the hosts of the list");
         } else {
-            Log.warn("Commands are pointed at the hosts of qlawkus.sandbox.egress.allow and can go around the list. "
+            Log.warn("Commands are pointed at the hosts of the list and can go around it. "
                     + HOW_TO_LOCK);
         }
         reach.complete(locked ? Reach.LIST_ONLY : Reach.LIST_BY_CONVENTION);
@@ -110,6 +114,11 @@ public class EgressStartup {
     /** What commands can reach, or empty while that is still being found out. */
     public Optional<Reach> reach() {
         return Optional.ofNullable(reach.copy().completeOnTimeout(null, DECISION_SECONDS, TimeUnit.SECONDS).join());
+    }
+
+    /** Whether commands are held to the list. False while that is still being found out, and never waits. */
+    public boolean listApplies() {
+        return reach.getNow(Reach.ANYWHERE) != Reach.ANYWHERE;
     }
 
     @PreDestroy

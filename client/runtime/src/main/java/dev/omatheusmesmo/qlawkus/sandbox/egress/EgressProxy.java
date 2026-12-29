@@ -41,7 +41,7 @@ import io.vertx.core.net.NetSocket;
 import io.vertx.core.net.SocketAddress;
 
 /**
- * A forward proxy on the loopback interface that connects only to the hosts of an {@link EgressAllowlist}. HTTPS
+ * A forward proxy on the loopback interface that connects only to the hosts of {@link EgressHosts}. HTTPS
  * goes through as a tunnel, which is not opened: the proxy sees the host and never the content.
  *
  * <p>
@@ -73,7 +73,7 @@ final class EgressProxy {
     private static final Set<String> BETWEEN_TWO_PEERS = Set.of("connection", "keep-alive", "proxy-authenticate",
             "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade");
 
-    private final EgressAllowlist allowed;
+    private final AllowedHosts allowed;
 
     private final Resolver resolver;
 
@@ -98,13 +98,19 @@ final class EgressProxy {
 
     private HttpClient requests;
 
+    /** Says whether commands can reach a host. Asked for every connection, so a change of the list holds at once. */
+    @FunctionalInterface
+    interface AllowedHosts {
+        boolean allows(String host, int port);
+    }
+
     /** Finds the addresses of a name. */
     @FunctionalInterface
     interface Resolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
-    EgressProxy(EgressAllowlist allowed, Resolver resolver, Predicate<InetAddress> refusedAddress,
+    EgressProxy(AllowedHosts allowed, Resolver resolver, Predicate<InetAddress> refusedAddress,
             Function<String, Optional<String>> conversations) {
         this.allowed = allowed;
         this.resolver = resolver;
@@ -147,7 +153,7 @@ final class EgressProxy {
     private void connect(HttpServerRequest request, Target target, boolean tunnel) {
         if (!allowed.allows(target.host(), target.port())) {
             open.decrementAndGet();
-            refuse(request, target, "not in qlawkus.sandbox.egress.allow");
+            refuse(request, target, "not on the list of hosts");
             return;
         }
         vertx.executeBlocking(() -> address(target.host()), false)
@@ -248,7 +254,7 @@ final class EgressProxy {
                     reason, conversation);
         }
         answer(request, 403, "Commands cannot reach " + host + ":" + target.port() + " (" + reason
-                + "). Only the owner can change qlawkus.sandbox.egress.allow.");
+                + "). Only the owner can change the list of hosts.");
     }
 
     private Optional<String> conversation(HttpServerRequest request) {

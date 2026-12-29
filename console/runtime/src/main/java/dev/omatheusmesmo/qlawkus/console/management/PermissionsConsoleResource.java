@@ -2,9 +2,11 @@ package dev.omatheusmesmo.qlawkus.console.management;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -14,10 +16,13 @@ import jakarta.ws.rs.core.MediaType;
 
 import dev.omatheusmesmo.qlawkus.dto.PermissionAuditView;
 import dev.omatheusmesmo.qlawkus.guard.ExposureConfig;
+import dev.omatheusmesmo.qlawkus.permission.PermissionAuditEntry;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
+import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressHosts;
+import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressStartup;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
@@ -26,7 +31,7 @@ import io.quarkus.security.Authenticated;
 
 /**
  * Owner-facing permission matrix and audit history. The page and its live fragment only read
- * {@link PermissionService}; every write is an HTMX request to the admin API, the single writer.
+ * {@link PermissionService} and {@link EgressHosts}; every write is an HTMX request to the admin API.
  */
 @Path("/console/permissions")
 @Authenticated
@@ -42,15 +47,19 @@ public class PermissionsConsoleResource {
     private final Template live;
     private final PermissionService permissions;
     private final ExposureConfig exposure;
+    private final EgressHosts hosts;
+    private final EgressStartup network;
 
     @Inject
     public PermissionsConsoleResource(@Location("console/permissions.html") Template page,
             @Location("console/permissions-live.html") Template live, PermissionService permissions,
-            ExposureConfig exposure) {
+            ExposureConfig exposure, EgressHosts hosts, EgressStartup network) {
         this.page = page;
         this.live = live;
         this.permissions = permissions;
         this.exposure = exposure;
+        this.hosts = hosts;
+        this.network = network;
     }
 
     @GET
@@ -77,7 +86,8 @@ public class PermissionsConsoleResource {
                             explanation.level().label(), String.join(" ", explanation.reasons()));
                 })
                 .toList();
-        List<PermissionAuditView> audit = permissions.audit().stream().limit(100)
+        List<PermissionAuditView> audit = Stream.of(permissions.audit(), hosts.audit()).flatMap(List::stream)
+                .sorted(Comparator.comparing(PermissionAuditEntry::at).reversed()).limit(100)
                 .map(PermissionAuditView::of).toList();
         return template
                 .data("operations", Arrays.stream(AccessClass.values())
@@ -87,6 +97,8 @@ public class PermissionsConsoleResource {
                 .data("currentPreset", overview.preset() == null ? "custom" : overview.preset())
                 .data("toolOverrides", tools)
                 .data("asksAfterReading", exposure.exposure() == ExposureConfig.Exposure.ASK)
+                .data("reach", network.reach().map(Enum::name).orElse("UNKNOWN"))
+                .data("hosts", hosts.list())
                 .data("audit", audit);
     }
 

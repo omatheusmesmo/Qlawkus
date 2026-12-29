@@ -1,6 +1,10 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
+import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -18,10 +22,13 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import io.restassured.specification.RequestSpecification;
 
 @QuarkusTest
 class PermissionsConsoleTest {
 
+    private static final String HOSTS = "/api/admin/command-hosts";
     private static final AgentDeliveryContext.Snapshot NO_ORIGIN = new AgentDeliveryContext.Snapshot(null, null, null);
     private static final PermissionService.Actor OWNER = PermissionService.Actor.admin("permissions-console-test");
 
@@ -66,6 +73,37 @@ class PermissionsConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("hx-post=\"/api/admin/permissions/reset\""))
                 .body(containsString("data-confirm-action=\"Reset permissions\""));
+    }
+
+    @Test
+    void theOwnerChangesTheHostsACommandCanReach() {
+        given().contentType(ContentType.JSON).body("{\"host\":\"docs.example.com\"}").when().post(HOSTS)
+                .then().statusCode(401);
+        given().when().delete(HOSTS + "/github.com").then().statusCode(401);
+        given().when().get("/api/admin/command-hosts").then().statusCode(401);
+
+        admin().contentType(ContentType.URLENC).formParam("host", "*.example.com:8443").when().post(HOSTS)
+                .then().statusCode(200).body("status", equalTo("APPLIED"));
+        ConsoleAuth.session().when().get("/console/permissions/live").then().statusCode(200)
+                .body(containsString("hx-delete=\"/api/admin/command-hosts/*.example.com:8443\""))
+                .body(containsString("added by you"))
+                .body(containsString("host *.example.com:8443"))
+                .body(containsString("this list does not apply"));
+
+        admin().when().delete(HOSTS + "/*.example.com:8443").then().statusCode(200);
+        admin().when().delete(HOSTS + "/*.example.com:8443").then().statusCode(400);
+        admin().contentType(ContentType.JSON).body("{\"host\":\"*\"}").when().post(HOSTS)
+                .then().statusCode(400).body("error", containsString("not a host"));
+        admin().when().get("/api/admin/command-hosts").then().statusCode(200)
+                .body("reach", equalTo("ANYWHERE"))
+                .body("hosts.host", hasItem("github.com"))
+                .body("hosts.source", everyItem(equalTo("configuration")));
+        admin().when().get("/api/admin/command-hosts/audit").then().statusCode(200)
+                .body("[0].target", equalTo("host *.example.com:8443")).body("[0].after", equalTo("refused"));
+    }
+
+    private static RequestSpecification admin() {
+        return given().auth().preemptive().basic("qlawkus", "qlawkus-test");
     }
 
     @Test

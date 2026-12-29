@@ -129,6 +129,59 @@
     </ul>
 </section>
 
+<section class="panel" id="hosts" aria-labelledby="permission-hosts-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Network of commands</p>
+            <h2 id="permission-hosts-title">Hosts a command can reach</h2>
+        </div>
+        {#if reach == 'LIST_ONLY'}
+        <span class="pill pill-ok">kept by the kernel</span>
+        {#else if reach == 'LIST_BY_CONVENTION'}
+        <span class="pill pill-warn">can be gone around</span>
+        {#else}
+        <span class="pill pill-warn">every host</span>
+        {/if}
+    </div>
+    {#if reach == 'LIST_ONLY'}
+    <p class="muted">Commands reach these hosts and nothing else. A host you allow can also receive data from a command.</p>
+    {#else if reach == 'LIST_BY_CONVENTION'}
+    <p class="muted">Commands are pointed at these hosts, and one that ignores the proxy settings goes around the list. Start the container with <span class="mono">--cap-add NET_ADMIN</span> to close that way.</p>
+    {#else if hosts.isEmpty}
+    <p class="muted">Commands reach every host, because <span class="mono">qlawkus.sandbox.egress.mode</span> is <span class="mono">open</span>.</p>
+    {#else}
+    <p class="muted">Commands reach every host for now, and this list does not apply. It needs <span class="mono">qlawkus.shell.run-as</span>, which the images set, and a container started with <span class="mono">--cap-add NET_ADMIN</span>.</p>
+    {/if}
+    {#if !hosts.isEmpty}
+    <form class="host-form" hx-post="/api/admin/command-hosts" hx-target="#permission-result" hx-swap="none"
+          data-confirm-action="Allow the host" data-confirm-target="network of commands"
+          data-confirm="Every command can then connect to it, and send data there." data-refresh-target="#permissions-live">
+        <label class="field">
+            <span class="field-label">Host</span>
+            <input class="input" type="text" name="host" required maxlength="253" autocomplete="off" spellcheck="false"
+                   placeholder="example.com, *.example.com or example.com:8443">
+        </label>
+        <button class="btn btn-primary" type="submit" data-ok="Commands can reach the host.">Allow</button>
+    </form>
+    <ul class="host-list">
+        {#for listed in hosts}
+        <li class="host-item">
+            <div class="host-name">
+                <span class="mono">{listed.host}</span>
+                <span class="muted host-source">{#if listed.configured}configuration{#else}added by you{/if}</span>
+            </div>
+            <form hx-delete="/api/admin/command-hosts/{listed.host}" hx-target="#permission-result" hx-swap="none"
+                  data-confirm-action="Remove the host" data-confirm-target="{listed.host}"
+                  data-confirm="Commands that need it will fail." data-refresh-target="#permissions-live">
+                <button class="btn btn-secondary btn-sm" type="submit" aria-label="Remove {listed.host}"
+                        data-ok="Commands no longer reach {listed.host}.">Remove</button>
+            </form>
+        </li>
+        {/for}
+    </ul>
+    {/if}
+</section>
+
 <section class="panel" aria-labelledby="permission-audit-title">
     <div class="section-heading">
         <div>
