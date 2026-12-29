@@ -45,8 +45,13 @@ if ! grep -Eq '^#185 ALL=\(agentdev\) NOPASSWD: /usr/bin/env$' "$dir/sudoers-qla
   failed=1
 fi
 
-if [ "$(grep -Ev '^(Defaults |#185 |$)' "$dir/sudoers-qlawkus" | wc -l)" -ne 0 ]; then
-  echo "FAIL: sudoers-qlawkus holds a line other than a Defaults or the one rule" >&2
+if ! grep -Fxq '#185 ALL=(root) NOPASSWD: /usr/local/sbin/qlawkus-egress-lock ""' "$dir/sudoers-qlawkus"; then
+  echo "FAIL: sudoers-qlawkus must let uid 185 load the egress rule, with no argument" >&2
+  failed=1
+fi
+
+if [ "$(grep -Evc '^(Defaults |$)' "$dir/sudoers-qlawkus")" -ne 2 ]; then
+  echo "FAIL: sudoers-qlawkus holds a rule other than those two" >&2
   failed=1
 fi
 

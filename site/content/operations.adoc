@@ -877,6 +877,10 @@ They do not make the instance degraded, because nothing is broken. The xref:cons
 |`qlawkus.approval.hold-unseen-addresses` is `false`.
 |Medium
 
+|[[security-commands-reach-every-host]]`commands-reach-every-host`
+|`qlawkus.shell.run-as` is set, and nothing in the kernel keeps commands to the listed hosts (see xref:secrets.adoc#network-of-commands[Which hosts a command can reach]).
+|Medium
+
 |[[security-canary-off]]`canary-off`
 |`qlawkus.guard.canary.enabled` is `false`.
 |Medium

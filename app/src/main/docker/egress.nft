@@ -1,0 +1,16 @@
+#!/usr/sbin/nft -f
+# Commands of the agent (uid 1001) reach the loopback interface and nothing else, so the network is behind the
+# proxy of the agent. Loaded by qlawkus-egress-lock; loading it again replaces it.
+table inet qlawkus_egress
+delete table inet qlawkus_egress
+table inet qlawkus_egress {
+  chain output {
+    type filter hook output priority filter; policy accept;
+    meta skuid != 1001 accept
+    ip daddr 127.0.0.11 reject
+    oifname "lo" accept
+    ct direction reply accept
+    meta l4proto tcp reject with tcp reset
+    reject
+  }
+}

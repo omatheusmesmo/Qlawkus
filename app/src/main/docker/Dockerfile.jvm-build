@@ -75,11 +75,14 @@ ENV QLAWKUS_WORKSPACE_ROOT=/home/default/workspace
 # Commands the agent runs go through sudo to the agentdev user, which cannot read the agent's secrets,
 # state or environment (see setup-run-as.sh and the Run commands as a separate user section of the docs).
 ENV QLAWKUS_SHELL_RUN_AS=agentdev
+# With NET_ADMIN those commands reach a list of hosts and nothing else; without it the network stays open.
+ENV QLAWKUS_SANDBOX_EGRESS_MODE=auto
 USER root
 WORKDIR /deployments
 COPY --from=build /code/app/src/main/docker/setup-run-as.sh /tmp/setup-run-as.sh
 COPY --from=build /code/app/src/main/docker/sudoers-qlawkus /tmp/sudoers-qlawkus
-RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus \
+COPY --from=build /code/app/src/main/docker/qlawkus-egress-lock /code/app/src/main/docker/egress.nft /tmp/
+RUN sh /tmp/setup-run-as.sh && rm -f /tmp/setup-run-as.sh /tmp/sudoers-qlawkus /tmp/qlawkus-egress-lock /tmp/egress.nft \
     && chown 185:0 /deployments
 
 COPY --from=build --chown=185:0 /code/app/target/quarkus-app/lib/ /deployments/lib/

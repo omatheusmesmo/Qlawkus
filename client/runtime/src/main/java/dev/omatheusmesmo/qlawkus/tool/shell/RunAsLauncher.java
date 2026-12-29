@@ -108,7 +108,7 @@ public class RunAsLauncher {
 
     private volatile CompletableFuture<Void> preparation = CompletableFuture.completedFuture(null);
 
-    private volatile Thread preparing;
+    private final Set<Thread> preparing = ConcurrentHashMap.newKeySet();
 
     private volatile Path trustedWorkspace;
 
@@ -202,12 +202,12 @@ public class RunAsLauncher {
     /**
      * Runs {@code work} on a thread of its own and holds back every command until it finishes, so the boot
      * does not wait for the run-as user and no command runs before it is ready. When {@code work} throws,
-     * every command is refused with that reason until the next start.
+     * every command is refused with that reason until the next start. Called again, commands wait for all of it.
      */
-    public void prepareInBackground(Runnable work) {
+    public synchronized void prepareInBackground(Runnable work) {
         CompletableFuture<Void> done = new CompletableFuture<>();
-        preparation = done;
-        preparing = Thread.ofVirtual().name("run-as-preparation").unstarted(() -> {
+        preparation = CompletableFuture.allOf(preparation, done);
+        Thread thread = Thread.ofVirtual().name("run-as-preparation").unstarted(() -> {
             try {
                 work.run();
                 done.complete(null);
@@ -217,12 +217,13 @@ public class RunAsLauncher {
                 done.completeExceptionally(failure);
             }
         });
-        preparing.start();
+        preparing.add(thread);
+        thread.start();
     }
 
     private void awaitPreparation() {
         CompletableFuture<Void> pending = preparation;
-        if (Thread.currentThread() == preparing) {
+        if (preparing.contains(Thread.currentThread())) {
             return;
         }
         try {

@@ -14,6 +14,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -346,6 +351,30 @@ class RunAsLauncherTest {
                 IntStream.range(0, 3)
                         .mapToObj(i -> environment.get("GIT_CONFIG_KEY_" + i) + "=" + environment.get("GIT_CONFIG_VALUE_" + i))
                         .toList());
+    }
+
+    @Test
+    void aCommandWaitsForEveryPreparationAndOneThatFailedStillCounts() throws InterruptedException {
+        RunAsLauncher launcher = launcher();
+        CountDownLatch second = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        launcher.prepareInBackground(() -> {
+            try {
+                release.await();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException("the first one failed");
+        });
+        launcher.prepareInBackground(second::countDown);
+        assertTrue(second.await(10, TimeUnit.SECONDS));
+
+        CompletableFuture<List<String>> command = CompletableFuture.supplyAsync(() -> launcher.command(List.of("true")));
+        assertThrows(TimeoutException.class, () -> command.get(200, TimeUnit.MILLISECONDS));
+        release.countDown();
+
+        ExecutionException refused = assertThrows(ExecutionException.class, () -> command.get(10, TimeUnit.SECONDS));
+        assertTrue(refused.getCause().getMessage().contains("the first one failed"), refused.getMessage());
     }
 
     @Test

@@ -20,6 +20,7 @@ RUN set -eu; \
         libatomic1 \
         libfreetype6 \
         libstdc++6 \
+        nftables \
         ripgrep \
         sudo \
         util-linux \
