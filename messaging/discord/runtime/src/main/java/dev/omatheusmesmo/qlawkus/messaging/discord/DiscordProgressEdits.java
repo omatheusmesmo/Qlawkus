@@ -7,6 +7,7 @@ import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.channel.MessageChannel;
 import discord4j.core.object.entity.channel.ThreadChannel;
+import discord4j.core.spec.MessageCreateSpec;
 import discord4j.core.spec.MessageEditSpec;
 import discord4j.core.spec.ThreadChannelEditSpec;
 import discord4j.rest.http.client.ClientException;
@@ -29,7 +30,8 @@ final class DiscordProgressEdits implements ToolProgressSink {
         }
         Message message = gateway.getChannelById(Snowflake.of(channelId))
                 .ofType(MessageChannel.class)
-                .flatMap(channel -> channel.createMessage(text))
+                .flatMap(channel -> channel.createMessage(
+                        MessageCreateSpec.builder().content(text).build().withFlags(Message.Flag.SUPPRESS_EMBEDS)))
                 .block();
         if (message == null) {
             throw new IllegalStateException("Discord createMessage returned no message");
@@ -55,7 +57,8 @@ final class DiscordProgressEdits implements ToolProgressSink {
     private void editOnce(String channelId, String messageId, String text, boolean unarchived) {
         try {
             gateway.getMessageById(Snowflake.of(channelId), Snowflake.of(messageId))
-                    .flatMap(message -> message.edit(MessageEditSpec.builder().content(text).build()))
+                    .flatMap(message -> message.edit(MessageEditSpec.builder().content(text).build()
+                            .withFlags(Message.Flag.SUPPRESS_EMBEDS)))
                     .block();
         } catch (RuntimeException failure) {
             if (!unarchived && isArchivedThread(failure)) {
