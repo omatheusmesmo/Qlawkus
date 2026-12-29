@@ -110,7 +110,7 @@ public class OutsideContent {
         return switch (message) {
             case ToolExecutionResultMessage result when returnedOutsideContent(result) ->
                 Optional.of(new Source(Optional.of(result.toolName())));
-            case UserMessage user when OutsideMarks.isOn(user) || UntrustedFrame.isIn(textOf(user)) ->
+            case UserMessage user when OutsideMarks.isOn(user) || OutsideMarks.isIn(textOf(user)) ->
                 Optional.of(new Source(Optional.empty()));
             default -> Optional.empty();
         };

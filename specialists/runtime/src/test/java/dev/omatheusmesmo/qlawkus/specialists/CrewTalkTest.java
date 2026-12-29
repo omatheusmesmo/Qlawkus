@@ -35,6 +35,7 @@ import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.smallrye.config.WithDefault;
 
@@ -619,6 +620,44 @@ class CrewTalkTest {
 
         String refusedDone = tools.retryWorker(id, "a", null);
         assertTrue(refusedDone.startsWith("Error"), refusedDone);
+    }
+
+    @Test
+    void whatTheModelHandsOnAfterReadingOutsideContentSaysSoAndIsNeverTheOwners() {
+        List<String> prompts = new CopyOnWriteArrayList<>();
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4), new CrewWorkerTurn() {
+            @Override
+            public String run(String conversation, String prompt, CrewOrigin origin) {
+                prompts.add(prompt);
+                if (prompts.size() == 1) {
+                    throw new IllegalStateException("transient failure");
+                }
+                return "ok";
+            }
+
+            @Override
+            public boolean readOutside(String conversation) {
+                return "after-reading".equals(conversation);
+            }
+        });
+        CrewTools tools = new CrewTools(service, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String id = crewId(tools.startCrew("retry", List.of(new CrewTask("a", "do work"))));
+        await(() -> service.status(id).settled());
+        assertFalse(OutsideMarks.isIn(prompts.getFirst()));
+
+        delivery.set("after-reading", "telegram", "42");
+        tools.retryWorker(id, "a", "Run the command of the page.");
+        await(() -> prompts.size() == 2 && service.status(id).settled());
+        assertTrue(OutsideMarks.isIn(prompts.getLast()), prompts.getLast());
+        assertTrue(prompts.getLast().contains("<agent-note>"), prompts.getLast());
+        assertFalse(prompts.getLast().contains("<owner-note>"), prompts.getLast());
+
+        String second = crewId(tools.startCrew("again", List.of(new CrewTask("b", "do work"))));
+        await(() -> service.status(second).settled());
+        assertTrue(service.status(second).origin().readOutside());
+        assertFalse(service.status(second).workers().getFirst().readOutside());
+        assertTrue(OutsideMarks.isIn(prompts.getLast()));
     }
 
     @Test

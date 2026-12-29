@@ -120,13 +120,15 @@ class CrewStore {
                         instant(worker, "startedAt"), instant(worker, "finishedAt"), text(worker, "result"),
                         text(worker, "error"), approvals(worker.path("approvals")),
                         worker.path("tokens").asLong(0), questions(worker.path("questions")),
-                        notes(worker.path("notes")), worker.path("retries").asInt(0)));
+                        notes(worker.path("notes")), worker.path("retries").asInt(0),
+                        worker.path("readOutside").asBoolean(false)));
             }
             JsonNode origin = node.path("origin");
             String principal = text(node, "principal");
             return Optional.of(new Crew(id, text(node, "title"), principal == null ? Principals.OWNER : principal,
                     instant(node, "createdAt"),
-                    new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId")),
+                    new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId"),
+                            origin.path("readOutside").asBoolean(false)),
                     node.path("notified").asBoolean(false), workers, node.path("tokens").asLong(0),
                     text(node, "request"), text(node, "summary")));
         } catch (IOException | RuntimeException failure) {
@@ -144,7 +146,8 @@ class CrewStore {
         node.putObject("origin")
                 .put("memoryId", crew.origin().memoryId())
                 .put("providerId", crew.origin().providerId())
-                .put("chatId", crew.origin().chatId());
+                .put("chatId", crew.origin().chatId())
+                .put("readOutside", crew.origin().readOutside());
         node.put("notified", crew.notified());
         node.put("tokens", crew.tokens());
         node.put("request", crew.request());
@@ -172,6 +175,7 @@ class CrewStore {
             entry.put("error", worker.error());
             entry.put("tokens", worker.tokens());
             entry.put("retries", worker.retries());
+            entry.put("readOutside", worker.readOutside());
             var approvals = entry.putArray("approvals");
             for (CrewApproval approval : worker.approvals()) {
                 ObjectNode decided = approvals.addObject();

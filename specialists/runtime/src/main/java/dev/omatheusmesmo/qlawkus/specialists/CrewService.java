@@ -58,6 +58,7 @@ import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.logging.FailureChain;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -650,6 +651,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     /** Retries a worker that ended {@code FAILED} or {@code TIMEOUT} with the same grant and an optional note. */
     public Crew retryWorker(String crewId, String workerName, String note) {
+        return retryWorker(crewId, workerName, note, Principals.OWNER, false);
+    }
+
+    /** The same for a note of {@code actor}, written after reading content from outside or not. */
+    Crew retryWorker(String crewId, String workerName, String note, String actor, boolean readOutside) {
         if (workerName == null || workerName.isBlank()) {
             throw SpecialistProblem.invalid("Worker name must not be blank.");
         }
@@ -674,8 +680,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             var now = clock.instant();
             CrewWorker baseRetried = target.retried(now);
             CrewWorker retried = cleanNote == null ? baseRetried
-                    : baseRetried.withNote(new CrewNote(newId(), cleanNote, NoteStatus.QUEUED, now, null,
-                            Principals.OWNER));
+                    : baseRetried.withNote(new CrewNote(newId(), noted(cleanNote, readOutside), NoteStatus.QUEUED,
+                            now, null, actor));
             Crew updated = crew.update(workerName, ignored -> retried);
             if (!fromStore) {
                 if (running.containsKey(crewId)) {
@@ -883,9 +889,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private void work(Job job) {
         String output = null;
         Throwable failure = null;
+        boolean readOutside = false;
         try {
             if (job.attach()) {
                 output = runTurn(job);
+                readOutside = readOutside(ConversationId.crew(job.crewId, job.name));
             }
         } catch (RuntimeException | Error caught) {
             failure = caught;
@@ -900,6 +908,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 clearCancellationInterrupt();
                 job.cancelDeadline();
                 if (failure == null) {
+                    if (readOutside && !job.settled) {
+                        running.computeIfPresent(job.crewId,
+                                (id, crew) -> crew.update(job.name, CrewWorker::withReadOutside));
+                    }
                     finished = settle(job, WorkerState.DONE, bounded(output, settings.maxResultChars()), null);
                 } else if (job.halted
                         || FailureChain.first(failure, ModelScope.BudgetExhausted.class).isPresent()) {
@@ -1860,7 +1872,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     /** Adds a note to a specific worker or to all active workers of a crew. */
     public String addNote(String crewId, String workerName, String note, String actor) {
-        String clean = validateNoteText(note);
+        return addNote(crewId, workerName, note, actor, false);
+    }
+
+    /** The same for a note written after reading content from outside or not, which the worker is told. */
+    String addNote(String crewId, String workerName, String note, String actor, boolean readOutside) {
+        String clean = noted(validateNoteText(note), readOutside);
         String who = CrewNoteDelivery.Note.normalizeActor(actor);
         synchronized (this) {
             Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
@@ -1904,6 +1921,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     : targets.size() + " worker(s)";
             return "Queued note for " + targetDesc + " in crew " + crewId + ".";
         }
+    }
+
+    private static String noted(String text, boolean readOutside) {
+        return readOutside ? OutsideMarks.onHandover(text) : text;
+    }
+
+    /** Whether the model was last shown content from outside in this conversation. */
+    boolean readOutside(String conversation) {
+        return turn.readOutside(conversation);
     }
 
     /** Handles {@code /note <crew> [worker] <text>}, matching {@code worker} against the crew's workers. */

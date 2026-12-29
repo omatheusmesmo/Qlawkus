@@ -46,6 +46,22 @@ class CrewStoreTest {
     }
 
     @Test
+    void aRestartKeepsWhatTheCrewAndItsWorkersReadFromOutside() {
+        CrewStore store = new CrewStore(state);
+        CrewWorker worker = CrewWorker.queued("fetch", "Fetch docs", CrewGrant.READ_ONLY, SpecialistsConfig.Tier.DEFAULT,
+                T0);
+        Crew crew = new Crew("0123456789abcded", "research", Principals.OWNER, T0,
+                new CrewOrigin("telegram:42", "telegram", "42", true), false, List.of(worker.withReadOutside(), worker), 0,
+                null, null);
+
+        store.save(crew);
+        Crew loaded = store.find("0123456789abcded").orElseThrow();
+
+        assertTrue(loaded.origin().readOutside());
+        assertEquals(List.of(true, false), loaded.workers().stream().map(CrewWorker::readOutside).toList());
+    }
+
+    @Test
     void roundTripsTheMemoryAWorkerWasGiven() {
         CrewStore store = new CrewStore(state);
         CrewWorker worker = CrewWorker.queued("plan", "Plan the trip",
