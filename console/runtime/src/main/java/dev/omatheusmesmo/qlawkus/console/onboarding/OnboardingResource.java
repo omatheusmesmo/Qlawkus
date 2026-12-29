@@ -4,22 +4,28 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.SecurityContext;
 
 import org.jboss.resteasy.reactive.RestForm;
 
 import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService.Actor;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService.Outcome;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService.Status;
 import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnection;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnectionService;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
@@ -56,16 +62,15 @@ public class OnboardingResource {
     private static final String CONSOLE_CAPABILITY = "console";
     private static final String GOOGLE_CLIENT_ID = "qlawkus.google.auth.client-id";
     private static final String GOOGLE_CLIENT_SECRET = "qlawkus.google.auth.client-secret";
-    private static final String GITHUB_TOKEN = SetupState.GITHUB_TOKEN;
-    private static final String GIT_NAME = "qlawkus.shell.git-name";
-    private static final String GIT_EMAIL = "qlawkus.shell.git-email";
+    private static final String CONSOLE_ACTOR = "console";
 
     private final Template setup;
     private final Template result;
     private final SetupState state;
     private final KeystoreSecretWriter secrets;
     private final CompositionAdminService composition;
-    private final GitHubIdentityLookup githubIdentity;
+    private final GitHubConnection connection;
+    private final GitHubConnectionService github;
     private final RunAsLauncher runAs;
 
     public OnboardingResource(@Location("console/setup.html") Template setup,
@@ -73,14 +78,16 @@ public class OnboardingResource {
             SetupState state,
             KeystoreSecretWriter secrets,
             CompositionAdminService composition,
-            GitHubIdentityLookup githubIdentity,
+            GitHubConnection connection,
+            GitHubConnectionService github,
             RunAsLauncher runAs) {
         this.setup = setup;
         this.result = result;
         this.state = state;
         this.secrets = secrets;
         this.composition = composition;
-        this.githubIdentity = githubIdentity;
+        this.connection = connection;
+        this.github = github;
         this.runAs = runAs;
     }
 
@@ -98,7 +105,7 @@ public class OnboardingResource {
         }
         return setup
                 .data("llmConfigured", state.llmConfigured())
-                .data("githubConfigured", state.githubConfigured())
+                .data("githubConfigured", connection.current().isPresent())
                 .data("githubBrokerReady", runAs.enabled())
                 .data("backends", backendNames())
                 .data("currentBackend", state.currentBackend())
@@ -210,48 +217,15 @@ public class OnboardingResource {
         }
     }
 
-    /** Validates and stores a GitHub token and the account identity Git will use after restart. */
+    /** Connects GitHub through the service every other surface of the owner uses. */
     @POST
     @Path("/github")
     public TemplateInstance saveGitHub(@RestForm String token, @RestForm String gitName,
-            @RestForm String gitEmail) {
-        if (!runAs.enabled()) {
-            return err(
-                    "Enable qlawkus.shell.run-as before saving a GitHub token. This keeps the token out of the agent's shell.");
-        }
-        if (token == null || token.isBlank()) {
-            return err("A GitHub token is required.");
-        }
-        String submittedToken = token.strip();
-        Optional<GitHubIdentity> resolved;
-        try {
-            resolved = githubIdentity.lookup(submittedToken);
-        } catch (RuntimeException failure) {
-            resolved = Optional.empty();
-        }
-        if (resolved.isEmpty()) {
-            return err("GitHub rejected the token or could not be reached. Nothing was saved.");
-        }
-        GitHubIdentity account = resolved.get();
-        String login = account.login().strip();
-        if (login.isEmpty() || account.id() == null || account.id() <= 0) {
-            return err("GitHub rejected the token or could not be reached. Nothing was saved.");
-        }
-        String authorName = choose(gitName, account.name(), login);
-        String authorEmail = choose(gitEmail, account.email(), account.id() + "+" + login
-                + "@users.noreply.github.com");
-        if (hasLineBreak(authorName) || hasLineBreak(authorEmail)) {
-            return err("The Git author name and email must not contain line breaks.");
-        }
-        try {
-            secrets.setSecret(GIT_NAME, authorName);
-            secrets.setSecret(GIT_EMAIL, authorEmail);
-            secrets.setSecret(GITHUB_TOKEN, submittedToken);
-        } catch (RuntimeException failure) {
-            return err("Could not save the GitHub identity. The token was not returned.");
-        }
-        return ok("Authenticated as @" + login + ", commits will be authored as " + authorName
-                + " <" + authorEmail + ">.", "The connection applies after the next restart.");
+            @RestForm String gitEmail, @Context SecurityContext security) {
+        Outcome outcome = github.connect(token, gitName, gitEmail,
+                Actor.admin(CONSOLE_ACTOR + ":" + security.getUserPrincipal().getName()));
+        return outcome.status() == Status.REJECTED ? err(outcome.message())
+                : ok(outcome.message(), "The agent can use it now. No restart is needed.");
     }
 
     /**
@@ -276,20 +250,6 @@ public class OnboardingResource {
 
     private static List<String> providerNames() {
         return Arrays.stream(ProviderKind.values()).map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
-    }
-
-    private static String choose(String override, String accountValue, String fallback) {
-        if (override != null && !override.isBlank()) {
-            return override.strip();
-        }
-        if (accountValue != null && !accountValue.isBlank()) {
-            return accountValue.strip();
-        }
-        return fallback;
-    }
-
-    private static boolean hasLineBreak(String value) {
-        return value.chars().anyMatch(Character::isISOControl);
     }
 
     private boolean isStaged() {

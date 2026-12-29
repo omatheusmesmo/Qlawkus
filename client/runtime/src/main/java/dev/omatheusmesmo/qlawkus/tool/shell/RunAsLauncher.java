@@ -221,7 +221,8 @@ public class RunAsLauncher {
         thread.start();
     }
 
-    private void awaitPreparation() {
+    /** Waits for the work of {@link #prepareInBackground}, except on the thread that does it. */
+    void awaitPreparation() {
         CompletableFuture<Void> pending = preparation;
         if (preparing.contains(Thread.currentThread())) {
             return;

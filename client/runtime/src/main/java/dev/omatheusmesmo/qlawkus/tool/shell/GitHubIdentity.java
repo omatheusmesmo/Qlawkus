@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.console.onboarding;
+package dev.omatheusmesmo.qlawkus.tool.shell;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 

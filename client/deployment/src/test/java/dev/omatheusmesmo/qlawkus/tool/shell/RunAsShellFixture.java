@@ -14,6 +14,7 @@ import java.util.Optional;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.SecurityResult;
+import io.smallrye.config.SmallRyeConfigBuilder;
 
 /**
  * Builds the shell collaborators by hand around a launcher, with an agent that has a secret
@@ -54,8 +55,16 @@ final class RunAsShellFixture {
     }
 
     ChildEnvironment childEnvironment(RunAsLauncher launcher) {
-        ChildEnvironment environment = new ChildEnvironment(shellConfig, confinement, launcher);
-        return environment;
+        return new ChildEnvironment(shellConfig, confinement, launcher, githubConnection());
+    }
+
+    /** What the configuration alone gives, with nothing in the keystore. */
+    GitHubConnection githubConnection() {
+        return githubConnection(shellConfig);
+    }
+
+    static GitHubConnection githubConnection(ShellConfig shellConfig) {
+        return new GitHubConnection(shellConfig, null, new SmallRyeConfigBuilder().build());
     }
 
     ShellTool shellTool(RunAsLauncher launcher) {

@@ -15,9 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
-import dev.omatheusmesmo.qlawkus.console.onboarding.GitHubIdentity;
-import dev.omatheusmesmo.qlawkus.console.onboarding.GitHubIdentityLookup;
 import dev.omatheusmesmo.qlawkus.tool.shell.GitHubCommandBroker;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubIdentity;
+import dev.omatheusmesmo.qlawkus.tool.shell.GitHubIdentityLookup;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -72,7 +72,7 @@ class OnboardingWizardTest {
         given().auth().preemptive().basic(USER, PASS)
                 .when().get("/api/admin/secrets")
                 .then().statusCode(200)
-                .body(not(containsString("qlawkus.shell.secret-env")));
+                .body(not(containsString("qlawkus.github.owner")));
     }
 
     /**
@@ -144,17 +144,15 @@ class OnboardingWizardTest {
                 .formParam("token", GITHUB_TOKEN)
                 .when().post("/console/setup/github")
                 .then().statusCode(200)
-                .body(containsString("Authenticated as @octocat"))
+                .body(containsString("Connected as @octocat"))
                 .body(containsString("octocat &lt;583231+octocat@users.noreply.github.com&gt;"))
-                .body(containsString("next restart"))
+                .body(containsString("No restart is needed"))
                 .body(not(containsString(GITHUB_TOKEN)));
 
         given().auth().preemptive().basic(USER, PASS)
                 .when().get("/api/admin/secrets")
                 .then().statusCode(200)
-                .body(containsString("qlawkus.shell.secret-env"))
-                .body(containsString("qlawkus.shell.git-name"))
-                .body(containsString("qlawkus.shell.git-email"))
+                .body(containsString("qlawkus.github.owner"))
                 .body(not(containsString(GITHUB_TOKEN)));
     }
 
@@ -170,7 +168,7 @@ class OnboardingWizardTest {
                 .formParam("gitEmail", "matheus@example.test")
                 .when().post("/console/setup/github")
                 .then().statusCode(200)
-                .body(containsString("Authenticated as @octocat"))
+                .body(containsString("Connected as @octocat"))
                 .body(containsString("Matheus Cruz &lt;matheus@example.test&gt;"))
                 .body(not(containsString("Octo Cat")))
                 .body(not(containsString("octo@example.test")))
@@ -192,7 +190,7 @@ class OnboardingWizardTest {
         given().auth().preemptive().basic(USER, PASS)
                 .when().get("/api/admin/secrets")
                 .then().statusCode(200)
-                .body(not(containsString("qlawkus.shell.secret-env")))
+                .body(not(containsString("qlawkus.github.owner")))
                 .body(not(containsString("qlawkus.shell.git-name")))
                 .body(not(containsString("qlawkus.shell.git-email")));
     }
@@ -210,7 +208,7 @@ class OnboardingWizardTest {
         given().auth().preemptive().basic(USER, PASS)
                 .when().get("/api/admin/secrets")
                 .then().statusCode(200)
-                .body(not(containsString("qlawkus.shell.secret-env")))
+                .body(not(containsString("qlawkus.github.owner")))
                 .body(not(containsString("qlawkus.shell.git-name")))
                 .body(not(containsString("qlawkus.shell.git-email")));
     }
@@ -230,7 +228,7 @@ class OnboardingWizardTest {
         given().auth().preemptive().basic(USER, PASS)
                 .when().get("/api/admin/secrets")
                 .then().statusCode(200)
-                .body(not(containsString("qlawkus.shell.secret-env")));
+                .body(not(containsString("qlawkus.github.owner")));
     }
 
     /**

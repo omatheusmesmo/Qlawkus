@@ -40,7 +40,9 @@ class GitHubBrokerClientFilesTest {
         assumeTrue(installed("gh") && installed("git"), "the broker needs gh and git");
         launcher = RunAsShellFixture.launcher(FakeSudo.warning(directory), "/usr/bin:/bin");
         broker = new GitHubCommandBroker(null, null, null, launcher,
-                new RunAsShellFixture(Files.createDirectories(directory.resolve("workspace"))).shellConfig, null, null);
+                new RunAsShellFixture(Files.createDirectories(directory.resolve("workspace")))
+                        .githubConnection(),
+                null, null);
     }
 
     @AfterEach

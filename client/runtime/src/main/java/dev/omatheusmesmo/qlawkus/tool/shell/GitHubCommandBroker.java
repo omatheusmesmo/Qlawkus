@@ -54,7 +54,6 @@ import org.eclipse.jgit.lib.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
-import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 
 /**
  * Runs authenticated GitHub CLI and remote Git operations as the application user. The only
@@ -129,7 +128,7 @@ public class GitHubCommandBroker {
     private final TaskLedgers ledgers;
     private final ConversationTokens conversations;
     private final RunAsLauncher runAs;
-    private final ShellConfig shellConfig;
+    private final GitHubConnection connection;
 
     @ConfigProperty(name = "quarkus.http.port", defaultValue = "8080")
     int httpPort;
@@ -142,6 +141,7 @@ public class GitHubCommandBroker {
     private volatile Path clientDirectory;
     private volatile Path emptyTemplateDirectory;
     private volatile Path agentCapabilityDirectory;
+    private volatile Path brokerKeyFile;
     volatile String brokerCapability;
     private volatile byte[] brokerCapabilityDigest;
     volatile String ghExecutable;
@@ -149,17 +149,41 @@ public class GitHubCommandBroker {
 
     @Inject
     public GitHubCommandBroker(ChildEnvironment childEnvironment, TaskLedgers ledgers, ConversationTokens conversations,
-            RunAsLauncher runAs, ShellConfig shellConfig, WorkspaceConfinement confinement, SecretRedactor redactor) {
+            RunAsLauncher runAs, GitHubConnection connection, WorkspaceConfinement confinement, SecretRedactor redactor) {
         this.childEnvironment = childEnvironment;
         this.ledgers = ledgers;
         this.conversations = conversations;
         this.runAs = runAs;
-        this.shellConfig = shellConfig;
+        this.connection = connection;
         this.confinement = confinement;
         this.redactor = redactor;
     }
 
-    /** Creates tokenless shell clients and a private gh configuration directory at startup. */
+    /** Makes the clients when there are none yet. Once made they stay, because an open terminal uses them. */
+    synchronized Optional<String> prepare() {
+        return privateConfigDirectory == null ? configure() : Optional.empty();
+    }
+
+    /** Gives commands started from now on the clients, with the author of the connection in use. */
+    synchronized void attach() {
+        if (privateConfigDirectory != null) {
+            enableClients(clientDirectory, brokerKeyFile);
+        }
+    }
+
+    /** Takes the clients from commands started from now on, which then use git as if GitHub was never connected. */
+    synchronized void detach() {
+        runAs.clearGitHubWrapper();
+    }
+
+    private void enableClients(Path clients, Path keyFile) {
+        Optional<GitHubConnection.Connection> current = connection.current();
+        runAs.enableGitHubWrapper(clients, clients.resolve("hooks"), "http://127.0.0.1:" + httpPort + "/internal/github",
+                keyFile, current.flatMap(GitHubConnection.Connection::gitName),
+                current.flatMap(GitHubConnection.Connection::gitEmail));
+    }
+
+    /** Creates tokenless shell clients and a private gh configuration directory. */
     public synchronized Optional<String> configure() {
         Path oldAgentCapabilityDirectory = agentCapabilityDirectory;
         runAs.clearGitHubWrapper();
@@ -198,9 +222,7 @@ public class GitHubCommandBroker {
             clientDirectory = createPrivateDirectory("qlawkus-gh-client-");
             Path hooks = Files.createDirectory(clientDirectory.resolve("hooks"));
             shareWithGroup(hooks, group);
-            String brokerUrl = "http://127.0.0.1:" + httpPort + "/internal/github";
-            runAs.enableGitHubWrapper(clientDirectory, hooks, brokerUrl, brokerKeyFile,
-                    configured(shellConfig.gitName()), configured(shellConfig.gitEmail()));
+            enableClients(clientDirectory, brokerKeyFile);
             Path ghClient = clientDirectory.resolve("gh-broker-client");
             Path gitClient = clientDirectory.resolve("git");
             Path gitBundleClient = clientDirectory.resolve("git-bundle-client");
@@ -217,6 +239,7 @@ public class GitHubCommandBroker {
             this.emptyTemplateDirectory = templateDirectory;
             this.clientDirectory = clientDirectory;
             this.agentCapabilityDirectory = agentCapabilityDirectory;
+            this.brokerKeyFile = brokerKeyFile;
             this.brokerCapability = brokerCapability;
             this.brokerCapabilityDigest = digest(brokerCapability);
             this.ghExecutable = gh.get();
@@ -1882,11 +1905,6 @@ public class GitHubCommandBroker {
             }
         }
         return Optional.empty();
-    }
-
-    private static Optional<String> configured(Optional<String> value) {
-        return Optional.ofNullable(value).orElseGet(Optional::empty)
-                .map(String::strip).filter(text -> !text.isEmpty());
     }
 
     private static void ownerOnly(Path path) throws IOException {

@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -36,12 +37,15 @@ public class ChildEnvironment {
     private final ShellConfig shellConfig;
     private final WorkspaceConfinement workspaceConfinement;
     private final RunAsLauncher runAs;
+    private final GitHubConnection github;
 
     @Inject
-    public ChildEnvironment(ShellConfig shellConfig, WorkspaceConfinement workspaceConfinement, RunAsLauncher runAs) {
+    public ChildEnvironment(ShellConfig shellConfig, WorkspaceConfinement workspaceConfinement, RunAsLauncher runAs,
+            GitHubConnection github) {
         this.shellConfig = shellConfig;
         this.workspaceConfinement = workspaceConfinement;
         this.runAs = runAs;
+        this.github = github;
     }
 
     /**
@@ -56,12 +60,28 @@ public class ChildEnvironment {
     }
 
     /**
-     * The secrets configured under {@code qlawkus.shell.secret-env} that actually have a value, keyed by
+     * The secrets configured under {@code qlawkus.shell.secret-env}, with the token of the {@link GitHubConnection}
+     * in use now as {@code GH_TOKEN}.
+     */
+    public Map<String, String> configuredSecrets() {
+        Map<String, String> secrets = secretEnv(shellConfig);
+        secrets.remove(GH_TOKEN);
+        github.current().ifPresent(connection -> secrets.put(GH_TOKEN, connection.token()));
+        return secrets;
+    }
+
+    /** The GitHub tokens that were in use before, which output can still hold. */
+    Set<String> formerSecrets() {
+        return github.formerTokens();
+    }
+
+    /**
+     * The entries of {@code qlawkus.shell.secret-env} that actually have a value, keyed by
      * environment variable name. A PKCS12 keystore stores aliases in lower case, so a name saved there is
      * upper-cased back. When both spellings are present the lower-case one wins, since it is what the
      * keystore produces and natural ordering reads it last.
      */
-    public Map<String, String> configuredSecrets() {
+    static Map<String, String> secretEnv(ShellConfig shellConfig) {
         Map<String, String> secrets = new LinkedHashMap<>();
         new TreeMap<>(shellConfig.secretEnv())
                 .forEach((name, value) -> value.ifPresent(v -> secrets.put(name.toUpperCase(Locale.ROOT), v)));

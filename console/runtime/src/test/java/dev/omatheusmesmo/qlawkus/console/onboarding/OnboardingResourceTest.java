@@ -84,6 +84,6 @@ class OnboardingResourceTest {
                     }
                     return null;
                 });
-        return new OnboardingResource(null, resultTemplate, null, secrets, null, null, null);
+        return new OnboardingResource(null, resultTemplate, null, secrets, null, null, null, null);
     }
 }

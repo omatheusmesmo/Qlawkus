@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -57,7 +58,8 @@ public class SecretRedactor {
      * has to reach the model to show that something is asking for it.
      */
     public String redactOutput(String text) {
-        return redact(text, childEnvironment.configuredSecrets().values());
+        return redact(text, Stream.concat(childEnvironment.configuredSecrets().values().stream(),
+                childEnvironment.formerSecrets().stream()).toList());
     }
 
     static String redact(String text, Collection<String> secrets) {
