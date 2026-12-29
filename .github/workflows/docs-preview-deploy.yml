@@ -61,7 +61,7 @@ jobs:
           exit 1
 
       - name: Comment preview URL on success
-        uses: quarkusio/action-helpers@main
+        uses: quarkusio/action-helpers@7eed1df3aee87cf70c5d81bde34f93d87d462e77
         with:
           action: maintain-one-comment
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -72,7 +72,7 @@ jobs:
           body-marker: <!-- docs-preview-marker -->
 
       - name: Comment failure
-        uses: quarkusio/action-helpers@main
+        uses: quarkusio/action-helpers@7eed1df3aee87cf70c5d81bde34f93d87d462e77
         if: ${{ failure() }}
         with:
           action: maintain-one-comment
