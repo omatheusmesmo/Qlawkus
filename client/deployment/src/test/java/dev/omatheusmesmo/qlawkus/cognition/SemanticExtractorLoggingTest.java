@@ -15,8 +15,10 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class SemanticExtractorLoggingTest {
 
@@ -56,6 +58,7 @@ class SemanticExtractorLoggingTest {
     private static SemanticExtractorObserver observer(String extraction) {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.chat(anyString())).thenReturn(extraction);
-        return new SemanticExtractorObserver(chatModel, mock(FactStore.class), null, null, TransientStateGuard.withDefaults());
+        return new SemanticExtractorObserver(chatModel, mock(FactStore.class), null, null, TransientStateGuard.withDefaults(),
+                new OutsideContent(new ToolAccessRegistry(List.of())));
     }
 }

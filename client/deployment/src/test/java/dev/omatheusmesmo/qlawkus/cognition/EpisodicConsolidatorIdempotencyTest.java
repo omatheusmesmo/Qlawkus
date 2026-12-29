@@ -23,11 +23,13 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
  * The consolidator writes the journal and embeds it as two steps, and the guard that skips an
@@ -54,7 +56,7 @@ class EpisodicConsolidatorIdempotencyTest {
         chatModel = Mockito.mock(ChatModel.class);
 
         job = new EpisodicConsolidatorJob(AgentMeters.disabled(), chatModel, factStore, workingMemoryStore, episodicStore, null,
-                Mockito.mock(JournalDays.class), null);
+                Mockito.mock(JournalDays.class), null, new OutsideContent(new ToolAccessRegistry(List.of())));
     }
 
     /** The repair: a journal left behind without its embedding is embedded on the next run. */

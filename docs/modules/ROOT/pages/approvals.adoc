@@ -27,6 +27,8 @@ A web page, an email or a shared file can contain text that asks the agent to re
 
 What counts as reading content from outside: a web page or a search, email, calendar events, files in Drive, Sheets and Cloud Storage, the Skill Hub, a crew's or a specialist's report, a remote MCP tool, a file attached to the message, and a message from someone else in the chat.
 
+What the agent learned from such content counts too. A fact, a journal, a transcript or a skill kept from a turn that had read something from outside is marked, and a later turn that recalls the memory or loads the skill waits in the same way. So a page cannot leave an instruction for another day. See xref:memory.adoc#_where_a_fact_came_from_and_when_it_goes_stale[Where a fact came from] and xref:skills.adoc#_auto_distillation_and_curation[Auto-distillation and curation].
+
 [cols="1,2"]
 |===
 | Call | After reading content from outside
@@ -48,7 +50,7 @@ To turn it off, which also logs a warning at every start:
 qlawkus.guard.exposure=off
 ----
 
-What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. And it does not look at the agent's own answer in the chat.
+What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. It does not look at the agent's own answer in the chat. And the owner profile, a scheduled task or a specialist that the agent writes after reading something from outside carries no mark.
 
 The counter `qlawkus.guard.exposure.asks`, tagged with the tool, shows how often it asks.
 

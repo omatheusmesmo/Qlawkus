@@ -13,6 +13,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 import dev.omatheusmesmo.qlawkus.dto.PermissionAuditView;
+import dev.omatheusmesmo.qlawkus.guard.ExposureConfig;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
@@ -40,13 +41,16 @@ public class PermissionsConsoleResource {
     private final Template page;
     private final Template live;
     private final PermissionService permissions;
+    private final ExposureConfig exposure;
 
     @Inject
     public PermissionsConsoleResource(@Location("console/permissions.html") Template page,
-            @Location("console/permissions-live.html") Template live, PermissionService permissions) {
+            @Location("console/permissions-live.html") Template live, PermissionService permissions,
+            ExposureConfig exposure) {
         this.page = page;
         this.live = live;
         this.permissions = permissions;
+        this.exposure = exposure;
     }
 
     @GET
@@ -82,6 +86,7 @@ public class PermissionsConsoleResource {
                 .data("presets", presetCards(overview.preset()))
                 .data("currentPreset", overview.preset() == null ? "custom" : overview.preset())
                 .data("toolOverrides", tools)
+                .data("asksAfterReading", exposure.exposure() == ExposureConfig.Exposure.ASK)
                 .data("audit", audit);
     }
 

@@ -22,7 +22,9 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class TransientStateNotStoredTest {
 
@@ -42,7 +44,7 @@ class TransientStateNotStoredTest {
     void theRememberToolRefusesAStatementAboutTransientStateAndSaysWhy() {
         RememberFactTool tool = rememberTool();
 
-        String answer = tool.rememberFact(TRANSIENT, null);
+        String answer = tool.rememberFact(TRANSIENT, null, "chat");
 
         verify(factStore, never()).store(anyString(), anyMap());
         assertTrue(answer.startsWith("Not stored as a fact"), answer);
@@ -50,7 +52,7 @@ class TransientStateNotStoredTest {
 
     @Test
     void theRememberToolStillStoresADurableFact() {
-        rememberTool().rememberFact(DURABLE, null);
+        rememberTool().rememberFact(DURABLE, null, "chat");
 
         verify(factStore).store(eq(DURABLE), anyMap());
     }
@@ -59,7 +61,7 @@ class TransientStateNotStoredTest {
     void theExtractorDropsATransientStatementAndKeepsTheDurableOne() {
         when(chatModel.chat(anyString())).thenReturn("- " + TRANSIENT + "\n- " + DURABLE);
         SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
-                TransientStateGuard.withDefaults());
+                TransientStateGuard.withDefaults(), new OutsideContent(new ToolAccessRegistry(List.of())));
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("status?"), AiMessage.from("ok")));
 
@@ -72,7 +74,7 @@ class TransientStateNotStoredTest {
     void theExtractorPromptTellsTheModelNotToReportTransientState() {
         when(chatModel.chat(anyString())).thenReturn("");
         SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
-                TransientStateGuard.withDefaults());
+                TransientStateGuard.withDefaults(), new OutsideContent(new ToolAccessRegistry(List.of())));
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("hi"), AiMessage.from("hello")));
 
@@ -83,6 +85,6 @@ class TransientStateNotStoredTest {
 
     private RememberFactTool rememberTool() {
         return new RememberFactTool(factStore, mock(AgentDeliveryContext.class), TransientStateGuard.withDefaults(),
-                new FactLifetimes(Duration.ofHours(72)));
+                new FactLifetimes(Duration.ofHours(72)), new OutsideContent(new ToolAccessRegistry(List.of())));
     }
 }

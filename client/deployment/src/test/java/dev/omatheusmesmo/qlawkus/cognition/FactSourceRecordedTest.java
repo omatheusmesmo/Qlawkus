@@ -24,26 +24,32 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class FactSourceRecordedTest {
 
     private static final Duration TTL = Duration.ofHours(48);
     private static final String FACT = "User's staging server listens on port 5433";
 
+    private static final String CHAT = "chat";
+
+    private final OutsideContent outside = new OutsideContent(new ToolAccessRegistry(List.of()));
     private FactStore factStore;
 
     @BeforeEach
     void setUp() {
         factStore = mock(FactStore.class);
+        outside.shown(CHAT, List.of(UserMessage.from("remember where staging listens")));
     }
 
     @Test
     void aFactTheOwnerAsksForIsRecordedAsTheOwnersAndNeverExpires() {
-        rememberTool().rememberFact(FACT, null);
+        rememberTool().rememberFact(FACT, null, CHAT);
 
         Map<String, Object> metadata = storedMetadata();
         assertEquals(MemorySource.REMEMBER_TOOL.value(), metadata.get("source"));
@@ -55,7 +61,7 @@ class FactSourceRecordedTest {
     void aFactTheAgentObservedGetsTheDefaultExpiry() {
         Instant before = Instant.now();
 
-        rememberTool().rememberFact(FACT, "observed");
+        rememberTool().rememberFact(FACT, "observed", CHAT);
 
         Map<String, Object> metadata = storedMetadata();
         assertEquals(FactOrigin.OBSERVED.value(), metadata.get(FactOrigin.KEY));
@@ -67,7 +73,7 @@ class FactSourceRecordedTest {
 
     @Test
     void anOriginTheModelInventsIsTreatedAsTheOwnersSoNothingExpiresByMistake() {
-        rememberTool().rememberFact(FACT, "probably");
+        rememberTool().rememberFact(FACT, "probably", CHAT);
 
         Map<String, Object> metadata = storedMetadata();
         assertEquals(FactOrigin.OWNER.value(), metadata.get(FactOrigin.KEY));
@@ -79,7 +85,7 @@ class FactSourceRecordedTest {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.chat(anyString())).thenReturn("- " + FACT);
         SemanticExtractorObserver observer = new SemanticExtractorObserver(chatModel, factStore, null, null,
-                TransientStateGuard.withDefaults());
+                TransientStateGuard.withDefaults(), outside);
 
         observer.extractAndStore(List.<ChatMessage> of(UserMessage.from("hi"), AiMessage.from("hello")));
 
@@ -98,6 +104,6 @@ class FactSourceRecordedTest {
 
     private RememberFactTool rememberTool() {
         return new RememberFactTool(factStore, mock(AgentDeliveryContext.class), TransientStateGuard.withDefaults(),
-                new FactLifetimes(TTL));
+                new FactLifetimes(TTL), outside);
     }
 }

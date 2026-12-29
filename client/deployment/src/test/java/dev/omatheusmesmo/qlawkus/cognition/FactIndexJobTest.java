@@ -59,7 +59,7 @@ class FactIndexJobTest {
 
     @Test
     void aFactSavedDuringTheOutageIsFoundOnceTheModelIsBack() {
-        assertEquals("Stored in long-term memory: " + FACT, remember.rememberFact(FACT, null));
+        assertEquals("Stored in long-term memory: " + FACT, remember.rememberFact(FACT, null, "index-job"));
         long waiting = facts.indexStatus().unindexed();
         assertTrue(waiting >= 1);
 

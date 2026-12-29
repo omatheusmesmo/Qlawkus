@@ -52,6 +52,7 @@ public class SearchMemoriesTool {
 
     private static String dated(TextSegment fact) {
         String savedAt = fact.metadata().getString(FactStore.STORED_AT);
-        return savedAt == null ? fact.text() : fact.text() + " (saved " + savedAt + ")";
+        String text = OutsideMemoryRetriever.textOf(fact);
+        return savedAt == null ? text : text + " (saved " + savedAt + ")";
     }
 }

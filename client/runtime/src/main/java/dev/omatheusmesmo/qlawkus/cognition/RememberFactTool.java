@@ -8,7 +8,9 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
@@ -31,14 +33,16 @@ public class RememberFactTool {
     private final AgentDeliveryContext delivery;
     private final TransientStateGuard transientState;
     private final FactLifetimes lifetimes;
+    private final OutsideContent outside;
 
     @Inject
     public RememberFactTool(FactStore factStore, AgentDeliveryContext delivery, TransientStateGuard transientState,
-            FactLifetimes lifetimes) {
+            FactLifetimes lifetimes, OutsideContent outside) {
         this.factStore = factStore;
         this.delivery = delivery;
         this.transientState = transientState;
         this.lifetimes = lifetimes;
+        this.outside = outside;
     }
 
     @Tool("""
@@ -57,7 +61,8 @@ public class RememberFactTool {
             a port): it expires after a few days. Leave origin out for anything the user said.""")
     public String rememberFact(@P("The fact to remember, as a complete third-person statement") String fact,
             @P(value = "owner (the user said it, the default) or observed "
-                    + "(you saw it in the environment)", required = false) String origin) {
+                    + "(you saw it in the environment)", required = false) String origin,
+            @ToolMemoryId Object memoryId) {
         if (CrewWorkerRefusal.applies(delivery)) {
             return CrewWorkerRefusal.MESSAGE;
         }
@@ -71,9 +76,13 @@ public class RememberFactTool {
         try {
             Instant now = Instant.now();
             FactOrigin kept = FactOrigin.parse(origin, FactOrigin.OWNER);
-            factStore.store(fact, lifetimes.stamp(Map.of(
+            Map<String, Object> metadata = lifetimes.stamp(Map.of(
                     "source", MemorySource.REMEMBER_TOOL.value(),
-                    FactStore.STORED_AT, now.toString()), kept, now));
+                    FactStore.STORED_AT, now.toString()), kept, now);
+            if (outside.sinceTheOwnerWrote(memoryId).isPresent()) {
+                metadata.put(FactOrigin.KEY, FactOrigin.EXTERNAL.value());
+            }
+            factStore.store(fact, metadata);
             Log.info("RememberFactTool: stored a fact");
             Log.debugf("RememberFactTool: stored fact='%s'", fact);
             return (kept == FactOrigin.OBSERVED ? STORED_FOR_DAYS : STORED) + fact;

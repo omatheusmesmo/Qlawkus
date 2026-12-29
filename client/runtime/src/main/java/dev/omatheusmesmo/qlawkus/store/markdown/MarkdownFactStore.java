@@ -318,13 +318,13 @@ public class MarkdownFactStore implements FactStore {
     }
 
     @Override
-    public List<String> searchBySource(String query, String source, int maxResults, double minScore) {
+    public List<TextSegment> searchFactsBySource(String query, String source, int maxResults, double minScore) {
         return unexpired(EmbeddingSearchRequest.builder()
                 .queryEmbedding(embeddingModel.embed(query).content())
                 .maxResults(maxResults)
                 .minScore(minScore)
                 .filter(metadataKey("source").isEqualTo(source))
-                .build()).stream().map(TextSegment::text).toList();
+                .build());
     }
 
     @Override

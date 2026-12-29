@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -13,10 +14,12 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.cognition.JournalDays.Outcome;
+import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -38,11 +41,12 @@ public class EpisodicConsolidatorJob {
     private final ActivityLog activityLog;
     private final JournalDays days;
     private final SecretRedactor redactor;
+    private final OutsideContent outside;
 
     @Inject
     public EpisodicConsolidatorJob(AgentMeters meters, ChatModel chatModel, FactStore factStore,
             WorkingMemoryStore workingMemoryStore, EpisodicStore episodicStore, ActivityLog activityLog, JournalDays days,
-            SecretRedactor redactor) {
+            SecretRedactor redactor, OutsideContent outside) {
         this.meters = meters;
         this.chatModel = chatModel;
         this.factStore = factStore;
@@ -51,6 +55,7 @@ public class EpisodicConsolidatorJob {
         this.activityLog = activityLog;
         this.days = days;
         this.redactor = redactor;
+        this.outside = outside;
     }
 
     @Scheduled(identity = "episodic-consolidator", concurrentExecution = ConcurrentExecution.SKIP, cron = "{qlawkus.consolidator.cron:0 0 3 * * ?}")
@@ -135,7 +140,7 @@ public class EpisodicConsolidatorJob {
             return failed(date, "store the journal", e);
         }
 
-        embedSummary(date, summary);
+        embedSummary(date, summary, messages);
         days.record(date, Outcome.OK, "");
         return "stored";
     }
@@ -165,12 +170,21 @@ public class EpisodicConsolidatorJob {
         episodicStore.listJournals().stream()
                 .filter(journal -> date.equals(journal.date()))
                 .findFirst()
-                .ifPresent(journal -> embedSummary(date, journal.summary()));
+                .ifPresent(journal -> embedSummary(date, journal.summary(), workingMemoryStore.findByDateRange(date)));
     }
 
-    void embedSummary(LocalDate date, String summary) {
+    /**
+     * Makes the journal of a day searchable. It is one text for the whole day, so a single message with outside content
+     * marks it, and so does a day whose messages are gone, since nothing says any more what they held.
+     */
+    void embedSummary(LocalDate date, String summary, List<ChatMessage> messages) {
         try {
-            factStore.store(summary, Map.of("source", MemorySource.EPISODIC_CONSOLIDATOR.value(), "date", date.toString()));
+            Map<String, Object> metadata = new HashMap<>(
+                    Map.of("source", MemorySource.EPISODIC_CONSOLIDATOR.value(), "date", date.toString()));
+            if (messages.isEmpty() || messages.stream().anyMatch(message -> outside.broughtBy(message).isPresent())) {
+                metadata.put(FactOrigin.KEY, FactOrigin.EXTERNAL.value());
+            }
+            factStore.store(summary, metadata);
         } catch (Exception e) {
             Log.warnf(e, "Failed to embed journal summary for %s", date);
         }

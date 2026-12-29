@@ -91,26 +91,40 @@ public class OutsideContent {
      * counts as one that was shown some.
      */
     public Optional<Source> sinceTheOwnerWrote(Object memoryId) {
-        Optional<List<ChatMessage>> context = contextOf(memoryId);
-        if (context.isEmpty()) {
-            return Optional.of(new Source(Optional.empty()));
-        }
-        for (ChatMessage message : context.get().reversed()) {
-            if (message instanceof ToolExecutionResultMessage result
-                    && access.entry(result.toolName()).map(OutsideContent::returnsOutsideContent).orElse(true)) {
-                return Optional.of(new Source(Optional.of(result.toolName())));
-            }
-            if (message instanceof UserMessage user) {
-                String text = textOf(user);
-                if (UntrustedFrame.isIn(text)) {
-                    return Optional.of(new Source(Optional.empty()));
-                }
-                if (ProgramMessage.of(text).isEmpty() && !CompactionMessages.isDerived(user)) {
-                    return Optional.empty();
-                }
+        return contextOf(memoryId).map(this::sinceTheOwnerWrote).orElseGet(() -> Optional.of(new Source(Optional.empty())));
+    }
+
+    /** The same for the messages of a conversation, oldest first. */
+    public Optional<Source> sinceTheOwnerWrote(List<ChatMessage> conversation) {
+        for (ChatMessage message : conversation.reversed()) {
+            Optional<Source> source = broughtBy(message);
+            if (source.isPresent() || isOfTheOwner(message)) {
+                return source;
             }
         }
         return Optional.empty();
+    }
+
+    /** The outside content this message brought to the conversation, or empty when it brought none. */
+    public Optional<Source> broughtBy(ChatMessage message) {
+        return switch (message) {
+            case ToolExecutionResultMessage result when returnedOutsideContent(result) ->
+                Optional.of(new Source(Optional.of(result.toolName())));
+            case UserMessage user when OutsideMarks.isOn(user) || UntrustedFrame.isIn(textOf(user)) ->
+                Optional.of(new Source(Optional.empty()));
+            default -> Optional.empty();
+        };
+    }
+
+    /** Whether the owner wrote this message, so what came before it no longer counts. */
+    public static boolean isOfTheOwner(ChatMessage message) {
+        return message instanceof UserMessage user && ProgramMessage.of(textOf(user)).isEmpty()
+                && !CompactionMessages.isDerived(user);
+    }
+
+    private boolean returnedOutsideContent(ToolExecutionResultMessage result) {
+        return access.entry(result.toolName()).map(OutsideContent::returnsOutsideContent).orElse(true)
+                || (result.hasSingleText() && OutsideMarks.isIn(result.text()));
     }
 
     /** The text of a message, one part on each line. */

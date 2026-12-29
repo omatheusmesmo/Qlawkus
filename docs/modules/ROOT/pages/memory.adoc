@@ -90,6 +90,11 @@ Every fact carries an `origin` next to its `source`. The `source` names the code
 * `owner` - the owner said it. The `rememberFact` tool records this unless told otherwise, and such a fact never expires.
 * `observed` - the agent saw it in the environment while working, such as a version, a path or a port. The model passes `origin: observed` to `rememberFact` for these. They are true when seen and false later, so each one gets a `valid_until` instant of now plus `qlawkus.facts.observed-ttl` (72 hours by default).
 * `inferred` - the extractor concluded it from a conversation. It does not expire.
+* `external` - it was learned in a turn that had already read content from outside, such as a web page or an email, so the words may not be yours. It replaces the three above, and an observed one still expires.
+
+An `external` fact is shown to the agent as data and not as something you said, and a turn that recalls one is treated like a turn that read the page itself: a call that can send data out waits for you (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). It is also left out of the owner profile. Saying the same thing yourself in another message keeps it as a fact of yours, unless the text is identical to the one already stored.
+
+Journals and transcripts carry the same mark. A journal has it when anything from outside was read that day.
 
 The Memory page of the xref:console.adoc[console] lists each fact with its source, its origin and its expiry, so you can tell a durable fact from one that has gone stale: an expired fact that the review has not removed yet is labelled `expired`, and a fact written before these keys existed reads `unknown` origin and `no expiry`.
 
@@ -113,7 +118,7 @@ The agent maintains its own memory so it does not rot:
 
 |Episodic consolidation |nightly (`POST /api/admin/memory/consolidate`) |Summarizes the day into a journal that active memory can surface. When the model cannot summarize a day, no journal is written for it (never an error text in its place), the day is tried again on the next runs (up to three attempts), and readiness lists it until a journal exists. A journal that an earlier version filled with an error text is replaced by a real summary on the next run.
 |Memory review |nightly (`POST /api/admin/memory/review`) |Removes semantic near-duplicate facts.
-|Profile curation |nightly (`POST /api/admin/memory/curate`) |Folds facts into the owner profile, reconciling contradictions. Facts themselves are left untouched.
+|Profile curation |nightly (`POST /api/admin/memory/curate`) |Folds facts into the owner profile, reconciling contradictions. Facts of `external` origin are left out. Facts themselves are left untouched.
 |===
 
 With Markdown storage, the console fact list and profile curation use the newest curated facts first. They sort by the saved timestamp before applying their limits. Undated facts follow the dated ones.

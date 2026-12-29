@@ -9,8 +9,10 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.MemoryCurationConfig;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import io.quarkus.scheduler.Scheduled;
@@ -21,7 +23,8 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  * facts accumulate over time and can drift or contradict; this job periodically folds them into the
  * coherent {@link UserProfile} that is injected on every turn. Facts in the vector store are left
  * untouched (still the source of truth), so the LLM pass can only improve the profile, never lose
- * data. Config-gated.
+ * data. A fact learned from outside content is left out: the profile is in every prompt, where nothing would tell it
+ * from the word of the owner. Config-gated.
  */
 @ApplicationScoped
 public class MemoryCurationJob {
@@ -70,7 +73,9 @@ public class MemoryCurationJob {
     }
 
     private boolean refreshProfile(JobLog.Run run) {
-        List<String> facts = factStore.listFactTexts(config.maxFacts());
+        List<String> facts = factStore.listFacts(config.maxFacts()).stream()
+                .filter(fact -> !FactOrigin.EXTERNAL.value().equals(fact.origin()))
+                .map(FactView::text).toList();
         run.count("facts", facts.size());
         if (facts.isEmpty()) {
             return false;

@@ -24,6 +24,7 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
@@ -83,13 +84,15 @@ class PgFactStoreTest {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
                 .willReturn(WireMock.badRequest().withBody("{\"detail\":\"DEGRADED function cannot be invoked\"}")));
 
-        factStore.store(fact, Map.of("source", "remember-tool", FactStore.STORED_AT, "2026-03-02T09:00:00Z"));
+        factStore.store(fact, Map.of("source", "remember-tool", FactStore.STORED_AT, "2026-03-02T09:00:00Z",
+                FactOrigin.KEY, "external"));
         factStore.store(fact, Map.of("source", "remember-tool"));
 
         assertEquals(2, factStore.indexStatus().unindexed(), "the two segments of one fact");
         TextSegment kept = factStore.newestFacts(5).getFirst();
         assertEquals(fact, kept.text());
         assertEquals("2026-03-02T09:00:00Z", kept.metadata().getString(FactStore.STORED_AT));
+        assertEquals("external", kept.metadata().getString(FactOrigin.KEY));
         assertThrows(RuntimeException.class, factStore::indexMissing);
 
         stubTheModel();
