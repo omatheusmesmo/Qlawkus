@@ -125,7 +125,7 @@
     <dependency>
       <groupId>org.apache.opennlp</groupId>
       <artifactId>opennlp-models-langdetect</artifactId>
-      <version>1.3.0</version>
+      <version>1.4.0</version>
     </dependency>
     <!-- Workspace search uses only the pure-Java ignore parser, not JGit repository/transport APIs.
          These independent libraries are not managed by the Quarkus platform BOM. -->
