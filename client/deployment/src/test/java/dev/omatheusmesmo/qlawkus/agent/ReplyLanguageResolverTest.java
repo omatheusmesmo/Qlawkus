@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.agent;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -11,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ReplyLanguageResolverTest {
     @Test
@@ -245,5 +247,74 @@ class ReplyLanguageResolverTest {
 
         resolver.resolve("owner", "ok", AgentReplyStyle.DEFAULT);
         assertEquals("en", resolver.settledLanguage("owner"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "no language", "failure" })
+    void aCardFollowsTheBestGuessWhenTheModelNamesNoLanguage(String model) {
+        List<String> asked = new ArrayList<>();
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            asked.add(message + "|" + stable);
+            if (model.equals("failure")) {
+                throw new IllegalStateException("provider unavailable");
+            }
+            return null;
+        }, new Guessing());
+        resolver.resolve("owner", "roda o uptime?", AgentReplyStyle.DEFAULT);
+
+        assertEquals("pt", resolver.settledLanguage("owner"));
+        assertEquals("pt", resolver.settledLanguage("owner"));
+        assertEquals(List.of("roda o uptime?|null"), asked, "the second card does not wait for the model again");
+
+        resolver.resolve("owner", "Now explain it", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.settledLanguage("owner"));
+        assertEquals("The owner now writes in English, and wrote in another language before.", resolver.changeNote("owner"));
+    }
+
+    @Test
+    void aGuessIsNeverTakenForALanguageTheOwnerSettledOn() {
+        List<String> before = new ArrayList<>();
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> {
+            before.add(stable);
+            return null;
+        }, new Guessing() {
+            @Override
+            public Optional<String> of(String message, String previous) {
+                before.add(previous);
+                return super.of(message, previous);
+            }
+        });
+        resolver.resolve("owner", "roda o uptime?", AgentReplyStyle.DEFAULT);
+        assertEquals("pt", resolver.settledLanguage("owner"));
+
+        assertEquals(AgentReplyStyle.DEFAULT,
+                resolver.resolve("owner", "The owner's weekly" + ProgramMessage.values()[0].opening() + "id) and more",
+                        AgentReplyStyle.DEFAULT),
+                "a guess is not named to the model");
+        resolver.resolve("owner", "what now?", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.settledLanguage("owner"), "a new message is guessed again");
+        assertEquals(Arrays.asList(null, null, null, null), before);
+    }
+
+    @Test
+    void aLanguageAlreadySettledIsKeptOverAGuess() {
+        var resolver = new ReplyLanguageResolver((message, hint, stable, choices, fallback) -> null, new Guessing());
+        resolver.resolve("owner", "Now explain it", AgentReplyStyle.DEFAULT);
+        resolver.resolve("owner", "roda o uptime?", AgentReplyStyle.DEFAULT);
+        assertEquals("en", resolver.settledLanguage("owner"));
+    }
+
+    /** Sure of every message but a question, which it only guesses. */
+    private static class Guessing implements WrittenLanguage {
+
+        @Override
+        public Optional<String> of(String message, String previous) {
+            return message.endsWith("?") ? Optional.empty() : likely(message);
+        }
+
+        @Override
+        public Optional<String> likely(String message) {
+            return Optional.of(message.startsWith("roda") ? "pt" : "en");
+        }
     }
 }

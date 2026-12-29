@@ -78,7 +78,7 @@ public class LocalWrittenLanguage implements WrittenLanguage {
             }
             return Optional.empty();
         }
-        String words = AFTER_A_COLON.matcher(NOT_THE_OWNERS_WORDS.matcher(message).replaceAll(" ")).replaceFirst("").strip();
+        String words = ownersWords(message);
         if (words.isEmpty()) {
             return Optional.empty();
         }
@@ -87,6 +87,18 @@ public class LocalWrittenLanguage implements WrittenLanguage {
         String first = guesses.getFirst().language();
         String before = previous != null && CONSIDERED.containsValue(previous) ? previous : null;
         return sure(guesses, before) && bothEndsAgree(detector, words, first, before) ? Optional.of(first) : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> likely(String message) {
+        LanguageDetectorModel loaded = detectorModel;
+        String words = ownersWords(message);
+        return loaded == null || words.isEmpty() ? Optional.empty()
+                : Optional.of(guesses(new LanguageDetectorME(loaded), words).getFirst().language());
+    }
+
+    private static String ownersWords(String message) {
+        return AFTER_A_COLON.matcher(NOT_THE_OWNERS_WORDS.matcher(message).replaceAll(" ")).replaceFirst("").strip();
     }
 
     void load() {

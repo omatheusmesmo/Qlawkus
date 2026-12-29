@@ -59,6 +59,21 @@ class LocalWrittenLanguageTest {
         assertEquals(previous, LANGUAGE.of(message, previous).orElse(previous));
     }
 
+    @ParameterizedTest(name = "\"{1}\" is likely {0}")
+    @CsvSource(delimiter = '|', quoteCharacter = '^', value = {
+            "pt | roda o comando 'uptime' e me explica o resultado",
+            "en | run it again please" })
+    void aFirstMessageThatIsNotClearStillHasABestGuess(String language, String message) {
+        assertEquals(Optional.empty(), LANGUAGE.of(message, null));
+        assertEquals(Optional.of(language), LANGUAGE.likely(message));
+    }
+
+    @Test
+    void thereIsNoGuessWithoutTheOwnersWordsOrTheModel() {
+        assertEquals(Optional.empty(), LANGUAGE.likely("https://example.com/a"));
+        assertEquals(Optional.empty(), new LocalWrittenLanguage(new StartupWork()).likely("apaga o evento de amanhã"));
+    }
+
     @Test
     void theFirstMessageDoesNotWaitForTheModelToLoad() {
         CompletableFuture<Runnable> loading = new CompletableFuture<>();

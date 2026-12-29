@@ -130,7 +130,8 @@ pasted after a question in Portuguese, leaves the choice to the model, which fol
 when the first message arrives, and that message does not wait for it.
 
 The decision by the model stays for what the detector is not sure of, and only when something needs the
-code, such as the text of an approval card. A turn you did not start yourself,
+code, such as the text of an approval card. When the model names no language and none was known before, the card
+follows the detector's best guess, and the next message in another language still counts as a change. A turn you did not start yourself,
 such as a reminder or the rest of a task after you approve a call, does not wait for a
 decision either: the model follows your own words in the conversation. Live voice always waits for it,
 because the voice is chosen by the language.

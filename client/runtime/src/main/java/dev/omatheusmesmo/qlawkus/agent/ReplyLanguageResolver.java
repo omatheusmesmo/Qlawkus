@@ -32,19 +32,29 @@ public class ReplyLanguageResolver {
     private final Map<String, Known> conversations = new LinkedHashMap<>(16, 0.75f, true);
 
     /**
-     * The last language decided, the written message that came after it, which nothing has asked about yet, and
-     * whether the owner changed the language in this conversation.
+     * The last language decided, the written message that came after it, which nothing has asked about yet, whether
+     * the owner changed the language in this conversation, and whether the language is only a guess. A guess gives a
+     * card its words and lets the next change be noticed, and it is never told to a model or to the detector, which
+     * would take it for the language of the conversation.
      */
-    private record Known(String language, String undecided, boolean changed) {
+    private record Known(String language, String undecided, boolean changed, boolean guess) {
 
-        private static final Known NOTHING = new Known(null, null, false);
+        private static final Known NOTHING = new Known(null, null, false, false);
 
         Known decided(String code) {
-            return new Known(code, null, changed || language != null && !language.equals(code));
+            return new Known(code, null, changed || language != null && !language.equals(code), false);
         }
 
         Known undecided(String message) {
-            return new Known(language, message, changed);
+            return new Known(language, message, changed, guess);
+        }
+
+        Known guessed(String code) {
+            return new Known(code, null, changed, true);
+        }
+
+        String settled() {
+            return guess ? null : language;
         }
     }
 
@@ -64,7 +74,7 @@ public class ReplyLanguageResolver {
             remember(conversation, requested.language());
             return requested;
         }
-        String previous = lastDecided(conversation);
+        String previous = settled(conversation);
         if (requested.format() == AgentReplyStyle.Format.TEXT && recognizerHint == null && choices.isEmpty()) {
             return written(conversation, message, requested);
         }
@@ -94,12 +104,12 @@ public class ReplyLanguageResolver {
         }
         if (ProgramMessage.of(message).isPresent()) {
             Known known = known(conversation);
-            return known == null || known.undecided() != null ? requested
-                    : new AgentReplyStyle(requested.format(), known.language(), false);
+            return known == null || known.settled() == null || known.undecided() != null ? requested
+                    : new AgentReplyStyle(requested.format(), known.settled(), false);
         }
         String said = message.substring(0, Math.min(message.length(), MAX_MESSAGE_CHARS));
         Known known = Objects.requireNonNullElse(known(conversation), Known.NOTHING);
-        keep(conversation, writtenLanguage.of(said, known.language()).map(known::decided)
+        keep(conversation, writtenLanguage.of(said, known.settled()).map(known::decided)
                 .orElseGet(() -> known.undecided(said)));
         return requested;
     }
@@ -128,7 +138,7 @@ public class ReplyLanguageResolver {
     public String detectReplyLanguage(String conversation, String replyText) {
         if (replyText == null || replyText.isBlank())
             return null;
-        String previous = lastDecided(conversation);
+        String previous = settled(conversation);
         try {
             return normalize(decision.decide(replyText, null, previous, List.of(), null));
         } catch (RuntimeException failure) {
@@ -139,31 +149,46 @@ public class ReplyLanguageResolver {
 
     /**
      * The language of the conversation, deciding now on its last written message when nothing has yet. That is a call
-     * to the model, so a page that shows many conversations asks {@link #lastDecided}.
+     * to the model, so a page that shows many conversations asks {@link #lastDecided}. When the model names none and
+     * nothing was settled before, it is the best guess of {@link WrittenLanguage}.
      */
     public String settledLanguage(String conversation) {
         Known known = known(conversation);
         if (known == null || known.undecided() == null) {
             return known == null ? null : known.language();
         }
-        String selected;
+        String selected = null;
+        boolean failed = false;
         try {
-            selected = normalize(decision.decide(known.undecided(), null, known.language(), List.of(), null));
+            selected = normalize(decision.decide(known.undecided(), null, known.settled(), List.of(), null));
         } catch (RuntimeException failure) {
             Log.debug("Reply language decision unavailable; the conversation keeps its language");
-            return known.language();
+            failed = true;
         }
-        String language = selected == null ? known.language() : selected;
+        Known answered = selected != null ? known.decided(selected) : withoutTheModel(known, failed);
         synchronized (conversations) {
-            conversations.replace(conversation, known, known.decided(language));
+            conversations.replace(conversation, known, answered);
         }
-        return language;
+        return answered.language();
+    }
+
+    /** A language settled before stands, and a failed call about it is made again for the next card. */
+    private Known withoutTheModel(Known known, boolean failed) {
+        if (known.settled() != null) {
+            return failed ? known : known.decided(known.language());
+        }
+        return writtenLanguage.likely(known.undecided()).map(known::guessed).orElse(known);
     }
 
     /** The last language decided for the conversation, or {@code null}. Never calls the model. */
     public String lastDecided(String conversation) {
         Known known = known(conversation);
         return known == null ? null : known.language();
+    }
+
+    private String settled(String conversation) {
+        Known known = known(conversation);
+        return known == null ? null : known.settled();
     }
 
     private Known known(String conversation) {

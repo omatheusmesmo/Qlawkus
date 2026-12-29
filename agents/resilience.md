@@ -133,7 +133,9 @@ in about 1 of 10 such turns whatever the wording, and never when the language wa
 language back, and only on a message the detector is sure of: after a change, a loose "bom dia" or "obrigado" got its answer in the wrong language.
 The note states the fact and gives no order: with "Reply in ..." added, even with "unless the owner has asked for another language", the model
 dropped an earlier "always answer me in English" in 13 of 25 replies, and with the fact alone in none, with no loss in the other cases. `settledLanguage` asks the model about a message the detector could not place, when a card needs it, so do not call it on the path of every turn, nor
-from a page that shows many cards (`lastDecided` never calls the model). A message in `ProgramMessage` is
+from a page that shows many cards (`lastDecided` never calls the model). When that call names no language (the default model sometimes carries out the message instead) and nothing was
+settled before, the card takes `WrittenLanguage.likely`, right in 160 of the 228 first messages the detector is not sure of. It is kept as a guess: enough to
+notice the next change, and never passed on as the language of before, because the detector accepts that one at any margin and a wrong guess would confirm itself. A message in `ProgramMessage` is
 English and must not replace the owner's. Its turn makes no decision: with the owner's words in the conversation, the
 real model answered 30 of 30 such turns in the right one of four languages, and a sentence about it changed nothing. A new kind of message written by the program needs its constant there, which is also what keeps the
 fact reader away from it. Do not treat such a language as the language of the reply (a TTS path detects it from the reply text),
