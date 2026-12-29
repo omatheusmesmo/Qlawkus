@@ -1,14 +1,18 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
 import dev.langchain4j.agentic.Agent;
+import dev.langchain4j.agentic.declarative.RetrievalAugmentorSupplier;
 import dev.langchain4j.agentic.declarative.ToolProviderSupplier;
 import dev.langchain4j.agentic.declarative.ToolsSupplier;
+import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.SystemMessage;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.V;
 import dev.langchain4j.service.tool.ToolProvider;
+import dev.omatheusmesmo.qlawkus.cognition.ActiveMemoryAugmentor;
 import dev.omatheusmesmo.qlawkus.cognition.ClearContextTool;
+import dev.omatheusmesmo.qlawkus.cognition.ManageSkillTool;
 import dev.omatheusmesmo.qlawkus.cognition.RememberFactTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchMemoriesTool;
 import dev.omatheusmesmo.qlawkus.cognition.SearchTranscriptsTool;
@@ -32,6 +36,7 @@ import io.quarkus.arc.Arc;
  * <li>{@code @ToolProviderSupplier} -> QlawToolProvider (Google + dynamically discovered tools); the agent has no
  * per-tool/module coupling.</li>
  * <li>{@code @ToolsSupplier} -> the in-module cognition tools.</li>
+ * <li>{@code @RetrievalAugmentorSupplier} -> Active Memory, the same as {@link AgentService} has.</li>
  * </ul>
  */
 public interface QlawkusAgent {
@@ -46,6 +51,11 @@ public interface QlawkusAgent {
         return Arc.container().instance(QlawToolProvider.class).get();
     }
 
+    @RetrievalAugmentorSupplier
+    static RetrievalAugmentor activeMemory() {
+        return Arc.container().instance(ActiveMemoryAugmentor.class).get().get();
+    }
+
     @ToolsSupplier
     static Object[] cognitionTools() {
         return new Object[] {
@@ -55,7 +65,8 @@ public interface QlawkusAgent {
                 Arc.container().instance(SearchTranscriptsTool.class).get(),
                 Arc.container().instance(RememberFactTool.class).get(),
                 Arc.container().instance(ClearContextTool.class).get(),
-                Arc.container().instance(ViewSkillTool.class).get()
+                Arc.container().instance(ViewSkillTool.class).get(),
+                Arc.container().instance(ManageSkillTool.class).get()
         };
     }
 }

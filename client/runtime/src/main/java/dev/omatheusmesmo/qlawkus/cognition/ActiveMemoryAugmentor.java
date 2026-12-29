@@ -31,7 +31,7 @@ import io.quarkus.arc.Arc;
  * bounded chance to surface relevant memory before the reply is generated.
  *
  * <p>
- * Wired as the {@code retrievalAugmentor} of the agent AI service. Config-gated via
+ * Wired as the {@code retrievalAugmentor} of the agent AI service and of the declarative {@code QlawkusAgent}. Config-gated via
  * {@code qlawkus.agent.active-memory.*}; when disabled it injects nothing. When the
  * lookup fails the facts are chosen without vectors ({@link OutageRetriever}), and a failure of that too costs the
  * recalled facts and never the reply ({@link BestEffortRetriever}).
@@ -79,10 +79,10 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
             retriever = query -> List.of();
         }
         return DefaultRetrievalAugmentor.builder()
-                .contentRetriever(new BestEffortRetriever(new OutsideMemoryRetriever(new MeteredContentRetriever(
-                        new WorkerScopedRetriever(new ExpiredFactFilter(retriever),
+                .contentRetriever(new BestEffortRetriever(new QuestionRetriever(new OutsideMemoryRetriever(
+                        new MeteredContentRetriever(new WorkerScopedRetriever(new ExpiredFactFilter(retriever),
                                 Arc.container().instance(WorkerMemoryPolicy.class).get()),
-                        Arc.container().instance(AgentMeters.class).get()))))
+                                Arc.container().instance(AgentMeters.class).get())))))
                 .contentInjector(MEMORY_INJECTOR)
                 .build();
     }
