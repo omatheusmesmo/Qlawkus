@@ -24,7 +24,6 @@ import dev.langchain4j.model.chat.response.PartialToolCall;
 import dev.langchain4j.model.chat.response.PartialToolCallContext;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkiverse.langchain4j.ModelName;
 import io.quarkus.logging.Log;
 
 /**
@@ -72,9 +71,9 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
 
     @Inject
     public FallbackStreamingChatModel(
-            @ModelName("primary") StreamingChatModel delegate,
-            @ModelName("secondary") StreamingChatModel secondary,
-            @ModelName("fallback") StreamingChatModel fallback,
+            @ModelTier("primary") StreamingChatModel delegate,
+            @ModelTier("secondary") StreamingChatModel secondary,
+            @ModelTier("fallback") StreamingChatModel fallback,
             PrimaryChatGuard guard,
             SecondaryChatGuard secondaryGuard,
             ModelFallbackConfig config) {
@@ -85,7 +84,7 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
         this.secondaryGuard = secondaryGuard;
         this.config = config;
         this.windows = TierWindows.from(config);
-        Log.info("FallbackStreamingChatModel initialized with @ModelName(\"primary\") delegate");
+        Log.info("FallbackStreamingChatModel initialized with @ModelTier(\"primary\") delegate");
     }
 
     @Override

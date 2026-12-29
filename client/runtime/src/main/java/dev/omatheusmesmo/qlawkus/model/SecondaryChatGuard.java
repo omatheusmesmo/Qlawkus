@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.redaction.RedactionFailedException;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.smallrye.faulttolerance.api.TypedGuard;
@@ -39,6 +40,10 @@ import io.smallrye.faulttolerance.api.TypedGuard;
 @ApplicationScoped
 @Startup
 public class SecondaryChatGuard {
+
+    /** Failures that say nothing about the provider and that another tier would repeat. */
+    private static final List<Class<? extends Throwable>> NOT_THE_PROVIDER = List.of(ModelScope.BudgetExhausted.class,
+            AbandonedCallException.class, RedactionFailedException.class);
 
     static final int RETRIES = 1;
 
@@ -74,10 +79,10 @@ public class SecondaryChatGuard {
                 .requestVolumeThreshold(RETRIES + 1)
                 .failureRatio(1.0)
                 .delay(config.circuitBreakerResetTimeout().toMillis(), ChronoUnit.MILLIS)
-                .skipOn(List.of(ModelScope.BudgetExhausted.class, AbandonedCallException.class))
+                .skipOn(NOT_THE_PROVIDER)
                 .done()
                 .withFallback()
-                .skipOn(List.of(ModelScope.BudgetExhausted.class, AbandonedCallException.class))
+                .skipOn(NOT_THE_PROVIDER)
                 .handler(this::onFallback)
                 .done()
                 .build();

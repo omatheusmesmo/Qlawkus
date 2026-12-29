@@ -45,6 +45,9 @@ groups:
       - path: hardening
         file: hardening.adoc
         title: Hardening
+      - path: redaction
+        file: redaction.adoc
+        title: Hiding Values from the Provider
       - path: workspace-image
         file: workspace-image.adoc
         title: Workspace Image

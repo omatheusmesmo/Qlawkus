@@ -12,6 +12,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.messaging.MessagingLog;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.quarkus.arc.All;
 import io.quarkus.logging.Log;
 
@@ -20,11 +21,13 @@ public class TtsRouter {
 
     private final TtsConfig config;
     private final List<TtsClient> clients;
+    private final Redaction redaction;
 
     @Inject
-    public TtsRouter(TtsConfig config, @All List<TtsClient> clients) {
+    public TtsRouter(TtsConfig config, @All List<TtsClient> clients, Redaction redaction) {
         this.config = config;
         this.clients = clients;
+        this.redaction = redaction;
     }
 
     public boolean enabled() {
@@ -49,9 +52,11 @@ public class TtsRouter {
 
     /**
      * Synthesizes speech for the response text in the requested language,
-     * falling back to the configured default language when no provider matches.
+     * falling back to the configured default language when no provider matches. The reply already carries the real
+     * values, so they are hidden again here when {@code qlawkus.redaction} is on.
      */
-    public byte[] synthesize(String text, String language) {
+    public byte[] synthesize(String reply, String language) {
+        String text = redaction.hide(reply);
         TtsConfig.TtsProvider provider = resolveProvider(language);
         long startNanos = System.nanoTime();
         try {

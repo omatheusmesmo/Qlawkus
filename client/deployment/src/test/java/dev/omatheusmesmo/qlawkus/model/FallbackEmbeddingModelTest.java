@@ -21,6 +21,7 @@ import dev.langchain4j.exception.HttpException;
 import dev.langchain4j.exception.NonRetriableException;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -67,7 +68,8 @@ class FallbackEmbeddingModelTest {
     @Test
     void aRetiredModelFailsLoudlyInsteadOfReachingTheFallback() {
         AtomicInteger fallbackCalls = new AtomicInteger();
-        FallbackEmbeddingModel model = new FallbackEmbeddingModel(retiredPrimary(), counting(fallbackCalls), guard, config);
+        FallbackEmbeddingModel model = new FallbackEmbeddingModel(retiredPrimary(), counting(fallbackCalls), guard, config,
+                Redaction.disabled());
 
         NonRetriableException thrown = assertThrows(NonRetriableException.class, () -> model.embed("query"));
 

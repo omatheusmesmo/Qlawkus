@@ -1,0 +1,135 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-redaction-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-redaction-enabled[`+++qlawkus.redaction.enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.redaction.enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Replaces the values the detectors find with placeholders such as `++[++CARD_7Q2KM4XA++]++` in every request to a model provider: messages, tool results, retrieved memory and the text sent to be embedded.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_REDACTION_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_REDACTION_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++false+++`
+
+a| [[qlawkus-client_qlawkus-redaction-detectors]] [.property-path]##link:#qlawkus-client_qlawkus-redaction-detectors[`+++qlawkus.redaction.detectors+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.redaction.detectors+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The built-in detectors in use. `card` finds payment card numbers, `token` finds API keys and access tokens, `email` finds email addresses and `phone` finds international phone numbers.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_REDACTION_DETECTORS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_REDACTION_DETECTORS+++`
+endif::add-copy-button-to-env-var[]
+--
+a|list of `card`, `token`, `email`, `phone`
+|`+++card+++`, `+++token+++`
+
+a| [[qlawkus-client_qlawkus-redaction-patterns-name]] [.property-path]##link:#qlawkus-client_qlawkus-redaction-patterns-name[`+++qlawkus.redaction.patterns."name"+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.redaction.patterns."name"+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Your own patterns, for national ids, customer numbers or internal codes. The key names the pattern and becomes part of the placeholder: a letter followed by letters, digits or underscores. The value is a Java regular expression.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_REDACTION_PATTERNS__NAME_+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_REDACTION_PATTERNS__NAME_+++`
+endif::add-copy-button-to-env-var[]
+--
+|Map<String,String>
+|
+
+a| [[qlawkus-client_qlawkus-redaction-restore-in-replies]] [.property-path]##link:#qlawkus-client_qlawkus-redaction-restore-in-replies[`+++qlawkus.redaction.restore-in-replies+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.redaction.restore-in-replies+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Puts the real values back into what the model writes, so you read the address and not its placeholder. With `false` the placeholder stays in the reply, and in the facts and journals written from it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_REDACTION_RESTORE_IN_REPLIES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_REDACTION_RESTORE_IN_REPLIES+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
+a| [[qlawkus-client_qlawkus-redaction-budget]] [.property-path]##link:#qlawkus-client_qlawkus-redaction-budget[`+++qlawkus.redaction.budget+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.redaction.budget+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The longest time the detectors may take on one request. A request that takes longer is not sent.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_REDACTION_BUDGET+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_REDACTION_BUDGET+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-redaction[icon:question-circle[title=More information about the Duration format]]
+|`+++500MS+++`
+
+|===
+
+ifndef::no-duration-note[]
+[NOTE]
+[id=duration-note-anchor-qlawkus-client_qlawkus-redaction]
+.About the Duration format
+====
+To write duration values, use the standard `java.time.Duration` format.
+See the link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html#parse(java.lang.CharSequence)[Duration#parse() Java API documentation] for more information.
+
+You can also use a simplified format, starting with a number:
+
+* If the value is only a number, it represents time in seconds.
+* If the value is a number followed by `ms`, it represents time in milliseconds.
+
+In other cases, the simplified format is translated to the `java.time.Duration` format for parsing:
+
+* If the value is a number followed by `h`, `m`, or `s`, it is prefixed with `PT`.
+* If the value is a number followed by `d`, it is prefixed with `P`.
+====
+endif::no-duration-note[]

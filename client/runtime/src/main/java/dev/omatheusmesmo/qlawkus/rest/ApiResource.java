@@ -52,7 +52,6 @@ import dev.omatheusmesmo.qlawkus.session.SessionRequest;
 import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.session.UnknownSessionException;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkus.security.Authenticated;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
@@ -147,9 +146,9 @@ public class ApiResource {
             return verificationNotice.append(conversation, agentService.chatSync(conversation, message));
         } catch (RuntimeException e) {
             if (!ConversationId.isCrew(conversation)) {
-                Optional<CompactionException> compaction = ModelProblems.compactionException(e);
-                if (compaction.isPresent()) {
-                    return ModelProblems.handleOwnerCompactionOverflow(conversation, compaction.get());
+                Optional<String> reply = ModelProblems.ownerReply(conversation, e);
+                if (reply.isPresent()) {
+                    return reply.get();
                 }
             }
             throw e;

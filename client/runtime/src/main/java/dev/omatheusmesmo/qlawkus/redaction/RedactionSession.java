@@ -2,23 +2,23 @@ package dev.omatheusmesmo.qlawkus.redaction;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.BinaryOperator;
 
 /**
- * Replaces sensitive values with placeholders such as {@code [CARD_1]}. The same value always gets the same
- * placeholder for the life of the session, so a conversation stays readable after redaction. Detectors run
- * under a time budget: a pattern that backtracks catastrophically ends in a {@link RedactionTimeoutException}
- * instead of hanging the caller.
+ * Replaces sensitive values with placeholders in the texts of one request. The detectors share one time budget, counted
+ * from the first text, however many texts there are: a pattern that backtracks catastrophically ends in a
+ * {@link RedactionTimeoutException} instead of hanging the caller.
  *
  * <p>
  * A session is not thread-safe.
  */
 public final class RedactionSession {
-
-    public static final Duration DEFAULT_BUDGET = Duration.ofMillis(500);
 
     private static final Comparator<Match> EARLIEST_THEN_LONGEST = Comparator
             .comparingInt((Match match) -> match.span().start())
@@ -28,15 +28,18 @@ public final class RedactionSession {
 
     private final Duration budget;
 
-    private final Map<String, String> placeholders = new HashMap<>();
+    private final BinaryOperator<String> placeholder;
 
-    private final Map<String, Integer> counters = new HashMap<>();
+    private final Map<String, String> originals = new HashMap<>();
 
-    public RedactionSession(List<Detector> detectors) {
-        this(detectors, DEFAULT_BUDGET);
-    }
+    private final Map<String, Integer> replaced = new TreeMap<>();
 
-    public RedactionSession(List<Detector> detectors, Duration budget) {
+    private long deadlineNanos;
+
+    private boolean started;
+
+    /** @param placeholder gives the placeholder for the name of a detector and the value it found */
+    public RedactionSession(List<Detector> detectors, Duration budget, BinaryOperator<String> placeholder) {
         if (detectors == null || detectors.isEmpty()) {
             throw new IllegalArgumentException("A redaction session needs at least one detector");
         }
@@ -45,6 +48,19 @@ public final class RedactionSession {
         }
         this.detectors = List.copyOf(detectors);
         this.budget = budget;
+        this.placeholder = placeholder;
+    }
+
+    /** How many values each detector had replaced, by the name of the detector. */
+    public Map<String, Integer> replaced() {
+        return Collections.unmodifiableMap(replaced);
+    }
+
+    /** The value behind each placeholder. One that stands for two different values is left out. */
+    Map<String, String> originals() {
+        Map<String, String> known = new HashMap<>(originals);
+        known.values().removeIf(String::isEmpty);
+        return known;
     }
 
     public String redact(String text) {
@@ -66,11 +82,13 @@ public final class RedactionSession {
     }
 
     private List<Match> findAll(String text) {
+        if (!started) {
+            started = true;
+            deadlineNanos = System.nanoTime() + budget.toNanos();
+        }
         List<Match> matches = new ArrayList<>();
         for (Detector detector : detectors) {
-            long budgetMillis = budget.toMillis();
-            CharSequence guarded = new DeadlineCharSequence(text, System.nanoTime() + budget.toNanos(),
-                    detector.name(), budgetMillis);
+            CharSequence guarded = new DeadlineCharSequence(text, deadlineNanos, detector.name(), budget.toMillis());
             try {
                 for (Span span : detector.find(guarded)) {
                     matches.add(new Match(detector.name(), span));
@@ -98,8 +116,10 @@ public final class RedactionSession {
     }
 
     private String placeholderFor(String detectorName, String value) {
-        return placeholders.computeIfAbsent(detectorName + '\u0000' + value,
-                key -> "[" + detectorName + "_" + counters.merge(detectorName, 1, Integer::sum) + "]");
+        String replacement = placeholder.apply(detectorName, value);
+        originals.merge(replacement, value, (known, other) -> known.equals(other) ? known : "");
+        replaced.merge(detectorName, 1, Integer::sum);
+        return replacement;
     }
 
     private record Match(String detectorName, Span span) {

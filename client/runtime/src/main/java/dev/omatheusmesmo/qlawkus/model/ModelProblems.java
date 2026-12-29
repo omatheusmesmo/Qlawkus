@@ -7,6 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import dev.omatheusmesmo.qlawkus.redaction.RedactionFailedException;
 import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkus.logging.Log;
 
@@ -45,6 +46,10 @@ public final class ModelProblems {
     public static String explain(Throwable failure) {
         if (ModelTimeoutException.isTimeout(failure)) {
             return TIMEOUT_CAUSE + " " + TIMEOUT_ACTION;
+        }
+        Optional<RedactionFailedException> redaction = RedactionFailedException.in(failure);
+        if (redaction.isPresent()) {
+            return redaction.get().getMessage();
         }
         String cause = Problems.describe(failure) + ".";
         Integer status = Problems.httpStatus(failure);
@@ -146,9 +151,23 @@ public final class ModelProblems {
      * Logs the safe {@code memoryId} and token-size summary of an owner {@link CompactionException}
      * (never message text) and returns a clear, actionable reply for the owner.
      */
-    public static String handleOwnerCompactionOverflow(String memoryId, CompactionException compaction) {
+    static String handleOwnerCompactionOverflow(String memoryId, CompactionException compaction) {
         Log.warnf("Compaction overflow for conversation=%s: %s", memoryId, compaction.getMessage());
         return COMPACTION_OVERFLOW_REPLY;
+    }
+
+    /**
+     * What to answer the owner instead of failing the turn, when the failure is one only the owner can act on: a
+     * conversation that does not fit, or values that could not be hidden from the provider.
+     */
+    public static Optional<String> ownerReply(String memoryId, Throwable failure) {
+        Optional<CompactionException> compaction = compactionException(failure);
+        if (compaction.isPresent()) {
+            return Optional.of(handleOwnerCompactionOverflow(memoryId, compaction.get()));
+        }
+        Optional<RedactionFailedException> redaction = RedactionFailedException.in(failure);
+        redaction.ifPresent(cause -> Log.warnf("Request not sent for conversation=%s: %s", memoryId, cause.getMessage()));
+        return redaction.map(Throwable::getMessage);
     }
 
     private static boolean saysContextTooLong(String message) {

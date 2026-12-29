@@ -24,7 +24,6 @@ import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkiverse.langchain4j.compaction.CompactionException;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
@@ -178,9 +177,9 @@ public class AgentStream {
             lifecycle.afterTurn(conversationId);
             permit.release();
             if (!ConversationId.isCrew(conversationId)) {
-                Optional<CompactionException> compaction = ModelProblems.compactionException(e);
-                if (compaction.isPresent()) {
-                    return compactionOverflowEvents(conversationId, compaction.get(), turn);
+                Optional<String> reply = ModelProblems.ownerReply(conversationId, e);
+                if (reply.isPresent()) {
+                    return answered(reply.get(), turn);
                 }
             }
             throw e;
@@ -208,15 +207,13 @@ public class AgentStream {
                     lifecycle.afterTurn(conversationId);
                     permit.release();
                 })
-                .onFailure(failure -> !ConversationId.isCrew(conversationId)
-                        && ModelProblems.compactionException(failure).isPresent())
-                .recoverWithMulti(failure -> compactionOverflowEvents(
-                        conversationId, ModelProblems.compactionException(failure).orElseThrow(), turn));
+                .onFailure(failure -> !ConversationId.isCrew(conversationId))
+                .recoverWithMulti(failure -> ModelProblems.ownerReply(conversationId, failure)
+                        .map(reply -> answered(reply, turn))
+                        .orElseGet(() -> Multi.createFrom().failure(failure)));
     }
 
-    private static Multi<AgentEvent> compactionOverflowEvents(
-            String conversationId, CompactionException compaction, Turn turn) {
-        String reply = ModelProblems.handleOwnerCompactionOverflow(conversationId, compaction);
+    private static Multi<AgentEvent> answered(String reply, Turn turn) {
         return Multi.createFrom().items(new AgentEvent.Text(reply), turn.done().getFirst());
     }
 

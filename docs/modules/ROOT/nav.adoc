@@ -24,6 +24,7 @@
 * xref:secrets.adoc[Secrets]
 * xref:threat-model.adoc[Threat Model]
 * xref:hardening.adoc[Hardening]
+* xref:redaction.adoc[Hiding Values from the Provider]
 * xref:workspace-image.adoc[Workspace Image]
 * xref:operations.adoc[Operations]
 * xref:brand.adoc[Brand]

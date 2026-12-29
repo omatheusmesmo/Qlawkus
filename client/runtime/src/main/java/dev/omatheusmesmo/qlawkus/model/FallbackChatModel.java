@@ -17,7 +17,6 @@ import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import io.quarkiverse.langchain4j.ModelName;
 import io.quarkus.logging.Log;
 
 /**
@@ -51,9 +50,9 @@ public class FallbackChatModel implements ChatModel {
 
     @Inject
     public FallbackChatModel(
-            @ModelName("primary") ChatModel delegate,
-            @ModelName("secondary") ChatModel secondary,
-            @ModelName("fallback") ChatModel fallback,
+            @ModelTier("primary") ChatModel delegate,
+            @ModelTier("secondary") ChatModel secondary,
+            @ModelTier("fallback") ChatModel fallback,
             PrimaryChatGuard guard,
             SecondaryChatGuard secondaryGuard,
             ModelFallbackConfig config) {
@@ -64,7 +63,7 @@ public class FallbackChatModel implements ChatModel {
         this.secondaryGuard = secondaryGuard;
         this.config = config;
         this.windows = TierWindows.from(config);
-        Log.info("FallbackChatModel initialized with @ModelName(\"primary\") delegate");
+        Log.info("FallbackChatModel initialized with @ModelTier(\"primary\") delegate");
     }
 
     @Override

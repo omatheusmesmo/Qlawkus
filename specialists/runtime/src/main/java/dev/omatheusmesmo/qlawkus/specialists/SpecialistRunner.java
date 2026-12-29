@@ -20,9 +20,9 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
+import dev.omatheusmesmo.qlawkus.model.ModelTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
-import io.quarkiverse.langchain4j.ModelName;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import io.quarkus.virtual.threads.VirtualThreads;
@@ -51,8 +51,8 @@ class SpecialistRunner {
     private final Semaphore slots = new Semaphore(2);
 
     SpecialistRunner(SpecialistCatalog catalog, @VirtualThreads ExecutorService executor, ChatModel standard,
-            @ModelName("primary") ChatModel primary, @ModelName("secondary") ChatModel secondary,
-            @ModelName("fallback") ChatModel fallback, SecretRedactor redactor, SpecialistsConfig config) {
+            @ModelTier("primary") ChatModel primary, @ModelTier("secondary") ChatModel secondary,
+            @ModelTier("fallback") ChatModel fallback, SecretRedactor redactor, SpecialistsConfig config) {
         this.catalog = catalog;
         this.executor = executor;
         this.standard = standard;

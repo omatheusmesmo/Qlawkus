@@ -61,7 +61,7 @@ Give each account the least it needs: a fine-grained GitHub token for the reposi
 * Set `QLAWKUS_SECRETS_KEYSTORE_PASSWORD` yourself. The generated password sits on the same volume as the keystore, so a copy of the volume holds both.
 * Only the keystore is encrypted. Facts, journals and transcripts are plain files: encrypt the disk and the backups (see xref:storage.adoc[Storage]).
 * `qlawkus.debug-history.capture-text` keeps excerpts of the conversation in the database. It is off, so leave it off.
-* The model provider receives every request in full. For work that must not leave the machine, use a local model.
+* The model provider receives every request in full. Set `qlawkus.redaction.enabled=true` to replace card numbers, keys and the values you choose before a request leaves (see xref:redaction.adoc[Hiding Values from the Provider]). For work that must not leave the machine, use a local model.
 
 == Keep it that way
 

@@ -6,6 +6,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.langchain4j.model.decision.DecisionModel;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.quarkiverse.langchain4j.ModelName;
 import io.smallrye.common.annotation.Identifier;
 
@@ -23,11 +24,12 @@ class DecisionProviders {
 
     @Inject
     DecisionProviders(NvidiaDecisionConfig nvidia, @Identifier("nvidia-turn-gate") NvidiaDecisionModel nvidiaModel,
-            OllamaDecisionConfig ollama, @ModelName(OllamaDecisionModelName.NAME) DecisionModel ollamaModel) {
+            OllamaDecisionConfig ollama, @ModelName(OllamaDecisionModelName.NAME) DecisionModel ollamaModel,
+            Redaction redaction) {
         this.nvidia = nvidia;
         this.nvidiaModel = nvidiaModel;
         this.ollama = ollama;
-        this.ollamaModel = ollamaModel;
+        this.ollamaModel = redaction.enabled() ? new RedactingDecisionModel(ollamaModel, redaction) : ollamaModel;
     }
 
     Optional<DecisionProvider> active() {

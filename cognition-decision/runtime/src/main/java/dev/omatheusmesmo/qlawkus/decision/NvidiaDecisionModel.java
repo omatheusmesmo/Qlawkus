@@ -27,6 +27,7 @@ import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatResponseMetadata;
 import dev.omatheusmesmo.qlawkus.cognition.gate.DecisionAnswerException;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
+import dev.omatheusmesmo.qlawkus.redaction.Redaction;
 import io.smallrye.common.annotation.Identifier;
 
 /** A text yes/no DecisionModel backed by NVIDIA NIM chat-completion token probabilities. */
@@ -42,18 +43,21 @@ public class NvidiaDecisionModel implements DecisionModel {
 
     private final Optional<ChatModel> chat;
     private final String model;
+    private final Redaction redaction;
 
     @Inject
-    NvidiaDecisionModel(NvidiaDecisionConfig config, Config runtime) {
+    NvidiaDecisionModel(NvidiaDecisionConfig config, Config runtime, Redaction redaction) {
+        this.redaction = redaction;
         this.model = config.model();
         this.chat = config.enabled() ? key(config, runtime).map(key -> createChatModel(config, key)) : Optional.empty();
     }
 
     NvidiaDecisionModel(ChatModel chat) {
-        this(chat, "test-model");
+        this(chat, "test-model", Redaction.disabled());
     }
 
-    NvidiaDecisionModel(ChatModel chat, String model) {
+    NvidiaDecisionModel(ChatModel chat, String model, Redaction redaction) {
+        this.redaction = redaction;
         this.chat = Optional.of(chat);
         this.model = model;
     }
@@ -77,7 +81,7 @@ public class NvidiaDecisionModel implements DecisionModel {
         if (question.noWhen() != null) {
             prompt.append("\nNo when: ").append(question.noWhen());
         }
-        prompt.append("\n\nExchange:\n").append(input.text());
+        prompt.append("\n\nExchange:\n").append(redaction.hide(input.text()));
         var classifier = chat
                 .orElseThrow(() -> new IllegalStateException("The NVIDIA decision model is disabled or its key is missing"));
         var response = classifier.chat(ChatRequest.builder().messages(CLASSIFIER, UserMessage.from(prompt.toString())).build());

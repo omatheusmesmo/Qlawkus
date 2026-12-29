@@ -22,7 +22,7 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
-import io.quarkiverse.langchain4j.ModelName;
+import dev.omatheusmesmo.qlawkus.model.ModelTier;
 
 @ApplicationScoped
 public class ModelAttachmentChat implements AttachmentChat {
@@ -46,8 +46,8 @@ public class ModelAttachmentChat implements AttachmentChat {
     private final ChatModel fallback;
 
     public ModelAttachmentChat(AttachmentsConfig config, ChatModel textModel,
-            @ModelName("primary") ChatModel primary, @ModelName("secondary") ChatModel secondary,
-            @ModelName("fallback") ChatModel fallback) {
+            @ModelTier("primary") ChatModel primary, @ModelTier("secondary") ChatModel secondary,
+            @ModelTier("fallback") ChatModel fallback) {
         this.config = config;
         this.textModel = textModel;
         this.primary = primary;
