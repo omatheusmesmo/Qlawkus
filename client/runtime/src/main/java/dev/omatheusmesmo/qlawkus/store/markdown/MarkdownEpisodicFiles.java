@@ -43,7 +43,7 @@ public class MarkdownEpisodicFiles {
     public void write(LocalDate date, String summary, int messageCount) {
         try {
             Files.createDirectories(root);
-            Files.writeString(root.resolve(date + ".md"), render(date, summary, messageCount),
+            Files.writeString(root.resolve(date + ".md"), render(date, summary, messageCount, Instant.now()),
                     StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to write journal " + date, e);
@@ -102,13 +102,16 @@ public class MarkdownEpisodicFiles {
         }
     }
 
-    private String render(LocalDate date, String summary, int messageCount) {
+    /** A journal as this backend writes it. */
+    public static String render(LocalDate date, String summary, int messageCount, Instant createdAt) {
         StringBuilder sb = new StringBuilder();
         sb.append(DELIMITER).append('\n');
         Map<String, String> frontmatter = new LinkedHashMap<>();
         frontmatter.put("date", date.toString());
         frontmatter.put("messageCount", Integer.toString(messageCount));
-        frontmatter.put("createdAt", Instant.now().toString());
+        if (createdAt != null) {
+            frontmatter.put("createdAt", createdAt.toString());
+        }
         frontmatter.forEach((key, value) -> sb.append(key).append(": ").append(value).append('\n'));
         sb.append(DELIMITER).append("\n\n");
         sb.append(summary == null ? "" : summary.strip()).append('\n');

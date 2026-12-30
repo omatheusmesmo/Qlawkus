@@ -45,6 +45,11 @@ public final class KeystoreSecretConfigSourceFactory implements ConfigSourceFact
     private static final Pattern QUOTED_DATASOURCE = Pattern
             .compile("(quarkus\\.(?:datasource|flyway|hibernate-orm))\\.\"([a-z0-9]+)\"(\\..*)?");
 
+    /** Whether a config source with this name is the keystore. The source wraps {@link #NAME} in text of its own. */
+    public static boolean isKeystore(String sourceName) {
+        return sourceName != null && sourceName.contains(NAME);
+    }
+
     @Override
     public Iterable<ConfigSource> getConfigSources(ConfigSourceContext context) {
         Map<String, String> secrets = storedSecrets(context);

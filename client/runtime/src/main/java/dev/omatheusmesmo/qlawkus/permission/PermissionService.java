@@ -346,6 +346,11 @@ public class PermissionService {
         return new Explanation(tool, resolution.group(), resolution.accessClass(), level, List.copyOf(reasons));
     }
 
+    /** What the owner changed on top of the configuration, in the layout of {@link PermissionStateFile}. */
+    public ObjectNode changesByTheOwner() {
+        return PermissionStateFile.tree(policy.runtime());
+    }
+
     /** The whole matrix as it stands now. */
     public PermissionOverview overview() {
         PermissionMatrix matrix = policy.matrix();

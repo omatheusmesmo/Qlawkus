@@ -22,7 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
  * whole number of seconds is read too. Unknown fields are ignored; a missing status, lifetime, activity time
  * or binding list takes its default, while a missing id, kind or creation time refuses the record.
  */
-final class SessionJson {
+public final class SessionJson {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
@@ -30,6 +30,10 @@ final class SessionJson {
     }
 
     static String write(Session session) {
+        return MAPPER.writeValueAsString(tree(session));
+    }
+
+    public static ObjectNode tree(Session session) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("id", session.id());
         node.put("kind", session.kind().name());
@@ -51,7 +55,7 @@ final class SessionJson {
             entry.put("chatId", binding.chatId());
             entry.put("threadId", binding.threadId());
         }
-        return MAPPER.writeValueAsString(node);
+        return node;
     }
 
     static Session read(String json) {

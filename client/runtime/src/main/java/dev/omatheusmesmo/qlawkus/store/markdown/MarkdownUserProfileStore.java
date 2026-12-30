@@ -74,16 +74,20 @@ public class MarkdownUserProfileStore implements UserProfileStore {
 
     @Override
     public void save(UserProfile profile) {
-        String content = DELIMITER + "\n"
-                + "name: " + (profile.name == null ? "" : profile.name) + "\n"
-                + DELIMITER + "\n\n"
-                + (profile.profile == null ? "" : profile.profile.strip()) + "\n";
         try {
             Files.createDirectories(root);
-            Files.writeString(root.resolve(FILE), content, StandardCharsets.UTF_8);
+            Files.writeString(root.resolve(FILE), render(profile), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to write " + root.resolve(FILE), e);
         }
+    }
+
+    /** The owner as this store writes them. */
+    public static String render(UserProfile profile) {
+        return DELIMITER + "\n"
+                + "name: " + (profile.name == null ? "" : profile.name) + "\n"
+                + DELIMITER + "\n\n"
+                + (profile.profile == null ? "" : profile.profile.strip()) + "\n";
     }
 
     @Override

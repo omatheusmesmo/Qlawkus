@@ -147,6 +147,11 @@ public class HybridFactStore implements FactStore {
     }
 
     @Override
+    public List<FactView> listAll() {
+        return FactListing.withoutTranscripts(embeddingRepository.factsFrom(null).stream());
+    }
+
+    @Override
     public Optional<FactView> get(String id) {
         return embeddingRepository.fact(id);
     }

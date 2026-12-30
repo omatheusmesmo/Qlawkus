@@ -67,7 +67,12 @@ public class MarkdownFeedbackStore implements FeedbackStore {
 
     @Override
     public List<ReplyFeedback> list(FeedbackQuery query) {
-        return all().stream().filter(query::matches).sorted(LAST_CHANGED_FIRST).limit(query.limit()).toList();
+        return listAll().stream().filter(query::matches).limit(query.limit()).toList();
+    }
+
+    @Override
+    public List<ReplyFeedback> listAll() {
+        return all().stream().sorted(LAST_CHANGED_FIRST).toList();
     }
 
     @Override

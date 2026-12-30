@@ -22,6 +22,9 @@ public interface FeedbackStore {
     /** The marks the query asks for, the one changed last first. */
     List<ReplyFeedback> list(FeedbackQuery query);
 
+    /** Every mark in the order of {@link #list}, in one read. */
+    List<ReplyFeedback> listAll();
+
     /** Saves the mark in place of the one this turn had. */
     void save(ReplyFeedback feedback);
 

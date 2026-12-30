@@ -149,6 +149,16 @@ Re-measure that gap whenever the embedding model changes: a new model with a low
 
 `SessionStore` (`client/runtime/.../store`) keeps one record per conversation: its kind, status, lifetime, summary and bindings. Markdown writes `<state root>/sessions/<id>.json` through `SessionJson` (tree model, no reflection) with a unique temporary file and an atomic move; pgvector and hybrid use the `session` and `session_binding` tables (`V14`) through `SessionRepository`, and always read the files as well, so switching backends keeps what the files hold. A conversation with no record is answered by `LegacySessions` without writing, so an upgrade changes nothing on disk. The rules (which copy wins, what `list` leaves out, why readiness does not probe it yet) are in [sessions.md](sessions.md).
 
+## Export
+
+`GET /api/admin/export` (`client/runtime/.../export`) is one zip, documented in `site/content/storage.adoc`.
+
+- A part is a bean that implements `ExportPart` and reads through the store SPIs, never one per backend, so the archive is the same on every one. An optional module adds its part by adding a bean.
+- `ExportSink` is the only way into the zip and masks everything that goes through it, JSON value by value so that a mask never breaks a document. A writer must not build JSON as text and hand it over as such.
+- `SecretRedactor` alone is not enough here: it knows the shell secrets and the shapes of tokens. `InstanceSecrets` adds the value of every property that `SecretPropertyCatalog` calls a secret and everything in the keystore.
+- The manifest is written last, because the status of the response is already sent when a later part fails.
+- Changing the meaning of a field, or removing one, needs a new `FORMAT_VERSION`; adding a part or a field does not.
+
 ## Runtime backend
 
 One build serves the files-only quickstart and a Postgres deployment, so the store is chosen when the app boots (`site/content/storage.adoc` is the user-facing page).

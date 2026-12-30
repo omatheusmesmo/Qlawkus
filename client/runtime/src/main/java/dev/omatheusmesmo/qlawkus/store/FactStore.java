@@ -77,6 +77,9 @@ public interface FactStore {
     /** The stored facts of every source the query asks for, expired ones included, read without the embedding model. */
     FactPage list(FactQuery query);
 
+    /** What {@link #list} would page through without a filter, in one read. */
+    List<FactView> listAll();
+
     /** The fact with this id ({@link FactChunker#factId}), whatever its source. */
     Optional<FactView> get(String id);
 

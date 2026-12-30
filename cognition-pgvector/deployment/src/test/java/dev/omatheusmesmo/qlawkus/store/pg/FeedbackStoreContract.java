@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +53,15 @@ abstract class FeedbackStoreContract {
 
         assertEquals(List.of(changed), store().list(ALL));
         assertEquals(List.of(), store().list(new FeedbackQuery(Rating.HELPFUL, null, 50)));
+    }
+
+    @Test
+    void allMarksAreListedBeyondThePageOfTheApi() {
+        List<ReplyFeedback> marks = IntStream.rangeClosed(1, FeedbackQuery.MAX_LIMIT + 1)
+                .mapToObj(second -> mark("task-1", Rating.HELPFUL, AT.plusSeconds(second))).toList();
+        marks.forEach(store()::save);
+
+        assertEquals(marks.reversed(), store().listAll());
     }
 
     @Test

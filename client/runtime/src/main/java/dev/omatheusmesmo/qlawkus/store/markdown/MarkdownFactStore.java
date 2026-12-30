@@ -372,6 +372,11 @@ public class MarkdownFactStore implements FactStore {
     }
 
     @Override
+    public List<FactView> listAll() {
+        return FactListing.withoutTranscripts(files.loadAll().stream().map(MarkdownFactStore::view));
+    }
+
+    @Override
     public Optional<FactView> get(String id) {
         return files.loadAll().stream().map(MarkdownFactStore::view).filter(fact -> fact.id().equals(id)).findFirst();
     }

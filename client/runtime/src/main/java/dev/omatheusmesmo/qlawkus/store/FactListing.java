@@ -42,14 +42,21 @@ public final class FactListing {
     /** The page the query asks for. A text that is stored twice is one fact. */
     public static FactPage page(Stream<FactView> stored, FactQuery query) {
         String wanted = query.text() == null ? "" : plain(query.text());
-        Set<String> seen = new HashSet<>();
-        List<FactView> matching = stored
-                .filter(fact -> fromSource(fact, query.source()) && plain(fact.text()).contains(wanted))
-                .sorted(NEWEST_FIRST)
-                .filter(fact -> seen.add(fact.id()))
-                .toList();
+        List<FactView> matching = all(stored
+                .filter(fact -> fromSource(fact, query.source()) && plain(fact.text()).contains(wanted)));
         List<FactView> page = matching.stream().skip((long) query.page() * query.size()).limit(query.size()).toList();
         return new FactPage(page, query.page(), query.size(), matching.size());
+    }
+
+    /** The facts newest first, each one once. */
+    private static List<FactView> all(Stream<FactView> facts) {
+        Set<String> seen = new HashSet<>();
+        return facts.sorted(NEWEST_FIRST).filter(fact -> seen.add(fact.id())).toList();
+    }
+
+    /** Every fact but the transcripts, newest first. */
+    public static List<FactView> withoutTranscripts(Stream<FactView> stored) {
+        return all(stored.filter(fact -> fromSource(fact, null)));
     }
 
     private static boolean fromSource(FactView fact, String source) {

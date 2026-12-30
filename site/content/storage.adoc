@@ -181,6 +181,39 @@ Then open the console Overview: Health reads `UP` once the stores are readable, 
 
 On a `hybrid` build the markdown files are the source of truth for facts, journals and skills, so those come back from `workspace.tgz` alone: the boot-time reconcile (see below) rebuilds their Postgres mirror. The persona, the owner profile and working memory stay in Postgres only on that backend, and the Google credentials and Brag documents have no file form, so keep the dumps too. `./run.sh migrate-postgres` is a separate tool, for moving data out of an old PostgreSQL 17 volume.
 
+=== Export the state as readable files
+
+`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. It is not a replacement for the backup above: there is no import yet, and only a copy of a stopped agent is from a single moment.
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -o qlawkus.zip http://localhost:8080/api/admin/export
+curl -u qlawkus:$PASSWORD -o qlawkus.zip "http://localhost:8080/api/admin/export?include=conversations"
+----
+
+[cols="1,2,3",options="header"]
+|===
+|Part |Entries |What they hold
+
+|`persona` |`soul.md` |Front matter with `name` and `mood`, then the identity, the line `+<!-- qlawkus:current-state -->+` and the current state.
+|`owner` |`owner.md` |Front matter with your `name`, then the profile. Left out while both are empty.
+|`facts` |`facts.jsonl` |One fact per line: `text`, `source`, `origin`, `savedAt`, `validUntil`. The copies of journals that are kept only for search are not repeated here.
+|`journals` |`<date>.md` |One journal per day: front matter with `date`, `messageCount` and `createdAt`, then the text.
+|`skills` |`<name>/SKILL.md`, `<name>/scripts/`, `skills.json` |Every skill except the ones shipped with Qlawkus. `SKILL.md` has front matter with `name` and `description`, then the steps. `skills.json` has, by name, the `state`, `creator`, `pinned`, `uses`, `createdAt` and `lastActiveAt` of each, and the `origin` of an installed one. Scripts exist only on the `markdown` and `hybrid` backends.
+|`tasks` |`<id>.json` |One scheduled task each: `id`, `memoryId` (the conversation it belongs to), `destination` (`providerId`, `chatId`, `threadId`), `task`, `cron`, `oneShot`, `createdAt`, `status`, and `crewTemplate` with `crewValues` when it starts a crew.
+|`feedback` |`feedback.jsonl` |One mark on a reply per line: `turnId`, `conversationId`, `rating`, `note`, `recalledFactIds`, `skills`, `createdAt` and `updatedAt`. The reply itself is not here.
+|`settings` |`runtime.json`, `build.json`, `permissions.json` |What you changed in the console: runtime settings and settings that wait for a rebuild, each as names with values, and tool permissions (`preset`, and the levels under `defaults`, `groups` and `tools`). Settings from environment variables belong to the place the agent runs in, so they are not here.
+|`conversations` |`<id>/session.json`, `<id>/messages.jsonl` |Your conversations and the ones of scheduled tasks. `session.json` has the `id`, `kind`, `status`, `title`, `summary`, times and `bindings` to chats, and `messages.jsonl` one message per line as LangChain4j writes it, with a `type`. Only with `include=conversations`, because they hold what tools answered, such as the text of an email. Archived conversations and crew workers are not included.
+|===
+
+The last entry is `manifest.json`: `formatVersion` (now `1`), `qlawkusVersion`, `backend`, `createdAt` and, for each of the `parts`, how many entries it has and when it was read. *An archive without a manifest is not complete*: the download starts before everything is read, so a failure halfway can only cut it short.
+
+*Secrets stay out of the archive.* The settings that hold one are never written. Every value that this instance knows as a secret (keys and passwords from the environment, the configuration or the keystore) is replaced by `[redacted]` wherever it appears, and so is any text with the shape of a known token. The manifest names the settings that hold a secret (`secretSettings`, never the value), the entries in which something was `masked`, and the binary files that were `leftOut` because they contain one. A secret that is an ordinary word masks that word everywhere. One of fewer than eight characters is not looked for in what the agent wrote, because it would mask parts of ordinary words, so use longer passwords. Embeddings are not included either, because they can be computed again.
+
+Every text file is UTF-8, every time is ISO 8601 in UTC, and every line of a `.jsonl` file is one JSON object. A reader should refuse a `formatVersion` higher than the one it knows and ignore parts, entries and fields it does not know: new ones can appear without a new version.
+
+The archive still holds personal data, so keep it as carefully as the backup. The agent keeps working during an export: each file is whole, but two parts can be some moments apart.
+
 == Switching backends: reconcile and migrate
 
 The backend is chosen at boot, so changing it is a restart, not a rebuild: set it from the console wizard's Storage step, or with `QLAWKUS_COGNITION_BACKEND` and the `QUARKUS_DATASOURCE_*` variables. Because each cognition store keeps a parallel markdown representation alongside its Postgres form, Qlawkus can move data between the two - something a plain embedding store cannot do, since langchain4j's `EmbeddingStore`/`ChatMemoryStore` SPIs are isolated silos with no second representation to sync against. Both operations live in the `qlawkus-cognition-pgvector` extension, so they only run on a `pgvector` or `hybrid` boot (on `markdown` their endpoints answer 409, since there is no Postgres side in-process).

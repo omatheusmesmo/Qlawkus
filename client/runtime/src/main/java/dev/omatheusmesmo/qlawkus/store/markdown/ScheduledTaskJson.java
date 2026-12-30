@@ -17,7 +17,7 @@ import tools.jackson.databind.node.ObjectNode;
  * and a native image needs no registration for it. The layout is the one the reflective mapper
  * wrote: an ISO-8601 instant and the status by name.
  */
-final class ScheduledTaskJson {
+public final class ScheduledTaskJson {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
 
@@ -25,6 +25,10 @@ final class ScheduledTaskJson {
     }
 
     static String write(ScheduledTask task) {
+        return MAPPER.writeValueAsString(tree(task));
+    }
+
+    public static ObjectNode tree(ScheduledTask task) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("id", task.id());
         node.put("memoryId", task.memoryId());
@@ -47,7 +51,7 @@ final class ScheduledTaskJson {
         for (Map.Entry<String, String> entry : task.crewValues().entrySet()) {
             valuesNode.put(entry.getKey(), entry.getValue());
         }
-        return MAPPER.writeValueAsString(node);
+        return node;
     }
 
     static ScheduledTask read(String json) {

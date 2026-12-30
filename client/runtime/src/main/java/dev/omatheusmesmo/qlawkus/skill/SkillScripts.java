@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -28,6 +29,14 @@ public record SkillScripts(Path dir, boolean installed) {
                     .filter(file -> !file.getFileName().toString().equals(INSTALLED_MARKER))
                     .map(file -> dir.relativize(file).toString()).sorted().limit(MAX_LISTED)
                     .collect(Collectors.joining(", "));
+        }
+    }
+
+    /** Every file of the folder, the marker of an install too, relative to it. A symbolic link is not one. */
+    public List<Path> files() throws IOException {
+        try (Stream<Path> files = Files.walk(dir)) {
+            return files.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)).map(dir::relativize).sorted()
+                    .toList();
         }
     }
 
