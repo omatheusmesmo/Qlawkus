@@ -83,7 +83,7 @@ The reply is `{"routine":"weekly","outcome":"SENT"}`. The outcome is `SENT`, `NO
 
 == What the agent can do
 
-Four tools, all available to the model in every conversation:
+Five tools, all available to the model in every conversation:
 
 [cols="1,3", options="header"]
 |===
@@ -96,10 +96,13 @@ Four tools, all available to the model in every conversation:
 |Lists known messaging providers and whether their chat is available, ambiguous or awaiting confirmation. The result contains provider names only.
 
 |`listScheduledTasks`
-|Lists every task the agent holds: id, next run, schedule, state, where the reply goes, and the task text (or `crew: <templateId>` for template-backed schedules).
+|Lists every task the agent holds: id, next run, schedule, state, where the reply goes, and the task text. A schedule that starts a crew shows the template and the values it was given instead, and `viewCrewTemplate` shows what that template runs.
 
 |`cancelScheduledTask`
 |Cancels a task by its id, as printed by `scheduleTask` or `listScheduledTasks`. It also removes a task marked missed or invalid.
+
+|`viewRoutines`
+|Shows the <<_weekly_report_and_monday_briefing,weekly report and the Monday briefing>> without running them: whether each is on, when it is due, its cron and time zone, where it goes, and the whole prompt it would run now. It cannot change them, because they are configuration.
 |===
 
 The tool descriptions the model reads say the same things this page does: worked cron examples, the timezone, that optional arguments are omitted rather than sent empty, that `task` must be self-contained and must not ask the owner questions, and that the model should confirm recurring tasks with `listScheduledTasks`.
@@ -119,6 +122,9 @@ Owner, over REST or the console: "send me a reminder on Telegram at six tomorrow
 
 Owner: "what do you have scheduled?"::
 `listScheduledTasks()`. Each line reads, for example, `qlawkus-task-... | next run 2026-11-20 21:50 America/Sao_Paulo | one-time | active | delivers to your Telegram chat | task: Remind the owner to stretch.`
+
+Owner: "what will you do on Monday?"::
+`listScheduledTasks()` and `viewRoutines()`. For the checklist of the heartbeat the agent uses `heartbeatStatus`. None of them runs, moves or changes anything.
 
 Owner: "cancel the lunch question"::
 The model finds the id in the listing and calls `cancelScheduledTask` with it. It never invents an id. The result is `Cancelled task qlawkus-task-....`, or an error when the id is not one the agent holds.

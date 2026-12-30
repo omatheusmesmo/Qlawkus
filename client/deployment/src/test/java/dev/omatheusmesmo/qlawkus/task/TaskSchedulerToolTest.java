@@ -608,8 +608,7 @@ class TaskSchedulerToolTest {
         assertTrue(scheduled.startsWith("Scheduled task qlawkus-task-"), scheduled);
         try {
             String listing = toolWithStarter.listScheduledTasks();
-            assertTrue(listing.contains("| crew: daily-audit"), listing);
-            assertFalse(listing.contains("acme/app"), listing);
+            assertTrue(listing.contains("| crew: daily-audit with {repo=acme/app} (viewCrewTemplate"), listing);
         } finally {
             withStarter.list().forEach(view -> withStarter.cancel(view.task().id()));
         }

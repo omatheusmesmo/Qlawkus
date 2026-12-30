@@ -54,7 +54,7 @@ listJobs	READ	DECLARED	own	stays
 listMcpConnections	READ	INFERRED	own	stays	view of MCP connection
 listMcpTools	READ	INFERRED	own	stays
 listScheduleDestinations	READ	INFERRED	own	stays
-listScheduledTasks	READ	INFERRED	own	stays
+listScheduledTasks	READ	INFERRED	own	stays	view of scheduled task
 listSessions	READ	INFERRED	own	stays
 listSkillSources	READ	INFERRED	outside	stays
 listSkillsInSource	READ	INFERRED	outside	stays
@@ -119,6 +119,7 @@ updateUserProfile	UPDATE	INFERRED	own	stays	outlives the turn
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
 viewCrewTemplate	READ	DECLARED	own	stays	view of crew template
+viewRoutines	READ	DECLARED	own	stays	view of routine
 viewSkill	READ	DECLARED	own	stays	not gated	view of skill
 viewSpecialist	READ	DECLARED	own	stays	view of specialist
 writeFile	UPDATE	INFERRED	own	stays

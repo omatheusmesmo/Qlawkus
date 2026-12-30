@@ -80,6 +80,13 @@ public class RoutineRunner {
         return runNow(routine);
     }
 
+    /** What the routine would do now. Nothing runs and nothing is written. */
+    public RoutineView view(Routine routine) {
+        boolean weekly = routine == Routine.WEEKLY;
+        return new RoutineView(routine, enabled(routine), weekly ? config.weekly().cron() : config.morning().cron(),
+                timeZone(routine), prompt(routine), owners.mostRecent());
+    }
+
     /** Runs the routine whether or not it is switched on, so the owner can see what it says. */
     public RoutineOutcome runNow(Routine routine) {
         long startedAt = System.nanoTime();
@@ -142,8 +149,12 @@ public class RoutineRunner {
         return routine == Routine.WEEKLY ? config.weekly().enabled() : config.morning().enabled();
     }
 
+    private String timeZone(Routine routine) {
+        return routine == Routine.WEEKLY ? config.weekly().timeZone() : config.morning().timeZone();
+    }
+
     private String prompt(Routine routine) {
-        ZoneId zone = ZoneId.of(routine == Routine.WEEKLY ? config.weekly().timeZone() : config.morning().timeZone());
+        ZoneId zone = ZoneId.of(timeZone(routine));
         Optional<String> custom = routine == Routine.WEEKLY ? config.weekly().prompt() : config.morning().prompt();
         return RoutinePrompts.build(routine, ZonedDateTime.now(zone), custom, config.morning().abandonedAfterDays());
     }
