@@ -61,7 +61,7 @@ public final class PermissionStateFile {
         }
     }
 
-    void save(PermissionState state) {
+    static ObjectNode tree(PermissionState state) {
         ObjectNode root = JSON.createObjectNode();
         root.put("version", VERSION);
         root.put("revision", state.revision());
@@ -73,6 +73,11 @@ public final class PermissionStateFile {
         state.groups().forEach((group, cells) -> write(groups.putObject(group), cells));
         ObjectNode tools = root.putObject("tools");
         state.tools().forEach((tool, level) -> tools.put(tool, level.label()));
+        return root;
+    }
+
+    void save(PermissionState state) {
+        ObjectNode root = tree(state);
         Path file = directory.resolve(FILE);
         Path temp = file.resolveSibling(FILE + ".tmp");
         try {

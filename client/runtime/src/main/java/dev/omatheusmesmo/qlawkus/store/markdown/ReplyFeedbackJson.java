@@ -21,6 +21,10 @@ public final class ReplyFeedbackJson {
     }
 
     public static String write(ReplyFeedback feedback) {
+        return MAPPER.writeValueAsString(document(feedback));
+    }
+
+    public static ObjectNode document(ReplyFeedback feedback) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("turnId", feedback.turnId());
         node.put("conversationId", feedback.conversationId());
@@ -32,7 +36,7 @@ public final class ReplyFeedbackJson {
         feedback.skills().forEach(node.putArray("skills")::add);
         node.put("createdAt", feedback.createdAt().toString());
         node.put("updatedAt", feedback.updatedAt().toString());
-        return MAPPER.writeValueAsString(node);
+        return node;
     }
 
     public static ReplyFeedback read(String json) {

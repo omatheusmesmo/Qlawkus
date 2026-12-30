@@ -42,6 +42,11 @@ public class PgFeedbackStore implements FeedbackStore {
     }
 
     @Override
+    public List<ReplyFeedback> listAll() {
+        return repository.listAll();
+    }
+
+    @Override
     public void save(ReplyFeedback feedback) {
         repository.save(feedback);
     }

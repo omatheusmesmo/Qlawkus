@@ -100,7 +100,8 @@ public class MarkdownSoulStore implements SoulStore {
         return soul;
     }
 
-    private String render(Soul soul) {
+    /** The persona as this store writes it. */
+    public static String render(Soul soul) {
         return DELIMITER + "\n"
                 + "name: " + (soul.name == null ? "" : soul.name) + "\n"
                 + "mood: " + (soul.mood == null ? Mood.FOCUSED : soul.mood) + "\n"

@@ -53,6 +53,11 @@ public class SecretRedactor {
         return canary.mask(redactOutput(text), MASK);
     }
 
+    /** Like {@link #redact(String)}, and masks these values too. */
+    public String redactWith(String text, Collection<String> values) {
+        return redact(redact(text, values));
+    }
+
     /**
      * For what a command printed and the model is about to read. It is {@link #redact} without the planted secret, which
      * has to reach the model to show that something is asking for it.

@@ -45,6 +45,12 @@ public class ReplyFeedbackRepository {
         return found.page(0, query.limit()).stream().map(ReplyFeedbackRepository::read).toList();
     }
 
+    @Transactional
+    public List<ReplyFeedback> listAll() {
+        return ReplyFeedbackEntity.<ReplyFeedbackEntity> find("from ReplyFeedbackEntity" + LAST_CHANGED_FIRST).stream()
+                .map(ReplyFeedbackRepository::read).toList();
+    }
+
     /** One statement, so two marks made at the same moment do not collide on a turn that had none. */
     @Transactional
     public void save(ReplyFeedback feedback) {

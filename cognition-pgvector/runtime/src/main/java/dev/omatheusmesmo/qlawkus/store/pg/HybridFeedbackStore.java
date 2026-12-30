@@ -52,6 +52,11 @@ public class HybridFeedbackStore implements FeedbackStore {
     }
 
     @Override
+    public List<ReplyFeedback> listAll() {
+        return files.listAll();
+    }
+
+    @Override
     public void save(ReplyFeedback feedback) {
         files.save(feedback);
         try {
