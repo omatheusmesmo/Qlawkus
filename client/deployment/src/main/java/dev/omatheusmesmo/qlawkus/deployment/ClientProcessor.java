@@ -10,6 +10,7 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -55,6 +56,7 @@ import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
 import dev.omatheusmesmo.qlawkus.ops.StartupWorkShutdownListener;
 import dev.omatheusmesmo.qlawkus.redaction.ModelTiers;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
+import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillsRecorder;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
@@ -200,45 +202,48 @@ class ClientProcessor {
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
     SyntheticBeanBuildItem bundledSkills(SkillsRecorder recorder, ApplicationArchivesBuildItem archives) {
-        List<String> names = new ArrayList<>();
-        List<String> descriptions = new ArrayList<>();
-        List<String> bodies = new ArrayList<>();
+        List<Skill> skills = skillsIn(archives.getAllApplicationArchives());
+        Log.infof("Bundled skills discovered at build time: %d", skills.size());
 
-        for (ApplicationArchive archive : archives.getAllApplicationArchives()) {
-            for (Path root : archive.getResolvedPaths()) {
+        return SyntheticBeanBuildItem.configure(BundledSkills.class)
+                .scope(Singleton.class)
+                .runtimeValue(recorder.create(skills.stream().map(Skill::name).toList(),
+                        skills.stream().map(Skill::description).toList(), skills.stream().map(Skill::body).toList()))
+                .unremovable()
+                .done();
+    }
+
+    /** Reads the mounted roots: {@code getResolvedPaths()} names the file of a jar and shows nothing in it. */
+    static List<Skill> skillsIn(Collection<ApplicationArchive> archives) {
+        List<Skill> skills = new ArrayList<>();
+        for (ApplicationArchive archive : archives) {
+            for (Path root : archive.getRootDirectories()) {
                 Path dir = root.resolve(BUNDLED_SKILLS_PATH);
                 if (!Files.isDirectory(dir)) {
                     continue;
                 }
                 try (Stream<Path> walk = Files.walk(dir)) {
                     walk.filter(path -> path.getFileName().toString().equals(SKILL_FILE))
-                            .forEach(path -> readBundledSkill(path, names, descriptions, bodies));
+                            .forEach(path -> readBundledSkill(path).ifPresent(skills::add));
                 } catch (IOException e) {
                     Log.warnf(e, "Failed to scan bundled skills under %s", dir);
                 }
             }
         }
-        Log.infof("Bundled skills discovered at build time: %d", names.size());
-
-        return SyntheticBeanBuildItem.configure(BundledSkills.class)
-                .scope(Singleton.class)
-                .runtimeValue(recorder.create(names, descriptions, bodies))
-                .unremovable()
-                .done();
+        return skills;
     }
 
-    private static void readBundledSkill(Path file, List<String> names, List<String> descriptions,
-            List<String> bodies) {
+    private static Optional<Skill> readBundledSkill(Path file) {
         try {
             FileSystemSkill parsed = FileSystemSkillLoader.loadSkill(file.getParent());
             String name = (parsed.name() == null || parsed.name().isBlank())
                     ? file.getParent().getFileName().toString()
                     : parsed.name();
-            names.add(name);
-            descriptions.add(parsed.description() == null ? "" : parsed.description());
-            bodies.add(parsed.content());
+            return Optional.of(new Skill(name, parsed.description() == null ? "" : parsed.description(),
+                    parsed.content()));
         } catch (RuntimeException e) {
             Log.warnf(e, "Failed to read bundled skill %s", file);
+            return Optional.empty();
         }
     }
 
