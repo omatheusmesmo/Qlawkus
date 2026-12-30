@@ -1,17 +1,21 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkus.test.junit.QuarkusTest;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,8 +23,6 @@ import tools.jackson.databind.json.JsonMapper;
 /** The memory page tells the owner where each fact came from and when it stops being valid. */
 @QuarkusTest
 class MemoryFactsConsoleTest {
-
-    private static final List<String> IDS = List.of("console-owner", "console-future", "console-past", "console-legacy");
 
     @ConfigProperty(name = "qlawkus.agent.facts.root")
     String factsRoot;
@@ -31,7 +33,9 @@ class MemoryFactsConsoleTest {
 
     @AfterEach
     void removeFacts() {
-        IDS.forEach(files()::delete);
+        MarkdownFactFiles files = files();
+        files.loadAll().stream().map(MarkdownFactFiles.FactRecord::id).filter(id -> id.startsWith("console-"))
+                .forEach(files::delete);
     }
 
     @Test
@@ -67,5 +71,84 @@ class MemoryFactsConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("data-state=\"permanent\""))
                 .body(containsString("data-state=\"expired\""));
+    }
+
+    @Test
+    void theOwnerFindsAFactByAWordInItWhateverTheCaseOrTheAccents() {
+        write("console-coffee", "The owner likes CAFÉ in the morning", "remember-tool", 1);
+        write("console-tea", "The owner keeps tea at work", "semantic-extractor", 2);
+
+        String found = facts("?text=cafe");
+        assertThat(found, containsString("The owner likes CAFÉ in the morning"));
+        assertThat(found, not(containsString("The owner keeps tea at work")));
+
+        String fromExtractor = facts("?source=semantic-extractor&text=owner");
+        assertThat(fromExtractor, containsString("The owner keeps tea at work"));
+        assertThat(fromExtractor, not(containsString("The owner likes CAFÉ in the morning")));
+    }
+
+    @Test
+    void theFilterStaysInTheLinksToTheOtherPages() {
+        for (int i = 10; i < 31; i++) {
+            write("console-paged-" + i, "Paged & counted fact " + i, "remember-tool", i);
+        }
+
+        String first = facts("?text=paged%20%26");
+        assertThat(first, containsString("1 to 20 of 21"));
+        assertThat(first, containsString("Paged &amp; counted fact 30"));
+        assertThat(first, not(containsString("counted fact 10")));
+        assertThat(first, containsString("text=paged+%26&amp;source=&amp;page=1"));
+
+        String second = facts("?text=paged+%26&source=&page=1");
+        assertThat(second, containsString("21 to 21 of 21"));
+        assertThat(second, containsString("counted fact 10"));
+        assertThat("a page that no longer exists shows the last one", facts("?text=paged%20%26&page=7"),
+                containsString("21 to 21 of 21"));
+    }
+
+    @Test
+    void onlyAFilterGetsTheFactsAlone() {
+        assertThat(facts(""), not(containsString("<html")));
+        ConsoleAuth.session().header("HX-Request", "true").header("HX-History-Restore-Request", "true")
+                .when().get("/console/memory")
+                .then().statusCode(200)
+                .body(containsString("<html"));
+    }
+
+    @Test
+    void whatAFactSaysIsTextAndNeverMarkupOrATemplate() {
+        write("console-markup", "<script>alert('fact')</script> {{expression}} {f.id} \" onclick=\"alert(1)", "remember-tool",
+                1);
+
+        String html = facts("?text=alert");
+        assertThat(html, containsString(
+                "&lt;script&gt;alert(&#39;fact&#39;)&lt;/script&gt; {{expression}} {f.id} &quot; onclick=&quot;alert(1)"));
+        assertThat(html, not(containsString("<script>alert")));
+        assertThat(html, not(containsString("\" onclick=\"alert(1)")));
+    }
+
+    @Test
+    void theForgetButtonNamesTheFactAndSaysWhatElseGoes() {
+        write("console-plain", "Forgettable plain fact", "remember-tool", 1);
+        write("console-journal", "Forgettable journal of a day", "episodic-consolidator", 2);
+
+        String plain = facts("?text=forgettable&source=remember-tool");
+        assertThat(plain,
+                containsString("hx-delete=\"/api/admin/memory/facts/" + FactChunker.factId("Forgettable plain fact")));
+        assertThat(plain, containsString("data-confirm-target=\"Forgettable plain fact\""));
+        assertThat(plain, not(containsString("journal of that day")));
+        assertThat(facts("?text=forgettable&source=episodic-consolidator"), containsString("journal of that day"));
+    }
+
+    private void write(String name, String text, String source, int day) {
+        files().write(name, text, Map.of("source", source, "origin", "owner", FactStore.STORED_AT,
+                Instant.parse("2026-11-01T10:00:00Z").plus(Duration.ofDays(day)).toString()));
+    }
+
+    private static String facts(String query) {
+        return ConsoleAuth.session().header("HX-Request", "true").urlEncodingEnabled(false)
+                .when().get("/console/memory" + query)
+                .then().statusCode(200)
+                .extract().asString();
     }
 }

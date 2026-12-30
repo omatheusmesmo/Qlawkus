@@ -1,0 +1,30 @@
+{#if facts.isEmpty}
+<div class="empty-state">
+    <p role="status">No facts found.</p>
+    <p class="muted">Facts appear here as the agent learns them, each with where it came from and when it stops being valid.</p>
+</div>
+{#else}
+<p class="mem-count muted" role="status">{pager.from} to {pager.to} of {pager.total}, newest first{#if expiredCount > 0}, <span class="mem-expired">{expiredCount} expired here</span>{/if}</p>
+<ul class="mem-grid">
+    {#for f in facts}
+    <li class="mem-card" data-state="{f.state}">
+        <p class="mem-text">{f.text}</p>
+        <ul class="mem-chips" aria-label="Fact details">
+            <li class="chip mono">{f.source}</li>
+            <li class="chip chip-origin" data-origin="{f.origin}">{f.origin}</li>
+            <li class="chip chip-expiry" data-state="{f.state}">{f.expiry}</li>
+        </ul>
+        <div class="mem-foot">
+            <span class="mem-saved muted">{#if f.saved}Saved {#include console/time t=f.saved /}{#else}Saved at an unknown time{/if}</span>
+            <button type="button" class="btn btn-danger btn-sm" hx-delete="/api/admin/memory/facts/{f.id}" data-confirm-action="Forget fact" data-confirm-target="{f.excerpt}" data-confirm="{#if f.journal}The journal of that day is deleted too. {/if}What the agent already took from this fact into your profile stays there. This cannot be undone." hx-target="#mem-forget-result" hx-swap="innerHTML" data-refresh-on-success>Forget</button>
+        </div>
+    </li>
+    {/for}
+</ul>
+{#if pager.newer || pager.older}
+<nav class="mem-pager" aria-label="Pages of facts">
+    {#if pager.newer}<a class="btn btn-secondary btn-sm" rel="prev" href="{pager.newer}" hx-get="{pager.newer}" hx-target="#mem-results" hx-swap="innerHTML show:#mem-facts-heading:top" hx-push-url="true">Newer</a>{/if}
+    {#if pager.older}<a class="btn btn-secondary btn-sm" rel="next" href="{pager.older}" hx-get="{pager.older}" hx-target="#mem-results" hx-swap="innerHTML show:#mem-facts-heading:top" hx-push-url="true">Older</a>{/if}
+</nav>
+{/if}
+{/if}

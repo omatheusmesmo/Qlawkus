@@ -6,10 +6,9 @@
 </header>
 
 <ul class="stat-strip mem-stats" aria-label="Memory at a glance">
-    <li class="stat"><span class="stat-value">{facts.size}</span><span class="stat-label">Facts shown</span></li>
+    <li class="stat"><span class="stat-value">{factCount}</span><span class="stat-label">Facts</span></li>
     <li class="stat"><span class="stat-value">{sources.size}</span><span class="stat-label">Sources</span></li>
     <li class="stat"><span class="stat-value">{journalCount}</span><span class="stat-label">Journals</span></li>
-    <li class="stat{#if expiredCount > 0} is-warn{/if}"><span class="stat-value">{expiredCount}</span><span class="stat-label">Expired</span></li>
 </ul>
 
 <div class="mem-layout">
@@ -19,33 +18,30 @@
                 <p class="eyebrow">Recall</p>
                 <h2 id="mem-facts-heading" class="panel-title">Facts</h2>
             </div>
-            <span class="muted">Most recent 20</span>
         </div>
-        {#if sources}
-        <div class="mem-sources" role="group" aria-label="Fact sources">
-            <span class="field-label">Sources</span>
-            {#for s in sources}<span class="chip mono">{s}</span>{/for}
+        <form class="mem-filters" method="get" action="/console/memory" role="search"
+              hx-get="/console/memory" hx-target="#mem-results" hx-swap="innerHTML" hx-push-url="true"
+              hx-sync="this:replace" hx-trigger="submit, change from:#mem-source, input changed delay:300ms from:#mem-text">
+            <label class="field mem-filter-text">
+                <span class="field-label">Search facts</span>
+                <input class="input" type="search" id="mem-text" name="text" value="{text}" maxlength="{maxText}" placeholder="A word in the fact" autocomplete="off" aria-controls="mem-results">
+            </label>
+            <label class="field">
+                <span class="field-label">Source</span>
+                <select class="select" id="mem-source" name="source" aria-controls="mem-results">
+                    <option value="">All but transcripts</option>
+                    {#for s in sources}<option value="{s}"{#if s == source} selected{/if}>{s}</option>{/for}
+                </select>
+            </label>
+            <div class="actions">
+                <button type="submit" class="btn btn-secondary">Search</button>
+                <a class="btn btn-secondary" href="/console/memory">Reset</a>
+            </div>
+        </form>
+        <div id="mem-forget-result" class="result"></div>
+        <div id="mem-results">
+            {#include console/memory-facts /}
         </div>
-        {/if}
-        {#if facts.isEmpty}
-        <div class="empty-state">
-            <p>No facts stored yet.</p>
-            <p class="muted">Facts appear here as the agent learns them, each with where it came from and when it stops being valid.</p>
-        </div>
-        {#else}
-        <ul class="mem-grid">
-            {#for f in facts}
-            <li class="mem-card" data-state="{f.state}">
-                <p class="mem-text">{f.text}</p>
-                <ul class="mem-chips" aria-label="Fact details">
-                    <li class="chip mono">{f.source}</li>
-                    <li class="chip chip-origin" data-origin="{f.origin}">{f.origin}</li>
-                    <li class="chip chip-expiry" data-state="{f.state}">{f.expiry}</li>
-                </ul>
-            </li>
-            {/for}
-        </ul>
-        {/if}
     </section>
 
     <aside class="mem-side" aria-label="Journals and upkeep">
