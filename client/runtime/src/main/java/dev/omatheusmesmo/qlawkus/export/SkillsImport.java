@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.export;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,7 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
@@ -57,19 +60,24 @@ class SkillsImport implements ImportPart {
     }
 
     @Override
-    public List<ImportItem> plan(ImportEntries entries) throws IOException {
+    public List<ImportItem> plan(ImportEntries entries, ImportMode mode) throws IOException {
         JsonNode index = entries.json("skills.json").orElseGet(JsonMapper.shared()::createObjectNode);
         List<ImportItem> items = new ArrayList<>();
         for (String file : entries.names()) {
             if (file.endsWith(SKILL)) {
                 String directory = file.substring(0, file.length() - SKILL.length());
-                items.add(item(directory, entries, index.path(directory)));
+                items.add(item(directory, entries, index.path(directory), mode));
             }
+        }
+        if (mode == ImportMode.REPLACE) {
+            skills.inventory().stream().filter(there -> there.creator() != SkillCreator.BUNDLED).map(SkillInfo::name)
+                    .filter(there -> !entries.names().contains(there + SKILL))
+                    .forEach(there -> items.add(ImportItem.remove(there, () -> skills.delete(there))));
         }
         return items;
     }
 
-    private ImportItem item(String name, ImportEntries entries, JsonNode known) throws IOException {
+    private ImportItem item(String name, ImportEntries entries, JsonNode known, ImportMode mode) throws IOException {
         Skill skill;
         try {
             skill = parsed(entries.file(name + SKILL).orElseThrow());
@@ -83,13 +91,41 @@ class SkillsImport implements ImportPart {
         if (creator == SkillCreator.BUNDLED) {
             return ImportItem.skip(name, "it comes with an extension");
         }
-        Optional<Skill> there = skills.get(name);
-        if (there.isPresent()) {
-            return isSame(there.get(), skill) ? ImportItem.unchanged(name)
-                    : ImportItem.skip(name, "there is another skill with this name");
-        }
         Map<String, byte[]> scripts = scripts(name, entries);
-        return ImportItem.add(name, () -> save(skill, creator, known, scripts));
+        Optional<Skill> there = skills.get(name);
+        if (there.isEmpty()) {
+            return ImportItem.add(name, () -> save(skill, creator, known, scripts));
+        }
+        if (isSame(there.get(), skill) && (mode == ImportMode.ADD || hasScripts(name, scripts))) {
+            return ImportItem.unchanged(name);
+        }
+        if (mode == ImportMode.ADD) {
+            return ImportItem.skip(name, "there is another skill with this name");
+        }
+        return ImportItem.add(name, () -> {
+            skills.delete(name);
+            save(skill, creator, known, scripts);
+        });
+    }
+
+    /** Whether these are the scripts the skill has, but for the mark that they were installed. */
+    private boolean hasScripts(String name, Map<String, byte[]> archived) throws IOException {
+        Optional<SkillScripts> there = skills.scriptsOf(name);
+        if (there.isEmpty()) {
+            return archived.isEmpty();
+        }
+        List<Path> files = there.get().files().stream()
+                .filter(file -> !file.toString().equals(SkillScripts.INSTALLED_MARKER)).toList();
+        if (files.size() != archived.size()) {
+            return false;
+        }
+        for (Path file : files) {
+            byte[] content = archived.get(file.toString().replace(File.separatorChar, '/'));
+            if (!Arrays.equals(content, Files.readAllBytes(there.get().dir().resolve(file)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The scripts first: once the skill is there, the same import again takes it for done. */

@@ -11,7 +11,7 @@ import dev.omatheusmesmo.qlawkus.cognition.Soul;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 
-/** Gives the persona only to an agent that still has the one it was installed with. */
+/** Without a replacement, the persona goes only to an agent that still has the one it was installed with. */
 @ApplicationScoped
 class PersonaImport implements ImportPart {
 
@@ -28,7 +28,7 @@ class PersonaImport implements ImportPart {
     }
 
     @Override
-    public List<ImportItem> plan(ImportEntries entries) throws IOException {
+    public List<ImportItem> plan(ImportEntries entries, ImportMode mode) throws IOException {
         Optional<Soul> archived = entries.text("soul.md").map(MarkdownSoulStore::parse);
         if (archived.isEmpty()) {
             return List.of();
@@ -38,7 +38,7 @@ class PersonaImport implements ImportPart {
         if (current != null && MarkdownSoulStore.render(current).equals(MarkdownSoulStore.render(soul))) {
             return List.of(ImportItem.unchanged("soul.md"));
         }
-        if (current != null && !isSamePerson(current, MarkdownSoulStore.initial())) {
+        if (mode == ImportMode.ADD && current != null && !isSamePerson(current, MarkdownSoulStore.initial())) {
             return List.of(ImportItem.skip("soul.md", "this agent has a persona of its own"));
         }
         return List.of(ImportItem.add("soul.md", () -> souls.save(soul)));

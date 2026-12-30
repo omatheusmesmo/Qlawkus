@@ -47,18 +47,26 @@ public final class PermissionStateFile {
             return PermissionState.empty();
         }
         try {
-            JsonNode root = JSON.readTree(Files.readString(file, StandardCharsets.UTF_8));
-            Map<AccessClass, PermissionLevel> defaults = cells(root.path("defaults"));
-            Map<String, Map<AccessClass, PermissionLevel>> groups = new LinkedHashMap<>();
-            root.path("groups").properties().forEach(group -> groups.put(group.getKey(), cells(group.getValue())));
-            Map<String, PermissionLevel> tools = new LinkedHashMap<>();
-            root.path("tools").properties().forEach(tool -> tools.put(tool.getKey(), level(tool.getValue())));
-            String preset = root.path("preset").isString() ? root.path("preset").asString("") : null;
-            return new PermissionState(preset, defaults, groups, tools, root.path("revision").asLong(0));
+            return read(JSON.readTree(Files.readString(file, StandardCharsets.UTF_8)));
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("The permission state at " + file
                     + " cannot be read; fix or remove it to start (" + e.getMessage() + ")", e);
         }
+    }
+
+    /**
+     * Reads what {@link #tree} writes.
+     *
+     * @throws IllegalArgumentException for an operation or a level this release does not know
+     */
+    public static PermissionState read(JsonNode root) {
+        Map<AccessClass, PermissionLevel> defaults = cells(root.path("defaults"));
+        Map<String, Map<AccessClass, PermissionLevel>> groups = new LinkedHashMap<>();
+        root.path("groups").properties().forEach(group -> groups.put(group.getKey(), cells(group.getValue())));
+        Map<String, PermissionLevel> tools = new LinkedHashMap<>();
+        root.path("tools").properties().forEach(tool -> tools.put(tool.getKey(), level(tool.getValue())));
+        String preset = root.path("preset").isString() ? root.path("preset").asString("") : null;
+        return new PermissionState(preset, defaults, groups, tools, root.path("revision").asLong(0));
     }
 
     static ObjectNode tree(PermissionState state) {

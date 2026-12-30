@@ -12,7 +12,7 @@ import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownUserProfileStore;
 
-/** Fills the name and the profile of the owner, each one only while it is empty. */
+/** The name and the profile of the owner. Without a replacement, each one is filled only while it is empty. */
 @ApplicationScoped
 class OwnerImport implements ImportPart {
 
@@ -29,7 +29,7 @@ class OwnerImport implements ImportPart {
     }
 
     @Override
-    public List<ImportItem> plan(ImportEntries entries) throws IOException {
+    public List<ImportItem> plan(ImportEntries entries, ImportMode mode) throws IOException {
         Optional<UserProfile> archived = entries.text("owner.md").map(MarkdownUserProfileStore::parse);
         if (archived.isEmpty()) {
             return List.of();
@@ -37,8 +37,9 @@ class OwnerImport implements ImportPart {
         UserProfile loaded = profiles.load();
         UserProfile current = loaded == null ? new UserProfile() : loaded;
         List<ImportItem> items = new ArrayList<>();
-        field("name", current.name, archived.get().name, UserProfile::rename).ifPresent(items::add);
-        field("profile", current.profile, archived.get().profile, UserProfile::rewriteProfile).ifPresent(items::add);
+        field("name", current.name, archived.get().name, UserProfile::rename, mode).ifPresent(items::add);
+        field("profile", current.profile, archived.get().profile, UserProfile::rewriteProfile, mode)
+                .ifPresent(items::add);
         return items;
     }
 
@@ -46,14 +47,16 @@ class OwnerImport implements ImportPart {
         void apply(UserProfile owner, String value);
     }
 
-    private Optional<ImportItem> field(String name, String current, String archived, Change change) {
+    private Optional<ImportItem> field(String name, String current, String archived, Change change,
+            ImportMode mode) {
         if (archived == null) {
             return Optional.empty();
         }
-        if (current == null || current.isBlank()) {
-            return Optional.of(ImportItem.add(name, () -> save(archived, change)));
+        if (current != null && current.strip().equals(archived.strip())) {
+            return Optional.of(ImportItem.unchanged(name));
         }
-        return Optional.of(current.strip().equals(archived.strip()) ? ImportItem.unchanged(name)
+        return Optional.of(mode == ImportMode.REPLACE || current == null || current.isBlank()
+                ? ImportItem.add(name, () -> save(archived, change))
                 : ImportItem.skip(name, "the owner already has another one here"));
     }
 

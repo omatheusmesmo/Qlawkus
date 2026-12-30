@@ -23,7 +23,7 @@ import dev.omatheusmesmo.qlawkus.redaction.CredentialPatterns;
 @ApplicationScoped
 public class SecretRedactor {
 
-    static final String MASK = "[redacted]";
+    public static final String MASK = "[redacted]";
 
     static final int MIN_SECRET_LENGTH = 8;
 

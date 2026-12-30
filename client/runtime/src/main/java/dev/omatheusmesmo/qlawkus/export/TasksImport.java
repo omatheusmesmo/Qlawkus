@@ -3,8 +3,9 @@ package dev.omatheusmesmo.qlawkus.export;
 import java.io.IOException;
 import java.time.DateTimeException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -15,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.store.markdown.ScheduledTaskJson;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskRestoreReport;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Saves the tasks and then has the scheduler load them the way it does after a restart. An id without the prefix of tasks
@@ -24,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.task.TaskRestoreReport;
 class TasksImport implements ImportPart {
 
     private static final String SUFFIX = ".json";
+    private static final List<String> CREATED_AT = List.of("createdAt");
 
     private final ScheduledTaskStore tasks;
     private final DynamicTaskScheduler scheduler;
@@ -40,12 +43,17 @@ class TasksImport implements ImportPart {
     }
 
     @Override
-    public List<ImportItem> plan(ImportEntries entries) throws IOException {
-        Set<String> known = tasks.loadAll().stream().map(ScheduledTask::id).collect(Collectors.toSet());
+    public List<ImportItem> plan(ImportEntries entries, ImportMode mode) throws IOException {
+        Map<String, ScheduledTask> known = tasks.loadAll().stream()
+                .collect(Collectors.toMap(ScheduledTask::id, task -> task, (one, other) -> one, LinkedHashMap::new));
         List<ImportItem> items = new ArrayList<>();
+        if (mode == ImportMode.REPLACE) {
+            known.keySet().stream().filter(id -> !entries.names().contains(id + SUFFIX))
+                    .forEach(id -> items.add(ImportItem.remove(id, () -> cancel(id))));
+        }
         for (String file : entries.names()) {
             String id = file.endsWith(SUFFIX) ? file.substring(0, file.length() - SUFFIX.length()) : file;
-            if (known.contains(id)) {
+            if (mode == ImportMode.ADD && known.containsKey(id)) {
                 items.add(ImportItem.unchanged(id));
                 continue;
             }
@@ -60,11 +68,33 @@ class TasksImport implements ImportPart {
                 items.add(ImportItem.skip(id, "it is not a task this release can read"));
                 continue;
             }
-            items.add(id.equals(task.id()) && task.status() != null && task.task() != null && task.cron() != null
-                    ? ImportItem.add(id, () -> tasks.save(task))
-                    : ImportItem.skip(id, "it is not a whole task"));
+            if (!id.equals(task.id()) || task.status() == null || task.task() == null || task.cron() == null) {
+                items.add(ImportItem.skip(id, "it is not a whole task"));
+            } else if (!known.containsKey(id)) {
+                items.add(ImportItem.add(id, () -> tasks.save(task)));
+            } else if (isSame(known.get(id), task)) {
+                items.add(ImportItem.unchanged(id));
+            } else {
+                items.add(ImportItem.add(id, () -> {
+                    cancel(id);
+                    tasks.save(task);
+                }));
+            }
         }
         return items;
+    }
+
+    /** One the scheduler does not hold, because there were too many, is only a record. */
+    private void cancel(String id) {
+        if (!scheduler.cancel(id)) {
+            tasks.delete(id);
+        }
+    }
+
+    private static boolean isSame(ScheduledTask here, ScheduledTask archived) {
+        ObjectNode one = ScheduledTaskJson.tree(here);
+        ObjectNode other = ScheduledTaskJson.tree(archived);
+        return one.without(CREATED_AT).equals(other.without(CREATED_AT));
     }
 
     @Override

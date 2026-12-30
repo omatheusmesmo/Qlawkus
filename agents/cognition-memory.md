@@ -167,6 +167,11 @@ Re-measure that gap whenever the embedding model changes: a new model with a low
 - There is no transaction over files and a database. Instead a write is known by what it is (hash, date, name, id), and an item that takes two writes does the one that marks it as done last, so that a second import finishes what a failure cut.
 - `ImportSource` never extracts to a path the archive names and never believes a size it declares.
 - Whatever has no recorded origin counts as external, and a task needs the id prefix of tasks, or an archive could replace a job of the agent.
+- `ImportMode.REPLACE` is given only to a part that the manifest names. A part missing from an older archive is not an empty part.
+- A replacement needs the token of its trial, a hash of the archive and of the parts named in `include`, so a request that skipped the trial cannot remove anything. `ImportBackup` writes the export before the first write and after the whole archive was read.
+- `ImportableSettings` lists the roots that may come in, never the ones that may not, so that a new guard stays out until someone decides otherwise. Add a root there only when no property under it makes the agent less careful, and name the exceptions in `GUARDS`.
+- Permissions go through `PermissionService` as `Actor.archive()`, which may not loosen: the change becomes an approval request, and the same archive asks again on each import.
+- Imported messages are appended as ones that complete no turn. With a completed turn the agent would extract facts from them a second time.
 
 ## Runtime backend
 

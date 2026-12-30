@@ -27,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 class FactsImport implements ImportPart {
 
     private static final String FILE = "facts.jsonl";
+    private static final int MAX_SHOWN = 80;
     private static final Set<String> COPIES = Set.of(MemorySource.EPISODIC_CONSOLIDATOR.value(),
             MemorySource.TRANSCRIPT.value());
 
@@ -43,28 +44,48 @@ class FactsImport implements ImportPart {
     }
 
     @Override
-    public List<ImportItem> plan(ImportEntries entries) throws IOException {
+    public List<ImportItem> plan(ImportEntries entries, ImportMode mode) throws IOException {
         List<JsonNode> documents = entries.jsonLines(FILE);
-        if (documents.isEmpty()) {
+        if (documents.isEmpty() && mode == ImportMode.ADD) {
             return List.of();
         }
         Instant now = Instant.now();
+        List<FactView> here = facts.listAll();
         Set<String> known = new HashSet<>();
-        facts.listAll().stream().map(FactView::id).forEach(known::add);
+        here.stream().map(FactView::id).forEach(known::add);
+        Set<String> archived = new HashSet<>();
         List<ImportItem> items = new ArrayList<>();
         for (JsonNode document : documents) {
             items.add(item(document, "line " + (items.size() + 1), known, now));
+            archived.add(FactChunker.factId(text(document)));
+        }
+        if (mode == ImportMode.REPLACE) {
+            here.stream().filter(fact -> !isCopy(fact.source()) && !archived.contains(fact.id()))
+                    .forEach(fact -> items.add(ImportItem.remove(shown(fact.text()), () -> facts.delete(fact.id()))));
         }
         return items;
     }
 
+    private static String text(JsonNode document) {
+        return document.path("text").asString("").strip();
+    }
+
+    private static boolean isCopy(String source) {
+        return source != null && COPIES.contains(source);
+    }
+
+    private static String shown(String text) {
+        String line = text.replaceAll("\\s+", " ").strip();
+        return line.length() <= MAX_SHOWN ? line : line.substring(0, MAX_SHOWN) + "...";
+    }
+
     private ImportItem item(JsonNode document, String line, Set<String> known, Instant now) {
-        String text = document.path("text").asString("").strip();
+        String text = text(document);
         String source = document.path("source").asString("");
         if (text.isEmpty()) {
             return ImportItem.skip(line, "it has no text");
         }
-        if (COPIES.contains(source)) {
+        if (isCopy(source)) {
             return ImportItem.skip(line, "it is a copy of a journal or a conversation");
         }
         Optional<Instant> validUntil = instant(document.path("validUntil"));

@@ -25,6 +25,8 @@ import tools.jackson.databind.json.JsonMapper;
 @ApplicationScoped
 class ConversationsExport implements ExportPart {
 
+    static final String NAME = "conversations";
+
     private final SessionStore sessions;
     private final WorkingMemoryStore messages;
 
@@ -36,7 +38,7 @@ class ConversationsExport implements ExportPart {
 
     @Override
     public String name() {
-        return "conversations";
+        return NAME;
     }
 
     @Override
@@ -46,7 +48,7 @@ class ConversationsExport implements ExportPart {
 
     @Override
     public void write(ExportSink sink) throws IOException {
-        for (Session session : ofTheOwner().values()) {
+        for (Session session : ofTheOwner(sessions).values()) {
             List<ChatMessage> window = messages.getMessages(session.id());
             if (window.isEmpty()) {
                 continue;
@@ -59,7 +61,7 @@ class ConversationsExport implements ExportPart {
     }
 
     /** The main conversations too, which are not recorded until something about them is saved. */
-    private Map<String, Session> ofTheOwner() {
+    static Map<String, Session> ofTheOwner(SessionStore sessions) {
         Map<String, Session> found = new LinkedHashMap<>();
         Stream.concat(Stream.of(ConversationId.SHARED, ConversationId.REST).flatMap(id -> sessions.find(id).stream()),
                 sessions.list().stream())

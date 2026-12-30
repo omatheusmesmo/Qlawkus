@@ -93,6 +93,13 @@ public class ConversationTurnGate {
         }
     }
 
+    /** Whether a turn holds any conversation now. */
+    public boolean busy() {
+        synchronized (lock) {
+            return !waiting.isEmpty();
+        }
+    }
+
     private void abandon(String conversationId, CompletableFuture<Permit> waiter) {
         if (waiter.cancel(false)) {
             removeWaiter(conversationId, waiter);

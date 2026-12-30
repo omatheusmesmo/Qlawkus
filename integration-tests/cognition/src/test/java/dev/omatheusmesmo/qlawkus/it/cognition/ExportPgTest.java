@@ -71,9 +71,26 @@ class ExportPgTest {
         assertEquals(0, ExportScenario.count(load(archive), "imported"));
     }
 
+    @Test
+    void aReplacementTakesBackWhatHappenedAfterTheExport() throws IOException {
+        String everything = "/api/admin/export?include=conversations";
+        byte[] archive = given().auth().preemptive().basic("qlawkus", "qlawkus-test").get(everything).asByteArray();
+        QuarkusTransaction.requiringNew().run(scenario::goOn);
+
+        String token = load(archive, "?mode=replace&include=conversations&dryRun=true").path("token").asString();
+        JsonNode report = load(archive, "?mode=replace&include=conversations&confirm=" + token);
+
+        assertEquals(0, ExportScenario.count(report, "failedCount"), report.toString());
+        ExportScenario.assertSameState(ExportScenario.read(archive), export(everything));
+    }
+
     private static JsonNode load(byte[] archive) {
+        return load(archive, "");
+    }
+
+    private static JsonNode load(byte[] archive, String query) {
         return JsonMapper.shared().readTree(given().auth().preemptive().basic("qlawkus", "qlawkus-test")
-                .contentType("application/zip").body(archive).post("/api/admin/import").then().statusCode(200).extract()
+                .contentType("application/zip").body(archive).post("/api/admin/import" + query).then().statusCode(200).extract()
                 .asString());
     }
 
