@@ -11,7 +11,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
+import dev.omatheusmesmo.qlawkus.cognition.MemoryAdminService;
 import dev.omatheusmesmo.qlawkus.dto.FactPage;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -50,23 +52,26 @@ public class MemoryConsoleResource {
 
     /**
      * The page, or only its facts when a filter or a page link asks for them. A page that the browser restores from
-     * its history is asked for through HTMX too, and needs the whole document.
+     * its history is asked for through HTMX too, and needs the whole document. {@code fact} is the id of the only one
+     * to show, as the chat links to what a reply was given.
      */
     @GET
     public TemplateInstance page(
             @QueryParam("text") @DefaultValue("") String text,
             @QueryParam("source") String source,
             @QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("fact") @DefaultValue("") String fact,
             @HeaderParam("HX-Request") boolean hxRequest,
             @HeaderParam("HX-History-Restore-Request") boolean restored) {
         FactQuery query = new FactQuery(Math.max(page, 0), PAGE_SIZE,
                 text.substring(0, Math.min(text.length(), FactQuery.MAX_TEXT)), source);
-        FactPage found = lastPageAtMost(query);
+        boolean onlyFact = MemoryAdminService.isFactId(fact);
+        FactPage found = onlyFact ? pageOf(fact) : lastPageAtMost(query);
         if (hxRequest && !restored) {
-            return withFacts(facts, found, query);
+            return withFacts(facts, found, query, onlyFact);
         }
-        boolean filtered = query.text() != null || query.source() != null;
-        return withFacts(memory, found, query)
+        boolean filtered = onlyFact || query.text() != null || query.source() != null;
+        return withFacts(memory, found, query, onlyFact)
                 .data("active", "memory")
                 .data("text", query.text() == null ? "" : query.text())
                 .data("source", query.source() == null ? "" : query.source())
@@ -75,6 +80,11 @@ public class MemoryConsoleResource {
                 .data("sources", factStore.listSources())
                 .data("journals", episodicStore.listJournals())
                 .data("journalCount", episodicStore.count());
+    }
+
+    private FactPage pageOf(String id) {
+        List<FactView> one = factStore.get(id).stream().toList();
+        return new FactPage(one, 0, PAGE_SIZE, one.size());
     }
 
     /** The page asked for, or the last one when forgetting a fact left the page asked for empty. */
@@ -87,11 +97,12 @@ public class MemoryConsoleResource {
         return factStore.list(new FactQuery(last, query.size(), query.text(), query.source()));
     }
 
-    private static TemplateInstance withFacts(Template template, FactPage page, FactQuery query) {
+    private static TemplateInstance withFacts(Template template, FactPage page, FactQuery query, boolean onlyFact) {
         Instant now = Instant.now();
         List<FactRow> rows = page.facts().stream().map(fact -> FactRow.from(fact, now)).toList();
         return template
                 .data("facts", rows)
+                .data("onlyFact", onlyFact)
                 .data("pager", FactPager.of(page, query))
                 .data("expiredCount", rows.stream().filter(FactRow::expired).count());
     }

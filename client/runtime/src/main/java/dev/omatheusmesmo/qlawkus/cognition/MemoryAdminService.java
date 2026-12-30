@@ -79,7 +79,8 @@ public class MemoryAdminService {
         return deleted;
     }
 
-    private static boolean isFactId(String id) {
+    /** Whether the text has the form of an id of a fact, stored or not. */
+    public static boolean isFactId(String id) {
         return FACT_ID.matcher(id).matches();
     }
 

@@ -826,6 +826,7 @@ p.ov-label { margin: 0 0 8px; }
 .mem-filter-text { flex: 1 1 220px; }
 .mem-filters .actions { margin: 0; }
 .mem-count { margin: 0 0 12px; font-size: 14px; }
+.mem-only { margin: 0 0 12px; font-size: 14px; }
 .mem-expired { color: var(--danger); }
 .mem-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; }
 .mem-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); }
@@ -1229,7 +1230,7 @@ p.ov-label { margin: 0 0 8px; }
   content: ""; grid-column: 1; grid-row: 1 / span 2; width: 30px; height: 30px; border-radius: 9px;
   border: 1px solid var(--border); background: var(--bg) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='18.5' r='11' fill='%23f5821f'/><ellipse cx='12' cy='14.5' rx='3.2' ry='2.1' fill='%23ffffff' opacity='0.22'/><path d='M15.6 8.2 l-0.3 -3.5' stroke='%236b4a2b' stroke-width='1.5' stroke-linecap='round'/><path d='M16 7.4 c 0.5 -3 3.4 -4 5.4 -3.2 c -0.4 2.8 -2.9 3.9 -5.4 3.2 z' fill='%2343a35f'/></svg>") center / 20px no-repeat;
 }
-.msg-assistant > .bubble, .msg-assistant > .msg-meta { grid-column: 2; min-width: 0; }
+.msg-assistant > .bubble, .msg-assistant > .msg-recalled, .msg-assistant > .msg-meta { grid-column: 2; min-width: 0; }
 
 .bubble { max-width: 100%; padding: 10px 14px; border-radius: var(--radius); overflow-wrap: anywhere; line-height: 1.6; }
 .bubble-user {
@@ -1268,6 +1269,11 @@ p.ov-label { margin: 0 0 8px; }
 .msg-meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--faint); min-height: 18px; }
 .msg-summary { color: var(--accent-ink); font-family: var(--mono); font-size: 12px; }
 .msg-stopped { color: var(--muted); font-size: 12px; }
+.msg-recalled { font-size: 13px; color: var(--muted); }
+.msg-recalled > summary { width: fit-content; cursor: pointer; }
+.msg-recalled > summary:hover { color: var(--accent-ink); }
+.msg-recalled ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--border-strong); }
+.msg-recalled li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 3px 0; overflow-wrap: anywhere; }
 .msg-copy { font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .msg-copy:hover { border-color: var(--border); color: var(--accent-ink); }
 
