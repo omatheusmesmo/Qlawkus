@@ -52,7 +52,7 @@ NOTE: Bundled skills (below) are a third, read-only source merged on top of thes
 * *Injection* - `SoulEngine` renders the index (`SkillIndexRenderer`) into the system prompt every turn, within two ceilings:
 ** `qlawkus.skills.max-index-chars` (default `4000`) bounds the size of the list with descriptions. Above it the least recently used skills are listed by name only, and the agent can still load them with `viewSkill`. A pinned skill keeps its description longest.
 ** `qlawkus.skills.max-injected` (default `50`) bounds how many skills are listed. The least recently used are left out and counted, and `viewSkill` with the name `*` lists every name.
-* *Progressive disclosure* - the `viewSkill` tool loads a single skill's full body when the agent needs the steps. This also records a use (see Lifecycle).
+* *Progressive disclosure* - the `viewSkill` tool loads a single skill's full body when the agent needs the steps. Looking at a skill changes nothing, not even its use count (see Lifecycle).
 * *Authoring* - the agent creates and removes its own skills with the `createOrUpdateSkill` and `deleteSkill` tools.
 
 == Auto-distillation and curation
@@ -66,7 +66,14 @@ Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 
 == Lifecycle
 
-Using a skill (`viewSkill`) marks it used. `SkillLifecycleJob` then ages unused skills by recency, and any use revives a skill straight back to `ACTIVE`:
+A skill counts as used in two cases:
+
+* one of its scripts ran, whatever the script answered;
+* a finished turn loaded its instructions with `viewSkill` and then called another tool. Calls that only view, write or delete skills do not count, and neither does a call made in the same step as the view, before the agent had read anything.
+
+Looking at a skill, or at one of its scripts, is not a use. A skill the agent follows without calling any tool, such as advice on how to write, leaves no trace and ages like an unused one: pin it to keep it. Turns of scheduled tasks, of the heartbeat and of crews count too.
+
+`SkillLifecycleJob` ages unused skills by recency, and any use revives a skill straight back to `ACTIVE`:
 
 ++++
 <div class="mermaid">
@@ -74,8 +81,8 @@ stateDiagram-v2
     [*] --> ACTIVE: created / distilled
     ACTIVE --> STALE: unused 30 days
     STALE --> ARCHIVED: unused 90 days
-    STALE --> ACTIVE: viewSkill
-    ARCHIVED --> ACTIVE: viewSkill
+    STALE --> ACTIVE: used
+    ARCHIVED --> ACTIVE: used
     note right of ARCHIVED
       Dropped from the injected
       index, still loadable by name
@@ -248,7 +255,9 @@ A skill can carry scripts beside its `SKILL.md`, in a `scripts/` folder, for ste
     lib/format.sh
 ----
 
-When the agent loads such a skill with `viewSkill`, the body ends with the list of its scripts and the tool that runs them. Two tools exist, and which one applies depends on where the scripts came from:
+When the agent loads such a skill with `viewSkill`, the body ends with the list of its scripts and the tool that runs them. `viewSkill` with the path of a script shows the script instead, without running it, so the agent can check it and tell you what it does before a run. It shows at most the first 32,000 bytes and says when there is more, masks secrets like the output of a command, and refuses a file that is not text. A script that came from the Skill Hub is shown as text somebody else wrote, which makes calls that can send data out wait for you in that turn (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]).
+
+Two tools exist, and which one applies depends on where the scripts came from:
 
 [cols="2,3",options="header"]
 |===
@@ -260,11 +269,11 @@ When the agent loads such a skill with `viewSkill`, the body ends with the list 
 
 Each tool refuses the other kind of skill, so the approval cannot be skipped by picking the other name. The Skill Hub marks the scripts it writes with a `.qlawkus-installed` file inside `scripts/`; the marker stays when the agent later rewrites the `SKILL.md`, so editing a skill does not turn its scripts into trusted ones.
 
-A script runs through the same shell the `runCommand` tool uses, so everything that governs shell commands governs it too: the command filter (deny or allow list), the workspace directory as the working directory, the child environment that withholds the agent's secrets, secret redaction of the output, the output caps and the process limit. A script has to be executable and start with a shebang line (`#!/bin/sh`); the Skill Hub marks the files it installs executable. The call names the skill, the script path inside `scripts/` and optional arguments, which are passed as separate quoted arguments, never through shell interpolation. A path that leaves `scripts/` (`..`, an absolute path, a symlink that resolves outside it) is refused before anything runs. Skill scripts are not supported on Windows.
+A script runs through the same shell the `runCommand` tool uses, so everything that governs shell commands governs it too: the command filter (deny or allow list), the workspace directory as the working directory, the child environment that withholds the agent's secrets, secret redaction of the output, the output caps and the process limit. A script has to be executable and start with a shebang line (`#!/bin/sh`); the Skill Hub marks the files it installs executable. The call names the skill, the script path inside `scripts/` and optional arguments, which are passed as separate quoted arguments, never through shell interpolation. A path that leaves `scripts/` (`..`, an absolute path, a symlink that resolves outside it) is refused before anything is shown or run. Skill scripts are not supported on Windows.
 
 If you gate `runCommand` with `qlawkus.approval.tools`, both script tools are gated as well, since they run through it.
 
-NOTE: Approving a call approves that command line, not a snapshot of the script. Read a script before you approve its first run, and use `updateSkill` knowing that it replaces the scripts with the version at the source.
+NOTE: Approving a call approves that command line, not a snapshot of the script. Read a script, or ask the agent to show it to you, before you approve its first run, and use `updateSkill` knowing that it replaces the scripts with the version at the source.
 
 The settings live under `qlawkus.skill-scripts.*`: `enabled`, `timeout` (a duration such as `60s` or `2m`: the longest a script may run, 60 seconds by default, which also caps what the model asks for) and `installed-require-approval` (`true` by default). Turning the last one off lets installed scripts run without asking, which is only sensible on an instance where nothing the agent installs can be untrusted. Installing scripts is on by default (`qlawkus.skill-hub.scripts.enabled=true`) and can be turned off with `qlawkus.skill-hub.scripts.enabled=false`, which returns the hub to installing only the `SKILL.md`. The `pgvector` backend keeps no files, so an install there stores the skill text only; use `markdown` or `hybrid` for skills with scripts.
 

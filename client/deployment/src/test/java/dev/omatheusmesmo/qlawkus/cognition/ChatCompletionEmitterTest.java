@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+import dev.omatheusmesmo.qlawkus.skill.SkillUses;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 
@@ -87,9 +90,29 @@ class ChatCompletionEmitterTest {
             events.add(call.getArgument(0));
             return CompletableFuture.completedStage(null);
         });
-        new ChatCompletionEmitter(store, event)
+        new ChatCompletionEmitter(store, event, mock(SkillUses.class))
                 .onMessagesAppended(new MessagesAppendedEvent(ConversationId.SHARED, List.of(window.getLast())));
         return events;
+    }
+
+    /** A skill that only a daily task or a crew follows would otherwise age until it leaves the list. */
+    @Test
+    void theSkillsOfATurnNobodyAskedForCountAsUsed() {
+        List<ChatMessage> turn = List.of(UserMessage.from("Check the backups"), AiMessage.from("All fine."));
+        List<ChatMessage> window = List.of(UserMessage.from("earlier"), AiMessage.from("ok"), turn.getFirst(), turn.getLast());
+
+        for (String conversation : List.of(ConversationId.HEARTBEAT, "qlawkus-crew-0123456789abcdef-research")) {
+            WorkingMemoryStore store = mock(WorkingMemoryStore.class);
+            when(store.getMessages(conversation)).thenReturn(window);
+            Event<ChatCompletedEvent> event = mock();
+            SkillUses uses = mock(SkillUses.class);
+
+            new ChatCompletionEmitter(store, event, uses)
+                    .onMessagesAppended(new MessagesAppendedEvent(conversation, List.of(turn.getLast())));
+
+            verify(uses).recordFollowed(turn);
+            verify(event, never()).fireAsync(any());
+        }
     }
 
     @Test

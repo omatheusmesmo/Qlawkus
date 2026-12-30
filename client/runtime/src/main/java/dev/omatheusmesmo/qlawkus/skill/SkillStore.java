@@ -38,7 +38,7 @@ public interface SkillStore {
     boolean delete(String name);
 
     /**
-     * Records that a skill's body was consulted: bumps its usage count and last-used time and
+     * Records that a skill was followed or that its script ran: bumps its usage count and last-used time and
      * revives it to {@link SkillState#ACTIVE}. Best-effort: never throws, and is a no-op for
      * read-only bundled skills.
      */

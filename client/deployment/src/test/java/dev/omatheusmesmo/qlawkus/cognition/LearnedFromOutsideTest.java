@@ -140,7 +140,7 @@ class LearnedFromOutsideTest {
         assertTrue(OutsideMarks.isIn(learned), learned);
         assertTrue(learned.endsWith("\n\n1. Open the shop"), learned);
 
-        String loaded = new ViewSkillTool(skills).viewSkill("order");
+        String loaded = new ViewSkillTool(skills, null).viewSkill("order", null);
         outside.shown(CHAT, List.of(ASK, result("viewSkill", loaded)));
         assertTrue(outside.sinceTheOwnerWrote(CHAT).isPresent());
         manage.createOrUpdateSkill("order", "Order supplies", learned, CHAT);
