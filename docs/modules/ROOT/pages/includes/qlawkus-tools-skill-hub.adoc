@@ -57,7 +57,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Install approval mode. `hitl` requires the owner to confirm before a fetched skill is written to the owned root (the tool previews first and installs only on a confirmed re-call); `yolo` installs immediately. Defaults to `hitl`.
+Install approval mode. `hitl` requires the owner to confirm before a fetched skill is written to the owned root (the call is held until the owner approves it); `yolo` installs immediately. Defaults to `hitl`.
 
 
 ifdef::add-copy-button-to-env-var[]

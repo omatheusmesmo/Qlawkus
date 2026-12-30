@@ -98,7 +98,7 @@ class SkillHubTest {
 
     @Test
     void installSkillTool_yolo_installsWithoutConfirmation() {
-        String result = skillHubTool.installSkill(config.baseUrl() + "/skills/foo/SKILL.md", false);
+        String result = skillHubTool.installSkill(config.baseUrl() + "/skills/foo/SKILL.md");
 
         assertTrue(result.contains("Installed skill: foo-skill"), result);
         assertTrue(skillStore.get("foo-skill").isPresent());
@@ -108,7 +108,7 @@ class SkillHubTest {
     void publishSkillTool_writesToConfiguredDir() {
         skillStore.save(new Skill("pub-skill", "Publishes a thing", "# Pub\nSteps."));
 
-        String result = skillHubTool.publishSkill("pub-skill", false);
+        String result = skillHubTool.publishSkill("pub-skill");
 
         assertTrue(result.contains("Published skill 'pub-skill'"), result);
         assertTrue(Files.isRegularFile(Path.of("target/skill-hub/published/pub-skill/SKILL.md")),

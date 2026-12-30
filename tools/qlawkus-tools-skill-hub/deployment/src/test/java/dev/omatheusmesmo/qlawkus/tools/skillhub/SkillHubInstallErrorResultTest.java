@@ -30,11 +30,11 @@ class SkillHubInstallErrorResultTest {
         ToolExecutionRequest request = ToolExecutionRequest.builder()
                 .id("call-1")
                 .name("installSkill")
-                .arguments("{\"source\":\"code.deepline.com\",\"confirm\":true}")
+                .arguments("{\"source\":\"code.deepline.com\"}")
                 .build();
 
         ToolExecutionResult result = new DefaultToolExecutor(tool,
-                SkillHubTool.class.getMethod("installSkill", String.class, boolean.class))
+                SkillHubTool.class.getMethod("installSkill", String.class))
                 .executeWithContext(request, InvocationContext.builder().build());
 
         assertTrue(result.isError(), "a failed install must count as outcome=error");

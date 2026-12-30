@@ -408,8 +408,7 @@ public class ShellTool implements ApprovalSummary {
     }
 
     @Tool("Check whether a command and workdir are safe to execute before running them. " +
-            "Returns SecurityResult with blocked=true/false, reason, and matched pattern. " +
-            "Parameters: command (required) — the command to check, workdir (optional) — the working directory to check")
+            "Returns SecurityResult with blocked=true/false, reason, and matched pattern.")
     public SecurityResult checkSecurity(String command, String workdir) {
         SecurityResult commandCheck = commandFilter.check(command);
         if (commandCheck.blocked()) {

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
@@ -15,8 +16,10 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
+import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
@@ -28,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.logging.Log;
@@ -43,9 +47,8 @@ import tools.jackson.databind.JsonNode;
  * Every writing tool honors {@link SkillHubConfig#approvalMode()}: in {@code yolo} it writes
  * immediately; in {@code hitl} the platform's durable approval gate holds the call until the owner
  * approves it ({@link SkillHubApprovalRequirement}), and the tool itself writes only inside that approved
- * execution. The {@code confirm} parameter is kept so existing tool schemas stay valid, but it is
- * ignored: a flag the model sets itself is not an approval. Publish writes to the configured directory
- * only (never {@code git push}); the owner pushes from the host.
+ * execution. Publish writes to the configured directory only (never {@code git push}); the owner pushes
+ * from the host.
  */
 @QlawTool
 @Toolkit(name = "skill-hub", description = "search, install, update and publish skills")
@@ -55,7 +58,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
     private static final Set<String> FOLLOW_UPS = Set.of("updateSkill", "publishSkill");
 
     private static final String NOT_APPROVED = "Nothing was written: this change needs the owner's approval, which the platform asks for. Do not "
-            + "retry and do not pass confirm; tell the owner it is waiting.";
+            + "retry; tell the owner it is waiting.";
 
     private final SkillHub skillHub;
     private final SkillStore skillStore;
@@ -116,8 +119,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             call is held until the owner approves it in chat; tell them it is waiting and do not retry. In YOLO \
             mode it installs immediately.""")
     public String installSkill(
-            @P("A skill name, or the source (slug or link) to install") String source,
-            @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
+            @P("A skill name, or the source (slug or link) to install") String source) {
         if (!config.enabled()) {
             return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
         }
@@ -126,9 +128,9 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
         }
         SkillSource parsed = SkillSourceParser.parse(source);
         if (parsed instanceof NameSource name) {
-            return installByName(name.name(), confirm);
+            return installByName(name.name());
         }
-        return installLocation(source.strip(), confirm);
+        return installLocation(source.strip());
     }
 
     @Tool("""
@@ -151,6 +153,41 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
                 + "\nInstall some or all with installSkillsFromSource.";
     }
 
+    @ToolAccess(AccessClass.READ)
+    @ViewOf("remote skill")
+    @Tool("""
+            Show a skill of a source as an install would save it, without installing it. Use it when the owner \
+            wants to know what a skill does, or before you suggest one.""")
+    public String previewSkill(
+            @P("The slug or link, as for installSkill") String source,
+            @P(value = "Which skill, when the source holds several", required = false) String skill,
+            @P(value = "Path of one of its scripts, to read that instead", required = false) String script) {
+        if (!config.enabled()) {
+            return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
+        }
+        if (source == null || source.isBlank()) {
+            return "Provide the slug or link of the skill to look at.";
+        }
+        SkillPreview preview = skillHub.preview(source.strip(), given(skill), given(script));
+        String text = preview.script().map(SkillHubTool::shown).orElseGet(() -> SkillFrontmatter.render(preview.skill())
+                + (preview.scripts().isEmpty() ? "" : "\nScripts: " + String.join(", ", preview.scripts())));
+        String said = "Nothing was installed. " + (preview.scripts().isEmpty() ? "It has no scripts."
+                : "It has " + preview.scripts().size()
+                        + " script file(s), named at the end of its steps. Read them with script.");
+        return UntrustedFrame.render("remote-skill", source.strip(), said, text, UntrustedFrame.MAX_CHARS);
+    }
+
+    private static String given(String optional) {
+        return optional == null || optional.isBlank() ? null : optional.strip();
+    }
+
+    private static String shown(SkillScript script) {
+        String text = new String(script.content(), StandardCharsets.UTF_8);
+        return text.indexOf('\0') >= 0 || text.indexOf('\ufffd') >= 0
+                ? "'" + script.path() + "' is not text (" + script.content().length + " bytes)."
+                : text;
+    }
+
     @Tool("""
             Install several skills from one source (a repository, a folder, an archive or a gist) under one \
             approval. Pass the skill names from listSkillsInSource comma-separated, or 'all'. A selection \
@@ -158,8 +195,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             is held until the owner approves it in chat.""")
     public String installSkillsFromSource(
             @P("The repository, folder, archive or gist link or slug") String source,
-            @P("Comma-separated skill names from listSkillsInSource, or 'all'") String skills,
-            @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
+            @P("Comma-separated skill names from listSkillsInSource, or 'all'") String skills) {
         if (!config.enabled()) {
             return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
         }
@@ -194,8 +230,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             The same validation and approval apply as installSkill: in HITL mode the call is held \
             until the owner approves it in chat.""")
     public String installSkillFromText(
-            @P("The full SKILL.md text, frontmatter included") String text,
-            @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
+            @P("The full SKILL.md text, frontmatter included") String text) {
         if (!config.enabled()) {
             return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
         }
@@ -216,8 +251,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             Skills written by you or pasted in have no recorded source and cannot be updated this way. In HITL \
             mode the call is held until the owner approves it in chat.""")
     public String updateSkill(
-            @P("The exact name of an installed skill") String name,
-            @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
+            @P("The exact name of an installed skill") String name) {
         if (!config.enabled()) {
             return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
         }
@@ -257,8 +291,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             and pushes it from the host. Honors the same HITL/YOLO approval mode as install.""")
     @ToolEgress
     public String publishSkill(
-            @P("The exact name of a skill in your procedural memory to publish") String name,
-            @P("Ignored: approval is requested from the owner by the platform") boolean confirm) {
+            @P("The exact name of a skill in your procedural memory to publish") String name) {
         if (!config.enabled()) {
             return "The skill hub is disabled (qlawkus.skill-hub.enabled=false).";
         }
@@ -289,7 +322,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
         return config.approvalMode() == ApprovalMode.HITL && !ApprovedExecution.active();
     }
 
-    private String installByName(String name, boolean confirm) {
+    private String installByName(String name) {
         List<SkillRef> hits = skillHub.search(name, config.maxResults());
         if (hits.isEmpty()) {
             throw new IllegalStateException("No skill named '" + name + "' in the registry or on the well-known hosts. "
@@ -300,7 +333,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Several skills match '" + name + "'. Ask the owner which one, then call installSkill with that "
                     + "skill's source:\n" + formatHits(hits);
         }
-        return installLocation(chosen.get().source(), confirm);
+        return installLocation(chosen.get().source());
     }
 
     /** The only hit, or the one hit whose name is exactly the query; several other matches are not clear. */
@@ -314,7 +347,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
         return exact.size() == 1 ? Optional.of(exact.get(0)) : Optional.empty();
     }
 
-    private String installLocation(String source, boolean confirm) {
+    private String installLocation(String source) {
         if (awaitsApproval()) {
             return "Installing '" + source + "' will download a SKILL.md, and any scripts it carries, from the "
                     + "internet and add them to your skills. " + NOT_APPROVED;

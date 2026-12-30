@@ -72,7 +72,7 @@ What counts as a known address depends on what the call does:
 |===
 | Call | Runs without asking when every address in it
 
-| `fetchUrl` | is in a chat message, yours or someone else's, or on a page or in a search result the agent read
+| `fetchUrl`, or looking at or installing a skill from a link | is in a chat message, yours or someone else's, or on a page or in a search result the agent read, the Skill Hub included
 | Handing work to another turn (a crew, a specialist, a scheduled task, the heartbeat checklist) | is in a chat message, yours or someone else's, or on a page or in a search result the agent read
 | A command, a script or a remote MCP tool of class `EXECUTE` | is in one of your messages
 |===
@@ -436,7 +436,7 @@ On **Discord** the same decision is also a slash command, `/approve id:<request 
 
 * The writing Skill Hub tools (`installSkill`, `installSkillsFromSource`, `installSkillFromText`, `updateSkill`, `publishSkill`) and `configureMcpConnection` are gated while their mode is `hitl`. The call is recorded as a request, the owner decides, and the approved call runs once with the stored arguments.
 * The tool itself also refuses to write unless it is running as an approved execution (`ApprovedExecution`, a marker only `ApprovalService` sets around the call). So a path that bypasses the provider, or a model that passes `confirm=true`, still writes nothing.
-* The `confirm` parameter is kept so existing tool schemas still validate, and is ignored. Prompts and tool descriptions no longer tell the model to use it.
+* The Skill Hub tools no longer have a `confirm` parameter. `configureMcpConnection` keeps it so existing tool schemas still validate, and ignores it. Prompts and tool descriptions do not tell the model to use it.
 * `yolo` is unchanged: the tool acts immediately and nothing is gated.
 * The admin REST endpoints and the console panels are the owner acting directly and never ask, as before.
 

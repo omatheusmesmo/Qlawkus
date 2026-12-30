@@ -78,7 +78,7 @@ class ToolAccessSnapshotTest {
             entry("terminal session", Set.of("startSession", "sendInput", "closeSession")));
 
     /** What has no view yet, with the issue that adds it. This list may only shrink. */
-    private static final Map<String, Integer> NO_VIEW_YET = Map.of("remote skill", 959);
+    private static final Map<String, Integer> NO_VIEW_YET = Map.of();
 
     /** Tools that act on nothing the agent keeps to be read or run later, or on an account outside it. */
     private static final Set<String> KEEP_NOTHING_TO_READ = Set.of("addAchievement", "appendRows", "clearContext",

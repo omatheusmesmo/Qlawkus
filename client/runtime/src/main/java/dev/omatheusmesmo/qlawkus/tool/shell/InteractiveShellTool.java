@@ -72,9 +72,7 @@ public class InteractiveShellTool implements FollowUpTools {
     }
 
     @ToolAccess(AccessClass.EXECUTE)
-    @Tool("Send input to an interactive PTY session (appended with newline by default). "
-            + "Parameters: sessionId (required) — the session ID, "
-            + "input (required) — the text to send to the PTY stdin")
+    @Tool("Send input to an interactive PTY session, followed by a newline.")
     public String sendInput(String sessionId, String input) {
         try {
             sessionManager.sendInput(sessionId, input + "\n");
@@ -86,8 +84,7 @@ public class InteractiveShellTool implements FollowUpTools {
         }
     }
 
-    @Tool("Close an interactive PTY session, terminating its process. "
-            + "Parameter: sessionId (required) — the session ID to close")
+    @Tool("Close an interactive PTY session, terminating its process.")
     @ToolEgress(false)
     public String closeSession(String sessionId) {
         try {

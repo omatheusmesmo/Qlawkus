@@ -32,7 +32,7 @@ public interface SkillHubConfig {
 
     /**
      * Install approval mode. {@code hitl} requires the owner to confirm before a fetched skill is
-     * written to the owned root (the tool previews first and installs only on a confirmed re-call);
+     * written to the owned root (the call is held until the owner approves it);
      * {@code yolo} installs immediately. Defaults to {@code hitl}.
      */
     @WithDefault("hitl")
