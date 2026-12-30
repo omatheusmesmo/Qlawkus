@@ -121,16 +121,16 @@ class PermissionEnforcementTest {
         Set<String> permissionTools = catalog().stream()
                 .filter(name -> name.toLowerCase().contains("permission"))
                 .collect(Collectors.toSet());
-        assertEquals(Set.of("proposePermissionChange"), permissionTools);
+        assertEquals(Set.of("proposePermissionChange", "viewPermissions"), permissionTools);
 
         List<ToolAccessEntry> permissionEntries = registry.entries().stream()
                 .filter(entry -> entry.origin().contains(".permission."))
                 .toList();
-        assertEquals(1, permissionEntries.size(), permissionEntries.toString());
-        ToolAccessEntry proposalEntry = permissionEntries.get(0);
-        assertEquals("proposePermissionChange", proposalEntry.tool());
-        assertEquals(AccessClass.READ, proposalEntry.accessClass());
-        assertEquals(AccessSource.DECLARED, proposalEntry.source());
+        assertEquals(permissionTools, permissionEntries.stream().map(ToolAccessEntry::tool).collect(Collectors.toSet()));
+        for (ToolAccessEntry entry : permissionEntries) {
+            assertEquals(AccessClass.READ, entry.accessClass(), entry.tool());
+            assertEquals(AccessSource.DECLARED, entry.source(), entry.tool());
+        }
 
         RegisterAiService declaration = AgentService.class.getAnnotation(RegisterAiService.class);
         for (Class<?> declared : declaration.tools()) {

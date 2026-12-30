@@ -190,6 +190,8 @@ class ViewsChangeNothingTest {
                 entry("viewCrewTemplate", List.of(new Look("{\"id\":\"example-plan\"}", "Read the example brief"))),
                 entry("listMcpConnections", List.of(new Look("{}", "example-server"))),
                 entry("listScheduledTasks", List.of(new Look("{}", "Water the example plant"))),
+                entry("viewPermissions", List.of(new Look("{}", "Any group: read allow"),
+                        new Look("{\"tool\":\"runCommand\"}", "Tool runCommand (group shell, execute)"))),
                 entry("viewRoutines", List.of(new Look("{}", "weekly report | off"))),
                 entry("heartbeatStatus", List.of(new Look("{}", "Checklist:"))),
                 entry("readFile", List.of(new Look("{\"path\":\"pom.xml\"}", "qlawkus-app"))),
