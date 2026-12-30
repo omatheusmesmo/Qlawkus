@@ -8,6 +8,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import dev.omatheusmesmo.qlawkus.cognition.SkillLimit;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
@@ -33,13 +34,15 @@ public class SkillsConsoleResource {
 
     private final Template skills;
     private final SkillStore skillStore;
+    private final SkillLimit limit;
     private final SkillsConfig config;
     private final ZoneId zone;
 
     public SkillsConsoleResource(@Location("console/skills.html") Template skills, SkillStore skillStore,
-            SkillsConfig config, AgentConfig agent) {
+            SkillLimit limit, SkillsConfig config, AgentConfig agent) {
         this.skills = skills;
         this.skillStore = skillStore;
+        this.limit = limit;
         this.config = config;
         this.zone = ZoneId.of(agent.timezone());
     }
@@ -56,6 +59,8 @@ public class SkillsConsoleResource {
                 .data("skills", rows)
                 .data("proposals", proposals)
                 .data("proposalDays", config.proposals().expireAfterDays())
+                .data("limitReached", limit.isReached())
+                .data("maxTotal", config.maxTotal())
                 .data("skillCount", known.stream().filter(skill -> skill.state().isInjected()).count())
                 .data("installedCount", rows.stream().filter(row -> row.source() != null).count());
     }

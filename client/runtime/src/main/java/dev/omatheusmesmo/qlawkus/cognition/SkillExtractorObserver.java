@@ -44,19 +44,24 @@ public class SkillExtractorObserver {
     /** The outcome of a turn that was not judged because the day already has its new skills. */
     private static final String CAPPED = "capped";
 
+    /** The outcome of a turn that was not judged because there are as many skills as allowed. */
+    private static final String FULL = "full";
+
     private final SkillsConfig config;
     private final TurnGates turnGates;
     private final ToolAccessRegistry access;
+    private final SkillLimit limit;
     private final ExtractionBudget budget;
     private final SkillDistiller distiller;
     private final AgentMeters meters;
 
     @Inject
     public SkillExtractorObserver(SkillsConfig config, TurnGates turnGates, ToolAccessRegistry access,
-            ExtractionBudget budget, SkillDistiller distiller, AgentMeters meters) {
+            SkillLimit limit, ExtractionBudget budget, SkillDistiller distiller, AgentMeters meters) {
         this.config = config;
         this.turnGates = turnGates;
         this.access = access;
+        this.limit = limit;
         this.budget = budget;
         this.distiller = distiller;
         this.meters = meters;
@@ -68,6 +73,10 @@ public class SkillExtractorObserver {
         }
         List<ChatMessage> turn = LatestTurn.messages(event.messages());
         if (turn.isEmpty() || LatestTurn.startedByProgram(turn).isPresent() || holdsNoProcedure(turn)) {
+            return;
+        }
+        if (limit.stopsLearning()) {
+            meters.skillExtraction(FULL);
             return;
         }
         if (budget.isSpent()) {

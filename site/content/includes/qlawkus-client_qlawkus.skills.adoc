@@ -91,6 +91,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++4000+++`
 
+a| [[qlawkus-client_qlawkus-skills-max-total]] [.property-path]##link:#qlawkus-client_qlawkus-skills-max-total[`+++qlawkus.skills.max-total+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.max-total+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Number of skills, whatever their state, from which passive distillation stops and the owner is told once. A skill the owner adds or asks for is still saved. Skills that come with an extension do not count.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_MAX_TOTAL+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_MAX_TOTAL+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++100+++`
+
 a| [[qlawkus-client_qlawkus-skills-extractor-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-extractor-enabled[`+++qlawkus.skills.extractor.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.skills.extractor.enabled+++[]

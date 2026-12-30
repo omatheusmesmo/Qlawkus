@@ -2,13 +2,17 @@ package dev.omatheusmesmo.qlawkus.it.console;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.cognition.SkillLimit;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
@@ -52,6 +56,19 @@ class ManagementConsoleTest {
                 .body(containsString("<h1>Skills</h1>"))
                 .body(containsString("hx-post=\"/api/admin/skills/curate\""))
                 .body(containsString("hx-post=\"/api/admin/skills/lifecycle\""));
+    }
+
+    @Test
+    void theSkillsPageSaysWhenThereAreTooManyToLearnMore() {
+        ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                .body(not(containsString("id=\"skill-limit\"")));
+
+        SkillLimit limit = mock(SkillLimit.class);
+        when(limit.isReached()).thenReturn(true);
+        QuarkusMock.installMockForType(limit, SkillLimit.class);
+
+        ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                .body(containsString("There are 100 skills or more"));
     }
 
     @Test
