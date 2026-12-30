@@ -5,6 +5,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import io.quarkus.logging.Log;
 
 @ApplicationScoped
@@ -36,6 +37,12 @@ public class GoogleAuthDeliveryContext {
             return null;
         }
         return agentDeliveryContext.get().chatId();
+    }
+
+    /** Whether nobody reads this turn as it runs, so a link that lasts ten minutes would be dead when the owner sees it. */
+    public boolean unattended() {
+        return ConversationId.isUnattended(memoryId())
+                || agentDeliveryContext.isResolvable() && agentDeliveryContext.get().unattended();
     }
 
     public boolean hasDeliveryInfo() {

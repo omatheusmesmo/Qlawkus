@@ -128,7 +128,7 @@ Authorization uses the OAuth 2.0 authorization-code flow with PKCE (S256). The a
 
 By default, Qlawkus requests only the OIDC base scopes (`openid`, `email`, `profile`) plus the scopes declared by the Google Workspace modules enabled in this build. Any leftover scopes in `qlawkus.google.auth.scopes` for modules absent from the build are dropped automatically. The URL asks for offline access, so a refresh token is issued, and it asks for consent explicitly (`prompt=consent`) only when it is needed: the first time, when the stored credential needs re-authorization, when the scopes changed or expanded since the last grant, or after an attempt that came back without a refresh token. A normal re-authorization with the same scopes skips the repeated consent prompt.
 
-If a Google tool call later receives HTTP 403 `insufficient_scope`, the tool returns an error naming the needed scope and an incremental authorization link built with `include_granted_scopes=true` and PKCE, so you can grant the missing permission without losing existing grants.
+If a Google tool call later receives HTTP 403 `insufficient_scope`, the tool returns an error naming the needed scope and an incremental authorization link built with `include_granted_scopes=true` and PKCE, so you can grant the missing permission without losing existing grants. A turn nobody is reading, such as the heartbeat or a scheduled task, gets no link, because one lasts ten minutes: the agent says that Google needs authorization, and you ask for a link when you are there.
 
 1. Start the agent (dev mode or Docker)
 2. Send a message that requires Google access (e.g., "List my emails"), or open the Google step of the xref:console.adoc[Console] wizard and choose **Authorize Google**

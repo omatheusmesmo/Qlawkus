@@ -106,6 +106,9 @@ public class GoogleAuthTool {
         String chatId = null;
         if (!deliveryContextInstance.isUnsatisfied()) {
             GoogleAuthDeliveryContext ctx = deliveryContextInstance.get();
+            if (ctx.unattended()) {
+                return GoogleAuthorizationUrls.NO_LINK_UNATTENDED;
+            }
             memoryId = ctx.memoryId();
             providerId = ctx.providerId();
             chatId = ctx.chatId();
