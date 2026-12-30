@@ -14,7 +14,7 @@ import io.quarkus.maven.dependency.ResolvedDependency;
 /**
  * Packages only the files the console loads from its JavaScript libraries. An npm artifact also ships source
  * maps and several builds of the same library, and a native image bundles every file under
- * {@code META-INF/resources}: for Mermaid that is 130 MB, of which the console loads 6 MB.
+ * {@code META-INF/resources}: for Mermaid that is 17 MB, of which the console loads 3 MB.
  *
  * <p>
  * Dev mode and {@code @QuarkusTest} still serve a removed file, so a page that needs another one must add it
