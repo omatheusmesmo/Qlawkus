@@ -13,6 +13,7 @@ import static org.hamcrest.Matchers.nullValue;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.inject.Inject;
@@ -23,9 +24,11 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
@@ -92,6 +95,35 @@ class SessionMessagesTest {
                 .body("before", nullValue())
                 .body("compacted", equalTo(false))
                 .body("truncated", equalTo(false));
+    }
+
+    @Test
+    void theLastWordsOfAReplyNameTheFactsThatWereRecalledForIt() {
+        String id = newSession();
+        ToolExecutionRequest call = ToolExecutionRequest.builder().id("call-1").name("readFile").arguments("{}").build();
+        store.updateMessages(id, List.of(
+                UserMessage.from("hello"),
+                AiMessage.from("Hi."),
+                asked("where is my dentist?", "id-1,id-2"),
+                AiMessage.from("Let me look.", List.of(call)),
+                ToolExecutionResultMessage.from(call, "file contents"),
+                AiMessage.from("Room 34."),
+                asked("and the taxi?", "id-3")));
+
+        messages(id, "")
+                .statusCode(200)
+                .body("messages.text", contains("hello", "Hi.", "where is my dentist?", "Let me look.", "Room 34.",
+                        "and the taxi?"))
+                .body("messages.recalledFactIds", equalTo(List.of(List.of(), List.of(), List.of(), List.of(),
+                        List.of("id-1", "id-2"), List.of())));
+        messages(id, "?limit=1&before=5")
+                .statusCode(200)
+                .body("messages[0].recalledFactIds", contains("id-1", "id-2"));
+    }
+
+    private static UserMessage asked(String text, String factIds) {
+        return UserMessage.builder().addContent(TextContent.from(text))
+                .attributes(Map.of(RecalledFacts.ATTRIBUTE, factIds)).build();
     }
 
     @Test

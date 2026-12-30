@@ -14,6 +14,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessage;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -63,8 +64,11 @@ public class SessionTranscript {
         List<ChatMessage> stored = store.getMessages(memoryId);
         List<SessionMessage> visible = new ArrayList<>();
         boolean compacted = false;
+        List<String> recalled = List.of();
         for (ChatMessage message : stored) {
             if (message instanceof UserMessage user) {
+                giveToLastReply(visible, recalled);
+                recalled = RecalledFacts.of(user);
                 String text = userText(user);
                 boolean summarized = SUMMARY.matcher(text).find();
                 compacted |= summarized;
@@ -77,10 +81,18 @@ public class SessionTranscript {
                 visible.add(new SessionMessage("assistant", redactor.redact(assistant.text())));
             }
         }
+        giveToLastReply(visible, recalled);
         int end = before == null ? visible.size() : Math.min(before, visible.size());
         int start = Math.max(0, end - Math.min(size, MAX_LIMIT));
         return new SessionMessagesPage(memoryId, List.copyOf(visible.subList(start, end)),
                 start > 0 ? start : null, compacted, stored.size() >= retentionCap);
+    }
+
+    /** A turn with tool calls can say something before each of them. The facts go with its last words. */
+    private static void giveToLastReply(List<SessionMessage> visible, List<String> recalled) {
+        if (!recalled.isEmpty() && !visible.isEmpty() && "assistant".equals(visible.getLast().role())) {
+            visible.set(visible.size() - 1, new SessionMessage("assistant", visible.getLast().text(), recalled));
+        }
     }
 
     private static String userText(UserMessage user) {

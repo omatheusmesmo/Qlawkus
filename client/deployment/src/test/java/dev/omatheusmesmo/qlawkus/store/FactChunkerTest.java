@@ -6,9 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+
+import dev.langchain4j.data.document.Metadata;
+import dev.langchain4j.data.segment.TextSegment;
 
 class FactChunkerTest {
 
@@ -76,5 +80,27 @@ class FactChunkerTest {
         assertEquals(FactChunker.factHash(content), FactChunker.factHash(content), "deterministic");
         assertFalse(FactChunker.factHash(content).equals(FactChunker.factHash(content + " ")),
                 "distinct content yields a distinct hash");
+    }
+
+    @Test
+    void everyPartOfAFactLeadsToItsId() {
+        String fact = "The house manual is in room 34. ".repeat(40).strip();
+        List<TextSegment> parts = new FactChunker(400, 40).chunk(fact, META).stream()
+                .map(chunk -> TextSegment.from(chunk.text(), Metadata.from(chunk.metadata()))).toList();
+
+        assertTrue(parts.size() > 1);
+        parts.forEach(part -> assertEquals(Optional.of(FactChunker.factId(fact)), FactChunker.factIdOf(part)));
+        assertEquals(Optional.of(FactChunker.factId("Whole")), FactChunker.factIdOf(TextSegment.from("Whole\n")));
+    }
+
+    @Test
+    void theHashOfAnEarlierReleaseIsNoId() {
+        Map<String, String> earlier = Map.of("factHash", "781e937d822e41a5e7601b89b493f046", "chunkIndex", "0", "factText",
+                "Whole fact");
+        Map<String, String> laterPart = Map.of("factHash", "781e937d822e41a5e7601b89b493f046", "chunkIndex", "1");
+
+        assertEquals(Optional.of(FactChunker.factId("Whole fact")),
+                FactChunker.factIdOf(TextSegment.from("Whole", Metadata.from(earlier))));
+        assertEquals(Optional.empty(), FactChunker.factIdOf(TextSegment.from("fact", Metadata.from(laterPart))));
     }
 }

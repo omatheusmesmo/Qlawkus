@@ -59,7 +59,9 @@ class RecalledFactDateTest {
         assertTrue(text.contains("room 34\nsource: remember-tool\nstored_at: 2026-03-02T09:00:00Z"), text);
         assertTrue(text.contains("likes tea\nsource: remember-tool"), text);
         assertFalse(text.contains("stored_at: null"), text);
-        assertEquals(asked, RecalledMemory.withoutRecall(List.of(sent)).getFirst());
+        UserMessage kept = (UserMessage) RecalledMemory.withoutRecall(List.of(sent)).getFirst();
+        assertEquals(asked.contents(), kept.contents());
+        assertEquals(3, RecalledFacts.of(kept).size());
     }
 
     private void saved(String text, Map<String, String> metadata) {

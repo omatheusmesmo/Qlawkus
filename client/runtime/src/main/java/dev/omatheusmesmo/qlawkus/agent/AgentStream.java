@@ -19,6 +19,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
@@ -226,6 +227,7 @@ public class AgentStream {
         private final AtomicInteger toolCalls = new AtomicInteger();
         private final AtomicReference<Integer> inputTokens = new AtomicReference<>();
         private final AtomicReference<Integer> outputTokens = new AtomicReference<>();
+        private final AtomicReference<List<String>> recalled = new AtomicReference<>(List.of());
         private final Map<String, Deque<Pending>> pending = new ConcurrentHashMap<>();
 
         private Turn(String conversationId, AgentTurn logged) {
@@ -243,6 +245,8 @@ public class AgentStream {
                 out.add(publish(finished(executed)));
             } else if (event instanceof ChatEvent.ChatCompletedEvent completed) {
                 recordUsage(completed);
+            } else if (event instanceof ChatEvent.ContentFetchedEvent fetched) {
+                recalled.set(RecalledFacts.idsIn(fetched.getContent()));
             }
             return out;
         }
@@ -260,7 +264,7 @@ public class AgentStream {
 
         List<AgentEvent> done() {
             return List.of(new AgentEvent.Done(inputTokens.get(), outputTokens.get(), toolCalls.get(),
-                    millisSince(startedAt)));
+                    millisSince(startedAt), recalled.get()));
         }
 
         private AgentEvent.ToolStart started(ChatEvent.BeforeToolExecutionEvent before) {

@@ -31,6 +31,8 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.approval.RecalledOutsideTurnTest;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -86,6 +88,12 @@ class MessagingRecallTest {
         List<String> stored = messages.getMessages(conversation).stream().filter(UserMessage.class::isInstance)
                 .map(message -> ((UserMessage) message).singleText()).toList();
         assertEquals(List.of(asked), stored);
+
+        runner.chat(conversation, "thanks");
+        assertEquals(List.of(FactChunker.factId(FACT)),
+                RecalledFacts.of((UserMessage) messages.getMessages(conversation).stream()
+                        .filter(UserMessage.class::isInstance).findFirst().orElseThrow()));
+        assertFalse(sent().contains(FactChunker.factId(FACT)), "the id is for the owner and costs no tokens");
     }
 
     @Test

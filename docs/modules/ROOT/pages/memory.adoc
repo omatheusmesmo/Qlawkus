@@ -149,6 +149,20 @@ What the agent learned from a fact before you deleted it stays:
 * The messages in which you said it are still in the archive that `searchTranscripts` reads.
 * If you say it again, the agent can learn it again.
 
+=== Which facts a reply was given
+
+When an answer is strange, look at the facts active memory put in front of the model for it:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/sessions/<sessionId>/messages
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/memory/facts/<id>
+----
+
+The last words of each reply carry `recalledFactIds`, the ids of those facts, best match first. The closing `done` event of `POST /api/chat` carries the same list. An empty list means that nothing was recalled. It also stays empty for a reply of a release up to 0.12.0. It does not say what the agent looked up on its own with `searchMemories`.
+
+Only the ids are kept, with the message, and the model never sees them. A fact you deleted since then answers `404`. When a conversation is compacted, the ids go together with the messages.
+
 On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
 
 In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.

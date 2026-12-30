@@ -13,7 +13,8 @@ import dev.langchain4j.data.message.UserMessage;
  */
 public final class OutsideMarks {
 
-    static final String RECALLED = "qlawkus.recalled-outside";
+    /** The attribute of a message that lost a memory learned from outside. */
+    public static final String RECALLED = "qlawkus.recalled-outside";
 
     private static final String LEARNED = "> Learned in a conversation that had read content from outside.";
     private static final String NOTE = LEARNED + " The owner can delete this line after checking the steps.\n\n";

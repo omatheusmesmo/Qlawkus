@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,8 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 import dev.omatheusmesmo.qlawkus.agent.AgentEvent;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ToolActivityEvent;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import tools.jackson.databind.JsonNode;
@@ -43,6 +47,9 @@ class ApiResourceToolEventsTest {
     private static final String LONG_ARGUMENT = "skill-" + "x".repeat(120);
 
     WireMock wiremock;
+
+    @Inject
+    FactStore facts;
 
     /**
      * Unique per test and carried in the user message, so a stub answers only this test's turn: the
@@ -96,6 +103,21 @@ class ApiResourceToolEventsTest {
         JsonNode done = json(events.get(4));
         assertEquals(1, done.get("toolCalls").asInt());
         assertTrue(done.get("durationMs").asLong() >= 0);
+    }
+
+    @Test
+    void theDoneEventNamesTheFactsThatWereRecalledForTheReply() {
+        String fact = "The skill of " + token + " is about dentists";
+        String id = FactChunker.factId(fact);
+        facts.store(fact, Map.of("source", "remember-tool"));
+        try {
+            JsonNode done = json(chat("{\"message\": \"load the skill\", \"toolProgress\": \"off\"}").getLast());
+
+            assertTrue(done.get("recalledFactIds").valueStream().anyMatch(node -> id.equals(node.asString())), done.toString());
+        } finally {
+            facts.delete(id);
+        }
+        assertFalse(json(chat("{\"message\": \"load the skill\"}").getLast()).get("recalledFactIds").toString().contains(id));
     }
 
     @Test

@@ -64,9 +64,10 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
         int maxResults = activeMemory.maxResults();
         double minScore = activeMemory.minScore();
 
+        FactStore facts = Arc.container().instance(FactStore.class).get();
         ContentRetriever retriever;
         if (enabled) {
-            EmbeddingStore<TextSegment> store = Arc.container().instance(FactStore.class).get().embeddingStore();
+            EmbeddingStore<TextSegment> store = facts.embeddingStore();
             EmbeddingModel model = Arc.container().instance(EmbeddingModel.class).get();
             retriever = new OutageRetriever(EmbeddingStoreContentRetriever.builder()
                     .embeddingStore(store)
@@ -79,11 +80,13 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
             retriever = query -> List.of();
         }
         return DefaultRetrievalAugmentor.builder()
-                .contentRetriever(new BestEffortRetriever(new QuestionRetriever(new OutsideMemoryRetriever(
+                .contentRetriever(new BestEffortRetriever(new QuestionRetriever(new OutsideMemoryRetriever(new FactIdRetriever(
                         new MeteredContentRetriever(new WorkerScopedRetriever(new ExpiredFactFilter(retriever),
                                 Arc.container().instance(WorkerMemoryPolicy.class).get()),
-                                Arc.container().instance(AgentMeters.class).get())))))
-                .contentInjector(MEMORY_INJECTOR)
+                                Arc.container().instance(AgentMeters.class).get()),
+                        facts)))))
+                .contentInjector(
+                        (contents, message) -> RecalledFacts.keepOn(MEMORY_INJECTOR.inject(contents, message), contents))
                 .build();
     }
 }
