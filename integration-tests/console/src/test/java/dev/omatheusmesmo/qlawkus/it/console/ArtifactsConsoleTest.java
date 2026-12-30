@@ -33,9 +33,11 @@ import org.junit.jupiter.api.io.TempDir;
 import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactDelivery;
 import dev.omatheusmesmo.qlawkus.artifact.ArtifactLibrary;
 import dev.omatheusmesmo.qlawkus.artifacts.ArtifactTool;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -71,6 +73,9 @@ class ArtifactsConsoleTest {
     @Inject
     Delivery delivery;
 
+    @Inject
+    WorkingMemoryStore memory;
+
     @TempDir
     Path outside;
 
@@ -81,6 +86,7 @@ class ArtifactsConsoleTest {
     void prepare() throws Exception {
         fixtures = Files.createTempDirectory(workspace.getWorkspacePath(), "artifact-test-");
         delivery.reset();
+        memory.deleteMessages(ConversationId.SHARED);
         wiremock.resetToDefaultMappings();
         wiremock.resetRequests();
     }
