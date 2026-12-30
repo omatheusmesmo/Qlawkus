@@ -1,8 +1,5 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.SkillUses;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import tools.jackson.databind.JsonNode;
@@ -53,12 +51,14 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
     private final SkillStore skills;
     private final SkillScriptsConfig config;
     private final ShellTool shell;
+    private final SkillUses uses;
 
     @Inject
-    public SkillScriptTool(SkillStore skills, SkillScriptsConfig config, @QlawTool ShellTool shell) {
+    public SkillScriptTool(SkillStore skills, SkillScriptsConfig config, @QlawTool ShellTool shell, SkillUses uses) {
         this.skills = skills;
         this.config = config;
         this.shell = shell;
+        this.uses = uses;
     }
 
     @Override
@@ -72,6 +72,7 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
     }
 
     @Tool("Run a script from the scripts folder of one of your own skills (the skill's instructions say which). "
+            + "Read it first with viewSkill when you have not seen it. "
             + "Parameters: skill (required) - the exact skill name, script (required) - the path inside the "
             + "skill's scripts folder, args (optional) - arguments passed to the script, timeoutSeconds "
             + "(optional) - lowered to the configured maximum. Scripts of a skill installed from the hub need "
@@ -84,7 +85,8 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
     }
 
     @Tool("Run a script from the scripts folder of a skill that was installed from the skill hub. The owner is "
-            + "asked to approve every call, and the script runs only after they do. Parameters: skill "
+            + "asked to approve every call, and the script runs only after they do. Read it first with viewSkill "
+            + "and tell the owner what it does. Parameters: skill "
             + "(required), script (required), args (optional), timeoutSeconds (optional).")
     public CommandResult runInstalledSkillScript(@P("The exact skill name") String skill,
             @P("Path of the script inside the skill's scripts folder") String script,
@@ -118,7 +120,7 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
         }
         Path target;
         try {
-            target = resolve(scripts.dir(), script.strip());
+            target = scripts.resolve(script.strip());
         } catch (IllegalArgumentException e) {
             return refused(e.getMessage());
         }
@@ -128,7 +130,11 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
             return refused("Pass at most " + MAX_ARGUMENTS + " arguments of " + MAX_ARGUMENT_LENGTH
                     + " characters each.");
         }
-        return explainRunAsDenial(shell.runCommand(command(target, arguments), null, timeout(timeoutSeconds)));
+        CommandResult result = shell.runCommand(command(target, arguments), null, timeout(timeoutSeconds));
+        if (result.exitCode() != ShellTool.SECURITY_BLOCK_EXIT_CODE) {
+            uses.recordScriptRun(skill.strip());
+        }
+        return explainRunAsDenial(result);
     }
 
     /**
@@ -147,36 +153,6 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
                 result.truncated());
     }
 
-    /**
-     * Resolves a script to a real file inside the real scripts folder. The real path is compared, not the
-     * written one, so a symbolic link a script folder holds cannot point the run at a file outside it.
-     */
-    static Path resolve(Path scriptsDir, String script) {
-        if (script.startsWith("/") || script.contains("\\") || script.indexOf('\0') >= 0) {
-            throw new IllegalArgumentException("The script path must be relative, inside the skill's scripts folder.");
-        }
-        Path candidate = scriptsDir.resolve(script).normalize();
-        if (!candidate.startsWith(scriptsDir) || candidate.equals(scriptsDir)) {
-            throw new IllegalArgumentException("The script path must stay inside the skill's scripts folder.");
-        }
-        try {
-            Path real = candidate.toRealPath();
-            if (!real.startsWith(scriptsDir.toRealPath())) {
-                throw new IllegalArgumentException("The script resolves outside the skill's scripts folder.");
-            }
-            if (!Files.isRegularFile(real, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IllegalArgumentException("'" + script + "' is not a file in the skill's scripts folder.");
-            }
-            if (real.getFileName().toString().equals(SkillScripts.INSTALLED_MARKER)) {
-                throw new IllegalArgumentException("'" + script + "' is not a script.");
-            }
-            return real;
-        } catch (IOException e) {
-            throw new IllegalArgumentException("No script '" + script + "' in the skill's scripts folder"
-                    + listing(scriptsDir));
-        }
-    }
-
     static String command(Path script, List<String> args) {
         return Stream.concat(Stream.of(script.toString()), args.stream())
                 .map(SkillScriptTool::quote).collect(Collectors.joining(" "));
@@ -189,18 +165,6 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
     private int timeout(Integer requested) {
         int limit = (int) Math.max(1, config.timeout().toSeconds());
         return requested == null || requested < 1 ? limit : Math.min(requested, limit);
-    }
-
-    private static String listing(Path scriptsDir) {
-        try (var files = Files.walk(scriptsDir, 3)) {
-            String names = files.filter(Files::isRegularFile)
-                    .filter(file -> !file.getFileName().toString().equals(SkillScripts.INSTALLED_MARKER))
-                    .map(file -> scriptsDir.relativize(file).toString()).sorted().limit(20)
-                    .collect(Collectors.joining(", "));
-            return names.isEmpty() ? "." : ". Available: " + names + ".";
-        } catch (IOException e) {
-            return ".";
-        }
     }
 
     private static CommandResult refused(String message) {

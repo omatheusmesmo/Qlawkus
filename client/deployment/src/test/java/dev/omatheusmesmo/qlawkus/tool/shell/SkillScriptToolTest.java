@@ -31,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.SkillUses;
 
 /**
  * Pins what a skill script run hands to the shell and what it refuses. The shell is a mock, so the
@@ -61,7 +62,7 @@ class SkillScriptToolTest {
         when(config.enabled()).thenReturn(true);
         when(config.timeout()).thenReturn(Duration.ofSeconds(60));
         when(shell.runCommand(anyString(), any(), any())).thenReturn(new CommandResult("ok", "", 0, 1, false));
-        tool = new SkillScriptTool(skills, config, shell);
+        tool = new SkillScriptTool(skills, config, shell, new SkillUses(skills));
     }
 
     private void skillHasScripts(boolean installed) {
@@ -167,5 +168,20 @@ class SkillScriptToolTest {
         assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, many.exitCode());
         assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, long1.exitCode());
         verify(shell, never()).runCommand(anyString(), any(), anyInt());
+    }
+
+    @Test
+    void aRunCountsAsAUseOfTheSkillAndARefusalDoesNot() {
+        skillHasScripts(false);
+
+        tool.runSkillScript("triage", "missing.sh", null, null);
+        when(shell.runCommand(anyString(), any(), any()))
+                .thenReturn(new CommandResult("", "blocked", ShellTool.SECURITY_BLOCK_EXIT_CODE, 0, false));
+        tool.runSkillScript("triage", "run.sh", null, null);
+        verify(skills, never()).recordUse(anyString());
+
+        when(shell.runCommand(anyString(), any(), any())).thenReturn(new CommandResult("", "failed", 1, 1, false));
+        tool.runSkillScript(" triage ", "run.sh", null, null);
+        verify(skills).recordUse("triage");
     }
 }

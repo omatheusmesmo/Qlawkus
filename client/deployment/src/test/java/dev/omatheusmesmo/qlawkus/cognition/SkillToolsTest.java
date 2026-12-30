@@ -18,10 +18,10 @@ class SkillToolsTest {
     void viewSkill_returnsBody_orNotFound() {
         InMemorySkillStore store = new InMemorySkillStore();
         store.save(new Skill("triage-inbox", "Triage inbox", "1. Open\n2. Sort"));
-        ViewSkillTool tool = new ViewSkillTool(store);
+        ViewSkillTool tool = new ViewSkillTool(store, null);
 
-        assertTrue(tool.viewSkill("triage-inbox").contains("Sort"));
-        assertTrue(tool.viewSkill("missing").contains("No skill named"));
+        assertTrue(tool.viewSkill("triage-inbox", null).contains("Sort"));
+        assertTrue(tool.viewSkill("missing", null).contains("No skill named"));
     }
 
     @Test
@@ -30,7 +30,7 @@ class SkillToolsTest {
         store.save(new Skill("bravo", "second", "b"));
         store.save(new Skill("alpha", "first", "a"));
 
-        assertEquals("alpha\nbravo", new ViewSkillTool(store).viewSkill("*"));
+        assertEquals("alpha\nbravo", new ViewSkillTool(store, null).viewSkill("*", null));
     }
 
     @Test

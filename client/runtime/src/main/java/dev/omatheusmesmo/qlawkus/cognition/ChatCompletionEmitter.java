@@ -11,6 +11,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
+import dev.omatheusmesmo.qlawkus.skill.SkillUses;
 import dev.omatheusmesmo.qlawkus.store.MessagesAppendedEvent;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
@@ -31,20 +32,28 @@ public class ChatCompletionEmitter {
 
     private final WorkingMemoryStore workingMemoryStore;
     private final Event<ChatCompletedEvent> chatCompleted;
+    private final SkillUses skillUses;
 
     @Inject
-    public ChatCompletionEmitter(WorkingMemoryStore workingMemoryStore, Event<ChatCompletedEvent> chatCompleted) {
+    public ChatCompletionEmitter(WorkingMemoryStore workingMemoryStore, Event<ChatCompletedEvent> chatCompleted,
+            SkillUses skillUses) {
         this.workingMemoryStore = workingMemoryStore;
         this.chatCompleted = chatCompleted;
+        this.skillUses = skillUses;
     }
 
-    /** Nobody asked for the turn of a scheduled task or a routine, so it is not read for facts, skills or achievements. */
+    /**
+     * Nobody asked for the turn of a scheduled task or a routine, so it is not read for facts, skills or achievements. A
+     * skill it followed was used all the same.
+     */
     void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
-        if (!event.completesTurn() || !tracks(event.memoryId()) || !isTurnComplete(event.messages())) {
+        if (!event.completesTurn() || !isTurnComplete(event.messages())) {
             return;
         }
         List<ChatMessage> window = workingMemoryStore.getMessages(event.memoryId());
-        if (window.isEmpty() || LatestTurn.startedByProgram(window).filter(ProgramMessage::recurring).isPresent()) {
+        skillUses.recordFollowed(LatestTurn.messages(window));
+        if (window.isEmpty() || !tracks(event.memoryId())
+                || LatestTurn.startedByProgram(window).filter(ProgramMessage::recurring).isPresent()) {
             return;
         }
         Log.infof("Firing ChatCompletedEvent with %d messages from memoryId=%s",

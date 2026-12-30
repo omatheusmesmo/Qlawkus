@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.SkillUses;
 
 /**
  * A skill script is one more command of the shell tool, so it reaches the run-as user only through the
@@ -39,7 +40,7 @@ class SkillScriptToolRunAsTest {
         SkillScriptsConfig config = mock(SkillScriptsConfig.class);
         when(config.enabled()).thenReturn(true);
         when(config.timeout()).thenReturn(Duration.ofSeconds(30));
-        return new SkillScriptTool(skills, config, shell);
+        return new SkillScriptTool(skills, config, shell, new SkillUses(skills));
     }
 
     @Test
