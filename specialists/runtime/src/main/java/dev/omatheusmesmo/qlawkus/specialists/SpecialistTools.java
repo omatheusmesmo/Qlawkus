@@ -45,13 +45,12 @@ public class SpecialistTools implements ApprovalSummary {
     }
 
     @OutlivesTheTurn
-    @Tool("Create a reusable read-only specialist for the owner when separating a recurring kind of analysis helps. "
-            + "List existing specialists first and reuse a suitable one. The specialist receives a text snapshot and "
-            + "returns evidence to this turn. Its registration survives restarts and appears in the owner's console.")
+    @Tool("Create a reusable read-only specialist for a recurring kind of analysis. List existing specialists first "
+            + "and reuse a suitable one. It receives a text snapshot and returns evidence to this turn.")
     public String createSpecialist(
             @P("A short stable id, such as release-review.") String id,
             @P("Specific instructions for analyzing the material supplied to this specialist.") String instructions,
-            @P(value = "Choose a permitted tier from listSpecialists. Omit for the default, which follows the agent's normal model chain.", required = false) String model) {
+            @P(value = "A tier from listSpecialists. Omit for the default.", required = false) String model) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return NOT_IN_A_CREW;
         }
@@ -63,8 +62,7 @@ public class SpecialistTools implements ApprovalSummary {
         });
     }
 
-    @Tool("List the specialists, what each is for, whether it is enabled, and the permitted model tiers. "
-            + "Use this before creating a duplicate specialist or selecting workers for a run.")
+    @Tool("List the specialists, what each is for, whether it is enabled, and the permitted model tiers.")
     public String listSpecialists() {
         return authorized(() -> {
             String entries = catalog.list().stream()
