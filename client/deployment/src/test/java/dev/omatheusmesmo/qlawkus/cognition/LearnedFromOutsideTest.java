@@ -37,7 +37,6 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
@@ -131,7 +130,7 @@ class LearnedFromOutsideTest {
         InMemorySkillStore skills = new InMemorySkillStore();
         when(model.chat(anyString()))
                 .thenReturn("NEW: order\nWHY: It runs low every week.\nDESCRIPTION: Order supplies\n---\n1. Open the shop");
-        SkillDistiller distiller = new SkillDistiller(model, skills, new BundledSkills(List.of()), outside,
+        SkillDistiller distiller = new SkillDistiller(model, skills, outside,
                 SkillGuards.withoutSecrets());
         ManageSkillTool manage = new ManageSkillTool(skills, null, outside, SkillGuards.withoutSecrets());
 

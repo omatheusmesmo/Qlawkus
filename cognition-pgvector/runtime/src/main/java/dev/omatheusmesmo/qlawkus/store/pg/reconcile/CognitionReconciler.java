@@ -21,8 +21,8 @@ import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillFiles;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
@@ -196,21 +196,24 @@ public class CognitionReconciler {
         long[] counts = new long[2];
         QuarkusTransaction.requiringNew().run(() -> {
             if (direction.toPg()) {
-                for (SkillSummary summary : files.index()) {
-                    if (SkillEntity.findById(summary.name()) == null) {
-                        files.get(summary.name())
-                                .ifPresent(skill -> SkillEntity.upsert(skill.name(),
-                                        skill.description() == null ? "" : skill.description(),
-                                        skill.body() == null ? "" : skill.body()));
+                for (SkillInfo known : files.inventory()) {
+                    if (known.state() != SkillState.ARCHIVED && SkillEntity.findById(known.name()) == null) {
+                        SkillState state = known.state() == SkillState.PROPOSED ? SkillState.PROPOSED : SkillState.ACTIVE;
+                        files.get(known.name()).ifPresent(skill -> SkillEntity.write(skill, known.creator(), state));
                         counts[0]++;
                     }
                 }
             }
             if (direction.toFiles()) {
-                List<SkillEntity> owned = SkillEntity.list("state <> ?1", SkillState.ARCHIVED);
+                List<SkillEntity> owned = SkillEntity.list("state <> ?1 or proposed = true", SkillState.ARCHIVED);
                 for (SkillEntity entity : owned) {
                     if (files.get(entity.name).isEmpty()) {
-                        files.save(new Skill(entity.name, entity.description, entity.body));
+                        Skill skill = new Skill(entity.name, entity.description, entity.body);
+                        if (entity.state() == SkillState.PROPOSED) {
+                            files.learn(skill);
+                        } else {
+                            files.save(skill, entity.creator());
+                        }
                         counts[1]++;
                     }
                 }

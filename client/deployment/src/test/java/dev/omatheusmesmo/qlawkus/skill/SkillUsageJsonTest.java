@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.skill;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.RecordComponent;
@@ -23,7 +24,9 @@ class SkillUsageJsonTest {
     void aFullyPopulatedUsageSurvivesTheRoundTrip() throws Exception {
         Map<String, SkillUsage> usage = new LinkedHashMap<>();
         usage.put("deploy", new SkillUsage(1_700_000_000_000L, 7, SkillState.STALE, true,
-                new SkillOrigin("owner/repo", "deploy-skill", 1_690_000_000_000L)));
+                new SkillOrigin("owner/repo", "deploy-skill", 1_690_000_000_000L), SkillCreator.INSTALLED,
+                1_690_000_000_000L));
+        usage.put("waiting", SkillUsage.created(SkillCreator.LEARNED, SkillState.PROPOSED, 1_700_000_000_000L));
         usage.put("plain", SkillUsage.initial());
 
         assertEquals(usage, SkillUsageJson.read(SkillUsageJson.write(usage)));
@@ -31,7 +34,8 @@ class SkillUsageJsonTest {
 
     @Test
     void theWrittenJsonCarriesEveryRecordComponent() throws Exception {
-        SkillUsage full = new SkillUsage(1L, 2, SkillState.ARCHIVED, true, new SkillOrigin("s", "c", 3L));
+        SkillUsage full = new SkillUsage(1L, 2, SkillState.ARCHIVED, true, new SkillOrigin("s", "c", 3L), SkillCreator.AGENT,
+                4L);
 
         String json = SkillUsageJson.write(Map.of("skill", full));
 
@@ -52,8 +56,18 @@ class SkillUsageJsonTest {
 
         Map<String, SkillUsage> read = SkillUsageJson.read(legacy);
 
-        assertEquals(new SkillUsage(5, 2, SkillState.ACTIVE, false, new SkillOrigin("owner/repo", null, 9)),
+        assertEquals(new SkillUsage(5, 2, SkillState.ACTIVE, false, new SkillOrigin("owner/repo", null, 9),
+                SkillCreator.UNKNOWN, 0L),
                 read.get("deploy"));
-        assertEquals(new SkillUsage(0, 0, SkillState.ARCHIVED, true, null), read.get("old"));
+        assertEquals(new SkillUsage(0, 0, SkillState.ARCHIVED, true, null, SkillCreator.UNKNOWN, 0L), read.get("old"));
+    }
+
+    @Test
+    void aReleaseThatKnowsNoProposalsSeesAnArchivedSkill() {
+        String json = SkillUsageJson.write(
+                Map.of("waiting", SkillUsage.created(SkillCreator.LEARNED, SkillState.PROPOSED, 1L)));
+
+        assertTrue(json.contains("\"state\":\"ARCHIVED\""), json);
+        assertFalse(json.contains("\"PROPOSED\""), json);
     }
 }

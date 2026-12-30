@@ -42,4 +42,13 @@ public final class BundledSkills {
         }
         return new ArrayList<>(merged.values());
     }
+
+    /** Adds the bundled skills to {@code stored}, except the ones a stored skill with the same name hides. */
+    public List<SkillInfo> mergedInventory(List<SkillInfo> stored) {
+        Map<String, SkillInfo> merged = new LinkedHashMap<>();
+        stored.forEach(skill -> merged.putIfAbsent(skill.name(), skill));
+        byName.values().forEach(skill -> merged.putIfAbsent(skill.name(), new SkillInfo(skill.name(), skill.description(),
+                SkillState.ACTIVE, SkillCreator.BUNDLED, null, null, 0L, false)));
+        return List.copyOf(merged.values());
+    }
 }

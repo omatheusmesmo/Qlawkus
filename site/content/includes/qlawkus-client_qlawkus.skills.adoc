@@ -99,7 +99,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether to distill reusable skills from completed conversation turns. Off by default: each skill kept this way is listed in every prompt.
+Whether to distill reusable skills from completed conversation turns. A new one is a proposal, which no prompt lists until the owner accepts it.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -110,7 +110,7 @@ Environment variable: `+++QLAWKUS_SKILLS_EXTRACTOR_ENABLED+++`
 endif::add-copy-button-to-env-var[]
 --
 |boolean
-|`+++false+++`
+|`+++true+++`
 
 a| [[qlawkus-client_qlawkus-skills-extractor-max-new-per-day]] [.property-path]##link:#qlawkus-client_qlawkus-skills-extractor-max-new-per-day[`+++qlawkus.skills.extractor.max-new-per-day+++`]##
 ifdef::add-copy-button-to-config-props[]
@@ -120,7 +120,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-How many new skills may be distilled in one day, on the clock of `qlawkus.agent.timezone`. Once reached, no turn is looked at until the next day. A restart starts the count over.
+How many new skills may be distilled in one day, on the clock of `qlawkus.agent.timezone`. Once reached, no turn is looked at until the next day.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -132,6 +132,48 @@ endif::add-copy-button-to-env-var[]
 --
 |int
 |`+++3+++`
+
+a| [[qlawkus-client_qlawkus-skills-proposals-promote-after-uses]] [.property-path]##link:#qlawkus-client_qlawkus-skills-proposals-promote-after-uses[`+++qlawkus.skills.proposals.promote-after-uses+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.proposals.promote-after-uses+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How many times a proposed skill has to be used to become active without the owner accepting it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_PROPOSALS_PROMOTE_AFTER_USES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_PROPOSALS_PROMOTE_AFTER_USES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++2+++`
+
+a| [[qlawkus-client_qlawkus-skills-proposals-expire-after-days]] [.property-path]##link:#qlawkus-client_qlawkus-skills-proposals-expire-after-days[`+++qlawkus.skills.proposals.expire-after-days+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.proposals.expire-after-days+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Days after which a proposed skill that was not used, improved or pinned is deleted, by the lifecycle sweep.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_PROPOSALS_EXPIRE_AFTER_DAYS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_PROPOSALS_EXPIRE_AFTER_DAYS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++14+++`
 
 a| [[qlawkus-client_qlawkus-skills-curation-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-curation-enabled[`+++qlawkus.skills.curation.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]

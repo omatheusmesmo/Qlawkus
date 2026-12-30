@@ -2,42 +2,56 @@ package dev.omatheusmesmo.qlawkus.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneId;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
+import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 
 class ExtractionBudgetTest {
 
     private static final ZoneId OWNER = ZoneId.of("America/Sao_Paulo");
 
-    private Instant now = Instant.parse("2026-08-20T23:00:00Z");
-    private final InstantSource source = () -> now;
-    private final Clock clock = source.withZone(OWNER);
+    private final SkillStore skills = mock(SkillStore.class);
+    private final InstantSource source = () -> this.now;
+    private Instant now = Instant.parse("2026-08-21T02:59:00Z");
 
     @Test
     void theDayOfTheOwnerDecidesWhenThereIsRoomAgain() {
-        ExtractionBudget budget = new ExtractionBudget(2, clock);
+        when(skills.inventory()).thenReturn(List.of(skill(SkillCreator.LEARNED, "2026-08-20T03:00:00Z"),
+                skill(SkillCreator.LEARNED, "2026-08-20T23:00:00Z")));
 
-        budget.spend();
-        assertFalse(budget.isSpent());
-        budget.spend();
-        assertTrue(budget.isSpent());
-
-        now = Instant.parse("2026-08-21T02:59:00Z");
-        assertTrue(budget.isSpent(), "the next day in UTC is still the same evening for the owner");
+        assertTrue(budget(2).isSpent(), "the next day in UTC is still the same evening for the owner");
+        assertFalse(budget(3).isSpent());
 
         now = Instant.parse("2026-08-21T03:00:00Z");
-        assertFalse(budget.isSpent());
-        budget.spend();
-        assertFalse(budget.isSpent(), "yesterday no longer counts");
+        assertFalse(budget(1).isSpent(), "yesterday no longer counts");
     }
 
     @Test
-    void zeroNeverHasRoom() {
-        assertTrue(new ExtractionBudget(0, clock).isSpent());
+    void onlyWhatWasLearnedCounts() {
+        when(skills.inventory()).thenReturn(List.of(skill(SkillCreator.AGENT, "2026-08-20T23:00:00Z"),
+                skill(SkillCreator.INSTALLED, "2026-08-20T23:00:00Z"), skill(SkillCreator.LEARNED, null)));
+
+        assertFalse(budget(1).isSpent());
+        assertTrue(budget(0).isSpent(), "zero never has room");
+    }
+
+    private ExtractionBudget budget(int maxPerDay) {
+        return new ExtractionBudget(skills, maxPerDay, source.withZone(OWNER));
+    }
+
+    private static SkillInfo skill(SkillCreator creator, String createdAt) {
+        return new SkillInfo("example", "Example", SkillState.PROPOSED, creator,
+                createdAt == null ? null : Instant.parse(createdAt), null, 0, false);
     }
 }

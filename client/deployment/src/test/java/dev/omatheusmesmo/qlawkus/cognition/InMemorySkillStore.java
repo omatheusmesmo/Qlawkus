@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
@@ -18,12 +20,13 @@ class InMemorySkillStore implements SkillStore {
 
     private final Map<String, Skill> skills = new LinkedHashMap<>();
     private final Map<String, SkillState> states = new HashMap<>();
+    private final Map<String, SkillCreator> creators = new HashMap<>();
     private final Set<String> pinned = new HashSet<>();
 
     @Override
     public List<SkillSummary> index() {
         return skills.values().stream()
-                .filter(skill -> states.getOrDefault(skill.name(), SkillState.ACTIVE) != SkillState.ARCHIVED)
+                .filter(skill -> stateOf(skill.name()).isInjected())
                 .map(skill -> new SkillSummary(skill.name(), skill.description()))
                 .toList();
     }
@@ -34,14 +37,46 @@ class InMemorySkillStore implements SkillStore {
     }
 
     @Override
-    public Skill save(Skill skill) {
+    public List<SkillInfo> inventory() {
+        return skills.values().stream()
+                .map(skill -> new SkillInfo(skill.name(), skill.description(), stateOf(skill.name()),
+                        creators.get(skill.name()), null, null, 0, pinned.contains(skill.name())))
+                .toList();
+    }
+
+    private SkillState stateOf(String name) {
+        return states.getOrDefault(name, SkillState.ACTIVE);
+    }
+
+    @Override
+    public Skill save(Skill skill, SkillCreator creator) {
         skills.put(skill.name(), skill);
+        creators.putIfAbsent(skill.name(), creator);
         return skill;
+    }
+
+    @Override
+    public Skill learn(Skill skill) {
+        if (!skills.containsKey(skill.name())) {
+            states.put(skill.name(), SkillState.PROPOSED);
+        }
+        return save(skill, SkillCreator.LEARNED);
+    }
+
+    @Override
+    public boolean accept(String name) {
+        return states.replace(name, SkillState.PROPOSED, SkillState.ACTIVE);
+    }
+
+    @Override
+    public int expireProposals(int days) {
+        return 0;
     }
 
     @Override
     public boolean delete(String name) {
         states.remove(name);
+        creators.remove(name);
         pinned.remove(name);
         return skills.remove(name) != null;
     }

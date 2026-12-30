@@ -9,6 +9,7 @@
             <dt>{#if skills == 1}Skill{#else}Skills{/if}</dt>
             <dd class="memory-count">{skills}</dd>
             <dd class="ov-stat-note">in the index</dd>
+            {#if proposals}<dd class="ov-stat-note" data-proposals="{proposals}"><a href="/console/skills#skill-proposals">{proposals} proposed</a></dd>{/if}
         </div>
     </dl>
     {#if sources}

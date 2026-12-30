@@ -900,6 +900,10 @@ p.ov-label { margin: 0 0 8px; }
 .skill-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--border-strong); border-radius: 14px; box-shadow: var(--shadow-1); }
 .skill-card[hidden] { display: none; }
 .skill-card[data-state="installed"] { border-top-color: var(--up); }
+.skill-card[data-state="proposed"] { border-top-color: var(--accent); }
+.skill-steps > summary { width: fit-content; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.skill-steps > summary:hover { color: var(--text); }
+.skill-steps pre { max-height: 320px; margin: 10px 0 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .skill-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .skill-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .skill-desc { margin: 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }

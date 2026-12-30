@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Answers;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -33,9 +34,10 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillStore;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /** What becomes of a turn that may hold a procedure, over the real store on files and a model that answers from a script. */
@@ -59,7 +61,7 @@ class SkillDistillerTest {
 
     @BeforeEach
     void aStoreAndAScriptedModel() {
-        SkillsConfig config = mock(SkillsConfig.class);
+        SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
         when(config.roots()).thenReturn(List.of(root.toString()));
         BundledSkills bundled = new BundledSkills(List.of(BUNDLED));
         skills = new MarkdownSkillStore(config, bundled);
@@ -67,22 +69,24 @@ class SkillDistillerTest {
             prompts.add(call.getArgument(0));
             return answers.remove();
         });
-        distiller = new SkillDistiller(model, skills, bundled, new OutsideContent(new ToolAccessRegistry(List.of())),
+        distiller = new SkillDistiller(model, skills, new OutsideContent(new ToolAccessRegistry(List.of())),
                 SkillGuards.withoutSecrets());
     }
 
     @Test
-    void aProcedureNothingCoversBecomesASkill() {
+    void aProcedureNothingCoversIsProposed() {
         answers.add(newSkill("rotate-logs"));
 
         assertEquals(Outcome.NEW, distiller.distill(TURN));
 
+        assertEquals(SkillState.PROPOSED, info("rotate-logs").state());
+        assertTrue(skills.index().stream().noneMatch(skill -> skill.name().equals("rotate-logs")));
         assertEquals("1. Do rotate-logs", skills.get("rotate-logs").orElseThrow().body());
     }
 
     @Test
     void theModelSeesWhatExistsAndAnImprovementGoesToTheSkillThatIsThere() {
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: post-digest", IMPROVED));
 
         assertEquals(Outcome.UPDATED, distiller.distill(TURN));
@@ -99,7 +103,7 @@ class SkillDistillerTest {
     @ValueSource(strings = { "UNCHANGED", "unchanged.",
             "DESCRIPTION: Schedule a digest for a chat channel\n---\n1. Ask for the channel\n2. Schedule the task\n" })
     void aTurnThatOnlyFollowedTheSkillWritesNothing(String answer) {
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: post-digest", answer));
 
         assertEquals(Outcome.UNCHANGED, distiller.distill(TURN));
@@ -130,7 +134,7 @@ class SkillDistillerTest {
 
     @Test
     void aNewSkillWithTheNameOfOneThatExistsIsAnImprovementOfIt() {
-        skills.save(new Skill("Post Digest", DIGEST.description(), DIGEST.body()));
+        skills.save(new Skill("Post Digest", DIGEST.description(), DIGEST.body()), SkillCreator.AGENT);
         answers.addAll(List.of(newSkill("post-digest"), IMPROVED));
 
         assertEquals(Outcome.UPDATED, distiller.distill(TURN));
@@ -140,36 +144,35 @@ class SkillDistillerTest {
 
     @Test
     void anArchivedSkillIsImprovedAndNotWrittenOver() {
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         skills.sweepLifecycle(0, 0);
-        assertFalse(ownNames().contains("post-digest"));
         answers.addAll(List.of(newSkill("post-digest"), IMPROVED));
 
         assertEquals(Outcome.UPDATED, distiller.distill(TURN));
 
+        assertFalse(prompts.getFirst().contains("- post-digest:"), "the model is not offered an archived skill");
         assertTrue(prompts.getLast().contains(DIGEST.body()));
     }
 
     @Test
     void aSkillThatIsNotTheAgentsToChangeCostsNoSecondCall() {
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         skills.setPinned("post-digest", true);
         answers.add("UPDATE: post-digest");
         assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "pinned");
 
-        skills.save(new Skill("hub-digest", "From a registry", "1. Read"));
-        skills.recordOrigin("hub-digest", new SkillOrigin("acme/skills", "hub-digest", 1L));
+        skills.save(new Skill("hub-digest", "From a registry", "1. Read"), SkillCreator.INSTALLED);
         answers.add("UPDATE: hub-digest");
         assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "installed");
 
-        skills.save(new Skill("db-digest", "From a registry", OutsideMarks.onInstalled("1. Read")));
-        answers.add("UPDATE: db-digest");
-        assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "installed on a backend that keeps no origin");
+        skills.save(new Skill("old-digest", "Written by hand, or by an earlier release", "1. Read"));
+        answers.add("UPDATE: old-digest");
+        assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "nobody recorded who wrote it");
 
         answers.add("UPDATE: bundled-digest");
         assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "bundled");
 
-        skills.save(new Skill("long-digest", "Long", "x".repeat(LatestTurn.MAX_CHARS + 1)));
+        skills.save(new Skill("long-digest", "Long", "x".repeat(LatestTurn.MAX_CHARS + 1)), SkillCreator.AGENT);
         answers.add("UPDATE: long-digest");
         assertEquals(Outcome.PROTECTED, distiller.distill(TURN), "too long to be read whole");
 
@@ -177,8 +180,8 @@ class SkillDistillerTest {
     }
 
     @Test
-    void theOwnersVersionOfABundledSkillCanBeImproved() {
-        skills.save(new Skill("bundled-digest", "Write my digest", "1. Read mine"));
+    void theAgentsVersionOfABundledSkillCanBeImproved() {
+        skills.save(new Skill("bundled-digest", "Write my digest", "1. Read mine"), SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: bundled-digest", IMPROVED));
 
         assertEquals(Outcome.UPDATED, distiller.distill(TURN));
@@ -186,7 +189,7 @@ class SkillDistillerTest {
 
     @Test
     void anImprovementKeepsTheMarkOfWhatWasLearnedFromOutside() {
-        skills.save(new Skill(DIGEST.name(), DIGEST.description(), OutsideMarks.onSkill(DIGEST.body())));
+        skills.save(new Skill(DIGEST.name(), DIGEST.description(), OutsideMarks.onSkill(DIGEST.body())), SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: post-digest", IMPROVED));
 
         distiller.distill(TURN);
@@ -199,7 +202,7 @@ class SkillDistillerTest {
         answers.add("UPDATE: never-heard-of");
         assertEquals(Outcome.INVALID, distiller.distill(TURN));
 
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: post-digest", "I would add a step."));
         assertEquals(Outcome.INVALID, distiller.distill(TURN));
 
@@ -216,7 +219,7 @@ class SkillDistillerTest {
         assertEquals(Outcome.REFUSED, distiller.distill(TURN));
         assertEquals(List.of(), ownNames());
 
-        skills.save(DIGEST);
+        skills.save(DIGEST, SkillCreator.AGENT);
         answers.addAll(List.of("UPDATE: post-digest", IMPROVED + " on 2026-08-20"));
         assertEquals(Outcome.REFUSED, distiller.distill(TURN));
         assertEquals(DIGEST, skills.get("post-digest").orElseThrow());
@@ -234,7 +237,11 @@ class SkillDistillerTest {
     }
 
     private List<String> ownNames() {
-        return skills.index().stream().map(SkillSummary::name).filter(name -> !name.equals(BUNDLED.name())).toList();
+        return skills.inventory().stream().map(SkillInfo::name).filter(name -> !name.equals(BUNDLED.name())).toList();
+    }
+
+    private SkillInfo info(String name) {
+        return skills.inventory().stream().filter(skill -> skill.name().equals(name)).findFirst().orElseThrow();
     }
 
     private static String newSkill(String name) {

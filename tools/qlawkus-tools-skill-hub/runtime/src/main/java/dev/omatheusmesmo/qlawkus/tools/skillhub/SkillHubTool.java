@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
@@ -206,7 +207,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Installing skill '" + skill.name() + "' (" + skill.description() + ") from the pasted text will "
                     + "write it to your skills. " + NOT_APPROVED;
         }
-        skillStore.save(skill);
+        skillStore.save(skill, SkillCreator.INSTALLED);
         return "Installed skill: " + skill.name();
     }
 

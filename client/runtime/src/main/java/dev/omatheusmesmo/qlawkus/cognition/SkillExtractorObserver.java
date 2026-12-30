@@ -8,7 +8,6 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.omatheusmesmo.qlawkus.cognition.SkillDistiller.Outcome;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
@@ -78,11 +77,7 @@ public class SkillExtractorObserver {
         if (!turnGates.worthIt(QUESTION, turn)) {
             return;
         }
-        Outcome outcome = distiller.distill(event.messages());
-        if (outcome == Outcome.NEW) {
-            budget.spend();
-        }
-        meters.skillExtraction(outcome.tag());
+        meters.skillExtraction(distiller.distill(event.messages()).tag());
     }
 
     private boolean holdsNoProcedure(List<ChatMessage> turn) {

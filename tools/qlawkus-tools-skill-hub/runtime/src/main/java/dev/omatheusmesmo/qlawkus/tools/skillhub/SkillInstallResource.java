@@ -21,6 +21,7 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.security.Authenticated;
@@ -119,7 +120,8 @@ public class SkillInstallResource {
             if (text == null || text.isBlank()) {
                 throw new IllegalArgumentException("Paste the SKILL.md text to install.");
             }
-            Skill skill = skillStore.save(SkillMarkdown.parsePasted(text, config.maxSkillBytes()));
+            Skill skill = skillStore.save(SkillMarkdown.parsePasted(text, config.maxSkillBytes()),
+                    SkillCreator.INSTALLED);
             return ok(Map.of("installed", List.of(skill.name())));
         });
     }

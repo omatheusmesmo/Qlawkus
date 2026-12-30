@@ -26,7 +26,7 @@ import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
 import dev.omatheusmesmo.qlawkus.dto.MemorySummary;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.SoulStore;
@@ -210,13 +210,14 @@ public class QlawkusDevUIJsonRPCService {
 
     // ----------------------------------------------------------------- skills
 
-    /** The skill index exactly as it is injected into the prompt: name plus description. */
+    /** Every skill, with the state that says whether a prompt lists it. */
     public List<Map<String, Object>> getSkills() {
         List<Map<String, Object>> skills = new ArrayList<>();
-        for (SkillSummary summary : skillAdminService.listSkills()) {
+        for (SkillInfo summary : skillAdminService.listSkills()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("name", summary.name());
             entry.put("description", orEmpty(summary.description()));
+            entry.put("state", summary.state().name());
             skills.add(entry);
         }
         return skills;
@@ -246,7 +247,8 @@ public class QlawkusDevUIJsonRPCService {
     }
 
     public int sweepSkillLifecycle() {
-        return skillLifecycleJob.sweepNow();
+        SkillLifecycleJob.Swept swept = skillLifecycleJob.sweepNow();
+        return swept.transitioned() + swept.expired();
     }
 
     // ------------------------------------------------------------------ tools

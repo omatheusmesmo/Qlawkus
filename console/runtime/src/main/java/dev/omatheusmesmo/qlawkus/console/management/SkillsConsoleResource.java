@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
+import java.time.ZoneId;
 import java.util.List;
 
 import jakarta.ws.rs.GET;
@@ -7,9 +8,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
+import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
@@ -17,7 +22,8 @@ import io.quarkus.security.Authenticated;
 
 /**
  * The skills management page. Lists the agent's skills from the client-side {@link SkillStore}, each with the
- * source it was installed from when one is recorded; the per-skill (pin, delete) and maintenance (curate,
+ * source it was installed from when one is recorded, and first the proposals that wait for the owner; the per-skill
+ * (accept, pin, delete) and maintenance (curate,
  * lifecycle) actions are driven from the page by HTMX against the existing {@code /api/admin/skills} endpoints.
  */
 @Path("/console/skills")
@@ -27,24 +33,35 @@ public class SkillsConsoleResource {
 
     private final Template skills;
     private final SkillStore skillStore;
+    private final SkillsConfig config;
+    private final ZoneId zone;
 
-    public SkillsConsoleResource(@Location("console/skills.html") Template skills, SkillStore skillStore) {
+    public SkillsConsoleResource(@Location("console/skills.html") Template skills, SkillStore skillStore,
+            SkillsConfig config, AgentConfig agent) {
         this.skills = skills;
         this.skillStore = skillStore;
+        this.config = config;
+        this.zone = ZoneId.of(agent.timezone());
     }
 
     @GET
     public TemplateInstance page() {
-        List<SkillRow> rows = skillStore.index().stream().map(this::row).toList();
+        List<SkillInfo> known = skillStore.inventory();
+        List<SkillRow> rows = known.stream().filter(skill -> skill.state() != SkillState.PROPOSED).map(this::row).toList();
+        List<ProposedSkillRow> proposals = known.stream().filter(skill -> skill.state() == SkillState.PROPOSED)
+                .map(skill -> new ProposedSkillRow(row(skill), skillStore.get(skill.name()).map(Skill::body).orElse("")))
+                .toList();
         return skills
                 .data("active", "skills")
                 .data("skills", rows)
-                .data("skillCount", rows.size())
+                .data("proposals", proposals)
+                .data("proposalDays", config.proposals().expireAfterDays())
+                .data("skillCount", known.stream().filter(skill -> skill.state().isInjected()).count())
                 .data("installedCount", rows.stream().filter(row -> row.source() != null).count());
     }
 
-    private SkillRow row(SkillSummary summary) {
-        String source = skillStore.originOf(summary.name()).map(SkillOrigin::source).orElse(null);
-        return new SkillRow(summary.name(), summary.description(), source);
+    private SkillRow row(SkillInfo skill) {
+        String source = skillStore.originOf(skill.name()).map(SkillOrigin::source).orElse(null);
+        return SkillRow.of(skill, source, zone);
     }
 }

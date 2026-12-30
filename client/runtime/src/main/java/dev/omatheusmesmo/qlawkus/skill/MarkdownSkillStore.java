@@ -23,16 +23,23 @@ public class MarkdownSkillStore implements SkillStore {
 
     private final MarkdownSkillFiles files;
     private final BundledSkills bundled;
+    private final SkillsConfig.Proposals proposals;
 
     @Inject
     public MarkdownSkillStore(SkillsConfig config, BundledSkills bundled) {
         this.files = new MarkdownSkillFiles(config.roots().stream().map(Path::of).toList());
         this.bundled = bundled;
+        this.proposals = config.proposals();
     }
 
     @Override
     public List<SkillSummary> index() {
         return bundled.mergedIndex(files.index());
+    }
+
+    @Override
+    public List<SkillInfo> inventory() {
+        return bundled.mergedInventory(files.inventory());
     }
 
     @Override
@@ -46,8 +53,23 @@ public class MarkdownSkillStore implements SkillStore {
     }
 
     @Override
-    public Skill save(Skill skill) {
-        return files.save(skill);
+    public Skill save(Skill skill, SkillCreator creator) {
+        return files.save(skill, creator);
+    }
+
+    @Override
+    public Skill learn(Skill skill) {
+        return files.learn(skill);
+    }
+
+    @Override
+    public boolean accept(String name) {
+        return files.accept(name);
+    }
+
+    @Override
+    public int expireProposals(int days) {
+        return files.expireProposals(days);
     }
 
     @Override
@@ -57,7 +79,7 @@ public class MarkdownSkillStore implements SkillStore {
 
     @Override
     public void recordUse(String name) {
-        files.recordUse(name);
+        files.recordUse(name, proposals.promoteAfterUses());
     }
 
     @Override

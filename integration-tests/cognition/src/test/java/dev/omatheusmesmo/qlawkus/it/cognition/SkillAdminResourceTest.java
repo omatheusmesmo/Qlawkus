@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.it.cognition;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -39,7 +42,7 @@ class SkillAdminResourceTest {
 
     @BeforeEach
     void seed() {
-        skillStore.save(new Skill("rest-skill", "a skill for the REST test", "1. step"));
+        skillStore.save(new Skill("rest-skill", "a skill for the REST test", "1. step"), SkillCreator.AGENT);
     }
 
     @AfterEach
@@ -53,10 +56,32 @@ class SkillAdminResourceTest {
     }
 
     @Test
-    void list_returnsIndex() {
+    void list_returnsEverySkillWithItsState() {
         given().auth().preemptive().basic(USER, PASS)
                 .when().get(BASE)
-                .then().statusCode(200);
+                .then().statusCode(200)
+                .body("find { it.name == 'rest-skill' }.state", equalTo("ACTIVE"))
+                .body("find { it.name == 'rest-skill' }.creator", equalTo("AGENT"))
+                .body("find { it.name == 'rest-skill' }.createdAt", notNullValue());
+    }
+
+    @Test
+    void accept_letsAProposalIntoTheIndexOnce() {
+        skillStore.delete("rest-skill");
+        skillStore.learn(new Skill("rest-skill", "a skill for the REST test", "1. step"));
+
+        given().auth().preemptive().basic(USER, PASS)
+                .when().get(BASE)
+                .then().body("find { it.name == 'rest-skill' }.state", equalTo("PROPOSED"));
+
+        given().auth().preemptive().basic(USER, PASS)
+                .when().post(BASE + "/rest-skill/accept")
+                .then().statusCode(204);
+        assertTrue(skillStore.index().stream().anyMatch(skill -> skill.name().equals("rest-skill")));
+
+        given().auth().preemptive().basic(USER, PASS)
+                .when().post(BASE + "/rest-skill/accept")
+                .then().statusCode(404);
     }
 
     @Test
@@ -99,7 +124,8 @@ class SkillAdminResourceTest {
         given().auth().preemptive().basic(USER, PASS)
                 .when().post(BASE + "/lifecycle")
                 .then().statusCode(200)
-                .body("$", hasKey("transitioned"));
+                .body("$", hasKey("transitioned"))
+                .body("$", hasKey("expired"));
     }
 
     @Test

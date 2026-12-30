@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.store.pg.HybridSkillStore;
 import dev.omatheusmesmo.qlawkus.store.pg.PgWriteProbe;
@@ -106,8 +105,10 @@ class HybridSkillStoreTest {
         assertTrue(summary().orElseThrow().lastActiveAt().isAfter(written));
         assertTrue(summary().orElseThrow().pinned());
 
-        QuarkusTransaction.requiringNew()
-                .run(() -> SkillEntity.<SkillEntity> findById("hybrid-it").state = SkillState.ARCHIVED);
+        QuarkusTransaction.requiringNew().run(() -> {
+            store.setPinned("hybrid-it", false);
+            store.sweepLifecycle(0, 0);
+        });
         assertTrue(summary().isEmpty());
     }
 

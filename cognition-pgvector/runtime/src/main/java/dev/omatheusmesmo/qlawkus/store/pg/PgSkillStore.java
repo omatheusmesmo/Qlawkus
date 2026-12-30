@@ -8,8 +8,11 @@ import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
@@ -24,11 +27,13 @@ public class PgSkillStore implements SkillStore {
 
     private final PgWriteProbe writeProbe;
     private final BundledSkills bundled;
+    private final SkillsConfig.Proposals proposals;
 
     @Inject
-    public PgSkillStore(PgWriteProbe writeProbe, BundledSkills bundled) {
+    public PgSkillStore(PgWriteProbe writeProbe, BundledSkills bundled, SkillsConfig config) {
         this.writeProbe = writeProbe;
         this.bundled = bundled;
+        this.proposals = config.proposals();
     }
 
     @Override
@@ -43,6 +48,12 @@ public class PgSkillStore implements SkillStore {
 
     @Override
     @Transactional
+    public List<SkillInfo> inventory() {
+        return bundled.mergedInventory(SkillEntity.inventory());
+    }
+
+    @Override
+    @Transactional
     public Optional<Skill> get(String name) {
         SkillEntity entity = SkillEntity.findById(name);
         return entity == null ? bundled.get(name)
@@ -51,14 +62,37 @@ public class PgSkillStore implements SkillStore {
 
     @Override
     @Transactional
-    public Skill save(Skill skill) {
+    public Skill save(Skill skill, SkillCreator creator) {
         if (skill.name() == null || skill.name().isBlank()) {
             throw new IllegalArgumentException("Skill name must not be blank");
         }
-        SkillEntity.upsert(skill.name(),
-                skill.description() == null ? "" : skill.description(),
-                skill.body() == null ? "" : skill.body());
+        SkillEntity known = SkillEntity.findById(skill.name());
+        SkillEntity.write(skill, known == null ? creator : creator.over(known.creator()), SkillState.ACTIVE);
         return skill;
+    }
+
+    @Override
+    @Transactional
+    public Skill learn(Skill skill) {
+        SkillEntity known = SkillEntity.findById(skill.name());
+        boolean waits = known == null || known.state() == SkillState.PROPOSED;
+        SkillEntity.write(skill, known == null ? SkillCreator.LEARNED : known.creator(),
+                waits ? SkillState.PROPOSED : SkillState.ACTIVE);
+        return skill;
+    }
+
+    @Override
+    @Transactional
+    public boolean accept(String name) {
+        return SkillEntity.accept(name);
+    }
+
+    @Override
+    @Transactional
+    public int expireProposals(int days) {
+        List<String> expired = SkillEntity.expiredProposals(days);
+        expired.forEach(this::delete);
+        return expired.size();
     }
 
     @Override
@@ -70,7 +104,7 @@ public class PgSkillStore implements SkillStore {
     @Override
     @Transactional
     public void recordUse(String name) {
-        SkillEntity.recordUse(name);
+        SkillEntity.recordUse(name, proposals.promoteAfterUses());
     }
 
     @Override

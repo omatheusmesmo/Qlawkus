@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.Answers;
 
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 
@@ -29,8 +31,9 @@ class MarkdownSkillStoreTest {
 
     private MarkdownSkillStore storeWithRoots(Path... roots) {
         List<String> rootStrings = Arrays.stream(roots).map(Path::toString).toList();
-        SkillsConfig config = mock(SkillsConfig.class);
+        SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
         when(config.roots()).thenReturn(rootStrings);
+        when(config.proposals().promoteAfterUses()).thenReturn(2);
         return new MarkdownSkillStore(config, new BundledSkills(List.of()));
     }
 
@@ -119,6 +122,101 @@ class MarkdownSkillStoreTest {
 
         assertTrue(reopened.originOf("triage").isEmpty());
         assertTrue(reopened.get("triage").isPresent());
+    }
+
+    @Test
+    void whatTheAgentLearnedWaitsOutsideTheIndexUntilItIsAccepted() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.learn(new Skill("post-digest", "Post a digest", "1. Post it"));
+
+        SkillInfo waiting = info(storeWithRoots(tempDir), "post-digest");
+        assertEquals(SkillState.PROPOSED, waiting.state());
+        assertEquals(SkillCreator.LEARNED, waiting.creator());
+        assertTrue(waiting.createdAt().isAfter(Instant.now().minusSeconds(60)));
+        assertFalse(inIndex(store, "post-digest"));
+        assertTrue(store.get("post-digest").isPresent(), "it can be read by its name");
+
+        assertTrue(store.accept("post-digest"));
+        assertTrue(inIndex(store, "post-digest"));
+        assertFalse(store.accept("post-digest"), "there is no proposal left");
+        assertFalse(store.accept("never-heard-of"));
+    }
+
+    @Test
+    void anImprovementLeavesTheSkillWhereItWas() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.learn(new Skill("waiting", "Waits", "1. One"));
+        store.save(new Skill("active", "Active", "1. One"), SkillCreator.AGENT);
+
+        store.learn(new Skill("waiting", "Waits", "1. Two"));
+        store.learn(new Skill("active", "Active", "1. Two"));
+
+        assertEquals(SkillState.PROPOSED, info(store, "waiting").state());
+        assertEquals("1. Two", store.get("waiting").orElseThrow().body());
+        assertEquals(SkillState.ACTIVE, info(store, "active").state());
+        assertEquals(SkillCreator.AGENT, info(store, "active").creator());
+    }
+
+    @Test
+    void aProposalBecomesActiveOnItsSecondUse() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.learn(new Skill("post-digest", "Post a digest", "1. Post it"));
+
+        store.recordUse("post-digest");
+        assertEquals(SkillState.PROPOSED, info(store, "post-digest").state());
+
+        store.recordUse("post-digest");
+        assertEquals(SkillState.ACTIVE, info(store, "post-digest").state());
+        assertEquals(2, info(store, "post-digest").uses());
+    }
+
+    @Test
+    void onlyAProposalNobodyTookUpIsDeleted() throws IOException {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        for (String name : List.of("forgotten", "used", "pinned", "young")) {
+            store.learn(new Skill(name, "Example", "1. Example"));
+        }
+        store.save(new Skill("written", "Example", "1. Example"), SkillCreator.AGENT);
+        store.setPinned("pinned", true);
+        for (String name : List.of("forgotten", "used", "pinned", "written")) {
+            Files.setLastModifiedTime(tempDir.resolve(name).resolve("SKILL.md"),
+                    FileTime.from(Instant.now().minus(Duration.ofDays(14).plusMinutes(1))));
+        }
+        store.recordUse("used");
+
+        assertEquals(1, store.expireProposals(14));
+
+        assertEquals(List.of("pinned", "used", "written", "young"),
+                store.inventory().stream().map(SkillInfo::name).toList());
+    }
+
+    @Test
+    void theSweepLeavesAProposalAlone() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.learn(new Skill("post-digest", "Post a digest", "1. Post it"));
+
+        assertEquals(0, store.sweepLifecycle(30, 90));
+        assertEquals(0, store.sweepLifecycle(0, 0));
+
+        assertEquals(SkillState.PROPOSED, info(store, "post-digest").state());
+    }
+
+    @Test
+    void anEditKeepsTheCreatorAndAnInstallDoesNot() throws IOException {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        writeSkill(tempDir, "by-hand", "Written by hand");
+        assertEquals(SkillCreator.UNKNOWN, info(store, "by-hand").creator());
+        store.save(new Skill("by-hand", "Edited", "1. Edited"), SkillCreator.AGENT);
+        assertEquals(SkillCreator.UNKNOWN, info(store, "by-hand").creator());
+
+        store.save(new Skill("own", "Own", "1. Own"), SkillCreator.AGENT);
+        store.save(new Skill("own", "From a registry", "1. Other"), SkillCreator.INSTALLED);
+        store.save(new Skill("own", "Edited", "1. Edited"), SkillCreator.AGENT);
+        assertEquals(SkillCreator.INSTALLED, info(store, "own").creator());
+    }
+
+    private static SkillInfo info(MarkdownSkillStore store, String name) {
+        return store.inventory().stream().filter(skill -> skill.name().equals(name)).findFirst().orElseThrow();
     }
 
     @Test

@@ -16,17 +16,18 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
-import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.logging.Log;
 
 /**
- * Asks the model whether a turn holds a procedure worth keeping, and keeps it. The model sees the skills that exist, so
- * a turn that did what one of them covers improves that one. An improvement takes a second call, which shows the steps
- * that are there: written from the name and the description alone, it would lose the ones the turn did not repeat.
+ * Asks the model whether a turn holds a procedure worth keeping, and proposes it to the owner. The model sees the
+ * skills that exist, so a turn that did what one of them covers improves that one. An improvement takes a second call,
+ * which shows the steps that are there: written from the name and the description alone, it would lose the ones the turn
+ * did not repeat.
  */
 @ApplicationScoped
 public class SkillDistiller {
@@ -101,16 +102,13 @@ public class SkillDistiller {
 
     private final ChatModel chatModel;
     private final SkillStore skillStore;
-    private final BundledSkills bundled;
     private final OutsideContent outside;
     private final SkillContentGuard guard;
 
     @Inject
-    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, BundledSkills bundled, OutsideContent outside,
-            SkillContentGuard guard) {
+    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, OutsideContent outside, SkillContentGuard guard) {
         this.chatModel = chatModel;
         this.skillStore = skillStore;
-        this.bundled = bundled;
         this.outside = outside;
         this.guard = guard;
     }
@@ -120,14 +118,14 @@ public class SkillDistiller {
         try {
             String turn = LatestTurn.transcript(LatestTurn.messages(messages));
             boolean exposed = outside.sinceTheOwnerWrote(messages).isPresent();
-            List<SkillSummary> known = skillStore.index();
+            List<SkillInfo> known = skillStore.inventory();
             return switch (SkillVerdict.of(ask(JUDGE.formatted(list(known), turn)))) {
                 case SkillVerdict.Nothing _ -> Outcome.NONE;
                 case SkillVerdict.Unreadable _ -> Outcome.INVALID;
                 case SkillVerdict.Improve(String name) -> find(name, known)
-                        .map(skill -> improve(skill, known, turn, exposed)).orElse(Outcome.INVALID);
+                        .map(skill -> improve(skill, turn, exposed)).orElse(Outcome.INVALID);
                 case SkillVerdict.Create(Skill skill) -> find(skill.name(), known)
-                        .map(existing -> improve(existing, known, turn, exposed))
+                        .map(existing -> improve(existing, turn, exposed))
                         .orElseGet(() -> save(skill, exposed, Outcome.NEW));
             };
         } catch (BulkheadException busy) {
@@ -139,8 +137,9 @@ public class SkillDistiller {
         }
     }
 
-    private Outcome improve(Skill skill, List<SkillSummary> known, String turn, boolean exposed) {
-        if (isProtected(skill, known)) {
+    private Outcome improve(SkillInfo known, String turn, boolean exposed) {
+        Skill skill = skillStore.get(known.name()).orElseThrow();
+        if (isProtected(known, skill)) {
             return Outcome.PROTECTED;
         }
         String answer = ask(IMPROVE.formatted(skill.description(), skill.body(), turn));
@@ -164,34 +163,29 @@ public class SkillDistiller {
             Log.infof("Skill not distilled (%s): %s", skill.name(), refusal.get());
             return Outcome.REFUSED;
         }
-        skillStore.save(fromOutside ? new Skill(skill.name(), skill.description(), OutsideMarks.onSkill(skill.body())) : skill);
+        skillStore
+                .learn(fromOutside ? new Skill(skill.name(), skill.description(), OutsideMarks.onSkill(skill.body())) : skill);
         Log.infof("Skill distilled (%s): %s", outcome.tag(), skill.name());
         return outcome;
     }
 
     /**
-     * Whether a passive change would undo a choice of the owner (a pin), hide the skill that comes with an extension, cut
-     * the tie of an installed one to its source, or rewrite steps the model cannot read whole.
+     * Whether a passive change would undo a choice of the owner (a pin), rewrite what the agent did not write (an
+     * installed or bundled skill, or one from the owner's hand), or rewrite steps the model cannot read whole.
      */
-    private boolean isProtected(Skill skill, List<SkillSummary> known) {
-        return known.stream().anyMatch(summary -> summary.pinned() && summary.name().equals(skill.name()))
-                || bundled.get(skill.name()).filter(skill::equals).isPresent()
-                || skillStore.originOf(skill.name()).isPresent()
-                || OutsideMarks.isOnInstalled(skill.body())
-                || skill.body().length() > LatestTurn.MAX_CHARS;
+    private static boolean isProtected(SkillInfo known, Skill skill) {
+        return known.pinned() || !known.creator().isTheAgent() || skill.body().length() > LatestTurn.MAX_CHARS;
     }
 
-    /** A skill by its name however it is written, or an archived one, which the index does not list, by its exact name. */
-    private Optional<Skill> find(String kebab, List<SkillSummary> known) {
-        return known.stream().map(SkillSummary::name).filter(name -> SkillVerdict.kebab(name).equals(kebab)).findFirst()
-                .flatMap(skillStore::get)
-                .or(() -> skillStore.get(kebab));
+    /** A skill by its name however it is written, also one that is archived. */
+    private static Optional<SkillInfo> find(String kebab, List<SkillInfo> known) {
+        return known.stream().filter(skill -> SkillVerdict.kebab(skill.name()).equals(kebab)).findFirst();
     }
 
-    private static String list(List<SkillSummary> known) {
-        return known.isEmpty() ? "(none)"
-                : known.stream().map(skill -> "- " + skill.name() + ": " + skill.description())
-                        .collect(Collectors.joining("\n"));
+    private static String list(List<SkillInfo> known) {
+        String skills = known.stream().filter(skill -> skill.state() != SkillState.ARCHIVED)
+                .map(skill -> "- " + skill.name() + ": " + skill.description()).collect(Collectors.joining("\n"));
+        return skills.isEmpty() ? "(none)" : skills;
     }
 
     private String ask(String prompt) {

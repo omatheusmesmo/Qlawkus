@@ -392,7 +392,9 @@ class ClientProcessor {
     ReflectiveClassBuildItem registerSkillModelForReflection() {
         return ReflectiveClassBuildItem.builder(
                 "dev.omatheusmesmo.qlawkus.skill.Skill",
-                "dev.omatheusmesmo.qlawkus.skill.SkillSummary")
+                "dev.omatheusmesmo.qlawkus.skill.SkillSummary",
+                "dev.omatheusmesmo.qlawkus.skill.SkillInfo",
+                "dev.omatheusmesmo.qlawkus.cognition.SkillLifecycleJob$Swept")
                 .methods()
                 .fields()
                 .build();

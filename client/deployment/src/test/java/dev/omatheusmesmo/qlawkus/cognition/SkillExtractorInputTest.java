@@ -34,7 +34,9 @@ import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
-import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
@@ -56,6 +58,8 @@ class SkillExtractorInputTest {
             tool("searchMemories", AccessClass.READ, "cognition.SearchMemoriesTool"),
             tool("sendEmail", AccessClass.SEND, "tools.google.gmail.GmailTool")));
 
+    private final SkillStore skills = mock(SkillStore.class);
+    private final List<SkillInfo> learned = new ArrayList<>();
     private final List<String> prompts = new ArrayList<>();
     private final List<List<ChatMessage>> asked = new ArrayList<>();
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
@@ -71,6 +75,12 @@ class SkillExtractorInputTest {
             prompts.add(call.getArgument(0));
             return answer;
         });
+        when(skills.inventory()).thenAnswer(call -> List.copyOf(learned));
+        when(skills.learn(any())).thenAnswer(call -> {
+            learned.add(new SkillInfo("learned-" + learned.size(), "Example", SkillState.PROPOSED, SkillCreator.LEARNED, now,
+                    now, 0, false));
+            return call.getArgument(0);
+        });
         SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
         when(config.extractor().enabled()).thenReturn(true);
         TurnGates turnGates = mock(TurnGates.class);
@@ -79,8 +89,8 @@ class SkillExtractorInputTest {
             return true;
         });
         observer = new SkillExtractorObserver(config, turnGates, TOOLS,
-                new ExtractionBudget(3, source.withZone(ZoneOffset.UTC)),
-                new SkillDistiller(chatModel, mock(SkillStore.class), new BundledSkills(List.of()), new OutsideContent(TOOLS),
+                new ExtractionBudget(skills, 3, source.withZone(ZoneOffset.UTC)),
+                new SkillDistiller(chatModel, skills, new OutsideContent(TOOLS),
                         SkillGuards.withoutSecrets()),
                 new AgentMeters(registry));
     }

@@ -27,6 +27,8 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillFiles;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
@@ -39,12 +41,14 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryFiles;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.store.pg.JournalRepository;
+import dev.omatheusmesmo.qlawkus.store.pg.SkillEntity;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionMigrator;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Direction;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler.Stats;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -106,7 +110,7 @@ class CognitionReconcileTest {
         journalFiles().write(JOURNAL_DATE, "A day of refactoring.", 3);
         wmFiles().append(CONVERSATION,
                 List.of(ChatMessageSerializer.messageToJson(UserMessage.from("hello"))));
-        skillFiles().save(new Skill(SKILL, "test skill", "do the thing"));
+        skillFiles().save(new Skill(SKILL, "test skill", "do the thing"), SkillCreator.AGENT);
 
         reconciler.reconcileAll();
 
@@ -125,6 +129,20 @@ class CognitionReconcileTest {
         reconciler.reconcileAll();
 
         assertTrue(journalFiles().exists(JOURNAL_DATE), "pg journal should be written to a file");
+    }
+
+    @Test
+    void aProposalIsStillOneAfterReconcilingEitherWay() {
+        skillFiles().learn(new Skill(SKILL, "test skill", "do the thing"));
+
+        reconciler.reconcileAll();
+        assertEquals(SkillState.PROPOSED, QuarkusTransaction.requiringNew()
+                .call(() -> SkillEntity.<SkillEntity> findById(SKILL).state()));
+
+        skillFiles().delete(SKILL);
+        reconciler.reconcileAll();
+        assertEquals(SkillState.PROPOSED, skillFiles().usageOf(SKILL).state());
+        assertEquals("do the thing", skillFiles().get(SKILL).orElseThrow().body());
     }
 
     @Test

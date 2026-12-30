@@ -15,10 +15,13 @@ public interface SkillStore {
 
     /**
      * The skill index (name + description only) used for prompt injection. Excludes
-     * {@link SkillState#ARCHIVED} skills so the prompt stays compact; archived skills remain
+     * {@link SkillState#ARCHIVED} and {@link SkillState#PROPOSED} skills so the prompt stays compact; both remain
      * loadable via {@link #get(String)}.
      */
     List<SkillSummary> index();
+
+    /** Every skill with its state, the bundled ones included, for whoever manages them. */
+    List<SkillInfo> inventory();
 
     /** Whether there is no skill at all. Asked on every round of a turn, so a store on files reads none of them. */
     default boolean isEmpty() {
@@ -31,15 +34,35 @@ public interface SkillStore {
     /**
      * Creates or replaces a skill in the owned, writable root, and returns the saved skill.
      * Propagates a {@link RuntimeException} when persistence fails.
+     *
+     * @param creator who a new skill belongs to; one that exists keeps its own unless an install replaces it
      */
-    Skill save(Skill skill);
+    Skill save(Skill skill, SkillCreator creator);
+
+    /** Saves a skill whose writer is not known. */
+    default Skill save(Skill skill) {
+        return save(skill, SkillCreator.UNKNOWN);
+    }
+
+    /**
+     * Keeps what the agent learned from a turn without being asked. A new skill waits as {@link SkillState#PROPOSED};
+     * one that exists is improved in place, and a proposal stays one.
+     */
+    Skill learn(Skill skill);
+
+    /** Makes a proposal {@link SkillState#ACTIVE}. Returns {@code false} when there is no proposal with that name. */
+    boolean accept(String name);
+
+    /** Deletes the proposals that were not used, improved or pinned for {@code days}, and returns how many. */
+    int expireProposals(int days);
 
     /** Removes a skill from the owned root. Returns {@code true} if a skill was removed. */
     boolean delete(String name);
 
     /**
      * Records that a skill was followed or that its script ran: bumps its usage count and last-used time and
-     * revives it to {@link SkillState#ACTIVE}. Best-effort: never throws, and is a no-op for
+     * revives it to {@link SkillState#ACTIVE}, a proposal only after
+     * {@code qlawkus.skills.proposals.promote-after-uses} of them. Best-effort: never throws, and is a no-op for
      * read-only bundled skills.
      */
     void recordUse(String name);
@@ -53,7 +76,7 @@ public interface SkillStore {
     /**
      * Transitions skills by recency: those unused beyond {@code staleAfterDays} become
      * {@link SkillState#STALE}, those unused beyond {@code archiveAfterDays} become
-     * {@link SkillState#ARCHIVED}. Pinned skills are skipped. Returns the number of skills whose
+     * {@link SkillState#ARCHIVED}. Pinned skills and proposals are skipped. Returns the number of skills whose
      * state changed.
      */
     int sweepLifecycle(int staleAfterDays, int archiveAfterDays);

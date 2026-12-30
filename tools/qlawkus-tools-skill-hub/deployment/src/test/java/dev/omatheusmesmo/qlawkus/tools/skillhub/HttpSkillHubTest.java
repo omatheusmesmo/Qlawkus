@@ -34,6 +34,7 @@ import com.github.tomakehurst.wiremock.WireMockServer;
 
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 import tools.jackson.databind.ObjectMapper;
@@ -179,6 +180,7 @@ class HttpSkillHubTest {
         assertEquals("Does foo", saved.description());
         assertTrue(saved.body().contains("# Foo"));
         assertTrue(store.saved.containsKey("foo-skill"));
+        assertEquals(SkillCreator.INSTALLED, store.creators.get("foo-skill"));
     }
 
     @Test
