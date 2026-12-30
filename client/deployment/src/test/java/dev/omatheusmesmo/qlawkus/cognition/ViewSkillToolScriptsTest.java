@@ -15,7 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 
@@ -55,6 +57,21 @@ class ViewSkillToolScriptsTest {
         when(store.scriptsOf("triage")).thenReturn(Optional.of(new SkillScripts(scriptsDir, true)));
 
         assertTrue(tool.viewSkill("triage").contains("runInstalledSkillScript"));
+    }
+
+    @Test
+    void onlyAnInstalledSkillSaysThatSomeoneElseWroteItAlsoAfterTheAgentRewroteItsText() {
+        when(store.scriptsOf("triage")).thenReturn(Optional.of(new SkillScripts(scriptsDir, false)));
+        assertFalse(OutsideMarks.isIn(tool.viewSkill("triage")));
+
+        when(store.scriptsOf("triage")).thenReturn(Optional.of(new SkillScripts(scriptsDir, true)));
+        assertTrue(OutsideMarks.isIn(tool.viewSkill("triage")));
+
+        when(store.scriptsOf("triage")).thenReturn(Optional.empty());
+        when(store.originOf("triage")).thenReturn(Optional.of(new SkillOrigin("acme/skills", "triage", 1L)));
+        String installed = tool.viewSkill("triage");
+        assertTrue(OutsideMarks.isIn(installed));
+        assertTrue(installed.endsWith("Run the script."), installed);
     }
 
     @Test

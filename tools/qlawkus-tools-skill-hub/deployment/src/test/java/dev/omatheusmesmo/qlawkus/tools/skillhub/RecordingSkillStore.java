@@ -18,6 +18,7 @@ class RecordingSkillStore implements SkillStore {
     final Map<String, Map<String, byte[]>> scripts = new LinkedHashMap<>();
     final Map<String, String> scriptSources = new LinkedHashMap<>();
     boolean failScripts;
+    boolean keepsNoOrigin;
 
     @Override
     public List<SkillSummary> index() {
@@ -72,7 +73,9 @@ class RecordingSkillStore implements SkillStore {
 
     @Override
     public void recordOrigin(String name, SkillOrigin origin) {
-        origins.put(name, origin);
+        if (!keepsNoOrigin) {
+            origins.put(name, origin);
+        }
     }
 
     @Override

@@ -47,7 +47,8 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 /**
  * Pins, for every tool of every Qlawkus extension, the access class, its source, whether what it returns was written by
- * someone else, whether a call can take data out, and whether it writes what a later turn follows. When a tool is
+ * someone else, whether a call can take data out, whether it writes what a later turn follows, and whether the
+ * permission matrix decides about it, which it does not for the tools the AI service declares. When a tool is
  * added, renamed or reclassified this fails with the two lists to compare; run it with
  * {@code -Dqlawkus.tool-access.update=true} to rewrite {@code src/test/resources/tool-access.snapshot}
  * and review the diff of that file.
@@ -101,7 +102,8 @@ class ToolAccessSnapshotTest {
         assertEquals(List.of(), Stream.of("fetchUrl", "searchWeb", "getEmail", "listEvents", "downloadFile", "readSheet",
                 "downloadObject", "searchSkillHub", "runSpecialists", "crewStatus", "a_remote_tool")
                 .filter(tool -> !holdsAfter(tool, access)).toList(), "tools whose result lets a built address through");
-        assertFalse(holdsAfter("readFile", access));
+        assertEquals(List.of(), Stream.of("readFile", "viewSkill", "searchMemories", "searchTranscripts", "rememberFact",
+                "createOrUpdateSkill").filter(tool -> holdsAfter(tool, access)).toList(), "own tools that count as outside");
     }
 
     @Test
@@ -130,7 +132,7 @@ class ToolAccessSnapshotTest {
         return entries.stream()
                 .map(entry -> entry.tool() + "\t" + entry.accessClass() + "\t" + entry.source() + "\t"
                         + (OutsideContent.returnsOutsideContent(entry) ? "outside" : "own") + "\t" + leaves(entry.egress())
-                        + (entry.outlivesTheTurn() ? "\toutlives the turn" : "") + "\n")
+                        + (entry.outlivesTheTurn() ? "\toutlives the turn" : "") + (entry.gated() ? "" : "\tnot gated") + "\n")
                 .collect(Collectors.joining());
     }
 

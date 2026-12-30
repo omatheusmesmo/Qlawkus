@@ -12,10 +12,13 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.shell.SkillScriptTool;
 import io.quarkus.logging.Log;
 
@@ -40,6 +43,7 @@ public class ViewSkillTool {
         this.skillStore = skillStore;
     }
 
+    @ToolAccess(AccessClass.READ)
     @Tool("""
             Load the full step-by-step instructions of a skill by its exact name. Call this when a \
             skill listed in your Skills section matches the current task, before you act, so you follow \
@@ -56,7 +60,14 @@ public class ViewSkillTool {
             return "No skill named '" + name + "' was found. Check the Skills list for exact names.";
         }
         recordUse(skill.name());
-        return skill.body() + scriptsNote(skill.name());
+        String steps = isInstalled(skill.name()) ? OutsideMarks.onInstalled(skill.body()) : skill.body();
+        return steps + scriptsNote(skill.name());
+    }
+
+    /** The scripts are asked too, because their marker stays when the agent rewrites the text and the source is dropped. */
+    private boolean isInstalled(String name) {
+        return skillStore.originOf(name).isPresent()
+                || skillStore.scriptsOf(name).filter(SkillScripts::installed).isPresent();
     }
 
     private String scriptsNote(String name) {

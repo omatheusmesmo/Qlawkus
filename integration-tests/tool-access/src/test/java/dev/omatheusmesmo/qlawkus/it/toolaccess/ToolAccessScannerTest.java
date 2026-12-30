@@ -23,6 +23,8 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import io.quarkiverse.langchain4j.RegisterAiService;
 
 class ToolAccessScannerTest {
 
@@ -140,6 +142,41 @@ class ToolAccessScannerTest {
         }
     }
 
+    static class ServiceTools {
+        @Tool("a")
+        public String searchOwn() {
+            return "";
+        }
+
+        @ToolAccess(AccessClass.READ)
+        @Tool("b")
+        public String viewOwn() {
+            return "";
+        }
+    }
+
+    static class SameNameTools {
+        @Tool("a")
+        public String listThings() {
+            return "";
+        }
+    }
+
+    @RegisterAiService(tools = { ServiceTools.class, Inferred.class })
+    interface Service {
+        String chat(String message);
+    }
+
+    @RegisterAiService(tools = ServiceTools.class)
+    interface AnotherService {
+        String chat(String message);
+    }
+
+    @RegisterAiService(tools = SameNameTools.class)
+    interface ClashingService {
+        String chat(String message);
+    }
+
     private static Index index(Class<?>... classes) {
         try {
             return Index.of(classes);
@@ -218,6 +255,28 @@ class ToolAccessScannerTest {
         assertTrue(failure.getMessage().contains("listSame"));
         assertTrue(failure.getMessage().contains(DuplicateOne.class.getName()));
         assertTrue(failure.getMessage().contains(DuplicateTwo.class.getName()));
+    }
+
+    @Test
+    void aToolDeclaredOnAnAiServiceIsKnownButNotListedAmongTheOnesTheOwnerCanGate() {
+        List<ToolAccessEntry> entries = ToolAccessScanner
+                .scan(index(ServiceTools.class, Inferred.class, Service.class, AnotherService.class));
+        ToolAccessRegistry registry = new ToolAccessRegistry(entries);
+
+        assertEquals(AccessClass.READ, registry.classOf("searchOwn"));
+        assertEquals(AccessClass.READ, registry.classOf("viewOwn"));
+        assertFalse(registry.entry("viewOwn").orElseThrow().gated());
+        assertTrue(registry.entry("listThings").orElseThrow().gated(), "a tool bean stays one when a service names it too");
+        assertEquals(List.of("deleteThing", "listThings", "sendThing"),
+                registry.entries().stream().map(ToolAccessEntry::tool).toList());
+    }
+
+    @Test
+    void aToolOfAnAiServiceCannotTakeTheNameOfAnother() {
+        var failure = assertThrows(IllegalStateException.class,
+                () -> scan(Inferred.class, SameNameTools.class, ClashingService.class));
+
+        assertTrue(failure.getMessage().contains("listThings"));
     }
 
     @Test

@@ -8,9 +8,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Looks up the {@link AccessClass} of a {@code @QlawTool} tool by the name the model sees. The build
- * fills it in, so nothing is read from the beans at runtime and it needs no reflection in a native
- * image. A tool the build did not see, such as one from a remote MCP server, is
+ * Looks up the {@link AccessClass} of a tool by the name the model sees, whether a {@code @QlawTool} bean or an AI
+ * service declares it. The build fills it in, so nothing is read from the beans at runtime and it needs no reflection
+ * in a native image. A tool the build did not see, such as one from a remote MCP server, is
  * {@link AccessClass#EXECUTE}, the most restrictive class.
  */
 public final class ToolAccessRegistry {
@@ -33,7 +33,9 @@ public final class ToolAccessRegistry {
         return find(toolName).orElse(AccessClass.EXECUTE);
     }
 
+    /** The tools the permission matrix decides about, sorted by name. */
     public List<ToolAccessEntry> entries() {
-        return byTool.values().stream().sorted(Comparator.comparing(ToolAccessEntry::tool)).toList();
+        return byTool.values().stream().filter(ToolAccessEntry::gated)
+                .sorted(Comparator.comparing(ToolAccessEntry::tool)).toList();
     }
 }

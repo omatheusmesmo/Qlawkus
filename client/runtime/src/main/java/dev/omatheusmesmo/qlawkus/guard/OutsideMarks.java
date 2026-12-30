@@ -19,19 +19,30 @@ public final class OutsideMarks {
     private static final String LEARNED = "> Learned in a conversation that had read content from outside.";
     private static final String NOTE = LEARNED + " The owner can delete this line after checking the steps.\n\n";
 
+    private static final String INSTALLED = "> This skill was installed, so someone else wrote its steps.";
+
     private static final String HANDED = "> What you are given here follows from content read from outside.";
 
     private OutsideMarks() {
     }
 
-    /** Whether the text has a block of outside content, is a skill learned from some, or was handed on after reading some. */
+    /**
+     * Whether the text has a block of outside content, is a skill learned from some or installed, or was handed on after
+     * reading some.
+     */
     public static boolean isIn(String text) {
-        return text != null && (UntrustedFrame.isIn(text) || text.contains(LEARNED) || text.contains(HANDED));
+        return text != null && (UntrustedFrame.isIn(text) || text.contains(LEARNED) || text.contains(INSTALLED)
+                || text.contains(HANDED));
     }
 
     /** The instructions of a skill with the line that says how it was learned, once. */
     public static String onSkill(String instructions) {
         return instructions.contains(LEARNED) ? instructions : NOTE + instructions;
+    }
+
+    /** The instructions of an installed skill with the line that says who wrote them, once. */
+    public static String onInstalled(String instructions) {
+        return instructions.contains(INSTALLED) ? instructions : INSTALLED + "\n\n" + instructions;
     }
 
     /** A text another agent turn starts from, with the line that says what it follows from. */

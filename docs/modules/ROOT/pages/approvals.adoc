@@ -25,9 +25,9 @@ Tools declared directly on the AI service (`rememberFact`, the memory searches a
 
 A web page, an email or a shared file can contain text that asks the agent to read something private and send it on. The agent is told that such text is data, but a model can still obey it. So once it has read something another person wrote, a call that can take data out waits for you, whatever the permission matrix allows.
 
-What counts as reading content from outside: a web page or a search, email, calendar events, files in Drive, Sheets and Cloud Storage, the Skill Hub, a crew's or a specialist's report, a remote MCP tool, a file attached to the message, and a message from someone else in the chat.
+What counts as reading content from outside: a web page or a search, email, calendar events, files in Drive, Sheets and Cloud Storage, the Skill Hub, a skill installed from it, a crew's or a specialist's report, a remote MCP tool, a file attached to the message, and a message from someone else in the chat.
 
-What the agent learned from such content counts too. A fact, a journal, a transcript or a skill kept from a turn that had read something from outside is marked, and a later turn that recalls the memory or loads the skill waits in the same way. So a page cannot leave an instruction for another day. See xref:memory.adoc#_where_a_fact_came_from_and_when_it_goes_stale[Where a fact came from] and xref:skills.adoc#_auto_distillation_and_curation[Auto-distillation and curation].
+What the agent learned from such content counts too. A fact, a journal, a transcript or a skill kept from a turn that had read something from outside is marked, and a later turn that recalls the memory or loads the skill waits in the same way. So a page cannot leave an instruction for another day. Your own skills and the rest of the agent's memory do not count: loading a skill it wrote with you, or looking up a fact you told it, asks nothing. See xref:memory.adoc#_where_a_fact_came_from_and_when_it_goes_stale[Where a fact came from] and xref:skills.adoc#_auto_distillation_and_curation[Auto-distillation and curation].
 
 A crew started after reading such content inherits it, and so does a worker that gets the result of one that read some: those workers wait before they run a command, like the turn that started them. A crew whose workers only read and report asks nothing.
 
@@ -56,7 +56,7 @@ To turn it off, which also logs a warning at every start:
 qlawkus.guard.exposure=off
 ----
 
-What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. It does not look at the agent's own answer in the chat. And with `qlawkus.skill-hub.approval-mode=yolo` a skill is installed from a repository without asking.
+What it does not stop: a page can lead the agent to put something private in a search, which goes to the search engine. The agent can also write to a spreadsheet someone shared with you. Text that is no longer in the conversation because it was compacted does not count. It does not look at the agent's own answer in the chat. And with `qlawkus.skill-hub.approval-mode=yolo` a skill is installed from a repository without asking, although a turn that loads it later waits as above.
 
 The counter `qlawkus.guard.exposure.asks`, tagged with the tool, shows how often it asks.
 

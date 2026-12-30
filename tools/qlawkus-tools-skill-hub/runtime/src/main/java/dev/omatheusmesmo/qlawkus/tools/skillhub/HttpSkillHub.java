@@ -27,6 +27,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
@@ -355,8 +356,7 @@ public class HttpSkillHub implements SkillHub {
         }
         Map<String, byte[]> scripts = fetchScripts(files);
         boolean existed = !scripts.isEmpty() && skillStore.get(parsed.name()).isPresent();
-        Skill saved = skillStore.save(parsed);
-        skillStore.recordOrigin(saved.name(), origin);
+        Skill saved = saveFrom(origin, parsed);
         if (scripts.isEmpty()) {
             return saved;
         }
@@ -376,6 +376,14 @@ public class HttpSkillHub implements SkillHub {
                     saved.name(), scripts.size());
         }
         return saved;
+    }
+
+    /** Saves the skill with its source. A store that keeps no source gets the line that says who wrote it in the text. */
+    private Skill saveFrom(SkillOrigin origin, Skill parsed) {
+        Skill saved = skillStore.save(parsed);
+        skillStore.recordOrigin(saved.name(), origin);
+        return skillStore.originOf(saved.name()).isPresent() ? saved
+                : skillStore.save(new Skill(saved.name(), saved.description(), OutsideMarks.onInstalled(saved.body())));
     }
 
     /**

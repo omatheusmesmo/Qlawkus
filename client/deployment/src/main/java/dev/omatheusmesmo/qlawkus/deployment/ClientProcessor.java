@@ -495,10 +495,9 @@ class ClientProcessor {
     }
 
     /**
-     * Classifies every {@code @Tool} of every {@code @QlawTool} bean (see {@link ToolAccessScanner}),
+     * Classifies every {@code @Tool} of every {@code @QlawTool} bean and AI service (see {@link ToolAccessScanner}),
      * writes the report next to the build output, logs how many tools landed in each class, and bakes
-     * the result into the {@link ToolAccessRegistry} bean. It only records: nothing at runtime reads it
-     * yet.
+     * the result into the {@link ToolAccessRegistry} bean.
      */
     @BuildStep
     @Record(ExecutionTime.STATIC_INIT)
@@ -516,14 +515,7 @@ class ClientProcessor {
 
         return SyntheticBeanBuildItem.configure(ToolAccessRegistry.class)
                 .scope(Singleton.class)
-                .runtimeValue(recorder.create(
-                        entries.stream().map(ToolAccessEntry::tool).toList(),
-                        entries.stream().map(ToolAccessEntry::accessClass).toList(),
-                        entries.stream().map(ToolAccessEntry::source).toList(),
-                        entries.stream().map(ToolAccessEntry::origin).toList(),
-                        entries.stream().map(entry -> entry.egress().possible()).toList(),
-                        entries.stream().map(entry -> entry.egress().onlyWith()).toList(),
-                        entries.stream().map(ToolAccessEntry::outlivesTheTurn).toList()))
+                .runtimeValue(recorder.create(entries))
                 .unremovable()
                 .done();
     }
