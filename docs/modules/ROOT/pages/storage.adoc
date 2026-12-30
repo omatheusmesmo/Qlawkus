@@ -183,7 +183,7 @@ On a `hybrid` build the markdown files are the source of truth for facts, journa
 
 === Export the state as readable files
 
-`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. <<_import_an_export>> reads it back, on any backend. It does not replace the backup above: it holds no secrets and no embeddings, an import leaves out the settings that guard the agent, and only a copy of a stopped agent is from a single moment.
+`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. <<_import_an_export>> reads it back, on any backend. Both are also buttons on the xref:console.adoc#_cognition[Cognition page] of the console. It does not replace the backup above: it holds no secrets and no embeddings, an import leaves out the settings that guard the agent, and only a copy of a stopped agent is from a single moment.
 
 [source,bash]
 ----

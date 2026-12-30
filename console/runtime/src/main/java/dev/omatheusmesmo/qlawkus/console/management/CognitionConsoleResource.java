@@ -5,10 +5,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
+import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.security.Authenticated;
 
 /**
@@ -16,7 +19,8 @@ import io.quarkus.security.Authenticated;
  * optional {@code cognition-pgvector} extension, which the console must not depend on. So the page
  * only drives the {@code /api/admin/cognition} endpoints over HTTP, and it decides whether to show
  * them by reading the baked composition manifest (via {@link SetupState}), not by importing anything
- * from that module - {@code cognition.pgvector} in the manifest means the endpoints are compiled in.
+ * from that module - {@code cognition.pgvector} in the manifest means the endpoints are compiled in. Export and import
+ * are in the core and always there.
  */
 @Path("/console/cognition")
 @Authenticated
@@ -27,16 +31,20 @@ public class CognitionConsoleResource {
 
     private final Template cognition;
     private final SetupState setupState;
+    private final MemorySize uploadLimit;
 
-    public CognitionConsoleResource(@Location("console/cognition.html") Template cognition, SetupState setupState) {
+    public CognitionConsoleResource(@Location("console/cognition.html") Template cognition, SetupState setupState,
+            @ConfigProperty(name = "quarkus.http.limits.max-body-size") MemorySize uploadLimit) {
         this.cognition = cognition;
         this.setupState = setupState;
+        this.uploadLimit = uploadLimit;
     }
 
     @GET
     public TemplateInstance page() {
         return cognition
                 .data("active", "cognition")
+                .data("uploadLimit", uploadLimit.asLongValue())
                 .data("available", setupState.capabilityBaked(CAPABILITY));
     }
 }
