@@ -347,11 +347,48 @@ changes how the model chooses an action, not how it receives relevant memories.
 
 == Bounded specialist delegation
 
-The optional `specialists` capability ships a durable catalog with the reference distribution. Use *Specialists* in the authenticated console to create, edit, disable or remove an entry. The main agent can call `createSpecialist`, `listSpecialists`, `viewSpecialist` and `runSpecialists` from an owner conversation. `viewSpecialist(id)` shows one entry's tier, whether it is enabled and its full instructions, without running it or calling a model. Catalog changes apply immediately and persist in `specialists.json` under `qlawkus.agent.state.root`.
+The optional `specialists` capability keeps a durable catalog of roles for read-only analysis. Use *Specialists* in the authenticated console to create, edit, disable or remove an entry. The main agent can call `createSpecialist`, `listSpecialists`, `viewSpecialist` and `runSpecialists` from an owner conversation. `listSpecialists` shows what each one is for, and `viewSpecialist(id)` shows one entry's tier, whether it is enabled and its full instructions, without running it or calling a model. Catalog changes apply immediately and persist in `specialists.json` under `qlawkus.agent.state.root`.
 
-Specialists receive an explicit text snapshot and return evidence to the caller. Runs accept one or two entries and choose the sequence or parallel pattern at invocation time. The second worker in a sequence receives the first successful result alongside the original snapshot. Parallel workers independently receive the original snapshot. The runner uses the Quarkus virtual-thread executor and LangChain4j chat models. It allows one active run, a 45-second shared deadline, a 4 KiB snapshot and at most 256 requested output tokens per worker.
+Specialists receive an explicit text snapshot and return evidence to the caller. Runs accept one or two entries and choose the sequence or parallel pattern at invocation time. The second worker in a sequence receives the first successful result alongside the original snapshot. Parallel workers independently receive the original snapshot. The runner uses the Quarkus virtual-thread executor and LangChain4j chat models, and allows one active run.
 
-The owner selects permitted model tiers through `qlawkus.specialists.allowed-models`. The default permits `default`, which follows the agent's normal model chain (the primary model, then the secondary, then the local Ollama fallback), and `fallback`, which pins the local model. `primary` and `secondary` pin one provider model and stay off until the owner permits them. A specialist created without a tier uses `default`. To reduce the execution budget, configure `qlawkus.specialists.timeout-seconds` and `qlawkus.specialists.max-output-tokens`.
+The owner selects permitted model tiers through `qlawkus.specialists.allowed-models`. The default permits `default`, which follows the agent's normal model chain (the primary model, then the secondary, then the local Ollama fallback), and `fallback`, which pins the local model. `primary` and `secondary` pin one provider model and stay off until the owner permits them. A specialist created without a tier uses `default`.
+
+A run stays inside these limits. The answers enter the context of the turn that asked, so they are held well below the snapshot:
+
+[cols="3,1,1,4",options="header"]
+|===
+|Property (`qlawkus.specialists.`) |Default |Most |What it limits
+
+|`timeout-seconds` |90 |300 |The whole run, shared by its workers. The reply waits for it.
+|`max-snapshot-bytes` |16384 |65536 |The text a run accepts.
+|`max-output-tokens` |1024 |4096 |The output asked of each worker.
+|`max-answer-bytes` |6144 |16384 |The answer accepted from each worker. A longer one is dropped.
+|`max-reported-tokens` |16000 |64000 |The tokens one worker may report, input included, before its answer is dropped.
+|===
+
+=== Shipped roles
+
+An extension can ship specialists, one Markdown file each, in `META-INF/qlawkus/specialists/<id>.md`:
+
+[source,markdown]
+----
+---
+name: claim-review
+description: Finds claims a text makes without evidence
+---
+List each claim in the supplied text that has no evidence next to it.
+----
+
+`name` is the file name without `.md` and `description` (up to 200 characters) tells the agent when to choose the role. The instructions hold up to 6,000 characters, the same as a specialist of your own. A shipped role always uses the `default` tier and has no tools. The files are read when the application is built, and one that breaks a rule, or an id shipped twice, fails that build. Quarkus only looks into a jar that has a Jandex index, which every Quarkus extension has: add one to a plain jar that ships roles.
+
+Shipped roles appear in the catalog next to your own, marked *Shipped*, and nothing is written until you change one:
+
+* *Disabled, or moved to another tier*, the role keeps following the shipped instructions, so an upgrade still improves it.
+* *With edited instructions*, your text stays through every upgrade. The console says when the shipped role has changed since.
+* *Restore shipped role* removes your change. A shipped role itself cannot be removed, only disabled.
+* *A specialist of your own whose id is shipped later* keeps winning, unchanged. The log names it once at each start.
+
+Your own specialists are limited to 24, and changes to shipped roles do not count. `qlawkus.specialists.shipped.enabled=false` turns every shipped role off and keeps the ones you changed as your own.
 
 === Evaluation
 
@@ -456,7 +493,7 @@ The agent has several ways to do work outside the current reply. This table is t
 |Answer directly. Delegating adds a model turn for nothing.
 
 |A read-only second opinion on text already in the conversation, from one or two saved specialists
-|`runSpecialists`. It blocks the reply, takes a snapshot of up to 4 KiB and stops after 45 seconds.
+|`runSpecialists`. It blocks the reply, takes a snapshot of up to 16 KiB and stops after 90 seconds, both configurable.
 
 |Work in the background, parallel parts, or minutes of work with tools (within the owner's ceiling)
 |`startCrew`. It returns at once and the chat is notified when every worker has finished.

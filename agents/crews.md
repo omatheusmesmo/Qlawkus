@@ -63,3 +63,15 @@ Behavior and configuration are documented for users in `site/content/architectur
 - A running worker is not interrupted by a budget stop, on purpose: interrupting a model call mid-answer would waste the tokens it already spent without a usable answer. The stop is enforced at the next model call.
 - `Crew.tokens`, `CrewWorker.tokens`, and `Crew.stopReason` are read with defaults (`0`, `0`, and none), and a worker's `model` defaults to `DEFAULT`, so a board written before them loads on the default chain with nothing spent.
 - Not covered by this design: the heartbeat conversation (which shares the matrix, the floor and the MCP refusal, see `agents/scheduler.md`) has no equivalent of the cognition refusals, the transcript archive exclusion or the MCP exclusion. `proposePermissionChange` is `READ`, so a worker can still raise a confirmation card, which changes nothing until the owner accepts it.
+
+## Shipped specialists
+
+User-facing rules: `site/content/architecture.adoc` ("Shipped roles").
+
+- `SpecialistsProcessor.shippedSpecialists` reads `META-INF/qlawkus/specialists/*.md` at build time (`ShippedSpecialistFiles`, `SpecialistFile`) and records them into the `ShippedSpecialists` bean. Nothing is read from the class path at run time. A refused file fails the build and names the archive, the file and the rule, never the content.
+- Read archives through `ApplicationArchive.getRootDirectories()`. `getResolvedPaths()` is the path of the jar file itself, so nothing inside it is found and the roles of a published extension vanish without an error.
+- `shippedHash` on a stored entry is the hash of the shipped instructions it was saved against. Equal to the hash of the entry's own instructions, the entry only switches the role or picks its tier and the current shipped text is used. Different, the owner's text wins, and `shippedChanged` compares it with the current shipped hash. The catalog sets it on every save and ignores what a client sends.
+- The stored entry always holds its full instructions, also when it follows the shipped ones, so it still works in a distribution that no longer ships the role. For the same reason the number of entries is only checked when one is created: a check on read would make the whole catalog unavailable after such a change. The file size bounds the read, and `persist` refuses a file the next read would reject.
+- The agent cannot shadow a shipped role: `createSpecialist` gets a 409 for its id and there is no tool that updates one.
+- No role ships with `specialists` itself. A role that is on by default needs an evaluation first.
+- An earlier release rejects the whole catalog when one entry holds more than 1,200 characters of instructions. Say so in the notes of the release that raised the limit.

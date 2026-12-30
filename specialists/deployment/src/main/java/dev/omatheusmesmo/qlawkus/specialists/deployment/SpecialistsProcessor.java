@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists.deployment;
 
+import jakarta.inject.Singleton;
+
 import dev.omatheusmesmo.qlawkus.specialists.CrewAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApprovalRequirement;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateAction;
@@ -9,13 +11,19 @@ import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateStore;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateTools;
 import dev.omatheusmesmo.qlawkus.specialists.CrewToolAvailability;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTools;
+import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialists;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistTools;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewInteraction;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewNoteDelivery;
+import dev.omatheusmesmo.qlawkus.specialists.SpecialistsRecorder;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsScheduledCrewStarter;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
+import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.deployment.annotations.BuildStep;
+import io.quarkus.deployment.annotations.ExecutionTime;
+import io.quarkus.deployment.annotations.Record;
+import io.quarkus.deployment.builditem.ApplicationArchivesBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 
 class SpecialistsProcessor {
@@ -35,5 +43,16 @@ class SpecialistsProcessor {
                         SpecialistsScheduledCrewStarter.class, SpecialistsCrewInteraction.class,
                         SpecialistsCrewNoteDelivery.class)
                 .build();
+    }
+
+    @BuildStep
+    @Record(ExecutionTime.STATIC_INIT)
+    SyntheticBeanBuildItem shippedSpecialists(SpecialistsRecorder recorder, ApplicationArchivesBuildItem archives) {
+        var files = new ShippedSpecialistFiles();
+        archives.getAllApplicationArchives().forEach(files::collect);
+        return SyntheticBeanBuildItem.configure(ShippedSpecialists.class)
+                .scope(Singleton.class)
+                .runtimeValue(recorder.shipped(files.roles()))
+                .done();
     }
 }

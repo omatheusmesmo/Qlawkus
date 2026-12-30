@@ -63,14 +63,14 @@ public class SpecialistTools implements ApprovalSummary {
         });
     }
 
-    @Tool("List the owner's saved specialists, whether each is enabled, and the permitted model tiers. "
+    @Tool("List the specialists, what each is for, whether it is enabled, and the permitted model tiers. "
             + "Use this before creating a duplicate specialist or selecting workers for a run.")
     public String listSpecialists() {
         return authorized(() -> {
             String entries = catalog.list().stream()
                     .map(SpecialistTools::summary)
                     .collect(Collectors.joining("\n"));
-            return "Permitted model tiers: " + catalog.models() + "\n"
+            return "Permitted model tiers: " + catalog.models() + "\nSnapshot limit: " + runner.snapshotLimit() + "\n"
                     + (entries.isEmpty() ? "No specialists registered." : entries);
         });
     }
@@ -93,7 +93,7 @@ public class SpecialistTools implements ApprovalSummary {
     public String runSpecialists(
             @P("One or two distinct ids from listSpecialists, separated by a comma.") String specialists,
             @P("sequence or parallel.") String pattern,
-            @P("Text material to analyze, up to 4 KiB, excluding credentials.") String snapshot) {
+            @P("Text material to analyze, excluding credentials. listSpecialists shows the size limit.") String snapshot) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return NOT_IN_A_CREW;
         }
@@ -110,7 +110,7 @@ public class SpecialistTools implements ApprovalSummary {
 
     private static String summary(SpecialistDefinition definition) {
         return definition.id() + " (" + definition.model() + ", " + (definition.enabled() ? "enabled" : "disabled")
-                + ")";
+                + ")" + (definition.description() == null ? "" : ": " + definition.description());
     }
 
     private String authorized(Supplier<String> action) {

@@ -12,12 +12,16 @@ import static org.hamcrest.Matchers.equalTo;
 import java.util.Map;
 import java.util.UUID;
 
+import jakarta.inject.Inject;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
@@ -32,11 +36,16 @@ class SpecialistsConsoleTest {
     private static final String API = "/api/admin/specialists";
     private static final String PRIMARY = "/v1/chat/completions";
     private static final String OLLAMA = "/api/chat";
+    private static final String SHIPPED = "fixture-review";
 
     WireMock wiremock;
 
+    @Inject
+    WorkingMemoryStore memory;
+
     @BeforeEach
     void resetModelFixtures() {
+        memory.deleteMessages(ConversationId.SHARED);
         wiremock.resetToDefaultMappings();
         wiremock.resetRequests();
     }
@@ -70,6 +79,36 @@ class SpecialistsConsoleTest {
         } finally {
             owner().delete(API + "/" + id);
         }
+    }
+
+    @Test
+    void aShippedRoleRunsAsItIsAndGivesWayToTheOwnersEditUntilItIsRestored() {
+        String shipped = "specialists.find { it.id == '" + SHIPPED + "' }";
+        wiremock.register(post(urlEqualTo(PRIMARY)).withRequestBody(containing("that has no evidence next to it"))
+                .willReturn(okJson("""
+                        {"id":"worker","object":"chat.completion","created":1,"model":"fixture",
+                         "choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant",
+                         "content":"One claim has no evidence."}}],
+                         "usage":{"prompt_tokens":20,"completion_tokens":5,"total_tokens":25}}
+                        """)));
+        try {
+            owner().get(API).then().statusCode(200).body(shipped + ".origin", equalTo("SHIPPED"))
+                    .body(shipped + ".description", equalTo("Finds claims a text makes without evidence"));
+            owner().body(run(SHIPPED)).post(API + "/runs").then().statusCode(200)
+                    .body("[0].evidence", equalTo("One claim has no evidence."));
+            owner().delete(API + "/" + SHIPPED).then().statusCode(409).body("error", containsString("Disable it"));
+            owner().body(profile(SHIPPED, "Review it my way.", true)).post(API).then().statusCode(409);
+
+            owner().body(profile(SHIPPED, "Review it my way.", true)).put(API + "/" + SHIPPED).then().statusCode(200)
+                    .body("origin", equalTo("OVERRIDDEN")).body("shippedChanged", equalTo(false));
+            stubWorker("Review it my way.", "Reviewed.");
+            owner().body(run(SHIPPED)).post(API + "/runs").then().statusCode(200)
+                    .body("[0].evidence", equalTo("Reviewed."));
+        } finally {
+            owner().delete(API + "/" + SHIPPED);
+        }
+        owner().get(API).then().statusCode(200).body(shipped + ".origin", equalTo("SHIPPED"))
+                .body(shipped + ".instructions", containsString("no evidence"));
     }
 
     @Test

@@ -93,27 +93,8 @@ class CrewTemplateToolsTest {
         PermissionStateFile permFile = new PermissionStateFile(state.resolve("permissions"));
         policy = new PermissionPolicy(PermissionState.empty(), List.of(), REGISTRY, permFile);
         approvals = new CapturingApprovalGate();
-        SpecialistsConfig config = new SpecialistsConfig() {
-            @Override
-            public List<Tier> allowedModels() {
-                return List.of(Tier.DEFAULT, Tier.FALLBACK);
-            }
-
-            @Override
-            public int timeoutSeconds() {
-                return 45;
-            }
-
-            @Override
-            public int maxOutputTokens() {
-                return 256;
-            }
-
-            @Override
-            public CrewSettings crew() {
-                return settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20);
-            }
-        };
+        SpecialistsConfig config = TestSettings.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK)
+                .withCrew(settings(true, 4, 2, Duration.ofMinutes(1), 4000, 20));
         SecretRedactor redactor = new SecretRedactor(null) {
             @Override
             public String redact(String text) {

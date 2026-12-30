@@ -8,6 +8,7 @@
     const form = document.getElementById("specialist-editor");
     const heading = document.getElementById("specialist-editor-heading");
     const id = document.getElementById("specialist-id");
+    const description = document.getElementById("specialist-description");
     const instructions = document.getElementById("specialist-instructions");
     const model = document.getElementById("specialist-model");
     const enabled = document.getElementById("specialist-enabled");
@@ -31,8 +32,10 @@
     const templateRemove = document.getElementById("crew-template-remove");
 
     const modelNames = {DEFAULT: "Default chain", FALLBACK: "Local fallback", PRIMARY: "Primary", SECONDARY: "Secondary"};
+    const originNames = {SHIPPED: "Shipped", OVERRIDDEN: "Shipped, changed by you"};
     let availableModels = [];
     let current = null;
+    let overridden = false;
     let currentTemplate = null;
     let busy = false;
     let templateBusy = false;
@@ -78,9 +81,11 @@
 
     function edit(specialist) {
         current = specialist?.id ?? null;
+        overridden = specialist?.origin === "OVERRIDDEN";
         heading.textContent = current ? "Edit " + current : "New specialist";
         id.value = current ?? "";
         id.readOnly = current !== null;
+        description.value = specialist?.description ?? "";
         instructions.value = specialist?.instructions ?? "";
         enabled.checked = specialist?.enabled ?? true;
         model.replaceChildren();
@@ -92,7 +97,8 @@
         }
         if (specialist) model.value = specialist.model;
         reset.hidden = current === null;
-        remove.hidden = current === null;
+        remove.hidden = current === null || specialist.origin === "SHIPPED";
+        remove.textContent = overridden ? "Restore shipped role" : "Remove specialist";
         save.disabled = busy || model.options.length === 0;
     }
 
@@ -120,6 +126,8 @@
 
             const meta = element("div", undefined, "spec-card-meta");
             meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
+            if (originNames[specialist.origin]) meta.append(element("span", originNames[specialist.origin], "chip"));
+            if (specialist.shippedChanged) meta.append(element("span", "Shipped role has changed", "pill pill-warn"));
 
             const body = element("p", specialist.instructions, "spec-card-body");
 
@@ -134,7 +142,9 @@
             });
             actions.append(button);
 
-            item.append(top, meta, body, actions);
+            item.append(top, meta);
+            if (specialist.description) item.append(element("p", specialist.description, "spec-card-title"));
+            item.append(body, actions);
             list.append(item);
         }
         catalog.replaceChildren(list);
@@ -307,10 +317,13 @@
 
     remove.addEventListener("click", async () => {
         if (busy || !current) return;
+        const restore = overridden;
         const agreed = await window.qlawkusConfirm({
-            action: "Remove specialist",
+            action: restore ? "Restore shipped role" : "Remove specialist",
             target: current,
-            message: "The specialist leaves the catalog and the agent can no longer delegate to it."
+            message: restore
+                ? "Your changes are removed and the role as shipped takes their place."
+                : "The specialist leaves the catalog and the agent can no longer delegate to it."
         });
         if (!agreed || busy) return;
         busy = true;
@@ -319,7 +332,7 @@
         try {
             await request("/" + encodeURIComponent(selected), "DELETE");
             await load(null);
-            report("Removed " + selected + ".", false);
+            report((restore ? "Restored " : "Removed ") + selected + ".", false);
         } catch (failure) {
             report(failure.message, true);
         } finally {
@@ -334,14 +347,18 @@
         busy = true;
         save.disabled = true;
         try {
-            const body = {id: id.value, instructions: instructions.value, model: model.value, enabled: enabled.checked};
-            if (current) {
-                await request("/" + encodeURIComponent(current), "PUT", body);
-            } else {
-                await request("", "POST", body);
-            }
-            await load(body);
-            report("Saved " + body.id + ".", false);
+            const body = {
+                id: id.value,
+                description: description.value,
+                instructions: instructions.value,
+                model: model.value,
+                enabled: enabled.checked
+            };
+            const saved = current
+                ? await request("/" + encodeURIComponent(current), "PUT", body)
+                : await request("", "POST", body);
+            await load(saved);
+            report("Saved " + saved.id + ".", false);
         } catch (failure) {
             report(failure.message, true);
         } finally {
