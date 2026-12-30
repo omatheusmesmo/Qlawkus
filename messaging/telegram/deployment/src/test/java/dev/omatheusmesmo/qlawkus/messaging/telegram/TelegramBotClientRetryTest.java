@@ -26,6 +26,8 @@ import io.quarkus.test.junit.QuarkusTest;
 @ConnectWireMock
 class TelegramBotClientRetryTest {
 
+    private static final String ALLOWED_UPDATES = "[\"message\",\"callback_query\",\"message_reaction\"]";
+
     WireMock wiremock;
 
     @Inject
@@ -72,7 +74,21 @@ class TelegramBotClientRetryTest {
         assertTrue(response.ok() && response.result());
         wiremock.verifyThat(WireMock.postRequestedFor(WireMock.urlEqualTo(path))
                 .withRequestBody(WireMock.matchingJsonPath("$.url", WireMock.equalTo(url)))
-                .withRequestBody(WireMock.matchingJsonPath("$.secret_token", WireMock.equalTo(secret))));
+                .withRequestBody(WireMock.matchingJsonPath("$.secret_token", WireMock.equalTo(secret)))
+                .withRequestBody(WireMock.matchingJsonPath("$.allowed_updates",
+                        WireMock.equalToJson(ALLOWED_UPDATES))));
+    }
+
+    @Test
+    void pollingAsksForReactionsNextToMessagesAndButtons() {
+        wiremock.register(WireMock.get(WireMock.urlPathEqualTo("/bottest-token/getUpdates"))
+                .willReturn(WireMock.okJson("{\"ok\":true,\"result\":[]}")));
+
+        assertTrue(client.getUpdates("test-token", 3, 25).ok());
+
+        wiremock.verifyThat(WireMock.getRequestedFor(WireMock.urlPathEqualTo("/bottest-token/getUpdates"))
+                .withQueryParam("offset", WireMock.equalTo("3"))
+                .withQueryParam("allowed_updates", WireMock.equalToJson(ALLOWED_UPDATES)));
     }
 
     @Test

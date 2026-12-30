@@ -16,6 +16,7 @@ import org.jboss.resteasy.reactive.client.api.ClientMultipartForm;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
@@ -25,11 +26,13 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolTrace;
@@ -139,6 +142,11 @@ public class TelegramProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String chatId, Optional<String> threadId, String text) {
+        return sendText(chatId, threadId, text).replaceWithVoid();
+    }
+
+    @Override
+    public Uni<Optional<SentMessage>> sendText(String chatId, Optional<String> threadId, String text) {
         Optional<String> token = botToken();
         if (token.isEmpty()) {
             return Uni.createFrom().failure(new IllegalStateException("Telegram bot-token not configured"));
@@ -146,7 +154,7 @@ public class TelegramProviderAdapter implements MessagingProvider {
         return Uni.createFrom()
                 .item(() -> postMessage(token.get(), chatId, threadId, text, MARKDOWN_V2, null))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                .replaceWithVoid();
+                .map(id -> Optional.of(new SentMessage(chatId, String.valueOf(id))));
     }
 
     @Override
@@ -344,6 +352,29 @@ public class TelegramProviderAdapter implements MessagingProvider {
                 .invoke(() -> acknowledge(token.get(), press.id()))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .replaceWithVoid();
+    }
+
+    /**
+     * Passes on a change of the thumb someone has on a message. Telegram sends every reaction the user had and has now, so
+     * a change of another emoji is not a new rating. A reaction made in the name of a channel has no user and is ignored.
+     */
+    public Uni<Void> handleReaction(TelegramUpdate update) {
+        TelegramUpdate.TelegramMessageReaction change = update.messageReaction();
+        if (change == null || change.chat() == null || change.user() == null) {
+            return Uni.createFrom().voidItem();
+        }
+        Optional<Rating> before = ratingIn(change.oldReaction());
+        Optional<Rating> now = ratingIn(change.newReaction());
+        return before.equals(now)
+                ? Uni.createFrom().voidItem()
+                : orchestrator.react(new ReplyReaction(providerId(), String.valueOf(change.chat().id()),
+                        String.valueOf(change.user().id()), String.valueOf(change.messageId()), now, before));
+    }
+
+    private static Optional<Rating> ratingIn(List<TelegramUpdate.TelegramReaction> reactions) {
+        return reactions == null
+                ? Optional.empty()
+                : reactions.stream().flatMap(reaction -> ReplyReaction.ratingOf(reaction.emoji()).stream()).findFirst();
     }
 
     private Object acknowledge(String token, String callbackQueryId) {

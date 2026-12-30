@@ -60,6 +60,7 @@ class NotificationServiceLogTest {
         when(formatterRegistry.forFormat(any())).thenReturn(passThrough);
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
         when(provider.supportedFormat()).thenReturn(MessagingFormat.PLAIN_TEXT);
+        when(provider.sendText(any(), any(), any())).thenCallRealMethod();
     }
 
     @Test

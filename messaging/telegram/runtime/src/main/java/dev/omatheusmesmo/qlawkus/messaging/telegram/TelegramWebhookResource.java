@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.telegram;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.function.Function;
 
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -47,7 +48,10 @@ public class TelegramWebhookResource {
             return Uni.createFrom().item(Response.status(Response.Status.FORBIDDEN).build());
         }
         if (update != null && update.callbackQuery() != null) {
-            return callback(update, secret.isPresent());
+            return authenticated(update, adapter::handleCallback, secret.isPresent());
+        }
+        if (update != null && update.messageReaction() != null) {
+            return authenticated(update, adapter::handleReaction, secret.isPresent());
         }
         if (update == null || update.message() == null) {
             return Uni.createFrom().item(Response.ok().build());
@@ -69,18 +73,19 @@ public class TelegramWebhookResource {
     }
 
     /**
-     * A button press can approve a gated action, so it is accepted only from a webhook that proves it is
-     * Telegram's: without the secret header anyone who knows the owner's numeric id could forge one.
+     * A button press can approve a gated action and a reaction rates a reply, so both are accepted only from a webhook
+     * that proves it is Telegram's: without the secret header anyone who knows the owner's numeric id could forge one.
      */
-    private Uni<Response> callback(TelegramUpdate update, boolean authenticated) {
+    private static Uni<Response> authenticated(TelegramUpdate update, Function<TelegramUpdate, Uni<Void>> handler,
+            boolean authenticated) {
         if (!authenticated) {
             return Uni.createFrom().item(Response.status(Response.Status.FORBIDDEN).build());
         }
-        adapter.handleCallback(update)
+        handler.apply(update)
                 .subscribe().with(
                         r -> {
                         },
-                        err -> Log.errorf(err, "Telegram callback processing error updateId=%d", update.updateId()));
+                        err -> Log.errorf(err, "Telegram processing error updateId=%d", update.updateId()));
         return Uni.createFrom().item(Response.ok().build());
     }
 

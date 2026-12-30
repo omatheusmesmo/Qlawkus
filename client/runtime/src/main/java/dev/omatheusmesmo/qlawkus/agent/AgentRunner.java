@@ -45,6 +45,11 @@ public class AgentRunner {
     }
 
     public String chat(String memoryId, String message) {
+        return reply(memoryId, message).text();
+    }
+
+    /** Runs a turn like {@link #chat} and also says which turn it was, so the reply can be marked later. */
+    public TurnReply reply(String memoryId, String message) {
         AgentReplyStyle style = ConversationId.isCrew(memoryId)
                 ? AgentReplyStyle.DEFAULT
                 : languages.resolve(memoryId, message, AgentReplyStyle.DEFAULT);
@@ -53,13 +58,13 @@ public class AgentRunner {
         FailureSummary failure = null;
         try (AgentTurn.Binding ignored = turn.bind()) {
             String soul = soulEngine.getSystemMessage(memoryId).orElse("");
-            return notice.append(memoryId, agent.chat(memoryId, soul, message));
+            return new TurnReply(notice.append(memoryId, agent.chat(memoryId, soul, message)), turn.id());
         } catch (RuntimeException e) {
             failure = FailureSummary.of(e, redactor::redact);
             if (!ConversationId.isCrew(memoryId)) {
                 Optional<String> reply = ModelProblems.ownerReply(memoryId, e);
                 if (reply.isPresent()) {
-                    return reply.get();
+                    return TurnReply.notice(reply.get());
                 }
             }
             throw e;

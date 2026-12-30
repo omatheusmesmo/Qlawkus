@@ -30,9 +30,19 @@ public class NotificationService {
     /**
      * How a send went. {@code messageRef} is the platform's id for a delivered card, which a later
      * {@link #updateCard} edits, and empty for text, for a failure, or when the platform reports none.
+     * {@code messages} are the parts of a text the platform accepted and named.
      */
     public record DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts,
-            String errorType, Integer httpStatus, Optional<String> messageRef) {
+            String errorType, Integer httpStatus, Optional<String> messageRef, List<SentMessage> messages) {
+
+        public DeliveryReport {
+            messages = List.copyOf(messages);
+        }
+
+        public DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts, String errorType,
+                Integer httpStatus, Optional<String> messageRef) {
+            this(status, acceptedParts, totalParts, errorType, httpStatus, messageRef, List.of());
+        }
 
         public DeliveryReport(DeliveryStatus status, int acceptedParts, int totalParts, String errorType,
                 Integer httpStatus) {
@@ -220,25 +230,31 @@ public class NotificationService {
             AtomicReference<Throwable> firstFailure = new AtomicReference<>();
             return Multi.createFrom().iterable(parts)
                     .onItem().transformToUniAndConcatenate(part -> Uni.createFrom()
-                            .deferred(() -> provider.send(chatId, threadId, part))
-                            .map(ignored -> Boolean.TRUE)
+                            .deferred(() -> provider.sendText(chatId, threadId, part))
+                            .map(message -> new SentPart(true, message))
                             .onFailure().invoke(err -> firstFailure.compareAndSet(null, err))
-                            .onFailure().recoverWithItem(Boolean.FALSE))
+                            .onFailure().recoverWithItem(new SentPart(false, Optional.empty())))
                     .collect().asList()
                     .map(outcomes -> {
-                        int sent = (int) outcomes.stream().filter(Boolean::booleanValue).count();
+                        int sent = (int) outcomes.stream().filter(SentPart::accepted).count();
+                        List<SentMessage> messages = outcomes.stream().flatMap(part -> part.message().stream()).toList();
                         Throwable failure = firstFailure.get();
                         if (failure == null) {
                             logDelivered(providerId, chatId, conversation, TEXT, sent, startNanos);
-                            return new DeliveryReport(DeliveryStatus.SENT, sent, outcomes.size(), null, null);
+                            return new DeliveryReport(DeliveryStatus.SENT, sent, outcomes.size(), null, null,
+                                    Optional.empty(), messages);
                         }
                         var detail = failureDetail(provider, failure);
                         logFailed(providerId, chatId, conversation, TEXT, sent, outcomes.size(), failure, startNanos, detail);
                         Integer status = detail.map(DeliveryFailure::httpStatus).orElse(null);
                         return new DeliveryReport(sent == 0 ? DeliveryStatus.FAILED : DeliveryStatus.PARTIAL,
-                                sent, outcomes.size(), MessagingLog.exceptionName(failure), status);
+                                sent, outcomes.size(), MessagingLog.exceptionName(failure), status, Optional.empty(),
+                                messages);
                     });
         });
+    }
+
+    private record SentPart(boolean accepted, Optional<SentMessage> message) {
     }
 
     private static void logDelivered(String providerId, String chatId, String conversation, String kind,

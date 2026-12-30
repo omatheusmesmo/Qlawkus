@@ -20,12 +20,15 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import io.smallrye.mutiny.Uni;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,6 +58,34 @@ class SlackProviderAdapterTest {
         when(apiClient.postMessage(any(), any())).thenReturn(new SlackApiClient.ApiResponse(true, TS, null));
         when(config.botToken()).thenReturn("xoxb-test-token");
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+    }
+
+    @Test
+    void aSentTextNamesItsMessage() {
+        assertEquals(Optional.of(new SentMessage("C1", TS)),
+                adapter.sendText("C1", Optional.empty(), "done").await().indefinitely());
+    }
+
+    @Test
+    void aThumbGivenOrTakenAwayIsPassedOnAndAnyOtherReactionIsNot() {
+        when(orchestrator.react(any())).thenReturn(Uni.createFrom().voidItem());
+
+        adapter.handleReaction(reaction("reaction_added", "tada", TS)).await().indefinitely();
+        adapter.handleReaction(reaction("reaction_added", "+1", null)).await().indefinitely();
+        verify(orchestrator, never()).react(any());
+
+        adapter.handleReaction(reaction("reaction_added", "+1::skin-tone-3", TS)).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("slack", "C1", "U1", TS, Optional.of(Rating.HELPFUL),
+                Optional.empty()));
+
+        adapter.handleReaction(reaction("reaction_removed", "-1", TS)).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("slack", "C1", "U1", TS, Optional.empty(),
+                Optional.of(Rating.NOT_HELPFUL)));
+    }
+
+    private static SlackEvent.InnerEvent reaction(String type, String emoji, String ts) {
+        return new SlackEvent.InnerEvent(type, "U1", null, null, null, null, null, emoji,
+                new SlackEvent.Item(ts == null ? "file" : "message", ts == null ? null : "C1", ts));
     }
 
     @Test

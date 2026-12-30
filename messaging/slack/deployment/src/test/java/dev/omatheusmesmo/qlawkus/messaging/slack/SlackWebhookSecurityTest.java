@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging.slack;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -73,6 +74,29 @@ class SlackWebhookSecurityTest {
 
         assertEquals(200, resource.webhook(TIMESTAMP, signature, MESSAGE_EVENT).await().indefinitely().getStatus());
         verify(adapter).receive(any());
+    }
+
+    @Test
+    void aSignedReactionReachesTheAdapterAsAReactionAndNotAsAMessage() {
+        String added = """
+                {"type":"event_callback","event":{"type":"reaction_added","user":"U1","reaction":"+1",
+                 "item":{"type":"message","channel":"C1","ts":"1.1"},"item_user":"U9","event_ts":"2.2"}}
+                """;
+        when(adapter.handleReaction(any())).thenReturn(Uni.createFrom().voidItem());
+
+        assertEquals(401, resource.webhook(TIMESTAMP, "v0=00", added).await().indefinitely().getStatus());
+        verify(adapter, never()).handleReaction(any());
+
+        String signature = SlackSignature.sign(SECRET, TIMESTAMP, added);
+        assertEquals(200, resource.webhook(TIMESTAMP, signature, added).await().indefinitely().getStatus());
+        verify(adapter).handleReaction(new SlackEvent.InnerEvent("reaction_added", "U1", null, null, null, null, null,
+                "+1", new SlackEvent.Item("message", "C1", "1.1")));
+
+        String removed = added.replace("reaction_added", "reaction_removed");
+        assertEquals(200, resource.webhook(TIMESTAMP, SlackSignature.sign(SECRET, TIMESTAMP, removed), removed)
+                .await().indefinitely().getStatus());
+        verify(adapter).handleReaction(argThat(event -> "reaction_removed".equals(event.type())));
+        verify(adapter, never()).receive(any());
     }
 
     @Test

@@ -55,7 +55,17 @@ public record WhatsAppEvent(
             String type,
             Text text,
             Audio audio,
-            InteractiveReply interactive) {
+            InteractiveReply interactive,
+            Reaction reaction) {
+        public Message(String id, String from, String type, Text text, Audio audio, InteractiveReply interactive) {
+            this(id, from, type, text, audio, interactive, null);
+        }
+    }
+
+    /** A reaction to a message; {@code emoji} is empty or absent when it was taken away. */
+    @RegisterForReflection
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Reaction(@JsonProperty("message_id") String messageId, String emoji) {
     }
 
     @RegisterForReflection

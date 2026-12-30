@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -18,12 +19,15 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import io.smallrye.mutiny.Uni;
 
 class WhatsAppProviderAdapterTest {
@@ -47,6 +51,36 @@ class WhatsAppProviderAdapterTest {
         when(config.accessToken()).thenReturn("access-token");
         when(config.phoneNumberId()).thenReturn("phone-id");
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+    }
+
+    @Test
+    void aSentTextNamesItsMessageWhenMetaReportsOne() {
+        when(apiClient.sendMessage(any(), any(), any())).thenReturn(
+                new WhatsAppApiClient.SendMessageResponse(List.of(new WhatsAppApiClient.MessageId("wamid.1"))), null, null);
+
+        assertEquals(Optional.of(new SentMessage(TO, "wamid.1")),
+                adapter.sendText(TO, Optional.empty(), "done").await().indefinitely());
+        assertEquals(Optional.empty(), adapter.sendText(TO, Optional.empty(), "done").await().indefinitely());
+    }
+
+    @Test
+    void aThumbIsPassedOnAReactionTakenAwayHasNoEmojiAndAnyOtherIsNotPassedOn() {
+        when(orchestrator.react(any())).thenReturn(Uni.createFrom().voidItem());
+
+        adapter.handleReaction(reaction("\uD83C\uDF89")).await().indefinitely();
+        verify(orchestrator, never()).react(any());
+
+        adapter.handleReaction(reaction("\uD83D\uDC4E")).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("whatsapp", TO, TO, "wamid.1", Optional.of(Rating.NOT_HELPFUL),
+                Optional.empty()));
+
+        adapter.handleReaction(reaction("")).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("whatsapp", TO, TO, "wamid.1", Optional.empty(), Optional.empty()));
+    }
+
+    private static WhatsAppEvent.Message reaction(String emoji) {
+        return new WhatsAppEvent.Message("msg-9", TO, "reaction", null, null, null,
+                new WhatsAppEvent.Reaction("wamid.1", emoji));
     }
 
     @Test

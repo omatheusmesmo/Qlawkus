@@ -832,7 +832,7 @@ class MessagingOrchestratorTest {
     private void runnerThatFailsAfterWithCurrentRouter(RuntimeException failure, String... tools) {
         when(authService.isAuthorized(any())).thenReturn(true);
         AgentRunner runner = Mockito.mock(AgentRunner.class);
-        when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
+        when(runner.reply(anyString(), anyString())).thenAnswer(call -> {
             String conversation = call.getArgument(0);
             for (int i = 0; i < tools.length; i++) {
                 orchestrator.progressRouter.toolRequested(conversation, "call-" + i, tools[i],

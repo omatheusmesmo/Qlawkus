@@ -56,6 +56,11 @@ public class ReplyFeedbacks {
         return feedback;
     }
 
+    /** Changes the rating alone, for a place that has no note to send: the note written elsewhere stays. */
+    public ReplyFeedback rate(String sessionId, String turnId, Rating rating) {
+        return mark(sessionId, turnId, rating, find(sessionId, turnId).map(ReplyFeedback::note).orElse(null));
+    }
+
     public Optional<ReplyFeedback> find(String sessionId, String turnId) {
         return store.find(turnId).filter(feedback -> feedback.conversationId().equals(sessionId));
     }

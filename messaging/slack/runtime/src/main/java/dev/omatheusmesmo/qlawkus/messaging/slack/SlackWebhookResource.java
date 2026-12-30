@@ -74,6 +74,13 @@ public class SlackWebhookResource {
                                 r -> {
                                 },
                                 err -> Log.errorf(err, "Slack processing error user=%s", inner.user()));
+            } else if (SlackEvent.TYPE_REACTION_ADDED.equals(inner.type())
+                    || SlackEvent.TYPE_REACTION_REMOVED.equals(inner.type())) {
+                adapter.handleReaction(inner)
+                        .subscribe().with(
+                                r -> {
+                                },
+                                err -> Log.errorf(err, "Slack reaction processing error user=%s", inner.user()));
             }
         }
 

@@ -102,6 +102,21 @@ class TelegramWebhookSecurityTest {
     }
 
     @Test
+    void aReactionNeedsTheConfiguredSecretBecauseAForgedOneCouldRateAReply() {
+        TelegramUpdate reaction = new TelegramUpdate(3L, null, null,
+                new TelegramUpdate.TelegramMessageReaction(null, 991L, null, List.of(), List.of()));
+        when(adapter.handleReaction(any())).thenReturn(Uni.createFrom().voidItem());
+        when(config.webhookSecretToken()).thenReturn(Optional.empty());
+
+        assertEquals(403, status(null, reaction));
+        verifyNoInteractions(adapter);
+
+        when(config.webhookSecretToken()).thenReturn(Optional.of(SECRET));
+        assertEquals(200, status(SECRET, reaction));
+        verify(adapter, timeout(2_000)).handleReaction(reaction);
+    }
+
+    @Test
     void registrationPassesTheConfiguredSecretAndLeavesPollingAlone() {
         var bot = mock(TelegramBotClient.class);
         var registration = new TelegramWebhookRegistration(config, bot);

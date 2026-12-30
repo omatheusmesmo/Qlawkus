@@ -10,6 +10,10 @@ import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryReport;
+import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryStatus;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyMarks;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionCommandResult;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionThreadHints;
 import dev.omatheusmesmo.qlawkus.messaging.tts.TtsConfig;
@@ -19,7 +23,10 @@ import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
 
-/** Sends what a message is answered with: text, cards or a voice note, on the chat or thread it came from. */
+/**
+ * Sends what a message is answered with: text, cards or a voice note, on the chat or thread it came from. A text reply is
+ * remembered as the messages it became, so a reaction to any of them marks it.
+ */
 @ApplicationScoped
 class MessagingReplies {
 
@@ -32,15 +39,17 @@ class MessagingReplies {
     private final TtsRouter ttsRouter;
     private final TtsConfig ttsConfig;
     private final ReplyLanguageResolver replyLanguages;
+    private final ReplyMarks marks;
 
     @Inject
     MessagingReplies(NotificationService notificationService, ProviderRegistry providerRegistry, TtsRouter ttsRouter,
-            TtsConfig ttsConfig, ReplyLanguageResolver replyLanguages) {
+            TtsConfig ttsConfig, ReplyLanguageResolver replyLanguages, ReplyMarks marks) {
         this.notificationService = notificationService;
         this.providerRegistry = providerRegistry;
         this.ttsRouter = ttsRouter;
         this.ttsConfig = ttsConfig;
         this.replyLanguages = replyLanguages;
+        this.marks = marks;
     }
 
     Uni<TurnOutcome> deliver(MessagingMessage message, AgentResult result, String conversation) {
@@ -58,21 +67,33 @@ class MessagingReplies {
                                 channel, message.replyChatId(), audio,
                                 voiceFilename(result.text(), audio), result.text(), conversation))
                         .replaceWith(TurnOutcome.ANSWERED)
-                        .onFailure().recoverWithUni(() -> sendReply(message, result.text(), conversation));
+                        .onFailure()
+                        .recoverWithUni(() -> sendReply(message, result.text(), conversation, result.turnId()));
             }
         }
         String text = SessionThreadHints.appendIfNeeded(message, conversation, result.text(), providerRegistry);
-        return sendReply(message, text, conversation);
+        return sendReply(message, text, conversation, result.turnId());
+    }
+
+    void mark(ReplyReaction reaction) {
+        marks.apply(reaction);
     }
 
     Uni<TurnOutcome> sendReply(MessagingMessage message, String text, String conversation) {
+        return sendReply(message, text, conversation, null);
+    }
+
+    private Uni<TurnOutcome> sendReply(MessagingMessage message, String text, String conversation, String turnId) {
         Optional<String> threadId = Optional.ofNullable(message.threadId())
                 .filter(id -> message.chatId().equals(message.replyChatId()));
-        return sendText(message.providerId(), message.replyChatId(), threadId, text, conversation);
+        return send(message.providerId(), message.replyChatId(), threadId, text, conversation)
+                .flatMap(report -> remembered(report, message.providerId(), conversation, turnId))
+                .map(MessagingReplies::outcomeOf);
     }
 
     Uni<TurnOutcome> sendSessionCommandReply(String channel, SessionCommandResult reply, String conversation) {
-        return sendText(channel, reply.replyChatId(), reply.replyThreadId(), reply.text(), conversation);
+        return send(channel, reply.replyChatId(), reply.replyThreadId(), reply.text(), conversation)
+                .map(MessagingReplies::outcomeOf);
     }
 
     Uni<Void> sendOverviewCards(String channel, MessagingMessage message, List<MessageCard> cards,
@@ -93,14 +114,24 @@ class MessagingReplies {
                                 message.providerId(), err.getClass().getName())));
     }
 
-    private Uni<TurnOutcome> sendText(String channel, String chatId, Optional<String> threadId, String text,
+    /** The platform's client may answer on its own thread, which must not wait for the file the messages are kept in. */
+    private Uni<DeliveryReport> remembered(DeliveryReport report, String channel, String conversation, String turnId) {
+        Uni<DeliveryReport> done = Uni.createFrom().item(report);
+        return turnId == null || report.messages().isEmpty()
+                ? done
+                : done.emitOn(Infrastructure.getDefaultWorkerPool())
+                        .invoke(() -> marks.remember(channel, report.messages(), conversation, turnId));
+    }
+
+    private static TurnOutcome outcomeOf(DeliveryReport report) {
+        return report.status() == DeliveryStatus.SENT ? TurnOutcome.ANSWERED : TurnOutcome.FAILED;
+    }
+
+    private Uni<DeliveryReport> send(String channel, String chatId, Optional<String> threadId, String text,
             String conversation) {
-        var delivery = threadId.isPresent()
+        return threadId.isPresent()
                 ? notificationService.sendTracked(channel, chatId, threadId, text, conversation)
                 : notificationService.sendTracked(channel, chatId, text, conversation);
-        return delivery.map(report -> report.status() == NotificationService.DeliveryStatus.SENT
-                ? TurnOutcome.ANSWERED
-                : TurnOutcome.FAILED);
     }
 
     private byte[] synthesizeReply(AgentResult result, String conversation) {

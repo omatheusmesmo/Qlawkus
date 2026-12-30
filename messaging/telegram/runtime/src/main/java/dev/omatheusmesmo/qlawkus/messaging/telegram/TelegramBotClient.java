@@ -24,6 +24,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import io.quarkus.rest.client.reactive.ClientExceptionMapper;
+import io.quarkus.rest.client.reactive.ClientQueryParam;
 import io.smallrye.faulttolerance.api.ExponentialBackoff;
 import io.smallrye.mutiny.Uni;
 
@@ -108,6 +109,7 @@ public interface TelegramBotClient {
     @GET
     @Path("/getUpdates")
     @Produces(MediaType.APPLICATION_JSON)
+    @ClientQueryParam(name = "allowed_updates", value = "[\"message\",\"callback_query\",\"message_reaction\"]")
     @Retry(maxRetries = 3, delay = 500, delayUnit = ChronoUnit.MILLIS, jitter = 200, jitterDelayUnit = ChronoUnit.MILLIS, retryOn = {
             TransientHttpException.class, jakarta.ws.rs.ProcessingException.class })
     @ExponentialBackoff(maxDelay = 8000, maxDelayUnit = ChronoUnit.MILLIS)
@@ -151,7 +153,14 @@ public interface TelegramBotClient {
     void sendChatAction(@PathParam("token") String token, SendChatActionRequest request);
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record SetWebhookRequest(String url, @JsonProperty("secret_token") String secretToken) {
+    record SetWebhookRequest(String url, @JsonProperty("secret_token") String secretToken,
+            @JsonProperty("allowed_updates") List<String> allowedUpdates) {
+
+        /** Telegram leaves reactions out unless they are asked for, and then sends only the kinds that are listed. */
+        public SetWebhookRequest(String url, String secretToken) {
+            this(url, secretToken, List.of("message", "callback_query", "message_reaction"));
+        }
+
         @Override
         public String toString() {
             return "SetWebhookRequest";

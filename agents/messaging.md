@@ -94,6 +94,17 @@ Telegram's identity is the profile, the reactions and the native card; the behav
 - Each mark is the application emoji from `DiscordAppEmojis.reaction(mark)`, falling back to Unicode when the mark was not uploaded. The failed mark has no Unicode stand-in on purpose: the failure notice is already in the chat, and ❌ next to it adds nothing.
 - `runTurn` passes `null` to `finish` when the orchestrator's `Uni` fails (the reply was not delivered), which ends like `FAILED`. The returned stage never fails, because `handleMessage` hangs the typing indicator on it.
 
+## Reactions that mark a reply
+
+The owner's 👍 or 👎 on a message of the agent becomes a mark on the turn; the behaviour is in the Marking a Reply section of `site/content/messaging.adoc`.
+
+- `MessagingProvider.sendText` returns the message the text became. An adapter that passes reactions on must override it with the chat id its reaction events carry: on Discord that is the thread, not the parent channel. The default returns empty, and then nothing can be marked.
+- Only a reply that came from `AgentRunner.reply` has a turn id. `TurnReply.notice` is for text no stored turn stands for (a model problem, a stopped turn, the answer of the `AgentService` fallback), and `MessagingReplies` remembers nothing for it.
+- `MessagingOrchestrator.react` asks `mayCommand`, not `isAuthorized`: the wildcard lets people talk and nothing else.
+- Going from one thumb to the other arrives as two events on Discord and Slack, in either order. So `ReplyMarks` removes a mark only when its rating is the one taken away, or when the platform does not say which one it was (WhatsApp).
+- `ReplyFeedbacks.rate` keeps the note. `mark` replaces the whole mark, so a channel must not call it with an empty note.
+- Telegram sends reactions only when `allowed_updates` names them, and that list replaces the default: a new kind of update has to be added in both `TelegramBotClient.getUpdates` and `SetWebhookRequest`, or it silently never arrives.
+
 ## attachments/
 
 **`attachments/`** - Optional Quarkus extension (`deployment/` + `runtime/`, capability `attachments`).

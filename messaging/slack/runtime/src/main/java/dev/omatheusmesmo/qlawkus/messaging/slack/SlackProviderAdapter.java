@@ -10,6 +10,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import dev.omatheusmesmo.qlawkus.brand.BrandTokens;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -17,9 +18,11 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.session.NativeThreadSessionSupport;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import io.quarkus.logging.Log;
@@ -83,12 +86,17 @@ public class SlackProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String channel, Optional<String> threadId, String text) {
+        return sendText(channel, threadId, text).replaceWithVoid();
+    }
+
+    @Override
+    public Uni<Optional<SentMessage>> sendText(String channel, Optional<String> threadId, String text) {
         return Uni.createFrom()
                 .item(() -> apiClient.postMessage(bearer(),
                         new SlackApiClient.PostMessageRequest(channel, text, threadId.orElse(null), true, false, false)))
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .map(this::acknowledged)
-                .replaceWithVoid();
+                .map(ts -> ts.map(id -> new SentMessage(channel, id)));
     }
 
     @Override
@@ -140,6 +148,18 @@ public class SlackProviderAdapter implements MessagingProvider {
                         message.userId()))
                 .onFailure().recoverWithNull()
                 .replaceWithVoid();
+    }
+
+    /** A thumb on a message, given or taken away. Reactions to a file name no message and are ignored. */
+    public Uni<Void> handleReaction(SlackEvent.InnerEvent event) {
+        SlackEvent.Item item = event.item();
+        Optional<Rating> rating = ReplyReaction.ratingOf(event.reaction());
+        if (rating.isEmpty() || item == null || item.ts() == null || event.user() == null) {
+            return Uni.createFrom().voidItem();
+        }
+        boolean given = SlackEvent.TYPE_REACTION_ADDED.equals(event.type());
+        return orchestrator.react(new ReplyReaction(providerId(), item.channel(), event.user(), item.ts(),
+                given ? rating : Optional.empty(), given ? Optional.empty() : rating));
     }
 
     private Optional<MessagingMessage> commandOf(SlackInteraction interaction) {

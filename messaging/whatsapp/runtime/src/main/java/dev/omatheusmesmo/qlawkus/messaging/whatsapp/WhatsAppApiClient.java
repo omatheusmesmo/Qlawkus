@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.faulttolerance.Retry;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -40,7 +41,7 @@ public interface WhatsAppApiClient {
     @Path("/{phoneNumberId}/messages")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
-    void sendMessage(
+    SendMessageResponse sendMessage(
             @PathParam("phoneNumberId") String phoneNumberId,
             @HeaderParam("Authorization") String authorization,
             SendMessageRequest request);
@@ -60,6 +61,14 @@ public interface WhatsAppApiClient {
         static SendMessageRequest interactiveTo(String to, Interactive interactive) {
             return new SendMessageRequest("whatsapp", "individual", to, "interactive", null, interactive);
         }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SendMessageResponse(List<MessageId> messages) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record MessageId(String id) {
     }
 
     record TextBody(String body, @JsonProperty("preview_url") boolean previewUrl) {

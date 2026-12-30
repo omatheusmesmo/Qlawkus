@@ -124,7 +124,7 @@ class MessagingOrchestratorLogTest {
         orchestrator.meters = meters;
         orchestrator.progressRouter = new ToolProgressRouter(name -> AccessClass.UPDATE, null);
         AgentRunner runner = Mockito.mock(AgentRunner.class);
-        when(runner.chat(anyString(), anyString())).thenAnswer(call -> {
+        when(runner.reply(anyString(), anyString())).thenAnswer(call -> {
             orchestrator.progressRouter.toolRequested(call.getArgument(0), "t1", "updateNote", "{}");
             orchestrator.progressRouter.toolRequested(call.getArgument(0), "t2", "updateNote", "{}");
             throw new RuntimeException("Something is wrong, exceeded 100 sequential tool executions");
@@ -151,7 +151,7 @@ class MessagingOrchestratorLogTest {
 
     private void failAgentRunWith(RuntimeException failure) {
         AgentRunner runner = Mockito.mock(AgentRunner.class);
-        when(runner.chat(anyString(), anyString())).thenThrow(failure);
+        when(runner.reply(anyString(), anyString())).thenThrow(failure);
         @SuppressWarnings("unchecked")
         Instance<AgentRunner> runnerInstance = Mockito.mock(Instance.class);
         when(runnerInstance.isUnsatisfied()).thenReturn(false);

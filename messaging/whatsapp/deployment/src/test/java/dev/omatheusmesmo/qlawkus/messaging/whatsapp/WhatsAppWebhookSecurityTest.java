@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.messaging.whatsapp;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -62,6 +64,23 @@ class WhatsAppWebhookSecurityTest {
         assertEquals(401, status("sha256=" + hmacHex(SECRET, payload), payload));
 
         verifyNoInteractions(adapter);
+    }
+
+    @Test
+    void aReactionReachesTheAdapterAsAReactionAndNotAsAnEmptyMessage() {
+        when(config.appSecret()).thenReturn(Optional.of(SECRET));
+        when(adapter.handleReaction(any())).thenReturn(Uni.createFrom().voidItem());
+        byte[] payload = """
+                {"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{
+                 "messages":[{"id":"msg-9","from":"5511999999999","type":"reaction",
+                  "reaction":{"message_id":"wamid.1","emoji":"\uD83D\uDC4D"}}]}}]}]}
+                """.getBytes(StandardCharsets.UTF_8);
+
+        assertEquals(200, status("sha256=" + hmacHex(SECRET, payload), payload));
+
+        verify(adapter, timeout(2_000)).handleReaction(new WhatsAppEvent.Message("msg-9", "5511999999999", "reaction",
+                null, null, null, new WhatsAppEvent.Reaction("wamid.1", "\uD83D\uDC4D")));
+        verify(adapter, never()).receive(any());
     }
 
     @Test
