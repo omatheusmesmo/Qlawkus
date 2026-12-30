@@ -296,15 +296,42 @@ class ChatMarkdownBrowserTest {
     }
 
     @Test
-    void theDiagramEngineRunsStrictWithoutHtmlLabelsAndWithItsConfigLocked() {
-        reply(VALID_DIAGRAM);
-        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+    void aDiagramCannotChangeTheConfigOfTheEngine() {
+        reply(VALID_DIAGRAM + "\n\n" + String.join("\n",
+                "```mermaid",
+                "---",
+                "config:",
+                "  secure: []",
+                "  securityLevel: loose",
+                "  theme: forest",
+                "  look: handDrawn",
+                "---",
+                "%%{init: {\"fontFamily\": \"Other\", \"themeCSS\": \".node{opacity:0.1}\", "
+                        + "\"themeVariables\": {\"primaryColor\": \"#123456\"}, \"flowchart\": {\"nodeSpacing\": 200}}}%%",
+                "graph TD",
+                "  A[Start] --> B[End]",
+                "```"));
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(2);
 
-        assertEquals("strict", page.evaluate("mermaid.mermaidAPI.getConfig().securityLevel"));
-        assertEquals(Boolean.FALSE, page.evaluate("mermaid.mermaidAPI.getConfig().htmlLabels"));
-        assertEquals(Boolean.FALSE, page.evaluate("mermaid.mermaidAPI.getConfig().startOnLoad"));
-        assertEquals(Boolean.TRUE, page.evaluate(
-                "['themeCSS', 'fontFamily', 'htmlLabels', 'flowchart', 'theme'].every(k => mermaid.mermaidAPI.getConfig().secure.includes(k))"));
+        assertEquals(drawingWithoutItsId(0), drawingWithoutItsId(1));
+    }
+
+    private Object drawingWithoutItsId(int index) {
+        return page.locator(".msg-assistant .md .md-diagram svg").nth(index)
+                .evaluate("svg => svg.outerHTML.replaceAll(svg.id, 'id')");
+    }
+
+    @Test
+    void aLinkInALabelPointsNowhereAndAnImageStaysText() {
+        reply("```mermaid\n%%{init: {\"imageLabels\": true}}%%\ngraph TD\n  A[\"`[Open](https://evil.invalid/link)`\"]"
+                + " --> B[\"`![Picture](https://evil.invalid/image.png)`\"]\n```");
+        assertThat(page.locator(".msg-assistant .md .md-diagram svg")).hasCount(1);
+        page.waitForTimeout(500);
+
+        assertEquals(0, page.locator(".msg-assistant .md .md-diagram a, .msg-assistant .md .md-diagram image").count());
+        assertEquals(Boolean.FALSE, page.evaluate("Array.from(document.querySelectorAll('.md-diagram *'))"
+                + ".some(e => Array.from(e.attributes).some(a => a.value.includes('evil.invalid')))"));
+        assertNoRequestLeftTheConsole();
     }
 
     @Test

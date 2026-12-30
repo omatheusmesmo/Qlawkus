@@ -5,7 +5,7 @@
   var STYLE_IMPORT = /@import[^;]*;?/gi;
   var PROTECTED = [
     'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'suppressErrorRendering', 'maxEdges',
-    'theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFontFamily', 'htmlLabels', 'flowchart',
+    'theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFontFamily', 'flowchart',
     'look', 'layout', 'darkMode', 'logLevel'
   ];
   var SVG_CONFIG = {
@@ -43,8 +43,6 @@
     return {
       startOnLoad: false,
       securityLevel: 'strict',
-      htmlLabels: false,
-      flowchart: { htmlLabels: false },
       suppressErrorRendering: true,
       logLevel: 5,
       theme: 'base',
