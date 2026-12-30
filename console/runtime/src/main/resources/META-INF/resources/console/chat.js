@@ -15,6 +15,7 @@
   var errorLine = document.getElementById('chat-error');
   var input = document.getElementById('chat-input');
   var send = document.getElementById('chat-send');
+  var sendLabel = document.getElementById('chat-send-label');
   var endpoint = form.getAttribute('data-endpoint');
   var mode = form.getAttribute('data-tool-progress') || 'preview';
   var sessionId = form.getAttribute('data-session-id') || '';
@@ -564,10 +565,10 @@
 
   function setStreaming(on) {
     streaming = on;
-    send.textContent = on ? 'Stop' : 'Send';
+    sendLabel.textContent = on ? 'Stop' : 'Send';
+    send.title = sendLabel.textContent;
     send.type = on ? 'button' : 'submit';
-    send.classList.toggle('btn-danger', on);
-    send.classList.toggle('btn-primary', !on);
+    fitSend();
     input.disabled = on;
     if (attachButton) attachButton.disabled = on;
     Array.prototype.forEach.call(form.querySelectorAll('.chat-file-remove'), function (button) {
@@ -619,6 +620,7 @@
       fileList.appendChild(item);
     });
     fileList.hidden = selected.length === 0;
+    fitSend();
   }
 
   function addFiles(chosen) {
@@ -644,6 +646,10 @@
     if (problems.length) {
       showError(problems.join(' '));
     }
+  }
+
+  function fitSend() {
+    send.disabled = !streaming && !input.value.trim() && !selected.length;
   }
 
   function fitInput() {
@@ -893,7 +899,11 @@
     }
   });
 
-  input.addEventListener('input', fitInput);
+  input.addEventListener('input', function () {
+    fitInput();
+    fitSend();
+  });
+  fitSend();
   input.focus({ preventScroll: true });
   loadHistory();
 

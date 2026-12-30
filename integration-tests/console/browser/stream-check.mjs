@@ -12,7 +12,7 @@ async function reply(t) {
     t.after(() => page.close());
     await page.setContent(`<div id="chat-log"></div><div id="chat-error" hidden></div>
         <form id="chat-form" data-endpoint="/api/chat">
-        <textarea id="chat-input"></textarea><button id="chat-send">Send</button></form>`);
+        <textarea id="chat-input"></textarea><button id="chat-send"><span id="chat-send-label">Send</span></button></form>`);
     await page.evaluate(() => {
         window.renders = 0;
         window.QkMarkdown = {

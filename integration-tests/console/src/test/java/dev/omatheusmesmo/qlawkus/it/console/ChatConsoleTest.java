@@ -90,7 +90,7 @@ class ChatConsoleTest {
                 .extract().asString();
         assertTrue(script.contains("'/turns/' + turnId + '/cancel'"), "Stop calls the cancel endpoint with the turn id");
         assertTrue(script.contains("event === 'session'"), "the turn id is read from the session event");
-        assertTrue(script.contains("send.textContent = on ? 'Stop' : 'Send'"), "Send turns into Stop while streaming");
+        assertTrue(script.contains("sendLabel.textContent = on ? 'Stop' : 'Send'"), "Send turns into Stop while streaming");
     }
 
     @Test
