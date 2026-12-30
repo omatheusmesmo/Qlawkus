@@ -33,16 +33,17 @@ public class PermissionProposalTool {
 
     @ToolAccess(AccessClass.READ)
     @Tool("Propose a change to what the tools may do, for the owner to decide. Use it when the owner wants to "
-            + "be asked before you do something, or not asked: a note in memory holds no tool back. Choose one kind: 'cell' (needs group, operation, level), 'tool' (needs tool and level), 'preset' "
+            + "be asked before you do something, or not asked: a note in memory holds no tool back. "
+            + "Choose one kind: 'cell' (needs group, operation, level), 'tool' (needs tool and level), 'preset' "
             + "(needs preset) or 'reset' (nothing else).")
     public String proposePermissionChange(
-            @P("Kind of change: 'cell', 'tool', 'preset', or 'reset'.") String kind,
-            @P(value = "For kind 'cell': tool group name (such as 'calendar', 'drive', 'gmail', 'shell') or 'default' "
-                    + "for the operation default row.", required = false) String group,
-            @P(value = "For kind 'cell': operation access class: read, create, update, delete, send, or execute.", required = false) String operation,
-            @P(value = "For kind 'tool': exact tool name (such as 'deleteEvent' or 'runCommand').", required = false) String tool,
-            @P(value = "For kind 'cell' or 'tool': proposed level: allow, ask, or deny.", required = false) String level,
-            @P(value = "For kind 'preset': preset name: readonly, ask-writes, or trusted.", required = false) String preset) {
+            @P("cell, tool, preset or reset.") String kind,
+            @P(value = "Tool group (such as calendar, drive, gmail, shell), or default for the operation default "
+                    + "row.", required = false) String group,
+            @P(value = "read, create, update, delete, send or execute.", required = false) String operation,
+            @P(value = "Exact tool name.", required = false) String tool,
+            @P(value = "allow, ask or deny.", required = false) String level,
+            @P(value = "readonly, ask-writes or trusted.", required = false) String preset) {
         String normalizedKind = clean(kind);
         if (normalizedKind == null) {
             return rejected("missing 'kind'; use cell, tool, preset, or reset");
