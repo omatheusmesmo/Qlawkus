@@ -19,7 +19,7 @@ createEmailDraft	CREATE	INFERRED	own	stays
 createEvent	CREATE	INFERRED	own	leaves with attendeeEmails
 createOrUpdateSkill	CREATE	INFERRED	own	stays	not gated
 createSpecialist	CREATE	INFERRED	own	stays	outlives the turn
-crewStatus	READ	DECLARED	outside	stays
+crewStatus	READ	DECLARED	outside	stays	view of crew
 deleteAchievement	DELETE	INFERRED	own	stays
 deleteEvent	DELETE	INFERRED	own	stays
 deleteFile	DELETE	INFERRED	own	stays
@@ -35,11 +35,11 @@ getEmail	READ	INFERRED	outside	stays
 getTrace	READ	INFERRED	own	stays
 globFiles	READ	INFERRED	own	stays
 grepFiles	READ	INFERRED	own	stays
-heartbeatStatus	READ	DECLARED	own	stays
+heartbeatStatus	READ	DECLARED	own	stays	view of heartbeat
 installSkill	CREATE	INFERRED	own	stays
 installSkillFromText	CREATE	INFERRED	own	stays	outlives the turn
 installSkillsFromSource	CREATE	INFERRED	own	stays
-jobOutput	READ	DECLARED	own	stays
+jobOutput	READ	DECLARED	own	stays	view of background job
 jobStatus	READ	DECLARED	own	stays
 killProcess	EXECUTE	FALLBACK	own	stays
 listActiveProcesses	READ	INFERRED	own	stays
@@ -51,7 +51,7 @@ listEnvironment	READ	INFERRED	own	stays
 listEvents	READ	INFERRED	outside	stays
 listFiles	READ	INFERRED	own	stays
 listJobs	READ	DECLARED	own	stays
-listMcpConnections	READ	INFERRED	own	stays
+listMcpConnections	READ	INFERRED	own	stays	view of MCP connection
 listMcpTools	READ	INFERRED	own	stays
 listScheduleDestinations	READ	INFERRED	own	stays
 listScheduledTasks	READ	INFERRED	own	stays
@@ -69,8 +69,8 @@ proposePermissionChange	READ	DECLARED	own	stays
 publishSkill	CREATE	DECLARED	own	leaves
 queryLogs	READ	INFERRED	own	stays
 queryMetrics	READ	INFERRED	own	stays
-readFile	READ	INFERRED	own	stays
-readSession	READ	INFERRED	own	stays
+readFile	READ	INFERRED	own	stays	view of file
+readSession	READ	INFERRED	own	stays	view of terminal session
 readSheet	READ	INFERRED	outside	stays
 registerArtifact	CREATE	DECLARED	own	stays
 rememberFact	CREATE	DECLARED	own	stays	not gated
@@ -118,8 +118,8 @@ updateSkill	UPDATE	INFERRED	own	stays
 updateUserProfile	UPDATE	INFERRED	own	stays	outlives the turn
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
-viewCrewTemplate	READ	DECLARED	own	stays
-viewSkill	READ	DECLARED	own	stays	not gated
-viewSpecialist	READ	DECLARED	own	stays
+viewCrewTemplate	READ	DECLARED	own	stays	view of crew template
+viewSkill	READ	DECLARED	own	stays	not gated	view of skill
+viewSpecialist	READ	DECLARED	own	stays	view of specialist
 writeFile	UPDATE	INFERRED	own	stays
 writeSheet	UPDATE	INFERRED	own	stays

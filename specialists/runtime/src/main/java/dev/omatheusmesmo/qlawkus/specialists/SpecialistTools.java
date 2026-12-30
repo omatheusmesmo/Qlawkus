@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -74,6 +75,7 @@ public class SpecialistTools implements ApprovalSummary {
     }
 
     @ToolAccess(AccessClass.READ)
+    @ViewOf("specialist")
     @Tool("Show one saved specialist without running it: its tier, whether it is enabled, and its full "
             + "instructions. Read them before choosing it for a run.")
     public String viewSpecialist(@P("A specialist id from listSpecialists.") String id) {

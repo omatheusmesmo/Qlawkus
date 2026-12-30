@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import tools.jackson.databind.JsonNode;
 
 @QlawTool(capturePayload = false)
@@ -41,6 +42,7 @@ public class HeartbeatTool implements ApprovalSummary {
     }
 
     @ToolAccess(AccessClass.READ)
+    @ViewOf("heartbeat")
     @Tool("Show the heartbeat checklist, state, budgets and known notification providers. The heartbeat is a periodic agent turn that "
             + "runs the owner's checklist, and scheduled reminders use scheduleTask.")
     public String heartbeatStatus() {

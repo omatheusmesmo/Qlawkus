@@ -27,6 +27,7 @@ import dev.omatheusmesmo.qlawkus.dto.FileResult;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 
@@ -76,6 +77,7 @@ public class FileTool implements ApprovalSummary {
      * Always reads the file. {@code force} is part of the tool's schema only: the reread guard reads it from the call's
      * arguments, because what it turns off happens after this method returned.
      */
+    @ViewOf("file")
     @Tool("Read a file's content within the workspace. " +
             "Parameters: path (required) — file path relative to workspace root. " +
             "Optional offset is the first line (1-indexed); limit is the maximum lines, default 2000. " +

@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -82,6 +83,7 @@ public class BackgroundJobTool implements ApprovalSummary, FollowUpTools {
         return jobs.status(delivery.memoryId(), id);
     }
 
+    @ViewOf("background job")
     @Tool("Read a slice of a background job's output (standard output and standard error together, secrets masked). "
             + "Without fromOffset it returns the tail. The result carries nextOffset: pass it as fromOffset to "
             + "continue where you stopped. maxBytes bounds the slice.")

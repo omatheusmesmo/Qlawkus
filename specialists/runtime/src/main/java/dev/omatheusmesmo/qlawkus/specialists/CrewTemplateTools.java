@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.tool.Toolkit;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 
 /**
  * Model-facing tools for listing, viewing, proposing, and running saved crew templates. Proposals always create an
@@ -83,6 +84,7 @@ public class CrewTemplateTools implements FollowUpTools {
     }
 
     @ToolAccess(AccessClass.READ)
+    @ViewOf("crew template")
     @Tool("Show a saved crew template without running it: its placeholders and each task's grant and full brief. "
             + "With values, also show the Inputs block every worker's brief would end with.")
     public String viewCrewTemplate(
