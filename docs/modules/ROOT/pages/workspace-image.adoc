@@ -79,6 +79,88 @@ Two unprivileged users separate the agent's credentials and memory from commands
 
 Both users share group `qlawkus-work` (GID `1010`) on the setgid workspace (`/home/default/workspace`, mode `2770`) and on `/home/agentdev` (mode `0750`). That allows the agent process (`uid 185`) to scan `/home/agentdev/.local/share/mise/shims`, `/home/agentdev/.local/bin`, and `/home/agentdev/.npm-global/bin` when indexing available commands, while `agentdev` remains unable to read `/home/default/.qlawkus` or the agent's process environment.
 
+[#command-isolation]
+== Why commands run in this container, and what is stronger
+
+Commands run in the container of the agent, as a second Unix user. *The boundary is a Unix user in one container. It is not a virtual machine.* This stays the default because it is the only option that works on every host the project supports, from a small ARM board to Kubernetes, with nothing to install and no virtualization.
+
+*Accepted risk.* The agent, its commands and the host share one kernel. A command that escapes through the kernel or the container runtime reaches the keystore, the memory of the agent and the host. All commands also run as the same user, so one can read what another writes.
+
+How it compares with a sandbox made for agents, https://docs.docker.com/ai/sandboxes/[Docker Sandboxes], checked in December 2026:
+
+[cols="1,2,2"]
+|===
+|Layer |Qlawkus |Docker Sandboxes
+
+|Kernel
+|Shared with the agent and the host
+|One small virtual machine for each sandbox, with its own kernel
+
+|User
+|`agentdev`, without `sudo`. The user is the boundary
+|A user with `sudo` in the virtual machine. The machine is the boundary
+
+|Network
+|xref:secrets.adoc#network-of-commands[A list of hosts], held in the kernel with `--cap-add NET_ADMIN`. Without that capability, commands can connect to every host the container reaches
+|A proxy on the host with a list of hosts
+
+|Credentials
+|The GitHub token stays with the agent, which adds it to the requests of `git` and `gh`
+|A proxy outside the virtual machine adds them, for AI services
+
+|Docker for commands
+|None
+|A private engine in the virtual machine
+
+|Where it runs
+|Anywhere a container runs
+|A machine with virtualization, or the paid service of Docker
+|===
+
+=== When you need more
+
+[cols="1,1,3"]
+|===
+|Option |State |What to know
+
+|A virtual machine around the container
+|Recommended
+|The kernel that commands share is then the one of the virtual machine, and everything on this page works as it is, `NET_ADMIN` included. What a command can reach is the virtual machine and what you put in it, so keep other services out. There is nothing for Qlawkus to maintain
+
+|https://katacontainers.io/[Kata Containers] as the runtime
+|Not tested by the project
+|Each container gets its own kernel. It needs virtualization and an install on the host. Whether its kernel has the `nftables` support that the list of hosts needs is not verified
+
+|https://gvisor.dev/[gVisor] (`runsc`) as the runtime
+|Does not work with its default settings
+|`sudo` cannot change user unless the runtime is registered with `--allow-suid`, so commands are refused. The rule in the kernel that holds commands to a list of hosts is not available either: you gain a stronger kernel boundary and lose the one on the network. Not tested by the project
+
+|A sandbox on another machine
+|Planned
+|Commands would run in a remote virtual machine. It needs https://github.com/omatheusmesmo/Qlawkus/issues/890[a replaceable backend] first, and an answer for the shared workspace, the GitHub credentials, the list of hosts and the tools you installed
+|===
+
+These were considered and left out. *Sysbox* shares the kernel of the host. *Firecracker* used directly would make the project own a kernel and a root file system, and Kata or Docker already package that. *bubblewrap* needs user namespaces, which Docker refuses inside this container by default, and shares the kernel. *Landlock* limits files and ports, not hosts or the kernel, and is missing on some boards the project runs on.
+
+=== What was measured
+
+On an ARM64 board (RK3588, Docker 29.10), with the native image of 0.11.3 and 200 processes in a row, three times:
+
+[cols="2,1"]
+|===
+|What |Time for each
+
+|Start `/bin/true` directly
+|0.8 to 0.9 ms
+
+|Start it as `agentdev`, through `sudo` with an environment made from scratch
+|26 to 27 ms
+|===
+
+The boundary costs about 25 ms for each command, which is little next to the seconds a model takes to ask for one. With `--security-opt no-new-privileges`, `sudo` refuses to run and the command does not start, as it should.
+
+No stronger runtime was run. The hosts of the project have either no virtualization or no place to install a second runtime, and the comparison with a remote sandbox needs the replaceable backend. So the statements about Kata and gVisor come from their documentation and source, not from a test.
+
 == Installing tools at runtime (persistent)
 
 Tools installed in user space by `agentdev` live inside `/home/agentdev`, which is persisted across container recreates by the `agentdev_home` named volume (`qlawkus_agentdev_home`) in the Compose files:

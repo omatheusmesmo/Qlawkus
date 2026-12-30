@@ -76,7 +76,7 @@ An attacker gets a command to run.
 
 *Control.* After reading content from outside, a command, a script, a job or a terminal session waits for you. The commands run as a user without privileges, in the workspace, with an environment made from scratch, and fail when that user cannot be used.
 
-*Accepted risk.* The boundary is a Unix user inside one container. *A kernel or container escape is not contained*, and the command filter is a safety net for mistakes that an attacker can write around. Unless the container has `NET_ADMIN`, a command can also reach every address the container can (xref:secrets.adoc#network-of-commands[which hosts a command can reach]).
+*Accepted risk.* The boundary is a Unix user inside one container. *A kernel or container escape is not contained*, and the command filter is a safety net for mistakes that an attacker can write around. Unless the container has `NET_ADMIN`, a command can also reach every address the container can (xref:secrets.adoc#network-of-commands[which hosts a command can reach]). A stronger runtime is not a setting of Qlawkus: when a kernel escape matters, run the container in a virtual machine (xref:workspace-image.adoc#command-isolation[the options compared]).
 
 === Memory and context poisoning (ASI06)
 
