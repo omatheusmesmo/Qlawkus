@@ -3,10 +3,12 @@ package dev.omatheusmesmo.qlawkus.store;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiPredicate;
 
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 
 public interface FactStore {
@@ -68,6 +70,18 @@ public interface FactStore {
      * A fact written before origin and expiry existed has neither.
      */
     List<FactView> listFacts(int limit);
+
+    /** The stored facts of every source the query asks for, expired ones included, read without the embedding model. */
+    FactPage list(FactQuery query);
+
+    /** The fact with this id ({@link FactChunker#factId}), whatever its source. */
+    Optional<FactView> get(String id);
+
+    /**
+     * Removes one fact with everything it left in this store, also while it is still being embedded. Returns whether
+     * there was something to remove. After a failure it can be asked again.
+     */
+    boolean delete(String id);
 
     /**
      * The same facts as {@link #listFactTexts}, newest first, whole and with the metadata they were saved with, read

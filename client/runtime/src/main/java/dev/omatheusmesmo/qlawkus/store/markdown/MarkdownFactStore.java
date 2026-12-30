@@ -38,13 +38,15 @@ import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
-import dev.omatheusmesmo.qlawkus.store.FactOrigin;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.arc.DefaultBean;
@@ -183,7 +185,8 @@ public class MarkdownFactStore implements FactStore {
     }
 
     @Override
-    public void store(String content, Map<String, Object> metadata) {
+    public void store(String text, Map<String, Object> metadata) {
+        String content = text.strip();
         String id = idOf(content);
         MarkdownFactFiles.FactRecord fact;
         Object write = new Object();
@@ -340,9 +343,29 @@ public class MarkdownFactStore implements FactStore {
     @Override
     public List<FactView> listFacts(int limit) {
         return newest(limit)
-                .map(fact -> new FactView(fact.content(), fact.metadata().get("source"), fact.metadata().get(FactOrigin.KEY),
-                        FactExpiry.validUntil(fact.metadata()).orElse(null)))
+                .map(MarkdownFactStore::view)
                 .toList();
+    }
+
+    @Override
+    public FactPage list(FactQuery query) {
+        return FactListing.page(files.loadAll().stream().map(MarkdownFactStore::view), query);
+    }
+
+    @Override
+    public Optional<FactView> get(String id) {
+        return files.loadAll().stream().map(MarkdownFactStore::view).filter(fact -> fact.id().equals(id)).findFirst();
+    }
+
+    @Override
+    public synchronized boolean delete(String id) {
+        List<String> names = files.namesOf(id);
+        removeFacts(names);
+        return !names.isEmpty();
+    }
+
+    private static FactView view(MarkdownFactFiles.FactRecord fact) {
+        return FactListing.view(fact.content(), fact.metadata());
     }
 
     @Override
@@ -366,7 +389,7 @@ public class MarkdownFactStore implements FactStore {
     }
 
     private static Instant savedAt(Map<String, String> metadata) {
-        String saved = metadata.getOrDefault("createdAt", metadata.get(STORED_AT));
+        String saved = metadata.getOrDefault(FactListing.CREATED_AT, metadata.get(STORED_AT));
         try {
             return saved == null ? Instant.MIN : Instant.parse(saved);
         } catch (DateTimeParseException ignored) {

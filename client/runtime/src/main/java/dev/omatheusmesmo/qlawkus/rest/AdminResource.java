@@ -5,10 +5,13 @@ import java.util.Map;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import dev.omatheusmesmo.qlawkus.cognition.EpisodicConsolidatorJob;
@@ -17,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.cognition.MemoryCurationJob;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryReviewJob;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.dto.MemorySummary;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import io.quarkus.security.Authenticated;
 
 @Path("/api/admin/memory")
@@ -69,6 +73,32 @@ public class AdminResource {
         return adminService.listJournals();
     }
 
+    @GET
+    @Path("/facts")
+    public Response listFacts(@QueryParam("page") @DefaultValue("0") int page,
+            @QueryParam("size") @DefaultValue("" + FactQuery.DEFAULT_SIZE) int size, @QueryParam("text") String text,
+            @QueryParam("source") String source) {
+        FactQuery query;
+        try {
+            query = new FactQuery(page, size, text, source);
+        } catch (IllegalArgumentException e) {
+            return error(Response.Status.BAD_REQUEST, e.getMessage());
+        }
+        return Response.ok(adminService.listFacts(query)).build();
+    }
+
+    @GET
+    @Path("/facts/{id}")
+    public Response fact(@PathParam("id") String id) {
+        return adminService.fact(id).map(fact -> Response.ok(fact).build()).orElseGet(AdminResource::noSuchFact);
+    }
+
+    @DELETE
+    @Path("/facts/{id}")
+    public Response deleteFact(@PathParam("id") String id) {
+        return adminService.deleteFact(id) ? Response.noContent().build() : noSuchFact();
+    }
+
     @DELETE
     public Response purge(
             @QueryParam("source") String source,
@@ -89,8 +119,14 @@ public class AdminResource {
             return Response.ok(Map.of("deleted", deleted)).build();
         }
 
-        return Response.status(Response.Status.BAD_REQUEST)
-                .entity(Map.of("error", "Specify source, includeJournals=true, or all=true"))
-                .build();
+        return error(Response.Status.BAD_REQUEST, "Specify source, includeJournals=true, or all=true");
+    }
+
+    private static Response noSuchFact() {
+        return error(Response.Status.NOT_FOUND, "No fact with that id");
+    }
+
+    private static Response error(Response.Status status, String message) {
+        return Response.status(status).type(MediaType.APPLICATION_JSON).entity(Map.of("error", message)).build();
     }
 }

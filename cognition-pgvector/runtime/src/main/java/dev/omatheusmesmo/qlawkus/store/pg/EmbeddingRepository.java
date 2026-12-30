@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
-import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -18,13 +20,21 @@ import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.MemorySource;
 
 @ApplicationScoped
 public class EmbeddingRepository {
 
     private static final String FACT_KEY = "COALESCE(metadata->>'factHash', CAST(embedding_id AS text))";
+    private static final String FIRST_SEGMENT = "COALESCE(metadata->>'chunkIndex', '0') = '0'";
+    private static final List<String> FACT_METADATA = List.of("source", FactOrigin.KEY, FactStore.STORED_AT,
+            FactListing.CREATED_AT, FactExpiry.KEY);
+    private static final String FACT_COLUMNS = FACT_KEY + ", COALESCE(metadata->>'factText', text), "
+            + "metadata->>'source', metadata->>'" + FactOrigin.KEY + "', metadata->>'" + FactStore.STORED_AT
+            + "', metadata->>'" + FactListing.CREATED_AT + "', metadata->>'" + FactExpiry.KEY + "'";
 
     private final Instance<EntityManager> entityManagers;
 
@@ -176,23 +186,67 @@ public class EmbeddingRepository {
     }
 
     /**
-     * The facts {@link #listFactTexts} lists, each with its source, origin and expiry. Every segment of a fact
-     * carries the same metadata, so segment 0 speaks for the whole fact. An expiry that is not a number reads as none.
+     * The facts {@link #listFactTexts} lists, each with its source, origin and expiry. An expiry that is not a number
+     * reads as none.
      */
     @Transactional
     @SuppressWarnings("unchecked")
     public List<FactView> listFacts(int limit) {
-        List<Object[]> rows = entityManagers.get().createNativeQuery(
-                "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', metadata->>'origin', "
-                        + "metadata->>'valid_until' FROM embeddings "
+        return stored(entityManagers.get().createNativeQuery(
+                "SELECT " + FACT_COLUMNS + " FROM embeddings "
                         + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
-                        + "AND COALESCE(metadata->>'chunkIndex', '0') = '0' "
-                        + "ORDER BY embedding_id LIMIT ?1")
+                        + "AND " + FIRST_SEGMENT + " ORDER BY embedding_id LIMIT ?1")
                 .setParameter(1, limit)
-                .getResultList();
-        return rows.stream()
-                .map(row -> new FactView((String) row[0], (String) row[1], (String) row[2], validUntil((String) row[3])))
-                .toList();
+                .getResultList()).map(StoredFact::view).toList();
+    }
+
+    /** The facts of one source, or of every source but the transcripts when there is none. */
+    @Transactional
+    public List<FactView> factsFrom(String source) {
+        return stored(entityManagers.get().createNativeQuery(
+                "SELECT " + FACT_COLUMNS + " FROM embeddings WHERE " + FIRST_SEGMENT
+                        + " AND (metadata->>'source' IS NOT DISTINCT FROM ?1) = ?2")
+                .setParameter(1, source == null ? MemorySource.TRANSCRIPT.value() : source)
+                .setParameter(2, source != null)
+                .getResultList()).map(StoredFact::view).toList();
+    }
+
+    @Transactional
+    public Optional<FactView> fact(String id) {
+        return storedAs(id).map(StoredFact::view).findFirst();
+    }
+
+    /** Deletes every row of the fact, under each hash it was ever stored with. */
+    @Transactional
+    public boolean deleteFact(String id) {
+        return deleteFacts(storedAs(id).map(StoredFact::key).toList()) > 0;
+    }
+
+    private record StoredFact(String key, FactView view) {
+    }
+
+    /**
+     * The rows that hold the fact with this id. The hash of a row is the id only when this release wrote it: up to
+     * 0.11.2 it was an MD5 or missing, and it covered the space around the text.
+     */
+    private Stream<StoredFact> storedAs(String id) {
+        return stored(entityManagers.get().createNativeQuery(
+                "SELECT " + FACT_COLUMNS + " FROM embeddings WHERE " + FIRST_SEGMENT
+                        + " AND (content_hash = ?1 OR content_hash IS NULL OR length(content_hash) <> 64 "
+                        + "OR COALESCE(metadata->>'factText', text) ~ '^\\s|\\s$')")
+                .setParameter(1, id)
+                .getResultList()).filter(fact -> fact.view().id().equals(id));
+    }
+
+    /** Every segment of a fact carries the same metadata, so the first one speaks for the whole fact. */
+    private static Stream<StoredFact> stored(List<?> rows) {
+        return rows.stream().map(Object[].class::cast).map(row -> {
+            Map<String, String> metadata = new HashMap<>();
+            for (int i = 0; i < FACT_METADATA.size(); i++) {
+                metadata.put(FACT_METADATA.get(i), (String) row[i + 2]);
+            }
+            return new StoredFact((String) row[0], FactListing.view((String) row[1], metadata));
+        });
     }
 
     /** The segments of a fact whose vectors could not be computed; no search finds them until they have one. */
@@ -234,10 +288,6 @@ public class EmbeddingRepository {
             }
             return TextSegment.from((String) row[0], metadata);
         }).toList();
-    }
-
-    private static Instant validUntil(String stored) {
-        return stored == null ? null : FactExpiry.validUntil(Map.of(FactExpiry.KEY, stored)).orElse(null);
     }
 
     /** A stored fact in raw form, for reconciling/migrating pgvector facts back to markdown files. */

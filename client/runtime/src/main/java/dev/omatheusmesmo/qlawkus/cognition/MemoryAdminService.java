@@ -1,13 +1,19 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.dto.MemorySummary;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -22,6 +28,8 @@ import io.quarkus.logging.Log;
  */
 @ApplicationScoped
 public class MemoryAdminService {
+
+    private static final Pattern FACT_ID = Pattern.compile("[0-9a-f]{64}");
 
     private final FactStore factStore;
     private final EpisodicStore episodicStore;
@@ -43,6 +51,36 @@ public class MemoryAdminService {
 
     public List<JournalSummary> listJournals() {
         return episodicStore.listJournals();
+    }
+
+    public FactPage listFacts(FactQuery query) {
+        return factStore.list(query);
+    }
+
+    public Optional<FactView> fact(String id) {
+        return isFactId(id) ? factStore.get(id) : Optional.empty();
+    }
+
+    /**
+     * Forgets one fact. A journal of a day is a fact too, and it goes with the entry it was made from, which would
+     * otherwise be made searchable again.
+     */
+    public boolean deleteFact(String id) {
+        if (!isFactId(id)) {
+            return false;
+        }
+        List<JournalSummary> journals = episodicStore.listJournals().stream()
+                .filter(journal -> journal.summary() != null && FactChunker.factId(journal.summary()).equals(id)).toList();
+        journals.forEach(journal -> episodicStore.deleteForDate(journal.date()));
+        boolean deleted = factStore.delete(id) || !journals.isEmpty();
+        if (deleted) {
+            Log.infof("Deleted fact %s", id);
+        }
+        return deleted;
+    }
+
+    private static boolean isFactId(String id) {
+        return FACT_ID.matcher(id).matches();
     }
 
     public long purgeEmbeddingsBySource(String source) {

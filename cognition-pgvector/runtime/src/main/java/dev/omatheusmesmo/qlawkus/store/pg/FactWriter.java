@@ -1,7 +1,10 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
@@ -24,6 +27,7 @@ final class FactWriter {
     private final EmbeddingRepository rows;
     private final AgentMeters meters;
     private final EmbeddingBackfill backfill;
+    private final Map<String, Object> pending = new HashMap<>();
 
     FactWriter(EmbeddingModel model, EmbeddingStore<TextSegment> vectors, EmbeddingRepository rows, AgentMeters meters,
             EmbeddingBackfill backfill) {
@@ -34,20 +38,56 @@ final class FactWriter {
         this.backfill = backfill;
     }
 
-    void write(List<FactChunker.Chunk> chunks) {
+    /**
+     * Keeps a fact, without its vectors when the model does not answer. The model is asked with no lock held, so the
+     * fact can be deleted meanwhile, and then none of it is written.
+     *
+     * @param saveFirst what has to be on disk before the model is asked
+     */
+    void write(String content, List<FactChunker.Chunk> chunks, Runnable saveFirst) {
+        String id = FactChunker.factId(content);
+        Object write = new Object();
+        synchronized (this) {
+            saveFirst.run();
+            pending.put(id, write);
+        }
         List<Embedding> embedded = new ArrayList<>();
+        RuntimeException failure = embed(chunks, embedded);
+        synchronized (this) {
+            if (!pending.remove(id, write)) {
+                return;
+            }
+            if (failure == null) {
+                save(chunks, embedded);
+                return;
+            }
+            rows.insertWithoutVectors(chunks);
+        }
+        if (backfill != null) {
+            backfill.somethingIsMissing();
+        }
+        Log.warnf("A fact is kept without its embedding (%s), which is tried again every few minutes",
+                Problems.describe(failure));
+    }
+
+    /** Deletes a fact, also one that {@link #write} is still working on. */
+    synchronized boolean delete(String id, BooleanSupplier files) {
+        boolean stored = files.getAsBoolean();
+        stored |= pending.remove(id) != null;
+        return rows.deleteFact(id) || stored;
+    }
+
+    private RuntimeException embed(List<FactChunker.Chunk> chunks, List<Embedding> embedded) {
         try {
             meters.embedFact(chunks.size(),
                     () -> chunks.forEach(chunk -> embedded.add(model.embed(chunk.text()).content())));
+            return null;
         } catch (RuntimeException failure) {
-            rows.insertWithoutVectors(chunks);
-            if (backfill != null) {
-                backfill.somethingIsMissing();
-            }
-            Log.warnf("A fact is kept without its embedding (%s), which is tried again every few minutes",
-                    Problems.describe(failure));
-            return;
+            return failure;
         }
+    }
+
+    private void save(List<FactChunker.Chunk> chunks, List<Embedding> embedded) {
         for (int i = 0; i < embedded.size(); i++) {
             Metadata metadata = new Metadata();
             chunks.get(i).metadata().forEach(metadata::put);

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.BiPredicate;
 
 import jakarta.annotation.PostConstruct;
@@ -19,11 +20,14 @@ import dev.langchain4j.store.embedding.EmbeddingMatch;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import io.quarkus.logging.Log;
 
@@ -64,12 +68,14 @@ public class PgFactStore implements FactStore {
     }
 
     @Override
-    public void store(String content, Map<String, Object> metadata) {
+    public void store(String text, Map<String, Object> metadata) {
+        String content = text.strip();
         if (embeddingRepository.existsByContent(content)) {
             Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
             return;
         }
-        writer.write(chunker.chunk(content, stringify(metadata)));
+        writer.write(content, chunker.chunk(content, stringify(metadata)), () -> {
+        });
     }
 
     private static Map<String, String> stringify(Map<String, Object> metadata) {
@@ -125,6 +131,21 @@ public class PgFactStore implements FactStore {
     @Override
     public List<FactView> listFacts(int limit) {
         return embeddingRepository.listFacts(limit);
+    }
+
+    @Override
+    public FactPage list(FactQuery query) {
+        return FactListing.page(embeddingRepository.factsFrom(query.source()).stream(), query);
+    }
+
+    @Override
+    public Optional<FactView> get(String id) {
+        return embeddingRepository.fact(id);
+    }
+
+    @Override
+    public boolean delete(String id) {
+        return writer.delete(id, () -> false);
     }
 
     @Override

@@ -1,0 +1,138 @@
+package dev.omatheusmesmo.qlawkus.it.cognition;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.github.tomakehurst.wiremock.client.WireMock;
+
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
+import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+
+/** What the owner sees of one fact is the same whichever store keeps it. */
+abstract class SingleFactContract {
+
+    private static final String LONG_FACT = "The owner keeps the house manual in room 34. "
+            + "The building has two entrances. ".repeat(50).strip();
+
+    WireMock wiremock;
+
+    abstract FactStore store();
+
+    abstract void clear();
+
+    @BeforeEach
+    void startEmpty() {
+        wiremock.resetMappings();
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+        clear();
+    }
+
+    @Test
+    void factsAreListedNewestFirstInPages() {
+        save("Oldest", "2026-01-01T10:00:00Z");
+        save("Newest", "2026-03-01T10:00:00.500Z");
+        save("Middle", "2026-03-01T10:00:00Z");
+        store().store("Undated", Map.of("source", "remember-tool", "createdAt", "unreadable"));
+
+        FactPage first = store().list(new FactQuery(0, 3, null, null));
+
+        assertEquals(List.of("Newest", "Middle", "Oldest"), texts(first));
+        assertEquals(4, first.total());
+        assertEquals(List.of("Undated"), texts(store().list(new FactQuery(1, 3, null, null))));
+        FactPage past = store().list(new FactQuery(9, 3, null, null));
+        assertEquals(List.of(), past.facts());
+        assertEquals(4, past.total());
+    }
+
+    @Test
+    void aFactCarriesWhatIsKnownAboutIt() {
+        store().store("  The door code changes on Friday\n", Map.of("source", "remember-tool", "origin", "observed",
+                FactStore.STORED_AT, "2026-03-02T09:00:00Z", FactExpiry.KEY, "1000"));
+
+        FactView fact = store().list(FactQuery.first()).facts().getFirst();
+
+        assertEquals(new FactView(FactChunker.factId("The door code changes on Friday"), "The door code changes on Friday",
+                "remember-tool", "observed", Instant.parse("2026-03-02T09:00:00Z"), Instant.ofEpochMilli(1000)), fact);
+        assertEquals(fact, store().get(fact.id()).orElseThrow());
+        assertTrue(store().get(FactChunker.factId("Something else")).isEmpty());
+    }
+
+    @Test
+    void theFilterIgnoresCaseAndAccentsAndTakesEverySignLiterally() {
+        Stream.of("Prefers café in SÃO Paulo", "Pays 100% upfront", "Uses snake_case names", "Pays 1000 upfront")
+                .forEach(text -> save(text, "2026-01-01T10:00:00Z"));
+
+        assertEquals(List.of("Prefers café in SÃO Paulo"), texts(filtered("CAFE")));
+        assertEquals(List.of("Prefers café in SÃO Paulo"), texts(filtered("são")));
+        assertEquals(List.of("Pays 100% upfront"), texts(filtered("100%")));
+        assertEquals(List.of("Uses snake_case names"), texts(filtered("e_c")));
+        assertEquals(4, filtered("  ").total());
+    }
+
+    @Test
+    void transcriptsAreListedOnlyWhenAskedFor() {
+        store().store("A message", Map.of("source", "transcript"));
+        store().store("A journal", Map.of("source", "episodic-consolidator"));
+
+        assertEquals(List.of("A journal"), texts(store().list(FactQuery.first())));
+        assertEquals(List.of("A message"), texts(store().list(new FactQuery(0, 10, null, "transcript"))));
+        assertTrue(store().get(FactChunker.factId("A message")).isPresent());
+    }
+
+    @Test
+    void aDeletedFactLeavesNothingBehind() {
+        store().store(LONG_FACT, Map.of("source", "remember-tool"));
+        save("Another fact", "2026-01-01T10:00:00Z");
+        String id = FactChunker.factId(LONG_FACT);
+        assertTrue(store().searchFacts("manual", 10, 0).size() > 2);
+
+        assertTrue(store().delete(id));
+
+        assertTrue(store().get(id).isEmpty());
+        assertEquals(List.of("Another fact"), store().search("manual", 10, 0));
+        assertEquals(1, store().indexStatus().total());
+        assertFalse(store().delete(id));
+        startAgain();
+        assertEquals(List.of("Another fact"), texts(store().list(FactQuery.first())));
+    }
+
+    @Test
+    void aFactWithoutItsVectorIsListedAndDeleted() {
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
+                .willReturn(WireMock.badRequest()));
+        store().store(LONG_FACT, Map.of("source", "remember-tool"));
+
+        assertEquals(List.of(LONG_FACT), texts(store().list(FactQuery.first())));
+        assertTrue(store().delete(FactChunker.factId(LONG_FACT)));
+        assertEquals(0, store().indexStatus().total());
+    }
+
+    /** What a restart does to the facts. */
+    abstract void startAgain();
+
+    private FactPage filtered(String text) {
+        return store().list(new FactQuery(0, 10, text, null));
+    }
+
+    private void save(String text, String storedAt) {
+        store().store(text, Map.of("source", "remember-tool", FactStore.STORED_AT, storedAt));
+    }
+
+    static List<String> texts(FactPage page) {
+        return page.facts().stream().map(FactView::text).toList();
+    }
+}
