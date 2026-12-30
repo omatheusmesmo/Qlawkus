@@ -81,7 +81,7 @@ class ChatAttachButtonTest {
         String html = page();
 
         assertThat(tag(html, "chat-input"), containsString("class=\"textarea chat-input\""));
-        assertThat(tag(html, "chat-send"), containsString("class=\"btn btn-primary\""));
+        assertThat(tag(html, "chat-send"), containsString("class=\"btn btn-primary chat-send\""));
     }
 
     @Test
@@ -98,9 +98,6 @@ class ChatAttachButtonTest {
             sized |= phone.group(1).contains(".chat-file-remove") && phone.group(1).contains("44px");
         }
         assertTrue(sized, "on a phone the remove target is 44px");
-        Matcher narrow = Pattern.compile("@media \\(max-width: 380px\\) \\{(.*?)\\n\\}", Pattern.DOTALL).matcher(css);
-        assertTrue(narrow.find() && narrow.group(1).contains(".chat-compose") && narrow.group(1).contains("flex-wrap: wrap"),
-                "on a 320px screen the message box takes its own row");
     }
 
     @Test

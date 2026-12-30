@@ -104,8 +104,9 @@ for (const scheme of ["light", "dark"]) {
                 panelRight: document.querySelector("#chat").getBoundingClientRect().right,
             };
         });
-        check(idle.attach.width >= 44 && idle.attach.height >= 44, `the attach button is at least 44px: ${idle.attach.width}x${idle.attach.height}`, scenario);
-        check(idle.send.height >= 44, `Send is at least 44px tall: ${idle.send.height}`, scenario);
+        const touch = viewport.width <= 800 ? 44 : 36;
+        check(idle.attach.width >= touch && idle.attach.height >= touch, `the attach button is at least ${touch}px: ${idle.attach.width}x${idle.attach.height}`, scenario);
+        check(idle.send.width >= touch && idle.send.height >= touch, `Send is at least ${touch}px: ${idle.send.width}x${idle.send.height}`, scenario);
         check(idle.message.width >= 140, `the message box stays usable: ${idle.message.width}px`, scenario);
         check(!idle.nativeShown, "the native file input is not shown", scenario);
         check(idle.overflow <= 0, `the page does not scroll sideways: ${idle.overflow}px`, scenario);
