@@ -89,7 +89,7 @@ async function chatWithSampleReply(page) {
         sessionId: "example",
         messages: [
             { role: "user", text: "Plan the release checklist" },
-            { role: "assistant", text: SAMPLE_REPLY },
+            { role: "assistant", text: SAMPLE_REPLY, turnId: "example" },
         ],
         before: null,
         compacted: false,

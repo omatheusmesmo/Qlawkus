@@ -195,6 +195,62 @@
     return details;
   }
 
+  /** Two buttons that mark a reply for the owner. Pressing the one that is on takes the mark away. */
+  function marks(session, turn, feedback) {
+    var url = '/api/sessions/' + encodeURIComponent(session) + '/turns/' + encodeURIComponent(turn) + '/feedback';
+    var rating = feedback ? feedback.rating : null;
+    var note = feedback ? feedback.note : null;
+    var saving = false;
+    var group = make('span', 'msg-marks');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', 'Was this reply helpful?');
+
+    function show() {
+      Array.from(group.children).forEach(function (button) {
+        button.setAttribute('aria-pressed', String(button.getAttribute('data-rating') === rating));
+      });
+    }
+
+    function save(chosen) {
+      var options = { method: 'DELETE', credentials: 'same-origin' };
+      if (chosen) {
+        options.method = 'PUT';
+        options.headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+        options.body = JSON.stringify({ rating: chosen, note: note });
+      }
+      saving = true;
+      fetch(url, options).then(function (response) {
+        if (response.ok) {
+          rating = chosen;
+          note = chosen ? note : null;
+          clearError();
+          show();
+        } else {
+          showError(response.status === 404 ? 'This reply is no longer in the conversation, so it cannot be marked.'
+            : 'Could not save the mark (HTTP ' + response.status + ').');
+        }
+      }).finally(function () {
+        saving = false;
+      }).catch(function () {
+        showError('Could not save the mark. Check your network and try again.');
+      });
+    }
+
+    [['helpful', 'Helpful'], ['not_helpful', 'Not helpful']].forEach(function (choice) {
+      var button = make('button', 'msg-copy msg-mark', choice[1]);
+      button.type = 'button';
+      button.setAttribute('data-rating', choice[0]);
+      button.addEventListener('click', function () {
+        if (!saving) {
+          save(rating === choice[0] ? null : choice[0]);
+        }
+      });
+      group.appendChild(button);
+    });
+    show();
+    return group;
+  }
+
   function historyMessage(item) {
     var message = make('div', 'msg msg-' + item.role);
     var bubble = make('div', 'bubble bubble-' + item.role);
@@ -209,6 +265,11 @@
     var recalled = recalledLine(item.recalledFactIds);
     if (recalled) {
       message.appendChild(recalled);
+    }
+    if (item.role === 'assistant' && item.turnId) {
+      var meta = make('div', 'msg-meta');
+      meta.appendChild(marks(sessionId, item.turnId, item.feedback));
+      message.appendChild(meta);
     }
     return message;
   }
@@ -762,6 +823,7 @@
 
     var failed = false;
     var summary = null;
+    var session = sessionId;
 
     var headers = { 'Accept': 'text/event-stream' };
     var body;
@@ -813,6 +875,7 @@
         }
         if (event === 'session') {
           turnId = body.turnId || '';
+          session = body.id || sessionId;
         } else if (event === 'cancelled') {
           stopped = true;
           clearError();
@@ -847,6 +910,8 @@
         reply.stopped();
       } else if (failed) {
         reply.bubble.classList.add('is-cut');
+      } else if (session && turnId && reply.hasText()) {
+        reply.meta.appendChild(marks(session, turnId, null));
       }
       controller = null;
       turnId = '';
