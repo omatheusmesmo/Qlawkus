@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -41,7 +42,8 @@ class SpecialistsNativeIT {
                 .body("[0].status", equalTo("COMPLETE")).body("[0].evidence", equalTo("Native evidence."));
         ConsoleAuth.session().get("/console/network").then().statusCode(200)
                 .body(containsString("data-host=\"127.0.0.1:"));
-        owner().get(API).then().statusCode(200).body("specialists[0].id", equalTo("native-review"));
+        owner().get(API).then().statusCode(200).body("specialists.id", equalTo(List.of("fixture-review", "native-review")))
+                .body("specialists.origin", equalTo(List.of("SHIPPED", "OWNER")));
         owner().delete(API + "/native-review").then().statusCode(204);
     }
 

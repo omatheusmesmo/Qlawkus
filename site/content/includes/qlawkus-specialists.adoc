@@ -28,6 +28,27 @@ endif::add-copy-button-to-env-var[]
 a|list of `default`, `fallback`, `primary`, `secondary`
 |`+++default+++`, `+++fallback+++`
 
+a| [[qlawkus-specialists_qlawkus-specialists-shipped-enabled]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-shipped-enabled[`+++qlawkus.specialists.shipped.enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.shipped.enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether the shipped roles are offered. Turning them off keeps your changes to them as specialists of your own.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_SHIPPED_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_SHIPPED_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
 a| [[qlawkus-specialists_qlawkus-specialists-timeout-seconds]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-timeout-seconds[`+++qlawkus.specialists.timeout-seconds+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.specialists.timeout-seconds+++[]
@@ -36,7 +57,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Deadline in seconds shared by all workers of a run.
+Deadline in seconds shared by all workers of a run. The run blocks the reply, so work that needs longer belongs in a crew.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -47,7 +68,7 @@ Environment variable: `+++QLAWKUS_SPECIALISTS_TIMEOUT_SECONDS+++`
 endif::add-copy-button-to-env-var[]
 --
 |int
-|`+++45+++`
+|`+++90+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-max-output-tokens]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-max-output-tokens[`+++qlawkus.specialists.max-output-tokens+++`]##
 ifdef::add-copy-button-to-config-props[]
@@ -68,7 +89,70 @@ Environment variable: `+++QLAWKUS_SPECIALISTS_MAX_OUTPUT_TOKENS+++`
 endif::add-copy-button-to-env-var[]
 --
 |int
-|`+++256+++`
+|`+++1024+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-max-snapshot-bytes]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-max-snapshot-bytes[`+++qlawkus.specialists.max-snapshot-bytes+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.max-snapshot-bytes+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Largest text snapshot one run accepts, in bytes.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_MAX_SNAPSHOT_BYTES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_MAX_SNAPSHOT_BYTES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++16384+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-max-answer-bytes]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-max-answer-bytes[`+++qlawkus.specialists.max-answer-bytes+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.max-answer-bytes+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Largest answer accepted from one specialist, in bytes. Every answer enters the context of the turn that asked, twice for a run of two, so this stays well below the snapshot.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_MAX_ANSWER_BYTES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_MAX_ANSWER_BYTES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++6144+++`
+
+a| [[qlawkus-specialists_qlawkus-specialists-max-reported-tokens]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-max-reported-tokens[`+++qlawkus.specialists.max-reported-tokens+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.specialists.max-reported-tokens+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most tokens one specialist call may report, input included, before its answer is dropped.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SPECIALISTS_MAX_REPORTED_TOKENS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SPECIALISTS_MAX_REPORTED_TOKENS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++16000+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-crew-enabled]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-enabled[`+++qlawkus.specialists.crew.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]

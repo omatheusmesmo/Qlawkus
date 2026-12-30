@@ -12,6 +12,10 @@
     <artifactId>qlawkus-specialists-deployment</artifactId>
     <name>Qlawkus Specialists - Deployment</name>
 
+    <properties>
+        <argLine></argLine>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>io.quarkus</groupId>
@@ -34,6 +38,11 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc-deployment</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

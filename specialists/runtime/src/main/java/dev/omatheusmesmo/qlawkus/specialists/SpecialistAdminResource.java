@@ -48,7 +48,7 @@ public class SpecialistAdminResource {
     @GET
     public Response list() {
         requireOwner();
-        return Response.ok(new CatalogView(catalog.list(), catalog.models()))
+        return Response.ok(new CatalogView(catalog.views(), catalog.models()))
                 .header("Cache-Control", "private, no-store").build();
     }
 
@@ -60,7 +60,7 @@ public class SpecialistAdminResource {
 
     @PUT
     @Path("/{id}")
-    public SpecialistDefinition update(@PathParam("id") String id, @Valid @NotNull SpecialistDefinition definition) {
+    public SpecialistView update(@PathParam("id") String id, @Valid @NotNull SpecialistDefinition definition) {
         requireOwner();
         if (!id.equals(definition.id())) {
             throw SpecialistProblem.invalid("The specialist id must match the URL.");
@@ -95,7 +95,7 @@ public class SpecialistAdminResource {
     }
 
     @RegisterForReflection
-    record CatalogView(List<SpecialistDefinition> specialists, List<SpecialistsConfig.Tier> models) {
+    record CatalogView(List<SpecialistView> specialists, List<SpecialistsConfig.Tier> models) {
     }
 
     @RegisterForReflection

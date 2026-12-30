@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.specialists;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.time.Duration;
-import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -151,27 +150,8 @@ class CrewToolResultCapTest {
                 return base.maxQuestions();
             }
         };
-        SpecialistsConfig config = new SpecialistsConfig() {
-            @Override
-            public List<Tier> allowedModels() {
-                return List.of(Tier.DEFAULT, Tier.FALLBACK);
-            }
-
-            @Override
-            public int timeoutSeconds() {
-                return 45;
-            }
-
-            @Override
-            public int maxOutputTokens() {
-                return 256;
-            }
-
-            @Override
-            public CrewSettings crew() {
-                return crewSettings;
-            }
-        };
+        SpecialistsConfig config = TestSettings.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK)
+                .withCrew(crewSettings);
         return new CrewToolResultCap(config, delivery);
     }
 }

@@ -24,20 +24,57 @@ public interface SpecialistsConfig {
     @WithDefault("default,fallback")
     List<Tier> allowedModels();
 
-    /** Deadline in seconds shared by all workers of a run. */
-    @WithDefault("45")
+    /** The roles that extensions of this distribution ship. */
+    ShippedSettings shipped();
+
+    /**
+     * Deadline in seconds shared by all workers of a run. The run blocks the reply, so work that needs longer
+     * belongs in a crew.
+     */
+    @WithDefault("90")
     @Min(1)
-    @Max(45)
+    @Max(300)
     int timeoutSeconds();
 
     /** Requested output token ceiling for each specialist call. */
-    @WithDefault("256")
+    @WithDefault("1024")
     @Min(16)
-    @Max(256)
+    @Max(4096)
     int maxOutputTokens();
+
+    /** Largest text snapshot one run accepts, in bytes. */
+    @WithDefault("16384")
+    @Min(1024)
+    @Max(65536)
+    int maxSnapshotBytes();
+
+    /**
+     * Largest answer accepted from one specialist, in bytes. Every answer enters the context of the turn that
+     * asked, twice for a run of two, so this stays well below the snapshot.
+     */
+    @WithDefault("6144")
+    @Min(512)
+    @Max(16384)
+    int maxAnswerBytes();
+
+    /** Most tokens one specialist call may report, input included, before its answer is dropped. */
+    @WithDefault("16000")
+    @Min(1024)
+    @Max(64000)
+    int maxReportedTokens();
 
     /** Crews: workers that carry out the owner's tasks in the background. */
     CrewSettings crew();
+
+    interface ShippedSettings {
+
+        /**
+         * Whether the shipped roles are offered. Turning them off keeps your changes to them as specialists of
+         * your own.
+         */
+        @WithDefault("true")
+        boolean enabled();
+    }
 
     interface CrewSettings {
 

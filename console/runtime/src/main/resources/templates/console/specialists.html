@@ -41,8 +41,14 @@
                            placeholder="release-review" autocomplete="off">
                 </div>
                 <div class="field">
+                    <label class="field-label" for="specialist-description">Description (optional)</label>
+                    <input class="input" id="specialist-description" maxlength="200" autocomplete="off"
+                           placeholder="Finds changes without a release note">
+                    <p class="field-hint">One line that tells the agent when to choose it.</p>
+                </div>
+                <div class="field">
                     <label class="field-label" for="specialist-instructions">Instructions</label>
-                    <textarea class="textarea" id="specialist-instructions" rows="5" required maxlength="1200"
+                    <textarea class="textarea" id="specialist-instructions" rows="5" required maxlength="6000"
                               placeholder="Identify missing release notes and explain which change each note should cover."></textarea>
                 </div>
                 <div class="field">

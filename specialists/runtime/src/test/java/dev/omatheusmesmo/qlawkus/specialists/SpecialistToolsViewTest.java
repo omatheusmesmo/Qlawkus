@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,7 +54,7 @@ class SpecialistToolsViewTest {
             }
         };
         catalog = new SpecialistCatalog(directory.resolve("specialists.json"), JsonMapper.builder().build(), config,
-                redactor, VALIDATORS.getValidator());
+                redactor, VALIDATORS.getValidator(), new ShippedSpecialists(List.of()));
         ChatModel model = new ChatModel() {
             @Override
             public ChatResponse doChat(ChatRequest request) {
@@ -85,6 +84,20 @@ class SpecialistToolsViewTest {
         assertEquals("release-review (FALLBACK, enabled)\nInstructions:\nRead the release notes.\n"
                 + "List every breaking change with the line that announces it.", view);
         assertEquals(0, modelCalls.get());
+    }
+
+    @Test
+    void theListSaysWhatEachSpecialistIsForAndHowMuchTextARunTakes() {
+        catalog.create(new SpecialistDefinition("release-review", "Read the notes.", SpecialistsConfig.Tier.FALLBACK,
+                true, "Finds missing release notes", null));
+        catalog.create(new SpecialistDefinition("style", "Read the page.", SpecialistsConfig.Tier.DEFAULT, false));
+        delivery.set("telegram:42", "telegram", "42");
+
+        assertEquals("""
+                Permitted model tiers: [DEFAULT, FALLBACK]
+                Snapshot limit: 16 KiB
+                release-review (FALLBACK, enabled): Finds missing release notes
+                style (DEFAULT, disabled)""", tools.listSpecialists());
     }
 
     @Test
@@ -119,26 +132,6 @@ class SpecialistToolsViewTest {
     }
 
     private static SpecialistsConfig config() {
-        return new SpecialistsConfig() {
-            @Override
-            public List<Tier> allowedModels() {
-                return List.of(Tier.DEFAULT, Tier.FALLBACK);
-            }
-
-            @Override
-            public int timeoutSeconds() {
-                return 45;
-            }
-
-            @Override
-            public int maxOutputTokens() {
-                return 256;
-            }
-
-            @Override
-            public CrewSettings crew() {
-                return CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20);
-            }
-        };
+        return TestSettings.of(SpecialistsConfig.Tier.DEFAULT, SpecialistsConfig.Tier.FALLBACK);
     }
 }
