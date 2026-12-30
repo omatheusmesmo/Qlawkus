@@ -80,7 +80,7 @@ class SkillExtractorObserverTest {
     }
 
     @Test
-    void onChatCompleted_aProcedureBecomesASkillAndTheNextTurnImprovesIt() throws Exception {
+    void onChatCompleted_aProcedureIsProposedAndTheNextTurnImprovesIt() throws Exception {
         when(turnGate.worthIt(any(), anyList())).thenReturn(true);
         when(chatModel.chat(anyString())).thenReturn("""
                 NEW: deploy-static-site
@@ -94,6 +94,7 @@ class SkillExtractorObserverTest {
 
         assertEquals("1. Build with mvn\n2. Push to the pages branch",
                 skillStore.get("deploy-static-site").orElseThrow().body());
+        assertTrue(skillStore.index().stream().noneMatch(skill -> skill.name().equals("deploy-static-site")));
 
         when(chatModel.chat(contains("- deploy-static-site: Deploy the static site"))).thenReturn("UPDATE: deploy-static-site");
         when(chatModel.chat(contains("An agent follows this skill"))).thenReturn("""

@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
 
@@ -65,7 +66,8 @@ public class ManageSkillTool {
                 return "Not saved: " + refusal.get();
             }
             Skill saved = skillStore.save(new Skill(name.strip(), summary,
-                    outside.sinceTheOwnerWrote(memoryId).isPresent() ? OutsideMarks.onSkill(steps) : steps));
+                    outside.sinceTheOwnerWrote(memoryId).isPresent() ? OutsideMarks.onSkill(steps) : steps),
+                    SkillCreator.AGENT);
             return "Saved skill: " + saved.name();
         } catch (RuntimeException e) {
             Log.warnf(e, "ManageSkillTool: failed to save skill %s", name);

@@ -7,8 +7,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 
 /**
  * Administrative operations over the skill store, backing the {@code /api/admin/skills} endpoints.
@@ -23,8 +23,8 @@ public class SkillAdminService {
         this.skillStore = skillStore;
     }
 
-    public List<SkillSummary> listSkills() {
-        return skillStore.index();
+    public List<SkillInfo> listSkills() {
+        return skillStore.inventory();
     }
 
     public Optional<Skill> getSkill(String name) {
@@ -33,6 +33,10 @@ public class SkillAdminService {
 
     public boolean deleteSkill(String name) {
         return skillStore.delete(name);
+    }
+
+    public boolean accept(String name) {
+        return skillStore.accept(name);
     }
 
     public boolean setPinned(String name, boolean pinned) {

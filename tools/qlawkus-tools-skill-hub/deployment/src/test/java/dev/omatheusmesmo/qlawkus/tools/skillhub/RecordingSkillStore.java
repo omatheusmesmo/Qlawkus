@@ -6,7 +6,10 @@ import java.util.Map;
 import java.util.Optional;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 
@@ -14,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 class RecordingSkillStore implements SkillStore {
 
     final Map<String, Skill> saved = new LinkedHashMap<>();
+    final Map<String, SkillCreator> creators = new LinkedHashMap<>();
     final Map<String, SkillOrigin> origins = new LinkedHashMap<>();
     final Map<String, Map<String, byte[]>> scripts = new LinkedHashMap<>();
     final Map<String, String> scriptSources = new LinkedHashMap<>();
@@ -31,8 +35,30 @@ class RecordingSkillStore implements SkillStore {
     }
 
     @Override
-    public Skill save(Skill skill) {
+    public List<SkillInfo> inventory() {
+        return saved.values().stream().map(s -> new SkillInfo(s.name(), s.description(), SkillState.ACTIVE,
+                creators.get(s.name()), null, null, 0, false)).toList();
+    }
+
+    @Override
+    public Skill learn(Skill skill) {
+        return save(skill, SkillCreator.LEARNED);
+    }
+
+    @Override
+    public boolean accept(String name) {
+        return false;
+    }
+
+    @Override
+    public int expireProposals(int days) {
+        return 0;
+    }
+
+    @Override
+    public Skill save(Skill skill, SkillCreator creator) {
         saved.put(skill.name(), skill);
+        creators.put(skill.name(), creator);
         origins.remove(skill.name());
         return skill;
     }

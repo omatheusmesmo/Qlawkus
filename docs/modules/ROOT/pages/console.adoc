@@ -295,11 +295,11 @@ The page also shows the episodic journals. An expired fact is marked as expired 
 ++++
 <picture>
 <source srcset="{html-image-root}console/skills-dark.png" media="(prefers-color-scheme: dark)">
-<img src="{html-image-root}console/skills-light.png" alt="The Skills page listing the skill index with pin and delete actions" width="1280" height="800" loading="lazy">
+<img src="{html-image-root}console/skills-light.png" alt="The Skills page with a skill proposed by the agent above the catalogue, with accept, pin and delete actions" width="1280" height="800" loading="lazy">
 </picture>
 ++++
 
-`/console/skills` is the current skill index. Each skill shows whether it was installed from a source (and names that source) or is local, and a filter narrows the list by name or description. Pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. When the `skill-hub` capability is present, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
+`/console/skills` lists every skill. The ones the agent learned by itself come first, under *Proposed by the agent*: read the steps, then accept or delete each one (see xref:skills.adoc#_proposals[Proposals]). The section is there only while something waits. The catalogue below shows for each skill whether it was installed from a source (and names that source) or is local, who wrote it and when, and whether it is archived, and a filter narrows the list by name or description. Accept, pin, delete, curate and the lifecycle sweep call `/api/admin/skills/*`. When the `skill-hub` capability is present, the page links to the install panel at `/console/skills/install`. See xref:skills.adoc[Skills].
 
 === Cognition
 
@@ -419,7 +419,7 @@ The Overview answers "is the agent all right?" without opening another page. Sev
 |*Model* |The chain of model tiers (primary, secondary, local fallback) with the breaker state of each, so an open breaker reads as "this tier is failing, so the next tier answers". A permanent failure (HTTP 401, 403, 404 or 410 from the provider) is named by its status: a rejected key (401 or 403) stops the chain without opening a breaker, while a chat model the provider does not serve (404 or 410) is answered by the next tier. It also names the tier that answered the owner last, which is empty until the first turn after boot. Refreshes every 10 seconds.
 |*Upcoming* |The next three runs across the five background jobs and the tasks the agent scheduled, soonest first, read from the live scheduler. Linked to the Schedule page. Refreshes every 30 seconds.
 |*Last redeploy* |Outcome, the phase that failed, total time, and the last success of the most recent run the redeploy loop reported, linking to the phase timings on the Schedule page. Refreshes every minute.
-|*Memory* |How many journals the agent holds, the newest day, the number of skills in the index and the sources its facts came from, linking to the Memory and Skills pages. Refreshes every minute.
+|*Memory* |How many journals the agent holds, the newest day, the number of skills in use, how many proposals wait for you, and the sources its facts came from, linking to the Memory and Skills pages. Refreshes every minute.
 |*Approvals* |How many tool calls wait for the owner's decision, and the names of the tools the approval gate covers (`qlawkus.approval.tools`). With no tool named it says every tool runs without asking. It shows counts and names only, never the arguments of a waiting request, and links to the Approvals page. Refreshes every 10 seconds.
 |*Security* |The risky settings the instance runs with, each with what can go wrong and what to set. *This is on purpose* asks for a reason and stops the warning; the finding stays on the card with the reason. Loaded with the page and not refreshed, so it never takes away what you are typing. See xref:operations.adoc#_risky_settings[Risky settings].
 |===

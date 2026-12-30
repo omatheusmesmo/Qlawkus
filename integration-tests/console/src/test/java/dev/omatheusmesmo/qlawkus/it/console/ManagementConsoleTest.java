@@ -1,9 +1,14 @@
 package dev.omatheusmesmo.qlawkus.it.console;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+
+import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
@@ -17,6 +22,9 @@ class ManagementConsoleTest {
 
     private static final String USER = "qlawkus";
     private static final String PASS = "qlawkus-test";
+
+    @Inject
+    SkillStore skills;
 
     @Test
     void pages_requireAuthentication() {
@@ -44,6 +52,29 @@ class ManagementConsoleTest {
                 .body(containsString("<h1>Skills</h1>"))
                 .body(containsString("hx-post=\"/api/admin/skills/curate\""))
                 .body(containsString("hx-post=\"/api/admin/skills/lifecycle\""));
+    }
+
+    @Test
+    void aProposedSkillIsReadAndAcceptedOnTheSkillsPage() {
+        skills.learn(new Skill("proposed-skill", "An example", "1. Do <b>this</b>"));
+        try {
+            ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                    .body(containsString("Proposed by the agent"))
+                    .body(containsString("data-skill=\"proposed-skill\" data-state=\"proposed\""))
+                    .body(containsString("1. Do &lt;b&gt;this&lt;/b&gt;"))
+                    .body(containsString("hx-post=\"/api/admin/skills/proposed-skill/accept\""));
+            ConsoleAuth.session().when().get("/console/overview/memory").then().statusCode(200)
+                    .body(containsString("data-proposals=\"1\""));
+
+            skills.accept("proposed-skill");
+
+            ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                    .body(containsString("data-skill=\"proposed-skill\" data-state=\"local\""))
+                    .body(containsString("Learned from a conversation"))
+                    .body(not(containsString("Proposed by the agent")));
+        } finally {
+            skills.delete("proposed-skill");
+        }
     }
 
     @Test

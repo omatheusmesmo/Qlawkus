@@ -59,7 +59,7 @@ NOTE: Bundled skills (below) are a third, read-only source merged on top of thes
 
 Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 
-* *Auto-distillation* - After a turn ends, the agent can look for a procedure worth keeping. It is off by default: set `qlawkus.skills.extractor.enabled` to `true` to use it. Every skill kept this way is listed in every prompt, so a few good ones are worth more than many. See <<_what_auto_distillation_keeps>>.
+* *Auto-distillation* - After a turn ends, the agent looks for a procedure worth keeping. A new one is only a proposal until you accept it, see <<_proposals>>. Set `qlawkus.skills.extractor.enabled` to `false` to turn this off. See <<_what_auto_distillation_keeps>>.
 * *Learned from outside content* - A skill kept from a turn that had read a web page, an email or anything else from outside opens with the line "Learned in a conversation that had read content from outside.". Loading it makes calls that can send data out wait for you in that turn (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check the steps, then delete the line from the `SKILL.md` to lift that.
 * *Installed skills* - Someone else wrote the steps of a skill installed from a link, a repository or a file, so loading one makes the same calls wait for you in that turn. A skill you pasted, and one the agent wrote, does not.
 * *Curation* - `SkillCurationJob` removes redundant skills. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
@@ -71,17 +71,27 @@ It works on every channel (REST, Discord, Telegram) and reads only the turn that
 Most turns cost no model call. A turn is read when it ran at least two steps, made at least five tool calls, or was more than a short exchange. Reading or writing workspace files, scheduling a reminder, and looking into memory or skills are not steps. These turns are never read:
 
 * one that a program started: a scheduled task, a routine, the heartbeat, a crew worker, or the agent going on after an approval;
-* any turn once `qlawkus.skills.extractor.max-new-per-day` new skills (3 by default) were kept that day, on the clock of `qlawkus.agent.timezone`. A restart starts the count over.
+* any turn once `qlawkus.skills.extractor.max-new-per-day` new skills (3 by default) were kept that day, on the clock of `qlawkus.agent.timezone`. One you delete the same day no longer counts.
 
 For the others, the model sees the names and descriptions of the skills that exist and gives one of three answers:
 
 * *nothing*, the usual one. A task done once, something that holds only for you, your machine or one account, steps that need a concrete identifier or date, and the agent correcting its own mistake are not kept;
-* *an existing skill*. A second call shows the model the steps that are there, and it improves them or leaves them alone. A pinned skill, an installed one, one that comes with an extension, and one of more than 16,000 characters are never changed this way;
+* *an existing skill*. A second call shows the model the steps that are there, and it improves them or leaves them alone. Only skills the agent wrote are changed this way, and never one that is pinned or has more than 16,000 characters. What you installed, what comes with an extension and what you wrote yourself stays as it is;
 * *a new skill*, with the reason why it will be needed again.
 
 A procedure spread over several messages is kept when you ask for it, or when the agent saves it itself. The `qlawkus.skills.extractor` meter counts what became of each turn (see xref:operations.adoc[Operations]).
 
-NOTE: Up to release 0.12 auto-distillation was on by default, saved a new skill without looking at the ones that exist, and had no daily limit. Skills it kept then stay as they are: delete the ones you do not need on the Skills page of the console.
+NOTE: Up to release 0.12 auto-distillation saved a new skill without looking at the ones that exist, had no daily limit, and used every skill at once. Skills it kept then stay active and are no longer changed by it, because nothing tells them from the ones you wrote: delete the ones you do not need on the Skills page of the console.
+
+=== Proposals
+
+A skill the agent distilled by itself starts as a proposal. It is in no prompt, so the agent neither sees nor pays for it, and it waits for one of these:
+
+* *You accept it*, on the Skills page of the console or with `POST /api/admin/skills/{name}/accept`. From then on it is a skill like the others.
+* *It is used* `qlawkus.skills.proposals.promote-after-uses` times (2 by default). The agent finds a proposal only when something names it, for example you, so this is the exception.
+* *Nobody takes it up*. A proposal that was not used, improved or pinned for `qlawkus.skills.proposals.expire-after-days` days (14 by default) is deleted by the lifecycle job.
+
+The console says how many proposals wait on the Overview and on the Skills page. The agent does not write to you about them. If you delete a proposal, the same kind of work can bring it back. A skill you ask for, which the agent saves with its tool, is active at once.
 
 === What a skill may not hold
 
@@ -109,7 +119,10 @@ Looking at a skill, or at one of its scripts, is not a use. A skill the agent fo
 ++++
 <div class="mermaid">
 stateDiagram-v2
-    [*] --> ACTIVE: created / distilled
+    [*] --> PROPOSED: distilled
+    [*] --> ACTIVE: created / installed
+    PROPOSED --> ACTIVE: accepted, or used twice
+    PROPOSED --> [*]: not taken up for 14 days
     ACTIVE --> STALE: unused 30 days
     STALE --> ARCHIVED: unused 90 days
     STALE --> ACTIVE: used
@@ -122,10 +135,13 @@ stateDiagram-v2
 ++++
 
 * `STALE` skills are unused but still injected; `ARCHIVED` ones leave the injected index (to keep the prompt compact) but stay loadable by name, so nothing is lost.
+* A `PROPOSED` skill never ages into another state: it becomes active or is deleted, see <<_proposals>>.
 * Pinned skills never transition. Pin with `POST /api/admin/skills/{name}/pin`.
 * The day thresholds and the sweep cron are config: `qlawkus.skills.lifecycle.stale-after-days` (default 30), `archive-after-days` (default 90), and `cron`.
 
-Usage telemetry is stored where the backend lives: Postgres columns (`pgvector`/`hybrid`, migration `V7`) or a `.qlawkus-usage.json` sidecar next to the files (`markdown`).
+Usage telemetry is stored where the backend lives: Postgres columns (`pgvector`/`hybrid`, migrations `V7` and `V18`) or a `.qlawkus-usage.json` sidecar next to the files (`markdown`). It also says who wrote each skill: the agent when asked, the agent by distillation, an install, or unknown for a file you placed by hand and for skills from before release 0.13.
+
+NOTE: Going back to a release before 0.13 shows a proposal as an archived skill: out of the prompt, still loadable by name.
 
 == Bundled skills
 
@@ -154,11 +170,12 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |===
 |Endpoint |What it does
 
-|`GET /api/admin/skills` |List the current skill index.
+|`GET /api/admin/skills` |List every skill, also the archived and proposed ones, with its state, creator, creation date, last activity, uses and pin.
 |`GET /api/admin/skills/{name}` |Fetch a single skill (frontmatter + body).
 |`DELETE /api/admin/skills/{name}` |Delete an owned skill.
 |`POST /api/admin/skills/curate` |Run curation now (dedup redundant skills).
-|`POST /api/admin/skills/lifecycle` |Run the lifecycle sweep now (age unused skills).
+|`POST /api/admin/skills/{name}/accept` |Make a proposal an active skill. Returns `204`, or `404` when there is no proposal with that name.
+|`POST /api/admin/skills/lifecycle` |Run the lifecycle sweep now. Answers how many skills changed state (`transitioned`) and how many proposals were deleted (`expired`).
 |`POST /api/admin/skills/{name}/pin` |Pin a skill so it never ages out (`?pinned=false` to unpin).
 |`POST /api/admin/skills/install` |Install the one skill a link or `owner/repo` slug names (JSON `{"source": "..."}`). Requires the optional skill-hub extension.
 |`POST /api/admin/skills/install/list` |List the skills a repository folder, repository, archive or gist holds (JSON `{"source": "..."}`), without installing.
@@ -169,7 +186,7 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |`POST /api/admin/skills/install/update/{name}` |Re-fetch an installed skill from the source it was installed from. Returns `204`. Refuses a skill with no recorded source and one installed from an uploaded file.
 |===
 
-The optional xref:console.adoc[Console] admin UI drives all of these from a `/console/skills` page, so pinning, deleting, curating and running the lifecycle sweep are available without hand-rolling `curl`.
+The optional xref:console.adoc[Console] admin UI drives all of these from a `/console/skills` page, so accepting, pinning, deleting, curating and running the lifecycle sweep are available without hand-rolling `curl`.
 
 == The install panel
 

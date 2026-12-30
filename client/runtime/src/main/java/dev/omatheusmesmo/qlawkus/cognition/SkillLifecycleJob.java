@@ -15,7 +15,7 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 /**
  * Ages skills out of the injected index by recency of use: unused skills become stale, then
  * archived (excluded from the prompt but still loadable). Using a skill revives it. Keeps the
- * injected index compact as the library grows. Config-gated; also triggerable via
+ * injected index compact as the library grows. A proposal nobody took up is deleted. Config-gated; also triggerable via
  * {@code POST /api/admin/skills/lifecycle}.
  */
 @ApplicationScoped
@@ -41,17 +41,23 @@ public class SkillLifecycleJob {
         }
     }
 
-    public int sweepNow() {
+    /** What one sweep did: the skills whose state changed, and the proposals it deleted. */
+    public record Swept(int transitioned, int expired) {
+    }
+
+    public Swept sweepNow() {
         long startedNanos = System.nanoTime();
         JobLog.Run run = JobLog.start("skill-lifecycle");
         String outcome = "failed";
         try {
-            int transitioned = skillStore.sweepLifecycle(
-                    config.lifecycle().staleAfterDays(), config.lifecycle().archiveAfterDays());
-            run.count("transitioned", transitioned);
+            Swept swept = new Swept(
+                    skillStore.sweepLifecycle(config.lifecycle().staleAfterDays(), config.lifecycle().archiveAfterDays()),
+                    skillStore.expireProposals(config.proposals().expireAfterDays()));
+            run.count("transitioned", swept.transitioned());
+            run.count("expired", swept.expired());
             run.finish();
             outcome = "ok";
-            return transitioned;
+            return swept;
         } catch (RuntimeException e) {
             run.fail(e);
             throw e;

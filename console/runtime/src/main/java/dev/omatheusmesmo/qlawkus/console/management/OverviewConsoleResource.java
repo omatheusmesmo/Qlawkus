@@ -22,6 +22,8 @@ import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelChainStatus;
 import dev.omatheusmesmo.qlawkus.ops.security.SecurityFinding;
 import dev.omatheusmesmo.qlawkus.ops.security.SecurityReport;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -162,8 +164,11 @@ public class OverviewConsoleResource {
     private TemplateInstance memoryCard() {
         LocalDate latest = journals.listJournals().stream().map(JournalSummary::date)
                 .max(Comparator.naturalOrder()).orElse(null);
+        List<SkillInfo> known = skills.inventory();
         return memory.data("journals", journals.count()).data("latest", latest)
-                .data("sources", facts.listSources()).data("skills", skills.index().size());
+                .data("sources", facts.listSources())
+                .data("skills", known.stream().filter(skill -> skill.state().isInjected()).count())
+                .data("proposals", known.stream().filter(skill -> skill.state() == SkillState.PROPOSED).count());
     }
 
     @GET

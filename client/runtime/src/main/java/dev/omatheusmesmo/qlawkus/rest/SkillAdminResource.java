@@ -16,7 +16,7 @@ import jakarta.ws.rs.core.Response;
 import dev.omatheusmesmo.qlawkus.cognition.SkillAdminService;
 import dev.omatheusmesmo.qlawkus.cognition.SkillCurationJob;
 import dev.omatheusmesmo.qlawkus.cognition.SkillLifecycleJob;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import io.quarkus.security.Authenticated;
 
 @Path("/api/admin/skills")
@@ -35,7 +35,7 @@ public class SkillAdminResource {
     }
 
     @GET
-    public List<SkillSummary> list() {
+    public List<SkillInfo> list() {
         return adminService.listSkills();
     }
 
@@ -65,7 +65,16 @@ public class SkillAdminResource {
     @POST
     @Path("/lifecycle")
     public Response lifecycle() {
-        return Response.ok(Map.of("transitioned", lifecycleJob.sweepNow())).build();
+        return Response.ok(lifecycleJob.sweepNow()).build();
+    }
+
+    /** Lets a proposed skill into the index. */
+    @POST
+    @Path("/{name}/accept")
+    public Response accept(@PathParam("name") String name) {
+        return adminService.accept(name)
+                ? Response.noContent().build()
+                : Response.status(Response.Status.NOT_FOUND).build();
     }
 
     @POST

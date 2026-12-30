@@ -12,7 +12,36 @@
 <ul class="stat-strip" aria-label="Skills at a glance">
     <li class="stat"><span class="stat-value">{skillCount}</span><span class="stat-label">Skills</span></li>
     <li class="stat"><span class="stat-value">{installedCount}</span><span class="stat-label">Installed from a source</span></li>
+    <li class="stat"><span class="stat-value">{proposals.size}</span><span class="stat-label">Proposed</span></li>
 </ul>
+
+{#if !proposals.isEmpty}
+<section class="skill-section" id="skill-proposals" aria-labelledby="skill-proposals-heading">
+    <h2 id="skill-proposals-heading" class="panel-title">Proposed by the agent</h2>
+    <p class="muted">The agent learned these from a conversation. It does not use one until you accept it, and drops the ones nobody takes up in {proposalDays} days.</p>
+    <ul class="skill-grid">
+    {#for p in proposals}
+        <li class="skill-card" data-skill="{p.skill.name}" data-state="proposed">
+            <div class="skill-top">
+                <strong class="mono skill-name">{p.skill.name}</strong>
+                <span class="pill pill-warn">Proposed</span>
+            </div>
+            <p class="skill-desc">{p.skill.description}</p>
+            <details class="skill-steps">
+                <summary>Read the steps</summary>
+                <pre>{p.steps}</pre>
+            </details>
+            <p class="skill-source muted">{p.skill.writer}{#if p.skill.created} {#include console/time t=p.skill.created /}{/if}</p>
+            <div class="row-actions">
+                <button class="btn btn-primary btn-sm" hx-post="/api/admin/skills/{p.skill.name}/accept" hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Accept</button>
+                <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{p.skill.name}" data-confirm-action="Delete proposal" data-confirm-target="{p.skill.name}" data-confirm="The proposal is removed. The agent can propose it again when the same kind of work comes back." hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Delete</button>
+            </div>
+        </li>
+    {/for}
+    </ul>
+    <div id="skill-proposal-result" class="result"></div>
+</section>
+{/if}
 
 <section class="skill-section" aria-labelledby="skill-catalogue-heading">
     <div class="skill-toolbar">
@@ -32,14 +61,16 @@
             <li class="skill-card" data-skill="{s.name}" data-state="{s.state}">
                 <div class="skill-top">
                     <strong class="mono skill-name">{s.name}</strong>
-                    {#if s.source}<span class="pill pill-ok">Installed</span>{#else}<span class="pill pill-muted">Local</span>{/if}
+                    {#if s.aside}<span class="pill pill-muted">{s.aside}</span>{#else if s.source}<span class="pill pill-ok">Installed</span>{#else}<span class="pill pill-muted">Local</span>{/if}
                 </div>
                 <p class="skill-desc">{s.description}</p>
-                {#if s.source}<p class="skill-source muted">From <span class="chip mono">{s.source}</span></p>{/if}
+                {#if s.source}<p class="skill-source muted">From <span class="chip mono">{s.source}</span></p>{#else}<p class="skill-source muted">{s.writer}{#if s.created} {#include console/time t=s.created /}{/if}</p>{/if}
+                {#if !s.bundled}
                 <div class="row-actions">
                     <button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/{s.name}/pin?pinned=true" hx-target="#skill-result" hx-swap="innerHTML">Pin</button>
                     <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Delete skill" data-confirm-target="{s.name}" data-confirm="The skill file is removed and the skill leaves the injected index from the next turn." hx-target="#skill-result" hx-swap="innerHTML">Delete</button>
                 </div>
+                {/if}
             </li>
         {/for}
         </ul>
@@ -60,7 +91,7 @@
         <div class="action-row">
             <div>
                 <strong>Lifecycle aging</strong>
-                <p class="muted">Moves skills that have gone unused to stale, then to archived, by their age. Pinned skills are left alone.</p>
+                <p class="muted">Moves skills that have gone unused to stale, then to archived, by their age. Pinned skills are left alone. Proposals nobody took up are deleted.</p>
             </div>
             <button class="btn btn-secondary" hx-post="/api/admin/skills/lifecycle" hx-target="#skill-result" hx-swap="innerHTML">Run lifecycle aging</button>
         </div>

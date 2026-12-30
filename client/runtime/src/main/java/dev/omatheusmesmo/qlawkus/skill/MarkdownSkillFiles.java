@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import dev.langchain4j.skills.FileSystemSkill;
@@ -51,15 +52,30 @@ public class MarkdownSkillFiles {
         List<SkillSummary> summaries = new ArrayList<>();
         for (Loaded loaded : loadAll().values()) {
             SkillUsage entry = usage.get(loaded.skill().name());
-            if (entry != null && entry.state() == SkillState.ARCHIVED) {
+            if (entry != null && !entry.state().isInjected()) {
                 continue;
             }
             SkillUsage known = entry == null ? SkillUsage.initial() : entry;
-            long lastActive = known.lastUsedEpochMs() > 0 ? known.lastUsedEpochMs() : fileModified(loaded.file(), 0L);
-            summaries.add(new SkillSummary(loaded.skill().name(), loaded.skill().description(),
-                    Instant.ofEpochMilli(lastActive), known.pinned()));
+            summaries.add(new SkillSummary(loaded.skill().name(), loaded.skill().description(), lastActive(loaded, known),
+                    known.pinned()));
         }
         return summaries;
+    }
+
+    /** Every skill, also the ones the index leaves out. */
+    public List<SkillInfo> inventory() {
+        Map<String, SkillUsage> usage = readUsage();
+        return loadAll().values().stream().map(loaded -> {
+            SkillUsage known = usage.getOrDefault(loaded.skill().name(), SkillUsage.initial());
+            Instant created = known.createdEpochMs() == 0L ? null : Instant.ofEpochMilli(known.createdEpochMs());
+            return new SkillInfo(loaded.skill().name(), loaded.skill().description(), known.state(), known.creator(), created,
+                    lastActive(loaded, known), known.useCount(), known.pinned());
+        }).toList();
+    }
+
+    private static Instant lastActive(Loaded loaded, SkillUsage known) {
+        return Instant.ofEpochMilli(
+                known.lastUsedEpochMs() > 0 ? known.lastUsedEpochMs() : fileModified(loaded.file(), 0L));
     }
 
     /** Looks for a skill file in the roots and reads none. */
@@ -84,12 +100,28 @@ public class MarkdownSkillFiles {
         return loaded == null ? Optional.empty() : Optional.of(loaded.skill());
     }
 
-    public Skill save(Skill skill) {
+    public Skill save(Skill skill, SkillCreator creator) {
+        return write(skill, SkillUsage.created(creator, SkillState.ACTIVE, System.currentTimeMillis()),
+                known -> known.savedBy(creator));
+    }
+
+    public Skill learn(Skill skill) {
+        return write(skill, SkillUsage.created(SkillCreator.LEARNED, SkillState.PROPOSED, System.currentTimeMillis()),
+                SkillUsage::improved);
+    }
+
+    /** What is recorded of a skill that is there. */
+    public SkillUsage usageOf(String name) {
+        return readUsage().getOrDefault(name, SkillUsage.initial());
+    }
+
+    private Skill write(Skill skill, SkillUsage asNew, UnaryOperator<SkillUsage> asKnown) {
         if (skill.name() == null || skill.name().isBlank()) {
             throw new IllegalArgumentException("Skill name must not be blank");
         }
         String name = sanitize(skill.name());
         Path dir = ownedRoot().resolve(name);
+        boolean known = loadAll().containsKey(skill.name());
         try {
             Files.createDirectories(dir);
             Files.writeString(dir.resolve(SKILL_FILE), SkillFrontmatter.render(skill),
@@ -99,8 +131,8 @@ public class MarkdownSkillFiles {
             throw new UncheckedIOException("Failed to save skill " + skill.name(), e);
         }
         Map<String, SkillUsage> usage = readUsage();
-        SkillUsage current = usage.getOrDefault(skill.name(), SkillUsage.initial());
-        usage.put(skill.name(), current.withState(SkillState.ACTIVE).withOrigin(null));
+        usage.put(skill.name(),
+                known ? asKnown.apply(usage.getOrDefault(skill.name(), SkillUsage.initial())) : asNew);
         writeUsage(usage);
         return skill;
     }
@@ -223,14 +255,40 @@ public class MarkdownSkillFiles {
         }
     }
 
-    public void recordUse(String name) {
+    public void recordUse(String name, int promoteAfterUses) {
         if (!loadAll().containsKey(name)) {
             return;
         }
         Map<String, SkillUsage> usage = readUsage();
         SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
-        usage.put(name, current.usedAt(System.currentTimeMillis()));
+        usage.put(name, current.usedAt(System.currentTimeMillis(), promoteAfterUses));
         writeUsage(usage);
+    }
+
+    /** Makes a proposal an active skill. Returns {@code false} when there is no proposal with that name. */
+    public boolean accept(String name) {
+        Map<String, SkillUsage> usage = readUsage();
+        SkillUsage current = usage.get(name);
+        if (current == null || current.state() != SkillState.PROPOSED || !loadAll().containsKey(name)) {
+            return false;
+        }
+        usage.put(name, current.withState(SkillState.ACTIVE));
+        writeUsage(usage);
+        return true;
+    }
+
+    /** Deletes the proposals nobody used, improved or pinned for {@code days}, and returns how many. */
+    public int expireProposals(int days) {
+        Map<String, SkillUsage> usage = readUsage();
+        Instant limit = Instant.now().minus(Duration.ofDays(days));
+        List<String> expired = loadAll().values().stream().filter(loaded -> {
+            SkillUsage known = usage.getOrDefault(loaded.skill().name(), SkillUsage.initial());
+            Instant touched = Instant.ofEpochMilli(
+                    Math.max(known.lastUsedEpochMs(), fileModified(loaded.file(), System.currentTimeMillis())));
+            return known.state() == SkillState.PROPOSED && !known.pinned() && !touched.isAfter(limit);
+        }).map(loaded -> loaded.skill().name()).toList();
+        expired.forEach(this::delete);
+        return expired.size();
     }
 
     public boolean setPinned(String name, boolean pinned) {
@@ -252,7 +310,7 @@ public class MarkdownSkillFiles {
         for (Loaded loaded : skills.values()) {
             String name = loaded.skill().name();
             SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
-            if (current.pinned()) {
+            if (current.pinned() || current.state() == SkillState.PROPOSED) {
                 continue;
             }
             long reference = current.lastUsedEpochMs() > 0

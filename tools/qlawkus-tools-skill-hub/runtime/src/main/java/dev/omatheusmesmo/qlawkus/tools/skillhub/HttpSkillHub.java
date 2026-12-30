@@ -31,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
@@ -380,10 +381,11 @@ public class HttpSkillHub implements SkillHub {
 
     /** Saves the skill with its source. A store that keeps no source gets the line that says who wrote it in the text. */
     private Skill saveFrom(SkillOrigin origin, Skill parsed) {
-        Skill saved = skillStore.save(parsed);
+        Skill saved = skillStore.save(parsed, SkillCreator.INSTALLED);
         skillStore.recordOrigin(saved.name(), origin);
         return skillStore.originOf(saved.name()).isPresent() ? saved
-                : skillStore.save(new Skill(saved.name(), saved.description(), OutsideMarks.onInstalled(saved.body())));
+                : skillStore.save(new Skill(saved.name(), saved.description(), OutsideMarks.onInstalled(saved.body())),
+                        SkillCreator.INSTALLED);
     }
 
     /**

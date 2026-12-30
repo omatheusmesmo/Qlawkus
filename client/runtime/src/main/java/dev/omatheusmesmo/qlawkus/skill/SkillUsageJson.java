@@ -12,11 +12,14 @@ import tools.jackson.databind.node.ObjectNode;
  * Reads and writes the usage sidecar through Jackson's tree model, field by field, so no type is
  * found by reflection: a native image needs no registration for it, and a type added to
  * {@link SkillUsage} fails the round-trip test instead of failing silently on a running instance.
- * The layout is the one the reflective mapper wrote, so existing files keep reading.
+ * The layout is the one the reflective mapper wrote, so existing files keep reading. A proposal is written as an
+ * archived skill with a flag of its own: a release that knows no proposals then keeps it out of the prompt, where a
+ * state it cannot read would make it drop the use of every skill.
  */
 final class SkillUsageJson {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();
+    private static final String PROPOSED = "proposed";
 
     private SkillUsageJson() {
     }
@@ -41,8 +44,12 @@ final class SkillUsageJson {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("lastUsedEpochMs", value.lastUsedEpochMs());
         node.put("useCount", value.useCount());
-        node.put("state", value.state().name());
+        boolean proposed = value.state() == SkillState.PROPOSED;
+        node.put("state", (proposed ? SkillState.ARCHIVED : value.state()).name());
+        node.put(PROPOSED, proposed);
         node.put("pinned", value.pinned());
+        node.put("creator", value.creator().name());
+        node.put("createdEpochMs", value.createdEpochMs());
         SkillOrigin origin = value.origin();
         if (origin == null) {
             node.putNull("origin");
@@ -56,13 +63,19 @@ final class SkillUsageJson {
     }
 
     private static SkillUsage usage(JsonNode node) {
-        String state = node.path("state").asText(null);
         return new SkillUsage(
                 node.path("lastUsedEpochMs").asLong(0L),
                 node.path("useCount").asLong(0L),
-                state == null ? SkillState.ACTIVE : SkillState.valueOf(state),
+                state(node),
                 node.path("pinned").asBoolean(false),
-                origin(node.path("origin")));
+                origin(node.path("origin")),
+                SkillCreator.valueOf(node.path("creator").asText(SkillCreator.UNKNOWN.name())),
+                node.path("createdEpochMs").asLong(0L));
+    }
+
+    private static SkillState state(JsonNode node) {
+        SkillState state = SkillState.valueOf(node.path("state").asText(SkillState.ACTIVE.name()));
+        return state == SkillState.ARCHIVED && node.path(PROPOSED).asBoolean(false) ? SkillState.PROPOSED : state;
     }
 
     private static SkillOrigin origin(JsonNode node) {

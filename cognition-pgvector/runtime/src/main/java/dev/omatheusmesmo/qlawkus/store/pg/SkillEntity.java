@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -14,6 +15,9 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
@@ -42,7 +46,17 @@ public class SkillEntity extends PanacheEntityBase {
 
     @Enumerated(EnumType.STRING)
     @Column(length = 16)
-    public SkillState state = SkillState.ACTIVE;
+    private SkillState state = SkillState.ACTIVE;
+
+    /**
+     * Whether an archived skill is a proposal. It is not a state of its own in the table: a release that does not know it
+     * would fail to read the row, and this way it keeps the skill out of the prompt.
+     */
+    private boolean proposed;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16)
+    private SkillCreator creator;
 
     public boolean pinned;
 
@@ -50,28 +64,73 @@ public class SkillEntity extends PanacheEntityBase {
 
     public Instant updatedAt;
 
-    public static void upsert(String name, String description, String body) {
-        SkillEntity entity = findById(name);
-        if (entity == null) {
+    /** Creates or replaces a skill, with the creator and the state it has from now on. */
+    public static void write(Skill skill, SkillCreator creator, SkillState state) {
+        SkillEntity entity = findById(skill.name());
+        boolean isNew = entity == null;
+        if (isNew) {
             entity = new SkillEntity();
-            entity.name = name;
-            entity.description = description;
-            entity.body = body;
+            entity.name = skill.name();
+        }
+        entity.description = skill.description() == null ? "" : skill.description();
+        entity.body = skill.body() == null ? "" : skill.body();
+        entity.creator = creator;
+        entity.moveTo(state);
+        if (isNew) {
             entity.persist();
-        } else {
-            entity.description = description;
-            entity.body = body;
-            entity.state = SkillState.ACTIVE;
         }
     }
 
-    public static void recordUse(String name) {
+    /** Counts a use, which revives the skill. Returns whether that made a proposal active. */
+    public static boolean recordUse(String name, int promoteAfterUses) {
         SkillEntity entity = findById(name);
-        if (entity != null) {
-            entity.useCount++;
-            entity.lastUsedAt = Instant.now();
-            entity.state = SkillState.ACTIVE;
+        if (entity == null) {
+            return false;
         }
+        entity.useCount++;
+        entity.lastUsedAt = Instant.now();
+        boolean waiting = entity.state() == SkillState.PROPOSED;
+        if (waiting && entity.useCount < promoteAfterUses) {
+            return false;
+        }
+        entity.moveTo(SkillState.ACTIVE);
+        return waiting;
+    }
+
+    public static boolean accept(String name) {
+        SkillEntity entity = findById(name);
+        if (entity == null || entity.state() != SkillState.PROPOSED) {
+            return false;
+        }
+        entity.moveTo(SkillState.ACTIVE);
+        return true;
+    }
+
+    /** The proposals nobody used, improved or pinned for {@code days}. */
+    public static List<String> expiredProposals(int days) {
+        return find("proposed = true and state = ?1 and pinned = false and updatedAt <= ?2", SkillState.ARCHIVED,
+                Instant.now().minus(days, ChronoUnit.DAYS)).<SkillEntity> stream().map(skill -> skill.name).toList();
+    }
+
+    public SkillState state() {
+        return state(state, proposed);
+    }
+
+    private static SkillState state(SkillState stored, boolean proposed) {
+        return proposed && stored == SkillState.ARCHIVED ? SkillState.PROPOSED : stored;
+    }
+
+    private void moveTo(SkillState next) {
+        proposed = next == SkillState.PROPOSED;
+        state = proposed ? SkillState.ARCHIVED : next;
+    }
+
+    public SkillCreator creator() {
+        return creator(creator);
+    }
+
+    private static SkillCreator creator(SkillCreator stored) {
+        return stored == null ? SkillCreator.UNKNOWN : stored;
     }
 
     public static boolean setPinned(String name, boolean pinned) {
@@ -101,6 +160,17 @@ public class SkillEntity extends PanacheEntityBase {
                 .getResultStream()
                 .collect(Collectors.toMap(row -> (String) row[0],
                         row -> new Activity(row[1] == SkillState.ARCHIVED, (Instant) row[2], (boolean) row[3])));
+    }
+
+    /** Every skill with its state, read without the bodies. */
+    public static List<SkillInfo> inventory() {
+        return getEntityManager()
+                .createQuery("select name, description, state, proposed, creator, createdAt, "
+                        + "coalesce(lastUsedAt, createdAt), useCount, pinned from SkillEntity order by name", Object[].class)
+                .getResultStream()
+                .map(row -> new SkillInfo((String) row[0], (String) row[1], state((SkillState) row[2], (boolean) row[3]),
+                        creator((SkillCreator) row[4]), (Instant) row[5], (Instant) row[6], (long) row[7], (boolean) row[8]))
+                .toList();
     }
 
     /** What the index needs to know about the use of a skill. */

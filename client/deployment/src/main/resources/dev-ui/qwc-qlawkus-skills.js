@@ -78,7 +78,7 @@ export class QwcQlawkusSkills extends QwcHotReloadElement {
                                @click="${() => this._run('Lifecycle sweep', 'sweepSkillLifecycle')}">
                     Lifecycle sweep
                 </vaadin-button>
-                <span class="count">${this._skills.length} skill(s) in the injected index</span>
+                <span class="count">${this._skills.length} skill(s)</span>
             </div>
             ${this._renderSkills()}
         `;
@@ -91,6 +91,7 @@ export class QwcQlawkusSkills extends QwcHotReloadElement {
         return html`
             <vaadin-grid class="skills" .items="${this._skills}" theme="row-stripes no-border">
                 <vaadin-grid-column path="name" header="Name" width="16em"></vaadin-grid-column>
+                <vaadin-grid-column path="state" header="State" width="8em" flex-grow="0"></vaadin-grid-column>
                 <vaadin-grid-column path="description" header="Description"></vaadin-grid-column>
             </vaadin-grid>
         `;

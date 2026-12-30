@@ -55,6 +55,11 @@ public interface SkillsConfig {
     Extractor extractor();
 
     /**
+     * Proposals: what passive distillation keeps waits here until the owner accepts it.
+     */
+    Proposals proposals();
+
+    /**
      * Background curation: periodically remove redundant (duplicate) skills.
      */
     Curation curation();
@@ -67,19 +72,37 @@ public interface SkillsConfig {
     interface Extractor {
 
         /**
-         * Whether to distill reusable skills from completed conversation turns. Off by default: each skill
-         * kept this way is listed in every prompt.
+         * Whether to distill reusable skills from completed conversation turns. A new one is a proposal,
+         * which no prompt lists until the owner accepts it.
          */
-        @WithDefault("false")
+        @WithDefault("true")
         boolean enabled();
 
         /**
          * How many new skills may be distilled in one day, on the clock of {@code qlawkus.agent.timezone}.
-         * Once reached, no turn is looked at until the next day. A restart starts the count over.
+         * Once reached, no turn is looked at until the next day.
          */
         @WithDefault("3")
         @Min(0)
         int maxNewPerDay();
+    }
+
+    interface Proposals {
+
+        /**
+         * How many times a proposed skill has to be used to become active without the owner accepting it.
+         */
+        @WithDefault("2")
+        @Min(1)
+        int promoteAfterUses();
+
+        /**
+         * Days after which a proposed skill that was not used, improved or pinned is deleted, by the
+         * lifecycle sweep.
+         */
+        @WithDefault("14")
+        @Min(1)
+        int expireAfterDays();
     }
 
     interface Curation {

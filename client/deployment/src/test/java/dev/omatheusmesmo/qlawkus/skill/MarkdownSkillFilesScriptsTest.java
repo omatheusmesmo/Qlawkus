@@ -37,7 +37,7 @@ class MarkdownSkillFilesScriptsTest {
     @BeforeEach
     void setUp() {
         files = new MarkdownSkillFiles(List.of(owned, shared));
-        files.save(new Skill("triage", "Triage issues", "Run the script."));
+        files.save(new Skill("triage", "Triage issues", "Run the script."), SkillCreator.AGENT);
     }
 
     private static Map<String, byte[]> scripts(String... pathAndContent) {
@@ -107,7 +107,7 @@ class MarkdownSkillFilesScriptsTest {
     void theAgentRewritingTheSkillMdCannotWashTheInstalledMarkerAway() {
         files.saveScripts("triage", scripts("run.sh", "x"), "acme/skills");
 
-        files.save(new Skill("triage", "Triage issues", "A different body."));
+        files.save(new Skill("triage", "Triage issues", "A different body."), SkillCreator.AGENT);
 
         assertTrue(files.scriptsOf("triage").orElseThrow().installed());
     }
