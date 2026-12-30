@@ -35,6 +35,7 @@
   var maxBytes = Number.parseInt(form.getAttribute('data-max-bytes'), 10) || 2 * 1024 * 1024;
   var allowedTypes = /\.(pdf|png|jpe?g)$/i;
   var selected = [];
+  var maxRecalled = 160;
 
   function make(tag, className, text) {
     var node = document.createElement(tag);
@@ -131,6 +132,68 @@
   var historyNote = null;
   var cursor = null;
 
+  /** One row of the memories used. What the fact says is only ever text, never markup. */
+  function recalledFact(id) {
+    var row = make('li', '');
+    return fetch('/api/admin/memory/facts/' + encodeURIComponent(id), { headers: { Accept: 'application/json' } })
+      .then(function (response) {
+        if (response.status === 404) {
+          row.className = 'muted';
+          row.textContent = 'Forgotten or corrected since';
+          return { node: row, loaded: true };
+        }
+        if (!response.ok) {
+          throw new Error('status ' + response.status);
+        }
+        return response.json().then(function (fact) {
+          var characters = Array.from(fact.text);
+          var link = make('a', '', characters.length > maxRecalled
+            ? characters.slice(0, maxRecalled).join('') + '...' : fact.text);
+          link.href = '/console/memory?fact=' + encodeURIComponent(id);
+          row.appendChild(link);
+          if (fact.source) {
+            row.appendChild(make('span', 'chip mono', fact.source));
+          }
+          return { node: row, loaded: true };
+        });
+      })
+      .catch(function () {
+        row.className = 'muted';
+        row.textContent = 'Could not load';
+        return { node: row, loaded: false };
+      });
+  }
+
+  /** The facts active memory gave the model for a reply, read only when the owner opens the line. */
+  function recalledLine(ids) {
+    if (!ids || !ids.length) {
+      return null;
+    }
+    var details = make('details', 'msg-recalled');
+    var list = make('ul', '');
+    var asked = false;
+    details.appendChild(make('summary', '', ids.length + (ids.length === 1 ? ' memory used' : ' memories used')));
+    details.appendChild(list);
+    details.addEventListener('toggle', function () {
+      if (!details.open || asked) {
+        return;
+      }
+      asked = true;
+      list.setAttribute('aria-busy', 'true');
+      list.replaceChildren(make('li', 'muted', 'Loading'));
+      Promise.all(ids.map(recalledFact)).then(function (rows) {
+        list.replaceChildren.apply(list, rows.map(function (row) { return row.node; }));
+        asked = rows.every(function (row) { return row.loaded; });
+      }).catch(function () {
+        list.replaceChildren(make('li', 'muted', 'Could not load'));
+        asked = false;
+      }).finally(function () {
+        list.removeAttribute('aria-busy');
+      });
+    });
+    return details;
+  }
+
   function historyMessage(item) {
     var message = make('div', 'msg msg-' + item.role);
     var bubble = make('div', 'bubble bubble-' + item.role);
@@ -142,6 +205,10 @@
       bubble.textContent = item.text;
     }
     message.appendChild(bubble);
+    var recalled = recalledLine(item.recalledFactIds);
+    if (recalled) {
+      message.appendChild(recalled);
+    }
     return message;
   }
 
@@ -477,6 +544,10 @@
         node.title = summary.inputTokens + ' tokens in, ' + summary.outputTokens + ' tokens out';
       }
       this.meta.insertBefore(node, this.meta.firstChild.nextSibling);
+    }
+    var recalled = recalledLine(summary && summary.recalledFactIds);
+    if (recalled) {
+      this.root.insertBefore(recalled, this.meta);
     }
     follow();
   };

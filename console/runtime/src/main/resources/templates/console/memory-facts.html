@@ -1,4 +1,10 @@
-{#if facts.isEmpty}
+{#if onlyFact}<p class="mem-only">Showing one fact. <a href="/console/memory">Show all</a></p>{/if}
+{#if facts.isEmpty && onlyFact}
+<div class="empty-state">
+    <p role="status">This fact is no longer stored.</p>
+    <p class="muted">It was forgotten or corrected since.</p>
+</div>
+{#else if facts.isEmpty}
 <div class="empty-state">
     <p role="status">No facts found.</p>
     <p class="muted">Facts appear here as the agent learns them, each with where it came from and when it stops being valid.</p>

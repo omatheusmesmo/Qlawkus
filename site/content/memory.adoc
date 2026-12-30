@@ -159,7 +159,7 @@ curl -u qlawkus:$PASSWORD http://localhost:8080/api/sessions/<sessionId>/message
 curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/memory/facts/<id>
 ----
 
-The last words of each reply carry `recalledFactIds`, the ids of those facts, best match first. The closing `done` event of `POST /api/chat` carries the same list. An empty list means that nothing was recalled. It also stays empty for a reply of a release up to 0.12.0. It does not say what the agent looked up on its own with `searchMemories`.
+The last words of each reply carry `recalledFactIds`, the ids of those facts, best match first. The closing `done` event of `POST /api/chat` carries the same list. An empty list means that nothing was recalled. It also stays empty for a reply of a release up to 0.12.0. It does not say what the agent looked up on its own with `searchMemories`. The console chat shows these facts under each reply, see xref:console.adoc[Console].
 
 Only the ids are kept, with the message, and the model never sees them. A fact you deleted since then answers `404`. When a conversation is compacted, the ids go together with the messages.
 

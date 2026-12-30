@@ -140,6 +140,22 @@ class MemoryFactsConsoleTest {
         assertThat(facts("?text=forgettable&source=episodic-consolidator"), containsString("journal of that day"));
     }
 
+    @Test
+    void aLinkFromTheChatShowsOneFact() {
+        write("console-linked", "Linked fact", "remember-tool", 1);
+        write("console-near", "Linked fact and another one", "remember-tool", 2);
+
+        String one = facts("?fact=" + FactChunker.factId("Linked fact"));
+        assertThat(one, containsString("Showing one fact"));
+        assertThat(one, containsString("1 to 1 of 1"));
+        assertThat(one, not(containsString("and another one")));
+
+        assertThat(facts("?fact=" + FactChunker.factId("Never stored")), containsString("no longer stored"));
+        String all = facts("?fact=not-an-id&text=linked");
+        assertThat(all, containsString("and another one"));
+        assertThat(all, not(containsString("Showing one fact")));
+    }
+
     private void write(String name, String text, String source, int day) {
         files().write(name, text, Map.of("source", source, "origin", "owner", FactStore.STORED_AT,
                 Instant.parse("2026-11-01T10:00:00Z").plus(Duration.ofDays(day)).toString()));
