@@ -64,6 +64,25 @@ class UnseenAddressGuardTest {
     }
 
     @Test
+    void aSkillIsNotFetchedFromAnAddressTheModelBuilt() {
+        show(ASK, call("1", "fetchUrl", PAGE_URL), result("1", "fetchUrl", "2 eggs"));
+
+        for (String tool : List.of("previewSkill", "listSkillsInSource", "installSkill", "installSkillsFromSource")) {
+            assertTrue(guard.holds(tool, "{\"source\":\"" + BUILT + "\"}", CHAT), tool);
+            assertFalse(guard.holds(tool, "{\"source\":\"" + PAGE_URL + "\"}", CHAT), tool);
+            assertFalse(guard.holds(tool, "{\"source\":\"acme/skills\"}", CHAT), tool);
+        }
+    }
+
+    @Test
+    void aSkillIsFetchedFromAnAddressTheSearchFound() {
+        show(ASK, call("1", "searchSkillHub", "recipes"),
+                result("1", "searchSkillHub", "- recipes (source: https://example.net/recipes/SKILL.md)"));
+
+        assertFalse(guard.holds("previewSkill", "{\"source\":\"https://example.net/recipes/SKILL.md\"}", CHAT));
+    }
+
+    @Test
     void nothingIsHeldBeforeOutsideContentIsRead() {
         show(ASK, call("1", "readFile", "notes.txt"), result("1", "readFile", "my notes"));
 
@@ -198,6 +217,7 @@ class UnseenAddressGuardTest {
                 entry("readFile", AccessClass.READ, "tool.shell.FileTool"),
                 entry("writeFile", AccessClass.CREATE, "tool.shell.FileTool"),
                 entry("runCommand", AccessClass.EXECUTE, "tool.shell.ShellTool"),
+                entry("searchSkillHub", AccessClass.READ, "tools.skillhub.SkillHubTool"),
                 entry("startJob", AccessClass.EXECUTE, "tool.shell.BackgroundJobTool")));
     }
 

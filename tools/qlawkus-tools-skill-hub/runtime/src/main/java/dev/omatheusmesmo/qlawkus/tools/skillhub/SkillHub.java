@@ -41,6 +41,14 @@ public interface SkillHub {
      */
     List<SkillCandidate> discover(String source);
 
+    /**
+     * Reads one skill through the same checks as an install, and saves nothing.
+     *
+     * @param skill which one, when the source holds several, else {@code null}
+     * @param script the path of a script file to read too, or {@code null}
+     */
+    SkillPreview preview(String source, String skill, String script);
+
     /** Fetches (unless already read) and saves one candidate from {@link #discover(String)}. */
     Skill installCandidate(SkillCandidate candidate);
 

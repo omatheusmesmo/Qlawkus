@@ -17,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -268,18 +269,40 @@ public class HttpSkillHub implements SkillHub {
     }
 
     @Override
+    public SkillPreview preview(String source, String skill, String script) {
+        try {
+            SkillSource parsed = SkillSourceParser.parse(source);
+            String trimmed = source.strip();
+            Fetched fetched = skill == null ? singleContent(parsed, trimmed)
+                    : contentOf(SkillSelection.one(discover(trimmed), skill, trimmed));
+            return new SkillPreview(
+                    SkillMarkdown.parse(fetched.content(), skill == null ? deriveName(parsed, trimmed) : skill),
+                    fetched.scripts().stream().map(SkillScript::path).toList(),
+                    Optional.ofNullable(script).map(path -> withContent(fetched.scripts(), path)));
+        } catch (RuntimeException e) {
+            Log.warnf("Skill preview failed for source '%s': %s", source, e.getMessage());
+            throw e;
+        }
+    }
+
+    private SkillScript withContent(List<SkillScript> scripts, String path) {
+        SkillScript script = scripts.stream().filter(file -> file.path().equals(path)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("'" + path + "' is not a script of this skill. It has: "
+                        + scripts.stream().map(SkillScript::path).collect(Collectors.joining(", ")) + "."));
+        return new SkillScript(path, script.location(), read(script));
+    }
+
+    @Override
     public Skill installCandidate(SkillCandidate candidate) {
         return installCandidate(candidate, null);
     }
 
     private Skill installCandidate(SkillCandidate candidate, String expectedName) {
         try {
-            String content = candidate.content() != null
-                    ? candidate.content()
-                    : downloadText(candidate.location(), config.maxSkillBytes());
-            return saveWithScripts(SkillMarkdown.parse(content, candidate.name()),
+            Fetched fetched = contentOf(candidate);
+            return saveWithScripts(SkillMarkdown.parse(fetched.content(), candidate.name()),
                     new SkillOrigin(candidate.source(), candidate.name(), System.currentTimeMillis()), expectedName,
-                    candidate.scripts());
+                    fetched.scripts());
         } catch (RuntimeException e) {
             Log.warnf("Skill install failed for candidate '%s' from '%s': %s", candidate.name(), candidate.source(),
                     e.getMessage());
@@ -311,6 +334,11 @@ public class HttpSkillHub implements SkillHub {
         }
     }
 
+    private Fetched contentOf(SkillCandidate candidate) {
+        return new Fetched(candidate.content() != null ? candidate.content()
+                : downloadText(candidate.location(), config.maxSkillBytes()), candidate.scripts());
+    }
+
     private Fetched singleContent(SkillSource parsed, String source) {
         return switch (parsed) {
             case FileSource file -> new Fetched(downloadText(file.url(), config.maxSkillBytes()));
@@ -338,11 +366,13 @@ public class HttpSkillHub implements SkillHub {
             return files;
         }
         for (SkillScript script : scripts) {
-            files.put(script.path(), script.content() != null
-                    ? script.content()
-                    : download(script.location(), config.scripts().maxBytes()));
+            files.put(script.path(), read(script));
         }
         return files;
+    }
+
+    private byte[] read(SkillScript script) {
+        return script.content() != null ? script.content() : download(script.location(), config.scripts().maxBytes());
     }
 
     /**
@@ -446,8 +476,8 @@ public class HttpSkillHub implements SkillHub {
     private SkillCandidate onlyCandidate(List<SkillCandidate> found, String source) {
         if (found.size() != 1) {
             throw new IllegalStateException("'" + source + "' holds " + found.size() + " skills, so it cannot be "
-                    + "installed in one go. List them with listSkillsInSource and install the ones you want with "
-                    + "installSkillsFromSource.");
+                    + "installed in one go. List them with listSkillsInSource, then read one with previewSkill and install the "
+                    + "ones you want with installSkillsFromSource.");
         }
         return found.get(0);
     }

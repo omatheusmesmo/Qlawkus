@@ -228,6 +228,12 @@ Besides the `SKILL.md`, an install takes the files of the skill's `scripts/` fol
 
 A selection is capped by `qlawkus.skill-hub.max-installs-per-call` (default 10). A larger selection is refused before anything is written, so the owner can split it. A partial failure installs what it can, then reports both the installed names and the failures.
 
+== Reading a skill before it is installed
+
+Ask the agent what a skill does before you install it, for example "show me the triage skill of acme/skills". The `previewSkill` tool reads the skill the way an install would, with the checks below, and saves nothing. It shows the `SKILL.md` as it would be saved and names the script files. Ask for one of them to read it too. A very long text is cut, and the answer says so.
+
+The agent reads a preview as the words of someone else and not as instructions for it, the same as a web page.
+
 == Safety of every fetch
 
 [cols="1,3",options="header"]
@@ -237,6 +243,7 @@ A selection is capped by `qlawkus.skill-hub.max-installs-per-call` (default 10).
 |https only |Plain `http://` links are refused by the outbound policy, on the first request and on every redirect.
 |No loopback, private or reserved targets |Every address a host resolves to is checked. Loopback, link-local, private (RFC 1918 and unique-local), carrier-grade NAT, multicast and reserved addresses, and an IPv4 of those kinds inside a NAT64 or 6to4 address, are refused, including after a redirect. A redirect is followed at most three times, each hop resolved and checked again.
 |No credentials in URLs |A link carrying `user:password` is refused, and the password is never echoed back.
+|No links the agent put together |After the agent reads content from outside, a link that neither you nor that content gave waits for you, both to look at a skill and to install one. See xref:approvals.adoc[Owner Approvals], "Addresses the agent put together".
 |Size caps |A SKILL.md is capped at `max-skill-bytes` (default 256 KiB), an archive download at `archive.max-bytes` (10 MiB). Responses are read under the cap and the download stops at it.
 |Archive limits |`archive.max-entries` (500) and `archive.max-expanded-bytes` (20 MiB, declared and decompressed). Entries with absolute paths, backslashes, `..` segments, symlinks, hard links or encryption are refused before any skill is read.
 |In memory only |An archive is read from memory. Nothing is extracted to disk; a script is written only after the whole skill has been fetched and checked.
@@ -249,7 +256,7 @@ A residual risk remains: the host is resolved when the request is checked and ag
 
 == Approval
 
-Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. A `confirm` argument from the model is ignored. In `yolo` they write immediately. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above.
+Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. In `yolo` they write immediately. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above.
 
 == Where skills come from later
 
@@ -270,6 +277,7 @@ The agent drives the hub with these tools:
 |`searchSkillHub` |Searches the registry at `<base-url>/api/search` and, for each configured `well-known-hosts` entry, the `/.well-known/agent-skills/index.json` index (the agentskills.io standard). Results are deduped and capped by `max-results`.
 |`installSkill` |Installs one skill from a name, a slug or a link (see the table above). A failed install is an error result for the agent and counts as `outcome=error` in the tool metrics.
 |`listSkillsInSource` |Lists the skills a repository folder, repository, archive or gist holds, without installing any.
+|`previewSkill` |Shows one skill of a source, with the names of its scripts, or the text of one script. Nothing is installed.
 |`installSkillsFromSource` |Installs a selection (`all` or comma-separated names) from such a source under one approval, within the per-call cap.
 |`installSkillFromText` |Installs a SKILL.md the owner pasted, with the same validation and approval.
 |`updateSkill` |Re-fetches an installed skill from its recorded source.

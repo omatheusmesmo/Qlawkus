@@ -59,7 +59,11 @@ public class UnseenAddressGuard {
     /** The kind of the block that holds a chat message of someone other than the owner. */
     public static final String CHAT_MESSAGE = "message";
 
-    private static final Set<String> PAGES = Set.of("webfetch", "websearch");
+    /** The tools that download from an address, where a built one could carry something to its owner. */
+    private static final Set<String> DOWNLOADS = Set.of(FETCH, "previewSkill", "listSkillsInSource", "installSkill",
+            "installSkillsFromSource");
+
+    private static final Set<String> PAGES = Set.of("webfetch", "websearch", "skillhub");
     private static final Pattern ADDRESS = Pattern.compile("https?://[^\\s\"'<>|;`\\\\]+", Pattern.CASE_INSENSITIVE);
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -80,7 +84,7 @@ public class UnseenAddressGuard {
 
     /** Whether this call has to wait for the owner because of an address in its arguments. */
     public boolean holds(String toolName, String arguments, Object memoryId) {
-        boolean linksCount = FETCH.equals(toolName) || HANDOVERS.contains(toolName);
+        boolean linksCount = DOWNLOADS.contains(toolName) || HANDOVERS.contains(toolName);
         if (!enabled || !linksCount && access.classOf(toolName) != AccessClass.EXECUTE) {
             return false;
         }

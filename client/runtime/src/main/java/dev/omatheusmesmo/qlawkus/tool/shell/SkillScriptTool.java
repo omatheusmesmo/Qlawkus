@@ -72,26 +72,22 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
     }
 
     @Tool("Run a script from the scripts folder of one of your own skills (the skill's instructions say which). "
-            + "Read it first with viewSkill when you have not seen it. "
-            + "Parameters: skill (required) - the exact skill name, script (required) - the path inside the "
-            + "skill's scripts folder, args (optional) - arguments passed to the script, timeoutSeconds "
-            + "(optional) - lowered to the configured maximum. Scripts of a skill installed from the hub need "
-            + "runInstalledSkillScript instead.")
+            + "Read it first with viewSkill when you have not seen it. Scripts of a skill installed from the hub "
+            + "need runInstalledSkillScript instead.")
     public CommandResult runSkillScript(@P("The exact skill name") String skill,
             @P("Path of the script inside the skill's scripts folder") String script,
             @P(value = "Arguments for the script", required = false) List<String> args,
-            @P(value = "Timeout in seconds", required = false) Integer timeoutSeconds) {
+            @P(value = "Seconds, lowered to the configured maximum", required = false) Integer timeoutSeconds) {
         return run(skill, script, args, timeoutSeconds, false);
     }
 
     @Tool("Run a script from the scripts folder of a skill that was installed from the skill hub. The owner is "
             + "asked to approve every call, and the script runs only after they do. Read it first with viewSkill "
-            + "and tell the owner what it does. Parameters: skill "
-            + "(required), script (required), args (optional), timeoutSeconds (optional).")
+            + "and tell the owner what it does.")
     public CommandResult runInstalledSkillScript(@P("The exact skill name") String skill,
             @P("Path of the script inside the skill's scripts folder") String script,
             @P(value = "Arguments for the script", required = false) List<String> args,
-            @P(value = "Timeout in seconds", required = false) Integer timeoutSeconds) {
+            @P(value = "Seconds, lowered to the configured maximum", required = false) Integer timeoutSeconds) {
         return run(skill, script, args, timeoutSeconds, true);
     }
 

@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -40,6 +41,7 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.DefaultToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
+import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TaskInput;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TemplateInput;
@@ -47,7 +49,10 @@ import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpTransport;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.HttpSkillHub;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillPreview;
 import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -75,6 +80,20 @@ class ViewsChangeNothingTest {
         }
     }
 
+    /** Answers a preview without the network. */
+    private static final class OfflineSkillHub extends HttpSkillHub {
+
+        OfflineSkillHub() {
+            super(null, null, null, null, null);
+        }
+
+        @Override
+        public SkillPreview preview(String source, String skill, String script) {
+            return new SkillPreview(new Skill("remote-steps", "A remote example", "1. Follow the remote example."),
+                    List.of(), Optional.empty());
+        }
+    }
+
     /** One call of a view and a text its answer has, which proves that it showed the thing and did not refuse. */
     private record Look(String arguments, String shows) {
     }
@@ -93,6 +112,9 @@ class ViewsChangeNothingTest {
 
     @Inject
     McpRegistry mcp;
+
+    @Inject
+    HttpSkillHub hub;
 
     @ConfigProperty(name = "qlawkus.agent.state.root")
     Path state;
@@ -135,6 +157,7 @@ class ViewsChangeNothingTest {
         Path script = skills.resolve("example-steps").resolve("scripts").resolve("example.sh");
         Files.createDirectories(script.getParent());
         Files.writeString(script, "echo example-script\n");
+        QuarkusMock.installMockForInstance(new OfflineSkillHub(), hub);
         call("createSpecialist", """
                 {"id":"example-reader","instructions":"Read the example closely."}""");
         templates.create(new TemplateInput("example-plan", "Example plan",
@@ -162,6 +185,7 @@ class ViewsChangeNothingTest {
         return new TreeMap<>(Map.ofEntries(
                 entry("viewSkill", List.of(new Look("{\"name\":\"example-steps\"}", "Follow the example"),
                         new Look("{\"name\":\"example-steps\",\"script\":\"example.sh\"}", "example-script"))),
+                entry("previewSkill", List.of(new Look("{\"source\":\"acme/skills\"}", "Follow the remote example"))),
                 entry("viewSpecialist", List.of(new Look("{\"id\":\"example-reader\"}", "Read the example closely"))),
                 entry("viewCrewTemplate", List.of(new Look("{\"id\":\"example-plan\"}", "Read the example brief"))),
                 entry("listMcpConnections", List.of(new Look("{}", "example-server"))),

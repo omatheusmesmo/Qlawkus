@@ -678,6 +678,37 @@ class HttpSkillHubTest {
     }
 
     @Test
+    void preview_readsWhatAnInstallWouldSaveAndSavesNothing() throws Exception {
+        server.stubFor(get(urlPathEqualTo("/skills.zip")).willReturn(aResponse().withStatus(200)
+                .withBody(zip(file("one/SKILL.md", skillMarkdown("one", "First")), file("one/scripts/run.sh", "echo one"),
+                        file("two/SKILL.md", skillMarkdown("two", "Second"))))));
+        HttpSkillHub hub = hub(Optional.empty());
+        String source = baseUrl() + "/skills.zip";
+
+        SkillPreview seen = hub.preview(source, "one", null);
+        assertEquals("First", seen.skill().description());
+        assertEquals(List.of("run.sh"), seen.scripts());
+        assertTrue(seen.script().isEmpty());
+        assertEquals("echo one", text(hub.preview(source, "one", "run.sh").script().orElseThrow().content()));
+
+        assertThrows(IllegalArgumentException.class, () -> hub.preview(source, "one", "../SKILL.md"));
+        assertThrows(IllegalArgumentException.class, () -> hub.preview(source, "three", null));
+        assertThrows(IllegalStateException.class, () -> hub.preview(source, null, null), "it holds two");
+        assertTrue(store.saved.isEmpty());
+        assertTrue(store.scripts.isEmpty());
+    }
+
+    @Test
+    void preview_passesTheSameChecksAsAnInstall() {
+        assertThrows(IllegalArgumentException.class,
+                () -> productionPolicyHub().preview(baseUrl() + "/one/SKILL.md", null, null));
+        server.stubFor(get(urlPathEqualTo("/big/SKILL.md"))
+                .willReturn(aResponse().withStatus(200).withBody(skillMarkdown("big", "x".repeat(400)))));
+        assertThrows(SkillLimitException.class,
+                () -> hubWithSkillCap(200).preview(baseUrl() + "/big/SKILL.md", null, null));
+    }
+
+    @Test
     void install_saysSoWhenTheScriptsCouldNotBeWritten() throws Exception {
         server.stubFor(get(urlPathEqualTo("/one.zip")).willReturn(aResponse().withStatus(200)
                 .withBody(zip(file("triage/SKILL.md", skillMarkdown("triage", "Triage")),

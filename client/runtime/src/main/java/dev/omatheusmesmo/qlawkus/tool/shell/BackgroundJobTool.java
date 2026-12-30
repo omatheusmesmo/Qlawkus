@@ -61,8 +61,7 @@ public class BackgroundJobTool implements ApprovalSummary, FollowUpTools {
     @Tool("Start a shell command as a background job and return at once with its id, instead of waiting for it. "
             + "Use it for builds, test runs and anything that can take longer than the shell limit; the command "
             + "keeps running after this turn ends. Come back with jobStatus and jobOutput, and do not poll in a "
-            + "loop: read the output when you need it. Parameters: command (required), workdir (optional, inside "
-            + "the workspace), label (a short name to recognise the job).")
+            + "loop: read the output when you need it.")
     @ToolAccess(AccessClass.EXECUTE)
     public JobInfo startJob(
             @P("The shell command to run in the background") String command,

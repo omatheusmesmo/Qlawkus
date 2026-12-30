@@ -64,6 +64,7 @@ mcpAuthorizationStatus	READ	DECLARED	own	stays
 modifyEmailLabels	UPDATE	DECLARED	own	stays
 noteToCrew	UPDATE	DECLARED	own	stays
 openToolkit	READ	DECLARED	own	stays
+previewSkill	READ	DECLARED	outside	stays	view of remote skill
 proposeCrewTemplate	READ	DECLARED	own	stays
 proposePermissionChange	READ	DECLARED	own	stays
 publishSkill	CREATE	DECLARED	own	leaves

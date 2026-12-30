@@ -30,17 +30,21 @@ final class SkillSelection {
         }
         List<SkillCandidate> selected = new ArrayList<>();
         for (String want : wanted) {
-            SkillCandidate match = found.stream()
-                    .filter(c -> c.name().toLowerCase(Locale.ROOT).equals(want))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("'" + want + "' is not a skill in '" + source
-                            + "'. It holds: " + found.stream().map(SkillCandidate::name).collect(Collectors.joining(", "))
-                            + "."));
+            SkillCandidate match = one(found, want, source);
             if (!selected.contains(match)) {
                 selected.add(match);
             }
         }
         return selected;
+    }
+
+    static SkillCandidate one(List<SkillCandidate> found, String name, String source) {
+        return found.stream()
+                .filter(candidate -> candidate.name().equalsIgnoreCase(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("'" + name + "' is not a skill in '" + source
+                        + "'. It holds: " + found.stream().map(SkillCandidate::name).collect(Collectors.joining(", "))
+                        + "."));
     }
 
     /**
