@@ -78,11 +78,9 @@ public class FileTool implements ApprovalSummary {
      * arguments, because what it turns off happens after this method returned.
      */
     @ViewOf("file")
-    @Tool("Read a file's content within the workspace. " +
-            "Parameters: path (required) — file path relative to workspace root. " +
-            "Optional offset is the first line (1-indexed); limit is the maximum lines, default 2000. " +
-            "Providing either returns numbered lines and a continuation offset when more remain. " +
-            "Long lines are marked as truncated. Omit both for the original full-file content. " +
+    @Tool("Read a file within the workspace; path is relative to its root. Without offset and limit the whole file " +
+            "comes back. With either, up to limit lines (default 2000) come numbered, with a continuation offset when " +
+            "more remain, and long lines are marked as truncated. " +
             "Binary files return an error. Reads obey the configured read-size limit (default 5MB). " +
             "A repeated read whose text is still in the conversation returns a short note instead of the text.")
     public FileResult readFile(String path,
@@ -145,9 +143,7 @@ public class FileTool implements ApprovalSummary {
     }
 
     @Tool("Write content to a file within the workspace, creating parent directories if needed. " +
-            "Refuses to overwrite files larger than max-write-size (default 10MB). " +
-            "Parameters: path (required) — file path relative to workspace root, " +
-            "content (required) — the text content to write")
+            "The path is relative to its root. Refuses to overwrite files larger than max-write-size (default 10MB).")
     public FileResult writeFile(String path, String content) {
         ConfinedPath confined = workspaceConfinement.confine(path);
         if (confined.blocked()) {

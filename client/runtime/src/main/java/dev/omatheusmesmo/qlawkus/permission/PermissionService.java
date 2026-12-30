@@ -370,6 +370,13 @@ public class PermissionService {
                 : policy.configured().preset(), defaults, groups, tools);
     }
 
+    /** The tools that wait for the owner although the matrix allows them, in name order. */
+    public List<String> askedDespiteTheMatrix() {
+        return policy.matrix().tools().stream()
+                .filter(tool -> policy.levelOf(tool) == PermissionLevel.ALLOW && approvalReasons.reasonFor(tool).isPresent())
+                .toList();
+    }
+
     /** Every recorded change, newest first. */
     public List<PermissionAuditEntry> audit() {
         return audit.list();

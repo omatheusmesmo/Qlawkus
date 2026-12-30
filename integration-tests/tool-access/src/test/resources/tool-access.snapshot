@@ -120,6 +120,7 @@ updateUserProfile	UPDATE	INFERRED	own	stays	outlives the turn
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
 viewCrewTemplate	READ	DECLARED	own	stays	view of crew template
+viewPermissions	READ	DECLARED	own	stays	view of permissions
 viewRoutines	READ	DECLARED	own	stays	view of routine
 viewSkill	READ	DECLARED	own	stays	not gated	view of skill
 viewSpecialist	READ	DECLARED	own	stays	view of specialist

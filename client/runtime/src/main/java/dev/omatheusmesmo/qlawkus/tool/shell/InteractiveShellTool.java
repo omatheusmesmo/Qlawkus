@@ -39,10 +39,9 @@ public class InteractiveShellTool implements FollowUpTools {
 
     @Tool("Start an interactive PTY session (e.g. bash, python REPL, docker exec). "
             + "Returns a sessionId for use with readSession/sendInput/closeSession. "
-            + "Parameters: command (optional) — the command to run (defaults to system shell), "
-            + "workdir (optional) — working directory (defaults to workspace root), "
-            + "prompts (optional) — comma-separated RE2 regex patterns (no back-references or lookaround) to detect shell prompts (e.g. \"[#$>] \",\">>> \"). "
-            + "readSession will include promptDetected=true when a prompt pattern matches.")
+            + "The command defaults to the system shell and workdir to the workspace root. "
+            + "prompts are comma-separated RE2 regex patterns (no back-references or lookaround) of shell prompts "
+            + "(e.g. \"[#$>] \",\">>> \"); readSession says promptDetected=true when one matches.")
     public String startSession(String command, String workdir, String prompts) {
         try {
             List<String> promptList = (prompts != null && !prompts.isBlank())

@@ -70,6 +70,7 @@ class ToolAccessSnapshotTest {
             entry("scheduled task", Set.of("scheduleTask", "cancelScheduledTask")),
             entry("routine", Set.of()),
             entry("heartbeat", Set.of("configureHeartbeat")),
+            entry("permissions", Set.of()),
             entry("MCP connection", Set.of("configureMcpConnection", "removeMcpConnection", "authorizeMcpConnection",
                     "disconnectMcpAuthorization")),
             entry("file", Set.of("writeFile", "editFile", "applyPatch", "deleteFile", "makeDirectory", "registerArtifact",

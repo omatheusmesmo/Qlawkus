@@ -130,10 +130,8 @@ public class ShellTool implements ApprovalSummary {
     }
 
     @Tool("Run a shell command and return structured results: stdout, stderr, exit code, and duration. " +
-            "Parameters: command (required) — the shell command to execute, " +
-            "workdir (optional) — explicit working directory override. Omit it to run in the configured workspace. " +
-            "Run pwd without workdir to find the actual workspace path if needed. " +
-            "timeoutSeconds (optional) — execution timeout in seconds (omit to run indefinitely until completion)")
+            "Omit workdir to run in the configured workspace; pwd then tells its actual path. " +
+            "Omit timeoutSeconds to run until completion.")
     public CommandResult runCommand(String command, String workdir, Integer timeoutSeconds) {
         long start = System.currentTimeMillis();
         String loggable = secretRedactor.redact(command);
