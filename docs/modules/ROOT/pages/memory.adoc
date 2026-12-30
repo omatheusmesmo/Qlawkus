@@ -134,6 +134,10 @@ All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
 
+On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
+
+In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, corrects or forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
+
 === Correcting one fact
 
 [source,bash]
@@ -182,9 +186,25 @@ The last words of each reply carry `recalledFactIds`, the ids of those facts, be
 
 Only the ids are kept, with the message, and the model never sees them. A fact you deleted since then answers `404`. When a conversation is compacted, the ids go together with the messages.
 
-On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
+=== Say whether a reply helped
 
-In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, corrects or forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
+Mark a reply as helpful or not, with a note if you like:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -X PUT -H 'Content-Type: application/json' \
+  -d '{"rating": "not_helpful", "note": "It used the old address."}' \
+  http://localhost:8080/api/sessions/<sessionId>/turns/<turnId>/feedback
+----
+
+`rating` is `helpful` or `not_helpful`. The note holds up to 500 characters, and a secret in it is masked before it is stored. The `turnId` is on the last words of each reply in `GET /api/sessions/{id}/messages`, next to the `feedback` it has, and in the `session` event that opens the stream of `POST /api/chat`.
+
+* `PUT` again replaces the mark. `GET` on the same path reads it, and `DELETE` removes it.
+* `GET /api/admin/feedback` lists the marks of every session, the one changed last first. `?rating=` and `?since=` (a moment such as `2026-12-30T00:00:00Z`) narrow it, and `?limit=` sets how many (50 by default, at most 200).
+
+A mark also keeps the ids of the facts recalled for the reply and the names of the skills it loaded, never the text of the conversation. So it can only be made while the conversation still holds the reply, and answers `404` after that. Once made it stays: it survives a restart, a compaction and the close of the session, and can still be changed. It goes with a purge of all memory and when the closed session is removed (`qlawkus.agent.session.closed-retention-days`). A reply stored before this feature has no `turnId` and cannot be marked.
+
+Nothing acts on a mark by itself: the agent does not see it and it changes no memory or skill. Marks are stored like the rest of the memory: one file each in `<state root>/feedback` on the files backend, the `reply_feedback` table (migration `V17`) on Postgres, and both on hybrid, where the files decide.
 
 == Storage backends
 

@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -47,7 +48,8 @@ class CognitionReadinessPolicyTest {
     private final SkillsConfig skillsConfig = mock(SkillsConfig.class);
     private final CognitionReadinessCheck check = new CognitionReadinessCheck(soulStore, userProfileStore, skillStore,
             workingMemoryStore, factStore, episodicStore, mock(ScheduledTaskStore.class), ownerChatStore, sessionStore,
-            mock(DurableTaskStateStore.class), skillsConfig, approvalStore, mock(JournalDays.class));
+            mock(DurableTaskStateStore.class), mock(FeedbackStore.class), skillsConfig, approvalStore,
+            mock(JournalDays.class));
 
     @BeforeEach
     void enableSkills() {

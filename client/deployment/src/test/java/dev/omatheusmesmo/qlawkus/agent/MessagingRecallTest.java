@@ -97,6 +97,20 @@ class MessagingRecallTest {
     }
 
     @Test
+    void everyTurnIsStoredWithItsOwnIdWithOrWithoutAFact() {
+        String conversation = "recall-" + UUID.randomUUID();
+
+        runner.chat(conversation, "where is my dentist?");
+        facts.purgeAll();
+        runner.chat(conversation, "thanks");
+
+        List<String> turns = messages.getMessages(conversation).stream().filter(UserMessage.class::isInstance)
+                .map(message -> TurnId.of((UserMessage) message).orElseThrow()).toList();
+        assertEquals(2, turns.stream().filter(TurnId::isValid).distinct().count());
+        assertFalse(sent().contains(turns.getFirst()), "the id is for the owner and costs no tokens");
+    }
+
+    @Test
     void aCrewWorkerIsShownNoFactItsTaskDidNotShare() {
         runner.chat(ConversationId.CREW_PREFIX + UUID.randomUUID(), "find the room of the dentist");
 

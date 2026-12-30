@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -67,6 +68,7 @@ public class CognitionReadinessCheck implements HealthCheck {
     private final OwnerChatStore ownerChatStore;
     private final SessionStore sessionStore;
     private final DurableTaskStateStore durableTaskStateStore;
+    private final FeedbackStore feedbackStore;
     private final SkillsConfig skillsConfig;
     private final ApprovalStore approvalStore;
     private final JournalDays journalDays;
@@ -75,8 +77,8 @@ public class CognitionReadinessCheck implements HealthCheck {
     public CognitionReadinessCheck(SoulStore soulStore, UserProfileStore userProfileStore, SkillStore skillStore,
             WorkingMemoryStore workingMemoryStore, FactStore factStore, EpisodicStore episodicStore,
             ScheduledTaskStore scheduledTaskStore, OwnerChatStore ownerChatStore, SessionStore sessionStore,
-            DurableTaskStateStore durableTaskStateStore, SkillsConfig skillsConfig, ApprovalStore approvalStore,
-            JournalDays journalDays) {
+            DurableTaskStateStore durableTaskStateStore, FeedbackStore feedbackStore, SkillsConfig skillsConfig,
+            ApprovalStore approvalStore, JournalDays journalDays) {
         this.soulStore = soulStore;
         this.userProfileStore = userProfileStore;
         this.skillStore = skillStore;
@@ -87,6 +89,7 @@ public class CognitionReadinessCheck implements HealthCheck {
         this.ownerChatStore = ownerChatStore;
         this.sessionStore = sessionStore;
         this.durableTaskStateStore = durableTaskStateStore;
+        this.feedbackStore = feedbackStore;
         this.skillsConfig = skillsConfig;
         this.approvalStore = approvalStore;
         this.journalDays = journalDays;
@@ -115,6 +118,7 @@ public class CognitionReadinessCheck implements HealthCheck {
         learning.put("ownerChats", ownerChatStore::verifyWritable);
         learning.put("sessions", sessionStore::verifyWritable);
         learning.put("taskState", durableTaskStateStore::verifyWritable);
+        learning.put("feedback", feedbackStore::verifyWritable);
         if (skills) {
             learning.put("skills", skillStore::verifyWritable);
         }

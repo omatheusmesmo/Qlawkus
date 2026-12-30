@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.UncheckedIOException;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 
 class SessionRetentionTest {
@@ -33,12 +35,14 @@ class SessionRetentionTest {
     @Test
     void purgeContinuesAfterForgetRecordedIOException() {
         Instant old = Instant.now().minus(40, ChronoUnit.DAYS);
+        FeedbackStore feedback = mock(FeedbackStore.class);
         RecordingStore store = new RecordingStore(
                 List.of(closed("keep-fail", old), closed("purge-ok", old)));
 
-        new SessionRetention(config, store).purgeClosedSessions();
+        new SessionRetention(config, store, feedback).purgeClosedSessions();
 
         assertEquals(List.of("keep-fail", "purge-ok"), store.forgotten);
+        verify(feedback).deleteByConversation("purge-ok");
     }
 
     private static Session closed(String id, Instant closedAt) {

@@ -44,6 +44,7 @@ public final class AgentTurn {
     private static final ThreadLocal<AgentTurn> BOUND = new ThreadLocal<>();
     private static final Map<String, AgentTurn> OPEN = new ConcurrentHashMap<>();
 
+    private final String id;
     private final String conversation;
     private final String channel;
     private final String workload;
@@ -61,7 +62,9 @@ public final class AgentTurn {
     private volatile String tier;
     private volatile String request;
 
-    private AgentTurn(String conversation, String channel, String workload, boolean streamed, AgentReplyStyle replyStyle) {
+    private AgentTurn(String id, String conversation, String channel, String workload, boolean streamed,
+            AgentReplyStyle replyStyle) {
+        this.id = id;
         this.conversation = conversation;
         this.channel = channel;
         this.workload = workload;
@@ -78,9 +81,19 @@ public final class AgentTurn {
     }
 
     public static AgentTurn open(String conversation, String channel, boolean streamed, AgentReplyStyle replyStyle) {
-        AgentTurn turn = new AgentTurn(conversation, channel, WorkloadContext.current(), streamed, replyStyle);
+        return open(TurnId.next(), conversation, channel, streamed, replyStyle);
+    }
+
+    /** Opens a turn whose id the caller already gave out. */
+    static AgentTurn open(String id, String conversation, String channel, boolean streamed, AgentReplyStyle replyStyle) {
+        AgentTurn turn = new AgentTurn(id, conversation, channel, WorkloadContext.current(), streamed, replyStyle);
         OPEN.put(conversation, turn);
         return turn;
+    }
+
+    /** What names this turn, see {@link TurnId}. */
+    public String id() {
+        return id;
     }
 
     /** The channel a turn arrived on: the messaging provider when one delivers it, else REST. */

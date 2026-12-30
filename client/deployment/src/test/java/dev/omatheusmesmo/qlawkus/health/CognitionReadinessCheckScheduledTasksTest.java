@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -39,7 +40,7 @@ class CognitionReadinessCheckScheduledTasksTest {
     private final CognitionReadinessCheck check = new CognitionReadinessCheck(mock(SoulStore.class),
             mock(UserProfileStore.class), mock(SkillStore.class), mock(WorkingMemoryStore.class), mock(FactStore.class),
             mock(EpisodicStore.class), scheduledTaskStore, ownerChatStore, sessionStore, mock(DurableTaskStateStore.class),
-            mock(SkillsConfig.class), approvalStore, mock(JournalDays.class));
+            mock(FeedbackStore.class), mock(SkillsConfig.class), approvalStore, mock(JournalDays.class));
 
     @Test
     void aTaskStoreThatCannotWriteIsDegradedAndTheInstanceStaysUp() {

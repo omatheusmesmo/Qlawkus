@@ -121,6 +121,16 @@ class ApiResourceToolEventsTest {
     }
 
     @Test
+    void theTurnTheSessionEventNamesIsTheOneTheOwnerMarks() {
+        JsonNode session = json(chat("{\"message\": \"load the skill\"}").getFirst());
+
+        given().auth().basic("qlawkus", "qlawkus-test").contentType("application/json").body("{\"rating\": \"helpful\"}")
+                .when().put("/api/sessions/" + session.get("id").asString() + "/turns/" + session.get("turnId").asString()
+                        + "/feedback")
+                .then().statusCode(200);
+    }
+
+    @Test
     void previewIsTheDefaultAndTruncatesArgumentsToFortyCharacters() {
         JsonNode start = json(chat("{\"message\": \"load the skill\"}").get(1));
 
