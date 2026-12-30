@@ -137,7 +137,7 @@ public class CognitionReconciler {
         long toFiles = 0;
         if (direction.toPg()) {
             for (FactRecord fact : files.loadAll()) {
-                if (embeddingRepository.existsByContent(fact.content())) {
+                if (embeddingRepository.existsByContent(fact.content()) || !files.exists(fact.id())) {
                     continue;
                 }
                 try {
@@ -158,7 +158,8 @@ public class CognitionReconciler {
                 Map<String, String> metadata = parseMetadata(row.metadataJson());
                 String hash = FactChunker.factHash(row.text());
                 String id = idOf(metadata.get(FactChunker.FACT_HASH), row.text());
-                if (!files.exists(id) && onDisk.add(hash)) {
+                if (!files.exists(id) && onDisk.add(hash)
+                        && embeddingRepository.fact(FactChunker.factId(row.text())).isPresent()) {
                     files.write(id, row.text(), cleanMetadata(metadata));
                     toFiles++;
                 }

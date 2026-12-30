@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,25 @@ class HybridFactStoreTest {
         store.store("already known", source(MemorySource.REMEMBER_TOOL));
 
         assertEquals(0, markdownFileCount());
+    }
+
+    @Test
+    void aFactDeletedWhileItIsEmbeddedIsNotWritten() throws IOException {
+        AtomicReference<HybridFactStore> store = new AtomicReference<>();
+        List<Boolean> deleted = new ArrayList<>();
+        store.set(new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                deleted.add(store.get().delete(FactChunker.factId("Lives in Lisbon")));
+                return super.embedAll(segments);
+            }
+        }, new InMemoryEmbeddingStore<>(), new FakeRepo(), new RecordingWriteProbe(), JSON));
+
+        store.get().store("Lives in Lisbon", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(List.of(true), deleted);
+        assertEquals(0, markdownFileCount());
+        assertEquals(List.of(), store.get().search("Lives in Lisbon", 10, 0.0));
     }
 
     @Test
@@ -153,6 +173,11 @@ class HybridFactStoreTest {
         @Override
         public boolean existsByContent(String content) {
             return exists;
+        }
+
+        @Override
+        public boolean deleteFact(String id) {
+            return false;
         }
 
         @Override

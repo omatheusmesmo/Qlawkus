@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
@@ -21,11 +22,14 @@ import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkus.logging.Log;
@@ -80,14 +84,15 @@ public class HybridFactStore implements FactStore {
     }
 
     @Override
-    public void store(String content, Map<String, Object> metadata) {
+    public void store(String text, Map<String, Object> metadata) {
+        String content = text.strip();
         if (embeddingRepository.existsByContent(content)) {
             Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
             return;
         }
         Map<String, String> base = stringify(metadata);
-        files.write(FactChunker.factHash(content), content, base);
-        writer.write(chunker.chunk(content, base));
+        writer.write(content, chunker.chunk(content, base),
+                () -> files.write(FactChunker.factHash(content), content, base));
     }
 
     @Override
@@ -133,6 +138,28 @@ public class HybridFactStore implements FactStore {
     @Override
     public List<FactView> listFacts(int limit) {
         return embeddingRepository.listFacts(limit);
+    }
+
+    @Override
+    public FactPage list(FactQuery query) {
+        return FactListing.page(embeddingRepository.factsFrom(query.source()).stream(), query);
+    }
+
+    @Override
+    public Optional<FactView> get(String id) {
+        return embeddingRepository.fact(id);
+    }
+
+    @Override
+    public boolean delete(String id) {
+        return writer.delete(id, () -> deleteFiles(id));
+    }
+
+    /** The files go first: while one is left, the fact is still listed and a reconcile would bring it back. */
+    private boolean deleteFiles(String id) {
+        List<String> names = files.namesOf(id);
+        names.forEach(files::delete);
+        return !names.isEmpty();
     }
 
     @Override

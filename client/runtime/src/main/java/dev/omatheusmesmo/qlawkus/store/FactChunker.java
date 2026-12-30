@@ -59,6 +59,14 @@ public class FactChunker {
     }
 
     /**
+     * The id of a fact for the owner, the same in every store. It always comes from the text: a file can carry a name
+     * of an earlier release or one the owner gave it, a row can carry no hash, and only files drop the space around it.
+     */
+    public static String factId(String content) {
+        return factHash(content.strip());
+    }
+
+    /**
      * Whether {@code id} was made from {@code text}, by this release or by one up to 0.11.2. Those used the MD5 of the
      * text, which is also what a name based {@link UUID} holds, apart from the six bits of its version and variant.
      */

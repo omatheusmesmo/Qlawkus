@@ -21,6 +21,8 @@ import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
 import io.quarkus.logging.Log;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -125,6 +127,12 @@ public class MarkdownFactFiles {
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to delete fact " + id, e);
         }
+    }
+
+    /** The files that hold the fact with this id. Their name says nothing: the owner can have edited what is in them. */
+    public List<String> namesOf(String factId) {
+        return loadAll().stream().filter(fact -> FactChunker.factId(fact.content()).equals(factId)).map(FactRecord::id)
+                .toList();
     }
 
     public List<String> listSources() {
@@ -242,7 +250,7 @@ public class MarkdownFactFiles {
         StringBuilder sb = new StringBuilder();
         sb.append(DELIMITER).append('\n');
         Map<String, String> frontmatter = new LinkedHashMap<>(metadata);
-        frontmatter.putIfAbsent("createdAt", Instant.now().toString());
+        frontmatter.putIfAbsent(FactListing.CREATED_AT, Instant.now().toString());
         frontmatter.forEach((key, value) -> sb.append(key).append(": ").append(value == null ? "" : value).append('\n'));
         sb.append(DELIMITER).append("\n\n");
         sb.append(content == null ? "" : content.strip()).append('\n');

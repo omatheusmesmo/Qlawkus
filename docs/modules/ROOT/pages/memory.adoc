@@ -128,8 +128,26 @@ With Markdown storage, the console fact list and profile curation use the newest
 All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 
 * `GET /api/admin/memory` - summary of what is stored; `GET /api/admin/memory/journals` lists the episodic journals.
+* `GET /api/admin/memory/facts` - the stored facts, newest first, in pages: `page` (from `0`), `size` (`50`, at most `200`), `text` (words anywhere in the fact, whatever the case or the accents) and `source` (one of the source tags above). Transcripts are listed only with `source=transcript`. The answer has the `facts` of the page and the `total` that match. An expired fact is listed until the review removes it.
+* `GET /api/admin/memory/facts/{id}` and `DELETE /api/admin/memory/facts/{id}` - read or <<_forgetting_one_fact,forget>> one fact. `404` when there is none with that id.
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
+
+=== Forgetting one fact
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD 'http://localhost:8080/api/admin/memory/facts?text=dentist'
+curl -u qlawkus:$PASSWORD -X DELETE http://localhost:8080/api/admin/memory/facts/<id>
+----
+
+The id is the SHA-256 of the text of the fact, so it is the same on every storage backend and after a migration. A deleted fact goes with its vectors and, on the hybrid backend, with its file, so neither a restart nor a reconcile brings it back. Deleting the journal of a day deletes the entry it was made from as well.
+
+What the agent learned from a fact before you deleted it stays:
+
+* The owner profile keeps what the nightly curation had already taken from it.
+* The messages in which you said it are still in the archive that `searchTranscripts` reads.
+* If you say it again, the agent can learn it again.
 
 On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
 

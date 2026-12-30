@@ -189,8 +189,8 @@ class LearnedFromOutsideTest {
 
     @Test
     void suchAFactNeverReachesTheProfileThatIsInEveryPrompt() {
-        when(facts.listFacts(anyInt())).thenReturn(List.of(new FactView(FACT, "remember-tool", "external", null),
-                new FactView("User likes tea", "remember-tool", "owner", null)));
+        when(facts.listFacts(anyInt())).thenReturn(List.of(new FactView("id", FACT, "remember-tool", "external", null, null),
+                new FactView("id", "User likes tea", "remember-tool", "owner", null, null)));
         UserProfileStore profiles = mock(UserProfileStore.class);
         when(profiles.load()).thenReturn(mock(UserProfile.class));
         when(model.chat(anyString())).thenReturn("profile");
