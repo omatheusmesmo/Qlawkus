@@ -1,8 +1,10 @@
 package dev.omatheusmesmo.qlawkus.deployment;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
@@ -14,6 +16,7 @@ import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
 import org.jboss.jandex.MethodInfo;
 import org.jboss.jandex.MethodParameterInfo;
+import org.jboss.jandex.Type;
 
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
@@ -25,16 +28,18 @@ import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import io.quarkiverse.langchain4j.RegisterAiService;
 
 /**
- * Finds every {@code @Tool} method of every {@code @QlawTool} bean in the index and decides its
- * {@link AccessClass}: a {@link ToolAccess} on the method, else one on the bean, else the leading verb
- * of the method name, else {@link AccessClass#EXECUTE}. The result is the same for the same sources,
- * so the build report can be diffed and pinned by a test.
+ * Finds every {@code @Tool} method of every {@code @QlawTool} bean, and of every class an AI service names in
+ * {@code @RegisterAiService(tools = ...)}, and decides its {@link AccessClass}: a {@link ToolAccess} on the method,
+ * else one on the bean, else the leading verb of the method name, else {@link AccessClass#EXECUTE}. The result is the
+ * same for the same sources, so the build report can be diffed and pinned by a test.
  */
 public final class ToolAccessScanner {
 
     private static final DotName QLAW_TOOL = DotName.createSimple(QlawTool.class.getName());
+    private static final DotName AI_SERVICE = DotName.createSimple(RegisterAiService.class.getName());
     private static final DotName TOOL = DotName.createSimple(Tool.class.getName());
     private static final DotName TOOL_ACCESS = DotName.createSimple(ToolAccess.class.getName());
     private static final DotName TOOL_EGRESS = DotName.createSimple(ToolEgress.class.getName());
@@ -49,28 +54,41 @@ public final class ToolAccessScanner {
      */
     public static List<ToolAccessEntry> scan(IndexView index) {
         Map<String, ToolAccessEntry> byTool = new TreeMap<>();
-        for (AnnotationInstance marker : index.getAnnotations(QLAW_TOOL)) {
-            if (marker.target().kind() != AnnotationTarget.Kind.CLASS) {
-                continue;
-            }
-            ClassInfo bean = marker.target().asClass();
-            Optional<AccessClass> beanLevel = beanLevelClass(index, bean);
-            for (MethodInfo method : toolMethods(index, bean)) {
-                ToolAccessEntry entry = classify(bean, method, beanLevel);
-                ToolAccessEntry previous = byTool.putIfAbsent(entry.tool(), entry);
-                if (previous != null) {
-                    throw new IllegalStateException("Tool name '" + entry.tool() + "' is declared by both "
-                            + previous.origin() + " and " + entry.origin() + "; tool names must be unique");
-                }
-            }
-        }
+        beans(index).forEach(bean -> addTools(index, bean, true, byTool));
+        serviceTools(index).forEach(type -> addTools(index, type, false, byTool));
         return new ArrayList<>(byTool.values());
     }
 
-    private static ToolAccessEntry classify(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel) {
+    private static List<ClassInfo> beans(IndexView index) {
+        return index.getAnnotations(QLAW_TOOL).stream().map(AnnotationInstance::target)
+                .filter(target -> target.kind() == AnnotationTarget.Kind.CLASS).map(AnnotationTarget::asClass).toList();
+    }
+
+    /** The classes the AI services name as their tools, without the ones that are a tool bean as well. */
+    private static List<ClassInfo> serviceTools(IndexView index) {
+        return index.getAnnotations(AI_SERVICE).stream().map(service -> service.value("tools")).filter(Objects::nonNull)
+                .flatMap(tools -> Arrays.stream(tools.asClassArray())).map(Type::name).distinct()
+                .map(index::getClassByName).filter(Objects::nonNull)
+                .filter(type -> !type.hasDeclaredAnnotation(QLAW_TOOL)).toList();
+    }
+
+    private static void addTools(IndexView index, ClassInfo type, boolean gated, Map<String, ToolAccessEntry> byTool) {
+        Optional<AccessClass> beanLevel = beanLevelClass(index, type);
+        for (MethodInfo method : toolMethods(index, type)) {
+            ToolAccessEntry entry = classify(type, method, beanLevel, gated);
+            ToolAccessEntry previous = byTool.putIfAbsent(entry.tool(), entry);
+            if (previous != null) {
+                throw new IllegalStateException("Tool name '" + entry.tool() + "' is declared by both "
+                        + previous.origin() + " and " + entry.origin() + "; tool names must be unique");
+            }
+        }
+    }
+
+    private static ToolAccessEntry classify(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel,
+            boolean gated) {
         ToolAccessEntry entry = byClass(bean, method, beanLevel);
         return new ToolAccessEntry(entry.tool(), entry.accessClass(), entry.source(), entry.origin(), egress(entry, method),
-                method.hasAnnotation(OUTLIVES_THE_TURN));
+                method.hasAnnotation(OUTLIVES_THE_TURN), gated);
     }
 
     private static Egress egress(ToolAccessEntry entry, MethodInfo method) {

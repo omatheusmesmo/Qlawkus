@@ -32,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
@@ -482,6 +483,23 @@ class HttpSkillHubTest {
         List<SkillCandidate> found = hub(Optional.empty()).discover("acme/solo");
 
         assertEquals(List.of("solo"), found.stream().map(SkillCandidate::name).toList());
+    }
+
+    @Test
+    void aStoreThatKeepsNoSourceGetsTheLineThatSaysWhoWroteTheSkillInItsText() {
+        HttpSkillHub hub = hub(Optional.empty());
+        stubGitHubTree("acme/skills", "main", """
+                {"truncated":false,"tree":[{"path":"skills/billing/SKILL.md","type":"blob"}]}""");
+        stubGitHubFile("acme/skills", "main", "skills/billing/SKILL.md", skillMarkdown("billing", "Bills"));
+        SkillCandidate candidate = hub.discover("acme/skills").getFirst();
+
+        String kept = hub.installCandidate(candidate).body();
+        assertFalse(OutsideMarks.isIn(store.saved.get("billing").body()));
+
+        store.keepsNoOrigin = true;
+        hub.installCandidate(candidate);
+        assertEquals(OutsideMarks.onInstalled(kept), store.saved.get("billing").body());
+        assertTrue(OutsideMarks.isIn(store.saved.get("billing").body()));
     }
 
     @Test

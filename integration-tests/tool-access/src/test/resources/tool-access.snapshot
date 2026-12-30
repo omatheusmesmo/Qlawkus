@@ -11,16 +11,19 @@ checkAvailability	READ	INFERRED	outside	stays
 checkGoogleAuthorization	READ	INFERRED	own	stays
 checkMyHealth	READ	DECLARED	own	stays
 checkSecurity	READ	INFERRED	own	stays
+clearContext	DELETE	DECLARED	own	stays	not gated
 closeSession	EXECUTE	FALLBACK	own	stays
 configureHeartbeat	UPDATE	DECLARED	own	stays	outlives the turn
 configureMcpConnection	EXECUTE	FALLBACK	own	leaves
 createEmailDraft	CREATE	INFERRED	own	stays
 createEvent	CREATE	INFERRED	own	leaves with attendeeEmails
+createOrUpdateSkill	CREATE	INFERRED	own	stays	not gated
 createSpecialist	CREATE	INFERRED	own	stays	outlives the turn
 crewStatus	READ	DECLARED	outside	stays
 deleteAchievement	DELETE	INFERRED	own	stays
 deleteEvent	DELETE	INFERRED	own	stays
 deleteFile	DELETE	INFERRED	own	stays
+deleteSkill	DELETE	INFERRED	own	stays	not gated
 disconnectMcpAuthorization	DELETE	DECLARED	own	stays
 downloadFile	READ	INFERRED	outside	stays
 downloadObject	READ	INFERRED	outside	stays
@@ -70,6 +73,7 @@ readFile	READ	INFERRED	own	stays
 readSession	READ	INFERRED	own	stays
 readSheet	READ	INFERRED	outside	stays
 registerArtifact	CREATE	DECLARED	own	stays
+rememberFact	CREATE	DECLARED	own	stays	not gated
 removeMcpConnection	DELETE	INFERRED	own	stays
 replyToEmail	SEND	INFERRED	own	leaves
 requestHostAccess	READ	DECLARED	own	stays
@@ -83,7 +87,9 @@ runSkillScript	EXECUTE	INFERRED	own	leaves
 runSpecialists	READ	DECLARED	outside	stays
 scheduleTask	CREATE	INFERRED	own	stays	outlives the turn
 searchEmails	READ	INFERRED	outside	stays
+searchMemories	READ	INFERRED	own	stays	not gated
 searchSkillHub	READ	INFERRED	outside	stays
+searchTranscripts	READ	INFERRED	own	stays	not gated
 searchWeb	READ	INFERRED	outside	stays
 sendArtifact	SEND	INFERRED	own	stays
 sendEmail	SEND	INFERRED	own	leaves
@@ -113,6 +119,7 @@ updateUserProfile	UPDATE	INFERRED	own	stays	outlives the turn
 uploadFile	CREATE	DECLARED	own	stays
 uploadObject	UPDATE	DECLARED	own	leaves
 viewCrewTemplate	READ	DECLARED	own	stays
+viewSkill	READ	DECLARED	own	stays	not gated
 viewSpecialist	READ	DECLARED	own	stays
 writeFile	UPDATE	INFERRED	own	stays
 writeSheet	UPDATE	INFERRED	own	stays

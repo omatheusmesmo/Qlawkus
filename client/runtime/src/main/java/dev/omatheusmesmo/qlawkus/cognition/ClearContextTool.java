@@ -5,6 +5,8 @@ import jakarta.inject.Inject;
 
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import io.quarkus.logging.Log;
 
 @ApplicationScoped
@@ -17,6 +19,7 @@ public class ClearContextTool {
         this.lifecycle = lifecycle;
     }
 
+    @ToolAccess(AccessClass.DELETE)
     @Tool("""
             Clear the current conversation history (short-term context) when the user asks to \
             forget the conversation, reset, start over, or switch to a brand new topic. Trigger \

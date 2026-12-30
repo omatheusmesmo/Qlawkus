@@ -14,6 +14,8 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import io.quarkus.logging.Log;
 
 @ApplicationScoped
@@ -45,6 +47,7 @@ public class RememberFactTool {
         this.outside = outside;
     }
 
+    @ToolAccess(AccessClass.CREATE)
     @Tool("""
             Save a durable fact about the user to long-term memory. Use it whenever the user asks you to \
             remember something ("lembre-se que...", "remember X", "registra isso", "anota aí") or you learn \

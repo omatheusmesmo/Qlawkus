@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.tool.access;
 
 import java.util.List;
 
+import io.quarkus.runtime.annotations.RecordableConstructor;
+
 /**
  * Whether a tool can take data out to someone other than the owner.
  *
@@ -13,6 +15,7 @@ public record Egress(boolean possible, List<String> onlyWith) {
     public static final Egress NEVER = new Egress(false, List.of());
     public static final Egress ALWAYS = new Egress(true, List.of());
 
+    @RecordableConstructor
     public Egress {
         onlyWith = List.copyOf(onlyWith);
     }
