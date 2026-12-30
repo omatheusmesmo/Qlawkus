@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
 
+import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.enterprise.inject.spi.ObserverMethod;
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.AfterEach;
@@ -15,9 +18,12 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.omatheusmesmo.qlawkus.ops.StartupReport;
+import dev.omatheusmesmo.qlawkus.ops.StartupWork;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
+import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -43,6 +49,12 @@ class FactIndexJobTest {
     @Inject
     Scheduler scheduler;
 
+    @Inject
+    StartupWork startupWork;
+
+    @Inject
+    BeanManager beanManager;
+
     @BeforeEach
     void theEmbeddingModelIsDown() {
         facts.purgeBySource(MemorySource.REMEMBER_TOOL.value());
@@ -66,15 +78,45 @@ class FactIndexJobTest {
         job.run();
         assertEquals(waiting, facts.indexStatus().unindexed(), "the model is still down");
 
+        theEmbeddingModelIsBack();
+        job.run();
+
+        assertEquals(0, facts.indexStatus().unindexed());
+        assertEquals(List.of(FACT), facts.searchBySource("dentist", MemorySource.REMEMBER_TOOL.value(), 5, 0.7));
+    }
+
+    @Test
+    void whatHasNoEmbeddingAtTheStartIsIndexedWithoutWaitingForTheSchedule() throws InterruptedException {
+        remember.rememberFact(FACT, null, "index-job");
+        assertTrue(facts.indexStatus().unindexed() >= 1);
+        theEmbeddingModelIsBack();
+
+        job.onStart(new StartupEvent(), startupWork);
+
+        long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        while (facts.indexStatus().unindexed() > 0 && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        assertEquals(0, facts.indexStatus().unindexed());
+    }
+
+    /** The startup report waits for the work started before it, and the indexing can take minutes. */
+    @Test
+    void theRunOfTheStartComesAfterTheStartupReport() {
+        List<Class<?>> order = beanManager.resolveObserverMethods(new StartupEvent()).stream()
+                .<Class<?>> map(ObserverMethod::getBeanClass)
+                .filter(List.of(StartupReport.class, FactIndexJob.class)::contains)
+                .toList();
+
+        assertEquals(List.of(StartupReport.class, FactIndexJob.class), order);
+    }
+
+    private void theEmbeddingModelIsBack() {
         CircuitBreakerMaintenance.get().resetAll();
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.okJson("""
                 {"object":"list","model":"mock","usage":{"prompt_tokens":1,"total_tokens":1},
                  "data":[{"object":"embedding","index":0,"embedding":%s}]}"""
                 .formatted(Collections.nCopies(1024, "0.1")))));
-        job.run();
-
-        assertEquals(0, facts.indexStatus().unindexed());
-        assertEquals(List.of(FACT), facts.searchBySource("dentist", MemorySource.REMEMBER_TOOL.value(), 5, 0.7));
     }
 
     @Test

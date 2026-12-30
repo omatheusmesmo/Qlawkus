@@ -52,6 +52,7 @@ class MarkdownReviewBudgetTest {
         }
         var store = new MarkdownFactStore(root.toString(), directions(), json);
         store.load();
+        store.indexMissing();
         var first = new DuplicateReview(1, DuplicateReview.Position.START, (left, right) -> true);
         assertEquals(1, store.reviewDuplicates(0.000001, first));
         assertEquals(1, first.deferred());
@@ -73,6 +74,7 @@ class MarkdownReviewBudgetTest {
         EmbeddingModel model = directions();
         var store = new MarkdownFactStore(root.toString(), model, json);
         store.load();
+        store.indexMissing();
         var first = new DuplicateReview(256, DuplicateReview.Position.START, String::equals);
         assertEquals(0, store.reviewDuplicates(0.000001, first));
         assertEquals(0, first.judged());
@@ -83,6 +85,7 @@ class MarkdownReviewBudgetTest {
         var cursor = first.next();
         store = new MarkdownFactStore(root.toString(), model, json);
         store.load();
+        store.indexMissing();
         var second = new DuplicateReview(1, cursor, (left, right) -> false);
         assertEquals(0, store.reviewDuplicates(0.000001, second));
         assertEquals(1, second.judged());

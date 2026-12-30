@@ -38,6 +38,7 @@ class LegacyFactLayoutTest {
 
         MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), new LengthModel(), JSON);
         store.load();
+        store.indexMissing();
 
         assertEquals(List.of(LEGACY), store.search(LEGACY, 5, 0.0));
         assertEquals(0, store.purgeExpired(Instant.parse("2099-01-01T00:00:00Z")));
