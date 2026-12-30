@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.agent.ledger;
 
 import static dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgerRecordsToolEventsTest.call;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -17,6 +18,7 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.tool.shell.TestRedactors;
 
 class TurnContextChatMemoryTest {
@@ -91,13 +93,30 @@ class TurnContextChatMemoryTest {
         }
     }
 
+    /** The AI service clears its memories when it is destroyed, which is when the application stops. */
     @Test
-    void clearingTheMemoryClearsTheLedger() {
+    void theClearOfAStoppingApplicationKeepsTheConversationAndItsLedger() {
+        memory.add(UserMessage.from("read it"));
         round("a", "src/A.java");
+        List<ChatMessage> stored = List.copyOf(window.messages());
 
         memory.clear();
 
-        assertTrue(ledgers.snapshot(CONVERSATION).isEmpty());
+        assertEquals(stored, window.messages());
+        assertFalse(ledgers.snapshot(CONVERSATION).isEmpty());
+    }
+
+    @Test
+    void theClearOfACrewWorkerForgetsItsConversationAndItsLedger() {
+        String worker = ConversationId.crew("abcdef", "reviewer");
+        MessageWindowChatMemory crewWindow = MessageWindowChatMemory.builder().id(worker).maxMessages(20).build();
+        crewWindow.add(UserMessage.from("review it"));
+        ledgers.record(worker, call("readFile", "{\"path\":\"src/A.java\"}"), "text", false);
+
+        new TurnContextChatMemory(crewWindow, ledgers, () -> NOW).clear();
+
+        assertEquals(List.of(), crewWindow.messages());
+        assertTrue(ledgers.snapshot(worker).isEmpty());
     }
 
     private void round(String id, String path) {

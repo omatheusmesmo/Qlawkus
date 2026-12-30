@@ -12,7 +12,9 @@ import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.ChatMemory;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import io.quarkiverse.langchain4j.memory.HistoryViewChatMemory;
+import io.quarkus.logging.Log;
 
 /**
  * Shows the model what changes on every round (the time and the conversation's task ledger) inside the last message of
@@ -81,8 +83,17 @@ public final class TurnContextChatMemory implements HistoryViewChatMemory {
         delegate.set(withoutContext(list));
     }
 
+    /**
+     * Forgets the conversation of a crew worker and keeps any other. The AI service calls this for each conversation it
+     * served when it is destroyed, which is when the application stops, and the delegate would delete them from the
+     * store. What the owner wants forgotten goes through {@code ConversationLifecycle}.
+     */
     @Override
     public void clear() {
+        if (!ConversationId.isCrew(String.valueOf(delegate.id()))) {
+            Log.debugf("Conversation %s stays stored when its memory is cleared", delegate.id());
+            return;
+        }
         ledgers.reset(delegate.id());
         delegate.clear();
     }
