@@ -131,8 +131,9 @@ class LearnedFromOutsideTest {
         when(model.chat(anyString()))
                 .thenReturn("NEW: order\nWHY: It runs low every week.\nDESCRIPTION: Order supplies\n---\n1. Open the shop");
         SkillDistiller distiller = new SkillDistiller(model, skills, outside,
-                SkillGuards.withoutSecrets());
-        ManageSkillTool manage = new ManageSkillTool(skills, null, outside, SkillGuards.withoutSecrets());
+                SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity());
+        ManageSkillTool manage = new ManageSkillTool(skills, null, outside, SkillGuards.withoutSecrets(),
+                SkillGuards.withoutSimilarity());
 
         distiller.distill(List.of(ASK, FILE, ANSWER));
         assertEquals("1. Open the shop", skills.get("order").orElseThrow().body());

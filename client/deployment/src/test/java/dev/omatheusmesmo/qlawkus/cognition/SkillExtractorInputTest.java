@@ -91,7 +91,7 @@ class SkillExtractorInputTest {
         observer = new SkillExtractorObserver(config, turnGates, TOOLS,
                 new ExtractionBudget(skills, 3, source.withZone(ZoneOffset.UTC)),
                 new SkillDistiller(chatModel, skills, new OutsideContent(TOOLS),
-                        SkillGuards.withoutSecrets()),
+                        SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity()),
                 new AgentMeters(registry));
     }
 

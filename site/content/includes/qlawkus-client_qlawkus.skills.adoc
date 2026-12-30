@@ -175,6 +175,48 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++14+++`
 
+a| [[qlawkus-client_qlawkus-skills-similarity-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-similarity-enabled[`+++qlawkus.skills.similarity.enabled+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.similarity.enabled+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Whether a new skill is compared with the ones that exist, by the embedding model, before the agent saves it.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_SIMILARITY_ENABLED+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_SIMILARITY_ENABLED+++`
+endif::add-copy-button-to-env-var[]
+--
+|boolean
+|`+++true+++`
+
+a| [[qlawkus-client_qlawkus-skills-similarity-threshold]] [.property-path]##link:#qlawkus-client_qlawkus-skills-similarity-threshold[`+++qlawkus.skills.similarity.threshold+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.similarity.threshold+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Cosine similarity from which an existing skill is close enough to ask whether the new one is the same procedure. It never decides by itself, so a low value costs a question and a high one lets a duplicate in. With two embedding models, six wordings of one procedure measured between 0.64 and 0.82, and different procedures on one topic up to 0.74.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_SIMILARITY_THRESHOLD+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_SIMILARITY_THRESHOLD+++`
+endif::add-copy-button-to-env-var[]
+--
+|double
+|`+++0.65+++`
+
 a| [[qlawkus-client_qlawkus-skills-curation-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-curation-enabled[`+++qlawkus.skills.curation.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.skills.curation.enabled+++[]
@@ -183,7 +225,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether the scheduled curation job removes redundant skills.
+Whether the scheduled curation job removes redundant skills the agent wrote.
 
 
 ifdef::add-copy-button-to-env-var[]

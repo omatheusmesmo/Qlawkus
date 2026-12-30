@@ -60,6 +60,11 @@ public interface SkillsConfig {
     Proposals proposals();
 
     /**
+     * Similarity: a new skill of the agent that may repeat one that exists is questioned before it is saved.
+     */
+    Similarity similarity();
+
+    /**
      * Background curation: periodically remove redundant (duplicate) skills.
      */
     Curation curation();
@@ -105,10 +110,29 @@ public interface SkillsConfig {
         int expireAfterDays();
     }
 
+    interface Similarity {
+
+        /**
+         * Whether a new skill is compared with the ones that exist, by the embedding model, before the agent
+         * saves it.
+         */
+        @WithDefault("true")
+        boolean enabled();
+
+        /**
+         * Cosine similarity from which an existing skill is close enough to ask whether the new one is the same
+         * procedure. It never decides by itself, so a low value costs a question and a high one lets a duplicate
+         * in. With two embedding models, six wordings of one procedure measured between 0.64 and 0.82, and
+         * different procedures on one topic up to 0.74.
+         */
+        @WithDefault("0.65")
+        double threshold();
+    }
+
     interface Curation {
 
         /**
-         * Whether the scheduled curation job removes redundant skills.
+         * Whether the scheduled curation job removes redundant skills the agent wrote.
          */
         @WithDefault("true")
         boolean enabled();

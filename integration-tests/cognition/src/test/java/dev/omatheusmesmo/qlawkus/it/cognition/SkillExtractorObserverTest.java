@@ -26,11 +26,12 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGate;
+import dev.omatheusmesmo.qlawkus.skill.SkillSimilarity;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
-/** The path from a finished turn to a skill in the database, with a mocked model. */
+/** The path from a finished turn to a skill in the database, with a mocked model and no skill like the new one. */
 @QuarkusTest
 class SkillExtractorObserverTest {
 
@@ -47,6 +48,9 @@ class SkillExtractorObserverTest {
 
     @InjectMock
     TurnGate turnGate;
+
+    @InjectMock
+    SkillSimilarity similarity;
 
     @Inject
     Event<ChatCompletedEvent> chatCompleted;

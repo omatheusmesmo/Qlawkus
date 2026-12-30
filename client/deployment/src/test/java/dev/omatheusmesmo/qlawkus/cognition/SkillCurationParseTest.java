@@ -7,14 +7,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
-
 class SkillCurationParseTest {
 
-    private static final List<SkillSummary> KNOWN = List.of(
-            new SkillSummary("deploy-site", "deploy"),
-            new SkillSummary("deploy-website", "deploy too"),
-            new SkillSummary("triage-inbox", "triage"));
+    private static final List<String> KNOWN = List.of("deploy-site", "deploy-website", "triage-inbox");
 
     @Test
     void none_yieldsEmpty() {

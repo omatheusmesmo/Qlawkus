@@ -62,7 +62,7 @@ Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 * *Auto-distillation* - After a turn ends, the agent looks for a procedure worth keeping. A new one is only a proposal until you accept it, see <<_proposals>>. Set `qlawkus.skills.extractor.enabled` to `false` to turn this off. See <<_what_auto_distillation_keeps>>.
 * *Learned from outside content* - A skill kept from a turn that had read a web page, an email or anything else from outside opens with the line "Learned in a conversation that had read content from outside.". Loading it makes calls that can send data out wait for you in that turn (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check the steps, then delete the line from the `SKILL.md` to lift that.
 * *Installed skills* - Someone else wrote the steps of a skill installed from a link, a repository or a file, so loading one makes the same calls wait for you in that turn. A skill you pasted, and one the agent wrote, does not.
-* *Curation* - `SkillCurationJob` removes redundant skills. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
+* *Curation* - `SkillCurationJob` asks the model which skills are redundant and removes them. It removes only skills the agent wrote that you did not pin; what you wrote, what you installed and skills with no known author are shown to the model and always kept. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
 
 === What auto-distillation keeps
 
@@ -77,11 +77,20 @@ For the others, the model sees the names and descriptions of the skills that exi
 
 * *nothing*, the usual one. A task done once, something that holds only for you, your machine or one account, steps that need a concrete identifier or date, and the agent correcting its own mistake are not kept;
 * *an existing skill*. A second call shows the model the steps that are there, and it improves them or leaves them alone. Only skills the agent wrote are changed this way, and never one that is pinned or has more than 16,000 characters. What you installed, what comes with an extension and what you wrote yourself stays as it is;
-* *a new skill*, with the reason why it will be needed again.
+* *a new skill*, with the reason why it will be needed again. Before it becomes a proposal it is compared with the skills that exist, see <<_the_same_procedure_under_another_name>>.
 
 A procedure spread over several messages is kept when you ask for it, or when the agent saves it itself. The `qlawkus.skills.extractor` meter counts what became of each turn (see xref:operations.adoc[Operations]).
 
 NOTE: Up to release 0.12 auto-distillation saved a new skill without looking at the ones that exist, had no daily limit, and used every skill at once. Skills it kept then stay active and are no longer changed by it, because nothing tells them from the ones you wrote: delete the ones you do not need on the Skills page of the console.
+
+=== The same procedure under another name
+
+The agent does not always recognize a procedure it already has, and gives it a second name. So a new skill is compared with the others before it is kept: the embedding model finds the closest one, and when it is close enough somebody is asked whether both are the same procedure. The distance alone never decides, because two procedures on one topic can be closer than two wordings of one.
+
+* *In auto-distillation* a call to the model decides. The same procedure improves the skill that exists, or is dropped when that one is not the agent's to change. If the comparison fails, nothing is kept: the same kind of work brings it back.
+* *When the agent saves a skill with its tool*, the answer names the skill that exists. The agent then follows or improves that one, or makes the same call again to say that this is another procedure, and it is saved. If the comparison fails, the skill is saved, because somebody asked for it.
+
+Only new names are compared: improving a skill, and what you write or install, is never questioned. An archived skill is left out. `qlawkus.skills.similarity.threshold` (0.65 by default) says how close is close enough, and the right value depends on the embedding model: raise it if the agent is asked about skills that have little in common. Set `qlawkus.skills.similarity.enabled` to `false` to turn the comparison off. The name, the description and the start of the steps go to the embedding model you configured for memory; the vectors stay in memory and are not stored.
 
 === Proposals
 
