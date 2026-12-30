@@ -88,6 +88,11 @@ public class MarkdownSkillStore implements SkillStore {
     }
 
     @Override
+    public boolean setArchived(String name, boolean archived) {
+        return files.setArchived(name, archived);
+    }
+
+    @Override
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         return files.sweepLifecycle(staleAfterDays, archiveAfterDays);
     }

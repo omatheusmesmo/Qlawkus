@@ -39,6 +39,16 @@ public record SkillUsage(long lastUsedEpochMs, long useCount, SkillState state, 
         return new SkillUsage(lastUsedEpochMs, useCount, newState, pinned, origin, creator, createdEpochMs);
     }
 
+    /** Archived, or back in the index as if it had just been used, so the next sweep does not archive it again. */
+    public SkillUsage withArchived(boolean archived, long epochMs) {
+        if (archived) {
+            return withState(SkillState.ARCHIVED);
+        }
+        return state == SkillState.ARCHIVED
+                ? new SkillUsage(epochMs, useCount, SkillState.ACTIVE, pinned, origin, creator, createdEpochMs)
+                : this;
+    }
+
     public SkillUsage withPinned(boolean newPinned) {
         return new SkillUsage(lastUsedEpochMs, useCount, state, newPinned, origin, creator, createdEpochMs);
     }

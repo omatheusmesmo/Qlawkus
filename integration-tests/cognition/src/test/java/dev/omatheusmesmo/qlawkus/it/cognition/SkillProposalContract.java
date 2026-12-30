@@ -87,6 +87,45 @@ abstract class SkillProposalContract {
     }
 
     @Test
+    void anArchivedSkillComesBackByAUseOrByTheOwner() {
+        inTransaction(() -> store().save(skill("1. One"), SkillCreator.AGENT));
+
+        assertTrue(archive(true));
+        assertEquals(SkillState.ARCHIVED, info().orElseThrow().state());
+        assertFalse(isInjected());
+        sweepAndExpire();
+        assertFalse(isInjected());
+        assertTrue(inTransaction(() -> store().get(NAME)).isPresent());
+
+        use();
+        assertTrue(isInjected());
+
+        archive(true);
+        QuarkusTransaction.requiringNew().run(() -> SkillEntity.update("lastUsedAt = ?1 where name = ?2",
+                Instant.now().minus(Duration.ofDays(100)), NAME));
+        assertTrue(archive(false));
+        sweepAndExpire();
+        assertTrue(isInjected(), "the sweep does not undo what the owner did");
+    }
+
+    @Test
+    void aPinnedAProposedAndAMissingSkillAreNotArchived() {
+        assertFalse(archive(true));
+        learn("1. One");
+        assertFalse(archive(true));
+        assertFalse(archive(false));
+        assertEquals(SkillState.PROPOSED, info().orElseThrow().state());
+
+        inTransaction(() -> store().accept(NAME) && store().setPinned(NAME, true));
+        assertFalse(archive(true));
+        assertTrue(isInjected());
+    }
+
+    private boolean archive(boolean archived) {
+        return inTransaction(() -> store().setArchived(NAME, archived));
+    }
+
+    @Test
     void anEditKeepsTheCreatorAndAnInstallDoesNot() {
         inTransaction(() -> store().save(skill("1. One"), SkillCreator.AGENT));
         learn("1. Two");

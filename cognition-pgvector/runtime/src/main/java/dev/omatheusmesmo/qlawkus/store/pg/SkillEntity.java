@@ -142,6 +142,21 @@ public class SkillEntity extends PanacheEntityBase {
         return true;
     }
 
+    /** Puts an archived skill back as if it had just been used, so the next sweep does not archive it again. */
+    public static boolean setArchived(String name, boolean archived) {
+        SkillEntity entity = findById(name);
+        if (entity == null || entity.state() == SkillState.PROPOSED || archived && entity.pinned) {
+            return false;
+        }
+        if (archived) {
+            entity.moveTo(SkillState.ARCHIVED);
+        } else if (entity.state() == SkillState.ARCHIVED) {
+            entity.moveTo(SkillState.ACTIVE);
+            entity.lastUsedAt = Instant.now();
+        }
+        return true;
+    }
+
     public static int sweep(int staleAfterDays, int archiveAfterDays) {
         Instant now = Instant.now();
         long archived = update(

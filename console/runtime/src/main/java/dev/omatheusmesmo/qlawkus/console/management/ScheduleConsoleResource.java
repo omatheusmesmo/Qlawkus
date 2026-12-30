@@ -68,7 +68,7 @@ public class ScheduleConsoleResource {
                     "qlawkus.memory-curation.cron", "/api/admin/memory/curate"),
             new JobDescriptor("episodic-consolidator", "Episodic consolidation (daily journal)",
                     "qlawkus.consolidator.cron", "/api/admin/memory/consolidate"),
-            new JobDescriptor("skill-curation", "Skill curation (dedup skills)",
+            new JobDescriptor("skill-curation", "Skill curation (merge repeated skills)",
                     "qlawkus.skills.curation.cron", "/api/admin/skills/curate"),
             new JobDescriptor("skill-lifecycle", "Skill lifecycle (stale/archive sweep)",
                     "qlawkus.skills.lifecycle.cron", "/api/admin/skills/lifecycle"));

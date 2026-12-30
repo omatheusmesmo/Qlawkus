@@ -102,6 +102,15 @@ class InMemorySkillStore implements SkillStore {
     }
 
     @Override
+    public boolean setArchived(String name, boolean archived) {
+        if (!skills.containsKey(name) || stateOf(name) == SkillState.PROPOSED || archived && pinned.contains(name)) {
+            return false;
+        }
+        states.put(name, archived ? SkillState.ARCHIVED : SkillState.ACTIVE);
+        return true;
+    }
+
+    @Override
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         int changed = 0;
         for (String name : skills.keySet()) {

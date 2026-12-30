@@ -115,6 +115,12 @@ public class PgSkillStore implements SkillStore {
 
     @Override
     @Transactional
+    public boolean setArchived(String name, boolean archived) {
+        return SkillEntity.setArchived(name, archived);
+    }
+
+    @Override
+    @Transactional
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         return SkillEntity.sweep(staleAfterDays, archiveAfterDays);
     }

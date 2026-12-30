@@ -96,7 +96,7 @@ class SkillExtractorInputTest {
         });
         observer = new SkillExtractorObserver(config, turnGates, TOOLS,
                 new SkillLimit(skills, 100, root.resolve("told"), mock(OwnerChatDirectory.class), notice -> {
-                }), new ExtractionBudget(skills, 3, source.withZone(ZoneOffset.UTC)),
+                }), new ExtractionBudget(skills, mock(SkillMerges.class), 3, source.withZone(ZoneOffset.UTC)),
                 new SkillDistiller(chatModel, skills, new OutsideContent(TOOLS),
                         SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity()),
                 new AgentMeters(registry));

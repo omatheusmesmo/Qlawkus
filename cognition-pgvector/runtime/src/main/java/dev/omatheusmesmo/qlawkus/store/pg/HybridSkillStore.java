@@ -139,6 +139,16 @@ public class HybridSkillStore implements SkillStore {
         return SkillEntity.setPinned(name, pinned);
     }
 
+    /** Only the table, as every other change of the use: the files would keep the skill archived after a use revived it. */
+    @Override
+    @Transactional
+    public boolean setArchived(String name, boolean archived) {
+        if (SkillEntity.findById(name) == null) {
+            files.get(name).ifPresent(this::mirrored);
+        }
+        return SkillEntity.setArchived(name, archived);
+    }
+
     @Override
     @Transactional
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {

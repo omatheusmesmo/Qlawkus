@@ -5,12 +5,17 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Optional;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.cognition.SkillLimit;
+import dev.omatheusmesmo.qlawkus.cognition.SkillMerges;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -91,6 +96,32 @@ class ManagementConsoleTest {
                     .body(not(containsString("Proposed by the agent")));
         } finally {
             skills.delete("proposed-skill");
+        }
+    }
+
+    @Test
+    void aMergedSkillSaysWhatItReplacesAndAnArchivedOneCanBeRestored() {
+        skills.learn(new Skill("merged-skill", "An example", "1. Do it"));
+        skills.save(new Skill("old-skill", "An example", "1. Do it"), SkillCreator.AGENT);
+        try {
+            SkillMerges merges = mock(SkillMerges.class);
+            when(merges.replacedBy("merged-skill")).thenReturn(List.of("old-skill", "older-skill"));
+            when(merges.replacementOf("old-skill")).thenReturn(Optional.of("merged-skill"));
+            QuarkusMock.installMockForType(merges, SkillMerges.class);
+
+            ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                    .body(containsString("Written by the agent to replace old-skill, older-skill"))
+                    .body(not(containsString("Replaced by")))
+                    .body(containsString("hx-post=\"/api/admin/skills/old-skill/pin?pinned=true\""));
+
+            skills.setArchived("old-skill", true);
+
+            ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                    .body(containsString("Replaced by <span class=\"chip mono\">merged-skill</span>"))
+                    .body(containsString("hx-post=\"/api/admin/skills/old-skill/archive?archived=false\""));
+        } finally {
+            skills.delete("merged-skill");
+            skills.delete("old-skill");
         }
     }
 

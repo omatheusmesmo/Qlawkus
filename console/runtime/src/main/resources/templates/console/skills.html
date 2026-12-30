@@ -22,7 +22,7 @@
 {#if !proposals.isEmpty}
 <section class="skill-section" id="skill-proposals" aria-labelledby="skill-proposals-heading">
     <h2 id="skill-proposals-heading" class="panel-title">Proposed by the agent</h2>
-    <p class="muted">The agent learned these from a conversation. It does not use one until you accept it, and drops the ones nobody takes up in {proposalDays} days.</p>
+    <p class="muted">The agent learned these from a conversation, or wrote them to replace several of its skills that are the same procedure. It does not use one until you accept it, and drops the ones nobody takes up in {proposalDays} days.</p>
     <ul class="skill-grid">
     {#for p in proposals}
         <li class="skill-card" data-skill="{p.skill.name}" data-state="proposed">
@@ -35,7 +35,7 @@
                 <summary>Read the steps</summary>
                 <pre>{p.steps}</pre>
             </details>
-            <p class="skill-source muted">{p.skill.writer}{#if p.skill.created} {#include console/time t=p.skill.created /}{/if}</p>
+            <p class="skill-source muted">{p.writer}{#if p.skill.created} {#include console/time t=p.skill.created /}{/if}</p>
             <div class="row-actions">
                 <button class="btn btn-primary btn-sm" hx-post="/api/admin/skills/{p.skill.name}/accept" hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Accept</button>
                 <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{p.skill.name}" data-confirm-action="Delete proposal" data-confirm-target="{p.skill.name}" data-confirm="The proposal is removed. The agent can propose it again when the same kind of work comes back." hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Delete</button>
@@ -69,9 +69,14 @@
                 </div>
                 <p class="skill-desc">{s.description}</p>
                 {#if s.source}<p class="skill-source muted">From <span class="chip mono">{s.source}</span></p>{#else}<p class="skill-source muted">{s.writer}{#if s.created} {#include console/time t=s.created /}{/if}</p>{/if}
+                {#if s.archived && s.replacement}<p class="skill-source muted">Replaced by <span class="chip mono">{s.replacement}</span></p>{/if}
                 {#if !s.bundled}
                 <div class="row-actions">
+                    {#if s.archived}
+                    <button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/{s.name}/archive?archived=false" hx-target="#skill-result" hx-swap="innerHTML" data-refresh-on-success>Restore</button>
+                    {#else}
                     <button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/{s.name}/pin?pinned=true" hx-target="#skill-result" hx-swap="innerHTML">Pin</button>
+                    {/if}
                     <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Delete skill" data-confirm-target="{s.name}" data-confirm="The skill file is removed and the skill leaves the injected index from the next turn." hx-target="#skill-result" hx-swap="innerHTML">Delete</button>
                 </div>
                 {/if}
@@ -88,9 +93,9 @@
         <div class="action-row">
             <div>
                 <strong>Curate</strong>
-                <p class="muted">Removes redundant skills.</p>
+                <p class="muted">Looks for skills of the agent that are the same procedure and proposes one that replaces them. Nothing changes until you accept it.</p>
             </div>
-            <button class="btn btn-secondary" hx-post="/api/admin/skills/curate" hx-target="#skill-result" hx-swap="innerHTML">Curate (remove redundant)</button>
+            <button class="btn btn-secondary" hx-post="/api/admin/skills/curate" hx-target="#skill-result" hx-swap="innerHTML">Look for repeated skills</button>
         </div>
         <div class="action-row">
             <div>

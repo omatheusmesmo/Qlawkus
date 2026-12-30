@@ -302,6 +302,17 @@ public class MarkdownSkillFiles {
         return true;
     }
 
+    public boolean setArchived(String name, boolean archived) {
+        Map<String, SkillUsage> usage = readUsage();
+        SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
+        if (!loadAll().containsKey(name) || current.state() == SkillState.PROPOSED || archived && current.pinned()) {
+            return false;
+        }
+        usage.put(name, current.withArchived(archived, System.currentTimeMillis()));
+        writeUsage(usage);
+        return true;
+    }
+
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         Map<String, Loaded> skills = loadAll();
         Map<String, SkillUsage> usage = readUsage();
@@ -310,7 +321,7 @@ public class MarkdownSkillFiles {
         for (Loaded loaded : skills.values()) {
             String name = loaded.skill().name();
             SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
-            if (current.pinned() || current.state() == SkillState.PROPOSED) {
+            if (current.pinned() || !current.state().isInjected()) {
                 continue;
             }
             long reference = current.lastUsedEpochMs() > 0
@@ -320,7 +331,7 @@ public class MarkdownSkillFiles {
             SkillState target = ageDays >= archiveAfterDays ? SkillState.ARCHIVED
                     : ageDays >= staleAfterDays ? SkillState.STALE
                             : SkillState.ACTIVE;
-            if (target != current.state()) {
+            if (target != current.state() && target != SkillState.ACTIVE) {
                 usage.put(name, current.withState(target));
                 changed++;
             }

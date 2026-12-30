@@ -74,9 +74,17 @@ public interface SkillStore {
     boolean setPinned(String name, boolean pinned);
 
     /**
+     * Takes a skill out of the index, or puts an archived one back as if it had just been used. Returns {@code false},
+     * changing nothing, for a proposal, a bundled skill and one that does not exist, and when a pinned one is to be
+     * archived.
+     */
+    boolean setArchived(String name, boolean archived);
+
+    /**
      * Transitions skills by recency: those unused beyond {@code staleAfterDays} become
      * {@link SkillState#STALE}, those unused beyond {@code archiveAfterDays} become
-     * {@link SkillState#ARCHIVED}. Pinned skills and proposals are skipped. Returns the number of skills whose
+     * {@link SkillState#ARCHIVED}. None goes back to a younger state: only a use or the owner brings an archived
+     * skill back. Pinned skills and proposals are skipped. Returns the number of skills whose
      * state changed.
      */
     int sweepLifecycle(int staleAfterDays, int archiveAfterDays);

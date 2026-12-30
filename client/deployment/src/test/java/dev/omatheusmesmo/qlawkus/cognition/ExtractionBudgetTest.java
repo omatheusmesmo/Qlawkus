@@ -47,7 +47,7 @@ class ExtractionBudgetTest {
     }
 
     private ExtractionBudget budget(int maxPerDay) {
-        return new ExtractionBudget(skills, maxPerDay, source.withZone(OWNER));
+        return new ExtractionBudget(skills, mock(SkillMerges.class), maxPerDay, source.withZone(OWNER));
     }
 
     private static SkillInfo skill(SkillCreator creator, String createdAt) {

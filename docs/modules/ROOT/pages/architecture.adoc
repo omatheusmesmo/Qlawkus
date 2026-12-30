@@ -620,7 +620,7 @@ All Postgres backends live in the optional `qlawkus-cognition-pgvector` extensio
 |Episodic consolidation |nightly |`POST /api/admin/memory/consolidate` |Summarizes the day into a journal.
 |Memory review |nightly |`POST /api/admin/memory/review` |Removes semantic near-duplicate facts.
 |Profile curation |nightly |`POST /api/admin/memory/curate` |Folds facts into the owner profile, reconciling contradictions. Facts are left untouched.
-|Skill curation |nightly |`POST /api/admin/skills/curate` |Removes redundant skills (see xref:skills.adoc[Skills]).
+|Skill curation |nightly |`POST /api/admin/skills/curate` |Proposes one skill for several that are the same procedure (see xref:skills.adoc[Skills]).
 |Skill lifecycle |nightly |`POST /api/admin/skills/lifecycle` |Ages unused skills `ACTIVE` -> `STALE` -> `ARCHIVED`.
 |===
 
@@ -659,7 +659,7 @@ graph LR
         VS --> Agent[Agent]
     end
     subgraph SMaintain["Background jobs"]
-        SC[SkillCurationJob] -->|dedup redundant| SS
+        SC[SkillCurationJob] -->|proposes merges| SS
         SL[SkillLifecycleJob] -->|ages active to archived| SS
     end
     subgraph SHub["Remote registry - optional skill-hub extension"]
