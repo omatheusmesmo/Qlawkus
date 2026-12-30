@@ -273,11 +273,15 @@ Voice is not a page of its own: it is a full-screen layer on the Chat page. With
 ++++
 <picture>
 <source srcset="{html-image-root}console/memory-dark.png" media="(prefers-color-scheme: dark)">
-<img src="{html-image-root}console/memory-light.png" alt="The Memory page with recent facts, fact sources and episodic journals" width="1280" height="800" loading="lazy">
+<img src="{html-image-root}console/memory-light.png" alt="The Memory page with the facts, a search box, a Forget button on each fact and the episodic journals" width="1280" height="800" loading="lazy">
 </picture>
 ++++
 
-`/console/memory` shows the most recent facts, each with its source, its origin (`owner`, `observed`, `inferred`, `external`, or `unknown` for a fact written before origin was recorded) and when it stops being valid (`no expiry`, `expires <time>` or `expired <time>`), the fact sources in use, and the episodic journals. An expired fact is marked as expired and is kept out of recall, but it stays listed until it is removed. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
+`/console/memory` lists the facts, newest first and 20 to a page. Each one shows its source, its origin (`owner`, `observed`, `inferred`, `external`, or `unknown` for a fact written before origin was recorded), when it was saved and when it stops being valid (`no expiry`, `expires <time>` or `expired <time>`). The search box finds a word anywhere in a fact, whatever the case or the accents, and the source narrows the list. Archived messages (`transcript`) are listed only when you pick that source. The search is part of the address of the page, so you can bookmark it.
+
+*Forget* removes one fact after a confirmation that shows its text. A journal goes together with the entry of its day. See xref:memory.adoc#_forgetting_one_fact[Forgetting one fact] for what stays behind.
+
+The page also shows the episodic journals. An expired fact is marked as expired and is kept out of recall, but it stays listed until it is removed. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
 
 === Skills
 
