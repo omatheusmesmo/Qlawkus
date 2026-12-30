@@ -94,6 +94,19 @@ public class EmbeddingBackfill {
         return missing.get() && !running.get() ? reembedMissing() : 0;
     }
 
+    /**
+     * Computes the vectors of rows just written without one. What the model does not answer now is left to
+     * {@link #reembedIfMissing}, so a caller that kept its rows has nothing to undo.
+     */
+    public void embedWritten() {
+        somethingIsMissing();
+        try {
+            reembedIfMissing();
+        } catch (RuntimeException e) {
+            Log.warn(stoppedMessage(e));
+        }
+    }
+
     long refusedCount() {
         return refusedCount;
     }
