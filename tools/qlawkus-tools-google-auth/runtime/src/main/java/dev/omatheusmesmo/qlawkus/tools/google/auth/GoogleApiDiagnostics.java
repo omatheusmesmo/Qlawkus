@@ -39,7 +39,8 @@ public final class GoogleApiDiagnostics {
             return switch (status) {
                 case 401 -> "Authorization error while trying to " + operation
                         + " (HTTP 401). The Google access token is missing or expired. "
-                        + "Call `startGoogleAuthorization` to re-authorize, then retry.";
+                        + "Call `startGoogleAuthorization` to re-authorize, then retry. "
+                        + GoogleAuthorizationUrls.NEVER_REPEAT;
                 case 403 -> insufficientScope
                         ? new GoogleInsufficientScopeException(extractedScopes, null, webEx).formatForOperation(operation)
                         : "Access forbidden while trying to " + operation + " (HTTP 403). "

@@ -53,12 +53,12 @@ public class GoogleAuthTool {
     public String checkGoogleAuthorization() {
         if (vault.reauthorizationRequired()) {
             return "Google authorization status: reauthorization_required (refresh token expired or revoked). "
-                    + "Call startGoogleAuthorization to authorize again.";
+                    + "Call startGoogleAuthorization to authorize again. " + GoogleAuthorizationUrls.NEVER_REPEAT;
         }
         String token = vault.getAccessToken();
         if (vault.reauthorizationRequired()) {
             return "Google authorization status: reauthorization_required (refresh token expired or revoked). "
-                    + "Call startGoogleAuthorization to authorize again.";
+                    + "Call startGoogleAuthorization to authorize again. " + GoogleAuthorizationUrls.NEVER_REPEAT;
         }
         boolean hasToken = token != null && !token.isBlank();
         String refreshToken = vault.getDecryptedRefreshToken();
@@ -77,7 +77,7 @@ public class GoogleAuthTool {
         }
 
         return "Google authorization status: not_authorized. No refresh token found. "
-                + "Call startGoogleAuthorization to begin the authorization flow.";
+                + "Call startGoogleAuthorization to begin the authorization flow. " + GoogleAuthorizationUrls.NEVER_REPEAT;
     }
 
     @ToolAccess(AccessClass.CREATE)
@@ -89,7 +89,8 @@ public class GoogleAuthTool {
             \
             IMPORTANT: This tool returns a multi-line message containing the authorization URL. You MUST \
             relay that exact message back to the user verbatim - do not summarize, paraphrase, or omit \
-            the URL. After the user clicks the URL and authorizes, use checkGoogleAuthorization to verify \
+            the URL. A link works once and for ten minutes: call this tool every time, never repeat a link \
+            from earlier in the conversation. After the user clicks the URL and authorizes, use checkGoogleAuthorization to verify \
             the callback was received before retrying the original API call. \
             \
             On internal configuration errors (e.g. missing client id), this tool returns a diagnostic \
@@ -115,6 +116,7 @@ public class GoogleAuthTool {
         return String.format(
                 "To authorize me to access your Google account, please open this URL in your browser:\n\n"
                         + "%s\n\n"
+                        + GoogleAuthorizationUrls.LINK_LIFETIME + " "
                         + "After signing in and approving the requested permissions, Google will redirect "
                         + "you back automatically. You'll see a confirmation page when it's done. "
                         + "If the page does not load (for example because you are not on the machine running me), "

@@ -31,6 +31,12 @@ import io.quarkus.logging.Log;
 @ApplicationScoped
 public class GoogleAuthorizationUrls {
 
+    /** What the owner needs to know about a link, next to every one that is sent to a chat. */
+    static final String LINK_LIFETIME = "The link works once and lasts ten minutes. If it is too old, ask me for a new one.";
+
+    /** What the model needs to know: a link it sent earlier is still in the conversation and looks usable. */
+    static final String NEVER_REPEAT = "A link already in this conversation no longer works: never repeat one.";
+
     private static final String AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 
     private final AtomicBoolean consentRequired = new AtomicBoolean();

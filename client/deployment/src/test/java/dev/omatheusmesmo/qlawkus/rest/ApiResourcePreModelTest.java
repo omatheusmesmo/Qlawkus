@@ -3,8 +3,12 @@ package dev.omatheusmesmo.qlawkus.rest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +30,9 @@ class ApiResourcePreModelTest {
     private static final String PLANTED_CODE = "4/0AQSTgQE-planted-authorization-code";
 
     WireMock wiremock;
+
+    @Inject
+    PasteBackProbeHandler probe;
 
     @BeforeEach
     void stubTheModel() {
@@ -51,6 +58,7 @@ class ApiResourcePreModelTest {
                 .body(not(containsString(PLANTED_CODE)));
 
         assertNoRequestCarriedThePlantedCode();
+        assertTheHandlerKnewTheConversation();
     }
 
     @Test
@@ -65,6 +73,7 @@ class ApiResourcePreModelTest {
                 .body(not(containsString(PLANTED_CODE)));
 
         assertNoRequestCarriedThePlantedCode();
+        assertTheHandlerKnewTheConversation();
     }
 
     @Test
@@ -79,6 +88,7 @@ class ApiResourcePreModelTest {
                 .body(not(containsString(PLANTED_CODE)));
 
         assertNoRequestCarriedThePlantedCode();
+        assertTheHandlerKnewTheConversation();
     }
 
     @Test
@@ -97,6 +107,11 @@ class ApiResourcePreModelTest {
         wiremock.find(WireMock.anyRequestedFor(WireMock.anyUrl()))
                 .forEach(request -> assertFalse(request.getBodyAsString().contains(PLANTED_CODE),
                         "the model provider received the claimed text on " + request.getUrl()));
+    }
+
+    private void assertTheHandlerKnewTheConversation() {
+        assertNotNull(probe.origin().memoryId());
+        assertEquals("rest", probe.origin().providerId());
     }
 
     private static String textNdjson(String text) {

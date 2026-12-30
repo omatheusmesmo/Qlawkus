@@ -119,11 +119,11 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.TEXT_PLAIN)
     public String chatSync(@Valid ChatRequest request) {
-        if (preModelHandlers.claims(request.message())) {
-            return preModelHandlers.handle(request.message());
-        }
         ResolvedSession resolved = resolveSession(request);
         String conversation = resolved.id();
+        if (preModelHandlers.claims(request.message())) {
+            return preModelHandlers.handle(request.message(), restOrigin(conversation));
+        }
         if (ConversationLifecycle.isResetCommand(request.message())) {
             return lifecycle.clear(conversation).reply();
         }
@@ -164,7 +164,8 @@ public class ApiResource {
     public Multi<OutboundSseEvent> chat(@Valid ChatRequest request, @Context Sse sse) {
         ResolvedSession resolved = resolveSession(request);
         if (preModelHandlers.claims(request.message())) {
-            return Uni.createFrom().item(() -> preModelHandlers.handle(request.message()))
+            AgentDeliveryContext.Snapshot origin = restOrigin(resolved.id());
+            return Uni.createFrom().item(() -> preModelHandlers.handle(request.message(), origin))
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }
@@ -219,7 +220,7 @@ public class ApiResource {
         requestedToolProgress(toolProgress);
         if (preModelHandlers.claims(message)) {
             ResolvedSession resolved = resolveSession(new ChatRequest(message == null ? "" : message));
-            return answeredBeforeTheModel(sse, preModelHandlers.handle(message), resolved);
+            return answeredBeforeTheModel(sse, preModelHandlers.handle(message, restOrigin(resolved.id())), resolved);
         }
         if (!attachmentChat.isResolvable()) {
             throw attachmentError(Response.Status.SERVICE_UNAVAILABLE,

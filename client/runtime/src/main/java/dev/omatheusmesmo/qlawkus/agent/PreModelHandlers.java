@@ -18,10 +18,12 @@ public class PreModelHandlers {
     static final String FAILURE_REPLY = "Something went wrong handling that message. It was not sent to the model; please try again.";
 
     private final Instance<PreModelHandler> handlers;
+    private final AgentDeliveryContext delivery;
 
     @Inject
-    public PreModelHandlers(@Any Instance<PreModelHandler> handlers) {
+    public PreModelHandlers(@Any Instance<PreModelHandler> handlers, AgentDeliveryContext delivery) {
         this.handlers = handlers;
+        this.delivery = delivery;
     }
 
     /** Whether some handler owns {@code text}, so it must not reach the model. */
@@ -31,19 +33,24 @@ public class PreModelHandlers {
 
     /**
      * Replies to a message that {@link #claims} accepted. Blocking: call it from a worker thread. Never
-     * throws and never returns the message text.
+     * throws and never returns the message text. The handler runs with {@code origin} as its delivery context, as
+     * a turn of the agent does, so what it starts can answer in the same chat.
      */
-    public String handle(String text) {
+    public String handle(String text, AgentDeliveryContext.Snapshot origin) {
         PreModelHandler handler = find(text);
         if (handler == null) {
             return FAILURE_REPLY;
         }
+        AgentDeliveryContext.Snapshot previous = delivery.snapshot();
+        delivery.restore(origin);
         try {
             return handler.handle(text);
         } catch (RuntimeException e) {
             Log.warnf("PreModelHandlers: %s failed, exception=%s", handler.getClass().getSimpleName(),
                     e.getClass().getSimpleName());
             return FAILURE_REPLY;
+        } finally {
+            delivery.restore(previous);
         }
     }
 
