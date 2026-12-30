@@ -68,6 +68,7 @@ class ToolAccessSnapshotTest {
             entry("crew template", Set.of("runCrewTemplate")),
             entry("crew", Set.of("startCrew", "cancelCrew", "retryWorker", "cancelWorker", "noteToCrew")),
             entry("scheduled task", Set.of("scheduleTask", "cancelScheduledTask")),
+            entry("routine", Set.of()),
             entry("heartbeat", Set.of("configureHeartbeat")),
             entry("MCP connection", Set.of("configureMcpConnection", "removeMcpConnection", "authorizeMcpConnection",
                     "disconnectMcpAuthorization")),
@@ -77,7 +78,7 @@ class ToolAccessSnapshotTest {
             entry("terminal session", Set.of("startSession", "sendInput", "closeSession")));
 
     /** What has no view yet, with the issue that adds it. This list may only shrink. */
-    private static final Map<String, Integer> NO_VIEW_YET = Map.of("scheduled task", 957, "remote skill", 959);
+    private static final Map<String, Integer> NO_VIEW_YET = Map.of("remote skill", 959);
 
     /** Tools that act on nothing the agent keeps to be read or run later, or on an account outside it. */
     private static final Set<String> KEEP_NOTHING_TO_READ = Set.of("addAchievement", "appendRows", "clearContext",

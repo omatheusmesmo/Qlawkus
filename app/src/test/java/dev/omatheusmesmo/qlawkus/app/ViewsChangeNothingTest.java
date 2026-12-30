@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.app;
 
+import static java.util.Map.entry;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -141,6 +142,8 @@ class ViewsChangeNothingTest {
                 List.of(), true));
         mcp.put(new McpConnection("example-server", McpTransport.HTTP, false, "https://example.com/mcp", List.of(), Map.of(),
                 Map.of(), null));
+        call("scheduleTask", """
+                {"task":"Water the example plant","cron":"0 0 9 ? * MON *"}""");
         String job = JsonMapper.shared().readTree(call("startJob", """
                 {"command":"echo example-output","label":"example"}""")).path("id").asString();
         String terminal = call("startSession", """
@@ -156,17 +159,19 @@ class ViewsChangeNothingTest {
         settles("readSession", terminalId, "example-terminal");
         settles("crewStatus", crewId, "read: DONE");
 
-        return new TreeMap<>(Map.of(
-                "viewSkill", List.of(new Look("{\"name\":\"example-steps\"}", "Follow the example"),
-                        new Look("{\"name\":\"example-steps\",\"script\":\"example.sh\"}", "example-script")),
-                "viewSpecialist", List.of(new Look("{\"id\":\"example-reader\"}", "Read the example closely")),
-                "viewCrewTemplate", List.of(new Look("{\"id\":\"example-plan\"}", "Read the example brief")),
-                "listMcpConnections", List.of(new Look("{}", "example-server")),
-                "heartbeatStatus", List.of(new Look("{}", "Checklist:")),
-                "readFile", List.of(new Look("{\"path\":\"pom.xml\"}", "qlawkus-app")),
-                "jobOutput", List.of(new Look(jobId, "example-output")),
-                "readSession", List.of(new Look(terminalId, "example-terminal")),
-                "crewStatus", List.of(new Look(crewId, "Scripted reply"))));
+        return new TreeMap<>(Map.ofEntries(
+                entry("viewSkill", List.of(new Look("{\"name\":\"example-steps\"}", "Follow the example"),
+                        new Look("{\"name\":\"example-steps\",\"script\":\"example.sh\"}", "example-script"))),
+                entry("viewSpecialist", List.of(new Look("{\"id\":\"example-reader\"}", "Read the example closely"))),
+                entry("viewCrewTemplate", List.of(new Look("{\"id\":\"example-plan\"}", "Read the example brief"))),
+                entry("listMcpConnections", List.of(new Look("{}", "example-server"))),
+                entry("listScheduledTasks", List.of(new Look("{}", "Water the example plant"))),
+                entry("viewRoutines", List.of(new Look("{}", "weekly report | off"))),
+                entry("heartbeatStatus", List.of(new Look("{}", "Checklist:"))),
+                entry("readFile", List.of(new Look("{\"path\":\"pom.xml\"}", "qlawkus-app"))),
+                entry("jobOutput", List.of(new Look(jobId, "example-output"))),
+                entry("readSession", List.of(new Look(terminalId, "example-terminal"))),
+                entry("crewStatus", List.of(new Look(crewId, "Scripted reply")))));
     }
 
     /** Waits on this thread, because the tools find the owner and the conversation in it. */

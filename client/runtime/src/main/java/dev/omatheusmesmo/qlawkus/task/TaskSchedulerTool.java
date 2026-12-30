@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,6 +24,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 
@@ -165,6 +167,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         return isBlank(origin.memoryId()) ? error("there is no conversation") : destinations.describe(origin);
     }
 
+    @ViewOf("scheduled task")
     @Tool("List the tasks the agent has scheduled: each task's id, its next run, its schedule in the agent's timezone, "
             + "where its reply goes, and its task text. A task that was due while the agent was down is listed as "
             + "missed and was not run. Use it to confirm a recurring task is set, and to find the id that "
@@ -184,6 +187,10 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
                     .append(" | ").append(where(task.destination()));
             if (task.isCrewTemplate()) {
                 listing.append(" | ").append(task.displayLabel());
+                if (!task.crewValues().isEmpty()) {
+                    listing.append(" with ").append(new TreeMap<>(task.crewValues()));
+                }
+                listing.append(" (viewCrewTemplate shows what it runs)");
             } else {
                 listing.append(" | task: ").append(task.task());
             }

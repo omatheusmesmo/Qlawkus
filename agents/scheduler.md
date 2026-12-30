@@ -46,7 +46,8 @@ The memory id is the one messaging uses (`ConversationId.SHARED` when shared con
 The reply contract in `RoutinePrompts` is not replaceable by an owner prompt: a routine must say what it could not read, and a run that is blank or throws sends a notice (exception class only, never the message) rather than failing silently.
 A failed run is not retried, since the scheduler does not retry and a retry could repeat tool calls that already ran.
 `POST /api/admin/routines/{weekly|morning}/run` runs one now regardless of `enabled`.
-Pinned by `RoutineRunnerTest`, `RoutinePromptsTest` and `RoutinesDisabledByDefaultTest`.
+`viewRoutines` (`RoutineTool`) reads through `RoutineRunner.view`, which builds the prompt with the same method as a run, so what the owner is told cannot drift from what runs. It names the provider of the destination and never the id of the chat.
+Pinned by `RoutineRunnerTest`, `RoutineToolTest`, `RoutinePromptsTest` and `RoutinesDisabledByDefaultTest`.
 
 ## heartbeat/
 
