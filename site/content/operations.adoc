@@ -641,6 +641,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |How often the turn gate lets a post-turn generation run (`pass`) or skips it (`skip`), and how often the gate threw and the generation ran anyway (`error`). Read `skip` against the model calls it saved; a rising `error` means the gate itself is failing open.
 |`question`, `outcome`
 
+|`qlawkus.skills.extractor`
+|What became of each finished turn that could hold a reusable procedure: `none` (nothing worth keeping), `new`, `updated`, `unchanged` (the turn only followed the skill), `protected` (the skill is pinned, installed, bundled or too long, so it stays as it is), `invalid` (the model answered in another shape), `capped` (the day already has its new skills, so no model was called), `busy` or `failed`. Nothing is counted while `qlawkus.skills.extractor.enabled` is `false`. See xref:skills.adoc#_auto_distillation_and_curation[Auto-distillation and curation].
+|`outcome`
+
 |`qlawkus.turn.gate.duration`
 |Duration of NVIDIA decision requests, including failures.
 |`question`

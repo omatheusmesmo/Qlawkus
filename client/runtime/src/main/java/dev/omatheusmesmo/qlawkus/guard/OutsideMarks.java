@@ -42,7 +42,12 @@ public final class OutsideMarks {
 
     /** The instructions of an installed skill with the line that says who wrote them, once. */
     public static String onInstalled(String instructions) {
-        return instructions.contains(INSTALLED) ? instructions : INSTALLED + "\n\n" + instructions;
+        return isOnInstalled(instructions) ? instructions : INSTALLED + "\n\n" + instructions;
+    }
+
+    /** Whether the instructions of a skill say that it was installed. */
+    public static boolean isOnInstalled(String instructions) {
+        return instructions.contains(INSTALLED);
     }
 
     /** A text another agent turn starts from, with the line that says what it follows from. */

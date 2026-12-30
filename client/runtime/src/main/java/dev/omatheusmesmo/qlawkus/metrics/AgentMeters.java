@@ -62,6 +62,8 @@ public class AgentMeters {
 
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
+    public static final String SKILL_EXTRACTOR = "qlawkus.skills.extractor";
+
     public static final String TOOL_UNKNOWN = "qlawkus.agent.tool.unknown";
     public static final String TURN_CEILING = "qlawkus.agent.turn.ceiling";
 
@@ -489,6 +491,13 @@ public class AgentMeters {
     public void turnGateDuration(String question, Duration took) {
         if (registry != null) {
             registry.timer(TURN_GATE_DURATION, Tags.of(TAG_QUESTION, question)).record(took);
+        }
+    }
+
+    /** Counts what became of one turn that could hold a skill, so a bar that lets too much or nothing through shows. */
+    public void skillExtraction(String outcome) {
+        if (registry != null) {
+            registry.counter(SKILL_EXTRACTOR, Tags.of(TAG_OUTCOME, outcome)).increment();
         }
     }
 

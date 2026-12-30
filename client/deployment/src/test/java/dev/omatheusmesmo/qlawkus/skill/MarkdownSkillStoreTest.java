@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,72 +29,8 @@ class MarkdownSkillStoreTest {
 
     private MarkdownSkillStore storeWithRoots(Path... roots) {
         List<String> rootStrings = Arrays.stream(roots).map(Path::toString).toList();
-        SkillsConfig config = new SkillsConfig() {
-            @Override
-            public boolean enabled() {
-                return true;
-            }
-
-            @Override
-            public List<String> roots() {
-                return rootStrings;
-            }
-
-            @Override
-            public int maxInjected() {
-                return 50;
-            }
-
-            @Override
-            public int maxIndexChars() {
-                return 4000;
-            }
-
-            @Override
-            public Extractor extractor() {
-                return () -> true;
-            }
-
-            @Override
-            public Curation curation() {
-                return new Curation() {
-                    @Override
-                    public boolean enabled() {
-                        return true;
-                    }
-
-                    @Override
-                    public String cron() {
-                        return "0 50 3 * * ?";
-                    }
-                };
-            }
-
-            @Override
-            public Lifecycle lifecycle() {
-                return new Lifecycle() {
-                    @Override
-                    public boolean enabled() {
-                        return true;
-                    }
-
-                    @Override
-                    public int staleAfterDays() {
-                        return 30;
-                    }
-
-                    @Override
-                    public int archiveAfterDays() {
-                        return 90;
-                    }
-
-                    @Override
-                    public String cron() {
-                        return "0 40 3 * * ?";
-                    }
-                };
-            }
-        };
+        SkillsConfig config = mock(SkillsConfig.class);
+        when(config.roots()).thenReturn(rootStrings);
         return new MarkdownSkillStore(config, new BundledSkills(List.of()));
     }
 

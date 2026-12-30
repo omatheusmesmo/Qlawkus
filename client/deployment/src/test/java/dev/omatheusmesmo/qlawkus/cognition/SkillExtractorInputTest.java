@@ -8,6 +8,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.time.InstantSource;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Answers;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
@@ -25,14 +29,18 @@ import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 class SkillExtractorInputTest {
 
@@ -44,10 +52,16 @@ class SkillExtractorInputTest {
             tool("globFiles", AccessClass.READ, "tool.shell.FileTool"),
             tool("scheduleTask", AccessClass.CREATE, "task.TaskSchedulerTool"),
             tool("readSheet", AccessClass.READ, "tools.google.sheets.SheetsTool"),
+            tool("viewSkill", AccessClass.READ, "cognition.ViewSkillTool"),
+            tool("searchMemories", AccessClass.READ, "cognition.SearchMemoriesTool"),
             tool("sendEmail", AccessClass.SEND, "tools.google.gmail.GmailTool")));
 
     private final List<String> prompts = new ArrayList<>();
     private final List<List<ChatMessage>> asked = new ArrayList<>();
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final InstantSource source = () -> this.now;
+    private Instant now = Instant.parse("2026-08-20T12:00:00Z");
+    private String answer = "NONE";
     private SkillExtractorObserver observer;
 
     @BeforeEach
@@ -55,7 +69,7 @@ class SkillExtractorInputTest {
         ChatModel chatModel = mock(ChatModel.class);
         when(chatModel.chat(anyString())).thenAnswer(call -> {
             prompts.add(call.getArgument(0));
-            return "NONE";
+            return answer;
         });
         SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
         when(config.extractor().enabled()).thenReturn(true);
@@ -64,8 +78,10 @@ class SkillExtractorInputTest {
             asked.add(call.getArgument(1));
             return true;
         });
-        observer = new SkillExtractorObserver(chatModel, mock(SkillStore.class), config, turnGates, TOOLS,
-                new OutsideContent(TOOLS));
+        observer = new SkillExtractorObserver(config, turnGates, TOOLS,
+                new ExtractionBudget(3, source.withZone(ZoneOffset.UTC)),
+                new SkillDistiller(chatModel, mock(SkillStore.class), new BundledSkills(List.of()), new OutsideContent(TOOLS)),
+                new AgentMeters(registry));
     }
 
     @Test
@@ -193,6 +209,64 @@ class SkillExtractorInputTest {
         observer.onChatCompleted(new ChatCompletedEvent(turn));
 
         assertEquals(1, prompts.size());
+    }
+
+    @ParameterizedTest
+    @EnumSource(ProgramMessage.class)
+    void aTurnAProgramStartedIsNotRead(ProgramMessage program) {
+        List<ChatMessage> turn = new ArrayList<>(deployTurn("ok"));
+        turn.set(0, UserMessage.from(program.opening() + "deploy the site"));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
+
+        assertEquals(List.of(), prompts);
+        assertEquals(List.of(), asked);
+    }
+
+    @Test
+    void lookingThingsUpInMemoryIsNotAStep() {
+        List<ChatMessage> turn = new ArrayList<>();
+        turn.add(UserMessage.from("what do I like?"));
+        turn.addAll(round("viewSkill", "step", "ok"));
+        turn.addAll(round("searchMemories", "step", "ok"));
+        turn.add(AiMessage.from("Coffee."));
+
+        observer.onChatCompleted(new ChatCompletedEvent(turn));
+
+        assertEquals(List.of(), prompts);
+    }
+
+    @Test
+    void pastTheDailyLimitNothingIsAskedUntilTheNextDay() {
+        answer = "NEW: deploy\nWHY: every week\nDESCRIPTION: Deploy the site\n---\n1. make deploy";
+        for (int i = 0; i < 3; i++) {
+            observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+        }
+        assertEquals(3, prompts.size());
+        assertEquals(3, outcomes("new"));
+
+        observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+        assertEquals(3, prompts.size());
+        assertEquals(3, asked.size(), "the gate can be a model as well");
+        assertEquals(1, outcomes("capped"));
+
+        now = Instant.parse("2026-08-21T00:00:00Z");
+        observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+        assertEquals(4, prompts.size());
+    }
+
+    @Test
+    void onlyANewSkillCountsForTheDailyLimit() {
+        for (int i = 0; i < 5; i++) {
+            observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+        }
+
+        assertEquals(5, prompts.size());
+        assertEquals(5, outcomes("none"));
+    }
+
+    private int outcomes(String outcome) {
+        return (int) registry.get(AgentMeters.SKILL_EXTRACTOR).tag("outcome", outcome).counter().count();
     }
 
     private static List<ChatMessage> deployTurn(String result) {

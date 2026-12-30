@@ -2,15 +2,16 @@ package dev.omatheusmesmo.qlawkus.it.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import jakarta.enterprise.event.Event;
@@ -24,17 +25,12 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.ChatCompletedEvent;
-import dev.omatheusmesmo.qlawkus.cognition.SkillExtractorObserver;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGate;
-import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 
-/**
- * Verifies the auto-distillation path with a mocked model: the observer turns a model response
- * into a saved skill, ignores NONE, and swallows model failures.
- */
+/** The path from a finished turn to a skill in the database, with a mocked model. */
 @QuarkusTest
 class SkillExtractorObserverTest {
 
@@ -45,9 +41,6 @@ class SkillExtractorObserverTest {
 
     @InjectMock
     ChatModel chatModel;
-
-    @Inject
-    SkillExtractorObserver observer;
 
     @Inject
     SkillStore skillStore;
@@ -87,36 +80,31 @@ class SkillExtractorObserverTest {
     }
 
     @Test
-    void extractAndStore_savesDistilledSkill() {
+    void onChatCompleted_aProcedureBecomesASkillAndTheNextTurnImprovesIt() throws Exception {
+        when(turnGate.worthIt(any(), anyList())).thenReturn(true);
         when(chatModel.chat(anyString())).thenReturn("""
-                SKILL: deploy-static-site
-                DESCRIPTION: Deploy the static site to GitHub Pages
+                NEW: deploy-static-site
+                WHY: Every release ends with it.
+                DESCRIPTION: Deploy the static site
                 ---
                 1. Build with mvn
                 2. Push to the pages branch""");
 
-        List<ChatMessage> messages = List.of(
-                new UserMessage("How do I deploy the site?"),
-                AiMessage.from("Build, then push to the pages branch."));
+        fireChatCompleted(new UserMessage("How do I deploy the site?"), AiMessage.from(DEPLOY_STEPS));
 
-        Optional<Skill> distilled = observer.extractAndStore(messages);
+        assertEquals("1. Build with mvn\n2. Push to the pages branch",
+                skillStore.get("deploy-static-site").orElseThrow().body());
 
-        assertTrue(distilled.isPresent());
-        assertEquals("deploy-static-site", distilled.get().name());
-        Optional<Skill> stored = skillStore.get("deploy-static-site");
-        assertTrue(stored.isPresent(), "distilled skill should be persisted");
-        assertTrue(stored.get().body().contains("Push to the pages branch"));
-    }
+        when(chatModel.chat(contains("- deploy-static-site: Deploy the static site"))).thenReturn("UPDATE: deploy-static-site");
+        when(chatModel.chat(contains("An agent follows this skill"))).thenReturn("""
+                DESCRIPTION: Deploy the static site
+                ---
+                1. Build with mvn
+                2. Push to the pages branch
+                3. Compare the version in the footer""");
 
-    @Test
-    void extractAndStore_none_savesNothing() {
-        when(chatModel.chat(anyString())).thenReturn("NONE");
-        assertTrue(observer.extractAndStore(List.of(new UserMessage("just chatting"))).isEmpty());
-    }
+        fireChatCompleted(new UserMessage("How do I deploy the site?"), AiMessage.from(DEPLOY_STEPS));
 
-    @Test
-    void extractAndStore_modelFailure_isSwallowed() {
-        when(chatModel.chat(anyString())).thenThrow(new RuntimeException("LLM unavailable"));
-        assertTrue(observer.extractAndStore(List.of(new UserMessage("hi"))).isEmpty());
+        assertTrue(skillStore.get("deploy-static-site").orElseThrow().body().endsWith("3. Compare the version in the footer"));
     }
 }
