@@ -45,10 +45,12 @@ import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactCorrection;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
@@ -254,14 +256,9 @@ public class MarkdownFactStore implements FactStore {
      * cache lock across a provider call nor publishes a partial fact.
      */
     private boolean index(String id, MarkdownFactFiles.FactRecord fact, Object write) {
-        List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
+        List<Map.Entry<FactChunker.Chunk, Embedding>> embedded;
         try {
-            var chunks = chunker.chunk(fact.content(), fact.metadata());
-            meters.embedFact(chunks.size(), () -> {
-                for (var chunk : chunks) {
-                    embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
-                }
-            });
+            embedded = embed(fact.content(), fact.metadata());
         } catch (RuntimeException e) {
             synchronized (this) {
                 if (pendingWrites.remove(id, write)) {
@@ -287,6 +284,17 @@ public class MarkdownFactStore implements FactStore {
             refusedFactIds.remove(id);
         }
         return true;
+    }
+
+    private List<Map.Entry<FactChunker.Chunk, Embedding>> embed(String content, Map<String, String> metadata) {
+        List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
+        var chunks = chunker.chunk(content, metadata);
+        meters.embedFact(chunks.size(), () -> {
+            for (var chunk : chunks) {
+                embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
+            }
+        });
+        return embedded;
     }
 
     /** Files named by an earlier release, or by the owner, are found by their content instead of their name. */
@@ -373,6 +381,42 @@ public class MarkdownFactStore implements FactStore {
         List<String> names = files.namesOf(id);
         removeFacts(names);
         return !names.isEmpty();
+    }
+
+    @Override
+    public FactUpdate update(String id, String text) {
+        String content = text.strip();
+        Optional<MarkdownFactFiles.FactRecord> stored = files.find(id);
+        if (stored.isEmpty()) {
+            return new FactUpdate.NotFound();
+        }
+        String newId = FactChunker.factId(content);
+        if (newId.equals(id)) {
+            return new FactUpdate.Unchanged(view(stored.get()));
+        }
+        if (files.find(newId).isPresent()) {
+            return new FactUpdate.Duplicate(newId);
+        }
+        Map<String, String> metadata = FactCorrection.metadata(stored.get().metadata(), Instant.now());
+        List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = embed(content, metadata);
+
+        synchronized (this) {
+            List<String> earlier = files.namesOf(id);
+            if (earlier.isEmpty()) {
+                return new FactUpdate.NotFound();
+            }
+            if (files.find(newId).isPresent()) {
+                return new FactUpdate.Duplicate(newId);
+            }
+            String name = files.writeNew(content, metadata);
+            MarkdownFactFiles.FactRecord corrected = files.read(name);
+            rememberOtherName(corrected);
+            Map<String, float[]> vectors = new LinkedHashMap<>();
+            index(name, embedded, vectors);
+            files.addToCache(vectors);
+            removeFacts(earlier);
+            return new FactUpdate.Updated(view(corrected));
+        }
     }
 
     private static FactView view(MarkdownFactFiles.FactRecord fact) {

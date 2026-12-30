@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Map;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.FormParam;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
@@ -18,9 +21,14 @@ import dev.omatheusmesmo.qlawkus.cognition.EpisodicConsolidatorJob;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryAdminService;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryCurationJob;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryReviewJob;
+import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.dto.MemorySummary;
+import dev.omatheusmesmo.qlawkus.dto.UpdateFactRequest;
+import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
+import io.quarkus.logging.Log;
 import io.quarkus.security.Authenticated;
 
 @Path("/api/admin/memory")
@@ -93,6 +101,41 @@ public class AdminResource {
         return adminService.fact(id).map(fact -> Response.ok(fact).build()).orElseGet(AdminResource::noSuchFact);
     }
 
+    @PUT
+    @Path("/facts/{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response updateFact(@PathParam("id") String id, UpdateFactRequest request) {
+        return update(id, request == null ? null : request.content());
+    }
+
+    /** Form-encoded variant of {@link #updateFact}, for the console's HTMX form. */
+    @PUT
+    @Path("/facts/{id}")
+    @Consumes(MediaType.APPLICATION_FORM_URLENCODED)
+    public Response updateFactForm(@PathParam("id") String id, @FormParam("content") String content) {
+        return update(id, content);
+    }
+
+    private Response update(String id, String content) {
+        try {
+            return switch (adminService.updateFact(id, content)) {
+                case FactUpdate.Updated(FactView fact) -> Response.ok(fact).build();
+                case FactUpdate.Unchanged(FactView fact) -> Response.ok(fact).build();
+                case FactUpdate.NotFound() -> noSuchFact();
+                case FactUpdate.Duplicate(String other) -> error(Response.Status.CONFLICT,
+                        Map.of("error", "Another fact says this already", "id", other));
+                case FactUpdate.Uncorrectable() -> error(Response.Status.CONFLICT,
+                        "A journal or a transcript is a record of what happened and is not corrected");
+            };
+        } catch (IllegalArgumentException refused) {
+            return error(Response.Status.BAD_REQUEST, Map.of("error", refused.getMessage(), "field", "content"));
+        } catch (RuntimeException failure) {
+            Log.warnf("Could not correct a fact, which stays as it was (%s)", Problems.describe(failure));
+            return error(Response.Status.SERVICE_UNAVAILABLE,
+                    "The fact was not changed, try again later (" + Problems.describe(failure) + ")");
+        }
+    }
+
     @DELETE
     @Path("/facts/{id}")
     public Response deleteFact(@PathParam("id") String id) {
@@ -127,6 +170,10 @@ public class AdminResource {
     }
 
     private static Response error(Response.Status status, String message) {
-        return Response.status(status).type(MediaType.APPLICATION_JSON).entity(Map.of("error", message)).build();
+        return error(status, Map.of("error", message));
+    }
+
+    private static Response error(Response.Status status, Map<String, String> body) {
+        return Response.status(status).type(MediaType.APPLICATION_JSON).entity(body).build();
     }
 }

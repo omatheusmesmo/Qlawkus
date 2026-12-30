@@ -230,7 +230,7 @@ public class EmbeddingBackfill {
                 PreparedStatement statement = connection.prepareStatement(
                         "UPDATE embeddings SET embedding = ?::vector WHERE embedding_id = ?")) {
             for (int i = 0; i < rows.size(); i++) {
-                statement.setString(1, literal(vectors.get(i).vector()));
+                statement.setString(1, VectorLiteral.of(vectors.get(i)));
                 statement.setObject(2, rows.get(i).id());
                 statement.addBatch();
             }
@@ -238,14 +238,6 @@ public class EmbeddingBackfill {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not store re-embedded vectors", e);
         }
-    }
-
-    private static String literal(float[] vector) {
-        List<String> parts = new ArrayList<>(vector.length);
-        for (float component : vector) {
-            parts.add(Float.toString(component));
-        }
-        return parts.stream().collect(Collectors.joining(",", "[", "]"));
     }
 
     private record Row(UUID id, String text) {

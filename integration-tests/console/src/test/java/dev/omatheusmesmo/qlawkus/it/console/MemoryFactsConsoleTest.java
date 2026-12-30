@@ -156,6 +156,21 @@ class MemoryFactsConsoleTest {
         assertThat(all, not(containsString("Showing one fact")));
     }
 
+    @Test
+    void aFactIsCorrectedInItsCardAndARecordOfWhatHappenedIsNot() {
+        write("console-wrong", "Correctable <b>fact</b>", "semantic-extractor", 1);
+        write("console-day", "Correctable journal of a day", "episodic-consolidator", 2);
+        write("console-message", "Correctable message", "transcript", 3);
+
+        String fact = facts("?text=correctable&source=semantic-extractor");
+        assertThat(fact,
+                containsString("hx-put=\"/api/admin/memory/facts/" + FactChunker.factId("Correctable <b>fact</b>")));
+        assertThat(fact, containsString(
+                "maxlength=\"" + FactStore.MAX_FACT_CHARS + "\" required>Correctable &lt;b&gt;fact&lt;/b&gt;</textarea>"));
+        assertThat(facts("?text=correctable&source=episodic-consolidator"), not(containsString("hx-put")));
+        assertThat(facts("?text=correctable&source=transcript"), not(containsString("hx-put")));
+    }
+
     private void write(String name, String text, String source, int day) {
         files().write(name, text, Map.of("source", source, "origin", "owner", FactStore.STORED_AT,
                 Instant.parse("2026-11-01T10:00:00Z").plus(Duration.ofDays(day)).toString()));

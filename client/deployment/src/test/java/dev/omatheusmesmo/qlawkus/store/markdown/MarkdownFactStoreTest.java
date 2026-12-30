@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,7 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.core.type.TypeReference;
@@ -158,6 +161,47 @@ class MarkdownFactStoreTest {
             assertEquals(1, run.get(20, TimeUnit.SECONDS));
         }
         assertFalse(store.indexStatus().indexing());
+    }
+
+    /** The files are the only copy, so the new text is on disk before the earlier one goes. */
+    @Test
+    void aFactForgottenWhileItsCorrectionIsEmbeddedStaysForgotten() {
+        String id = FactChunker.factId("Lives in Lisbon");
+        var store = new AtomicReference<MarkdownFactStore>();
+        store.set(freshStore(new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                if (segments.getFirst().text().contains("Porto")) {
+                    store.get().delete(id);
+                }
+                return super.embedAll(segments);
+            }
+        }));
+        store.get().store("Lives in Lisbon", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(new FactUpdate.NotFound(), store.get().update(id, "Lives in Porto"));
+
+        assertEquals(0, store.get().list(FactQuery.first()).total());
+        assertEquals(0, store.get().indexStatus().total());
+    }
+
+    /** The owner edits files in place, so a file can carry the name of a text that is no longer in it. */
+    @Test
+    void aFactIsCorrectedToTheTextItsFileIsNamedAfter() {
+        factFile("Lives in Lisbon");
+        new MarkdownFactFiles(tempDir, JSON).write(FactChunker.factHash("Lives in Lisbon"), "Lives in Porto", Map.of());
+        MarkdownFactStore store = freshStore(new FakeEmbeddingModel());
+
+        assertInstanceOf(FactUpdate.Updated.class, store.update(FactChunker.factId("Lives in Porto"), "Lives in Lisbon"));
+        store.store("Lives in Lisbon", source(MemorySource.REMEMBER_TOOL));
+        assertEquals(1, store.list(FactQuery.first()).total(), "the same text is the same fact");
+
+        FakeEmbeddingModel afterTheStart = new FakeEmbeddingModel();
+        MarkdownFactStore reopened = freshStore(afterTheStart);
+        assertEquals(0, afterTheStart.embedCalls, "the vector of the correction was kept");
+        assertEquals(List.of("Lives in Lisbon"), reopened.search("Lives in Lisbon", 5, 0.0));
+        assertInstanceOf(FactUpdate.Unchanged.class,
+                reopened.update(FactChunker.factId("Lives in Lisbon"), "Lives in Lisbon"));
     }
 
     /**

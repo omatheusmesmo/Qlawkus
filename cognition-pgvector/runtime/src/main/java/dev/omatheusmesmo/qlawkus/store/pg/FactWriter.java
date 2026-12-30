@@ -1,9 +1,12 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 
 import dev.langchain4j.data.document.Metadata;
@@ -14,6 +17,9 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactCorrection;
+import dev.omatheusmesmo.qlawkus.store.FactListing;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import io.quarkus.logging.Log;
 
 /**
@@ -21,6 +27,14 @@ import io.quarkus.logging.Log;
  * the whole fact in rows without a vector, which {@link EmbeddingBackfill} completes, and never half a fact.
  */
 final class FactWriter {
+
+    /** What is left to do with the files once the rows have changed, or have not. */
+    record FileSwap(Runnable finish, Runnable undo) {
+
+        static final FileSwap NONE = new FileSwap(() -> {
+        }, () -> {
+        });
+    }
 
     private final EmbeddingModel model;
     private final EmbeddingStore<TextSegment> vectors;
@@ -75,6 +89,48 @@ final class FactWriter {
         boolean stored = files.getAsBoolean();
         stored |= pending.remove(id) != null;
         return rows.deleteFact(id) || stored;
+    }
+
+    /**
+     * Puts another text in the place of a fact. The model is asked first, with no lock and no transaction, and its
+     * failure reaches the caller before anything is written.
+     *
+     * @param chunker how the new text is cut, with what is known about it
+     * @param files writes the new text to disk, for a store that keeps files too, before the rows change
+     */
+    FactUpdate replace(String id, String text, FactChunker chunker, BiFunction<String, Map<String, String>, FileSwap> files) {
+        String content = text.strip();
+        Optional<EmbeddingRepository.WholeFact> stored = rows.wholeFact(id);
+        if (stored.isEmpty()) {
+            return new FactUpdate.NotFound();
+        }
+        String newId = FactChunker.factId(content);
+        if (newId.equals(id)) {
+            return new FactUpdate.Unchanged(stored.get().view());
+        }
+        if (rows.fact(newId).isPresent()) {
+            return new FactUpdate.Duplicate(newId);
+        }
+        Map<String, String> metadata = FactCorrection.metadata(stored.get().metadata(), Instant.now());
+        List<FactChunker.Chunk> chunks = chunker.chunk(content, metadata);
+        List<Embedding> embedded = new ArrayList<>();
+        RuntimeException failure = embed(chunks, embedded);
+        if (failure != null) {
+            throw failure;
+        }
+        synchronized (this) {
+            if (rows.fact(newId).isPresent()) {
+                return new FactUpdate.Duplicate(newId);
+            }
+            FileSwap swap = files.apply(content, metadata);
+            boolean replaced = false;
+            try {
+                replaced = rows.replaceFact(id, chunks, embedded);
+            } finally {
+                (replaced ? swap.finish() : swap.undo()).run();
+            }
+            return replaced ? new FactUpdate.Updated(FactListing.view(content, metadata)) : new FactUpdate.NotFound();
+        }
     }
 
     private RuntimeException embed(List<FactChunker.Chunk> chunks, List<Embedding> embedded) {

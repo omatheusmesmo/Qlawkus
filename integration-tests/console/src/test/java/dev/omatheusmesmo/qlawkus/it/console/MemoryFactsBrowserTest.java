@@ -15,20 +15,25 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.Cookie;
 
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.playwright.InjectPlaywright;
 import io.quarkiverse.playwright.WithPlaywright;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The owner searches a fact and forgets it without leaving the page, in a real Chromium. */
+/** The owner searches a fact, corrects it or forgets it without leaving the page, in a real Chromium. */
 @QuarkusTest
+@ConnectWireMock
 @WithPlaywright
 class MemoryFactsBrowserTest {
 
@@ -43,6 +48,8 @@ class MemoryFactsBrowserTest {
 
     @ConfigProperty(name = "qlawkus.agent.facts.root")
     String factsRoot;
+
+    WireMock wiremock;
 
     private MarkdownFactFiles files;
     private Page page;
@@ -59,8 +66,49 @@ class MemoryFactsBrowserTest {
 
     @AfterEach
     void removeFacts() {
-        files.delete(WRONG);
-        files.delete(RIGHT);
+        files.loadAll().stream().filter(fact -> fact.content().startsWith("The owner"))
+                .forEach(fact -> files.delete(fact.id()));
+        CircuitBreakerMaintenance.get().resetAll();
+    }
+
+    @Test
+    void aWrongFactIsCorrectedInItsCard() {
+        wiremock.resetMappings();
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+        page.navigate(base + "console/memory?text=atlantis");
+
+        openCorrection().fill("The owner lives in Lisbon, not Atlantis");
+        page.locator(".mem-edit button:text-is('Save')").click();
+
+        Locator card = page.locator(".mem-card");
+        assertThat(card.locator(".mem-text")).hasText("The owner lives in Lisbon, not Atlantis");
+        assertThat(card.locator(".chip-origin")).hasText("owner");
+        assertThat(page).hasURL(Pattern.compile("text=atlantis"));
+        assertFalse(files.exists(WRONG));
+    }
+
+    @Test
+    void aCorrectionThatFailsKeepsWhatWasTypedAndSaysWhy() {
+        wiremock.resetMappings();
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).willReturn(WireMock.badRequest()));
+        page.navigate(base + "console/memory?text=atlantis");
+
+        Locator text = openCorrection();
+        text.fill("The owner likes hiking");
+        page.locator(".mem-edit button:text-is('Save')").click();
+        assertThat(page.locator(".mem-edit [role=alert]")).hasText("Another fact says this already");
+        assertThat(text).hasAttribute("aria-invalid", "true");
+
+        text.fill("The owner lives in Lisbon");
+        page.locator(".mem-edit button:text-is('Save')").click();
+        assertThat(page.locator(".mem-edit [role=alert]")).containsText("The fact was not changed");
+        assertThat(text).hasValue("The owner lives in Lisbon");
+        assertTrue(files.exists(WRONG));
+    }
+
+    private Locator openCorrection() {
+        page.locator(".mem-edit summary").click();
+        return page.locator(".mem-edit textarea");
     }
 
     @Test

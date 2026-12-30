@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.it.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -102,6 +104,30 @@ class SingleFactHybridTest extends SingleFactContract {
 
         assertEquals(0, factStore.list(FactQuery.first()).total());
         assertEquals(List.of(), journals.listJournals());
+    }
+
+    @Test
+    void aCorrectionReplacesTheFileAndNothingBringsTheEarlierTextBack() {
+        factStore.store("Lives in Lisbon", Map.of("source", "remember-tool"));
+
+        assertInstanceOf(FactUpdate.Updated.class,
+                factStore.update(FactChunker.factId("Lives in Lisbon"), "Lives in Porto"));
+
+        assertEquals(List.of("Lives in Porto"), files().loadAll().stream().map(fact -> fact.content()).toList());
+        reconciler.reconcileAll();
+        assertEquals(List.of("Lives in Porto"), texts(factStore.list(FactQuery.first())));
+    }
+
+    @Test
+    void aFileEditedBackToItsFirstTextIsNotLostWithTheCorrection() {
+        String first = FactChunker.factHash("Lives in Lisbon");
+        factStore.store("Lives in Porto", Map.of("source", "remember-tool"));
+        files().delete(FactChunker.factHash("Lives in Porto"));
+        files().write(first, "Lives in Porto", Map.of("source", "remember-tool"));
+
+        factStore.update(FactChunker.factId("Lives in Porto"), "Lives in Lisbon");
+
+        assertEquals(List.of("Lives in Lisbon"), files().loadAll().stream().map(fact -> fact.content()).toList());
     }
 
     private MarkdownFactFiles files() {
