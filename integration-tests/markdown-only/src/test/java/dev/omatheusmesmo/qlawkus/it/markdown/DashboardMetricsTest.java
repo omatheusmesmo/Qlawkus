@@ -134,6 +134,7 @@ class DashboardMetricsTest {
         meters.shellJobFinished("exited", Duration.ofSeconds(1));
         meters.turnGate("dashboard-probe", AgentMeters.GATE_PASS);
         meters.turnGateDuration("dashboard-probe", Duration.ofMillis(20));
+        meters.skillExtraction("new");
         meters.store("FactStore", "markdown", "store", took, true);
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         meters.approvalDecision(AgentMeters.DECISION_APPROVED);

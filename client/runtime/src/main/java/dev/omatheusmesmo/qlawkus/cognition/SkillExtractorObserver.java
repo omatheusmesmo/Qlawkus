@@ -1,35 +1,27 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import java.util.List;
-import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 
-import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
-
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
-import dev.langchain4j.model.chat.ChatModel;
+import dev.omatheusmesmo.qlawkus.cognition.SkillDistiller.Outcome;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
-import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
-import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
-import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
-import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolGroups;
-import io.quarkus.logging.Log;
 
 /**
- * Passive distillation of procedural memory: after each completed turn, asks the model whether a
- * reusable procedure emerged in it and, if so, saves it as a skill. Mirrors
- * {@link SemanticExtractorObserver} (which mines declarative facts); this mines actionable how-to
- * knowledge. Runs channel-agnostically on {@link ChatCompletedEvent}.
+ * Passive distillation of procedural memory: after each completed turn, decides without a model whether it can hold a
+ * procedure at all, and hands it to {@link SkillDistiller} when it can. Mirrors {@link SemanticExtractorObserver}, which
+ * mines declarative facts. Runs channel-agnostically on {@link ChatCompletedEvent}, and never on a turn a program
+ * started: nobody asked for a scheduled one, and one resumed after an approval holds half a procedure.
  */
 @ApplicationScoped
 public class SkillExtractorObserver {
@@ -48,23 +40,27 @@ public class SkillExtractorObserver {
 
     private static final String SHELL = "shell";
     private static final String SCHEDULER = "task";
+    private static final String COGNITION = "cognition";
 
-    private final ChatModel chatModel;
-    private final SkillStore skillStore;
+    /** The outcome of a turn that was not judged because the day already has its new skills. */
+    private static final String CAPPED = "capped";
+
     private final SkillsConfig config;
     private final TurnGates turnGates;
     private final ToolAccessRegistry access;
-    private final OutsideContent outside;
+    private final ExtractionBudget budget;
+    private final SkillDistiller distiller;
+    private final AgentMeters meters;
 
     @Inject
-    public SkillExtractorObserver(ChatModel chatModel, SkillStore skillStore, SkillsConfig config, TurnGates turnGates,
-            ToolAccessRegistry access, OutsideContent outside) {
-        this.chatModel = chatModel;
-        this.skillStore = skillStore;
+    public SkillExtractorObserver(SkillsConfig config, TurnGates turnGates, ToolAccessRegistry access,
+            ExtractionBudget budget, SkillDistiller distiller, AgentMeters meters) {
         this.config = config;
         this.turnGates = turnGates;
         this.access = access;
-        this.outside = outside;
+        this.budget = budget;
+        this.distiller = distiller;
+        this.meters = meters;
     }
 
     void onChatCompleted(@ObservesAsync ChatCompletedEvent event) {
@@ -72,13 +68,21 @@ public class SkillExtractorObserver {
             return;
         }
         List<ChatMessage> turn = LatestTurn.messages(event.messages());
-        if (turn.isEmpty() || holdsNoProcedure(turn)) {
+        if (turn.isEmpty() || LatestTurn.startedByProgram(turn).isPresent() || holdsNoProcedure(turn)) {
+            return;
+        }
+        if (budget.isSpent()) {
+            meters.skillExtraction(CAPPED);
             return;
         }
         if (!turnGates.worthIt(QUESTION, turn)) {
             return;
         }
-        extractAndStore(event.messages());
+        Outcome outcome = distiller.distill(event.messages());
+        if (outcome == Outcome.NEW) {
+            budget.spend();
+        }
+        meters.skillExtraction(outcome.tag());
     }
 
     private boolean holdsNoProcedure(List<ChatMessage> turn) {
@@ -94,86 +98,15 @@ public class SkillExtractorObserver {
     }
 
     /**
-     * Reading or writing a file is not a step, and neither is a reminder, which the scheduler keeps: the answer to
-     * either only repeats what the owner asked for. A tool the build does not know, such as one of an MCP server, is.
+     * Reading or writing a file is not a step, and neither is a reminder, which the scheduler keeps, or a look into the
+     * agent's own memory and skills: the answer only repeats what the owner asked for. A tool the build does not know, such as
+     * one of an MCP server, is.
      */
     private boolean isStep(ToolExecutionResultMessage call) {
         return access.entry(call.toolName()).map(tool -> switch (ToolGroups.of(tool)) {
             case SHELL -> tool.accessClass() == AccessClass.EXECUTE;
-            case SCHEDULER -> false;
+            case SCHEDULER, COGNITION -> false;
             default -> true;
         }).orElse(true);
-    }
-
-    /** Distills the last turn of {@code messages}. */
-    public Optional<Skill> extractAndStore(List<ChatMessage> messages) {
-        try {
-            String conversation = LatestTurn.transcript(LatestTurn.messages(messages));
-            String prompt = """
-                    You curate an agent's reusable skills (procedural how-to knowledge).
-                    Review the conversation and decide whether it established a REUSABLE procedure: a way to
-                    accomplish a recurring task that would be worth following again. Ignore one-off chatter,
-                    facts about the user, and anything ephemeral.
-
-                    If a reusable procedure emerged, respond EXACTLY in this format:
-                    SKILL: <short-kebab-case-name>
-                    DESCRIPTION: <one concise line>
-                    ---
-                    <the procedure as ordered Markdown steps>
-
-                    Otherwise respond with exactly: NONE
-
-                    Conversation:
-                    %s""".formatted(conversation);
-
-            Optional<Skill> skill = parse(WorkloadContext.callAs(WorkloadContext.BATCH,
-                    () -> chatModel.chat(prompt)))
-                    .map(learned -> outside.sinceTheOwnerWrote(messages).isEmpty() ? learned
-                            : new Skill(learned.name(), learned.description(), OutsideMarks.onSkill(learned.body())));
-            skill.ifPresent(s -> {
-                skillStore.save(s);
-                Log.infof("Skill distilled: %s", s.name());
-            });
-            return skill;
-        } catch (BulkheadException busy) {
-            Log.info("Skipped skill distillation because the background model is busy");
-            return Optional.empty();
-        } catch (Exception e) {
-            Log.errorf(e, "Failed to distill skill from conversation");
-            return Optional.empty();
-        }
-    }
-
-    static Optional<Skill> parse(String response) {
-        if (response == null) {
-            return Optional.empty();
-        }
-        String trimmed = response.strip();
-        if (trimmed.isEmpty() || trimmed.equalsIgnoreCase("NONE")
-                || !trimmed.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
-            return Optional.empty();
-        }
-
-        String name = null;
-        String description = null;
-        StringBuilder body = new StringBuilder();
-        boolean inBody = false;
-        for (String line : trimmed.split("\n")) {
-            if (!inBody && line.strip().equals("---")) {
-                inBody = true;
-                continue;
-            }
-            if (inBody) {
-                body.append(line).append('\n');
-            } else if (line.regionMatches(true, 0, "SKILL:", 0, "SKILL:".length())) {
-                name = line.substring(line.indexOf(':') + 1).strip();
-            } else if (line.regionMatches(true, 0, "DESCRIPTION:", 0, "DESCRIPTION:".length())) {
-                description = line.substring(line.indexOf(':') + 1).strip();
-            }
-        }
-        if (name == null || name.isBlank()) {
-            return Optional.empty();
-        }
-        return Optional.of(new Skill(name, description == null ? "" : description, body.toString().strip()));
     }
 }

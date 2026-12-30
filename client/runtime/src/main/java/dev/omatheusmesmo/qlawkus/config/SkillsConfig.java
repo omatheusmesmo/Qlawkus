@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.config;
 
 import java.util.List;
 
+import jakarta.validation.constraints.Min;
+
 import io.quarkus.runtime.annotations.ConfigPhase;
 import io.quarkus.runtime.annotations.ConfigRoot;
 import io.smallrye.config.ConfigMapping;
@@ -47,8 +49,8 @@ public interface SkillsConfig {
     int maxIndexChars();
 
     /**
-     * Passive distillation: after each completed turn, mine a reusable procedure from the
-     * conversation and save it as a skill.
+     * Passive distillation: after a completed turn, look for a reusable procedure and keep it as a
+     * skill, or improve the skill that covers it.
      */
     Extractor extractor();
 
@@ -65,10 +67,19 @@ public interface SkillsConfig {
     interface Extractor {
 
         /**
-         * Whether to distill a reusable skill from each completed conversation turn.
+         * Whether to distill reusable skills from completed conversation turns. Off by default: each skill
+         * kept this way is listed in every prompt.
          */
-        @WithDefault("true")
+        @WithDefault("false")
         boolean enabled();
+
+        /**
+         * How many new skills may be distilled in one day, on the clock of {@code qlawkus.agent.timezone}.
+         * Once reached, no turn is looked at until the next day. A restart starts the count over.
+         */
+        @WithDefault("3")
+        @Min(0)
+        int maxNewPerDay();
     }
 
     interface Curation {

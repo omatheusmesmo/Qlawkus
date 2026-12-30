@@ -59,10 +59,29 @@ NOTE: Bundled skills (below) are a third, read-only source merged on top of thes
 
 Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 
-* *Auto-distillation* - `SkillExtractorObserver` mines a reusable procedure from each completed turn (`ChatCompletedEvent`, fired channel-agnostically), gated by `qlawkus.skills.extractor.enabled` (default `true`). It reads only the turn that just ended, with the tools it called, up to 16,000 characters: earlier turns are not mined again, so the cost of a message does not grow with the conversation. A turn is read when it ran at least two steps, made at least five tool calls, or was more than a short exchange. Reading or writing workspace files and scheduling a reminder are not steps, so a greeting, a small change to a file or a reminder costs no model call, unless you explained at length how you want it done. A procedure spread over several messages is kept when you ask for it, or when the agent saves it itself. Passive authoring works on every channel (REST, Discord, Telegram).
+* *Auto-distillation* - After a turn ends, the agent can look for a procedure worth keeping. It is off by default: set `qlawkus.skills.extractor.enabled` to `true` to use it. Every skill kept this way is listed in every prompt, so a few good ones are worth more than many. See <<_what_auto_distillation_keeps>>.
 * *Learned from outside content* - A skill kept from a turn that had read a web page, an email or anything else from outside opens with the line "Learned in a conversation that had read content from outside.". Loading it makes calls that can send data out wait for you in that turn (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check the steps, then delete the line from the `SKILL.md` to lift that.
 * *Installed skills* - Someone else wrote the steps of a skill installed from a link, a repository or a file, so loading one makes the same calls wait for you in that turn. A skill you pasted, and one the agent wrote, does not.
 * *Curation* - `SkillCurationJob` removes redundant skills. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
+
+=== What auto-distillation keeps
+
+It works on every channel (REST, Discord, Telegram) and reads only the turn that just ended, with the tools it called, up to 16,000 characters. Earlier turns are not read again, so the cost of a message does not grow with the conversation.
+
+Most turns cost no model call. A turn is read when it ran at least two steps, made at least five tool calls, or was more than a short exchange. Reading or writing workspace files, scheduling a reminder, and looking into memory or skills are not steps. These turns are never read:
+
+* one that a program started: a scheduled task, a routine, the heartbeat, a crew worker, or the agent going on after an approval;
+* any turn once `qlawkus.skills.extractor.max-new-per-day` new skills (3 by default) were kept that day, on the clock of `qlawkus.agent.timezone`. A restart starts the count over.
+
+For the others, the model sees the names and descriptions of the skills that exist and gives one of three answers:
+
+* *nothing*, the usual one. A task done once, something that holds only for you, your machine or one account, steps that need a concrete identifier or date, and the agent correcting its own mistake are not kept;
+* *an existing skill*. A second call shows the model the steps that are there, and it improves them or leaves them alone. A pinned skill, an installed one, one that comes with an extension, and one of more than 16,000 characters are never changed this way;
+* *a new skill*, with the reason why it will be needed again.
+
+A procedure spread over several messages is kept when you ask for it, or when the agent saves it itself. The `qlawkus.skills.extractor` meter counts what became of each turn (see xref:operations.adoc[Operations]).
+
+NOTE: Up to release 0.12 auto-distillation was on by default, saved a new skill without looking at the ones that exist, and had no daily limit. Skills it kept then stay as they are: delete the ones you do not need on the Skills page of the console.
 
 == Lifecycle
 

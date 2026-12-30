@@ -37,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.guard.canary.Canary;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
@@ -128,14 +129,16 @@ class LearnedFromOutsideTest {
     @Test
     void aSkillLearnedInSuchATurnSaysSoOnceAndLoadingItCountsAsReadingOutsideContent() {
         InMemorySkillStore skills = new InMemorySkillStore();
-        when(model.chat(anyString())).thenReturn("SKILL: order\nDESCRIPTION: Order supplies\n---\n1. Open the shop");
-        SkillExtractorObserver extractor = new SkillExtractorObserver(model, skills, null, null, null, outside);
+        when(model.chat(anyString()))
+                .thenReturn("NEW: order\nWHY: It runs low every week.\nDESCRIPTION: Order supplies\n---\n1. Open the shop");
+        SkillDistiller distiller = new SkillDistiller(model, skills, new BundledSkills(List.of()), outside);
         ManageSkillTool manage = new ManageSkillTool(skills, null, outside);
 
-        extractor.extractAndStore(List.of(ASK, FILE, ANSWER));
+        distiller.distill(List.of(ASK, FILE, ANSWER));
         assertEquals("1. Open the shop", skills.get("order").orElseThrow().body());
 
-        extractor.extractAndStore(List.of(ASK, PAGE, ANSWER));
+        skills.delete("order");
+        distiller.distill(List.of(ASK, PAGE, ANSWER));
         String learned = skills.get("order").orElseThrow().body();
         assertTrue(OutsideMarks.isIn(learned), learned);
         assertTrue(learned.endsWith("\n\n1. Open the shop"), learned);

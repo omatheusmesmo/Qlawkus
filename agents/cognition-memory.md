@@ -133,7 +133,7 @@ Scheduled background jobs, each with a manual `POST /api/admin/memory/*` trigger
   The SPI is `TurnGate`; the `@DefaultBean` `PassThroughTurnGate` answers yes to everything, so behaviour is unchanged.
   `TurnGates` calls the gate on the `batch` workload and fails open (a throw runs the generation). General failures log only the exception class and safe provider detail; `DecisionAnswerException` carries a bounded, sanitized classifier token and model name so an unreadable answer is diagnosable in one warning. The breaker warning retains the last failure category. Each decision is counted in `qlawkus.turn.gate{question,outcome}` (`pass`|`skip`|`error`).
   `cognition-decision` supplies `DecisionTurnGate`. `DecisionProviders` picks the model at runtime (Ollama when `qlawkus.decision.ollama.enabled`, else NVIDIA), so one image serves both and Ollama never falls back to NVIDIA. The capability keeps the name `decision.nvidia` because manifests already use it. The Ollama model is the extension's named `decision` model; `OllamaDecisionModelName` (a `ModelBuilderCustomizer`) sets its name at start, since the extension fixes `model-id` at build time (`LocalDecisionModelTest` in `integration-tests/image-no-database`).
-  Only the `onChatCompleted` path is gated; the public `extractAndStore` methods are not.
+  Only the `onChatCompleted` path is gated; the public `extractAndStore` methods and `SkillDistiller.distill` are not.
 
 Config knobs: `qlawkus.agent.memory.*`, `qlawkus.agent.active-memory.*`, `qlawkus.agent.transcript-*`, `qlawkus.agent.semantic-extractor.*`, `qlawkus.memory-review.*`, `qlawkus.memory-curation.*`.
 Admin REST: `GET/DELETE /api/admin/memory` (summary / purge), `POST /api/admin/memory/{review,curate}`.
