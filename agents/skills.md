@@ -22,6 +22,7 @@ Same discipline as memory: the index is **injected, not searched** - `SoulEngine
 - **Admin REST**: `GET/DELETE /api/admin/skills`, `GET /api/admin/skills/{name}`, `POST /api/admin/skills/{curate,lifecycle}`, `POST /api/admin/skills/{name}/pin`.
 - **Bundled skills (build-time)**: extensions/apps ship read-only skills as classpath resources under `META-INF/qlawkus-skills/<name>/SKILL.md`.
   `ClientProcessor.bundledSkills` (a `@BuildStep` + `SkillsRecorder`) scans and parses them (via the same `FileSystemSkillLoader`) at **augmentation** and bakes them into the synthetic `BundledSkills` bean - no runtime classpath scanning.
+  It reads `ApplicationArchive.getRootDirectories()`: `getResolvedPaths()` is the path of the jar file itself, so nothing inside a jar would be found.
   Stores merge bundled (read-only) with owned skills; owned wins on a name clash.
   The bundling **machinery** lives in `client`; curated default skill **content** is a distribution concern and should ship from `app`, not `client`.
 - **Remote registry (Skill Hub)**: everything above is **local** (read/write SKILL.md files, offline).
