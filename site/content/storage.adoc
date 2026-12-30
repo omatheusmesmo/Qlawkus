@@ -183,7 +183,7 @@ On a `hybrid` build the markdown files are the source of truth for facts, journa
 
 === Export the state as readable files
 
-`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. It is not a replacement for the backup above: there is no import yet, and only a copy of a stopped agent is from a single moment.
+`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. <<_import_an_export>> reads it back, on any backend. It does not replace the backup above: conversations and settings are not imported, and only a copy of a stopped agent is from a single moment.
 
 [source,bash]
 ----
@@ -213,6 +213,38 @@ The last entry is `manifest.json`: `formatVersion` (now `1`), `qlawkusVersion`, 
 Every text file is UTF-8, every time is ISO 8601 in UTC, and every line of a `.jsonl` file is one JSON object. A reader should refuse a `formatVersion` higher than the one it knows and ignore parts, entries and fields it does not know: new ones can appear without a new version.
 
 The archive still holds personal data, so keep it as carefully as the backup. The agent keeps working during an export: each file is whole, but two parts can be some moments apart.
+
+=== Import an export
+
+`POST /api/admin/import` adds what an archive holds to the agent that receives it, whichever backend each of the two runs on. Try it first with `dryRun=true`, which answers with the same report and writes nothing:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlawkus.zip "http://localhost:8080/api/admin/import?dryRun=true"
+curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlawkus.zip http://localhost:8080/api/admin/import
+----
+
+*What the agent already has is never overwritten*, so importing the same archive again changes nothing:
+
+[cols="1,4",options="header"]
+|===
+|Part |What is imported
+
+|`persona` |Only while the agent still has the persona it was installed with.
+|`owner` |Your name and your profile, each one only while it is empty.
+|`facts` |Every fact whose text is not there yet, with its source, origin, date and expiry. An expired one is left out. The embeddings are computed again with the model of this agent; if the model does not answer, the facts are saved and indexed later.
+|`journals` |Every day that has no journal yet.
+|`skills` |Every skill whose name is not taken, with who wrote it, its pin and the source it was installed from. A proposal stays a proposal, and an archived skill comes back active. How often each one was used starts at zero. Scripts need the `markdown` or `hybrid` backend.
+|`tasks` |Every task that is not there yet, scheduled at once. *Stop the agent the archive comes from*, or both run the same tasks. A one-time task whose time has passed is listed as missed and does not run.
+|`feedback` |The mark of every reply that has none.
+|`settings`, `conversations` |Not imported yet. The report lists them under `ignored`.
+|===
+
+*An archive cannot vouch for what it does not know.* A fact without an origin becomes `external`. A skill whose writer is not recorded, for example one you wrote into the skills folder by hand, counts as installed: calls that can send data out wait for you while the agent follows it (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check its steps and delete the line on top of its `SKILL.md` to lift that. Journals count as external too, and every imported script asks you before it runs. What the archive does say, such as that a fact is your own word, is believed, so import only an archive you exported yourself.
+
+The answer says for each part how many items were `imported` or `unchanged`, and which ones were `skipped` or `failed` and why. Everything is read and checked before the first write: a damaged archive, a newer `formatVersion`, an unsafe path or more than 512 MB of content is refused with `400` and changes nothing. If something fails later, the rest is still imported and the status is `207`; import the same archive again to finish. Entries in which the export had hidden a secret are listed under `masked`, because their text now says `[redacted]`.
+
+An upload can have up to 10 MB. For a larger archive raise `QUARKUS_HTTP_LIMITS_MAX_BODY_SIZE`, for example to `100M`, and lower it again afterwards, because it holds for every request.
 
 == Switching backends: reconcile and migrate
 

@@ -159,6 +159,15 @@ Re-measure that gap whenever the embedding model changes: a new model with a low
 - The manifest is written last, because the status of the response is already sent when a later part fails.
 - Changing the meaning of a field, or removing one, needs a new `FORMAT_VERSION`; adding a part or a field does not.
 
+## Import
+
+`POST /api/admin/import` (`ImportService`) reads the same archive back. `site/content/storage.adoc` says what each part does with what is there already.
+
+- A part (`ImportPart`) only plans: it reads everything, compares it with the stores and returns items, each with the write it would do. The trial run and the real one share that plan, so they cannot differ, and an entry that cannot be read refuses the archive before the first write.
+- There is no transaction over files and a database. Instead a write is known by what it is (hash, date, name, id), and an item that takes two writes does the one that marks it as done last, so that a second import finishes what a failure cut.
+- `ImportSource` never extracts to a path the archive names and never believes a size it declares.
+- Whatever has no recorded origin counts as external, and a task needs the id prefix of tasks, or an archive could replace a job of the agent.
+
 ## Runtime backend
 
 One build serves the files-only quickstart and a Postgres deployment, so the store is chosen when the app boots (`site/content/storage.adoc` is the user-facing page).

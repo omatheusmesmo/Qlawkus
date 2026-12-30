@@ -33,12 +33,14 @@ import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
@@ -54,10 +56,13 @@ public final class ExportScenario {
 
     private static final LocalDate DAY = LocalDate.of(2001, 2, 3);
     private static final String SOURCE = "export-example";
-    private static final String TASK = "export-example-task";
+    private static final String TASK = DynamicTaskScheduler.ID_PREFIX + "export-example";
     private static final String JOURNAL_COPY = "A copy of an example day that is kept to be searched";
+    private static final String JOURNAL = "An example day.";
     private static final String OWNER = "Example Owner";
     private static final String TURN = "00000000-0000-4000-8000-0000000e0001";
+    private static final Pattern SET_BY_THE_STORE = Pattern
+            .compile("(?m)^createdAt: .*$|\"(createdAt|lastActiveAt|uses)\" : [^,\\n]*,?");
     private static final Pattern VECTOR = Pattern.compile("(-?\\d+(\\.\\d+)?([eE]-?\\d+)?\\s*,\\s*){32}");
 
     private String ownerBefore;
@@ -74,9 +79,10 @@ public final class ExportScenario {
         changed.rename(OWNER);
         changed.rewriteProfile("Prefers short answers.");
         store(UserProfileStore.class).save(changed);
-        store(FactStore.class).store("The example key is " + secret, Map.of("source", SOURCE));
+        store(FactStore.class).store("The example key is " + secret, Map.of("source", SOURCE, FactOrigin.KEY,
+                FactOrigin.OWNER.value(), FactStore.STORED_AT, "2001-02-03T04:05:06Z"));
         store(FactStore.class).store(JOURNAL_COPY, Map.of("source", MemorySource.EPISODIC_CONSOLIDATOR.value()));
-        store(EpisodicStore.class).storeEpisode(DAY, "An example day.", 4);
+        store(EpisodicStore.class).storeEpisode(DAY, JOURNAL, 4);
         store(SkillStore.class).save(new Skill(SKILL, "An example skill", "1. Do the example"), SkillCreator.AGENT);
         store(ScheduledTaskStore.class).save(new ScheduledTask(TASK, ConversationId.SHARED,
                 TaskDestination.CONVERSATION, "Water the example plant", "0 0 9 * * ?", false, Instant.now(),
@@ -93,10 +99,12 @@ public final class ExportScenario {
         owner.rewriteProfile(profileBefore);
         store(UserProfileStore.class).save(owner);
         store(FactStore.class).purgeBySource(SOURCE);
-        store(FactStore.class).listAll().stream().filter(fact -> JOURNAL_COPY.equals(fact.text()))
+        store(FactStore.class).listAll().stream()
+                .filter(fact -> List.of(JOURNAL, JOURNAL_COPY).contains(fact.text()))
                 .forEach(fact -> store(FactStore.class).delete(fact.id()));
         store(EpisodicStore.class).deleteForDate(DAY);
         store(SkillStore.class).delete(SKILL);
+        store(DynamicTaskScheduler.class).cancel(TASK);
         store(ScheduledTaskStore.class).delete(TASK);
         store(FeedbackStore.class).delete(TURN);
         store(WorkingMemoryStore.class).deleteMessages(ConversationId.SHARED);
@@ -142,6 +150,26 @@ public final class ExportScenario {
             assertThat("no secret in " + name, content, not(containsString(secret)));
             assertThat("no vector in " + name, VECTOR.matcher(content).find(), is(false));
         });
+    }
+
+    /** An import gives back what was exported, but for the times a store sets itself and what only the first agent counted. */
+    public static void assertSameState(Map<String, String> exported, Map<String, String> again) {
+        assertThat(again.keySet(), is(exported.keySet()));
+        exported.forEach((name, content) -> {
+            if (!MANIFEST.equals(name)) {
+                assertThat(name, SET_BY_THE_STORE.matcher(again.get(name)).replaceAll(""),
+                        is(SET_BY_THE_STORE.matcher(content).replaceAll("")));
+            }
+        });
+        assertThat("a search finds the imported day", store(FactStore.class).listAll().stream()
+                .anyMatch(fact -> JOURNAL.equals(fact.text()) && FactOrigin.EXTERNAL.value().equals(fact.origin())), is(true));
+        assertThat("the scheduler runs the imported task", store(DynamicTaskScheduler.class).list().stream()
+                .anyMatch(view -> TASK.equals(view.task().id())), is(true));
+    }
+
+    /** How many items of every part the report counts under {@code field}. */
+    public static int count(JsonNode report, String field) {
+        return report.path("parts").valueStream().mapToInt(part -> part.path(field).asInt()).sum();
     }
 
     public static void assertHoldsNoConversation(Map<String, String> entries) {

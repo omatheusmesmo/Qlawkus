@@ -55,7 +55,11 @@ public final class ScheduledTaskJson {
     }
 
     static ScheduledTask read(String json) {
-        JsonNode node = MAPPER.readTree(json);
+        return read(MAPPER.readTree(json));
+    }
+
+    /** Reads what {@link #tree} writes. */
+    public static ScheduledTask read(JsonNode node) {
         if (node == null || !node.isObject()) {
             throw new IllegalArgumentException("not a task record");
         }

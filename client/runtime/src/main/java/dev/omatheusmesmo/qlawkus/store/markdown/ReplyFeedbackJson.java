@@ -40,7 +40,11 @@ public final class ReplyFeedbackJson {
     }
 
     public static ReplyFeedback read(String json) {
-        JsonNode node = MAPPER.readTree(json);
+        return read(MAPPER.readTree(json));
+    }
+
+    /** Reads what {@link #document} writes. */
+    public static ReplyFeedback read(JsonNode node) {
         return new ReplyFeedback(node.path("turnId").asString(), node.path("conversationId").asString(),
                 Rating.of(node.path("rating").asString()), node.path("note").isString() ? node.path("note").asString() : null,
                 texts(node.path("recalledFactIds")), texts(node.path("skills")),
