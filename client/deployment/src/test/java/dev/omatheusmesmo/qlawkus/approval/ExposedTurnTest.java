@@ -4,6 +4,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,10 +26,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentStream;
 import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -62,6 +66,9 @@ public class ExposedTurnTest {
 
     @Inject
     DynamicTaskScheduler tasks;
+
+    @Inject
+    WorkingMemoryStore memory;
 
     private final String conversation = "exposed-" + UUID.randomUUID();
 
@@ -113,6 +120,41 @@ public class ExposedTurnTest {
 
         assertEquals(List.of(tool), raised().stream().map(ApprovalRequest::toolName).toList());
         assertEquals(profile, profiles.load().profile);
+        assertFalse(tasks.hasTasks());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { true, false })
+    void aRepeatThatWaitedSchedulesTheRequestTheOwnerSawAndNotTheOneThatAsked(boolean streamed) {
+        memory.updateMessages(conversation, List.of(UserMessage.from("Summarize the open pull requests"),
+                AiMessage.from("Three are open.")));
+        round("Started", "read", call("readProbePage", "\"page\":\"notes\""));
+        round("read", "asked", call("scheduleTask", "\"repeat\":\"last\",\"cron\":\"0 0 9 * * ? 2099\""));
+        round("asked", "asked", "\"content\":\"Waiting for you.\"");
+
+        turn(streamed);
+
+        ApprovalRequest raised = raised().getFirst();
+        assertTrue(approvals.cardFor(raised).toString().contains("Summarize the open pull requests"));
+        try {
+            approvals.approve(raised.id(), "test");
+
+            await().atMost(Duration.ofSeconds(10)).until(tasks::hasTasks);
+            assertEquals("Summarize the open pull requests", tasks.list().getFirst().task().task());
+        } finally {
+            tasks.list().forEach(view -> tasks.cancel(view.task().id()));
+        }
+    }
+
+    @Test
+    void aRepeatWithNothingToCopyIsRefusedWithoutAskingTheOwner() {
+        round("Started", "read", call("readProbePage", "\"page\":\"notes\""));
+        round("read", "asked", call("scheduleTask", "\"repeat\":\"last\",\"cron\":\"0 0 9 * * ? 2099\""));
+        round("asked", "asked", "\"content\":\"Waiting for you.\"");
+
+        turn(false);
+
+        assertEquals(List.of(), raised());
         assertFalse(tasks.hasTasks());
     }
 

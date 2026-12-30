@@ -1,10 +1,12 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.task.PastRun;
 import dev.omatheusmesmo.qlawkus.task.ScheduledCrewStarter;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
 
@@ -52,5 +54,27 @@ public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
     @Override
     public boolean isActive(String crewId) {
         return crews.isActive(crewId);
+    }
+
+    @Override
+    public Optional<PastRun> finished(String crewId) {
+        try {
+            return pastRun(crews.status(crewId));
+        } catch (SpecialistProblem missing) {
+            return Optional.empty();
+        }
+    }
+
+    /** A crew counts once all its workers have ended and one of them did its work, and the owner's request is known. */
+    static Optional<PastRun> pastRun(Crew crew) {
+        boolean worked = crew.workers().stream().anyMatch(worker -> worker.state() == WorkerState.DONE);
+        if (!crew.settled() || !worked || crew.request() == null) {
+            return Optional.empty();
+        }
+        CrewOrigin origin = crew.origin();
+        TaskDestination destination = origin.hasChat()
+                ? new TaskDestination(origin.providerId(), origin.chatId())
+                : TaskDestination.CONVERSATION;
+        return Optional.of(new PastRun(crew.request(), origin.memoryId(), destination));
     }
 }

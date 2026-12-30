@@ -7,6 +7,8 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 
 /**
  * Stands between the model's call and a named tool. A tool the owner has put under approval is never
@@ -32,6 +34,11 @@ public final class ApprovalToolExecutor implements ToolExecutor {
         CallHold NONE = (toolName, arguments, memoryId) -> false;
 
         boolean holds(String toolName, String arguments, Object memoryId);
+
+        /** The arguments to queue for a call that waits. See {@link SettlesArguments}. */
+        default String settle(String toolName, String arguments, String memoryId) {
+            return arguments;
+        }
     }
 
     public ApprovalToolExecutor(String toolName, ToolExecutor delegate, Predicate<String> requiresApproval,
@@ -54,7 +61,7 @@ public final class ApprovalToolExecutor implements ToolExecutor {
         if (!waits(request, memoryId)) {
             return delegate.execute(request, memoryId);
         }
-        return gate.requestApproval(toolName, request.arguments(), asText(memoryId), delivery.snapshot());
+        return queue(request, asText(memoryId));
     }
 
     @Override
@@ -63,8 +70,19 @@ public final class ApprovalToolExecutor implements ToolExecutor {
             return delegate.executeWithContext(request, context);
         }
         String memoryId = context == null ? null : asText(context.chatMemoryId());
-        String text = gate.requestApproval(toolName, request.arguments(), memoryId, delivery.snapshot());
-        return ToolExecutionResult.builder().resultText(text).build();
+        return ToolExecutionResult.builder().resultText(queue(request, memoryId)).build();
+    }
+
+    private String queue(ToolExecutionRequest request, String memoryId) {
+        String settled;
+        try {
+            settled = hold.settle(toolName, request.arguments(), memoryId);
+        } catch (IllegalArgumentException refused) {
+            UnattendedHolds.clear();
+            ToolCallOutcome.report(ToolOutcome.ERROR);
+            return "Error: " + refused.getMessage() + ".";
+        }
+        return gate.requestApproval(toolName, settled, memoryId, delivery.snapshot());
     }
 
     private boolean waits(ToolExecutionRequest request, Object memoryId) {
