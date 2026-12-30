@@ -12,8 +12,6 @@ import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
@@ -24,6 +22,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Runs a script that ships in a skill's {@code scripts/} folder. The script runs through

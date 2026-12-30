@@ -5,11 +5,10 @@ import java.util.Optional;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The Google credential kept in the encrypted secrets keystore, for an installation without the database
@@ -50,10 +49,10 @@ public class GoogleKeystoreCredential {
                 throw new IllegalStateException("The stored Google credential has no refresh token");
             }
             return new Stored(
-                    json.get(REFRESH_TOKEN).asText(),
-                    json.hasNonNull(GRANTED_SCOPES) ? json.get(GRANTED_SCOPES).asText() : null,
-                    json.path(REAUTHORIZATION_REQUIRED).asBoolean());
-        } catch (JsonProcessingException e) {
+                    json.get(REFRESH_TOKEN).asString(""),
+                    json.hasNonNull(GRANTED_SCOPES) ? json.get(GRANTED_SCOPES).asString("") : null,
+                    json.path(REAUTHORIZATION_REQUIRED).asBoolean(false));
+        } catch (JacksonException e) {
             throw new IllegalStateException("The stored Google credential cannot be parsed");
         }
     }

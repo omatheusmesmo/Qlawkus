@@ -21,13 +21,13 @@ import java.util.TreeMap;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
 import io.quarkus.logging.Log;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * What the episodic consolidator did for each day: {@code ok} when a journal was written, {@code empty} when the
@@ -137,17 +137,17 @@ public class JournalDays {
         JsonNode root;
         try {
             root = JSON.readTree(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException e) {
+        } catch (IOException | JacksonException e) {
             Log.warnf("The journal day record at %s cannot be read, so every day will be tried again (%s)", file,
                     e.getClass().getSimpleName());
             return days;
         }
         for (JsonNode node : root.path("days")) {
             try {
-                LocalDate date = LocalDate.parse(node.path("date").asText());
-                days.put(date, new Day(date, Outcome.parse(node.path("outcome").asText()),
-                        node.path("error").asText(""), node.path("attempts").asInt(0),
-                        Instant.parse(node.path("updatedAt").asText())));
+                LocalDate date = LocalDate.parse(node.path("date").asString(""));
+                days.put(date, new Day(date, Outcome.parse(node.path("outcome").asString("")),
+                        node.path("error").asString(""), node.path("attempts").asInt(0),
+                        Instant.parse(node.path("updatedAt").asString(""))));
             } catch (RuntimeException e) {
                 Log.warnf("A journal day record at %s cannot be read and is skipped (%s)", file,
                         e.getClass().getSimpleName());

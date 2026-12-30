@@ -8,10 +8,6 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.approval.UnattendedHolds;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -22,6 +18,9 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Holds a call that can take data out once the turn has read text someone else wrote. Such text can ask the model to
@@ -97,12 +96,12 @@ public class ExposureGuard {
         try {
             JsonNode given = JSON.readTree(arguments == null ? "" : arguments);
             return names.stream().map(given::path).anyMatch(ExposureGuard::hasValue);
-        } catch (JsonProcessingException notJson) {
+        } catch (JacksonException notJson) {
             return true;
         }
     }
 
     private static boolean hasValue(JsonNode value) {
-        return value.isContainerNode() ? !value.isEmpty() : !value.asText("").isBlank() && !value.isNull();
+        return value.isContainer() ? !value.isEmpty() : !value.asString("").isBlank() && !value.isNull();
     }
 }

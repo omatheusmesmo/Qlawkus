@@ -10,10 +10,6 @@ import java.util.Set;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
@@ -25,6 +21,9 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionService.Outcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService.Status;
 import dev.omatheusmesmo.qlawkus.permission.PermissionsConfig;
 import io.quarkus.logging.Log;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The hosts commands can reach: the configured ones, with what the owner added and took away since. It is the only
@@ -139,7 +138,7 @@ public class EgressHosts {
                     yield request.map(id -> new Outcome(Status.PENDING, name + " needs the owner's approval", id))
                             .orElseGet(() -> new Outcome(Status.REJECTED,
                                     "too many requests are already waiting for the owner", null));
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     yield new Outcome(Status.REJECTED, "the request could not be recorded", null);
                 }
             }
@@ -151,14 +150,14 @@ public class EgressHosts {
         JsonNode arguments;
         try {
             arguments = JSON.readTree(request.arguments());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("the stored request cannot be read");
         }
-        return switch (check(arguments.path("host").asText())) {
+        return switch (check(arguments.path("host").asString(""))) {
             case Refused(Outcome outcome) when outcome.status() == Status.UNCHANGED -> outcome.message();
             case Refused(Outcome outcome) -> throw new IllegalStateException(outcome.message());
             case Host(String name) -> {
-                Actor asked = new Actor(arguments.path("actor").asText(), arguments.path("channel").asText(), false);
+                Actor asked = new Actor(arguments.path("actor").asString(""), arguments.path("channel").asString(""), false);
                 change(name, changes().with(name, configured()), asked, "refused", "allowed", request.decidedBy(),
                         request.id());
                 yield "Commands can reach " + name + ".";

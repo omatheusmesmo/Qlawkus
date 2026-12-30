@@ -18,6 +18,12 @@ class ApprovalBindingTest {
     }
 
     @Test
+    void aRequestThatWaitsOverAnUpgradeKeepsItsHash() {
+        assertEquals("{\"n\":[1.5,1.0E30,100.0,true,null],\"t\":\"\u00e9/\\\"<\"}",
+                ApprovalBinding.canonicalArguments("{\"t\":\"\u00e9/\\\"<\",\"n\":[1.50,1.0E+30,1e2,true,null]}"));
+    }
+
+    @Test
     void blankArgumentsCanonicaliseToAnEmptyObject() {
         assertEquals("{}", ApprovalBinding.canonicalArguments(""));
         assertEquals("{}", ApprovalBinding.canonicalArguments(null));
@@ -27,6 +33,7 @@ class ApprovalBindingTest {
     void anythingButAJsonObjectIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> ApprovalBinding.canonicalArguments("[1,2]"));
         assertThrows(IllegalArgumentException.class, () -> ApprovalBinding.canonicalArguments("not json"));
+        assertThrows(IllegalArgumentException.class, () -> ApprovalBinding.canonicalArguments("{} {\"to\":\"other\"}"));
     }
 
     @Test

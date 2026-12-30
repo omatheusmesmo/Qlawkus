@@ -1,20 +1,19 @@
 package dev.omatheusmesmo.qlawkus.store;
 
-import java.io.UncheckedIOException;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageSerializer;
 import dev.langchain4j.data.message.ChatMessageType;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** JSON shared by the working-memory backends. */
 public final class ChatMessageJson {
 
-    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+    private static final ObjectMapper JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
     private ChatMessageJson() {
     }
@@ -28,8 +27,8 @@ public final class ChatMessageJson {
         try {
             var node = (ObjectNode) JSON.readTree(json);
             return node.hasNonNull("type") ? json : node.put("type", type.name()).toString();
-        } catch (JsonProcessingException e) {
-            throw new UncheckedIOException("Cannot read the chat message payload", e);
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Cannot read the chat message payload", e);
         }
     }
 }

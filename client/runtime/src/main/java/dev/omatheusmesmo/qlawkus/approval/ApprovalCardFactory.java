@@ -3,13 +3,12 @@ package dev.omatheusmesmo.qlawkus.approval;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Builds the card a held request is offered as. It asks the tool's {@link ApprovalSummary} (or the owner
@@ -83,7 +82,7 @@ final class ApprovalCardFactory {
     private static JsonNode arguments(String canonical) {
         try {
             return JSON.readTree(canonical);
-        } catch (JsonProcessingException failure) {
+        } catch (JacksonException failure) {
             return JSON.createObjectNode();
         }
     }

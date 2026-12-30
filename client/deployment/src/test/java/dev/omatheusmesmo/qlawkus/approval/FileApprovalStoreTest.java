@@ -61,6 +61,22 @@ class FileApprovalStoreTest {
     }
 
     @Test
+    void aRequestOfAnEarlierReleaseIsReadAndWrittenBackTheSame() throws IOException {
+        String earlier = """
+                {"id":"%s","toolName":"sendEmail","arguments":"{}","bindingHash":"hash","preview":"sendEmail {}",\
+                "memoryId":"discord:42","providerId":"discord","chatId":"42","threadId":null,"status":"PENDING",\
+                "createdAt":"2026-11-20T10:00:00.123456789Z","expiresAt":"2026-11-21T10:00:00Z","decidedAt":null,\
+                "decidedBy":null,"resultSummary":null}""".formatted(ID);
+        Files.writeString(root.resolve(ID + ".json"), earlier);
+        ApprovalRequest read = new FileApprovalStore(root, 10).find(ID).orElseThrow();
+
+        Path rewritten = root.resolve("rewritten");
+        new FileApprovalStore(rewritten, 10).create(read);
+
+        assertEquals(earlier, Files.readString(rewritten.resolve(ID + ".json")));
+    }
+
+    @Test
     void aRequestSurvivesARestartBecauseTheNewStoreReadsTheSameDirectory() {
         new FileApprovalStore(root, 10).create(pending(ID));
 

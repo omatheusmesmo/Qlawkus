@@ -7,11 +7,11 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Canonical form of a tool call's arguments and the hash that binds an approval to them.
@@ -41,7 +41,7 @@ public final class ApprovalBinding {
         JsonNode tree;
         try {
             tree = JSON.readTree(rawArguments);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Tool arguments are not valid JSON", e);
         }
         if (tree == null || !tree.isObject()) {
@@ -49,7 +49,7 @@ public final class ApprovalBinding {
         }
         try {
             return JSON.writeValueAsString(sorted(tree));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Tool arguments cannot be serialised", e);
         }
     }

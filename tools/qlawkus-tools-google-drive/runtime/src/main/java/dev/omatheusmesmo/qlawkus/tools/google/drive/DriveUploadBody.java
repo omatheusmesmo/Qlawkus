@@ -3,7 +3,7 @@ package dev.omatheusmesmo.qlawkus.tools.google.drive;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 /**
  * The {@code multipart/related} body of a Drive upload: the file metadata, then the text itself. Asking

@@ -5,9 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import tools.jackson.databind.ObjectMapper;
 
 class ReviewSummariesTest {
 

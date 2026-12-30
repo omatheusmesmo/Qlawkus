@@ -11,9 +11,9 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * What the owner changed in the list of hosts, in {@code hosts.json} under the state root. It goes through the Jackson
@@ -106,10 +106,10 @@ final class EgressHostsFile {
     private static Set<String> hosts(JsonNode array) {
         Set<String> hosts = new TreeSet<>();
         for (JsonNode host : array) {
-            if (!EgressAllowlist.isEntry(host.asText())) {
-                throw new IllegalArgumentException("'" + host.asText() + "' is not a host");
+            if (!EgressAllowlist.isEntry(host.asString(""))) {
+                throw new IllegalArgumentException("'" + host.asString("") + "' is not a host");
             }
-            hosts.add(EgressAllowlist.normalize(host.asText()));
+            hosts.add(EgressAllowlist.normalize(host.asString("")));
         }
         return hosts;
     }

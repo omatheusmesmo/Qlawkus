@@ -12,8 +12,6 @@ import jakarta.inject.Inject;
 
 import org.jboss.logging.Logger;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
@@ -22,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.egress.EgressRefusedException;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.ToolResultCap;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Lets the agent read a web page it was pointed at, such as a link from a search result or from the

@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.logging;
 
-import java.io.IOException;
 import java.net.ConnectException;
 import java.net.UnknownHostException;
 import java.util.Collections;
@@ -12,10 +11,9 @@ import java.util.regex.Pattern;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.langchain4j.exception.HttpException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Describes a failure for a WARN or ERROR line: the exception type, the HTTP status when a
@@ -138,7 +136,7 @@ public final class Problems {
             JsonNode error = MAPPER.readTree(body).path("error");
             return hasReason(error.path("details"), "ACCESS_TOKEN_SCOPE_INSUFFICIENT")
                     || hasReason(error.path("errors"), "insufficientPermissions");
-        } catch (IOException | RuntimeException unreadable) {
+        } catch (RuntimeException unreadable) {
             return false;
         }
     }
@@ -148,7 +146,7 @@ public final class Problems {
             return false;
         }
         for (JsonNode entry : entries) {
-            if (reason.equals(entry.path("reason").asText(null))) {
+            if (reason.equals(entry.path("reason").asString(null))) {
                 return true;
             }
         }
@@ -191,21 +189,21 @@ public final class Problems {
             if (error == null) {
                 return null;
             }
-            if (error.isTextual()) {
-                return error.asText();
+            if (error.isString()) {
+                return error.asString("");
             }
             if (error.isObject()) {
                 JsonNode status = error.get("status");
-                if (status != null && status.isTextual()) {
-                    return status.asText();
+                if (status != null && status.isString()) {
+                    return status.asString("");
                 }
                 JsonNode code = error.get("code");
-                if (code != null && (code.isTextual() || code.isNumber())) {
-                    return code.asText();
+                if (code != null && (code.isString() || code.isNumber())) {
+                    return code.asString("");
                 }
             }
             return null;
-        } catch (IOException | RuntimeException unreadable) {
+        } catch (RuntimeException unreadable) {
             return null;
         }
     }

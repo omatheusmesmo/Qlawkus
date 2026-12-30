@@ -1,6 +1,6 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /** Small helpers for writing an {@link ApprovalSummary} from a call's JSON arguments. */
 public final class ApprovalText {
@@ -17,7 +17,7 @@ public final class ApprovalText {
         if (value == null || value.isNull() || !value.isValueNode()) {
             return "";
         }
-        return value.asText().replaceAll("\\s+", " ").strip();
+        return value.asString("").replaceAll("\\s+", " ").strip();
     }
 
     /** The text cut to {@link #FIELD_MAX} characters, ending in an ellipsis when it was longer. */

@@ -410,7 +410,7 @@ public class NoteTool implements ApprovalSummary {
 }
 ----
 
-The second function is the Portuguese wording. Leave it and the second `describe` out to keep one wording for every language.
+The second function is the Portuguese wording. Leave it and the second `describe` out to keep one wording for every language. `JsonNode` is the one of Jackson 3, `tools.jackson.databind.JsonNode`.
 
 `ApprovalText` reads a field as one short line (whitespace flattened, cut with an ellipsis), so a long value cannot stretch the card. Say what the call does and name its target, but leave out message bodies, cell values, script arguments and endpoints. A summary that throws or answers nothing falls back to the generic card. The gated tools of the reference distribution (Calendar, Gmail, Drive, Sheets, the shell, workspace file deletion, skill scripts, MCP connections, Skill Hub and permission changes) all ship one.
 

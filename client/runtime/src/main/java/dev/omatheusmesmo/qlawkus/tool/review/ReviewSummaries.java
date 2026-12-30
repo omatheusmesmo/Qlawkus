@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.review;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /** How a gated pull request review reads on an approval card. The review body is left out on purpose. */
 final class ReviewSummaries {

@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.webfetch;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /**
  * How a held page read looks on an approval card. The address is what the owner decides about, so a long one keeps its

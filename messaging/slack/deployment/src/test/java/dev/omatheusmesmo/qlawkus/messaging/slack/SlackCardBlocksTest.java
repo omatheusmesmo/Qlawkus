@@ -8,9 +8,6 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
@@ -23,6 +20,8 @@ import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class SlackCardBlocksTest {
 
@@ -41,7 +40,7 @@ class SlackCardBlocksTest {
 
         long visible = 0;
         for (JsonNode block : blocks.get(0).get("blocks")) {
-            if (!"actions".equals(block.get("type").asText())) {
+            if (!"actions".equals(block.get("type").asString(""))) {
                 visible += block.toString().split(ID, -1).length - 1;
             }
         }
@@ -99,7 +98,7 @@ class SlackCardBlocksTest {
 
         JsonNode line = JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND)).get(0).get("blocks").get(1);
 
-        assertEquals("&lt;!channel&gt; A &amp; B *​bold*​", line.get("text").get("text").asText());
+        assertEquals("&lt;!channel&gt; A &amp; B *​bold*​", line.get("text").get("text").asString(""));
     }
 
     @Test
@@ -108,8 +107,8 @@ class SlackCardBlocksTest {
 
         JsonNode header = JSON.valueToTree(SlackCardBlocks.attachments(card, BRAND)).get(0).get("blocks").get(0);
 
-        assertEquals("plain_text", header.get("text").get("type").asText());
-        assertEquals(BrandMarks.DONE + " Crew *done*", header.get("text").get("text").asText());
+        assertEquals("plain_text", header.get("text").get("type").asString(""));
+        assertEquals(BrandMarks.DONE + " Crew *done*", header.get("text").get("text").asString(""));
     }
 
     @Test
@@ -183,8 +182,8 @@ class SlackCardBlocksTest {
                 .get("elements").get(0);
 
         assertEquals(null, button.get("style"));
-        assertEquals("plain_text", button.get("text").get("type").asText());
-        assertEquals("repo *a*", button.get("text").get("text").asText());
+        assertEquals("plain_text", button.get("text").get("type").asString(""));
+        assertEquals("repo *a*", button.get("text").get("text").asString(""));
     }
 
     @Test

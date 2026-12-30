@@ -21,8 +21,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
@@ -30,6 +28,8 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tools.google.gmail.GmailTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @QuarkusTest
 @ConnectWireMock
@@ -254,7 +254,7 @@ class GmailWireMockTest {
         JsonNode message = singleDraftRequest().path("message");
         assertFalse(message.has("threadId"), "A new draft must not carry a thread id. Got: " + message);
 
-        String mime = decodeMime(message.path("raw").asText());
+        String mime = decodeMime(message.path("raw").asString(""));
         assertTrue(mime.contains("To: landlord@example.com"), "Should address the recipient. Got: " + mime);
         assertTrue(mime.contains("Subject: Rent question"), "Should carry the subject. Got: " + mime);
         assertTrue(mime.contains("Can we talk about May rent?"), "Should carry the body. Got: " + mime);
@@ -292,10 +292,10 @@ class GmailWireMockTest {
         assertNoSend();
 
         JsonNode message = singleDraftRequest().path("message");
-        assertEquals("thread-draft-1", message.path("threadId").asText(),
+        assertEquals("thread-draft-1", message.path("threadId").asString(""),
                 "Draft must stay in the original thread. Got: " + message);
 
-        String mime = decodeMime(message.path("raw").asText());
+        String mime = decodeMime(message.path("raw").asString(""));
         assertTrue(mime.contains("In-Reply-To: <lease-42@example.com>"), "Should set In-Reply-To. Got: " + mime);
         assertTrue(mime.contains("References: <lease-42@example.com>"), "Should set References. Got: " + mime);
         assertTrue(mime.contains("I will sign on Monday."), "Should carry the body. Got: " + mime);

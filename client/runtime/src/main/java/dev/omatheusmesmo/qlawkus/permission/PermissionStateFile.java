@@ -12,12 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The runtime layer of the policy as one JSON file, {@code state.json} under the permissions directory
@@ -54,7 +53,7 @@ public final class PermissionStateFile {
             root.path("groups").properties().forEach(group -> groups.put(group.getKey(), cells(group.getValue())));
             Map<String, PermissionLevel> tools = new LinkedHashMap<>();
             root.path("tools").properties().forEach(tool -> tools.put(tool.getKey(), level(tool.getValue())));
-            String preset = root.path("preset").isTextual() ? root.path("preset").asText() : null;
+            String preset = root.path("preset").isString() ? root.path("preset").asString("") : null;
             return new PermissionState(preset, defaults, groups, tools, root.path("revision").asLong(0));
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("The permission state at " + file
@@ -114,7 +113,7 @@ public final class PermissionStateFile {
     }
 
     private static PermissionLevel level(JsonNode node) {
-        return PermissionLevel.parse(node.asText())
-                .orElseThrow(() -> new IllegalArgumentException("unknown level " + node.asText()));
+        return PermissionLevel.parse(node.asString(""))
+                .orElseThrow(() -> new IllegalArgumentException("unknown level " + node.asString("")));
     }
 }
