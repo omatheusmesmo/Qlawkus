@@ -37,6 +37,11 @@ public class GoogleAuthorizationUrls {
     /** What the model needs to know: a link it sent earlier is still in the conversation and looks usable. */
     static final String NEVER_REPEAT = "A link already in this conversation no longer works: never repeat one.";
 
+    /** The answer of a turn nobody reads, where a link would be dead before the owner sees it. */
+    static final String NO_LINK_UNATTENDED = "No link was made: nobody is reading this turn, and a link lasts ten minutes. "
+            + "Tell the owner that Google needs authorization, and that they get a link by asking for one in the chat or in "
+            + "the Google step of the console.";
+
     private static final String AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 
     private final AtomicBoolean consentRequired = new AtomicBoolean();

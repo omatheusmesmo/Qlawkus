@@ -14,7 +14,6 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
-import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
@@ -142,8 +141,11 @@ public class GoogleApiExecutor {
         String chatId = null;
         if (deliveryContextInstance != null && !deliveryContextInstance.isUnsatisfied()) {
             GoogleAuthDeliveryContext ctx = deliveryContextInstance.get();
+            if (ctx.unattended()) {
+                return null;
+            }
             if (ctx.hasDeliveryInfo()) {
-                memoryId = ConversationId.isUnattended(ctx.memoryId()) ? null : ctx.memoryId();
+                memoryId = ctx.memoryId();
                 providerId = ctx.providerId();
                 chatId = ctx.chatId();
             }
