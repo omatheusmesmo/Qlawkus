@@ -25,7 +25,9 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
@@ -49,6 +51,8 @@ class ScheduleConsoleTest {
     DynamicTaskScheduler tasks;
     @Inject
     ScheduledTaskStore store;
+    @Inject
+    WorkingMemoryStore memory;
     WireMock wiremock;
 
     @Test
@@ -62,6 +66,7 @@ class ScheduleConsoleTest {
         String arguments = "{\\\"task\\\":\\\"" + task + "\\\",\\\"inMinutes\\\":\\\"5\\\",\\\"providerId\\\":\\\"discord\\\"}";
         String vector = "[" + "0.01,".repeat(1023) + "0.01]";
 
+        memory.deleteMessages(ConversationId.SHARED);
         wiremock.resetToDefaultMappings();
         wiremock.resetRequests();
         wiremock.register(post(urlEqualTo("/v1/embeddings")).willReturn(okJson(

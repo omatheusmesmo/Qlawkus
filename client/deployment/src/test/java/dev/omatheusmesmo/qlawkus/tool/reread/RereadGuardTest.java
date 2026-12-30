@@ -210,7 +210,7 @@ class RereadGuardTest {
 
         assertTrue(conversation().read(path).contains("alpha row 199"));
 
-        reads.memory().clear();
+        ((TurnContextChatMemory) reads.memory()).delegate().clear();
         assertTrue(reads.read(path).contains("alpha row 199"));
     }
 
