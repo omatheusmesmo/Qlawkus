@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.toolaccess;
 
+import static java.util.Map.entry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,6 +22,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -41,6 +43,7 @@ import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.Egress;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
@@ -48,12 +51,41 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 /**
  * Pins, for every tool of every Qlawkus extension, the access class, its source, whether what it returns was written by
  * someone else, whether a call can take data out, whether it writes what a later turn follows, and whether the
- * permission matrix decides about it, which it does not for the tools the AI service declares. When a tool is
+ * permission matrix decides about it, which it does not for the tools the AI service declares, and what it is the view of.
+ * When a tool is
  * added, renamed or reclassified this fails with the two lists to compare; run it with
  * {@code -Dqlawkus.tool-access.update=true} to rewrite {@code src/test/resources/tool-access.snapshot}
  * and review the diff of that file.
  */
 class ToolAccessSnapshotTest {
+
+    /** What each tool that changes or runs something acts on, for everything the owner may want to read first. */
+    private static final Map<String, Set<String>> ACTED_ON_BY = Map.ofEntries(
+            entry("skill", Set.of("createOrUpdateSkill", "deleteSkill", "updateSkill", "publishSkill", "runSkillScript",
+                    "runInstalledSkillScript")),
+            entry("remote skill", Set.of("installSkill", "installSkillFromText", "installSkillsFromSource")),
+            entry("specialist", Set.of("createSpecialist")),
+            entry("crew template", Set.of("runCrewTemplate")),
+            entry("crew", Set.of("startCrew", "cancelCrew", "retryWorker", "cancelWorker", "noteToCrew")),
+            entry("scheduled task", Set.of("scheduleTask", "cancelScheduledTask")),
+            entry("heartbeat", Set.of("configureHeartbeat")),
+            entry("MCP connection", Set.of("configureMcpConnection", "removeMcpConnection", "authorizeMcpConnection",
+                    "disconnectMcpAuthorization")),
+            entry("file", Set.of("writeFile", "editFile", "applyPatch", "deleteFile", "makeDirectory", "registerArtifact",
+                    "sendArtifact")),
+            entry("background job", Set.of("startJob", "stopJob")),
+            entry("terminal session", Set.of("startSession", "sendInput", "closeSession")));
+
+    /** What has no view yet, with the issue that adds it. This list may only shrink. */
+    private static final Map<String, Integer> NO_VIEW_YET = Map.of("scheduled task", 957, "remote skill", 959);
+
+    /** Tools that act on nothing the agent keeps to be read or run later, or on an account outside it. */
+    private static final Set<String> KEEP_NOTHING_TO_READ = Set.of("addAchievement", "appendRows", "clearContext",
+            "createEmailDraft", "createEvent", "deleteAchievement", "deleteEvent", "killProcess", "modifyEmailLabels",
+            "rememberFact", "replyToEmail", "runCommand", "runLocalTests", "sendEmail", "shareFile",
+            "startGoogleAuthorization", "submitReview", "trashEmail", "trashFile", "untrashEmail", "untrashFile",
+            "updateCell", "updateCoreIdentity", "updateCurrentState", "updateEvent", "updateMood", "updateName",
+            "updateOwnerName", "updateUserProfile", "uploadFile", "uploadObject", "writeSheet");
 
     private static final String SNAPSHOT = "tool-access.snapshot";
     private static final String UPDATE_PROPERTY = "qlawkus.tool-access.update";
@@ -61,7 +93,8 @@ class ToolAccessSnapshotTest {
 
     @Test
     void everyToolKeepsItsPinnedClass() throws IOException {
-        String actual = render(ToolAccessScanner.scan(indexOfQlawkusExtensions()));
+        Index index = indexOfQlawkusExtensions();
+        String actual = render(ToolAccessScanner.scan(index), ToolAccessScanner.views(index));
 
         if (Boolean.getBoolean(UPDATE_PROPERTY)) {
             Files.writeString(Path.of("src", "test", "resources", SNAPSHOT), actual);
@@ -81,6 +114,23 @@ class ToolAccessSnapshotTest {
                 "listJobs");
         assertTrue(tools.containsAll(expected), "missing from the snapshot: " + expected.stream()
                 .filter(tool -> !tools.contains(tool)).toList());
+    }
+
+    @Test
+    void whatTheAgentActsOnCanBeReadFirst() throws IOException {
+        Index index = indexOfQlawkusExtensions();
+        Set<String> shown = Set.copyOf(ToolAccessScanner.views(index).values());
+        Set<String> assigned = Stream.concat(ACTED_ON_BY.values().stream(), Stream.of(KEEP_NOTHING_TO_READ))
+                .flatMap(Set::stream).collect(Collectors.toSet());
+
+        assertEquals(List.of(), ToolAccessScanner.scan(index).stream()
+                .filter(tool -> tool.accessClass() != AccessClass.READ).map(ToolAccessEntry::tool)
+                .filter(tool -> !assigned.contains(tool)).toList(),
+                "Say what the new tool acts on in ACTED_ON_BY, and mark the tool that shows it with @ViewOf");
+        assertEquals(List.of(), ACTED_ON_BY.keySet().stream()
+                .filter(thing -> shown.contains(thing) == NO_VIEW_YET.containsKey(thing)).sorted().toList(),
+                "Mark the tool that shows it with @ViewOf, or take it out of NO_VIEW_YET when it has one");
+        assertEquals(Set.of(), shown.stream().filter(thing -> !ACTED_ON_BY.containsKey(thing)).collect(Collectors.toSet()));
     }
 
     @Test
@@ -128,11 +178,12 @@ class ToolAccessSnapshotTest {
             boolean holdUnseenAddresses) implements ApprovalConfig {
     }
 
-    private static String render(List<ToolAccessEntry> entries) {
+    private static String render(List<ToolAccessEntry> entries, Map<String, String> views) {
         return entries.stream()
                 .map(entry -> entry.tool() + "\t" + entry.accessClass() + "\t" + entry.source() + "\t"
                         + (OutsideContent.returnsOutsideContent(entry) ? "outside" : "own") + "\t" + leaves(entry.egress())
-                        + (entry.outlivesTheTurn() ? "\toutlives the turn" : "") + (entry.gated() ? "" : "\tnot gated") + "\n")
+                        + (entry.outlivesTheTurn() ? "\toutlives the turn" : "") + (entry.gated() ? "" : "\tnot gated")
+                        + (views.containsKey(entry.tool()) ? "\tview of " + views.get(entry.tool()) : "") + "\n")
                 .collect(Collectors.joining());
     }
 

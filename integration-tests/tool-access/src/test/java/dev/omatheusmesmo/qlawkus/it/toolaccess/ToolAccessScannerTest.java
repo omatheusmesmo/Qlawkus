@@ -14,6 +14,8 @@ import java.util.stream.Collectors;
 
 import org.jboss.jandex.Index;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.deployment.ToolAccessReport;
@@ -21,9 +23,12 @@ import dev.omatheusmesmo.qlawkus.deployment.ToolAccessScanner;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import io.quarkiverse.langchain4j.RegisterAiService;
 
 class ToolAccessScannerTest {
@@ -93,6 +98,44 @@ class ToolAccessScannerTest {
     static class Named {
         @Tool(name = "renamedTool", value = "a")
         public String listInternal() {
+            return "";
+        }
+    }
+
+    @QlawTool
+    static class Views {
+        @ViewOf("thing")
+        @Tool(name = "showThing", value = "a")
+        public String viewInternal() {
+            return "";
+        }
+    }
+
+    @QlawTool
+    static class ViewThatWrites {
+        @ViewOf("thing")
+        @Tool("a")
+        public String updateThing() {
+            return "";
+        }
+    }
+
+    @QlawTool
+    static class ViewThatLeaves {
+        @ViewOf("thing")
+        @ToolEgress
+        @Tool("a")
+        public String readThing() {
+            return "";
+        }
+    }
+
+    @QlawTool
+    static class ViewThatOutlives {
+        @ViewOf("thing")
+        @OutlivesTheTurn
+        @Tool("a")
+        public String readThing() {
             return "";
         }
     }
@@ -277,6 +320,20 @@ class ToolAccessScannerTest {
                 () -> scan(Inferred.class, SameNameTools.class, ClashingService.class));
 
         assertTrue(failure.getMessage().contains("listThings"));
+    }
+
+    @Test
+    void aViewIsNamedByItsToolAndSaysWhatItShows() {
+        assertEquals(Map.of("showThing", "thing"), ToolAccessScanner.views(index(Views.class, Inferred.class)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(classes = { ViewThatWrites.class, ViewThatLeaves.class, ViewThatOutlives.class })
+    void aViewThatCanChangeSomethingFailsTheBuild(Class<?> bean) {
+        var failure = assertThrows(IllegalStateException.class, () -> scan(bean));
+
+        assertTrue(failure.getMessage().contains("@ViewOf"));
+        assertTrue(failure.getMessage().contains(bean.getName()));
     }
 
     @Test

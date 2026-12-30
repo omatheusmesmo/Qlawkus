@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
@@ -28,6 +29,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import io.quarkiverse.langchain4j.RegisterAiService;
 
 /**
@@ -44,19 +46,29 @@ public final class ToolAccessScanner {
     private static final DotName TOOL_ACCESS = DotName.createSimple(ToolAccess.class.getName());
     private static final DotName TOOL_EGRESS = DotName.createSimple(ToolEgress.class.getName());
     private static final DotName OUTLIVES_THE_TURN = DotName.createSimple(OutlivesTheTurn.class.getName());
+    private static final DotName VIEW_OF = DotName.createSimple(ViewOf.class.getName());
 
     private ToolAccessScanner() {
     }
 
     /**
      * @throws IllegalStateException when two tools share a name, since the model and the registry both
-     *         address a tool by name alone
+     *         address a tool by name alone, or when a tool marked {@link ViewOf} can change something
      */
     public static List<ToolAccessEntry> scan(IndexView index) {
         Map<String, ToolAccessEntry> byTool = new TreeMap<>();
         beans(index).forEach(bean -> addTools(index, bean, true, byTool));
         serviceTools(index).forEach(type -> addTools(index, type, false, byTool));
         return new ArrayList<>(byTool.values());
+    }
+
+    /** What each tool marked {@link ViewOf} shows, by the name of the tool. */
+    public static Map<String, String> views(IndexView index) {
+        Map<String, String> views = new TreeMap<>();
+        Stream.concat(beans(index).stream(), serviceTools(index).stream())
+                .flatMap(type -> toolMethods(index, type).stream()).filter(method -> method.hasAnnotation(VIEW_OF))
+                .forEach(method -> views.put(toolName(method), method.annotation(VIEW_OF).value().asString()));
+        return views;
     }
 
     private static List<ClassInfo> beans(IndexView index) {
@@ -86,9 +98,15 @@ public final class ToolAccessScanner {
 
     private static ToolAccessEntry classify(ClassInfo bean, MethodInfo method, Optional<AccessClass> beanLevel,
             boolean gated) {
-        ToolAccessEntry entry = byClass(bean, method, beanLevel);
-        return new ToolAccessEntry(entry.tool(), entry.accessClass(), entry.source(), entry.origin(), egress(entry, method),
-                method.hasAnnotation(OUTLIVES_THE_TURN), gated);
+        ToolAccessEntry named = byClass(bean, method, beanLevel);
+        ToolAccessEntry entry = new ToolAccessEntry(named.tool(), named.accessClass(), named.source(), named.origin(),
+                egress(named, method), method.hasAnnotation(OUTLIVES_THE_TURN), gated);
+        if (method.hasAnnotation(VIEW_OF) && (entry.accessClass() != AccessClass.READ || entry.egress().possible()
+                || entry.outlivesTheTurn())) {
+            throw new IllegalStateException(entry.origin() + " is marked @ViewOf, so it has to be a READ tool that takes "
+                    + "nothing out and writes nothing a later turn follows");
+        }
+        return entry;
     }
 
     private static Egress egress(ToolAccessEntry entry, MethodInfo method) {

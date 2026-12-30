@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import dev.omatheusmesmo.qlawkus.tool.shell.ConfinedFileRead;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.SkillScriptTool;
@@ -53,6 +54,7 @@ public class ViewSkillTool {
     }
 
     @ToolAccess(AccessClass.READ)
+    @ViewOf("skill")
     @Tool("""
             Load the full step-by-step instructions of a skill. Call this before you act, when a skill \
             of your Skills section matches the task. With script it shows that script instead.""")

@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 
 @QlawTool
 public class InteractiveShellTool implements FollowUpTools {
@@ -57,6 +58,7 @@ public class InteractiveShellTool implements FollowUpTools {
         }
     }
 
+    @ViewOf("terminal session")
     @Tool("Read output from an interactive PTY session since a given line offset. "
             + "Returns promptDetected=true when a shell prompt pattern was matched in the output. "
             + "Parameters: sessionId (required) — the session ID from startSession, "

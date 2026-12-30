@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
+import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -60,6 +61,7 @@ public class McpManagementTool implements ApprovalSummary, FollowUpTools {
         return registry.hasConnections();
     }
 
+    @ViewOf("MCP connection")
     @Tool("List configured MCP connections. Contains credential references only, never secret values. "
             + "Connections can be configured at runtime; installing the MCP capability itself requires a distribution build.")
     public String listMcpConnections() {
