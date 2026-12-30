@@ -11,14 +11,8 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import dev.langchain4j.data.document.Metadata;
-import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.exception.InvalidRequestException;
-import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.omatheusmesmo.qlawkus.cognition.Soul;
 import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
@@ -42,6 +36,7 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownUserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryFiles;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryFiles.StoredMessage;
 import dev.omatheusmesmo.qlawkus.store.pg.ChatMessageEntity;
+import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingBackfill;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository.FactRow;
 import dev.omatheusmesmo.qlawkus.store.pg.JournalRepository;
@@ -72,25 +67,22 @@ public class CognitionReconciler {
     private final SkillsConfig skillsConfig;
     private final SoulStore soulStore;
     private final UserProfileStore userProfileStore;
-    private final EmbeddingModel embeddingModel;
-    private final EmbeddingStore<TextSegment> embeddingStore;
     private final EmbeddingRepository embeddingRepository;
+    private final EmbeddingBackfill backfill;
     private final JournalRepository journalRepository;
     private final ObjectMapper objectMapper;
     private final FactChunker chunker;
 
     @Inject
     public CognitionReconciler(AgentConfig config, SkillsConfig skillsConfig, SoulStore soulStore,
-            UserProfileStore userProfileStore, EmbeddingModel embeddingModel,
-            EmbeddingStore<TextSegment> embeddingStore, EmbeddingRepository embeddingRepository,
+            UserProfileStore userProfileStore, EmbeddingRepository embeddingRepository, EmbeddingBackfill backfill,
             JournalRepository journalRepository, ObjectMapper objectMapper) {
         this.config = config;
         this.skillsConfig = skillsConfig;
         this.soulStore = soulStore;
         this.userProfileStore = userProfileStore;
-        this.embeddingModel = embeddingModel;
-        this.embeddingStore = embeddingStore;
         this.embeddingRepository = embeddingRepository;
+        this.backfill = backfill;
         this.journalRepository = journalRepository;
         this.objectMapper = objectMapper;
         this.chunker = new FactChunker(config.facts().chunkMaxChars(),
@@ -154,6 +146,9 @@ public class CognitionReconciler {
                 } catch (RuntimeException e) {
                     Log.warn(skippedFactMessage(fact.id(), e), e);
                 }
+            }
+            if (toPg > 0) {
+                backfill.embedWritten();
             }
         }
         if (direction.toFiles()) {
@@ -330,13 +325,8 @@ public class CognitionReconciler {
     }
 
     static String skippedFactMessage(String factId, RuntimeException failure) {
-        String skipped = "Skipping fact " + factId + ": it failed to mirror into pgvector (" + Problems.describe(failure)
-                + "). The reconcile carries on; ";
-        if (failure instanceof InvalidRequestException) {
-            return skipped + "the embedding provider rejected the request, so retrying does not help while the text and the"
-                    + " model are the same. If every fact is skipped, check the embedding model.";
-        }
-        return skipped + "retry it with POST /api/admin/cognition/reconcile once the embedding model and the database are"
+        return "Skipping fact " + factId + ": it could not be copied to the database (" + Problems.describe(failure)
+                + "). The reconcile carries on; retry it with POST /api/admin/cognition/reconcile once the database is"
                 + " reachable.";
     }
 
@@ -349,15 +339,13 @@ public class CognitionReconciler {
         return saved != null && FactChunker.isIdOf(saved, content) ? saved : FactChunker.factHash(content);
     }
 
-    /** The row keeps the name of the file, because a purge removes the file by the hash of the row. */
+    /**
+     * The row keeps the name of the file, because a purge removes the file by the hash of the row. It is written before
+     * its vector exists: a provider that is down must not keep a fact out of the table, where recall by words finds it.
+     */
     private void addFactToPg(FactRecord fact) {
-        String hash = idOf(fact.id(), fact.content());
-        for (FactChunker.Chunk chunk : chunker.chunk(hash, fact.content(), fact.metadata())) {
-            Metadata segmentMetadata = new Metadata();
-            chunk.metadata().forEach((key, value) -> segmentMetadata.put(key, value == null ? "" : value));
-            Embedding embedding = embeddingModel.embed(chunk.text()).content();
-            embeddingStore.add(embedding, TextSegment.from(chunk.text(), segmentMetadata));
-        }
+        embeddingRepository.insertWithoutVectors(
+                chunker.chunk(idOf(fact.id(), fact.content()), fact.content(), fact.metadata()));
     }
 
     /** Drops the chunk-bookkeeping keys so a fact mirrored back to a file keeps clean frontmatter. */

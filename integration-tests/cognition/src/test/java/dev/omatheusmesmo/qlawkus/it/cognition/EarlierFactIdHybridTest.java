@@ -103,6 +103,7 @@ class EarlierFactIdHybridTest {
     void aMirroredFileLeavesWithItsRowAndDoesNotComeBack() throws IOException {
         files().write(EARLIER_ID, FACT, REMEMBERED);
         files().write(OTHER_EARLIER_ID, OTHER_FACT, REMEMBERED);
+        QlawkusWireMockStubs.registerOpenAiBatchEmbeddings(wiremock, 2);
         assertEquals(new CognitionReconciler.Stats(2, 0), reconciler.reconcileAll());
         assertEquals(new CognitionReconciler.Stats(0, 0), reconciler.reconcileAll());
 
