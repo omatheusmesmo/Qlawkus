@@ -129,9 +129,28 @@ All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 
 * `GET /api/admin/memory` - summary of what is stored; `GET /api/admin/memory/journals` lists the episodic journals.
 * `GET /api/admin/memory/facts` - the stored facts, newest first, in pages: `page` (from `0`), `size` (`50`, at most `200`), `text` (words anywhere in the fact, whatever the case or the accents) and `source` (one of the source tags above). Transcripts are listed only with `source=transcript`. The answer has the `facts` of the page and the `total` that match. An expired fact is listed until the review removes it.
+* `PUT /api/admin/memory/facts/{id}` - <<_correcting_one_fact,correct>> one fact, with `{"content": "..."}` or the form field `content`. The answer is the corrected fact, with its new id.
 * `GET /api/admin/memory/facts/{id}` and `DELETE /api/admin/memory/facts/{id}` - read or <<_forgetting_one_fact,forget>> one fact. `404` when there is none with that id.
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
+
+=== Correcting one fact
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -X PUT -H 'Content-Type: application/json' \
+  -d '{"content": "The dentist is in room 34"}' http://localhost:8080/api/admin/memory/facts/<id>
+----
+
+The new text replaces the earlier one everywhere the agent looks for it. The id follows from the text, so a corrected fact has another id, and the earlier one answers `404`. The fact keeps its source. Its origin becomes `owner`, because it now rests on your word, so it counts as saved now, it does not expire, and the nightly curation can use it whatever its origin was.
+
+The new text is embedded before anything is written. When the embedding model does not answer you get `503`, and the fact stays exactly as it was.
+
+* `400` - the text is empty or longer than 4,000 characters.
+* `404` - no fact has that id, or it was forgotten in the meantime.
+* `409` - another fact says that already (its `id` is in the answer), or the fact is a journal or a transcript, which is a record of what happened and can only be forgotten.
+
+What the nightly curation had already taken from the earlier text stays in the owner profile, as it does when you forget a fact.
 
 === Forgetting one fact
 
@@ -165,7 +184,7 @@ Only the ids are kept, with the message, and the model never sees them. A fact y
 
 On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
 
-In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
+In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, corrects or forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
 
 == Storage backends
 

@@ -29,6 +29,7 @@ import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import io.quarkus.logging.Log;
 
 /**
@@ -146,6 +147,11 @@ public class PgFactStore implements FactStore {
     @Override
     public boolean delete(String id) {
         return writer.delete(id, () -> false);
+    }
+
+    @Override
+    public FactUpdate update(String id, String text) {
+        return writer.replace(id, text, chunker, (content, metadata) -> FactWriter.FileSwap.NONE);
     }
 
     @Override

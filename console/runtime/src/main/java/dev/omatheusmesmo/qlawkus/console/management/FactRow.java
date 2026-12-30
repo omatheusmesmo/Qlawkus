@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+import dev.omatheusmesmo.qlawkus.cognition.MemoryAdminService;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkus.qute.TemplateData;
@@ -15,10 +16,11 @@ import io.quarkus.qute.TemplateData;
  * {@code state} is {@code permanent} (no expiry), {@code temporary} (valid until a later instant) or
  * {@code expired}, and the card carries it so an expired fact stands out while it still exists.
  * {@code excerpt} names the fact in the confirmation, and {@code journal} says that a journal goes with it.
+ * {@code editable} is false for a record of what happened, which is not corrected.
  */
 @TemplateData
-public record FactRow(String id, String text, String excerpt, String source, boolean journal, String origin,
-        TimeLabel saved, String expiry, boolean expired, String state) {
+public record FactRow(String id, String text, String excerpt, String source, boolean journal, boolean editable,
+        String origin, TimeLabel saved, String expiry, boolean expired, String state) {
 
     private static final int MAX_EXCERPT = 160;
     private static final ZoneId UTC = ZoneId.of("UTC");
@@ -28,7 +30,7 @@ public record FactRow(String id, String text, String excerpt, String source, boo
         String origin = fact.origin() == null || fact.origin().isBlank() ? "unknown" : fact.origin();
         boolean expired = fact.validUntil() != null && !fact.validUntil().isAfter(now);
         return new FactRow(fact.id(), fact.text(), excerpt(fact.text()), fact.source(),
-                MemorySource.EPISODIC_CONSOLIDATOR.value().equals(fact.source()), origin,
+                MemorySource.EPISODIC_CONSOLIDATOR.value().equals(fact.source()), !MemoryAdminService.isRecord(fact), origin,
                 TimeLabel.of(fact.savedAt(), UTC), expiry(fact.validUntil(), expired), expired,
                 state(fact.validUntil(), expired));
     }

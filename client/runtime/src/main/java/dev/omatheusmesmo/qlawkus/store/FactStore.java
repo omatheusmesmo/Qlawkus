@@ -16,6 +16,9 @@ public interface FactStore {
     /** The metadata key with the instant a fact was saved. A fact of an earlier release may not have it. */
     String STORED_AT = "stored_at";
 
+    /** The longest text a fact can be corrected to. */
+    int MAX_FACT_CHARS = 4_000;
+
     /**
      * The embedding index this store writes facts into, which active memory retrieves from. Exposing
      * it through the SPI ties recall to the selected backend: whatever {@code FactStore} the build
@@ -82,6 +85,13 @@ public interface FactStore {
      * there was something to remove. After a failure it can be asked again.
      */
     boolean delete(String id);
+
+    /**
+     * Gives a fact another text, and with it another id. The new text is embedded before anything is written, so when
+     * the model does not answer the exception reaches the caller and the fact stays as it was. No failure on the way
+     * leaves the fact in neither form.
+     */
+    FactUpdate update(String id, String text);
 
     /**
      * The same facts as {@link #listFactTexts}, newest first, whole and with the metadata they were saved with, read

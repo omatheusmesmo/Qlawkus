@@ -2,9 +2,13 @@ package dev.omatheusmesmo.qlawkus.it.cognition;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 
 /** What the owner sees of one fact is the same whichever store keeps it. */
@@ -133,6 +138,77 @@ abstract class SingleFactContract {
         assertEquals(List.of(LONG_FACT), texts(store().list(FactQuery.first())));
         assertTrue(store().delete(FactChunker.factId(LONG_FACT)));
         assertEquals(0, store().indexStatus().total());
+    }
+
+    @Test
+    void aCorrectedFactIsFoundAndItsEarlierTextIsNot() {
+        store().store(LONG_FACT, Map.of("source", "semantic-extractor", "origin", "external", "session", "one",
+                FactStore.STORED_AT, "2026-03-02T09:00:00Z", FactExpiry.KEY, "4102444800000"));
+        Instant before = Instant.now();
+
+        FactView corrected = assertInstanceOf(FactUpdate.Updated.class,
+                store().update(FactChunker.factId(LONG_FACT), "  The manual is in room 12\n")).fact();
+
+        assertEquals(FactChunker.factId("The manual is in room 12"), corrected.id());
+        assertEquals("The manual is in room 12", corrected.text());
+        assertEquals("semantic-extractor", corrected.source());
+        assertEquals("owner", corrected.origin());
+        assertNull(corrected.validUntil());
+        assertFalse(corrected.savedAt().isBefore(before.truncatedTo(ChronoUnit.MILLIS)));
+        assertEquals(corrected, store().get(corrected.id()).orElseThrow());
+        assertTrue(store().get(FactChunker.factId(LONG_FACT)).isEmpty());
+        assertEquals(List.of("The manual is in room 12"), store().search("manual", 10, 0));
+        assertEquals("one", store().searchFacts("manual", 1, 0).getFirst().metadata().getString("session"));
+        assertEquals(1, store().indexStatus().total());
+        assertEquals(1, store().indexStatus().indexed());
+        startAgain();
+        assertEquals(List.of("The manual is in room 12"), texts(store().list(FactQuery.first())));
+    }
+
+    @Test
+    void aCorrectionTheModelCannotReadChangesNothing() {
+        save("Lives in Lisbon", "2026-01-01T10:00:00Z");
+        FactPage before = store().list(FactQuery.first());
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
+                .willReturn(WireMock.badRequest()));
+
+        String id = FactChunker.factId("Lives in Lisbon");
+        assertThrows(RuntimeException.class, () -> store().update(id, "Lives in Porto"));
+
+        assertEquals(before, store().list(FactQuery.first()));
+        assertEquals(new FactStore.IndexStatus(1, 1, 0, false, 0, null), store().indexStatus());
+        startAgain();
+        assertEquals(before, store().list(FactQuery.first()));
+    }
+
+    @Test
+    void theSameTextOrOneThatIsStoredAlreadyIsNotWritten() {
+        save("Lives in Lisbon", "2026-01-01T10:00:00Z");
+        save("Lives in Porto", "2026-02-01T10:00:00Z");
+        FactPage before = store().list(FactQuery.first());
+        String id = FactChunker.factId("Lives in Lisbon");
+        wiremock.resetRequests();
+
+        assertEquals(new FactUpdate.Unchanged(store().get(id).orElseThrow()), store().update(id, " Lives in Lisbon "));
+        assertEquals(new FactUpdate.Duplicate(FactChunker.factId("Lives in Porto")), store().update(id, "Lives in Porto"));
+        assertEquals(new FactUpdate.NotFound(), store().update(FactChunker.factId("Never said"), "Lives in Rome"));
+
+        assertEquals(before, store().list(FactQuery.first()));
+        assertEquals(0, wiremock.find(WireMock.postRequestedFor(WireMock.urlEqualTo("/v1/embeddings"))).size());
+    }
+
+    @Test
+    void aFactWithoutItsVectorIsCorrected() {
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
+                .willReturn(WireMock.badRequest()));
+        store().store(LONG_FACT, Map.of("source", "remember-tool"));
+        wiremock.resetMappings();
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+
+        assertInstanceOf(FactUpdate.Updated.class, store().update(FactChunker.factId(LONG_FACT), "The manual is lost"));
+
+        assertEquals(new FactStore.IndexStatus(1, 1, 0, false, 0, null), store().indexStatus());
+        assertEquals(List.of("The manual is lost"), store().search("manual", 10, 0));
     }
 
     /** What a restart does to the facts. */

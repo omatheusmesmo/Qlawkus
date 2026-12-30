@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.store.pg;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import dev.langchain4j.data.document.Metadata;
+import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
@@ -222,6 +224,41 @@ public class EmbeddingRepository {
         return deleteFacts(storedAs(id).map(StoredFact::key).toList()) > 0;
     }
 
+    /** A whole fact with everything that is known about it. */
+    public record WholeFact(FactView view, Map<String, String> metadata) {
+    }
+
+    @Transactional
+    public Optional<WholeFact> wholeFact(String id) {
+        return storedAs(id).findFirst().map(fact -> new WholeFact(fact.view(), metadata(fact.key())));
+    }
+
+    private Map<String, String> metadata(String key) {
+        List<?> rows = entityManagers.get().createNativeQuery(
+                "SELECT entry.key, entry.value FROM (SELECT metadata FROM embeddings WHERE " + FACT_KEY + " = ?1 AND "
+                        + FIRST_SEGMENT + " ORDER BY embedding_id LIMIT 1) fact, jsonb_each_text(fact.metadata) entry")
+                .setParameter(1, key)
+                .getResultList();
+        Map<String, String> metadata = new LinkedHashMap<>();
+        rows.stream().map(Object[].class::cast).forEach(row -> metadata.put((String) row[0], (String) row[1]));
+        return metadata;
+    }
+
+    /**
+     * Puts the segments of another fact in the place of this one, both or neither. Returns whether the fact was still
+     * there: when it was not, nothing is written.
+     */
+    @Transactional
+    public boolean replaceFact(String id, List<FactChunker.Chunk> chunks, List<Embedding> vectors) {
+        if (!deleteFact(id)) {
+            return false;
+        }
+        for (int i = 0; i < chunks.size(); i++) {
+            insert(chunks.get(i), VectorLiteral.of(vectors.get(i)));
+        }
+        return true;
+    }
+
     private record StoredFact(String key, FactView view) {
     }
 
@@ -252,16 +289,19 @@ public class EmbeddingRepository {
     /** The segments of a fact whose vectors could not be computed; no search finds them until they have one. */
     @Transactional
     public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
-        for (FactChunker.Chunk chunk : chunks) {
-            String[] keys = chunk.metadata().keySet().toArray(String[]::new);
-            String[] values = chunk.metadata().values().toArray(String[]::new);
-            entityManagers.get().createNativeQuery("INSERT INTO embeddings (embedding_id, text, metadata) "
-                    + "VALUES (gen_random_uuid(), ?1, jsonb_object(CAST(?2 AS text[]), CAST(?3 AS text[])))")
-                    .setParameter(1, chunk.text())
-                    .setParameter(2, keys)
-                    .setParameter(3, values)
-                    .executeUpdate();
-        }
+        chunks.forEach(chunk -> insert(chunk, null));
+    }
+
+    private void insert(FactChunker.Chunk chunk, String vector) {
+        String[] keys = chunk.metadata().keySet().toArray(String[]::new);
+        String[] values = chunk.metadata().values().toArray(String[]::new);
+        entityManagers.get().createNativeQuery("INSERT INTO embeddings (embedding_id, text, metadata, embedding) "
+                + "VALUES (gen_random_uuid(), ?1, jsonb_object(CAST(?2 AS text[]), CAST(?3 AS text[])), CAST(?4 AS vector))")
+                .setParameter(1, chunk.text())
+                .setParameter(2, keys)
+                .setParameter(3, values)
+                .setParameter(4, vector)
+                .executeUpdate();
     }
 
     /** The whole facts, newest first by the instant they were saved; one saved before that was recorded comes last. */

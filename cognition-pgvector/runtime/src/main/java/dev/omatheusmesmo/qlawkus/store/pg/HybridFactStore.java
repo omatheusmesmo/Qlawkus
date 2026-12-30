@@ -31,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.ObjectMapper;
@@ -160,6 +161,19 @@ public class HybridFactStore implements FactStore {
         List<String> names = files.namesOf(id);
         names.forEach(files::delete);
         return !names.isEmpty();
+    }
+
+    /**
+     * The earlier file goes last, unlike in {@link #delete}: a crash on the way leaves the earlier fact next to the new
+     * one after a reconcile, and never neither.
+     */
+    @Override
+    public FactUpdate update(String id, String text) {
+        return writer.replace(id, text, chunker, (content, metadata) -> {
+            List<String> earlier = files.namesOf(id);
+            String name = files.writeNew(content, metadata);
+            return new FactWriter.FileSwap(() -> earlier.forEach(files::delete), () -> files.delete(name));
+        });
     }
 
     @Override

@@ -1,30 +1,55 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.not;
 
 import java.util.List;
 import java.util.Map;
 
 import jakarta.inject.Inject;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.github.tomakehurst.wiremock.client.WireMock;
+
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
+import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 
 @QuarkusTest
+@ConnectWireMock
 class AdminResourceTest {
 
     private static final String FACT = "Prefers café in the morning";
 
+    WireMock wiremock;
+
     @Inject
     FactStore facts;
+
+    @BeforeEach
+    void theModelAnswers() {
+        wiremock.resetMappings();
+        QlawkusWireMockStubs.registerOpenAiStubs(wiremock);
+    }
+
+    @AfterEach
+    void theModelIsForgiven() {
+        CircuitBreakerMaintenance.get().resetAll();
+    }
 
     @Test
     void list_withoutAuth_returns401() {
@@ -77,6 +102,59 @@ class AdminResourceTest {
         owner().delete("/api/admin/memory/facts/" + id).then().statusCode(204);
         owner().get("/api/admin/memory/facts/" + id).then().statusCode(404);
         owner().delete("/api/admin/memory/facts/" + id).then().statusCode(404).body("error", equalTo("No fact with that id"));
+    }
+
+    @Test
+    void aFactIsCorrectedAndGetsAnotherId() {
+        String corrected = FactChunker.factId("Prefers tea");
+        facts.store(FACT, Map.of("source", "remember-tool"));
+
+        put(FACT, Map.of("content", "Prefers tea")).then().statusCode(200).body("id", equalTo(corrected))
+                .body("text", equalTo("Prefers tea")).body("origin", equalTo("owner"));
+        owner().get("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(404);
+        owner().formParam("content", "Prefers tea with milk").put("/api/admin/memory/facts/" + corrected).then()
+                .statusCode(200).body("text", equalTo("Prefers tea with milk"));
+
+        owner().delete("/api/admin/memory/facts/" + FactChunker.factId("Prefers tea with milk")).then().statusCode(204);
+    }
+
+    @Test
+    void aCorrectionThatCannotBeMadeSaysWhy() {
+        String day = "The owner planned a trip on that day";
+        facts.store(FACT, Map.of("source", "remember-tool"));
+        facts.store("Prefers tea", Map.of("source", "remember-tool"));
+        facts.store(day, Map.of("source", "episodic-consolidator"));
+
+        given().contentType(ContentType.JSON).body(Map.of("content", "x"))
+                .put("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(401);
+        put("Never said", Map.of("content", "Prefers tea")).then().statusCode(404);
+        put(FACT, Map.of("content", " \n ")).then().statusCode(400).body("field", equalTo("content"));
+        put(FACT, Map.of()).then().statusCode(400).body("field", equalTo("content"));
+        put(FACT, Map.of("content", "x".repeat(FactStore.MAX_FACT_CHARS + 1))).then().statusCode(400)
+                .body("field", equalTo("content"));
+        put(FACT, Map.of("content", "Prefers tea")).then().statusCode(409)
+                .body("id", equalTo(FactChunker.factId("Prefers tea")));
+        put(day, Map.of("content", "The owner stayed home")).then().statusCode(409);
+
+        for (String text : List.of(FACT, "Prefers tea", day)) {
+            owner().delete("/api/admin/memory/facts/" + FactChunker.factId(text)).then().statusCode(204);
+        }
+    }
+
+    @Test
+    void aCorrectionThatCannotBeEmbeddedLeavesTheFactAlone() {
+        facts.store(FACT, Map.of("source", "remember-tool"));
+        wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
+                .willReturn(WireMock.badRequest()));
+
+        put(FACT, Map.of("content", "Prefers tea")).then().statusCode(503).body("error", not(containsString("tea")));
+
+        owner().get("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(200);
+        owner().delete("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(204);
+    }
+
+    private static Response put(String fact, Map<String, String> body) {
+        return owner().contentType(ContentType.JSON).body(body).put("/api/admin/memory/facts/" + FactChunker.factId(fact));
     }
 
     @ParameterizedTest

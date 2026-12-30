@@ -20,6 +20,19 @@
             <li class="chip chip-origin" data-origin="{f.origin}">{f.origin}</li>
             <li class="chip chip-expiry" data-state="{f.state}">{f.expiry}</li>
         </ul>
+        {#if f.editable}
+        <details class="mem-edit">
+            <summary>Correct</summary>
+            <form class="form" hx-put="/api/admin/memory/facts/{f.id}" hx-target="find .result" hx-swap="none" data-refresh-on-success>
+                <label class="field">
+                    <span class="field-label">What is true</span>
+                    <textarea class="textarea" name="content" maxlength="4000" required>{f.text}</textarea>
+                </label>
+                <div class="actions"><button type="submit" class="btn btn-secondary btn-sm">Save</button></div>
+                <div class="result"></div>
+            </form>
+        </details>
+        {/if}
         <div class="mem-foot">
             <span class="mem-saved muted">{#if f.saved}Saved {#include console/time t=f.saved /}{#else}Saved at an unknown time{/if}</span>
             <button type="button" class="btn btn-danger btn-sm" hx-delete="/api/admin/memory/facts/{f.id}" data-confirm-action="Forget fact" data-confirm-target="{f.excerpt}" data-confirm="{#if f.journal}The journal of that day is deleted too. {/if}What the agent already took from this fact into your profile stays there. This cannot be undone." hx-target="#mem-forget-result" hx-swap="innerHTML" data-refresh-on-success>Forget</button>

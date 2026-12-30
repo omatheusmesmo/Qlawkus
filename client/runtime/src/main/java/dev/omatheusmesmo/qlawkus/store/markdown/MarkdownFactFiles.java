@@ -16,7 +16,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeSet;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -121,6 +123,17 @@ public class MarkdownFactFiles {
         }
     }
 
+    /**
+     * Writes a fact to a file that was not there, and returns its name. That is the hash of the text, unless a file of
+     * that name exists: the owner can have edited it, so it holds another fact.
+     */
+    public String writeNew(String content, Map<String, String> metadata) {
+        String hash = FactChunker.factHash(content);
+        String name = exists(hash) ? UUID.randomUUID().toString() : hash;
+        write(name, content, metadata);
+        return name;
+    }
+
     public boolean delete(String id) {
         try {
             return Files.deleteIfExists(root.resolve(id + ".md"));
@@ -133,6 +146,11 @@ public class MarkdownFactFiles {
     public List<String> namesOf(String factId) {
         return loadAll().stream().filter(fact -> FactChunker.factId(fact.content()).equals(factId)).map(FactRecord::id)
                 .toList();
+    }
+
+    /** The fact with this id, whatever the name of its file. */
+    public Optional<FactRecord> find(String factId) {
+        return namesOf(factId).stream().findFirst().map(this::read);
     }
 
     public List<String> listSources() {
