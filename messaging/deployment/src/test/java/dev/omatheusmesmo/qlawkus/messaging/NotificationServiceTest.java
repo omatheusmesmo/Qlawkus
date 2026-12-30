@@ -66,6 +66,7 @@ class NotificationServiceTest {
         when(provider.send(anyString(), any(Optional.class), anyString()))
                 .thenReturn(Uni.createFrom().voidItem());
         when(provider.send(anyString(), anyString())).thenReturn(Uni.createFrom().voidItem());
+        when(provider.sendText(any(), any(), any())).thenCallRealMethod();
         MessageFormatter passThrough = new MessageFormatter() {
             @Override
             public MessagingFormat format() {
@@ -284,12 +285,30 @@ class NotificationServiceTest {
     }
 
     @Test
+    void theReportNamesTheMessageOfEveryPartThatWasAccepted() {
+        when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));
+        when(chunkingService.chunk(any(), any())).thenReturn(List.of("one", "two", "three"));
+        doReturn(Uni.createFrom().item(Optional.of(new SentMessage("chat-1", "1"))))
+                .when(provider).sendText("chat-1", Optional.empty(), "one");
+        doReturn(Uni.createFrom().failure(new IllegalStateException("offline")))
+                .when(provider).sendText("chat-1", Optional.empty(), "two");
+        doReturn(Uni.createFrom().item(Optional.of(new SentMessage("chat-1", "3"))))
+                .when(provider).sendText("chat-1", Optional.empty(), "three");
+
+        var report = service.sendTracked("telegram", "chat-1", "one two three", "conv").await().indefinitely();
+
+        assertEquals(NotificationService.DeliveryStatus.PARTIAL, report.status());
+        assertEquals(List.of(new SentMessage("chat-1", "1"), new SentMessage("chat-1", "3")), report.messages());
+    }
+
+    @Test
     void broadcast_sendsToAllActiveProviders() {
         MessagingProvider discord = Mockito.mock(MessagingProvider.class);
         when(discord.providerId()).thenReturn("discord");
         when(discord.supportedFormat()).thenReturn(MessagingFormat.DISCORD_MARKDOWN);
         when(discord.send(anyString(), any(Optional.class), anyString()))
                 .thenReturn(Uni.createFrom().voidItem());
+        when(discord.sendText(any(), any(), any())).thenCallRealMethod();
 
         when(providerRegistry.activeProviders()).thenReturn(List.of(provider, discord));
         when(providerRegistry.getProvider("telegram")).thenReturn(Optional.of(provider));

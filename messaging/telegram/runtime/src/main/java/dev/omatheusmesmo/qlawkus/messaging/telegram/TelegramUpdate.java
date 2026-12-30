@@ -9,9 +9,29 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record TelegramUpdate(
         @JsonProperty("update_id") long updateId,
         TelegramMessage message,
-        @JsonProperty("callback_query") TelegramCallbackQuery callbackQuery) {
+        @JsonProperty("callback_query") TelegramCallbackQuery callbackQuery,
+        @JsonProperty("message_reaction") TelegramMessageReaction messageReaction) {
     public TelegramUpdate(long updateId, TelegramMessage message) {
-        this(updateId, message, null);
+        this(updateId, message, null, null);
+    }
+
+    public TelegramUpdate(long updateId, TelegramMessage message, TelegramCallbackQuery callbackQuery) {
+        this(updateId, message, callbackQuery, null);
+    }
+
+    /** The reactions {@code user} had on a message and the ones there are now. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TelegramMessageReaction(
+            TelegramChat chat,
+            @JsonProperty("message_id") long messageId,
+            TelegramUser user,
+            @JsonProperty("old_reaction") List<TelegramReaction> oldReaction,
+            @JsonProperty("new_reaction") List<TelegramReaction> newReaction) {
+    }
+
+    /** One reaction; {@code emoji} is {@code null} for a custom one. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record TelegramReaction(String type, String emoji) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

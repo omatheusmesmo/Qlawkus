@@ -202,6 +202,8 @@ curl -u qlawkus:$PASSWORD -X PUT -H 'Content-Type: application/json' \
 * `PUT` again replaces the mark. `GET` on the same path reads it, and `DELETE` removes it.
 * `GET /api/admin/feedback` lists the marks of every session, the one changed last first. `?rating=` and `?since=` (a moment such as `2026-12-30T00:00:00Z`) narrow it, and `?limit=` sets how many (50 by default, at most 200).
 
+In a chat channel, 👍 or 👎 on the reply makes the same mark, see xref:messaging.adoc#_marking_a_reply[Marking a Reply].
+
 A mark also keeps the ids of the facts recalled for the reply and the names of the skills it loaded, never the text of the conversation. So it can only be made while the conversation still holds the reply, and answers `404` after that. Once made it stays: it survives a restart, a compaction and the close of the session, and can still be changed. It goes with a purge of all memory and when the closed session is removed (`qlawkus.agent.session.closed-retention-days`). A reply stored before this feature has no `turnId` and cannot be marked.
 
 Nothing acts on a mark by itself: the agent does not see it and it changes no memory or skill. Marks are stored like the rest of the memory: one file each in `<state root>/feedback` on the files backend, the `reply_feedback` table (migration `V17`) on Postgres, and both on hybrid, where the files decide.

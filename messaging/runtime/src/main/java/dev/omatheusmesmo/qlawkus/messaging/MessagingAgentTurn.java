@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
@@ -103,9 +104,9 @@ class MessagingAgentTurn {
         try {
             replies.announce(conversationLifecycle.beginTurn(conversationId), message, conversationId);
             sessionCompaction.beginTurn(conversationId);
-            String response = invokeAgent(conversationId, message.forModel(attributed(text, message)), message);
+            TurnReply reply = invokeAgent(conversationId, message.forModel(attributed(text, message)), message);
             announceCompaction(conversationId, message);
-            return new AgentResult(response, voicePreference.isRequested(), voicePreference.language());
+            return new AgentResult(reply.text(), reply.turnId(), voicePreference.isRequested(), voicePreference.language());
         } finally {
             sessionCompaction.ensureTurnEnded(conversationId);
             if (deliveryContextInstance.isResolvable()) {
@@ -130,14 +131,14 @@ class MessagingAgentTurn {
                 conversationId));
     }
 
-    private String invokeAgent(String conversationId, String text, MessagingMessage message) {
+    private TurnReply invokeAgent(String conversationId, String text, MessagingMessage message) {
         ToolProgressTurn turn = progressRouter.begin(conversationId, progressReporter(message));
         try {
             if (!agentRunnerInstance.isUnsatisfied()) {
                 try {
-                    String response = agentRunnerInstance.get().chat(conversationId, text);
+                    TurnReply reply = agentRunnerInstance.get().reply(conversationId, text);
                     Log.debugf("MessagingOrchestrator: agent completed for conversationId=%s", conversationId);
-                    return response;
+                    return reply;
                 } catch (Exception e) {
                     TurnWork work = turn.work();
                     Optional<Integer> ceiling = ModelProblems.toolCeilingLimit(e);
@@ -145,14 +146,14 @@ class MessagingAgentTurn {
                     if (work.mayHaveChangedSomething()) {
                         Log.warnf("MessagingOrchestrator: agent failed after %d tool steps, %d able to change something: %s "
                                 + "Not answering again.", work.calls(), work.changing(), ModelProblems.explain(e));
-                        return stoppedTurnReply(e, ceiling, work);
+                        return TurnReply.notice(stoppedTurnReply(e, ceiling, work));
                     }
                     Log.warnf("MessagingOrchestrator: agent failed: %s Answering through AgentService instead.",
                             ModelProblems.explain(e));
                 }
             }
             try {
-                return agentService.chatSync(conversationId, text);
+                return TurnReply.notice(agentService.chatSync(conversationId, text));
             } finally {
                 conversationLifecycle.afterTurn(conversationId);
             }

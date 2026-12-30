@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -88,12 +89,12 @@ class MessagingOrchestratorPreModelTest {
     @Test
     void aMessageNobodyClaimsStillGoesToTheModel() {
         when(preModel.claims(anyString())).thenReturn(false);
-        when(agentRunner.chat(anyString(), eq("hello"))).thenReturn("hi");
+        when(agentRunner.reply(anyString(), eq("hello"))).thenReturn(TurnReply.notice("hi"));
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-9", "user-1", "hello"))
                 .await().indefinitely();
 
-        verify(agentRunner).chat(anyString(), eq("hello"));
+        verify(agentRunner).reply(anyString(), eq("hello"));
         verify(preModel, never()).handle(any(), any());
     }
 

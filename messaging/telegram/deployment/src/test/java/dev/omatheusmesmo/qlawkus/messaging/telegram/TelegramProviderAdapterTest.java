@@ -16,17 +16,23 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressSink;
 import io.smallrye.mutiny.Uni;
 import tools.jackson.databind.ObjectMapper;
 
 class TelegramProviderAdapterTest {
+
+    private static final String THUMB_UP = "\uD83D\uDC4D";
+    private static final String THUMB_DOWN = "\uD83D\uDC4E";
 
     private TelegramProviderAdapter adapter;
     private TelegramBotClient botClient;
@@ -47,6 +53,48 @@ class TelegramProviderAdapterTest {
                 new TelegramBotClient.SendMessageResponse(true, new TelegramBotClient.SentMessage(1L)));
         when(config.botToken()).thenReturn(Optional.of("123:token"));
         when(orchestrator.process(any())).thenReturn(Uni.createFrom().voidItem());
+    }
+
+    @Test
+    void aSentTextNamesItsMessage() {
+        assertEquals(Optional.of(new SentMessage("42", "1")),
+                adapter.sendText("42", Optional.empty(), "done").await().indefinitely());
+    }
+
+    @Test
+    void onlyAChangeOfTheThumbIsPassedOn() {
+        when(orchestrator.react(any())).thenReturn(Uni.createFrom().voidItem());
+
+        adapter.handleReaction(reaction(List.of(), List.of("\uD83C\uDF89"))).await().indefinitely();
+        adapter.handleReaction(reaction(List.of(THUMB_UP), List.of(THUMB_UP, "\uD83C\uDF89"))).await().indefinitely();
+        verify(orchestrator, never()).react(any());
+
+        adapter.handleReaction(reaction(List.of(THUMB_UP), List.of(THUMB_DOWN))).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("telegram", "42", "7", "991", Optional.of(Rating.NOT_HELPFUL),
+                Optional.of(Rating.HELPFUL)));
+
+        adapter.handleReaction(reaction(List.of(THUMB_DOWN), List.of())).await().indefinitely();
+        verify(orchestrator).react(new ReplyReaction("telegram", "42", "7", "991", Optional.empty(),
+                Optional.of(Rating.NOT_HELPFUL)));
+    }
+
+    @Test
+    void aReactionInTheNameOfAChannelHasNoUserAndIsLeftAlone() {
+        adapter.handleReaction(new TelegramUpdate(1L, null, null, new TelegramUpdate.TelegramMessageReaction(
+                new TelegramUpdate.TelegramChat(42L, "supergroup"), 991L, null, List.of(),
+                List.of(new TelegramUpdate.TelegramReaction("emoji", THUMB_UP))))).await().indefinitely();
+
+        verifyNoInteractions(orchestrator);
+    }
+
+    private static TelegramUpdate reaction(List<String> before, List<String> now) {
+        return new TelegramUpdate(1L, null, null, new TelegramUpdate.TelegramMessageReaction(
+                new TelegramUpdate.TelegramChat(42L, "private"), 991L, new TelegramUpdate.TelegramUser(7L, "Owner", null),
+                reactions(before), reactions(now)));
+    }
+
+    private static List<TelegramUpdate.TelegramReaction> reactions(List<String> emojis) {
+        return emojis.stream().map(emoji -> new TelegramUpdate.TelegramReaction("emoji", emoji)).toList();
     }
 
     @Test

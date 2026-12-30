@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import io.smallrye.mutiny.Uni;
 
@@ -51,14 +52,14 @@ class MessagingOrchestratorQueueTest {
         when(approvals.handle(any(), any())).thenReturn("Approved.");
         orchestrator.agentRunnerInstance = OrchestratorFixture.instanceOf(agentRunner);
 
-        when(agentRunner.chat(any(), any())).thenAnswer(call -> {
+        when(agentRunner.reply(any(), any())).thenAnswer(call -> {
             String text = call.getArgument(1);
             asked.add(text);
             if (text.equals("first")) {
                 firstTurnRunning.countDown();
                 finishFirstTurn.await();
             }
-            return "answer to " + text;
+            return TurnReply.notice("answer to " + text);
         });
     }
 
@@ -133,7 +134,7 @@ class MessagingOrchestratorQueueTest {
             firstTurnRunning.countDown();
             finishFirstTurn.await();
             throw new IllegalStateException("model unavailable");
-        }).when(agentRunner).chat(any(), eq("first"));
+        }).when(agentRunner).reply(any(), eq("first"));
         CompletableFuture<Void> first = start("first");
         assertTrue(firstTurnRunning.await(5, TimeUnit.SECONDS));
         CompletableFuture<Void> second = start("second");

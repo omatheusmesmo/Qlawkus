@@ -7,6 +7,7 @@ import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.session.SessionRequest;
 import dev.omatheusmesmo.qlawkus.session.SessionResolver;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -77,6 +78,18 @@ public class MessagingOrchestrator {
         }
         ownerChats.remember(message.providerId(), message.chatId());
         return commands.cycleToolProgress(message);
+    }
+
+    /**
+     * Marks the reply a reaction is on. Only someone who may command the agent rates it: whoever the wildcard lets in may
+     * talk and nothing else.
+     */
+    public Uni<Void> react(ReplyReaction reaction) {
+        if (!authService.mayCommand(MessagingMessage.text(reaction.providerId(), reaction.chatId(), reaction.userId(), ""))) {
+            return Uni.createFrom().voidItem();
+        }
+        return Uni.createFrom().voidItem().emitOn(Infrastructure.getDefaultWorkerPool())
+                .invoke(() -> replies.mark(reaction));
     }
 
     private Uni<TurnOutcome> processAuthorized(MessagingMessage message) {

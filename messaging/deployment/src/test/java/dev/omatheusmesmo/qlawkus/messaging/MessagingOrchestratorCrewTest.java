@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
@@ -75,14 +76,14 @@ class MessagingOrchestratorCrewTest {
     void plainNonReplyMessageWhileCrewRunsStillReachesCoordinator() {
         when(crewInteraction.answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Optional.empty());
-        when(agentRunner.chat(anyString(), eq("what is the weather?"))).thenReturn("sunny");
+        when(agentRunner.reply(anyString(), eq("what is the weather?"))).thenReturn(TurnReply.notice("sunny"));
 
         TurnOutcome outcome = orchestrator.answer(
                 MessagingMessage.text("telegram", "chat-9", "42", "what is the weather?"))
                 .await().indefinitely();
 
         assertEquals(TurnOutcome.ANSWERED, outcome);
-        verify(agentRunner).chat(anyString(), eq("what is the weather?"));
+        verify(agentRunner).reply(anyString(), eq("what is the weather?"));
     }
 
     @Test
@@ -100,23 +101,23 @@ class MessagingOrchestratorCrewTest {
     void aMessageInACrewThreadReachesTheCoordinatorWhenNoSingleQuestionIsWaiting() {
         when(crewInteraction.answerOnlyPendingQuestion(anyString(), anyString(), anyString()))
                 .thenReturn(Optional.empty());
-        when(agentRunner.chat(anyString(), anyString())).thenReturn("the second worker timed out");
+        when(agentRunner.reply(anyString(), anyString())).thenReturn(TurnReply.notice("the second worker timed out"));
 
         orchestrator.answer(inCrewThread("why did it fail?")).await().indefinitely();
 
-        verify(agentRunner).chat(anyString(), anyString());
+        verify(agentRunner).reply(anyString(), anyString());
     }
 
     @Test
     void aReplyToSomethingElseInACrewThreadIsNotTakenAsTheAnswer() {
         when(crewInteraction.answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(Optional.empty());
-        when(agentRunner.chat(anyString(), anyString())).thenReturn("ok");
+        when(agentRunner.reply(anyString(), anyString())).thenReturn(TurnReply.notice("ok"));
 
         orchestrator.answer(inCrewThread("about that line").withReplyTo("900")).await().indefinitely();
 
         verify(crewInteraction, never()).answerOnlyPendingQuestion(anyString(), anyString(), anyString());
-        verify(agentRunner).chat(anyString(), anyString());
+        verify(agentRunner).reply(anyString(), anyString());
     }
 
     private static MessagingMessage inCrewThread(String text) {

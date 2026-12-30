@@ -44,6 +44,7 @@ import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.card.OwnedText;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryFailure;
@@ -51,18 +52,24 @@ import dev.omatheusmesmo.qlawkus.messaging.MediaDownloader;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.TurnOutcome;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import discord4j.common.util.Snowflake;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.event.domain.interaction.ButtonInteractionEvent;
 import discord4j.core.event.domain.interaction.ChatInputAutoCompleteEvent;
 import discord4j.core.event.domain.interaction.ChatInputInteractionEvent;
 import discord4j.core.event.domain.message.MessageCreateEvent;
+import discord4j.core.event.domain.message.ReactionAddEvent;
+import discord4j.core.event.domain.message.ReactionRemoveEvent;
+import discord4j.core.event.domain.message.ReactionUserEmojiEvent;
 import discord4j.core.event.domain.thread.ThreadChannelDeleteEvent;
 import discord4j.core.event.domain.thread.ThreadChannelUpdateEvent;
 import discord4j.core.object.command.Interaction;
+import discord4j.core.object.emoji.Emoji;
 import discord4j.core.object.entity.Attachment;
 import discord4j.core.object.entity.Message;
 import discord4j.core.object.entity.User;
@@ -346,6 +353,8 @@ class DiscordProviderAdapterTest {
         when(gateway.on(eq(ButtonInteractionEvent.class), any())).thenReturn(Flux.empty());
         when(gateway.on(eq(ThreadChannelDeleteEvent.class), any())).thenReturn(Flux.empty());
         when(gateway.on(eq(ThreadChannelUpdateEvent.class), any())).thenReturn(Flux.empty());
+        when(gateway.on(eq(ReactionAddEvent.class), any())).thenReturn(Flux.empty());
+        when(gateway.on(eq(ReactionRemoveEvent.class), any())).thenReturn(Flux.empty());
         return gateway;
     }
 
@@ -470,11 +479,55 @@ class DiscordProviderAdapterTest {
     }
 
     @Test
+    void aSentTextNamesTheThreadItIsInAndItsMessage() {
+        RestChannel thread = mockRestChannel();
+        when(thread.createMessage(any(MessageCreateRequest.class))).thenReturn(Mono.just(messageData("991")));
+
+        assertEquals(Optional.of(new SentMessage("123", "991")),
+                adapter.sendText("456", Optional.of("123"), "done").await().atMost(Duration.ofSeconds(3)));
+    }
+
+    @Test
+    void aThumbGivenOrTakenAwayIsPassedOnAndAnyOtherReactionIsNot() {
+        when(orchestrator.react(any())).thenReturn(Uni.createFrom().voidItem());
+        ReactionAddEvent added = reaction(ReactionAddEvent.class, "\uD83D\uDC4D\uD83C\uDFFD");
+        ReactionRemoveEvent removed = reaction(ReactionRemoveEvent.class, "\uD83D\uDC4E");
+        ReactionAddEvent other = reaction(ReactionAddEvent.class, "\uD83C\uDF89");
+
+        adapter.handleReaction(other, true).block();
+        verify(orchestrator, Mockito.never()).react(any());
+
+        adapter.handleReaction(added, true).block();
+        verify(orchestrator).react(new ReplyReaction("discord", "42", "7", "991", Optional.of(Rating.HELPFUL),
+                Optional.empty()));
+
+        adapter.handleReaction(removed, false).block();
+        verify(orchestrator).react(new ReplyReaction("discord", "42", "7", "991", Optional.empty(),
+                Optional.of(Rating.NOT_HELPFUL)));
+    }
+
+    @Test
+    void aReactionThatCannotBeSavedDoesNotEndTheListener() {
+        when(orchestrator.react(any())).thenReturn(Uni.createFrom().failure(new IllegalStateException("disk full")));
+
+        assertDoesNotThrow(() -> adapter.handleReaction(reaction(ReactionAddEvent.class, "\uD83D\uDC4D"), true).block());
+    }
+
+    private static <T extends ReactionUserEmojiEvent> T reaction(Class<T> type, String emoji) {
+        T event = Mockito.mock(type);
+        when(event.getChannelId()).thenReturn(Snowflake.of(42));
+        when(event.getUserId()).thenReturn(Snowflake.of(7));
+        when(event.getMessageId()).thenReturn(Snowflake.of(991));
+        when(event.getEmoji()).thenReturn(Emoji.unicode(emoji));
+        return event;
+    }
+
+    @Test
     void send_reusesAnEnforcedNonceWhenAConnectionDrops() {
         RestChannel channel = mockRestChannel();
         when(channel.createMessage(any(MessageCreateRequest.class)))
                 .thenReturn(Mono.error(new IOException("connection closed")),
-                        Mono.just(Mockito.mock(MessageData.class)));
+                        Mono.just(messageData("1")));
 
         adapter.send("123", "hello").await().atMost(Duration.ofSeconds(3));
 
@@ -497,7 +550,7 @@ class DiscordProviderAdapterTest {
         when(channel.createMessage(any(MessageCreateRequest.class)))
                 .thenReturn(Mono.error(new IOException("Connection reset by peer")),
                         Mono.error(new IOException("Connection reset by peer")),
-                        Mono.just(Mockito.mock(MessageData.class)));
+                        Mono.just(messageData("1")));
 
         adapter.send("123", "hello").await().atMost(Duration.ofSeconds(5));
 

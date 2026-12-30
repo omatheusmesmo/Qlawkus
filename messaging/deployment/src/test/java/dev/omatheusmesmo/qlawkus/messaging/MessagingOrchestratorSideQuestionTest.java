@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.SideQuestion;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 
 /** Pins that {@code /btw <question>} is answered beside the agent: no turn, no working memory. */
@@ -71,7 +72,7 @@ class MessagingOrchestratorSideQuestionTest {
 
     @Test
     void aBareCommandIsNotASideQuestion() {
-        when(agentRunner.chat(any(), any())).thenReturn("ok");
+        when(agentRunner.reply(any(), any())).thenReturn(TurnReply.notice("ok"));
 
         orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "/btw"))
                 .await().indefinitely();

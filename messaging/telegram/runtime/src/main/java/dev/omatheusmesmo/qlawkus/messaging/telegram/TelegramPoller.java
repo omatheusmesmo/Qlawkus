@@ -116,6 +116,8 @@ public class TelegramPoller {
                     dispatch(update);
                 } else if (update.callbackQuery() != null) {
                     dispatchCallback(update);
+                } else if (update.messageReaction() != null) {
+                    dispatchReaction(update);
                 }
             }
         }
@@ -138,6 +140,14 @@ public class TelegramPoller {
                         r -> {
                         },
                         err -> Log.errorf(err, "Telegram poll callback error updateId=%d", update.updateId()));
+    }
+
+    private void dispatchReaction(TelegramUpdate update) {
+        adapter.handleReaction(update)
+                .subscribe().with(
+                        r -> {
+                        },
+                        err -> Log.errorf(err, "Telegram poll reaction error updateId=%d", update.updateId()));
     }
 
     private void sleep() {

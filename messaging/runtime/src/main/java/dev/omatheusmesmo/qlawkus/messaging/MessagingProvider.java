@@ -49,6 +49,15 @@ public interface MessagingProvider {
     }
 
     /**
+     * Sends text like {@link #send(String, Optional, String)} and says which message it became, or empty when the
+     * platform does not report one. An adapter that passes on the owner's reactions overrides it, because a reaction
+     * names the message only.
+     */
+    default Uni<Optional<SentMessage>> sendText(String chatId, Optional<String> threadId, String text) {
+        return send(chatId, threadId, text).replaceWith(Optional.<SentMessage> empty());
+    }
+
+    /**
      * Sends an audio reply. Providers that cannot deliver audio fall back to
      * sending {@code fallbackText} as a normal text message.
      */

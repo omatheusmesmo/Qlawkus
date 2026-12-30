@@ -8,6 +8,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities;
 import dev.omatheusmesmo.qlawkus.messaging.ChannelCapabilities.Feature;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingFormat;
@@ -15,9 +16,11 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingProvider;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingResponse;
+import dev.omatheusmesmo.qlawkus.messaging.SentMessage;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCallbacks;
 import dev.omatheusmesmo.qlawkus.messaging.card.CardTextRenderer;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewQuestionCallbacks;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionCallbacks;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
@@ -61,16 +64,32 @@ public class WhatsAppProviderAdapter implements MessagingProvider {
 
     @Override
     public Uni<Void> send(String to, String text) {
+        return sendText(to, Optional.empty(), text).replaceWithVoid();
+    }
+
+    @Override
+    public Uni<Optional<SentMessage>> sendText(String to, Optional<String> threadId, String text) {
         return Uni.createFrom()
-                .item(() -> {
-                    apiClient.sendMessage(
-                            config.phoneNumberId(),
-                            bearer(),
-                            WhatsAppApiClient.SendMessageRequest.textTo(to, text));
-                    return null;
-                })
-                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
-                .replaceWithVoid();
+                .item(() -> Optional.ofNullable(apiClient.sendMessage(config.phoneNumberId(), bearer(),
+                        WhatsAppApiClient.SendMessageRequest.textTo(to, text)))
+                        .map(WhatsAppApiClient.SendMessageResponse::messages)
+                        .flatMap(messages -> messages.stream().findFirst())
+                        .map(message -> new SentMessage(to, message.id())))
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool());
+    }
+
+    /** A thumb on a message. Meta sends no emoji when a reaction is taken away, so any rating is taken with it. */
+    public Uni<Void> handleReaction(WhatsAppEvent.Message message) {
+        WhatsAppEvent.Reaction reaction = message.reaction();
+        if (reaction == null || reaction.messageId() == null) {
+            return Uni.createFrom().voidItem();
+        }
+        Optional<Rating> rating = ReplyReaction.ratingOf(reaction.emoji());
+        boolean taken = reaction.emoji() == null || reaction.emoji().isEmpty();
+        return rating.isEmpty() && !taken
+                ? Uni.createFrom().voidItem()
+                : orchestrator.react(new ReplyReaction(providerId(), message.from(), message.from(), reaction.messageId(),
+                        rating, Optional.empty()));
     }
 
     /**

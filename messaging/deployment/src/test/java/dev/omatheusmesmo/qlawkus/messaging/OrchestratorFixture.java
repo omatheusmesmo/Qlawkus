@@ -22,6 +22,8 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import dev.omatheusmesmo.qlawkus.messaging.crew.CrewCommands;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyMarks;
+import dev.omatheusmesmo.qlawkus.messaging.feedback.ReplyReaction;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionCommands;
 import dev.omatheusmesmo.qlawkus.messaging.permission.PermissionControlCards;
 import dev.omatheusmesmo.qlawkus.messaging.progress.ToolProgressRouter;
@@ -77,6 +79,7 @@ final class OrchestratorFixture {
     SessionResolver sessions = new DefaultSessionResolver(sessionStore, sharedConversation());
     OwnerChatDirectory ownerChats = mock(OwnerChatDirectory.class);
     AgentMeters meters = mock(AgentMeters.class);
+    ReplyMarks marks = mock(ReplyMarks.class);
 
     OrchestratorFixture() {
         when(authService.isAuthorized(any())).thenReturn(true);
@@ -98,6 +101,10 @@ final class OrchestratorFixture {
 
     String cycleToolProgress(MessagingMessage message) {
         return orchestrator().cycleToolProgress(message);
+    }
+
+    Uni<Void> react(ReplyReaction reaction) {
+        return orchestrator().react(reaction);
     }
 
     static Uni<NotificationService.DeliveryReport> sent() {
@@ -126,7 +133,7 @@ final class OrchestratorFixture {
 
     private MessagingOrchestrator orchestrator() {
         MessagingReplies replies = new MessagingReplies(notificationService, providerRegistry, ttsRouter, ttsConfig,
-                replyLanguages);
+                replyLanguages, marks);
         MessagingCommands commands = new MessagingCommands(preModelHandlers, conversationLifecycle, taskStatus,
                 sideQuestion, sessionCommands, sessionControlCards, attachmentChat, toolProgress, approvalCommands,
                 permissionCommands, permissionControlCards, crewCommands, authService, providerRegistry, replies);

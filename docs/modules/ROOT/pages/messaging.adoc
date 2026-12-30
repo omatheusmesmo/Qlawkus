@@ -408,6 +408,21 @@ An image is left as written only when its address starts with `/` (but not `//`)
 
 Only Markdown image syntax is rewritten. Raw HTML in a reply, such as `<img src="...">`, is passed through unchanged, so a channel whose client renders HTML from bot messages is not covered by this step.
 
+== Marking a Reply
+
+React with 👍 or 👎 to a reply and it is marked as helpful or not, the same mark the console and the API make (see xref:memory.adoc[Memory]). Any skin tone counts. A long reply that was split into several messages can be marked on any of them. The other thumb replaces the mark, and taking the reaction away removes it. A note you wrote about the reply through the API stays when a reaction changes the rating. Any other reaction does nothing.
+
+Only a user the allowlist names can mark a reply. A reaction from someone only `*` lets in is ignored.
+
+What each platform needs:
+
+* **Discord.** Nothing. The Gateway intents for reactions are not privileged, so there is no switch to turn on.
+* **Telegram.** Nothing in a private chat. In a group, Telegram sends reactions only to a bot that is an administrator. In webhook mode set `QLAWKUS_MESSAGING_TELEGRAM_WEBHOOK_SECRET_TOKEN`: without it a reaction is refused, like a button press.
+* **Slack.** Add the `reactions:read` scope, subscribe to the `reaction_added` and `reaction_removed` bot events, and install the app again.
+* **WhatsApp.** Nothing. Reactions come with the `messages` webhook field.
+
+Only a text reply of the agent can be marked. A voice reply, a card, the answer to a command, a scheduled message and the notice about a failed turn cannot. The agent remembers which messages show which reply for the last 1,000 messages and at most 30 days, in `<state root>/messaging/reply-marks.json`, which holds ids and no text. A reaction to an older message, or to a reply that a compaction already removed from the conversation, does nothing.
+
 == What Each Channel Supports
 
 Each adapter declares what it can do today. Qlawkus uses this to choose how to show something, for example sending the `/permissions` matrix as buttons only on channels that can handle the press.
@@ -421,6 +436,7 @@ Each adapter declares what it can do today. Qlawkus uses this to choose how to s
 |Command menu |yes |yes |no |no
 |Editing a message it sent |yes |yes |yes |no
 |Native threads |no |yes |yes |no
+|Marking a reply with 👍 or 👎 |yes |yes |yes |yes
 |===
 
 A feature the platform has but the adapter does not use yet shows as "no" until the adapter gains it.
@@ -510,6 +526,7 @@ A message that carries a Google authorization address (the one a browser ends on
 |Discord bot connects but doesn't respond |Enable Message Content Intent in the Developer Portal and verify the user's ID is on the Discord allowlist.
 |Slash commands not appearing |Wait up to 1 hour for global sync, or set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID` for instant guild sync.
 |Telegram webhook not receiving updates |Verify the HTTPS URL is reachable and ends in `/api/webhook/telegram`; check logs for `setWebhook` errors.
+|A 👍 or 👎 on a reply does nothing |Check what your platform needs in <<_marking_a_reply,Marking a Reply>>, and that your user ID is on the allowlist.
 |Voice not working |Check STT/TTS config in xref:voice.adoc[Voice Setup].
 |===
 

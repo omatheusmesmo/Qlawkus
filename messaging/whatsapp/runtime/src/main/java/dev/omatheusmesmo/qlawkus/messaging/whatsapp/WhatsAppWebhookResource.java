@@ -142,8 +142,10 @@ public class WhatsAppWebhookResource {
     }
 
     private Uni<?> handle(WhatsAppEvent.Message message) {
-        return "interactive".equals(message.type())
-                ? adapter.handleButtonReply(message)
-                : adapter.receive(adapter.mapEvent(message));
+        return switch (message.type()) {
+            case "interactive" -> adapter.handleButtonReply(message);
+            case "reaction" -> adapter.handleReaction(message);
+            case null, default -> adapter.receive(adapter.mapEvent(message));
+        };
     }
 }
