@@ -135,6 +135,15 @@ class ManagementConsoleTest {
     }
 
     @Test
+    void cognitionPage_offersTheArchiveInEveryBuild() {
+        ConsoleAuth.session()
+                .when().get("/console/cognition")
+                .then().statusCode(200)
+                .body(containsString("action=\"/api/admin/export\""))
+                .body(containsString("data-upload-limit=\"10485760\""));
+    }
+
+    @Test
     void sharedNav_linksTheManagementPages() {
         ConsoleAuth.session()
                 .when().get("/console/memory")

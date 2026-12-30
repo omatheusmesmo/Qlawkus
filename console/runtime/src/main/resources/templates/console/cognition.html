@@ -1,9 +1,50 @@
 {#include console/base}
 {#title}Qlawkus Console - Cognition{/title}
+{#head}
+    <script src="/console/import.js" defer></script>
+{/head}
 <header class="content-head">
     <h1>Cognition</h1>
-    <p class="lede">Reconcile and migrate the file and pgvector representations.</p>
+    <p class="lede">Copy what the agent knows, bring it back, and move it between files and pgvector.</p>
 </header>
+
+<section class="panel cog-panel" aria-labelledby="transfer-heading">
+    <div class="cog-status">
+        <div>
+            <p class="eyebrow">Archive</p>
+            <h2 id="transfer-heading" class="panel-title">Export and import</h2>
+            <p class="muted">One zip of readable files with everything that makes this agent itself. It works on any backend and holds no passwords or keys, but it is still personal data.</p>
+        </div>
+    </div>
+    <div class="cog-ops">
+        <form class="cog-op cog-op-safe form" id="export-form" method="get" action="/api/admin/export">
+            <h3>Export</h3>
+            <p class="muted">Persona, profile, facts, journals, skills, tasks and the settings you changed. The agent keeps working meanwhile.</p>
+            <label class="field-check"><input type="checkbox" name="include" value="conversations"> Conversations too</label>
+            <button class="btn btn-primary" type="submit">Download archive</button>
+        </form>
+        <form class="cog-op form" id="import-form" data-upload-limit="{uploadLimit}">
+            <h3>Import</h3>
+            <p class="muted">Checking an archive changes nothing. You see what it would do first, and then decide.</p>
+            <label class="field"><span class="field-label">Archive</span>
+                <input class="input" type="file" name="archive" accept=".zip,application/zip" required>
+            </label>
+            <fieldset class="cog-choices">
+                <legend class="field-label">What to do with it</legend>
+                <label class="field-check"><input type="radio" name="mode" value="add" checked> Add what is missing here</label>
+                <label class="field-check"><input type="radio" name="mode" value="replace"> Replace what is here</label>
+            </fieldset>
+            <fieldset class="cog-choices">
+                <legend class="field-label">Only if you ask</legend>
+                <label class="field-check"><input type="checkbox" name="include" value="conversations"> Conversations</label>
+                <label class="field-check"><input type="checkbox" name="include" value="settings"> Settings and permissions</label>
+            </fieldset>
+            <button class="btn btn-secondary" type="submit">Check archive</button>
+        </form>
+    </div>
+    <div id="import-result" class="result" role="status" aria-live="polite"></div>
+    <div id="import-report" class="cog-report" tabindex="-1" hidden></div>
+</section>
 
 {#if available}
 <section class="panel cog-panel" aria-labelledby="cog-heading">
