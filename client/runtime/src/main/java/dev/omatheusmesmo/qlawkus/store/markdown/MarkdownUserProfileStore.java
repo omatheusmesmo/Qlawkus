@@ -41,18 +41,22 @@ public class MarkdownUserProfileStore implements UserProfileStore {
 
     @Override
     public UserProfile load() {
-        UserProfile profile = new UserProfile();
-        profile.id = 1L;
         Path file = root.resolve(FILE);
         if (!Files.isRegularFile(file)) {
-            return profile;
+            return parse("");
         }
-        String text;
         try {
-            text = Files.readString(file, StandardCharsets.UTF_8).strip();
+            return parse(Files.readString(file, StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to read " + file, e);
         }
+    }
+
+    /** Reads what {@link #render} writes. */
+    public static UserProfile parse(String raw) {
+        UserProfile profile = new UserProfile();
+        profile.id = 1L;
+        String text = raw.strip();
         String body = text;
         if (text.startsWith(DELIMITER)) {
             int end = text.indexOf("\n" + DELIMITER, DELIMITER.length());

@@ -63,7 +63,13 @@ public class MarkdownSoulStore implements SoulStore {
         write(root.resolve(FILE), render(soul));
     }
 
-    private Soul parse(String raw) {
+    /** The persona a new agent starts with. */
+    public static Soul initial() {
+        return parse(defaultContent());
+    }
+
+    /** Reads what {@link #render} writes. */
+    public static Soul parse(String raw) {
         Soul soul = new Soul();
         soul.id = 1L;
         soul.mood = Mood.FOCUSED;
@@ -136,7 +142,7 @@ public class MarkdownSoulStore implements SoulStore {
         }
     }
 
-    private String defaultContent() {
+    private static String defaultContent() {
         try (InputStream in = Thread.currentThread().getContextClassLoader()
                 .getResourceAsStream(DEFAULT_RESOURCE)) {
             if (in == null) {

@@ -17,6 +17,8 @@ import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** With the state in Postgres the archive is the same one that files give. */
 @QuarkusTest
@@ -55,6 +57,24 @@ class ExportPgTest {
 
         ExportScenario.assertHoldsTheState(entries, SECRET);
         ExportScenario.assertHoldsTheConversation(entries);
+    }
+
+    @Test
+    void anImportBringsBackWhatWasExportedAndASecondOneChangesNothing() throws IOException {
+        byte[] archive = given().auth().preemptive().basic("qlawkus", "qlawkus-test").get("/api/admin/export").asByteArray();
+        clean();
+
+        JsonNode report = load(archive);
+        assertEquals(0, ExportScenario.count(report, "failedCount"), report.toString());
+        ExportScenario.assertSameState(ExportScenario.read(archive), export("/api/admin/export"));
+
+        assertEquals(0, ExportScenario.count(load(archive), "imported"));
+    }
+
+    private static JsonNode load(byte[] archive) {
+        return JsonMapper.shared().readTree(given().auth().preemptive().basic("qlawkus", "qlawkus-test")
+                .contentType("application/zip").body(archive).post("/api/admin/import").then().statusCode(200).extract()
+                .asString());
     }
 
     private static Map<String, String> export(String path) throws IOException {

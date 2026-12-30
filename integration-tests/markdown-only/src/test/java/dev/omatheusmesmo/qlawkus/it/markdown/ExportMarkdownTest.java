@@ -21,9 +21,12 @@ import org.junit.jupiter.api.Test;
 import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.export.ExportPart;
 import dev.omatheusmesmo.qlawkus.export.ExportSink;
+import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.testing.ExportScenario;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
@@ -32,6 +35,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @QuarkusTest
 @ConnectWireMock
@@ -39,7 +43,8 @@ class ExportMarkdownTest {
 
     private static final String SECRET = "s3cr3t-from-keystore";
     private static final String PATH = "/api/admin/export";
-    private static final String CREW_CHAT = "crew:export-example";
+    private static final String IMPORT = "/api/admin/import";
+    private static final String CREW_CHAT = ConversationId.crew("0123456789abcdef", "example");
 
     WireMock wiremock;
 
@@ -49,6 +54,9 @@ class ExportMarkdownTest {
     @Inject
     WorkingMemoryStore messages;
 
+    @Inject
+    SessionStore sessions;
+
     private final ExportScenario scenario = new ExportScenario();
 
     @BeforeEach
@@ -57,13 +65,16 @@ class ExportMarkdownTest {
         scenario.seed(SECRET);
         skills.saveScripts(ExportScenario.SKILL, Map.of("run.sh", bytes("echo " + SECRET), "logo.bin", binary("clean"),
                 "store.bin", binary(SECRET)), "the owner");
+        skills.recordOrigin(ExportScenario.SKILL, new SkillOrigin("the owner", null, 1_000));
         messages.updateMessages(CREW_CHAT, List.of(UserMessage.from("A question to a worker")));
+        sessions.save(sessions.find(CREW_CHAT).orElseThrow());
     }
 
     @AfterEach
     void clean() {
         scenario.clean();
         messages.deleteMessages(CREW_CHAT);
+        sessions.forgetRecorded(CREW_CHAT);
     }
 
     @Test
@@ -94,6 +105,37 @@ class ExportMarkdownTest {
 
         ExportScenario.assertHoldsTheConversation(entries);
         assertFalse(String.join("", entries.values()).contains("A question to a worker"));
+    }
+
+    @Test
+    void anImportBringsBackWhatWasExportedAndASecondOneChangesNothing() throws IOException {
+        byte[] archive = asOwner().get(PATH).asByteArray();
+        Map<String, String> exported = ExportScenario.read(archive);
+        scenario.clean();
+
+        JsonNode trial = load(archive, "?dryRun=true", 200);
+        assertTrue(trial.path("dryRun").asBoolean());
+        assertTrue(skills.get(ExportScenario.SKILL).isEmpty());
+
+        JsonNode report = load(archive, "", 200);
+        assertEquals(ExportScenario.count(trial, "imported"), ExportScenario.count(report, "imported"));
+        assertEquals(0, ExportScenario.count(report, "failedCount"), report.toString());
+        assertTrue(ExportScenario.texts(report.path("ignored")).contains("settings/permissions.json"));
+        assertTrue(ExportScenario.texts(report.path("masked")).contains("facts/facts.jsonl"));
+        ExportScenario.assertSameState(exported, export(PATH));
+
+        assertEquals(0, ExportScenario.count(load(archive, "", 200), "imported"));
+    }
+
+    @Test
+    void whatIsNotAnArchiveIsRefusedAndOnlyTheOwnerImports() {
+        assertTrue(load(bytes("hello"), "", 400).path("error").asString().contains("not a zip archive"));
+        given().contentType("application/zip").body(bytes("hello")).post(IMPORT).then().statusCode(401);
+    }
+
+    private static JsonNode load(byte[] archive, String query, int status) {
+        return JsonMapper.shared().readTree(asOwner().contentType("application/zip").body(archive).post(IMPORT + query)
+                .then().statusCode(status).extract().asString());
     }
 
     @Test

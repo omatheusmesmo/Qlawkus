@@ -91,15 +91,22 @@ public class MarkdownEpisodicFiles {
 
     private void readJournal(Path file, List<JournalRecord> out) {
         try {
-            Parsed parsed = parse(Files.readString(file, StandardCharsets.UTF_8));
-            String name = file.getFileName().toString().replaceFirst("\\.md$", "");
-            LocalDate date = parseDate(parsed.frontmatter().get("date"), name);
-            int messageCount = parseInt(parsed.frontmatter().get("messageCount"));
-            Instant createdAt = parseInstant(parsed.frontmatter().get("createdAt"));
-            out.add(new JournalRecord(date, parsed.body(), messageCount, createdAt));
+            out.add(read(file.getFileName().toString(), Files.readString(file, StandardCharsets.UTF_8)));
         } catch (IOException e) {
             Log.warnf(e, "Failed to read journal %s", file);
         }
+    }
+
+    /**
+     * Reads what {@link #render} writes.
+     *
+     * @param file the name of the file, which has the date when the text does not say it
+     */
+    public static JournalRecord read(String file, String text) {
+        Parsed parsed = parse(text);
+        return new JournalRecord(parseDate(parsed.frontmatter().get("date"), file.replaceFirst("\\.md$", "")),
+                parsed.body(), parseInt(parsed.frontmatter().get("messageCount")),
+                parseInstant(parsed.frontmatter().get("createdAt")));
     }
 
     /** A journal as this backend writes it. */
@@ -121,7 +128,7 @@ public class MarkdownEpisodicFiles {
     private record Parsed(Map<String, String> frontmatter, String body) {
     }
 
-    private Parsed parse(String raw) {
+    private static Parsed parse(String raw) {
         Map<String, String> frontmatter = new LinkedHashMap<>();
         String text = raw.strip();
         if (!text.startsWith(DELIMITER)) {
