@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.time.ZoneOffset;
@@ -17,6 +18,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -38,6 +40,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -57,6 +60,9 @@ class SkillExtractorInputTest {
             tool("viewSkill", AccessClass.READ, "cognition.ViewSkillTool"),
             tool("searchMemories", AccessClass.READ, "cognition.SearchMemoriesTool"),
             tool("sendEmail", AccessClass.SEND, "tools.google.gmail.GmailTool")));
+
+    @TempDir
+    Path root;
 
     private final SkillStore skills = mock(SkillStore.class);
     private final List<SkillInfo> learned = new ArrayList<>();
@@ -89,7 +95,8 @@ class SkillExtractorInputTest {
             return true;
         });
         observer = new SkillExtractorObserver(config, turnGates, TOOLS,
-                new ExtractionBudget(skills, 3, source.withZone(ZoneOffset.UTC)),
+                new SkillLimit(skills, 100, root.resolve("told"), mock(OwnerChatDirectory.class), notice -> {
+                }), new ExtractionBudget(skills, 3, source.withZone(ZoneOffset.UTC)),
                 new SkillDistiller(chatModel, skills, new OutsideContent(TOOLS),
                         SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity()),
                 new AgentMeters(registry));
@@ -274,6 +281,20 @@ class SkillExtractorInputTest {
 
         assertEquals(5, prompts.size());
         assertEquals(5, outcomes("none"));
+    }
+
+    @Test
+    void withAsManySkillsAsAllowedNothingIsAsked() {
+        for (int i = 0; i < 100; i++) {
+            learned.add(new SkillInfo("skill-" + i, "Example", SkillState.ARCHIVED, SkillCreator.UNKNOWN, null, now, 0,
+                    false));
+        }
+
+        observer.onChatCompleted(new ChatCompletedEvent(deployTurn("ok")));
+
+        assertEquals(List.of(), prompts);
+        assertEquals(List.of(), asked);
+        assertEquals(1, outcomes("full"));
     }
 
     private int outcomes(String outcome) {

@@ -49,6 +49,13 @@ public interface SkillsConfig {
     int maxIndexChars();
 
     /**
+     * Number of skills, whatever their state, from which passive distillation stops and the owner is told once. A
+     * skill the owner adds or asks for is still saved. Skills that come with an extension do not count.
+     */
+    @WithDefault("100")
+    int maxTotal();
+
+    /**
      * Passive distillation: after a completed turn, look for a reusable procedure and keep it as a
      * skill, or improve the skill that covers it.
      */

@@ -15,6 +15,10 @@
     <li class="stat"><span class="stat-value">{proposals.size}</span><span class="stat-label">Proposed</span></li>
 </ul>
 
+{#if limitReached}
+<p class="muted" id="skill-limit">There are {maxTotal} skills or more, so the agent no longer learns new ones by itself. Delete the ones you do not need, or raise <code>qlawkus.skills.max-total</code>.</p>
+{/if}
+
 {#if !proposals.isEmpty}
 <section class="skill-section" id="skill-proposals" aria-labelledby="skill-proposals-heading">
     <h2 id="skill-proposals-heading" class="panel-title">Proposed by the agent</h2>

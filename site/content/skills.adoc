@@ -71,7 +71,8 @@ It works on every channel (REST, Discord, Telegram) and reads only the turn that
 Most turns cost no model call. A turn is read when it ran at least two steps, made at least five tool calls, or was more than a short exchange. Reading or writing workspace files, scheduling a reminder, and looking into memory or skills are not steps. These turns are never read:
 
 * one that a program started: a scheduled task, a routine, the heartbeat, a crew worker, or the agent going on after an approval;
-* any turn once `qlawkus.skills.extractor.max-new-per-day` new skills (3 by default) were kept that day, on the clock of `qlawkus.agent.timezone`. One you delete the same day no longer counts.
+* any turn once `qlawkus.skills.extractor.max-new-per-day` new skills (3 by default) were kept that day, on the clock of `qlawkus.agent.timezone`. One you delete the same day no longer counts;
+* any turn while there are `qlawkus.skills.max-total` skills (100 by default) or more, see <<_a_limit_for_the_whole>>.
 
 For the others, the model sees the names and descriptions of the skills that exist and gives one of three answers:
 
@@ -91,6 +92,12 @@ The agent does not always recognize a procedure it already has, and gives it a s
 * *When the agent saves a skill with its tool*, the answer names the skill that exists. The agent then follows or improves that one, or makes the same call again to say that this is another procedure, and it is saved. If the comparison fails, the skill is saved, because somebody asked for it.
 
 Only new names are compared: improving a skill, and what you write or install, is never questioned. An archived skill is left out. `qlawkus.skills.similarity.threshold` (0.65 by default) says how close is close enough, and the right value depends on the embedding model: raise it if the agent is asked about skills that have little in common. Set `qlawkus.skills.similarity.enabled` to `false` to turn the comparison off. The name, the description and the start of the steps go to the embedding model you configured for memory; the vectors stay in memory and are not stored.
+
+=== A limit for the whole
+
+Once there are `qlawkus.skills.max-total` skills (100 by default), auto-distillation stops: it keeps no new skill and improves none, and costs no model call. Every skill counts, also an archived one or a proposal, except the ones that come with an extension. You are told once in the chat you last wrote from, and the Skills page of the console says so while it lasts. Delete skills you do not need, or raise the limit, and it goes on.
+
+The limit never stops you, or a skill you ask the agent to save or install.
 
 === Proposals
 
