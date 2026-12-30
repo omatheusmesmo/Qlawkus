@@ -183,7 +183,7 @@ On a `hybrid` build the markdown files are the source of truth for facts, journa
 
 === Export the state as readable files
 
-`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. <<_import_an_export>> reads it back, on any backend. It does not replace the backup above: conversations and settings are not imported, and only a copy of a stopped agent is from a single moment.
+`GET /api/admin/export` answers with one zip of what the agent knows, as Markdown and JSON, the same whichever backend it runs on. Use it to read or keep a copy of your data, or to look at it with other tools. <<_import_an_export>> reads it back, on any backend. It does not replace the backup above: it holds no secrets and no embeddings, an import leaves out the settings that guard the agent, and only a copy of a stopped agent is from a single moment.
 
 [source,bash]
 ----
@@ -237,14 +237,47 @@ curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlaw
 |`skills` |Every skill whose name is not taken, with who wrote it, its pin and the source it was installed from. A proposal stays a proposal, and an archived skill comes back active. How often each one was used starts at zero. Scripts need the `markdown` or `hybrid` backend.
 |`tasks` |Every task that is not there yet, scheduled at once. *Stop the agent the archive comes from*, or both run the same tasks. A one-time task whose time has passed is listed as missed and does not run.
 |`feedback` |The mark of every reply that has none.
-|`settings`, `conversations` |Not imported yet. The report lists them under `ignored`.
+|`conversations` |Only with `include=conversations`: your own conversations that have no messages here, without the ones of guests and of the agent working on its own. The next journal covers them as if they had taken place today.
+|`settings` |Only with `include=settings`: what you had changed and is not set here, and the tool permissions. See <<_settings_of_an_archive>>.
 |===
+
+To name both, repeat the parameter: `include=conversations&include=settings`. What the archive has and you did not name is listed under `notAsked`.
 
 *An archive cannot vouch for what it does not know.* A fact without an origin becomes `external`. A skill whose writer is not recorded, for example one you wrote into the skills folder by hand, counts as installed: calls that can send data out wait for you while the agent follows it (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check its steps and delete the line on top of its `SKILL.md` to lift that. Journals count as external too, and every imported script asks you before it runs. What the archive does say, such as that a fact is your own word, is believed, so import only an archive you exported yourself.
 
 The answer says for each part how many items were `imported` or `unchanged`, and which ones were `skipped` or `failed` and why. Everything is read and checked before the first write: a damaged archive, a newer `formatVersion`, an unsafe path or more than 512 MB of content is refused with `400` and changes nothing. If something fails later, the rest is still imported and the status is `207`; import the same archive again to finish. Entries in which the export had hidden a secret are listed under `masked`, because their text now says `[redacted]`.
 
-An upload can have up to 10 MB. For a larger archive raise `QUARKUS_HTTP_LIMITS_MAX_BODY_SIZE`, for example to `100M`, and lower it again afterwards, because it holds for every request.
+==== Replace instead of adding
+
+With `mode=replace` the archive wins: what the agent has and the archive does not is *removed*, and what differs is overwritten. Use it to go back to an earlier export, or to make a second agent the same as the first. It takes two calls. The trial lists what would go under `removed` and gives a `token`, and the real call sends that token back:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlawkus.zip "http://localhost:8080/api/admin/import?mode=replace&dryRun=true"
+curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlawkus.zip "http://localhost:8080/api/admin/import?mode=replace&confirm=<token>"
+----
+
+The token fits only that archive with the same `include`. Before anything is removed, the agent exports itself, conversations included, to `exports/before-import-<date>-<time>.zip` in its state folder, and the answer names that file under `backup`. To undo the replacement, import that file with `mode=replace` and the same `include`. Secrets are hidden in it as in every export. The agent never deletes these files, so remove the ones you no longer need.
+
+* Only the parts the archive holds are replaced, so an archive of an older release does not empty a part it did not know.
+* While the agent is answering, the replacement is refused with `409`. Try again when it is done.
+* Where the export had hidden a secret, `[redacted]` takes the place of the text that is here now. Look at `masked` in the trial first.
+* Your conversations are replaced only with `include=conversations`, and settings are never removed.
+
+[#_settings_of_an_archive]
+==== Settings of an archive
+
+An archive never makes the agent less careful than it is:
+
+* *What guards the agent is not imported*: approvals, who may write to it, the shell, the sandbox, the network rules, secret masking, MCP servers, the Skill Hub, page reading and the admin account. The same holds for addresses, folders and the storage backend, which belong to the place it runs in. Each one is listed under `skipped`, so you can set it by hand.
+* *A tool permission that would allow more than now is not applied.* It waits for you among the xref:approvals.adoc[approvals]. A stricter one applies at once.
+* A setting that is set here and not in the archive stays, in both modes.
+
+Settings apply after a restart, and the ones of the build after a rebuild.
+
+==== Large archives
+
+The 512 MB above are about what the archive holds once unpacked. The `.zip` file you send has a limit of its own, 10 MB. For a larger file raise `QUARKUS_HTTP_LIMITS_MAX_BODY_SIZE`, for example to `100M`, and lower it again afterwards, because it holds for every request.
 
 == Switching backends: reconcile and migrate
 

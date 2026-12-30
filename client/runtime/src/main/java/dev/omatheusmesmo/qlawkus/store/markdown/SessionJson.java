@@ -59,7 +59,11 @@ public final class SessionJson {
     }
 
     static Session read(String json) {
-        JsonNode node = MAPPER.readTree(json);
+        return read(MAPPER.readTree(json));
+    }
+
+    /** Reads what {@link #tree} writes. */
+    public static Session read(JsonNode node) {
         if (node == null || !node.isObject()) {
             throw new IllegalArgumentException("not a session record");
         }

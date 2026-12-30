@@ -10,6 +10,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.regex.Pattern;
 import java.util.stream.StreamSupport;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -56,6 +58,7 @@ public final class ExportScenario {
 
     private static final LocalDate DAY = LocalDate.of(2001, 2, 3);
     private static final String SOURCE = "export-example";
+    private static final String LATER = "export-later";
     private static final String TASK = DynamicTaskScheduler.ID_PREFIX + "export-example";
     private static final String JOURNAL_COPY = "A copy of an example day that is kept to be searched";
     private static final String JOURNAL = "An example day.";
@@ -87,6 +90,7 @@ public final class ExportScenario {
         store(ScheduledTaskStore.class).save(new ScheduledTask(TASK, ConversationId.SHARED,
                 TaskDestination.CONVERSATION, "Water the example plant", "0 0 9 * * ?", false, Instant.now(),
                 TaskStatus.ACTIVE));
+        store(DynamicTaskScheduler.class).restore();
         store(FeedbackStore.class).save(new ReplyFeedback(TURN, ConversationId.SHARED, Rating.NOT_HELPFUL,
                 "An example note with " + secret, List.of(), List.of(SKILL), Instant.now(), Instant.now()));
         store(WorkingMemoryStore.class).updateMessages(ConversationId.SHARED,
@@ -100,10 +104,11 @@ public final class ExportScenario {
         store(UserProfileStore.class).save(owner);
         store(FactStore.class).purgeBySource(SOURCE);
         store(FactStore.class).listAll().stream()
-                .filter(fact -> List.of(JOURNAL, JOURNAL_COPY).contains(fact.text()))
+                .filter(fact -> List.of(JOURNAL, JOURNAL_COPY, "Another day.").contains(fact.text()))
                 .forEach(fact -> store(FactStore.class).delete(fact.id()));
         store(EpisodicStore.class).deleteForDate(DAY);
         store(SkillStore.class).delete(SKILL);
+        store(SkillStore.class).delete(LATER);
         store(DynamicTaskScheduler.class).cancel(TASK);
         store(ScheduledTaskStore.class).delete(TASK);
         store(FeedbackStore.class).delete(TURN);
@@ -119,6 +124,21 @@ public final class ExportScenario {
             }
         }
         return entries;
+    }
+
+    /** A whole archive with these entries. */
+    public static byte[] write(Map<String, String> entries) throws IOException {
+        ByteArrayOutputStream archive = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(archive)) {
+            Map<String, String> all = new LinkedHashMap<>(entries);
+            all.putIfAbsent(MANIFEST, "{\"formatVersion\":1}");
+            for (Map.Entry<String, String> entry : all.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
+        }
+        return archive.toByteArray();
     }
 
     public static void assertHoldsTheState(Map<String, String> entries, String secret) {
@@ -165,6 +185,19 @@ public final class ExportScenario {
                 .anyMatch(fact -> JOURNAL.equals(fact.text()) && FactOrigin.EXTERNAL.value().equals(fact.origin())), is(true));
         assertThat("the scheduler runs the imported task", store(DynamicTaskScheduler.class).list().stream()
                 .anyMatch(view -> TASK.equals(view.task().id())), is(true));
+    }
+
+    /** What the owner did after the archive was written, which a replacement takes back. */
+    public void goOn() {
+        UserProfile owner = store(UserProfileStore.class).load();
+        owner.rename("Another Name");
+        store(UserProfileStore.class).save(owner);
+        store(FactStore.class).store("Something learned later", Map.of("source", SOURCE));
+        store(SkillStore.class).save(new Skill(LATER, "A later skill", "1. Do it later"), SkillCreator.AGENT);
+        store(EpisodicStore.class).deleteForDate(DAY);
+        store(EpisodicStore.class).storeEpisode(DAY, "Another day.", 1);
+        store(WorkingMemoryStore.class).appendMessages(ConversationId.SHARED, List.of(UserMessage.from("A later question")),
+                false);
     }
 
     /** How many items of every part the report counts under {@code field}. */

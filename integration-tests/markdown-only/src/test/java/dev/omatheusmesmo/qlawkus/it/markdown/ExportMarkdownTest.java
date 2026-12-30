@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -120,11 +122,46 @@ class ExportMarkdownTest {
         JsonNode report = load(archive, "", 200);
         assertEquals(ExportScenario.count(trial, "imported"), ExportScenario.count(report, "imported"));
         assertEquals(0, ExportScenario.count(report, "failedCount"), report.toString());
-        assertTrue(ExportScenario.texts(report.path("ignored")).contains("settings/permissions.json"));
+        assertEquals(List.of("settings"), ExportScenario.texts(report.path("notAsked")));
+        assertEquals(List.of(), ExportScenario.texts(report.path("ignored")));
         assertTrue(ExportScenario.texts(report.path("masked")).contains("facts/facts.jsonl"));
         ExportScenario.assertSameState(exported, export(PATH));
 
         assertEquals(0, ExportScenario.count(load(archive, "", 200), "imported"));
+    }
+
+    @Test
+    void aReplacementTakesBackWhatHappenedAfterTheExportAndKeepsItInAFile() throws IOException {
+        byte[] archive = asOwner().get(PATH + "?include=conversations").asByteArray();
+        scenario.goOn();
+
+        load(archive, "?mode=replace&include=conversations", 400);
+        String token = load(archive, "?mode=replace&include=conversations&dryRun=true", 200).path("token").asString();
+        assertFalse(token.isEmpty());
+        JsonNode report = load(archive, "?mode=replace&include=conversations&confirm=" + token, 200);
+
+        assertEquals(0, ExportScenario.count(report, "failedCount"), report.toString());
+        ExportScenario.assertSameState(ExportScenario.read(archive), export(PATH + "?include=conversations"));
+        String before = String.join("", ExportScenario.read(Files.readAllBytes(Path.of(report.path("backup").asString())))
+                .values());
+        for (String later : List.of("Another Name", "Something learned later", "export-later", "Another day.",
+                "A later question")) {
+            assertTrue(before.contains(later), later);
+        }
+    }
+
+    @Test
+    void theSettingsComeOnlyWhenAskedForAndNeverTheOnesThatGuardTheAgent() throws IOException {
+        byte[] archive = ExportScenario.write(Map.of("settings/runtime.json",
+                "{\"qlawkus.approval.tools\":\"\",\"qlawkus.memory-curation.enabled\":\"true\"}"));
+
+        JsonNode report = load(archive, "?include=settings&dryRun=true", 200);
+
+        assertEquals(1, ExportScenario.count(report, "imported"), report.toString());
+        assertTrue(report.toString().contains("qlawkus.approval.tools"));
+        assertEquals(0, ExportScenario.count(load(archive, "?dryRun=true", 200), "imported"));
+        load(archive, "?include=vectors", 400);
+        load(archive, "?mode=merge", 400);
     }
 
     @Test

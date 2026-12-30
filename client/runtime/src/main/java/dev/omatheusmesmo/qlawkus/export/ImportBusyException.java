@@ -1,9 +1,9 @@
 package dev.omatheusmesmo.qlawkus.export;
 
-/** Another import runs, and two at once would save the same things twice. */
+/** Something runs that the import would get in the way of. The message is for the owner. */
 public class ImportBusyException extends RuntimeException {
 
-    ImportBusyException() {
-        super("Another import is running.");
+    ImportBusyException(String message) {
+        super(message);
     }
 }

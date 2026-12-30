@@ -69,6 +69,11 @@ public class PermissionService {
             return new Actor(name, "rest", true);
         }
 
+        /** An archive the owner imports. It is not a decision about each change in it, so it never loosens. */
+        public static Actor archive() {
+            return new Actor("import", "rest", false);
+        }
+
         public static Actor chat(String providerId, String userId) {
             return new Actor("messaging:" + providerId + ":" + userId, providerId, false);
         }
@@ -349,6 +354,11 @@ public class PermissionService {
     /** What the owner changed on top of the configuration, in the layout of {@link PermissionStateFile}. */
     public ObjectNode changesByTheOwner() {
         return PermissionStateFile.tree(policy.runtime());
+    }
+
+    /** The same as {@link #changesByTheOwner} as data. */
+    public PermissionState changes() {
+        return policy.runtime();
     }
 
     /** The whole matrix as it stands now. */
