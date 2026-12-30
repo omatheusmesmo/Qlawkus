@@ -1281,6 +1281,8 @@ p.ov-label { margin: 0 0 8px; }
 .msg-recalled li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 3px 0; overflow-wrap: anywhere; }
 .msg-copy { font: inherit; font-size: 12px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
 .msg-copy:hover { border-color: var(--border); color: var(--accent-ink); }
+.msg-marks { display: inline-flex; gap: 4px; }
+.msg-mark[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 
 .thinking { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
 .thinking-label { margin-right: 4px; }
