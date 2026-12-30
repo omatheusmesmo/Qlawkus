@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.cognition;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
@@ -14,6 +15,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 
 import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +38,7 @@ import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillStore;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillSimilarity;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
@@ -56,6 +59,7 @@ class SkillDistillerTest {
     private final Deque<String> answers = new ArrayDeque<>();
     private final List<String> prompts = new ArrayList<>();
     private final ChatModel model = mock(ChatModel.class);
+    private final SkillSimilarity similarity = mock(SkillSimilarity.class);
     private SkillStore skills;
     private SkillDistiller distiller;
 
@@ -70,7 +74,7 @@ class SkillDistillerTest {
             return answers.remove();
         });
         distiller = new SkillDistiller(model, skills, new OutsideContent(new ToolAccessRegistry(List.of())),
-                SkillGuards.withoutSecrets());
+                SkillGuards.withoutSecrets(), similarity);
     }
 
     @Test
@@ -140,6 +144,73 @@ class SkillDistillerTest {
         assertEquals(Outcome.UPDATED, distiller.distill(TURN));
 
         assertEquals(List.of("Post Digest"), ownNames());
+    }
+
+    @Test
+    void aNewNameForWhatASkillAlreadyDoesImprovesThatSkill() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        nominate("post-digest");
+        answers.addAll(List.of(newSkill("daily-news"), "SAME", IMPROVED));
+
+        assertEquals(Outcome.UPDATED, distiller.distill(TURN));
+
+        assertEquals(List.of("post-digest"), ownNames());
+        assertTrue(prompts.get(1).contains("1. Do daily-news") && prompts.get(1).contains(DIGEST.body()), prompts.get(1));
+        assertEquals("1. Ask for the channel\n2. Check the time", skills.get("post-digest").orElseThrow().body());
+    }
+
+    @Test
+    void anotherProcedureOnTheSameTopicIsStillProposed() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        nominate("post-digest");
+        answers.addAll(List.of(newSkill("summarize-channel"), "**DIFFERENT**."));
+
+        assertEquals(Outcome.NEW, distiller.distill(TURN));
+
+        assertEquals(SkillState.PROPOSED, info("summarize-channel").state());
+        assertEquals(DIGEST, skills.get("post-digest").orElseThrow());
+    }
+
+    @Test
+    void whatRepeatsASkillThatIsNotTheAgentsToChangeIsDropped() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        skills.setPinned("post-digest", true);
+        nominate("post-digest");
+        answers.addAll(List.of(newSkill("daily-news"), "SAME"));
+
+        assertEquals(Outcome.DUPLICATE, distiller.distill(TURN));
+
+        assertEquals(List.of("post-digest"), ownNames());
+        assertEquals(DIGEST, skills.get("post-digest").orElseThrow());
+    }
+
+    @Test
+    void aProposalThatCannotBeComparedIsNotKept() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        nominate("post-digest");
+        answers.addAll(List.of(newSkill("daily-news"), "SAME or DIFFERENT, it depends"));
+        assertEquals(Outcome.UNVERIFIED, distiller.distill(TURN), "unreadable answer");
+
+        when(similarity.nearest(any())).thenThrow(new IllegalStateException("no embedding model"));
+        answers.add(newSkill("daily-news"));
+        assertEquals(Outcome.UNVERIFIED, distiller.distill(TURN), "no embedding");
+
+        assertEquals(List.of("post-digest"), ownNames());
+    }
+
+    @Test
+    void whatMayNotBeKeptIsRefusedBeforeItIsCompared() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        nominate("post-digest");
+        answers.add(newSkill("daily-news").replace("1. Do", "1. Post to 123456789012345678, then do"));
+
+        assertEquals(Outcome.REFUSED, distiller.distill(TURN));
+
+        assertEquals(1, prompts.size());
+    }
+
+    private void nominate(String name) {
+        when(similarity.nearest(any())).thenAnswer(call -> Optional.of(info(name)));
     }
 
     @Test

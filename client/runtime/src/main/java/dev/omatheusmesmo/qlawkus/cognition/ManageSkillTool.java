@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.Clock;
 import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -14,6 +15,8 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillSimilarity;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
 
@@ -31,14 +34,23 @@ public class ManageSkillTool {
     private final AgentDeliveryContext delivery;
     private final OutsideContent outside;
     private final SkillContentGuard guard;
+    private final SkillSimilarity similarity;
+    private final SecondCalls<Repetition> asked;
 
     @Inject
     public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery, OutsideContent outside,
-            SkillContentGuard guard) {
+            SkillContentGuard guard, SkillSimilarity similarity) {
+        this(skillStore, delivery, outside, guard, similarity, Clock.systemUTC());
+    }
+
+    ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery, OutsideContent outside,
+            SkillContentGuard guard, SkillSimilarity similarity, Clock clock) {
         this.skillStore = skillStore;
         this.delivery = delivery;
         this.outside = outside;
         this.guard = guard;
+        this.similarity = similarity;
+        this.asked = new SecondCalls<>(clock);
     }
 
     @Tool("""
@@ -61,11 +73,12 @@ public class ManageSkillTool {
         try {
             String summary = description == null ? "" : description.strip();
             String steps = instructions == null ? "" : instructions;
-            Optional<String> refusal = guard.refusal(new Skill(name.strip(), summary, steps));
+            Skill skill = new Skill(name.strip(), summary, steps);
+            Optional<String> refusal = guard.refusal(skill).or(() -> repetition(skill, memoryId));
             if (refusal.isPresent()) {
                 return "Not saved: " + refusal.get();
             }
-            Skill saved = skillStore.save(new Skill(name.strip(), summary,
+            Skill saved = skillStore.save(new Skill(skill.name(), summary,
                     outside.sinceTheOwnerWrote(memoryId).isPresent() ? OutsideMarks.onSkill(steps) : steps),
                     SkillCreator.AGENT);
             return "Saved skill: " + saved.name();
@@ -73,6 +86,38 @@ public class ManageSkillTool {
             Log.warnf(e, "ManageSkillTool: failed to save skill %s", name);
             return "Failed to save skill '" + name + "': " + e.getMessage();
         }
+    }
+
+    /**
+     * Asks whether a new skill repeats one that exists. The model that calls is the one that decides, so the question is
+     * the answer to its call, and the same call again says that they are two procedures.
+     */
+    private Optional<String> repetition(Skill skill, Object memoryId) {
+        if (skillStore.get(skill.name()).isPresent()) {
+            return Optional.empty();
+        }
+        Optional<SkillInfo> nearest;
+        try {
+            nearest = similarity.nearest(skill);
+        } catch (RuntimeException e) {
+            Log.warnf("Skill %s is saved without comparing it with the ones that exist: %s", skill.name(), e.getMessage());
+            return Optional.empty();
+        }
+        return nearest
+                .filter(known -> !asked.isAnswerTo(new Repetition(String.valueOf(memoryId), skill.name(), known.name())))
+                .map(ManageSkillTool::question);
+    }
+
+    private static String question(SkillInfo known) {
+        String same = known.pinned() || !known.creator().isTheAgent()
+                ? "follow that one, which is not yours to replace"
+                : "follow that one, or call again with its name to improve it";
+        return """
+                the skill '%s' (%s) may already cover this. If it is the same procedure, %s. If it is another \
+                procedure, make this same call again and it is saved.""".formatted(known.name(), known.description(), same);
+    }
+
+    private record Repetition(String memoryId, String name, String known) {
     }
 
     @Tool("Delete a skill from your procedural memory by its exact name.")

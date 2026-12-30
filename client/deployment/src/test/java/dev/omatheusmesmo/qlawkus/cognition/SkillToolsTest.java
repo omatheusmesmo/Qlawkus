@@ -37,7 +37,7 @@ class SkillToolsTest {
     void createOrUpdateSkill_savesToStore() {
         InMemorySkillStore store = new InMemorySkillStore();
         ManageSkillTool tool = new ManageSkillTool(store, null, new OutsideContent(new ToolAccessRegistry(List.of())),
-                SkillGuards.withoutSecrets());
+                SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity());
 
         String result = tool.createOrUpdateSkill("post-update", "Post weekly update", "do it", "chat");
         assertEquals("Saved skill: post-update", result);
@@ -49,7 +49,7 @@ class SkillToolsTest {
     void aSkillWithAnIdIsRefusedWithTheReasonAndKeptWithAPlaceholder() {
         InMemorySkillStore store = new InMemorySkillStore();
         ManageSkillTool tool = new ManageSkillTool(store, null, new OutsideContent(new ToolAccessRegistry(List.of())),
-                SkillGuards.withoutSecrets());
+                SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity());
 
         String refused = tool.createOrUpdateSkill("post-update", "Post it", "1. Post to 123456789012345678", "chat");
         assertTrue(refused.startsWith("Not saved: ") && refused.contains("<channel-id>"), refused);
@@ -61,7 +61,8 @@ class SkillToolsTest {
 
     @Test
     void createOrUpdateSkill_rejectsBlankName() {
-        ManageSkillTool tool = new ManageSkillTool(new InMemorySkillStore(), null, null, SkillGuards.withoutSecrets());
+        ManageSkillTool tool = new ManageSkillTool(new InMemorySkillStore(), null, null, SkillGuards.withoutSecrets(),
+                SkillGuards.withoutSimilarity());
         assertTrue(tool.createOrUpdateSkill("  ", "d", "b", "chat").contains("non-empty name"));
     }
 
@@ -70,7 +71,7 @@ class SkillToolsTest {
         InMemorySkillStore store = new InMemorySkillStore();
         store.save(new Skill("temp", "temporary", "body"));
         ManageSkillTool tool = new ManageSkillTool(store, null, new OutsideContent(new ToolAccessRegistry(List.of())),
-                SkillGuards.withoutSecrets());
+                SkillGuards.withoutSecrets(), SkillGuards.withoutSimilarity());
 
         assertEquals("Deleted skill: temp", tool.deleteSkill("temp"));
         assertFalse(store.get("temp").isPresent());

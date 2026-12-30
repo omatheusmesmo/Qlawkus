@@ -12,8 +12,8 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
-import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 
@@ -21,7 +21,8 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  * Background curation of procedural memory (inspired by Hermes' self-improvement loop). Distilled
  * and hand-authored skills accumulate near-duplicates over time; this job asks the model which
  * skills are redundant (the same procedure under another name) and removes them, keeping the
- * injected index compact. Conservative by design: only true duplicates are dropped.
+ * injected index compact. Conservative by design: only true duplicates are dropped, and only ones the agent
+ * wrote and the owner did not pin.
  */
 @ApplicationScoped
 public class SkillCurationJob {
@@ -68,20 +69,24 @@ public class SkillCurationJob {
     }
 
     private long curateSkills(JobLog.Run run) {
-        List<SkillSummary> skills = skillStore.index();
+        List<SkillInfo> skills = skillStore.inventory().stream().filter(skill -> skill.state().isInjected()).toList();
+        List<String> removable = skills.stream().filter(skill -> !skill.pinned() && skill.creator().isTheAgent())
+                .map(SkillInfo::name).toList();
         run.count("skills", skills.size());
-        if (skills.size() < 2) {
+        if (skills.size() < 2 || removable.isEmpty()) {
             return 0;
         }
 
         StringBuilder list = new StringBuilder();
-        for (SkillSummary skill : skills) {
-            list.append("- ").append(skill.name()).append(": ").append(skill.description()).append('\n');
+        for (SkillInfo skill : skills) {
+            list.append("- ").append(skill.name()).append(": ").append(skill.description())
+                    .append(removable.contains(skill.name()) ? "\n" : " (keep)\n");
         }
         String prompt = """
                 Below is the agent's list of skills (name: description). Identify skills that are
                 REDUNDANT: a duplicate or a strict subset of another skill in the list. Be conservative,
-                only flag genuine duplicates, never skills that merely share a topic.
+                only flag genuine duplicates, never skills that merely share a topic, and never one
+                marked (keep).
 
                 Respond with the exact names to remove, one per line, and nothing else. If none are
                 redundant, respond with exactly: NONE
@@ -91,7 +96,7 @@ public class SkillCurationJob {
 
         long removed = 0;
         try {
-            for (String name : parseNames(chatModel.chat(prompt), skills)) {
+            for (String name : parseNames(chatModel.chat(prompt), removable)) {
                 if (skillStore.delete(name)) {
                     removed++;
                 }
@@ -102,21 +107,15 @@ public class SkillCurationJob {
         return removed;
     }
 
-    static List<String> parseNames(String response, List<SkillSummary> known) {
+    static List<String> parseNames(String response, List<String> known) {
         List<String> names = new ArrayList<>();
         if (response == null || response.strip().equalsIgnoreCase("NONE")) {
             return names;
         }
         for (String line : response.split("\n")) {
             String name = line.strip().replaceFirst("^[-*]\\s*", "");
-            if (name.isEmpty()) {
-                continue;
-            }
-            for (SkillSummary skill : known) {
-                if (skill.name().equals(name)) {
-                    names.add(name);
-                    break;
-                }
+            if (known.contains(name)) {
+                names.add(name);
             }
         }
         return names;

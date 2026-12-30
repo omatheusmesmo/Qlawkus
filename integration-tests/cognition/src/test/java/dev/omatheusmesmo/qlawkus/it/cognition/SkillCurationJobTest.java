@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.cognition.SkillCurationJob;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -42,8 +43,8 @@ class SkillCurationJobTest {
 
     @Test
     void curateNow_removesRedundant_keepsOthers() {
-        skillStore.save(new Skill("curate-keep", "keep this one", "body a"));
-        skillStore.save(new Skill("curate-dup", "a duplicate of keep", "body b"));
+        skillStore.save(new Skill("curate-keep", "keep this one", "body a"), SkillCreator.AGENT);
+        skillStore.save(new Skill("curate-dup", "a duplicate of keep", "body b"), SkillCreator.AGENT);
         when(chatModel.chat(anyString())).thenReturn("curate-dup");
 
         long removed = curationJob.curateNow();
@@ -55,8 +56,8 @@ class SkillCurationJobTest {
 
     @Test
     void curateNow_none_removesNothing() {
-        skillStore.save(new Skill("curate-keep", "keep this one", "body a"));
-        skillStore.save(new Skill("curate-dup", "another distinct skill", "body b"));
+        skillStore.save(new Skill("curate-keep", "keep this one", "body a"), SkillCreator.AGENT);
+        skillStore.save(new Skill("curate-dup", "another distinct skill", "body b"), SkillCreator.AGENT);
         when(chatModel.chat(anyString())).thenReturn("NONE");
 
         assertEquals(0, curationJob.curateNow());

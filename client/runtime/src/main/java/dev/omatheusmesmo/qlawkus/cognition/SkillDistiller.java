@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
+import dev.omatheusmesmo.qlawkus.skill.SkillSimilarity;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
@@ -40,6 +41,10 @@ public class SkillDistiller {
         UNCHANGED,
         /** The turn belongs to a skill that is not the agent's to change. */
         PROTECTED,
+        /** A new procedure under its own name, which repeats a skill that is not the agent's to change. */
+        DUPLICATE,
+        /** Whether a new procedure repeats a skill could not be found out, so it is not kept. */
+        UNVERIFIED,
         /** The model wrote something that only works once or only here. */
         REFUSED,
         INVALID,
@@ -98,19 +103,36 @@ public class SkillDistiller {
             Turn:
             %s""";
 
+    private static final String COMPARE = """
+            Two skills (how-to procedures) of an agent are below. Decide whether they are the same kind of task, even with
+            other input, words, order of steps or destination, so that one skill would serve both. Two different things done
+            in the same place or with the same tool are DIFFERENT.
+
+            Respond with EXACTLY one word: SAME or DIFFERENT.
+
+            Skill A: %s
+            %s
+
+            Skill B: %s
+            %s""";
+
+    private static final Pattern WORD = Pattern.compile("\\W+");
     private static final Pattern UNCHANGED = Pattern.compile("(?is)UNCHANGED\\b.*");
 
     private final ChatModel chatModel;
     private final SkillStore skillStore;
     private final OutsideContent outside;
     private final SkillContentGuard guard;
+    private final SkillSimilarity similarity;
 
     @Inject
-    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, OutsideContent outside, SkillContentGuard guard) {
+    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, OutsideContent outside, SkillContentGuard guard,
+            SkillSimilarity similarity) {
         this.chatModel = chatModel;
         this.skillStore = skillStore;
         this.outside = outside;
         this.guard = guard;
+        this.similarity = similarity;
     }
 
     /** Distills the last turn of {@code messages}. */
@@ -126,7 +148,7 @@ public class SkillDistiller {
                         .map(skill -> improve(skill, turn, exposed)).orElse(Outcome.INVALID);
                 case SkillVerdict.Create(Skill skill) -> find(skill.name(), known)
                         .map(existing -> improve(existing, turn, exposed))
-                        .orElseGet(() -> save(skill, exposed, Outcome.NEW));
+                        .orElseGet(() -> create(skill, turn, exposed));
             };
         } catch (BulkheadException busy) {
             Log.info("Skipped skill distillation because the background model is busy");
@@ -135,6 +157,39 @@ public class SkillDistiller {
             Log.errorf(e, "Failed to distill skill from conversation");
             return Outcome.FAILED;
         }
+    }
+
+    /** Keeps a new skill, unless one that exists already covers it under another name. */
+    private Outcome create(Skill skill, String turn, boolean exposed) {
+        if (isRefused(skill)) {
+            return Outcome.REFUSED;
+        }
+        Optional<SkillInfo> nearest;
+        try {
+            nearest = similarity.nearest(skill);
+        } catch (RuntimeException e) {
+            Log.warnf("Skill not distilled (%s): it could not be compared with the ones that exist: %s", skill.name(),
+                    e.getMessage());
+            return Outcome.UNVERIFIED;
+        }
+        if (nearest.isEmpty()) {
+            return save(skill, exposed, Outcome.NEW);
+        }
+        Skill known = skillStore.get(nearest.get().name()).orElseThrow();
+        return switch (compare(skill, known)) {
+            case "SAME" -> {
+                Outcome improved = improve(nearest.get(), turn, exposed);
+                yield improved == Outcome.PROTECTED ? Outcome.DUPLICATE : improved;
+            }
+            case "DIFFERENT" -> save(skill, exposed, Outcome.NEW);
+            default -> Outcome.UNVERIFIED;
+        };
+    }
+
+    private String compare(Skill skill, Skill known) {
+        String answer = ask(COMPARE.formatted(skill.description(), skill.body(), known.description(),
+                known.body().substring(0, Math.min(known.body().length(), LatestTurn.MAX_CHARS))));
+        return answer == null ? "" : WORD.matcher(answer).replaceAll("").toUpperCase(Locale.ROOT);
     }
 
     private Outcome improve(SkillInfo known, String turn, boolean exposed) {
@@ -158,15 +213,19 @@ public class SkillDistiller {
     }
 
     private Outcome save(Skill skill, boolean fromOutside, Outcome outcome) {
-        Optional<String> refusal = guard.refusal(skill);
-        if (refusal.isPresent()) {
-            Log.infof("Skill not distilled (%s): %s", skill.name(), refusal.get());
+        if (isRefused(skill)) {
             return Outcome.REFUSED;
         }
         skillStore
                 .learn(fromOutside ? new Skill(skill.name(), skill.description(), OutsideMarks.onSkill(skill.body())) : skill);
         Log.infof("Skill distilled (%s): %s", outcome.tag(), skill.name());
         return outcome;
+    }
+
+    private boolean isRefused(Skill skill) {
+        Optional<String> refusal = guard.refusal(skill);
+        refusal.ifPresent(reason -> Log.infof("Skill not distilled (%s): %s", skill.name(), reason));
+        return refusal.isPresent();
     }
 
     /**
