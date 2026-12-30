@@ -35,8 +35,16 @@ public final class ApprovalBinding {
      * @throws IllegalArgumentException when the arguments are not a JSON object
      */
     public static String canonicalArguments(String rawArguments) {
+        try {
+            return JSON.writeValueAsString(sorted(parse(rawArguments)));
+        } catch (JacksonException e) {
+            throw new IllegalArgumentException("Tool arguments cannot be serialised", e);
+        }
+    }
+
+    static JsonNode parse(String rawArguments) {
         if (rawArguments == null || rawArguments.isBlank()) {
-            return "{}";
+            return JSON.createObjectNode();
         }
         JsonNode tree;
         try {
@@ -47,11 +55,7 @@ public final class ApprovalBinding {
         if (tree == null || !tree.isObject()) {
             throw new IllegalArgumentException("Tool arguments must be a JSON object");
         }
-        try {
-            return JSON.writeValueAsString(sorted(tree));
-        } catch (JacksonException e) {
-            throw new IllegalArgumentException("Tool arguments cannot be serialised", e);
-        }
+        return tree;
     }
 
     /** Lower-case hex SHA-256 over the tool name, a newline, and the canonical arguments. */

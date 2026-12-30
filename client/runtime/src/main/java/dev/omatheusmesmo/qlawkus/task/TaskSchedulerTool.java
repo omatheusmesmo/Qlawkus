@@ -21,20 +21,25 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.SettlesArguments;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @QlawTool
 @ApplicationScoped
-public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
+public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, FollowUpTools {
 
     private static final Set<String> FOLLOW_UPS = Set.of("cancelScheduledTask");
+    private static final String LAST = "last";
+    private static final String ONE_OF = "give exactly one of task, crewTemplate or repeat";
 
     private static final String DURABILITY = "Schedules survive a restart, redeploy or crash. A one-time task "
             + "that was due while the agent was down is reported as missed and is not run; it stays listed until "
@@ -48,6 +53,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
     private final AgentDeliveryContext delivery;
     private final TaskDestinationResolver destinations;
     private final Supplier<ScheduledCrewStarter> crewStarter;
+    private final WorkingMemoryStore memory;
 
     public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
             TaskDestinationResolver destinations) {
@@ -56,22 +62,30 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
 
     public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
             TaskDestinationResolver destinations, ScheduledCrewStarter crewStarter) {
-        this(scheduler, delivery, destinations, () -> crewStarter);
+        this(scheduler, delivery, destinations, crewStarter, null);
+    }
+
+    public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
+            TaskDestinationResolver destinations, ScheduledCrewStarter crewStarter, WorkingMemoryStore memory) {
+        this(scheduler, delivery, destinations, () -> crewStarter, memory);
     }
 
     @Inject
     public TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
-            TaskDestinationResolver destinations, Instance<ScheduledCrewStarter> crewStarters) {
+            TaskDestinationResolver destinations, Instance<ScheduledCrewStarter> crewStarters,
+            WorkingMemoryStore memory) {
         this(scheduler, delivery, destinations,
-                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null);
+                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null, memory);
     }
 
     private TaskSchedulerTool(DynamicTaskScheduler scheduler, AgentDeliveryContext delivery,
-            TaskDestinationResolver destinations, Supplier<ScheduledCrewStarter> crewStarter) {
+            TaskDestinationResolver destinations, Supplier<ScheduledCrewStarter> crewStarter,
+            WorkingMemoryStore memory) {
         this.scheduler = scheduler;
         this.delivery = delivery;
         this.destinations = destinations;
         this.crewStarter = crewStarter;
+        this.memory = memory;
     }
 
     @Override
@@ -88,19 +102,23 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         return scheduleTask(task, cron, inMinutes, providerId, null, null);
     }
 
+    public String scheduleTask(String task, String cron, String inMinutes, String providerId, String crewTemplate,
+            Map<String, String> values) {
+        return scheduleTask(task, cron, inMinutes, providerId, crewTemplate, values, null);
+    }
+
     @OutlivesTheTurn
-    @Tool("Schedule a reminder, a recurring job or a confirmed crew template to run later at the owner's request, and "
-            + "deliver its reply to a chat. Give either task or crewTemplate, never both, and exactly one timing: "
+    @Tool("Schedule a reminder, a recurring job, a confirmed crew template or a finished request again, at the owner's "
+            + "request, and deliver its reply to a chat. Give one of task, crewTemplate or repeat, and one timing: "
             + "inMinutes (\"in 20 minutes\" is inMinutes 20) or cron. Cron is Quartz: seconds minutes hours "
             + "day-of-month month day-of-week year, with ? in the day you do not use. Every 5 minutes is "
             + "\"0 0/5 * * * ? *\"; weekdays at nine is \"0 0 9 ? * MON-FRI *\"; once at noon on 15 June 2027 is "
-            + "\"0 0 12 15 6 ? 2027\". It runs in the agent's timezone (qlawkus.agent.timezone, America/Sao_Paulo by "
-            + "default). The task runs without this conversation in view and must not ask the owner questions, because "
-            + "nobody answers them there. The reply goes back to this chat, or from REST or the console to the owner's "
-            + "known chat, or into this conversation when no chat is known. On a destination error, ask the owner the "
-            + "one question the result implies and wait for the answer. Never switch to a different provider. "
-            + "Tell the owner the task id, next run, timezone and destination from the result. To "
-            + "confirm a recurring task is really set, use listScheduledTasks rather than assuming it.")
+            + "\"0 0 12 15 6 ? 2027\". It runs in the agent's timezone (qlawkus.agent.timezone). "
+            + "The task runs without this conversation in view and must not ask the owner questions, because nobody "
+            + "answers them there. The reply goes to this chat, else the owner's known chat, else this conversation. "
+            + "On a destination error, ask the owner the one question it implies and wait. Never switch to a different "
+            + "provider. Tell the owner the task id, next run, timezone and destination from the result. Confirm a "
+            + "recurring task with listScheduledTasks.")
     public String scheduleTask(
             @P(value = "What to do, as a complete instruction with every detail it needs. Omit it (do not send an "
                     + "empty string) when crewTemplate is used.", required = false) String task,
@@ -112,7 +130,9 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
                     + "Otherwise omit it (do not send an empty string).", required = false) String providerId,
             @P(value = "Confirmed crew template id from listCrewTemplates. Omit it (do not send an empty string) when "
                     + "task is used.", required = false) String crewTemplate,
-            @P(value = "Placeholder values of the crewTemplate, by name.", required = false) Map<String, String> values) {
+            @P(value = "Placeholder values of the crewTemplate, by name.", required = false) Map<String, String> values,
+            @P(value = "Instead of task: last, for the owner's last finished request here, or a finished crew id. "
+                    + "Its words and destination are copied.", required = false) String repeat) {
         if (ConversationId.isCrew(delivery.memoryId())) {
             return CREW_REFUSAL;
         }
@@ -122,7 +142,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         }
         var request = new ScheduleRequest(origin.providerId(), origin.chatId(), strip(task), strip(cron),
                 strip(inMinutes), TaskDestinationResolver.providerName(providerId), strip(crewTemplate),
-                valuesOrEmpty(values));
+                valuesOrEmpty(values), strip(repeat));
         AgentTurn turn = AgentTurn.current();
         if (turn == null) {
             turn = AgentTurn.forConversation(origin.memoryId()).filter(AgentTurn::streamed).orElse(null);
@@ -134,11 +154,11 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         try {
             boolean hasTask = !isBlank(request.task());
             boolean hasTemplate = !isBlank(request.crewTemplate());
-            if (hasTask && hasTemplate) {
-                throw new IllegalArgumentException("give either task or crewTemplate, not both");
+            if (!isBlank(request.repeat())) {
+                return repeat(origin, request);
             }
-            if (!hasTask && !hasTemplate) {
-                throw new IllegalArgumentException("give either task or crewTemplate");
+            if (hasTask == hasTemplate) {
+                throw new IllegalArgumentException(ONE_OF);
             }
             if (!hasTemplate && !request.values().isEmpty()) {
                 throw new IllegalArgumentException("values applies only with crewTemplate");
@@ -159,6 +179,71 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
         } catch (IllegalArgumentException | IllegalStateException e) {
             return error(e.getMessage());
         }
+    }
+
+    private String repeat(AgentDeliveryContext.Snapshot origin, ScheduleRequest request) {
+        PastRun run = pastRun(origin, request.repeat(), request.task(), request.crewTemplate() != null
+                || request.provider() != null || !request.values().isEmpty());
+        return scheduled(scheduler.create(run.memoryId(), run.destination(), run.request(),
+                cronFor(request.cron(), request.inMinutes()))) + " Copied request: " + run.request();
+    }
+
+    /**
+     * A repeat that waits for the owner is queued with the words it copies. {@code last} goes away with them, because it
+     * would be another request by then. A crew stays, because it also says where the reply goes, and it does not change.
+     */
+    @Override
+    public JsonNode settle(String toolName, JsonNode arguments, String memoryId) {
+        String repeat = text(arguments, "repeat");
+        if (!toolName.equals("scheduleTask") || repeat == null || isBlank(memoryId) || ConversationId.isCrew(memoryId)) {
+            return arguments;
+        }
+        var caller = delivery.snapshot();
+        var origin = new AgentDeliveryContext.Snapshot(memoryId, caller.providerId(), caller.chatId(),
+                caller.authenticatedOwner(), caller.unattended(), caller.threadId());
+        PastRun run = pastRun(origin, repeat, text(arguments, "task"), text(arguments, "crewTemplate") != null
+                || text(arguments, "providerId") != null || !arguments.path("values").isEmpty());
+        cronFor(text(arguments, "cron"), text(arguments, "inMinutes"));
+        ObjectNode settled = ((ObjectNode) arguments.deepCopy()).put("task", run.request());
+        if (LAST.equalsIgnoreCase(repeat)) {
+            settled.remove("repeat");
+        }
+        return settled;
+    }
+
+    private static String text(JsonNode arguments, String name) {
+        return strip(arguments.path(name).asString(""));
+    }
+
+    /** The words may come with the repeat only when they are the ones it copies, as in a call that waited. */
+    private PastRun pastRun(AgentDeliveryContext.Snapshot origin, String repeat, String task, boolean hasOthers) {
+        if (hasOthers) {
+            throw new IllegalArgumentException("repeat copies the destination and takes no crewTemplate, providerId or "
+                    + "values");
+        }
+        PastRun run = LAST.equalsIgnoreCase(repeat) ? lastRequest(origin) : finishedCrew(origin, repeat);
+        if (task != null && !task.equals(run.request().strip())) {
+            throw new IllegalArgumentException(ONE_OF);
+        }
+        return run;
+    }
+
+    private PastRun lastRequest(AgentDeliveryContext.Snapshot origin) {
+        if (memory == null) {
+            throw new IllegalArgumentException("this conversation cannot be read");
+        }
+        String asked = FinishedRequests.latest(memory.getMessages(origin.memoryId()));
+        return new PastRun(asked, origin.memoryId(), destinations.resolve(origin, null));
+    }
+
+    private PastRun finishedCrew(AgentDeliveryContext.Snapshot origin, String crewId) {
+        ScheduledCrewStarter starter = crewStarter.get();
+        if (starter == null) {
+            throw new IllegalArgumentException("repeating a crew requires the specialists capability");
+        }
+        return starter.finished(crewId).filter(run -> origin.memoryId().equals(run.memoryId()))
+                .orElseThrow(() -> new IllegalArgumentException("crew " + crewId + " has not finished with a "
+                        + "result, or was not started from this conversation"));
     }
 
     @Tool("List the known messaging providers for scheduled reminders and whether each can receive one. "
@@ -303,6 +388,6 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
     }
 
     private record ScheduleRequest(String originProvider, String originChat, String task, String cron,
-            String inMinutes, String provider, String crewTemplate, Map<String, String> values) {
+            String inMinutes, String provider, String crewTemplate, Map<String, String> values, String repeat) {
     }
 }

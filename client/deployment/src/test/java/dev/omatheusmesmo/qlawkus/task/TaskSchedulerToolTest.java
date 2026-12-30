@@ -132,7 +132,7 @@ class TaskSchedulerToolTest {
     void theScheduleToolTakesNoChatIdAndTaskOrCrewTemplateAreOptionalInSchema() {
         ToolSpecification spec = specification("scheduleTask");
 
-        assertEquals(Set.of("task", "cron", "inMinutes", "providerId", "crewTemplate", "values"),
+        assertEquals(Set.of("task", "cron", "inMinutes", "providerId", "crewTemplate", "values", "repeat"),
                 spec.parameters().properties().keySet());
         assertEquals(List.of(), spec.parameters().required());
     }

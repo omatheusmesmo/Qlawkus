@@ -90,7 +90,7 @@ Five tools, all available to the model in every conversation:
 |Tool |What it does
 
 |`scheduleTask`
-|Schedules a task or a confirmed crew template. Arguments: either `task` (an instruction the agent runs later) or `crewTemplate` (a confirmed template id started directly with zero model turn beforehand) with optional placeholder `values`, plus `cron` or `inMinutes` (exactly one of them), and `providerId` (optional, a messaging provider name).
+|Schedules a task, a confirmed crew template or a finished request again. Arguments: one of `task` (an instruction the agent runs later), `crewTemplate` (a confirmed template id started directly with zero model turn beforehand) with optional placeholder `values`, or `repeat` (see <<repeat>>), plus `cron` or `inMinutes` (exactly one of them), and `providerId` (optional, a messaging provider name, not with `repeat`).
 
 |`listScheduleDestinations`
 |Lists known messaging providers and whether their chat is available, ambiguous or awaiting confirmation. The result contains provider names only.
@@ -120,6 +120,9 @@ Owner, in a Discord chat: "every weekday at nine, ask me what I want for lunch":
 Owner, over REST or the console: "send me a reminder on Telegram at six tomorrow"::
 `scheduleTask(task="...", cron="0 0 18 21 11 ? 2026", providerId="telegram")`. The destination is the owner's last accepted Telegram chat or a verified chat recovered from an active schedule. If no destination is known, the result begins with `Error: [NO_DESTINATION]` and asks the owner to write on Telegram.
 
+Owner, in a Telegram chat, after the agent summarized the open pull requests: "do that every weekday at nine"::
+`scheduleTask(repeat="last", cron="0 0 9 ? * MON-FRI *")`. The result is the usual confirmation followed by `Copied request: Summarize the open pull requests of acme/app`.
+
 Owner: "what do you have scheduled?"::
 `listScheduledTasks()`. Each line reads, for example, `qlawkus-task-... | next run 2026-11-20 21:50 America/Sao_Paulo | one-time | active | delivers to your Telegram chat | task: Remind the owner to stretch.`
 
@@ -128,6 +131,16 @@ Owner: "what will you do on Monday?"::
 
 Owner: "cancel the lunch question"::
 The model finds the id in the listing and calls `cancelScheduledTask` with it. It never invents an id. The result is `Cancelled task qlawkus-task-....`, or an error when the id is not one the agent holds.
+
+[[repeat]]
+=== Repeat a finished request
+
+A request that worked once can be scheduled in one step, without retyping it. `repeat` takes one of:
+
+* `last`: the owner's newest request in this conversation that got a final answer. The request that asks to repeat is still waiting for its answer, so it is never the one copied. A turn the agent started for a scheduled task or a routine is skipped, and recalled memories are left out of the copy. When that request had a picture or another attachment, nothing is scheduled and the agent asks you for the words, because an older request would not be the one you meant. The reply goes where `scheduleTask` would send one from this chat.
+* a crew id: the request that started that crew, and the chat its result went to. The crew must have been started from this conversation, every worker must have ended and at least one must have finished its work. This needs the `specialists` capability.
+
+The words and the destination are copied when the task is made. Changing or clearing the conversation afterwards does not change the task, and `listScheduledTasks` shows the copied text. The owner still gives the time, as `cron` or `inMinutes`. The task is an ordinary scheduled task: it runs as any other scheduled turn, so a tool that waits for the owner's approval still waits, and the result names the copied request so the owner can check it. When the schedule itself waits for an approval, the card shows the copied words, and approving it schedules exactly those, whatever was said in the meantime.
 
 == Timing
 
