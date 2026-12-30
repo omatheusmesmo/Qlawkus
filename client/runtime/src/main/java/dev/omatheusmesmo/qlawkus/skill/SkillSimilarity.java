@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -18,9 +19,10 @@ import dev.langchain4j.store.embedding.CosineSimilarity;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 
 /**
- * Finds the skill a new one may repeat under another name. It only nominates: how close two wordings of one procedure
- * are depends on the embedding model, and two different procedures on one topic can be closer than that. Whoever asks has
- * to decide. The vectors stay in memory and are computed again when the text of a skill changes.
+ * Finds the skill a new one may repeat under another name, and the ones that may repeat each other. It only nominates: how
+ * close two wordings of one procedure are depends on the embedding model, and two different procedures on one topic can be
+ * closer than that. Whoever asks has to decide. The vectors stay in memory and are computed again when the text of a skill
+ * changes.
  */
 @ApplicationScoped
 public class SkillSimilarity {
@@ -60,6 +62,49 @@ public class SkillSimilarity {
                 .filter(match -> match.score() >= config.similarity().threshold())
                 .max(Comparator.comparingDouble(Match::score))
                 .map(Match::skill);
+    }
+
+    /** Two skills whose texts are close. */
+    public record Pair(String one, String other, double score) {
+
+        public boolean has(String name) {
+            return one.equals(name) || other.equals(name);
+        }
+
+        /** The one of the two that is not {@code name}. */
+        public String besides(String name) {
+            return one.equals(name) ? other : one;
+        }
+    }
+
+    /**
+     * The pairs among the {@code eligible} skills that are close enough to be worth a question, the closest first. Fails
+     * when the embedding model does.
+     */
+    public synchronized List<Pair> pairs(Predicate<SkillInfo> eligible) {
+        if (!config.similarity().enabled()) {
+            return List.of();
+        }
+        Map<SkillInfo, String> texts = texts();
+        vectors.keySet().retainAll(texts.keySet().stream().map(SkillInfo::name).toList());
+        texts.keySet().removeIf(eligible.negate());
+        if (texts.size() < 2) {
+            return List.of();
+        }
+        embedMissing(texts, model.embed(texts.values().iterator().next()).content().dimension());
+        List<String> names = texts.keySet().stream().map(SkillInfo::name).toList();
+        List<Pair> pairs = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            for (int j = i + 1; j < names.size(); j++) {
+                double score = CosineSimilarity.between(vectors.get(names.get(i)).embedding(),
+                        vectors.get(names.get(j)).embedding());
+                if (score >= config.similarity().threshold()) {
+                    pairs.add(new Pair(names.get(i), names.get(j), score));
+                }
+            }
+        }
+        pairs.sort(Comparator.comparingDouble(Pair::score).reversed());
+        return pairs;
     }
 
     private Map<SkillInfo, String> texts() {

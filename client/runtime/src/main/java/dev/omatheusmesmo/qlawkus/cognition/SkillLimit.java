@@ -33,7 +33,7 @@ public class SkillLimit {
 
     private final SkillStore skills;
     private final int maxTotal;
-    private final Path marker;
+    private final Path toldFile;
     private final OwnerChatDirectory chats;
     private final Consumer<MessageCardReadyEvent> notices;
     private boolean told;
@@ -44,14 +44,14 @@ public class SkillLimit {
         this(skills, config.maxTotal(), Path.of(agent.state().root(), MARKER), chats, notices::fireAsync);
     }
 
-    SkillLimit(SkillStore skills, int maxTotal, Path marker, OwnerChatDirectory chats,
+    SkillLimit(SkillStore skills, int maxTotal, Path toldFile, OwnerChatDirectory chats,
             Consumer<MessageCardReadyEvent> notices) {
         this.skills = skills;
         this.maxTotal = maxTotal;
-        this.marker = marker;
+        this.toldFile = toldFile;
         this.chats = chats;
         this.notices = notices;
-        this.told = Files.exists(marker);
+        this.told = Files.exists(toldFile);
     }
 
     /** Whether there are as many skills as allowed, whatever their state. The ones inside an extension do not count. */
@@ -89,8 +89,8 @@ public class SkillLimit {
             return;
         }
         try {
-            Files.createDirectories(marker.getParent());
-            Files.writeString(marker, "");
+            Files.createDirectories(toldFile.getParent());
+            Files.writeString(toldFile, "");
         } catch (IOException e) {
             Log.warnf("The owner may be told again that the skill limit is reached: %s", e.getMessage());
         }
@@ -98,7 +98,7 @@ public class SkillLimit {
 
     private void forget() {
         try {
-            Files.deleteIfExists(marker);
+            Files.deleteIfExists(toldFile);
         } catch (IOException e) {
             Log.warnf("The owner may not be told the next time the skill limit is reached: %s", e.getMessage());
         }

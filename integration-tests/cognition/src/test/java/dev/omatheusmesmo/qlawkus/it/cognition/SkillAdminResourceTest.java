@@ -5,8 +5,11 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
 
 import jakarta.inject.Inject;
 
@@ -17,14 +20,16 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
+import dev.omatheusmesmo.qlawkus.skill.SkillSimilarity;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.ValidatableResponse;
 
 /**
  * Exercises the skill admin REST surface over HTTP with basic auth: list, get (200/404), delete
- * (204/404), pin (200/404), lifecycle, and curate. The model is mocked so the curate endpoint is
- * deterministic. This is the only test that covers the resource wiring, status codes, and the
+ * (204/404), pin (200/404), lifecycle, and curate up to the restore of a merged skill. The model is mocked so the curate
+ * endpoint is deterministic. This is the only test that covers the resource wiring, status codes, and the
  * {@code @Authenticated} gate.
  */
 @QuarkusTest
@@ -37,6 +42,9 @@ class SkillAdminResourceTest {
     @InjectMock
     ChatModel chatModel;
 
+    @InjectMock
+    SkillSimilarity similarity;
+
     @Inject
     SkillStore skillStore;
 
@@ -48,6 +56,8 @@ class SkillAdminResourceTest {
     @AfterEach
     void cleanup() {
         skillStore.delete("rest-skill");
+        skillStore.delete("rest-again");
+        skillStore.delete("rest-merged");
     }
 
     @Test
@@ -129,12 +139,35 @@ class SkillAdminResourceTest {
     }
 
     @Test
-    void curate_returnsRemovedCount() {
-        when(chatModel.chat(anyString())).thenReturn("NONE");
+    void curate_proposesOneSkillAndAcceptingItArchivesTheOthersUntilOneIsRestored() {
+        skillStore.save(new Skill("rest-again", "the same thing", "1. the step"), SkillCreator.AGENT);
+        when(similarity.pairs(any())).thenReturn(List.of(new SkillSimilarity.Pair("rest-skill", "rest-again", 0.9)));
+        when(chatModel.chat(anyString()))
+                .thenReturn("SAME: 2\nNAME: rest-merged\nDESCRIPTION: Both in one\n---\n1. Do the step");
 
+        post("/curate").statusCode(200).body("proposed", equalTo(1));
+        assertStates("ACTIVE", "ACTIVE", "PROPOSED");
+
+        post("/rest-merged/accept").statusCode(204);
+        assertStates("ARCHIVED", "ARCHIVED", "ACTIVE");
+
+        post("/rest-again/archive?archived=false").statusCode(204);
+        assertStates("ARCHIVED", "ACTIVE", "ACTIVE");
+        post("/does-not-exist/archive").statusCode(404);
+        post("/rest-again/archive").statusCode(204);
+        assertStates("ARCHIVED", "ARCHIVED", "ACTIVE");
+    }
+
+    private static void assertStates(String first, String second, String merged) {
         given().auth().preemptive().basic(USER, PASS)
-                .when().post(BASE + "/curate")
+                .when().get(BASE)
                 .then().statusCode(200)
-                .body("$", hasKey("removed"));
+                .body("find { it.name == 'rest-skill' }.state", equalTo(first))
+                .body("find { it.name == 'rest-again' }.state", equalTo(second))
+                .body("find { it.name == 'rest-merged' }.state", equalTo(merged));
+    }
+
+    private static ValidatableResponse post(String path) {
+        return given().auth().preemptive().basic(USER, PASS).when().post(BASE + path).then();
     }
 }

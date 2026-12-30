@@ -278,6 +278,54 @@ class MarkdownSkillStoreTest {
     }
 
     @Test
+    void onlyAUseOrTheOwnerBringsAnArchivedSkillBack() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("merged-away", "An example", "1. Do it"), SkillCreator.AGENT);
+        assertTrue(store.setArchived("merged-away", true));
+        assertFalse(inIndex(store, "merged-away"));
+        assertTrue(store.get("merged-away").isPresent());
+
+        store.sweepLifecycle(30, 90);
+        assertFalse(inIndex(store, "merged-away"), "its file is new, and it still is archived");
+
+        store.recordUse("merged-away");
+        assertTrue(inIndex(store, "merged-away"));
+        store.setArchived("merged-away", true);
+        store.setArchived("merged-away", false);
+        assertTrue(inIndex(store, "merged-away"));
+    }
+
+    @Test
+    void aRestoredSkillIsNotArchivedAgainByTheNextSweep() throws IOException {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("old", "An example", "1. Do it"), SkillCreator.AGENT);
+        Files.setLastModifiedTime(tempDir.resolve("old").resolve("SKILL.md"),
+                FileTime.from(Instant.now().minus(Duration.ofDays(100))));
+        store.sweepLifecycle(30, 90);
+        assertFalse(inIndex(store, "old"));
+
+        assertTrue(store.setArchived("old", false));
+        store.sweepLifecycle(30, 90);
+
+        assertTrue(inIndex(store, "old"));
+    }
+
+    @Test
+    void aPinnedAProposedAndAMissingSkillAreNotArchived() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.save(new Skill("pinned", "An example", "1. Do it"), SkillCreator.AGENT);
+        store.setPinned("pinned", true);
+        store.learn(new Skill("proposed", "An example", "1. Do it"));
+
+        assertFalse(store.setArchived("pinned", true));
+        assertFalse(store.setArchived("proposed", true));
+        assertFalse(store.setArchived("proposed", false));
+        assertFalse(store.setArchived("missing", true));
+        assertTrue(inIndex(store, "pinned"));
+        assertTrue(store.accept("proposed"));
+    }
+
+    @Test
     void lifecycle_recordUse_revivesArchivedSkill() {
         MarkdownSkillStore store = storeWithRoots(tempDir);
         store.save(new Skill("revive-me", "desc", "body"));

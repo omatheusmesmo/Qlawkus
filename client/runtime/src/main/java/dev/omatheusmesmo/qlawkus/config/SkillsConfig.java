@@ -72,7 +72,7 @@ public interface SkillsConfig {
     Similarity similarity();
 
     /**
-     * Background curation: periodically remove redundant (duplicate) skills.
+     * Background curation: periodically propose one skill for several that are the same procedure.
      */
     Curation curation();
 
@@ -139,7 +139,8 @@ public interface SkillsConfig {
     interface Curation {
 
         /**
-         * Whether the scheduled curation job removes redundant skills the agent wrote.
+         * Whether the scheduled curation job looks for skills of the agent that are the same procedure, and proposes one
+         * that replaces them. It needs {@code qlawkus.skills.similarity.enabled}.
          */
         @WithDefault("true")
         boolean enabled();
@@ -149,6 +150,13 @@ public interface SkillsConfig {
          */
         @WithDefault("0 50 3 * * ?")
         String cron();
+
+        /**
+         * How many times one run may ask the model. What is left waits for the next run.
+         */
+        @WithDefault("5")
+        @Min(0)
+        int maxCalls();
     }
 
     interface Lifecycle {

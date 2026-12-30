@@ -246,7 +246,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Whether the scheduled curation job removes redundant skills the agent wrote.
+Whether the scheduled curation job looks for skills of the agent that are the same procedure, and proposes one that replaces them. It needs `qlawkus.skills.similarity.enabled`.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -279,6 +279,27 @@ endif::add-copy-button-to-env-var[]
 --
 |string
 |`+++0 50 3 * * ?+++`
+
+a| [[qlawkus-client_qlawkus-skills-curation-max-calls]] [.property-path]##link:#qlawkus-client_qlawkus-skills-curation-max-calls[`+++qlawkus.skills.curation.max-calls+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.skills.curation.max-calls+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How many times one run may ask the model. What is left waits for the next run.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_SKILLS_CURATION_MAX_CALLS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_SKILLS_CURATION_MAX_CALLS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++5+++`
 
 a| [[qlawkus-client_qlawkus-skills-lifecycle-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-skills-lifecycle-enabled[`+++qlawkus.skills.lifecycle.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]

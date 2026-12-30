@@ -9,24 +9,39 @@ import io.quarkus.qute.TemplateData;
 
 /**
  * View model for one skill on {@code /console/skills}. A skill installed from a source is {@code installed} and
- * names that source; one written here or pasted has no recorded source and is {@code local}. {@code writer} says who
- * wrote it, {@code created} is null when that was not recorded, and {@code aside} says why no prompt lists it.
+ * names that source; one written here or pasted has no recorded source and is {@code local}. {@code created} is null
+ * when that was not recorded, and {@code replacement} names the accepted skill this one was archived for.
  */
 @TemplateData
-public record SkillRow(String name, String description, String source, String writer, TimeLabel created, String aside,
-        boolean bundled) {
+public record SkillRow(SkillInfo info, String source, TimeLabel created, String replacement) {
 
-    static SkillRow of(SkillInfo skill, String source, ZoneId zone) {
-        return new SkillRow(skill.name(), skill.description(), source, writer(skill.creator()),
-                TimeLabel.of(skill.createdAt(), zone), aside(skill.state()), skill.creator() == SkillCreator.BUNDLED);
+    static SkillRow of(SkillInfo skill, String source, String replacement, ZoneId zone) {
+        return new SkillRow(skill, source, TimeLabel.of(skill.createdAt(), zone), replacement);
+    }
+
+    public String name() {
+        return info.name();
+    }
+
+    public String description() {
+        return info.description();
     }
 
     public String state() {
         return source == null ? "local" : "installed";
     }
 
-    private static String writer(SkillCreator creator) {
-        return switch (creator) {
+    public boolean bundled() {
+        return info.creator() == SkillCreator.BUNDLED;
+    }
+
+    public boolean archived() {
+        return info.state() == SkillState.ARCHIVED;
+    }
+
+    /** Who wrote the skill. */
+    public String writer() {
+        return switch (info.creator()) {
             case LEARNED -> "Learned from a conversation";
             case AGENT -> "Written by the agent";
             case INSTALLED -> "Installed";
@@ -35,8 +50,9 @@ public record SkillRow(String name, String description, String source, String wr
         };
     }
 
-    private static String aside(SkillState state) {
-        return switch (state) {
+    /** Why no prompt lists the skill, or null when one does. */
+    public String aside() {
+        return switch (info.state()) {
             case ACTIVE, STALE -> null;
             case ARCHIVED -> "Archived";
             case PROPOSED -> "Proposed";

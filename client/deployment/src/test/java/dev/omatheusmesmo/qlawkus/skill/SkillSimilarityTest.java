@@ -113,6 +113,27 @@ class SkillSimilarityTest {
         assertTrue(embedded.isEmpty());
     }
 
+    @Test
+    void theClosestPairComesFirstAndOnlyEligibleSkillsArePaired() {
+        skills.save(DIGEST, SkillCreator.AGENT);
+        skills.save(NEWS, SkillCreator.AGENT);
+        skills.save(new Skill("mixed", "Schedule the inbox digest", "1. Read it"), SkillCreator.AGENT);
+        skills.save(new Skill("review-code", "Review code", "1. Review the code"), SkillCreator.AGENT);
+
+        List<SkillSimilarity.Pair> pairs = similarity.pairs(skill -> true);
+
+        assertEquals(3, pairs.size());
+        assertTrue(pairs.getFirst().has("post-digest") && pairs.getFirst().has("daily-news"), pairs.toString());
+        assertEquals("daily-news", pairs.getFirst().besides("post-digest"));
+        assertEquals(List.of("mixed"), similarity.pairs(skill -> !skill.name().equals("post-digest")).stream()
+                .map(pair -> pair.besides("daily-news")).toList());
+        embedded.clear();
+        assertEquals(List.of(), similarity.pairs(skill -> skill.name().equals("mixed")));
+        assertTrue(embedded.isEmpty(), "one skill has nothing to be compared with");
+        when(config.similarity().enabled()).thenReturn(false);
+        assertEquals(List.of(), similarity.pairs(skill -> true));
+    }
+
     private Optional<String> nearest(Skill skill) {
         return similarity.nearest(skill).map(SkillInfo::name);
     }

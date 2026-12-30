@@ -79,6 +79,11 @@ class RecordingSkillStore implements SkillStore {
     }
 
     @Override
+    public boolean setArchived(String name, boolean archived) {
+        return false;
+    }
+
+    @Override
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         return 0;
     }

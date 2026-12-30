@@ -62,7 +62,7 @@ Skills grow and stay clean on their own, mirroring the fact-memory subsystem:
 * *Auto-distillation* - After a turn ends, the agent looks for a procedure worth keeping. A new one is only a proposal until you accept it, see <<_proposals>>. Set `qlawkus.skills.extractor.enabled` to `false` to turn this off. See <<_what_auto_distillation_keeps>>.
 * *Learned from outside content* - A skill kept from a turn that had read a web page, an email or anything else from outside opens with the line "Learned in a conversation that had read content from outside.". Loading it makes calls that can send data out wait for you in that turn (see xref:approvals.adoc#_after_reading_content_from_outside[After reading content from outside]). Check the steps, then delete the line from the `SKILL.md` to lift that.
 * *Installed skills* - Someone else wrote the steps of a skill installed from a link, a repository or a file, so loading one makes the same calls wait for you in that turn. A skill you pasted, and one the agent wrote, does not.
-* *Curation* - `SkillCurationJob` asks the model which skills are redundant and removes them. It removes only skills the agent wrote that you did not pin; what you wrote, what you installed and skills with no known author are shown to the model and always kept. It runs on a schedule and can be triggered with `POST /api/admin/skills/curate`.
+* *Curation* - Every night the agent looks for several of its own skills that are the same procedure, and proposes one that replaces them. See <<_several_skills_for_one_procedure>>.
 
 === What auto-distillation keeps
 
@@ -92,6 +92,19 @@ The agent does not always recognize a procedure it already has, and gives it a s
 * *When the agent saves a skill with its tool*, the answer names the skill that exists. The agent then follows or improves that one, or makes the same call again to say that this is another procedure, and it is saved. If the comparison fails, the skill is saved, because somebody asked for it.
 
 Only new names are compared: improving a skill, and what you write or install, is never questioned. An archived skill is left out. `qlawkus.skills.similarity.threshold` (0.65 by default) says how close is close enough, and the right value depends on the embedding model: raise it if the agent is asked about skills that have little in common. Set `qlawkus.skills.similarity.enabled` to `false` to turn the comparison off. The name, the description and the start of the steps go to the embedding model you configured for memory; the vectors stay in memory and are not stored.
+
+=== Several skills for one procedure
+
+Skills that were already there can be the same procedure too. The curation job (`SkillCurationJob`) compares the texts of the agent's skills with the embedding model and shows the model the ones that are close, up to six at a time. It writes one skill for those that are the same kind of task, and that skill waits as a <<_proposals,proposal>> which says what it replaces. *Nothing is deleted, and no skill changes until you accept it.*
+
+* *When you accept it*, the skills it replaces are archived: they leave the prompt and stay loadable. The Skills page says what replaced each one, and *Restore* brings one back. A restored skill is not merged into the same one again.
+* *A proposal that is used often enough* becomes active by itself, like any other, and the next run archives what it replaces.
+* *A skill you pinned or changed in the meantime* is not archived.
+* *When you delete the proposal*, or nobody takes it up, the same skills are not proposed again for 30 days.
+
+Only skills the agent wrote are compared, without the ones that are pinned, have scripts or are longer than 16,000 characters. What was found to be different is asked again only once one of the texts changes. A run asks the model at most `qlawkus.skills.curation.max-calls` times (5 by default), and goes on with the rest the next time. It runs at the time of `qlawkus.skills.curation.cron`, and at once from the Skills page or with `POST /api/admin/skills/curate`. Set `qlawkus.skills.curation.enabled` to `false` to turn the nightly run off. Without `qlawkus.skills.similarity.enabled` nothing is compared.
+
+NOTE: Up to release 0.12 this job deleted the skills the model called redundant.
 
 === A limit for the whole
 
@@ -189,7 +202,8 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |`GET /api/admin/skills` |List every skill, also the archived and proposed ones, with its state, creator, creation date, last activity, uses and pin.
 |`GET /api/admin/skills/{name}` |Fetch a single skill (frontmatter + body).
 |`DELETE /api/admin/skills/{name}` |Delete an owned skill.
-|`POST /api/admin/skills/curate` |Run curation now (dedup redundant skills).
+|`POST /api/admin/skills/curate` |Look for skills that are the same procedure now. Answers how many it `proposed`.
+|`POST /api/admin/skills/{name}/archive` |Take a skill out of the prompt, or put it back with `?archived=false`. Returns `204`, or `404` for a missing or proposed skill and when a pinned one is to be archived.
 |`POST /api/admin/skills/{name}/accept` |Make a proposal an active skill. Returns `204`, or `404` when there is no proposal with that name.
 |`POST /api/admin/skills/lifecycle` |Run the lifecycle sweep now. Answers how many skills changed state (`transitioned`) and how many proposals were deleted (`expired`).
 |`POST /api/admin/skills/{name}/pin` |Pin a skill so it never ages out (`?pinned=false` to unpin).
@@ -202,7 +216,7 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |`POST /api/admin/skills/install/update/{name}` |Re-fetch an installed skill from the source it was installed from. Returns `204`. Refuses a skill with no recorded source and one installed from an uploaded file.
 |===
 
-The optional xref:console.adoc[Console] admin UI drives all of these from a `/console/skills` page, so accepting, pinning, deleting, curating and running the lifecycle sweep are available without hand-rolling `curl`.
+The optional xref:console.adoc[Console] admin UI drives all of these from a `/console/skills` page, so accepting, pinning, restoring, deleting, curating and running the lifecycle sweep are available without hand-rolling `curl`.
 
 == The install panel
 

@@ -58,8 +58,7 @@ public class SkillAdminResource {
     @POST
     @Path("/curate")
     public Response curate() {
-        long removed = curationJob.curateNow();
-        return Response.ok(Map.of("removed", removed)).build();
+        return Response.ok(Map.of("proposed", curationJob.curateNow())).build();
     }
 
     @POST
@@ -73,6 +72,16 @@ public class SkillAdminResource {
     @Path("/{name}/accept")
     public Response accept(@PathParam("name") String name) {
         return adminService.accept(name)
+                ? Response.noContent().build()
+                : Response.status(Response.Status.NOT_FOUND).build();
+    }
+
+    /** Takes a skill out of the index, or puts it back with {@code archived=false}. */
+    @POST
+    @Path("/{name}/archive")
+    public Response archive(@PathParam("name") String name,
+            @QueryParam("archived") @DefaultValue("true") boolean archived) {
+        return adminService.setArchived(name, archived)
                 ? Response.noContent().build()
                 : Response.status(Response.Status.NOT_FOUND).build();
     }
