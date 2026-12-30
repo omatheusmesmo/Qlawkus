@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.SideQuestion;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
@@ -106,7 +107,9 @@ class MessagingCommands {
 
     private Optional<Uni<TurnOutcome>> beforeSessions(MessagingMessage message, String conversation) {
         if (preModelHandlers.claims(message.text())) {
-            return replyFromWorker(message, conversation, () -> preModelHandlers.handle(message.text()));
+            AgentDeliveryContext.Snapshot origin = new AgentDeliveryContext.Snapshot(conversation, message.providerId(),
+                    message.chatId(), null, false, message.threadId());
+            return replyFromWorker(message, conversation, () -> preModelHandlers.handle(message.text(), origin));
         }
         if (ConversationLifecycle.isResetCommand(message.text())) {
             return replyFromWorker(message, conversation, () -> conversationLifecycle.clear(conversation).reply());

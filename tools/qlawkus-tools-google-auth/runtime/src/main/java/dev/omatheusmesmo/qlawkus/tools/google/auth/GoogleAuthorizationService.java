@@ -65,6 +65,14 @@ public class GoogleAuthorizationService {
         public boolean authorized() {
             return status == Status.AUTHORIZED;
         }
+
+        /** Whether the address is spent: pasting it again cannot work, only a new authorization can. */
+        boolean needsNewLink() {
+            return switch (status) {
+                case INVALID_STATE, EXCHANGE_FAILED, NO_REFRESH_TOKEN -> true;
+                case AUTHORIZED, NOT_AN_ADDRESS, WRONG_PATH, MISSING_CODE_OR_STATE, GOOGLE_ERROR, FAILED -> false;
+            };
+        }
     }
 
     private final GoogleAuthConfig config;

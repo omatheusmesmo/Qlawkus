@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -55,13 +56,15 @@ class MessagingOrchestratorPreModelTest {
     @Test
     void aClaimedMessageIsAnsweredByTheHandlerAndNeverReachesTheModelTheHistoryOrTheLogs() {
         when(preModel.claims(ADDRESS)).thenReturn(true);
-        when(preModel.handle(ADDRESS)).thenReturn("Google is authorized.");
+        when(preModel.handle(eq(ADDRESS), any())).thenReturn("Google is authorized.");
 
         try (MessagingLogCapture logs = new MessagingLogCapture()) {
             orchestrator.process(MessagingMessage.text("telegram", "chat-9", "user-1", ADDRESS))
                     .await().indefinitely();
 
             verifyNoInteractions(agentService, agentRunner, lifecycle);
+            verify(preModel).handle(eq(ADDRESS), argThat(origin -> origin.memoryId() != null
+                    && "telegram".equals(origin.providerId()) && "chat-9".equals(origin.chatId()) && !origin.unattended()));
             verify(notifications).sendTracked(eq("telegram"), eq("chat-9"), eq("Google is authorized."), any());
             assertTrue(logs.lines().stream().noneMatch(line -> line.message().contains(PLANTED_CODE)),
                     () -> "the code reached a log line: " + logs.lines());
@@ -71,7 +74,7 @@ class MessagingOrchestratorPreModelTest {
     @Test
     void anAttachmentCaptionThatIsClaimedNeverReachesTheAttachmentModelEither() {
         when(preModel.claims(ADDRESS)).thenReturn(true);
-        when(preModel.handle(ADDRESS)).thenReturn("Google is authorized.");
+        when(preModel.handle(eq(ADDRESS), any())).thenReturn("Google is authorized.");
         ChatAttachment attachment = new ChatAttachment("image/png", 1L, () -> new byte[] { 1 });
         MessagingMessage message = new MessagingMessage("telegram", "chat-9", "user-1", ADDRESS,
                 Optional.empty(), List.of(attachment));
@@ -91,7 +94,7 @@ class MessagingOrchestratorPreModelTest {
                 .await().indefinitely();
 
         verify(agentRunner).chat(anyString(), eq("hello"));
-        verify(preModel, never()).handle(any());
+        verify(preModel, never()).handle(any(), any());
     }
 
     @Test

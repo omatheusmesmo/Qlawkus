@@ -56,7 +56,8 @@ public class GoogleInvalidGrantNotifier {
         String notice = "Google authorization expired or was revoked (invalid_grant). "
                 + "Please re-authorize access using this link:\n\n"
                 + consentUrl
-                + "\n\nAfter signing in and approving permissions, if the page does not load, copy the address "
+                + "\n\n" + GoogleAuthorizationUrls.LINK_LIFETIME
+                + " After signing in and approving permissions, if the page does not load, copy the address "
                 + "your browser ended on and paste it here in this chat, or into the Google step of the console.";
         results.fireAsync(new WorkflowResultReadyEvent(target.providerId(), target.chatId(), notice));
         Log.warn("GoogleInvalidGrantNotifier: sent invalid_grant re-authorization notice to owner chat");

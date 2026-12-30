@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -26,6 +27,9 @@ class GooglePasteHandlerTest {
 
     private static final String CALLBACK = "http://localhost:8742/api/google/oauth/callback";
     private static final String PLANTED_CODE = "4/0AQSTgQE-planted-authorization-code";
+
+    private static final AgentDeliveryContext.Snapshot ORIGIN = new AgentDeliveryContext.Snapshot("conversation-1", "telegram",
+            "42");
 
     WireMock wiremock;
 
@@ -69,7 +73,7 @@ class GooglePasteHandlerTest {
 
     @Test
     void aValidAddressAuthorizesAndTheReplyNamesNoCode() {
-        String reply = preModel.handle(CALLBACK + "?state=" + state() + "&code=" + PLANTED_CODE);
+        String reply = preModel.handle(CALLBACK + "?state=" + state() + "&code=" + PLANTED_CODE, ORIGIN);
 
         assertTrue(reply.startsWith("Google is authorized."), reply);
         assertFalse(reply.contains(PLANTED_CODE), reply);
@@ -78,9 +82,9 @@ class GooglePasteHandlerTest {
 
     @Test
     void anUnknownStateIsRefusedInChatWithNoExchangeAndNoCodeInTheReply() {
-        String reply = preModel.handle(CALLBACK + "?state=never-issued&code=" + PLANTED_CODE);
+        String reply = preModel.handle(CALLBACK + "?state=never-issued&code=" + PLANTED_CODE, ORIGIN);
 
-        assertTrue(reply.contains("start the authorization again"), reply);
+        assertTrue(reply.contains("expired or was already used"), reply);
         assertFalse(reply.contains(PLANTED_CODE), reply);
         assertTrue(exchanges() == 0);
     }
@@ -89,16 +93,16 @@ class GooglePasteHandlerTest {
     void aReusedAddressIsRefusedTheSecondTime() {
         String address = CALLBACK + "?state=" + state() + "&code=" + PLANTED_CODE;
 
-        preModel.handle(address);
-        String second = preModel.handle(address);
+        preModel.handle(address, ORIGIN);
+        String second = preModel.handle(address, ORIGIN);
 
-        assertTrue(second.contains("start the authorization again"), second);
+        assertTrue(second.contains("expired or was already used"), second);
         assertTrue(exchanges() == 1);
     }
 
     @Test
     void anAddressWithoutACodeIsRefusedInChat() {
-        String reply = preModel.handle(CALLBACK + "?state=" + state());
+        String reply = preModel.handle(CALLBACK + "?state=" + state(), ORIGIN);
 
         assertTrue(reply.contains("code"), reply);
         assertTrue(exchanges() == 0);
@@ -107,8 +111,8 @@ class GooglePasteHandlerTest {
     @Test
     void thePastedCodeNeverReachesALogLine() {
         try (CapturedLogs logs = new CapturedLogs()) {
-            preModel.handle(CALLBACK + "?state=" + state() + "&code=" + PLANTED_CODE);
-            preModel.handle(CALLBACK + "?state=never-issued&code=" + PLANTED_CODE);
+            preModel.handle(CALLBACK + "?state=" + state() + "&code=" + PLANTED_CODE, ORIGIN);
+            preModel.handle(CALLBACK + "?state=never-issued&code=" + PLANTED_CODE, ORIGIN);
 
             assertFalse(logs.text().contains(PLANTED_CODE), () -> "the code reached the logs:\n" + logs.text());
         }
