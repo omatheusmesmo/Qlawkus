@@ -11,10 +11,6 @@ import java.util.regex.Pattern;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
@@ -24,6 +20,9 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Holds a call that would reach a web address the model put together after it was shown content from outside. A page, an
@@ -167,7 +166,7 @@ public class UnseenAddressGuard {
         }
         try {
             collect(JSON.readTree(arguments), found);
-        } catch (JsonProcessingException notJson) {
+        } catch (JacksonException notJson) {
             collect(arguments, found);
         }
         return found;
@@ -175,7 +174,7 @@ public class UnseenAddressGuard {
 
     private static void collect(JsonNode node, List<String> found) {
         if (node.isValueNode()) {
-            collect(node.asText(), found);
+            collect(node.asString(""), found);
         }
         node.forEach(child -> collect(child, found));
     }

@@ -19,8 +19,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
@@ -28,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionChangeAction;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import tools.jackson.databind.JsonNode;
 
 /**
  * What the approval service puts on the card: the summary a tool's bean gave it, redacted and bounded, and

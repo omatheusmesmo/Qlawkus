@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
@@ -18,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.config.SecretsConfig;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
+import tools.jackson.databind.ObjectMapper;
 
 public class ExportFixture implements QuarkusTestResourceLifecycleManager {
 
@@ -101,7 +101,7 @@ public class ExportFixture implements QuarkusTestResourceLifecycleManager {
     private static void reply(HttpExchange exchange) throws IOException {
         try (exchange) {
             var messages = JSON.readTree(exchange.getRequestBody()).path("messages");
-            String assistant = messages.path(messages.size() - 1).path("role").asText().equals("tool")
+            String assistant = messages.path(messages.size() - 1).path("role").asString("").equals("tool")
                     ? """
                             "message":{"role":"assistant","content":"private-completion-fixture"},"finish_reason":"stop"
                             """

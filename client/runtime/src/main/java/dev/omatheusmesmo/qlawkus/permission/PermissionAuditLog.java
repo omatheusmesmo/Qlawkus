@@ -12,12 +12,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import io.quarkus.logging.Log;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The persisted record of every policy change, {@code audit.json} next to the state file. It is
@@ -63,7 +62,7 @@ public final class PermissionAuditLog {
         try {
             JsonNode root = JSON.readTree(Files.readString(file, StandardCharsets.UTF_8));
             for (JsonNode node : root.path("entries")) {
-                entries.add(new PermissionAuditEntry(Instant.parse(node.path("at").asText()),
+                entries.add(new PermissionAuditEntry(Instant.parse(node.path("at").asString("")),
                         text(node, "actor"), text(node, "channel"), text(node, "target"), text(node, "before"),
                         text(node, "after"), text(node, "approvedBy"), text(node, "requestId")));
             }
@@ -105,7 +104,7 @@ public final class PermissionAuditLog {
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : null;
+        return value.isString() ? value.asString("") : null;
     }
 
     private static void put(ObjectNode node, String field, String value) {

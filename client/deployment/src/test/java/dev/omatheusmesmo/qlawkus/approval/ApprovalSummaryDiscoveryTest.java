@@ -11,9 +11,8 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import io.quarkus.test.junit.QuarkusTest;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * A tool bean that implements {@link ApprovalSummary} is found through CDI with no registration: the

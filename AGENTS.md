@@ -36,6 +36,8 @@ When a rule or a tool complains about a modern construct, fix the cause before f
 
 Do not rewrite untouched code for style alone in an unrelated change.
 
+**JSON is Jackson 3** (`tools.jackson`; the annotations keep `com.fasterxml.jackson.annotation`). Only Discord4J payloads still need Jackson 2, and so does the naming strategy of the SearXNG client, which is named for native reflection. Three things differ from Jackson 2 without a compile error: a parse failure is an unchecked `JacksonException`, so `catch (IOException)` around a file read does not see a corrupt file; `asString()`, `asInt()` and `asBoolean()` throw on a value of another kind, so give a default when the JSON comes from a model, a provider or a file; and a missing number in a record is refused.
+
 ## Detail by area
 
 Read the page before changing the area. Each one holds implementation rationale and traps; the user-facing page in `site/content/` is the source of truth for behavior and configuration, so do not copy it here.

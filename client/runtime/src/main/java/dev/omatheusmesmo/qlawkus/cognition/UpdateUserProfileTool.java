@@ -5,8 +5,6 @@ import java.util.Optional;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -15,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.store.UserProfileStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Lets the agent maintain its owner's profile ({@link UserProfile}), which is injected into the

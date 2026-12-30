@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.task;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /** How the gated scheduled-task calls read on an approval card. */
 final class TaskSummaries {

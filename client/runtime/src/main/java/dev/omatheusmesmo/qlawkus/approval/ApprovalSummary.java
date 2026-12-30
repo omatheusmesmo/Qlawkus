@@ -2,7 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import java.util.Optional;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Implemented by a {@code @QlawTool} bean to say how its gated calls read to the owner. The approval card

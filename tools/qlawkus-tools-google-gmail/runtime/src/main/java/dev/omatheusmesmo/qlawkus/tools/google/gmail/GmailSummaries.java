@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.gmail;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /** How the gated Gmail calls read on an approval card. The body of a message is never part of it. */
 final class GmailSummaries {

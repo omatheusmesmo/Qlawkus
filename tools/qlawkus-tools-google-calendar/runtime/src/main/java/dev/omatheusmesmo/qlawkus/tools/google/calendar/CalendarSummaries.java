@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tools.google.calendar;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /** How the gated Calendar calls read on an approval card: the event's title and, where it matters, its time. */
 final class CalendarSummaries {

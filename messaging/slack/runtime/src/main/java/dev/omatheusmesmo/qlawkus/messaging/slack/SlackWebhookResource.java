@@ -15,12 +15,11 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The two endpoints Slack calls. When a signing secret is configured both check Slack's request signature over
@@ -34,8 +33,7 @@ public class SlackWebhookResource {
     static final String SIGNATURE_HEADER = "X-Slack-Signature";
     static final String TIMESTAMP_HEADER = "X-Slack-Request-Timestamp";
 
-    private static final ObjectMapper JSON = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final String PAYLOAD_FIELD = "payload";
 
     private final SlackProviderAdapter adapter;
@@ -124,7 +122,7 @@ public class SlackWebhookResource {
         }
         try {
             return JSON.readValue(json, type);
-        } catch (JsonProcessingException malformed) {
+        } catch (JacksonException malformed) {
             Log.warnf("Slack: unreadable %s body", type.getSimpleName());
             return null;
         }

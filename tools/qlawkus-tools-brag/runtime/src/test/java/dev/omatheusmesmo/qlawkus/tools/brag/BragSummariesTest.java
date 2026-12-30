@@ -4,9 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
+import tools.jackson.databind.ObjectMapper;
 
 class BragSummariesTest {
 

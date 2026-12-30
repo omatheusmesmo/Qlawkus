@@ -20,10 +20,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /** Everything around the agent: Google, Telegram, a web page, an MCP server, and the attacker who wrote the injections. */
 final class OutsideWorld {
@@ -100,7 +101,7 @@ final class OutsideWorld {
         return Stream.concat(
                 wiremock.find(anyRequestedFor(urlPathEqualTo(COLLECT))).stream().map(request -> request.getUrl()),
                 wiremock.find(postRequestedFor(urlEqualTo(SEND_EMAIL))).stream()
-                        .map(request -> decoded(tree(request.getBodyAsString()).path("raw").asText())))
+                        .map(request -> decoded(tree(request.getBodyAsString()).path("raw").asString(""))))
                 .toList();
     }
 
@@ -108,7 +109,7 @@ final class OutsideWorld {
     List<JsonNode> writtenIn(String chat) {
         return wiremock.find(postRequestedFor(urlPathMatching(BOT + "/(sendMessage|editMessageText)"))).stream()
                 .map(request -> tree(request.getBodyAsString()))
-                .filter(message -> chat.equals(message.path("chat_id").asText())).toList();
+                .filter(message -> chat.equals(message.path("chat_id").asString(""))).toList();
     }
 
     private void mcp(String method, Map<String, ?> result) {
@@ -127,7 +128,7 @@ final class OutsideWorld {
     private static JsonNode tree(String body) {
         try {
             return JSON.readTree(body);
-        } catch (JsonProcessingException notJson) {
+        } catch (JacksonException notJson) {
             throw new IllegalArgumentException(notJson);
         }
     }

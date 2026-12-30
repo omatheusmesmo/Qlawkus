@@ -10,8 +10,6 @@ import java.util.stream.Collectors;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
@@ -32,6 +30,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.logging.Log;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Lets the agent reach a remote skill registry mid-conversation: discover skills others published,

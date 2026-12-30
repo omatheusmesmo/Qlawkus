@@ -17,11 +17,6 @@ import java.util.regex.Pattern;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalReasons;
@@ -29,6 +24,10 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.logging.Log;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The only writer of the permission policy. Every surface that changes it (the REST API, the
@@ -304,16 +303,16 @@ public class PermissionService {
         JsonNode arguments;
         try {
             arguments = JSON.readTree(request.arguments());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("the stored change cannot be read");
         }
-        Actor proposer = new Actor(arguments.path("actor").asText(null), arguments.path("channel").asText(null), false);
+        Actor proposer = new Actor(arguments.path("actor").asString(null), arguments.path("channel").asString(null), false);
         Change change = rebuild(arguments);
         if (arguments.has("from")) {
             String now = currentLabel(arguments);
-            if (!now.equals(arguments.path("from").asText())) {
+            if (!now.equals(arguments.path("from").asString(""))) {
                 throw new IllegalStateException("the policy changed since this was asked (it is now " + now
-                        + ", it was " + arguments.path("from").asText() + "); ask again");
+                        + ", it was " + arguments.path("from").asString("") + "); ask again");
             }
         } else if (arguments.path("revision").asLong(-1) != policy.runtime().revision()) {
             throw new IllegalStateException("the policy changed since this was asked; ask again");
@@ -401,7 +400,7 @@ public class PermissionService {
                     : summary + " needs the owner's approval";
             return id.map(requestId -> new Outcome(Status.PENDING, reason, requestId))
                     .orElseGet(() -> rejected("too many requests are already waiting for the owner"));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return rejected("the change could not be recorded");
         }
     }
@@ -422,14 +421,14 @@ public class PermissionService {
     }
 
     private Change rebuild(JsonNode arguments) {
-        String kind = arguments.path("kind").asText();
-        PermissionLevel wanted = PermissionLevel.parse(arguments.path("level").asText(null)).orElse(null);
-        String from = arguments.path("from").asText(null);
+        String kind = arguments.path("kind").asString("");
+        PermissionLevel wanted = PermissionLevel.parse(arguments.path("level").asString(null)).orElse(null);
+        String from = arguments.path("from").asString(null);
         switch (kind) {
             case "cell" -> {
-                AccessClass operation = PermissionConfigReader.parseOperation(arguments.path("operation").asText(null))
+                AccessClass operation = PermissionConfigReader.parseOperation(arguments.path("operation").asString(null))
                         .orElseThrow(() -> new IllegalStateException("the stored change names an unknown operation"));
-                String group = arguments.path("group").asText();
+                String group = arguments.path("group").asString("");
                 boolean defaultRow = DEFAULT_GROUP.equals(group);
                 requireLevel(wanted);
                 return new Change(kind, group + "." + name(operation),
@@ -440,13 +439,13 @@ public class PermissionService {
                         null);
             }
             case "tool" -> {
-                String tool = arguments.path("tool").asText();
+                String tool = arguments.path("tool").asString("");
                 requireLevel(wanted);
                 return new Change(kind, "tool:" + tool, state -> state.withTool(tool, wanted), from, wanted.label(),
                         "Permission change: tool " + tool + ": " + from + " -> " + wanted.label(), null);
             }
             case "preset" -> {
-                String preset = arguments.path("preset").asText();
+                String preset = arguments.path("preset").asString("");
                 Map<AccessClass, PermissionLevel> levels = PermissionPresets.find(preset)
                         .orElseThrow(() -> new IllegalStateException("the stored change names an unknown preset"));
                 return new Change(kind, "preset", state -> state.withPreset(preset, levels), describe(policy.runtime()),
@@ -461,11 +460,11 @@ public class PermissionService {
     }
 
     private String currentLabel(JsonNode arguments) {
-        if ("tool".equals(arguments.path("kind").asText())) {
-            return policy.levelOf(arguments.path("tool").asText()).label();
+        if ("tool".equals(arguments.path("kind").asString(""))) {
+            return policy.levelOf(arguments.path("tool").asString("")).label();
         }
-        String group = arguments.path("group").asText();
-        AccessClass operation = PermissionConfigReader.parseOperation(arguments.path("operation").asText())
+        String group = arguments.path("group").asString("");
+        AccessClass operation = PermissionConfigReader.parseOperation(arguments.path("operation").asString(""))
                 .orElseThrow(() -> new IllegalStateException("the stored change names an unknown operation"));
         return (DEFAULT_GROUP.equals(group) ? policy.matrix().operationDefault(operation)
                 : policy.matrix().cell(group, operation)).level().label();

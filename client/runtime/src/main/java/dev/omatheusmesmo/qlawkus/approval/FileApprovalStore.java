@@ -18,13 +18,11 @@ import java.util.stream.Stream;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The default approval store: one JSON file per request under {@code state.root}. It is the store a
@@ -48,9 +46,7 @@ public class FileApprovalStore implements ApprovalStore {
     public static final int DEFAULT_MAX_TERMINAL = 500;
 
     private static final String SUFFIX = ".json";
-    private static final ObjectMapper JSON = new ObjectMapper()
-            .findAndRegisterModules()
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final Comparator<ApprovalRequest> OLDEST_FIRST = Comparator.comparing(ApprovalRequest::createdAt)
             .thenComparing(ApprovalRequest::id);
 
@@ -172,7 +168,7 @@ public class FileApprovalStore implements ApprovalStore {
                 return;
             }
             requests.put(request.id(), request);
-        } catch (IOException | RuntimeException e) {
+        } catch (RuntimeException e) {
             Log.warnf("Approval request file %s is unreadable; skipped: %s", file, e.getMessage());
         }
     }

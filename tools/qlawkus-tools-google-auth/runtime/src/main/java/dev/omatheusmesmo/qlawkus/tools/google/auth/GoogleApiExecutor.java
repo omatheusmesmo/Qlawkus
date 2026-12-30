@@ -14,12 +14,11 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.logging.Problems;
 import io.quarkus.logging.Log;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Wraps a Google API call with automatic access-token refresh on 401, and a single refresh+retry
@@ -171,8 +170,8 @@ public class GoogleApiExecutor {
                 if (details.isArray()) {
                     for (JsonNode detail : details) {
                         JsonNode metadataScope = detail.path("metadata").path("scope");
-                        if (metadataScope.isTextual()) {
-                            addSplitScopes(scopes, metadataScope.asText());
+                        if (metadataScope.isString()) {
+                            addSplitScopes(scopes, metadataScope.asString(""));
                         }
                     }
                 }

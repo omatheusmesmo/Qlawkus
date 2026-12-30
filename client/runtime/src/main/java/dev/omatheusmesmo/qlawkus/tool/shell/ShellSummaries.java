@@ -1,10 +1,9 @@
 package dev.omatheusmesmo.qlawkus.tool.shell;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummaryTable;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalText;
+import tools.jackson.databind.JsonNode;
 
 /**
  * How the gated shell, background job, skill script and file calls read on an approval card. A command is shown because it

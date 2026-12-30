@@ -18,8 +18,6 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
@@ -28,6 +26,8 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingOrchestrator;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @QuarkusTest
 @ConnectWireMock
@@ -219,8 +219,8 @@ class TelegramToolProgressTest {
 
     private static String textOf(String body) {
         try {
-            return MAPPER.readTree(body).get("text").asText();
-        } catch (JsonProcessingException e) {
+            return MAPPER.readTree(body).get("text").asString("");
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
