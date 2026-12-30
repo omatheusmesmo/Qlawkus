@@ -17,10 +17,14 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -46,6 +50,9 @@ class RecallOutageTest {
 
     @Inject
     AgentService agent;
+
+    @Inject
+    WorkingMemoryStore messages;
 
     @Inject
     AgentConfig config;
@@ -80,7 +87,11 @@ class RecallOutageTest {
         files.write(EXPIRED, "User's dentist is on holiday",
                 Map.of("source", "remember-tool", FactExpiry.KEY, FactExpiry.stamp(Instant.EPOCH)));
         try (CapturedLogs logs = new CapturedLogs()) {
-            assertEquals("still here", agent.chatSync("recall-outage-" + UUID.randomUUID(), "where is my dentist?"));
+            String conversation = "recall-outage-" + UUID.randomUUID();
+            assertEquals("still here", agent.chatSync(conversation, "where is my dentist?"));
+            assertEquals(List.of(FactChunker.factId("User's dentist is in room 34")),
+                    messages.getMessages(conversation).stream().filter(UserMessage.class::isInstance)
+                            .flatMap(message -> RecalledFacts.of((UserMessage) message).stream()).toList());
 
             wiremock.verifyThat(WireMock.postRequestedFor(WireMock.urlEqualTo("/api/chat"))
                     .withRequestBody(WireMock.containing("User's dentist is in room 34"))

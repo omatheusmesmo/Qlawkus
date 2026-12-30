@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.langchain4j.data.segment.TextSegment;
 import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
@@ -108,6 +110,18 @@ abstract class SingleFactContract {
         assertFalse(store().delete(id));
         startAgain();
         assertEquals(List.of("Another fact"), texts(store().list(FactQuery.first())));
+    }
+
+    @Test
+    void whateverPartOfAFactIsRecalledItsIdIsTheSame() {
+        store().store(LONG_FACT, Map.of("source", "remember-tool"));
+        String id = FactChunker.factId(LONG_FACT);
+
+        List<TextSegment> parts = store().searchFacts("manual", 10, 0);
+
+        assertEquals(2, parts.size());
+        parts.forEach(part -> assertEquals(Optional.of(id), FactChunker.factIdOf(part)));
+        assertEquals(Optional.of(id), FactChunker.factIdOf(store().newestFacts(1).getFirst()), "without the model");
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -22,9 +23,12 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageType;
 import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledMemory;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.store.ChatMessageJson;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -306,5 +310,22 @@ class MarkdownWorkingMemoryStoreTest {
 
         assertEquals(40, store.getMessages(crewId).size());
         assertTrue(store.findByDateRange(LocalDate.now(ZoneOffset.UTC)).isEmpty());
+    }
+
+    @Test
+    void aMessageKeepsWhatIsKnownAboutItsRecalledFactsInEveryLaterTurn() {
+        MarkdownWorkingMemoryStore store = store();
+        UserMessage first = UserMessage.builder().addContent(TextContent.from("where is my dentist?"))
+                .attributes(Map.of(RecalledFacts.ATTRIBUTE, "id-1,id-2", OutsideMarks.RECALLED, true)).build();
+        store.updateMessages("default", List.of(first, AiMessage.from("Room 34.")));
+        List<ChatMessage> history = new ArrayList<>(store.getMessages("default"));
+        assertEquals(first, history.getFirst());
+        history.add(UserMessage.from("thanks"));
+
+        store.updateMessages("default", history);
+
+        assertEquals(history, store.getMessages("default"));
+        assertEquals(List.of("id-1", "id-2"), RecalledFacts.of((UserMessage) store.getMessages("default").getFirst()));
+        assertEquals(1, new MarkdownWorkingMemoryFiles(tempDir).listMemoryIds().size(), "nothing was archived as gone");
     }
 }

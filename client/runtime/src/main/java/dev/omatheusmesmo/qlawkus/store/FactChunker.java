@@ -8,6 +8,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,7 @@ public class FactChunker {
     /** The whole fact content, present only on segment 0, so files can be rebuilt from pgvector. */
     public static final String FACT_TEXT = "factText";
 
+    private static final Pattern ID = Pattern.compile("[0-9a-f]{64}");
     private static final Pattern EARLIER_ID = Pattern.compile("[0-9a-f]{32}");
 
     private final DocumentSplitter splitter;
@@ -64,6 +67,21 @@ public class FactChunker {
      */
     public static String factId(String content) {
         return factHash(content.strip());
+    }
+
+    /**
+     * The id of the fact a stored segment belongs to. It is empty for a later part of a fact that a release up to
+     * 0.11.2 split, whose hash is not the id and whose text is not the whole fact.
+     */
+    public static Optional<String> factIdOf(TextSegment segment) {
+        Map<String, Object> metadata = segment.metadata().toMap();
+        if (metadata.get(FACT_TEXT) != null) {
+            return Optional.of(factId(metadata.get(FACT_TEXT).toString()));
+        }
+        if ("0".equals(Objects.toString(metadata.get(CHUNK_INDEX), "0"))) {
+            return Optional.of(factId(segment.text()));
+        }
+        return Optional.ofNullable(metadata.get(FACT_HASH)).map(Object::toString).filter(ID.asMatchPredicate());
     }
 
     /**

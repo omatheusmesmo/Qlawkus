@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.agent;
 
+import java.util.List;
+
 /**
  * One step of an agent turn as a channel sees it: reply text, the start or end of a tool call, and
  * the closing summary. {@link AgentStream} produces them in the order they happen.
@@ -35,8 +37,9 @@ public sealed interface AgentEvent {
 
     /**
      * The turn finished without error. Token counts are {@code null} when the provider did not report
-     * them.
+     * them. {@code recalledFactIds} are the facts active memory gave the model for this reply.
      */
-    record Done(Integer inputTokens, Integer outputTokens, int toolCalls, long durationMs) implements AgentEvent {
+    record Done(Integer inputTokens, Integer outputTokens, int toolCalls, long durationMs,
+            List<String> recalledFactIds) implements AgentEvent {
     }
 }

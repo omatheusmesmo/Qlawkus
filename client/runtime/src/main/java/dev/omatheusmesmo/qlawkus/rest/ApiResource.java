@@ -239,14 +239,14 @@ public class ApiResource {
         String reply = attachmentChat.get().answer(message, attachments);
         long duration = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
         return Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
-                doneNode(new AgentEvent.Done(null, null, 0, duration))));
+                doneNode(new AgentEvent.Done(null, null, 0, duration, List.of()))));
     }
 
     private Multi<OutboundSseEvent> answeredBeforeTheModel(Sse sse, String reply, ResolvedSession resolved) {
         return Multi.createBy().concatenating().streams(
                 Multi.createFrom().item(sessionEvent(sse, resolved)),
                 Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
-                        doneNode(new AgentEvent.Done(null, null, 0, 0)))));
+                        doneNode(new AgentEvent.Done(null, null, 0, 0, List.of())))));
     }
 
     @ServerExceptionMapper
@@ -345,6 +345,7 @@ public class ApiResource {
         if (done.outputTokens() != null) {
             node.put("outputTokens", done.outputTokens());
         }
+        done.recalledFactIds().forEach(node.putArray("recalledFactIds")::add);
         return node;
     }
 

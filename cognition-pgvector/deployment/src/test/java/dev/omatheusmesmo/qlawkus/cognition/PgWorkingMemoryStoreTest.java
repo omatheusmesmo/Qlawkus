@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -21,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.pg.ChatMessageEntity;
 import io.quarkus.test.junit.QuarkusTest;
@@ -302,5 +305,24 @@ class PgWorkingMemoryStoreTest {
                 .filter(text -> text.startsWith("crew-pg-"))
                 .collect(Collectors.toSet());
         assertTrue(leaked.isEmpty());
+    }
+
+    @Test
+    @Transactional
+    void aMessageKeepsWhatIsKnownAboutItsRecalledFactsInEveryLaterTurn() {
+        long before = store.count();
+        UserMessage first = UserMessage.builder().addContent(TextContent.from("where is my dentist?"))
+                .attributes(Map.of(RecalledFacts.ATTRIBUTE, "id-1,id-2", OutsideMarks.RECALLED, true)).build();
+        store.updateMessages("recalled-attributes", List.of(first, AiMessage.from("Room 34.")));
+        List<ChatMessage> history = new ArrayList<>(store.getMessages("recalled-attributes"));
+        assertEquals(first, history.getFirst());
+        history.add(UserMessage.from("thanks"));
+
+        store.updateMessages("recalled-attributes", history);
+
+        assertEquals(history, store.getMessages("recalled-attributes"));
+        assertEquals(List.of("id-1", "id-2"),
+                RecalledFacts.of((UserMessage) store.getMessages("recalled-attributes").getFirst()));
+        assertEquals(before + 3, store.count(), "nothing was archived as gone");
     }
 }
