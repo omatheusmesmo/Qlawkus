@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -37,6 +36,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.TurnId;
 import dev.omatheusmesmo.qlawkus.agent.TurnRegistry;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
 import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
@@ -182,7 +182,7 @@ public class ApiResource {
                     .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                     .onItem().transformToMulti(reply -> answeredBeforeTheModel(sse, reply, resolved));
         }
-        String turnId = UUID.randomUUID().toString();
+        String turnId = TurnId.next();
         Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(),
                 restOrigin(conversation), turnId)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())

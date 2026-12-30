@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.session;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -14,11 +16,16 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.TurnId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
+import dev.omatheusmesmo.qlawkus.dto.FeedbackView;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessage;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
+import dev.omatheusmesmo.qlawkus.feedback.ReplyFeedback;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import io.quarkus.logging.Log;
 
 /**
  * What a session's owner and assistant said, read from working memory for the sessions API and the console.
@@ -41,15 +48,18 @@ public class SessionTranscript {
 
     private final WorkingMemoryStore store;
     private final SecretRedactor redactor;
+    private final FeedbackStore feedback;
     private final int retentionCap;
 
     @Inject
     public SessionTranscript(
             WorkingMemoryStore store,
             SecretRedactor redactor,
+            FeedbackStore feedback,
             @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".retention.max-messages", defaultValue = "2000") int retentionCap) {
         this.store = store;
         this.redactor = redactor;
+        this.feedback = feedback;
         this.retentionCap = retentionCap;
     }
 
@@ -64,11 +74,11 @@ public class SessionTranscript {
         List<ChatMessage> stored = store.getMessages(memoryId);
         List<SessionMessage> visible = new ArrayList<>();
         boolean compacted = false;
-        List<String> recalled = List.of();
+        UserMessage asked = null;
         for (ChatMessage message : stored) {
             if (message instanceof UserMessage user) {
-                giveToLastReply(visible, recalled);
-                recalled = RecalledFacts.of(user);
+                close(visible, asked);
+                asked = user;
                 String text = userText(user);
                 boolean summarized = SUMMARY.matcher(text).find();
                 compacted |= summarized;
@@ -76,23 +86,62 @@ public class SessionTranscript {
                 if (!owner.isEmpty()) {
                     visible.add(new SessionMessage("user", redactor.redact(owner)));
                 }
-            } else if (message instanceof AiMessage assistant && assistant.text() != null
-                    && !assistant.text().isBlank()) {
-                visible.add(new SessionMessage("assistant", redactor.redact(assistant.text())));
+            } else if (saysSomething(message)) {
+                visible.add(new SessionMessage("assistant", redactor.redact(((AiMessage) message).text())));
             }
         }
-        giveToLastReply(visible, recalled);
+        close(visible, asked);
         int end = before == null ? visible.size() : Math.min(before, visible.size());
         int start = Math.max(0, end - Math.min(size, MAX_LIMIT));
-        return new SessionMessagesPage(memoryId, List.copyOf(visible.subList(start, end)),
+        return new SessionMessagesPage(memoryId, marked(visible.subList(start, end)),
                 start > 0 ? start : null, compacted, stored.size() >= retentionCap);
     }
 
-    /** A turn with tool calls can say something before each of them. The facts go with its last words. */
-    private static void giveToLastReply(List<SessionMessage> visible, List<String> recalled) {
-        if (!recalled.isEmpty() && !visible.isEmpty() && "assistant".equals(visible.getLast().role())) {
-            visible.set(visible.size() - 1, new SessionMessage("assistant", visible.getLast().text(), recalled));
+    /** The messages of this turn, or none when the conversation does not hold a reply of it. */
+    public List<ChatMessage> answeredTurn(String memoryId, String turnId) {
+        List<ChatMessage> turn = new ArrayList<>();
+        for (ChatMessage message : store.getMessages(memoryId)) {
+            if (message instanceof UserMessage user) {
+                if (!turn.isEmpty()) {
+                    break;
+                }
+                if (TurnId.of(user).filter(turnId::equals).isPresent()) {
+                    turn.add(user);
+                }
+            } else if (!turn.isEmpty()) {
+                turn.add(message);
+            }
         }
+        return turn.stream().anyMatch(SessionTranscript::saysSomething) ? turn : List.of();
+    }
+
+    /** A turn with tool calls can say something before each of them. What belongs to the turn goes with its last words. */
+    private static void close(List<SessionMessage> visible, UserMessage asked) {
+        if (asked != null && !visible.isEmpty() && "assistant".equals(visible.getLast().role())) {
+            visible.set(visible.size() - 1,
+                    visible.getLast().closing(RecalledFacts.of(asked), TurnId.of(asked).orElse(null)));
+        }
+    }
+
+    /** The history is worth showing also when the marks cannot be read. */
+    private List<SessionMessage> marked(List<SessionMessage> page) {
+        List<String> turns = page.stream().map(SessionMessage::turnId).filter(Objects::nonNull).toList();
+        Map<String, ReplyFeedback> marks;
+        try {
+            marks = turns.isEmpty() ? Map.of() : feedback.findAll(turns);
+        } catch (RuntimeException e) {
+            Log.warnf(e, "Could not read the feedback on replies");
+            marks = Map.of();
+        }
+        List<SessionMessage> messages = new ArrayList<>(page);
+        Map<String, ReplyFeedback> found = marks;
+        messages.replaceAll(message -> message.turnId() == null || !found.containsKey(message.turnId()) ? message
+                : message.with(FeedbackView.of(found.get(message.turnId()))));
+        return List.copyOf(messages);
+    }
+
+    private static boolean saysSomething(ChatMessage message) {
+        return message instanceof AiMessage assistant && assistant.text() != null && !assistant.text().isBlank();
     }
 
     private static String userText(UserMessage user) {

@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -23,6 +24,7 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownDurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownEpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownOwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
@@ -95,6 +97,13 @@ public class CognitionStoreSelector {
     @ApplicationScoped
     DurableTaskStateStore durableTaskState(Instance<MarkdownDurableTaskStateStore> markdown,
             Instance<PgDurableTaskStateStore> postgres, Instance<HybridDurableTaskStateStore> hybrid) {
+        return pick(markdown, postgres, hybrid);
+    }
+
+    @Produces
+    @ApplicationScoped
+    FeedbackStore feedback(Instance<MarkdownFeedbackStore> markdown, Instance<PgFeedbackStore> postgres,
+            Instance<HybridFeedbackStore> hybrid) {
         return pick(markdown, postgres, hybrid);
     }
 

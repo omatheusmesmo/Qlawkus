@@ -10,6 +10,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.input.PromptTemplate;
+import dev.langchain4j.rag.AugmentationResult;
 import dev.langchain4j.rag.DefaultRetrievalAugmentor;
 import dev.langchain4j.rag.RetrievalAugmentor;
 import dev.langchain4j.rag.content.injector.ContentInjector;
@@ -17,6 +18,8 @@ import dev.langchain4j.rag.content.injector.DefaultContentInjector;
 import dev.langchain4j.rag.content.retriever.ContentRetriever;
 import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
+import dev.omatheusmesmo.qlawkus.agent.TurnId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredContentRetriever;
@@ -79,7 +82,7 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
         } else {
             retriever = query -> List.of();
         }
-        return DefaultRetrievalAugmentor.builder()
+        RetrievalAugmentor recall = DefaultRetrievalAugmentor.builder()
                 .contentRetriever(new BestEffortRetriever(new QuestionRetriever(new OutsideMemoryRetriever(new FactIdRetriever(
                         new MeteredContentRetriever(new WorkerScopedRetriever(new ExpiredFactFilter(retriever),
                                 Arc.container().instance(WorkerMemoryPolicy.class).get()),
@@ -88,5 +91,13 @@ public class ActiveMemoryAugmentor implements Supplier<RetrievalAugmentor> {
                 .contentInjector(
                         (contents, message) -> RecalledFacts.keepOn(MEMORY_INJECTOR.inject(contents, message), contents))
                 .build();
+        return request -> named(recall.augment(request), request.metadata().chatMemoryId());
+    }
+
+    /** Every message that starts a turn passes here, with or without facts, so here it also gets the id of the turn. */
+    private static AugmentationResult named(AugmentationResult result, Object conversation) {
+        return AgentTurn.forConversation(conversation == null ? null : conversation.toString())
+                .map(turn -> new AugmentationResult(TurnId.keepOn(result.chatMessage(), turn.id()), result.contents()))
+                .orElse(result);
     }
 }

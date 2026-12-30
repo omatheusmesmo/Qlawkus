@@ -22,6 +22,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.DurableTaskStateStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.OwnerChatStore;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -48,7 +49,8 @@ class JournalHealthTest {
         check = new CognitionReadinessCheck(mock(SoulStore.class), mock(UserProfileStore.class), mock(SkillStore.class),
                 mock(WorkingMemoryStore.class), mock(FactStore.class), mock(EpisodicStore.class),
                 mock(ScheduledTaskStore.class), mock(OwnerChatStore.class), mock(SessionStore.class),
-                mock(DurableTaskStateStore.class), skillsConfig, mock(ApprovalStore.class), days);
+                mock(DurableTaskStateStore.class), mock(FeedbackStore.class), skillsConfig, mock(ApprovalStore.class),
+                days);
     }
 
     @Test

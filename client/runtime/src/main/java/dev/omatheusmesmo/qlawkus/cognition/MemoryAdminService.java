@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
+import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
@@ -38,12 +39,15 @@ public class MemoryAdminService {
     private final FactStore factStore;
     private final EpisodicStore episodicStore;
     private final WorkingMemoryStore workingMemoryStore;
+    private final FeedbackStore feedbackStore;
 
     @Inject
-    public MemoryAdminService(FactStore factStore, EpisodicStore episodicStore, WorkingMemoryStore workingMemoryStore) {
+    public MemoryAdminService(FactStore factStore, EpisodicStore episodicStore, WorkingMemoryStore workingMemoryStore,
+            FeedbackStore feedbackStore) {
         this.factStore = factStore;
         this.episodicStore = episodicStore;
         this.workingMemoryStore = workingMemoryStore;
+        this.feedbackStore = feedbackStore;
     }
 
     public MemorySummary getMemorySummary() {
@@ -138,6 +142,7 @@ public class MemoryAdminService {
         long embeddings = factStore.purgeAll();
         episodicStore.purgeAll();
         workingMemoryStore.purgeAll();
-        Log.infof("Purged all memory: %d embeddings, journals, chat messages", embeddings);
+        feedbackStore.purgeAll();
+        Log.infof("Purged all memory: %d embeddings, journals, chat messages, feedback", embeddings);
     }
 }

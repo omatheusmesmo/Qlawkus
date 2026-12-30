@@ -48,7 +48,8 @@ public class PgWriteProbe {
         ACTIVITY_LOG("activity_log", "INSERT", "DELETE"),
         SESSION("session", "INSERT", "UPDATE"),
         SESSION_BINDING("session_binding", "INSERT", "DELETE"),
-        SESSION_TASK_STATE("session_task_state", "INSERT", "UPDATE", "DELETE");
+        SESSION_TASK_STATE("session_task_state", "INSERT", "UPDATE", "DELETE"),
+        REPLY_FEEDBACK("reply_feedback", "INSERT", "UPDATE", "DELETE");
 
         final String name;
         final List<String> privileges;

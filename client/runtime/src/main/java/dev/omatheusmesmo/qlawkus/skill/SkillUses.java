@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -49,6 +50,15 @@ public class SkillUses {
     /** Counts once each skill that the messages of a finished turn show was followed. */
     public void recordFollowed(List<ChatMessage> turn) {
         followed(turn).stream().filter(name -> skills.get(name).isPresent()).forEach(this::record);
+    }
+
+    /** The skills whose instructions these messages loaded, followed or not. */
+    public Set<String> loaded(List<ChatMessage> turn) {
+        return turn.stream().filter(AiMessage.class::isInstance).map(AiMessage.class::cast)
+                .flatMap(answer -> answer.toolExecutionRequests().stream())
+                .filter(call -> VIEW_TOOL.equals(call.name()) && argument(call, "script").isEmpty())
+                .map(call -> argument(call, "name")).filter(name -> skills.get(name).isPresent())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /**
