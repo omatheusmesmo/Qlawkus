@@ -83,6 +83,18 @@ A procedure spread over several messages is kept when you ask for it, or when th
 
 NOTE: Up to release 0.12 auto-distillation was on by default, saved a new skill without looking at the ones that exist, and had no daily limit. Skills it kept then stay as they are: delete the ones you do not need on the Skills page of the console.
 
+=== What a skill may not hold
+
+A skill has to work the next time too, so the agent cannot save one, through its tool or by distillation, with text that only works once or only for you:
+
+* a number of 17 digits or more, such as the id of a chat or a message;
+* a calendar date with its year, except the one that names the version of an API;
+* an email address, except under a reserved domain such as `example.com`;
+* a web address with a login, or with a value of 20 characters or more in its query;
+* a secret: one that is configured, or text in the shape of a key.
+
+A placeholder such as `<channel-id>`, `$TOKEN` or `+{city}+` passes. The agent is told the reason, so it can write the skill again. A skill you edit yourself, one you install, and the scripts of a skill are not checked.
+
 == Lifecycle
 
 A skill counts as used in two cases:

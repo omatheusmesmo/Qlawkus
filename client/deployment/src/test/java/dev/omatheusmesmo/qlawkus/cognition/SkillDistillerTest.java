@@ -67,7 +67,8 @@ class SkillDistillerTest {
             prompts.add(call.getArgument(0));
             return answers.remove();
         });
-        distiller = new SkillDistiller(model, skills, bundled, new OutsideContent(new ToolAccessRegistry(List.of())));
+        distiller = new SkillDistiller(model, skills, bundled, new OutsideContent(new ToolAccessRegistry(List.of())),
+                SkillGuards.withoutSecrets());
     }
 
     @Test
@@ -207,6 +208,18 @@ class SkillDistillerTest {
 
         assertEquals(DIGEST, skills.get("post-digest").orElseThrow());
         assertEquals(List.of("post-digest"), ownNames());
+    }
+
+    @Test
+    void aStepThatOnlyWorksOnceIsNotKept() {
+        answers.add(newSkill("post-digest").replace("1. Do", "1. Post to 123456789012345678, then do"));
+        assertEquals(Outcome.REFUSED, distiller.distill(TURN));
+        assertEquals(List.of(), ownNames());
+
+        skills.save(DIGEST);
+        answers.addAll(List.of("UPDATE: post-digest", IMPROVED + " on 2026-08-20"));
+        assertEquals(Outcome.REFUSED, distiller.distill(TURN));
+        assertEquals(DIGEST, skills.get("post-digest").orElseThrow());
     }
 
     @Test

@@ -80,7 +80,8 @@ class SkillExtractorInputTest {
         });
         observer = new SkillExtractorObserver(config, turnGates, TOOLS,
                 new ExtractionBudget(3, source.withZone(ZoneOffset.UTC)),
-                new SkillDistiller(chatModel, mock(SkillStore.class), new BundledSkills(List.of()), new OutsideContent(TOOLS)),
+                new SkillDistiller(chatModel, mock(SkillStore.class), new BundledSkills(List.of()), new OutsideContent(TOOLS),
+                        SkillGuards.withoutSecrets()),
                 new AgentMeters(registry));
     }
 

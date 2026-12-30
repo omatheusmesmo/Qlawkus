@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import io.quarkus.logging.Log;
@@ -38,6 +39,8 @@ public class SkillDistiller {
         UNCHANGED,
         /** The turn belongs to a skill that is not the agent's to change. */
         PROTECTED,
+        /** The model wrote something that only works once or only here. */
+        REFUSED,
         INVALID,
         BUSY,
         FAILED;
@@ -100,13 +103,16 @@ public class SkillDistiller {
     private final SkillStore skillStore;
     private final BundledSkills bundled;
     private final OutsideContent outside;
+    private final SkillContentGuard guard;
 
     @Inject
-    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, BundledSkills bundled, OutsideContent outside) {
+    public SkillDistiller(ChatModel chatModel, SkillStore skillStore, BundledSkills bundled, OutsideContent outside,
+            SkillContentGuard guard) {
         this.chatModel = chatModel;
         this.skillStore = skillStore;
         this.bundled = bundled;
         this.outside = outside;
+        this.guard = guard;
     }
 
     /** Distills the last turn of {@code messages}. */
@@ -153,6 +159,11 @@ public class SkillDistiller {
     }
 
     private Outcome save(Skill skill, boolean fromOutside, Outcome outcome) {
+        Optional<String> refusal = guard.refusal(skill);
+        if (refusal.isPresent()) {
+            Log.infof("Skill not distilled (%s): %s", skill.name(), refusal.get());
+            return Outcome.REFUSED;
+        }
         skillStore.save(fromOutside ? new Skill(skill.name(), skill.description(), OutsideMarks.onSkill(skill.body())) : skill);
         Log.infof("Skill distilled (%s): %s", outcome.tag(), skill.name());
         return outcome;
