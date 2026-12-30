@@ -66,6 +66,11 @@ class MemoryDiagnosticsMarkdownTest {
 
         MarkdownFactStore reloaded = new MarkdownFactStore(factsRoot.toString(), model, JsonMapper.builder().build());
         reloaded.load();
+        DiagnosticLine starting = new MemoryDiagnostics(reloaded, AgentMeters.disabled()).lines().getFirst();
+        assertEquals(DiagnosticLine.Severity.OK, starting.severity());
+        assertEquals("facts=2 indexed=1 indexing=1", starting.summary());
+
+        reloaded.indexMissing();
         DiagnosticLine line = new MemoryDiagnostics(reloaded, AgentMeters.disabled()).lines().getFirst();
 
         assertEquals(DiagnosticLine.Severity.DEGRADED, line.severity());

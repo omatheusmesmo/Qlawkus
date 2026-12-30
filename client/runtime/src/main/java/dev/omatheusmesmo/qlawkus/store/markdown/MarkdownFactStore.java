@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -64,9 +65,8 @@ import tools.jackson.databind.ObjectMapper;
  * <p>
  * A fact whose content exceeds the embedding model's token limit is split into overlapping
  * segments by {@link FactChunker}; each segment is embedded under the entry id
- * {@code <factHash>#<chunkIndex>}, so one {@code .md} file maps to N in-memory vectors. This keeps
- * {@code load()} from crashing on an oversized fact (it is a {@code @PostConstruct}) and mirrors the
- * pgvector backend's chunking.
+ * {@code <factHash>#<chunkIndex>}, so one {@code .md} file maps to N in-memory vectors. This mirrors
+ * the pgvector backend's chunking.
  */
 @ApplicationScoped
 @DefaultBean
@@ -84,7 +84,8 @@ public class MarkdownFactStore implements FactStore {
     private final Map<String, String> idsByHash = new ConcurrentHashMap<>();
     private final Map<String, Object> pendingWrites = new HashMap<>();
     private final Set<String> refusedFactIds = ConcurrentHashMap.newKeySet();
-    private volatile boolean indexing;
+    private final AtomicBoolean indexing = new AtomicBoolean();
+    private volatile boolean firstRunPending;
     private volatile String lastFailure;
 
     @ConfigProperty(name = "qlawkus.embedding.vector-size")
@@ -127,61 +128,59 @@ public class MarkdownFactStore implements FactStore {
     }
 
     /**
-     * Rebuilds the in-process embedding index from the {@code .md} files, re-embedding only segments
-     * absent from the JSON cache. Runs automatically as the CDI {@code @PostConstruct}; also callable
-     * directly when the store is constructed outside the container (tests).
+     * Rebuilds the in-process index from the {@code .md} files and the vectors in the JSON cache. Runs automatically as
+     * the CDI {@code @PostConstruct}; also callable directly when the store is constructed outside the container (tests).
      *
      * <p>
-     * A fact whose embedding fails is skipped whole, with a warning, instead of failing the load: a
-     * {@code @PostConstruct} that throws leaves every caller of the fact store failing, and an embedding
-     * model change re-embeds every fact here at once. The skipped fact was never cached, so
-     * {@link #indexMissing} or the next boot retries it.
+     * It never asks the embedding model anything: whoever reads facts first waits for it, and with the provider down
+     * each fact would cost a whole round of retries. A fact with no usable vector waits for {@link #indexMissing}, which
+     * {@code FactIndexJob} calls right after the start.
      */
     @PostConstruct
     public void load() {
-        indexing = true;
         store.removeAll();
         indexedFacts.clear();
         idsByHash.clear();
         unindexedFacts.clear();
         refusedFactIds.clear();
         lastFailure = null;
-        try {
-            Map<String, float[]> cache = files.loadCache();
-            // Only a standalone store without injected provider settings has to ask the model.
-            int dimension = configuredDimension > 0 || cache.isEmpty() ? configuredDimension : embeddingModel.dimension();
-            Map<String, float[]> refreshed = new LinkedHashMap<>();
-            boolean changed = false;
-            for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
-                rememberOtherName(fact);
-                List<Map.Entry<FactChunker.Chunk, Embedding>> embedded = new ArrayList<>();
-                try {
-                    var chunks = chunker.chunk(fact.content(), fact.metadata());
-                    // Before chunk text was part of the key, #0 could be only the opening of a longer fact.
-                    boolean legacySplit = chunks.size() == 1 && cache.containsKey(entryId(fact.id(), 1));
-                    for (FactChunker.Chunk chunk : chunks) {
-                        float[] vector = legacySplit ? null : cache.get(cacheKey(fact.id(), chunk));
-                        if (vector != null && (dimension == 0 || vector.length == dimension)) {
-                            embedded.add(Map.entry(chunk, Embedding.from(vector)));
-                        } else {
-                            embedded.add(Map.entry(chunk, embeddingModel.embed(chunk.text()).content()));
-                            changed = true;
-                        }
-                    }
-                } catch (RuntimeException e) {
-                    Log.warnf(e, "Could not embed fact %s; it is not retrievable until a retry", fact.id());
-                    markFailed(fact.id(), e);
-                    continue;
-                }
-                index(fact.id(), embedded, refreshed);
+        Map<String, float[]> cache = files.loadCache();
+        Map<String, float[]> kept = new LinkedHashMap<>();
+        for (MarkdownFactFiles.FactRecord fact : files.loadAll()) {
+            rememberOtherName(fact);
+            List<Map.Entry<FactChunker.Chunk, Embedding>> cached = cachedVectors(fact, cache);
+            if (cached.isEmpty()) {
+                unindexedFacts.add(fact.id());
+            } else {
+                index(fact.id(), cached, kept);
             }
-            if (changed || refreshed.size() != cache.size() || files.cacheHasDecimalVectors()) {
-                files.saveCache(refreshed);
-            }
-            Log.infof("Markdown fact store loaded %d segments", refreshed.size());
-        } finally {
-            indexing = false;
         }
+        firstRunPending = !unindexedFacts.isEmpty();
+        // Written again also when a fact has no vector: a line cut short by a crash hides the ones added after it.
+        if (firstRunPending || kept.size() != cache.size() || files.cacheHasDecimalVectors()) {
+            files.saveCache(kept);
+        }
+        Log.infof("Markdown fact store loaded %d segments, %d facts wait for their embeddings", kept.size(),
+                unindexedFacts.size());
+    }
+
+    /** Every segment of the fact with its vector, or nothing when one of them is missing or has another length. */
+    private List<Map.Entry<FactChunker.Chunk, Embedding>> cachedVectors(MarkdownFactFiles.FactRecord fact,
+            Map<String, float[]> cache) {
+        var chunks = chunker.chunk(fact.content(), fact.metadata());
+        // Before chunk text was part of the key, #0 could be only the opening of a longer fact.
+        if (chunks.size() == 1 && cache.containsKey(entryId(fact.id(), 1))) {
+            return List.of();
+        }
+        List<Map.Entry<FactChunker.Chunk, Embedding>> cached = new ArrayList<>();
+        for (FactChunker.Chunk chunk : chunks) {
+            float[] vector = cache.get(cacheKey(fact.id(), chunk));
+            if (vector == null || (configuredDimension > 0 && vector.length != configuredDimension)) {
+                return List.of();
+            }
+            cached.add(Map.entry(chunk, Embedding.from(vector)));
+        }
+        return cached;
     }
 
     @Override
@@ -208,6 +207,18 @@ public class MarkdownFactStore implements FactStore {
 
     @Override
     public long indexMissing() {
+        if (!indexing.compareAndSet(false, true)) {
+            return 0;
+        }
+        try {
+            return indexWaiting();
+        } finally {
+            firstRunPending = false;
+            indexing.set(false);
+        }
+    }
+
+    private long indexWaiting() {
         long indexed = 0;
         for (String id : List.copyOf(unindexedFacts)) {
             MarkdownFactFiles.FactRecord fact;
@@ -567,7 +578,7 @@ public class MarkdownFactStore implements FactStore {
         long indexed = indexedFacts.size();
         long unindexed = unindexedFacts.size();
         boolean empty = unindexed == 0;
-        return new IndexStatus(indexed + unindexed, indexed, unindexed, indexing,
+        return new IndexStatus(indexed + unindexed, indexed, unindexed, !empty && (firstRunPending || indexing.get()),
                 empty ? 0 : refusedFactIds.size(), empty ? null : lastFailure);
     }
 

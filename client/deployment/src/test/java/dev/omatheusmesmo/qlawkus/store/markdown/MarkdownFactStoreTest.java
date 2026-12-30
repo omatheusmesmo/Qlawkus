@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -33,6 +34,7 @@ import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
+import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -56,10 +58,106 @@ class MarkdownFactStoreTest {
         return Map.of("source", source.value());
     }
 
+    /** A store as it is once the first run after a start has given every fact its vector. */
     private MarkdownFactStore freshStore(EmbeddingModel model) {
         MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), model, JSON);
         store.load();
+        store.indexMissing();
         return store;
+    }
+
+    /** The first caller of any bean that reads facts waits for the load, so a slow provider must not be in it. */
+    @Test
+    void loadingAsksTheModelNothing() {
+        factFile("the sky is blue");
+        FakeEmbeddingModel model = new FakeEmbeddingModel();
+        MarkdownFactStore store = new MarkdownFactStore(tempDir.toString(), model, JSON);
+
+        store.load();
+
+        assertEquals(0, model.embedCalls);
+        assertEquals(1, store.list(FactQuery.first()).total());
+        assertEquals(new FactStore.IndexStatus(1, 0, 1, true, 0, null), store.indexStatus());
+
+        assertEquals(1, store.indexMissing());
+        assertEquals(List.of("the sky is blue"), store.search("the sky is blue", 1, 0.9));
+        assertEquals(new FactStore.IndexStatus(1, 1, 0, false, 0, null), store.indexStatus());
+    }
+
+    @Test
+    void aModelThatIsDownAtStartCostsOneAttemptAndNotOnePerFact() {
+        for (int i = 0; i < 5; i++) {
+            factFile("fact " + i);
+        }
+        var model = new OutageModel();
+
+        MarkdownFactStore store = freshStore(model);
+
+        assertEquals(2, model.embedCalls, "one fact and one check");
+        assertEquals(new FactStore.IndexStatus(5, 0, 5, false, 0, "IllegalStateException"), store.indexStatus());
+    }
+
+    @Test
+    void theLengthOfAVectorIsNeverAskedOfTheModel() {
+        factFile("the sky is blue");
+        freshStore(new FakeEmbeddingModel());
+        MarkdownFactStore reopened = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel() {
+            @Override
+            public int dimension() {
+                throw new IllegalStateException("embedding provider is down");
+            }
+        }, JSON);
+
+        assertDoesNotThrow(reopened::load);
+
+        assertEquals(1, reopened.indexStatus().indexed());
+    }
+
+    @Test
+    void aRunCutShortKeepsTheVectorsItPaidFor() {
+        factFile("the sky is blue");
+        factFile("cats enjoy fish");
+        factFile("a poison fact the provider refuses");
+        freshStore(new FakeEmbeddingModel(32, "poison"));
+
+        FakeEmbeddingModel reader = new FakeEmbeddingModel();
+        MarkdownFactStore reopened = new MarkdownFactStore(tempDir.toString(), reader, JSON);
+        reopened.load();
+
+        assertEquals(2, reopened.indexStatus().indexed());
+        assertEquals(0, reader.embedCalls);
+    }
+
+    @Test
+    void factsAreReadWhileTheyAreIndexedAndASecondRunLeavesTheFirstAlone() throws Exception {
+        factFile("the sky is blue");
+        var embedding = new CountDownLatch(1);
+        var answer = new CountDownLatch(1);
+        var store = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                embedding.countDown();
+                try {
+                    assertTrue(answer.await(20, TimeUnit.SECONDS));
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return super.embedAll(segments);
+            }
+        }, JSON);
+        store.load();
+        try (ExecutorService threads = Executors.newSingleThreadExecutor()) {
+            Future<Long> run = threads.submit(store::indexMissing);
+            assertTrue(embedding.await(20, TimeUnit.SECONDS));
+
+            assertEquals(1, store.list(FactQuery.first()).total());
+            assertEquals(0, store.indexMissing());
+            assertTrue(store.indexStatus().indexing(), "the first run is still going on");
+
+            answer.countDown();
+            assertEquals(1, run.get(20, TimeUnit.SECONDS));
+        }
+        assertFalse(store.indexStatus().indexing());
     }
 
     /**
@@ -76,19 +174,18 @@ class MarkdownFactStoreTest {
         FakeEmbeddingModel successor = new FakeEmbeddingModel(48);
         MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), successor, "model-b", JSON);
         after.load();
+        after.indexMissing();
 
         assertEquals(1, successor.embedCalls, "the cached vector belongs to another model");
         assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "and the fact is still found");
     }
 
     /**
-     * A model change re-embeds every fact at load, which makes one provider error far more likely to
-     * land there. It must cost that fact, not the store: a load that throws leaves every caller of the
-     * fact store failing, while a skipped fact is simply retried at the next boot, since it was never
-     * cached.
+     * A model change embeds every fact again, which makes one provider error far more likely to land
+     * there. It must cost that fact and not the others: it is tried again later, since it was never cached.
      */
     @Test
-    void aFactThatFailsToEmbedAtLoadIsSkippedRatherThanFailingTheStore() {
+    void aFactThatFailsToEmbedAfterAModelChangeDoesNotKeepTheOthersWaiting() {
         MarkdownFactStore before = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(), "model-a", JSON);
         before.load();
         before.store("the owner keeps bees on the roof", source(MemorySource.REMEMBER_TOOL));
@@ -97,8 +194,10 @@ class MarkdownFactStoreTest {
         MarkdownFactStore after = new MarkdownFactStore(tempDir.toString(), new FakeEmbeddingModel(48, "poison"),
                 "model-b", JSON);
 
-        assertDoesNotThrow(after::load, "one fact the provider refuses must not take down the store");
-        assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "the other facts still load");
+        after.load();
+        assertDoesNotThrow(after::indexMissing);
+
+        assertFalse(after.search("bees on the roof", 5, 0.0).isEmpty(), "the other facts are found");
     }
 
     @Test
@@ -151,6 +250,8 @@ class MarkdownFactStoreTest {
         factFile("the sky is blue");
         freshStore(new FakeEmbeddingModel());
         Path cache = tempDir.resolve(".embeddings.json");
+        MarkdownFactFiles files = new MarkdownFactFiles(tempDir, JSON);
+        files.saveCache(files.loadCache());
         String whole = Files.readString(cache);
         for (String cut : List.of("", whole.substring(0, whole.length() / 2))) {
             Files.writeString(cache, cut);
@@ -158,7 +259,9 @@ class MarkdownFactStoreTest {
             MarkdownFactStore reopened = assertDoesNotThrow(() -> freshStore(new FakeEmbeddingModel()));
 
             assertEquals(List.of("the sky is blue"), reopened.search("the sky is blue", 1, 0.0));
-            assertEquals(whole, Files.readString(cache));
+            FakeEmbeddingModel reader = new FakeEmbeddingModel();
+            freshStore(reader);
+            assertEquals(0, reader.embedCalls, "the rebuilt cache can be read again");
         }
     }
 
@@ -237,8 +340,10 @@ class MarkdownFactStoreTest {
         writer.store("Meet in London.", source(MemorySource.REMEMBER_TOOL));
         var reader = new FakeEmbeddingModel(16);
         var reopened = new MarkdownFactStore(tempDir.toString(), reader, "model-a", JSON);
+        reopened.configuredDimension = 16;
 
         reopened.load();
+        reopened.indexMissing();
 
         assertEquals(1, reader.embedCalls);
         assertEquals(List.of("Meet in London."), reopened.search("Meet in London.", 1, 0.99));
@@ -298,6 +403,7 @@ class MarkdownFactStoreTest {
         var reopened = new MarkdownFactStore(tempDir.toString(), reader, chunker, JSON);
 
         reopened.load();
+        reopened.indexMissing();
 
         String first = chunker.chunk(text, Map.of()).getFirst().text();
         assertTrue(reader.embedCalls > 0);
@@ -418,6 +524,10 @@ class MarkdownFactStoreTest {
 
         assertEquals(1, reader.embedCalls);
         assertEquals(List.of("cats enjoy fish"), reloaded.search("cats enjoy fish", 1, 0.9));
+
+        FakeEmbeddingModel next = new FakeEmbeddingModel();
+        freshStore(next);
+        assertEquals(0, next.embedCalls, "the vector computed again is not lost behind the damaged line");
     }
 
     @Test

@@ -51,7 +51,7 @@ A fact is named after the SHA-256 of its text, which is also how a repeated fact
 
 === Re-embedding after a model change
 
-On Markdown, a restart reuses cached vectors only when the model name, vector length and segment text still match. Editing a fact in place or changing the chunk boundaries refreshes the affected segments. Older caches for multi-segment facts need one rebuild, even if the whole fact now fits in one segment. A fully cached application can still start offline.
+On Markdown, a restart reuses cached vectors only when the model name, vector length and segment text still match. Editing a fact in place or changing the chunk boundaries refreshes the affected segments. Older caches for multi-segment facts need one rebuild, even if the whole fact now fits in one segment. The start never waits for the embedding model: the facts are read from their files, and the ones with no usable vector are embedded in the background right after it. Until then such a fact can be listed, read and deleted, and the search by meaning does not find it. With the provider down the application starts just as fast, and the missing vectors are tried again every 10 minutes.
 
 When the embedding model or its dimension changes, the Postgres backends clear the vectors that no longer match and rebuild them from the stored text after boot. A row without a vector is not retrieved until it is rebuilt. A temporary failure of the provider (a timeout, a `5xx`, a rate limit) stops the run, and it resumes 10 minutes later. A fact saved while the provider is down is kept the same way, as rows without a vector, and so is one that <<_switching_backends_reconcile_and_migrate,reconcile>> copies from the files.
 

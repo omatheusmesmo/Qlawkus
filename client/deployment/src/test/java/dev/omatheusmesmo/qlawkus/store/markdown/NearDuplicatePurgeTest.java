@@ -133,6 +133,7 @@ class NearDuplicatePurgeTest {
         }
         var store = new MarkdownFactStore(tempDir.toString(), new ScriptedEmbeddingModel(), JSON);
         store.load();
+        store.indexMissing();
 
         assertEquals(1, store.reviewDuplicates(MAX_DISTANCE,
                 DuplicateReview.unlimited(new PassThroughDuplicateJudge()::sameFact)));

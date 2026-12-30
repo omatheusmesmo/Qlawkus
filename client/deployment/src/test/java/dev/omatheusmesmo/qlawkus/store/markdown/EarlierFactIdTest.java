@@ -126,6 +126,7 @@ class EarlierFactIdTest {
     private MarkdownFactStore open(EmbeddingModel model) {
         MarkdownFactStore store = new MarkdownFactStore(root.toString(), model, JSON);
         store.load();
+        store.indexMissing();
         return store;
     }
 
