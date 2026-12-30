@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.util.Optional;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -10,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillContentGuard;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import io.quarkus.logging.Log;
 
@@ -26,12 +29,15 @@ public class ManageSkillTool {
 
     private final AgentDeliveryContext delivery;
     private final OutsideContent outside;
+    private final SkillContentGuard guard;
 
     @Inject
-    public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery, OutsideContent outside) {
+    public ManageSkillTool(SkillStore skillStore, AgentDeliveryContext delivery, OutsideContent outside,
+            SkillContentGuard guard) {
         this.skillStore = skillStore;
         this.delivery = delivery;
         this.outside = outside;
+        this.guard = guard;
     }
 
     @Tool("""
@@ -52,9 +58,13 @@ public class ManageSkillTool {
             return "A skill needs a non-empty name.";
         }
         try {
+            String summary = description == null ? "" : description.strip();
             String steps = instructions == null ? "" : instructions;
-            Skill saved = skillStore.save(new Skill(name.strip(),
-                    description == null ? "" : description.strip(),
+            Optional<String> refusal = guard.refusal(new Skill(name.strip(), summary, steps));
+            if (refusal.isPresent()) {
+                return "Not saved: " + refusal.get();
+            }
+            Skill saved = skillStore.save(new Skill(name.strip(), summary,
                     outside.sinceTheOwnerWrote(memoryId).isPresent() ? OutsideMarks.onSkill(steps) : steps));
             return "Saved skill: " + saved.name();
         } catch (RuntimeException e) {

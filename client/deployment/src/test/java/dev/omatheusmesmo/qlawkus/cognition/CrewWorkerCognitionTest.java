@@ -84,7 +84,7 @@ class CrewWorkerCognitionTest {
     @Test
     void aWorkerCannotWriteOrDeleteASkill() {
         InMemorySkillStore store = new InMemorySkillStore();
-        ManageSkillTool tool = new ManageSkillTool(store, delivery, null);
+        ManageSkillTool tool = new ManageSkillTool(store, delivery, null, SkillGuards.withoutSecrets());
 
         assertTrue(tool.createOrUpdateSkill("from-worker", "d", "b", WORKER).startsWith("Not run"));
         assertTrue(tool.deleteSkill("from-worker").startsWith("Not run"));
