@@ -20,6 +20,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
+import dev.langchain4j.model.output.FinishReason;
 import dev.omatheusmesmo.qlawkus.model.ModelTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -143,8 +144,9 @@ class SpecialistRunner {
             var response = model(definition.model()).chat(request);
             var usage = response.tokenUsage();
             Integer tokens = usage == null ? null : usage.totalTokenCount();
-            if (usage != null && ((tokens != null && tokens > config.maxReportedTokens())
-                    || (usage.outputTokenCount() != null && usage.outputTokenCount() > outputLimit))) {
+            if (response.finishReason() == FinishReason.LENGTH
+                    || usage != null && ((tokens != null && tokens > config.maxReportedTokens())
+                            || (usage.outputTokenCount() != null && usage.outputTokenCount() > outputLimit))) {
                 return new Result(definition.id(), Status.TOKEN_LIMIT, "", tokens);
             }
             var message = response.aiMessage();

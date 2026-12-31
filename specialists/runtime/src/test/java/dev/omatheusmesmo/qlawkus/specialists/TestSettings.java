@@ -9,7 +9,7 @@ record TestSettings(List<SpecialistsConfig.Tier> allowedModels, SpecialistsConfi
         SpecialistsConfig.CrewSettings crew) implements SpecialistsConfig {
 
     static TestSettings of(SpecialistsConfig.Tier... tiers) {
-        return new TestSettings(List.of(tiers), () -> true, 5, 1_024, 16_384, 6_144, 16_000,
+        return new TestSettings(List.of(tiers), () -> true, 5, 5_120, 16_384, 6_144, 16_000,
                 CrewFixtures.settings(true, 4, 2, Duration.ofMinutes(10), 4000, 20));
     }
 

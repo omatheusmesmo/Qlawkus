@@ -25,6 +25,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
+import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import tools.jackson.databind.json.JsonMapper;
@@ -95,6 +96,19 @@ class SpecialistRunnerTest {
         assertEquals(SpecialistRunner.Status.TOKEN_LIMIT, run(runner, "The release notes."));
     }
 
+    @Test
+    void anAnswerCutAtTheOutputLimitIsNeverTakenForAWholeOne() {
+        var runner = runner(catalog(SpecialistsConfig.Tier.DEFAULT));
+        standard.finish = FinishReason.LENGTH;
+
+        assertEquals(SpecialistRunner.Status.TOKEN_LIMIT, run(runner, "The release notes."));
+        standard.answer = "";
+        assertEquals(SpecialistRunner.Status.TOKEN_LIMIT, run(runner, "The release notes."));
+
+        standard.finish = FinishReason.STOP;
+        assertEquals(SpecialistRunner.Status.INVALID_RESPONSE, run(runner, "The release notes."));
+    }
+
     private static SpecialistRunner.Status run(SpecialistRunner runner, String snapshot) {
         return runner.run(SpecialistRunner.Pattern.SEQUENCE, List.of("reviewer"), snapshot).getFirst().status();
     }
@@ -131,6 +145,7 @@ class SpecialistRunnerTest {
 
         private String answer;
         private TokenUsage usage;
+        private FinishReason finish;
         private final List<ChatRequest> requests = new ArrayList<>();
 
         Recording(String answer) {
@@ -140,7 +155,8 @@ class SpecialistRunnerTest {
         @Override
         public synchronized ChatResponse doChat(ChatRequest request) {
             requests.add(request);
-            return ChatResponse.builder().aiMessage(AiMessage.from(answer)).tokenUsage(usage).build();
+            return ChatResponse.builder().aiMessage(AiMessage.from(answer)).tokenUsage(usage).finishReason(finish)
+                    .build();
         }
     }
 }

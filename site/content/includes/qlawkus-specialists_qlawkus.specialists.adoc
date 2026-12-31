@@ -78,7 +78,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Requested output token ceiling for each specialist call.
+Requested output token ceiling for each specialist call. A reasoning model spends the same ceiling on its reasoning, so a low one can end the call before the answer starts. An answer cut by it is dropped.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -89,7 +89,7 @@ Environment variable: `+++QLAWKUS_SPECIALISTS_MAX_OUTPUT_TOKENS+++`
 endif::add-copy-button-to-env-var[]
 --
 |int
-|`+++1024+++`
+|`+++5120+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-max-snapshot-bytes]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-max-snapshot-bytes[`+++qlawkus.specialists.max-snapshot-bytes+++`]##
 ifdef::add-copy-button-to-config-props[]
