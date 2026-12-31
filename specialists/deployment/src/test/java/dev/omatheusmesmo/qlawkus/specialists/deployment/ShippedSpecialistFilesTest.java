@@ -85,7 +85,8 @@ class ShippedSpecialistFilesTest {
         refuses("description must hold", role("risk-review", "description: " + "x".repeat(201), BODY));
         refuses("description must be text", role("risk-review", "description: [secret-text]", BODY));
         refuses("has no tools", role("risk-review", "description: Finds risks\ntools: [readFile]", BODY));
-        refuses("tools must be a list", role("risk-review", "description: Finds risks\ntools: readFile", BODY));
+        refuses("has no tools", role("risk-review", "description: Finds risks\ntools: readFile", BODY));
+        refuses("tools must be a list", role("risk-review", "description: Finds risks\ntools: 1", BODY));
         refuses("model must be default", role("risk-review", "description: Finds risks\nmodel: primary", BODY));
         refuses("the instructions must hold", role("risk-review", "description: Finds risks", " "));
         refuses("the instructions must hold", role("risk-review", "description: Finds risks",
