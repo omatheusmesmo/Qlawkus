@@ -96,6 +96,25 @@ The score says how many test answers were right. Each role is asked at least thr
 |15 of 15
 |===
 
+=== Product
+
+[cols="2,4,4,4,1",options="header"]
+|===
+|Role |Purpose |What to give it |What comes back |Score
+
+|`issue-triager`
+|Gives a new bug report or request its first reading
+|The report and, if you have them, the titles of open issues
+|Type, severity with a reason, what is missing, and a matching title
+|15 of 15
+
+|`requirements-analyst`
+|Turns a feature request into criteria that can be tested and the questions that matter
+|The request as written
+|The goal, up to 5 criteria that can be tested, and up to 3 questions
+|15 of 15
+|===
+
 === Data and operations
 
 [cols="2,4,4,4,1",options="header"]
