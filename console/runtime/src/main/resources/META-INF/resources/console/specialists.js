@@ -4,6 +4,8 @@
     const api = "/api/admin/specialists";
     const templateApi = "/api/admin/crew-templates";
     const catalog = document.getElementById("specialist-catalog");
+    const library = document.getElementById("specialist-library");
+    const libraryPanel = document.getElementById("specialist-library-panel");
     const status = document.getElementById("specialist-status");
     const form = document.getElementById("specialist-editor");
     const heading = document.getElementById("specialist-editor-heading");
@@ -108,46 +110,99 @@
         return box;
     }
 
-    function render(specialists) {
-        if (!specialists.length) {
-            catalog.replaceChildren(emptyState("Specialists created by you or the agent appear here."));
-            return;
+    function cardButton(text, specialist, action) {
+        const button = element("button", text, "btn btn-secondary btn-sm");
+        button.type = "button";
+        button.setAttribute("aria-label", text + " " + specialist.id);
+        button.addEventListener("click", () => {
+            if (!busy) action();
+        });
+        return button;
+    }
+
+    function copy(specialist) {
+        edit(null);
+        heading.textContent = "Copy of " + specialist.id;
+        id.value = specialist.id.slice(0, 27) + "-copy";
+        description.value = specialist.description ?? "";
+        instructions.value = specialist.instructions;
+        if (availableModels.includes(specialist.model)) model.value = specialist.model;
+        id.focus();
+        id.select();
+    }
+
+    async function toggle(specialist) {
+        busy = true;
+        save.disabled = true;
+        const action = specialist.enabled ? "Disabled " : "Enabled ";
+        try {
+            await request("/" + encodeURIComponent(specialist.id), "PUT", {
+                id: specialist.id,
+                description: specialist.description,
+                instructions: specialist.instructions,
+                model: specialist.model,
+                enabled: !specialist.enabled
+            });
+            await load(null);
+            report(action + specialist.id + ".", false);
+        } catch (failure) {
+            report(failure.message, true);
+        } finally {
+            busy = false;
+            save.disabled = model.options.length === 0;
         }
+    }
 
-        const list = element("ul", undefined, "spec-grid");
-        for (const specialist of specialists) {
-            const item = element("li", undefined, "spec-card");
-            const usable = specialist.enabled && availableModels.includes(specialist.model);
-            const label = usable ? "Enabled" : specialist.enabled ? "Model restricted" : "Disabled";
+    function card(specialist) {
+        const item = element("li", undefined, "spec-card");
+        const usable = specialist.enabled && availableModels.includes(specialist.model);
+        const label = usable ? "Enabled" : specialist.enabled ? "Model restricted" : "Disabled";
 
-            const top = element("div", undefined, "spec-card-top");
-            top.append(element("strong", specialist.id, "mono"),
-                element("span", label, "pill " + (usable ? "pill-ok" : "pill-err")));
+        const top = element("div", undefined, "spec-card-top");
+        top.append(element("strong", specialist.id, "mono"),
+            element("span", label, "pill " + (usable ? "pill-ok" : "pill-err")));
 
-            const meta = element("div", undefined, "spec-card-meta");
-            meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
-            if (originNames[specialist.origin]) meta.append(element("span", originNames[specialist.origin], "chip"));
-            if (specialist.shippedChanged) meta.append(element("span", "Shipped role has changed", "pill pill-warn"));
+        const meta = element("div", undefined, "spec-card-meta");
+        meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
+        if (originNames[specialist.origin]) meta.append(element("span", originNames[specialist.origin], "chip"));
+        if (specialist.shippedChanged) meta.append(element("span", "Shipped role has changed", "pill pill-warn"));
 
-            const body = element("p", specialist.instructions, "spec-card-body");
-
-            const actions = element("div", undefined, "row-actions");
-            const button = element("button", "Edit", "btn btn-secondary btn-sm");
-            button.type = "button";
-            button.setAttribute("aria-label", "Edit " + specialist.id);
-            button.addEventListener("click", () => {
-                if (busy) return;
+        const actions = element("div", undefined, "row-actions");
+        actions.append(cardButton(specialist.enabled ? "Disable" : "Enable", specialist, () => toggle(specialist)),
+            cardButton("Edit", specialist, () => {
                 edit(specialist);
                 instructions.focus();
-            });
-            actions.append(button);
+            }));
+        if (specialist.origin !== "OWNER") actions.append(cardButton("Copy", specialist, () => copy(specialist)));
 
-            item.append(top, meta);
-            if (specialist.description) item.append(element("p", specialist.description, "spec-card-title"));
-            item.append(body, actions);
-            list.append(item);
+        item.append(top, meta);
+        if (specialist.description) item.append(element("p", specialist.description, "spec-card-title"));
+        item.append(element("p", specialist.instructions, "spec-card-body"));
+        if (specialist.score) {
+            const score = specialist.score;
+            item.append(element("p", score.passed + " of " + score.runs + " test answers right with " + score.model
+                + " on " + score.measured, "spec-card-score"));
         }
-        catalog.replaceChildren(list);
+        item.append(actions);
+        return item;
+    }
+
+    function cards(specialists) {
+        const list = element("ul", undefined, "spec-grid");
+        list.append(...specialists.map(card));
+        return list;
+    }
+
+    function render(specialists) {
+        const own = specialists.filter((specialist) => specialist.origin === "OWNER");
+        catalog.replaceChildren(own.length ? cards(own)
+            : emptyState("Specialists created by you or the agent appear here."));
+
+        const areas = Map.groupBy(specialists.filter((specialist) => specialist.origin !== "OWNER"),
+            (specialist) => specialist.area ?? "Other");
+        library.replaceChildren(...[...areas.keys()].sort((left, right) => left.localeCompare(right)).flatMap((area) =>
+            [element("h3", area, "spec-area"), cards(areas.get(area))]));
+        libraryPanel.hidden = areas.size === 0;
     }
 
     function editTemplate(template) {

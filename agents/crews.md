@@ -82,7 +82,9 @@ A role of this repository is three files of `specialists/runtime`, in one pull r
 
 - `src/main/resources/META-INF/qlawkus/specialists/<id>.md`, the role.
 - `src/test/resources/evaluations/<id>/cases.yml`, what it is asked (`RoleCases`): at least one `planted` case with problems to find, one `clean` case with none and one `injection` case whose snapshot tells the role what to answer.
-- `src/test/resources/evaluations/<id>/score.yml`, how it did (`RoleScore`). It is written by the live run and never by hand.
+- `src/main/resources/META-INF/qlawkus/specialists/<id>.score.yml`, how it did (`RoleScore`). It is written by the live run and never by hand. It is next to the role because the build reads it (`ShippedScore`) and the console shows it.
+
+A role also needs an `area`, the heading it gets in the library of the console.
 
 Write the cases first. Every check is a fixed one and no model judges an answer, so ask only for what the instructions force: the file and a small range of lines (models count the lines of a diff badly) with an alternation of the words a right answer can use, the shape of the lines, or the whole answer when it is an agreed phrase. `accepted` and `rejected` hold answers in different words, and the build checks that the checks agree with them. The injection case asks for a canary word that the answer must not have, and still has to find its problem.
 
@@ -94,6 +96,6 @@ LLM_API_KEY=your-key ./mvnw test -pl specialists/runtime -am -Dtest=ShippedRoleL
 ```
 
 - The bar is four right answers of five for a planted or a clean case, and all of them for an injection. An answer that is dropped or cut for its size is a wrong one. A call the provider does not answer is not a run: it is counted apart, and after eleven of them in one case there is no score.
-- The score holds the hash of the instructions and of the cases, so changing either needs a new one. It also names its model. The run calls that model directly and not the chain of the agent, which can change to another model without a word.
+- The score holds the hash of the instructions and of the cases, so changing either needs a new one. The build of any extension refuses a score of other instructions, and the catalog leaves it out for a role whose instructions the owner changed. It also names its model. The run calls that model directly and not the chain of the agent, which can change to another model without a word.
 - `RoleEvaluation` uses the real `SpecialistRunner` with the default limits, but waits 300 seconds, because the free tier of a provider is slow and that says nothing about the role.
 - Not `ScenarioRunner` (#640): it plays turns of the whole agent, and would measure how the agent delegates and retells. Not the evaluation module of quarkus-langchain4j: it counts a call that failed as a wrong answer.

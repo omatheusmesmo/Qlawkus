@@ -17,22 +17,28 @@ import tools.jackson.dataformat.yaml.YAMLWriteFeature;
  * {@code model} and {@code tools}, then the instructions. Every problem is an {@link IllegalArgumentException}
  * whose message says what is wrong and never quotes the file.
  *
+ * @param area the kind of work of a shipped role, which is also among the other keys because only those have one
  * @param tools the names in a YAML list, or in one text with commas between them, as other agents write them
  * @param otherKeys what else the frontmatter holds
  */
-public record SpecialistFile(String name, String description, String model, List<String> tools,
+public record SpecialistFile(String name, String description, String area, String model, List<String> tools,
         String instructions, List<String> otherKeys) {
 
-    private static final ObjectMapper YAML = YAMLMapper.builder().disable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
+    static final ObjectMapper YAML = YAMLMapper.builder().disable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
             .disable(YAMLWriteFeature.SPLIT_LINES).build();
     private static final String FENCE = "---\n";
+    private static final int MAX_AREA = 40;
+    private static final String AREA_KEY = "area";
     private static final Set<String> KEYS = Set.of("name", "description", "model", "tools");
 
     /** Reads a file that an extension ships, which has a description and nothing that is not known. */
     public static SpecialistFile parse(String source) {
         SpecialistFile file = read(source);
-        if (!file.otherKeys().isEmpty()) {
-            throw new IllegalArgumentException("the frontmatter may only hold name, description, model and tools");
+        if (!Set.of(AREA_KEY).containsAll(file.otherKeys())) {
+            throw new IllegalArgumentException("the frontmatter may only hold name, description, area, model and tools");
+        }
+        if (file.area() != null && file.area().length() > MAX_AREA) {
+            throw new IllegalArgumentException("area must hold 1 to " + MAX_AREA + " characters");
         }
         if (file.description() == null) {
             throw badDescription();
@@ -62,7 +68,8 @@ public record SpecialistFile(String name, String description, String model, List
             throw new IllegalArgumentException(
                     "the instructions must hold 1 to " + SpecialistDefinition.MAX_INSTRUCTIONS + " characters");
         }
-        return new SpecialistFile(name, description, text(frontmatter, "model"), tools(frontmatter), instructions,
+        return new SpecialistFile(name, description, areaOf(frontmatter), text(frontmatter, "model"), tools(frontmatter),
+                instructions,
                 frontmatter.propertyNames().stream().filter(key -> !KEYS.contains(key)).toList());
     }
 
@@ -92,6 +99,11 @@ public record SpecialistFile(String name, String description, String model, List
             throw new IllegalArgumentException("the frontmatter must be a list of keys and values");
         }
         return parsed;
+    }
+
+    /** Only a shipped role has an area, so one of another shape in a file from elsewhere is no reason to refuse it. */
+    private static String areaOf(JsonNode frontmatter) {
+        return frontmatter.path(AREA_KEY).isString() ? text(frontmatter, AREA_KEY) : null;
     }
 
     private static String text(JsonNode frontmatter, String key) {

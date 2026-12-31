@@ -5,8 +5,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** A role an extension ships in {@code META-INF/qlawkus/specialists/<id>.md}. */
-public record ShippedSpecialist(String id, String description, String instructions) {
+/**
+ * A role an extension ships in {@code META-INF/qlawkus/specialists/<id>.md}.
+ *
+ * @param area the kind of work it belongs to, or null
+ * @param score how it did when it was measured, or null
+ */
+public record ShippedSpecialist(String id, String description, String instructions, String area, ShippedScore score) {
 
     SpecialistDefinition definition() {
         return new SpecialistDefinition(id, instructions, SpecialistsConfig.Tier.DEFAULT, true, description, null);

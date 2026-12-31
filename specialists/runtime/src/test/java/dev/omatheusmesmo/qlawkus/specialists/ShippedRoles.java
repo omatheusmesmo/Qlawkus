@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * The roles this module ships and what was measured of each one. The cases and the score are test resources, so they
- * never enter the artifact.
+ * The roles this module ships and what was measured of each one. The cases are test resources, so they
+ * never enter the artifact. The score is next to the role, because the console shows it.
  */
 record ShippedRoles(Path roles, Path evaluations) {
 
@@ -22,7 +22,7 @@ record ShippedRoles(Path roles, Path evaluations) {
     List<ShippedSpecialist> all() {
         return names(roles).stream().filter(name -> name.endsWith(".md")).map(name -> {
             var file = SpecialistFile.parse(text(roles.resolve(name)));
-            return new ShippedSpecialist(file.name(), file.description(), file.instructions());
+            return new ShippedSpecialist(file.name(), file.description(), file.instructions(), file.area(), null);
         }).toList();
     }
 
@@ -36,14 +36,20 @@ record ShippedRoles(Path roles, Path evaluations) {
         List<ShippedSpecialist> shipped = all();
         names(evaluations).stream().filter(name -> shipped.stream().noneMatch(role -> role.id().equals(name)))
                 .forEach(name -> problems.add(name + ": there is an evaluation and no such role"));
+        names(roles).stream().filter(name -> name.endsWith(".score.yml"))
+                .filter(name -> shipped.stream().noneMatch(role -> name.equals(role.id() + ".score.yml")))
+                .forEach(name -> problems.add(name + ": there is a score and no such role"));
         for (ShippedSpecialist role : shipped) {
+            if (role.area() == null) {
+                problems.add(role.id() + ": it has no area");
+            }
             problems(role).forEach(problem -> problems.add(role.id() + ": " + problem));
         }
         return problems;
     }
 
     private List<String> problems(ShippedSpecialist role) {
-        Path score = evaluations.resolve(role.id()).resolve("score.yml");
+        Path score = roles.resolve(role.id() + ".score.yml");
         if (!Files.exists(evaluations.resolve(role.id()).resolve("cases.yml"))) {
             return List.of("it has no cases.yml");
         }
@@ -57,7 +63,7 @@ record ShippedRoles(Path roles, Path evaluations) {
             return mistakes;
         }
         if (!Files.exists(score)) {
-            return List.of("it has no score.yml, so nobody knows how it does");
+            return List.of("it has no " + role.id() + ".score.yml, so nobody knows how it does");
         }
         return problems(role, casesFile, cases, RoleScore.parse(text(score)));
     }

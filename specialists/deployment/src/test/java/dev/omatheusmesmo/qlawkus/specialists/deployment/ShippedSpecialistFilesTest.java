@@ -9,6 +9,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
@@ -16,6 +19,7 @@ import java.util.jar.JarOutputStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.omatheusmesmo.qlawkus.specialists.ShippedScore;
 import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialist;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistDefinition;
 import io.quarkus.deployment.ApplicationArchiveImpl;
@@ -40,8 +44,8 @@ class ShippedSpecialistFilesTest {
         files.collect("org.example:none", root.resolve("absent"));
         files.collect("org.example:second", root.resolve("second"));
 
-        assertEquals(List.of(new ShippedSpecialist("docs-review", "Checks a page", "Read the page."),
-                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY)), files.roles());
+        assertEquals(List.of(new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null),
+                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY, null, null)), files.roles());
     }
 
     @Test
@@ -58,7 +62,57 @@ class ShippedSpecialistFilesTest {
             files.collect(new ApplicationArchiveImpl(null, content, null));
         }
 
-        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY)), files.roles());
+        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, null, null)), files.roles());
+    }
+
+    @Test
+    void readsTheAreaOfARoleAndTheScoreNextToIt() throws IOException {
+        ship("first", "risk-review.md", role("risk-review", "description: Finds risks\narea: Engineering", BODY));
+        ship("first", "risk-review.score.yml", score(BODY, 5));
+
+        files.collect("org.example:first", root.resolve("first"));
+
+        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, "Engineering",
+                new ShippedScore("maker/model", "2027-01-02", 9, 10))), files.roles());
+    }
+
+    @Test
+    void aScoreThatSaysNothingAboutTheRoleStopsTheBuild() throws IOException {
+        refusesScore("other instructions", score("Read the diff.", 5));
+        refusesScore("must name its model", score(BODY, 5).replace("maker/model", "''"));
+        refusesScore("must name its model", score(BODY, 5).replace("2027-01-02", "''"));
+        refusesScore("must name its model", score(BODY, 0));
+        refusesScore("not valid YAML", "cases: [secret-text");
+    }
+
+    private void refusesScore(String reason, String score) throws IOException {
+        ship("broken", "risk-review.score.yml", score);
+        refuses(reason, role("risk-review", "description: Finds risks", BODY));
+    }
+
+    private static String score(String instructions, int runs) {
+        return """
+                role: risk-review
+                model: maker/model
+                measured: 2027-01-02
+                instructions: %s
+                cases:
+                - name: a risk
+                  passed: %d
+                  runs: %d
+                - name: no risk
+                  passed: %d
+                  runs: %d
+                """.formatted(sha256(instructions), Math.max(0, runs - 1), runs, runs, runs);
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     @Test
@@ -79,6 +133,7 @@ class ShippedSpecialistFilesTest {
         refuses("frontmatter", "---\nname: risk-review\n" + BODY);
         refuses("not valid YAML", role("risk-review", "description: \"unclosed secret-text", BODY));
         refuses("may only hold", role("risk-review", "description: Finds risks\nsecret-text: 1", BODY));
+        refuses("area must hold", role("risk-review", "description: Finds risks\narea: " + "x".repeat(41), BODY));
         refuses("file name", role("other-name", "description: Finds risks", BODY));
         refuses("name must be", role("Risk Review", "description: Finds risks", BODY));
         refuses("description must hold", role("risk-review", "model: default", BODY));

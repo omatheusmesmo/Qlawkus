@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.specialists;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 class SpecialistCatalogTest {
 
     private static final ValidatorFactory VALIDATORS = Validation.buildDefaultValidatorFactory();
+    private static final ShippedScore SCORE = new ShippedScore("maker/model", "2027-01-02", 14, 15);
     private static final TestSettings TIERS = TestSettings.of(SpecialistsConfig.Tier.DEFAULT,
             SpecialistsConfig.Tier.FALLBACK);
 
@@ -82,7 +84,8 @@ class SpecialistCatalogTest {
         var catalog = catalog(shipped("Find risks."));
 
         assertEquals(List.of(new SpecialistView("risk-review", "Finds risks", "Find risks.",
-                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false)), catalog.views());
+                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false, "Engineering", SCORE)),
+                catalog.views());
         assertEquals("Find risks.", catalog.resolve(List.of("risk-review")).getFirst().instructions());
         assertFalse(Files.exists(directory.resolve("specialists.json")));
     }
@@ -162,8 +165,9 @@ class SpecialistCatalogTest {
     @Test
     void turnedOffShippedRolesDisappearAndTheOwnersChangesStay() {
         catalog(shipped("Find risks.")).update(role("Find risks in SQL.", true));
-        var ships = new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks."),
-                new ShippedSpecialist("docs-review", "Checks a page", "Read the page.")));
+        var ships = new ShippedSpecialists(
+                List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks.", null, null),
+                        new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null)));
 
         var catalog = catalog(TIERS.withShipped(false), ships);
 
@@ -187,7 +191,7 @@ class SpecialistCatalogTest {
 
     @Test
     void refusesToWriteACatalogTheNextReadWouldReject() throws Exception {
-        var ships = IntStream.range(0, 400).mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review."))
+        var ships = IntStream.range(0, 400).mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review.", null, null))
                 .toList();
         var catalog = catalog(TIERS, new ShippedSpecialists(ships));
         String text = "x".repeat(SpecialistDefinition.MAX_INSTRUCTIONS);
@@ -204,12 +208,25 @@ class SpecialistCatalogTest {
         assertEquals(400, catalog.list().size());
     }
 
+    @Test
+    void theScoreIsShownOnlyForTheInstructionsItMeasured() {
+        var catalog = catalog(shipped("Find risks."));
+
+        assertEquals(SCORE, catalog.update(role("Find risks.", false)).score());
+
+        var edited = catalog.update(role("Find risks in SQL.", true));
+        assertNull(edited.score());
+        assertEquals("Engineering", edited.area());
+        assertEquals(edited, catalog.views().getFirst());
+    }
+
     private static SpecialistDefinition role(String instructions, boolean enabled) {
         return new SpecialistDefinition("risk-review", instructions, SpecialistsConfig.Tier.DEFAULT, enabled);
     }
 
     private static ShippedSpecialists shipped(String instructions) {
-        return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions)));
+        return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions,
+                "Engineering", SCORE)));
     }
 
     private SpecialistCatalog catalog() {

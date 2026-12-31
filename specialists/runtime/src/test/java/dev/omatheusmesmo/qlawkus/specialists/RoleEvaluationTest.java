@@ -31,7 +31,7 @@ import dev.omatheusmesmo.qlawkus.specialists.RoleScore.CaseScore;
 class RoleEvaluationTest {
 
     static final ShippedSpecialist ROLE = new ShippedSpecialist("claim-review", "Finds claims without a source",
-            "List each claim that has no source.");
+            "List each claim that has no source.", null, null);
 
     private static final ValidatorFactory VALIDATORS = Validation.buildDefaultValidatorFactory();
     private static final String FOUND = "CLAIM: ten times, no source";
