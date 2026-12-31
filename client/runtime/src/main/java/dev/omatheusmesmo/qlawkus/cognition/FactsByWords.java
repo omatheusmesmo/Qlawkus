@@ -7,6 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.ToLongFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,6 +27,9 @@ final class FactsByWords {
     private static final Pattern MARKS = Pattern.compile("\\p{M}+");
     private static final Pattern BETWEEN_WORDS = Pattern.compile("[^\\p{L}\\p{N}]+");
 
+    /** In how many facts a word can be and still tell them apart, in a small memory. */
+    private static final int FEW = 2;
+
     private FactsByWords() {
     }
 
@@ -40,6 +44,22 @@ final class FactsByWords {
         Stream<TextSegment> byWords = matches.stream().filter(match -> !match.shared().isEmpty())
                 .sorted(rarest.reversed()).limit((limit + 1) / 2).map(Match::fact);
         return Stream.concat(byWords, newestFirst.stream()).distinct().limit(limit).toList();
+    }
+
+    /**
+     * The {@code candidates} that share with the question a word that few of {@code all} facts have, the rarest first.
+     * Without such a word nothing is chosen, unlike in {@link #choose}: here the closest facts were found already.
+     */
+    static List<TextSegment> telling(String question, List<TextSegment> candidates, List<TextSegment> all, int limit) {
+        Set<String> asked = words(question);
+        Map<String, Long> factsWith = all.stream().flatMap(fact -> shared(asked, fact).stream())
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()));
+        long few = Math.max(FEW, all.size() / 20);
+        ToLongFunction<Match> rarest = match -> match.shared().stream().mapToLong(word -> factsWith.getOrDefault(word, 0L))
+                .min().orElse(Long.MAX_VALUE);
+        return candidates.stream().map(fact -> new Match(fact, shared(asked, fact)))
+                .filter(match -> rarest.applyAsLong(match) <= few)
+                .sorted(Comparator.comparingLong(rarest)).limit(limit).map(Match::fact).toList();
     }
 
     private static Set<String> shared(Set<String> asked, TextSegment fact) {

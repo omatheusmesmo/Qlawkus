@@ -11,9 +11,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+
+import javax.sql.DataSource;
 
 import jakarta.inject.Inject;
 
@@ -32,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
+import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingBackfill;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository;
 import dev.omatheusmesmo.qlawkus.store.pg.EmbeddingRepository.EmbeddingCounts;
 import dev.omatheusmesmo.qlawkus.store.pg.reconcile.CognitionReconciler;
@@ -57,6 +63,12 @@ class ReconcileOutageTest {
 
     @Inject
     EmbeddingRepository rows;
+
+    @Inject
+    EmbeddingBackfill backfill;
+
+    @Inject
+    DataSource dataSource;
 
     @Inject
     FactStore factStore;
@@ -125,6 +137,31 @@ class ReconcileOutageTest {
         assertEquals(FACTS, factStore.newestFacts(100).size());
         assertEquals(0, rows.counts().unindexed());
         assertEquals(0, factStore.indexMissing());
+    }
+
+    @Test
+    void aFactWaitsWhileAnyOfItsVectorsIsMissing() throws SQLException {
+        modelAnswers();
+        reconciler.reconcile(Direction.FILES_TO_PG);
+        clearTheVectorOfALaterSegment();
+        assertEquals(List.of(), factStore.waitingFacts(100), "nothing is known to be missing, so the table is not asked");
+
+        reset(embeddingModel);
+        modelIsDown();
+        backfill.embedWritten();
+        assertEquals(List.of(LONG_FACT), factStore.waitingFacts(100).stream().map(TextSegment::text).toList());
+
+        reset(embeddingModel);
+        modelAnswers();
+        factStore.indexMissing();
+        assertEquals(List.of(), factStore.waitingFacts(100));
+    }
+
+    private void clearTheVectorOfALaterSegment() throws SQLException {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            assertEquals(1, statement.executeUpdate(
+                    "UPDATE embeddings SET embedding = NULL WHERE metadata->>'chunkIndex' = '1'"));
+        }
     }
 
     private void write(String text) {

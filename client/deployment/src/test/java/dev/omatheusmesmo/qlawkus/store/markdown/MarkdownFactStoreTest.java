@@ -709,6 +709,24 @@ class MarkdownFactStoreTest {
     }
 
     @Test
+    void onlyFactsWithoutTheirVectorAreWaiting() {
+        var model = new OutageModel();
+        var store = freshStore(model);
+        model.down = false;
+        store.store("User likes tea", source(MemorySource.REMEMBER_TOOL));
+        assertEquals(List.of(), store.waitingFacts(5));
+
+        model.down = true;
+        store.store("User has a cat", source(MemorySource.REMEMBER_TOOL));
+        store.store("I have a cat", source(MemorySource.TRANSCRIPT));
+        assertEquals(List.of("User has a cat"), store.waitingFacts(5).stream().map(TextSegment::text).toList());
+
+        model.down = false;
+        store.indexMissing();
+        assertEquals(List.of(), store.waitingFacts(5));
+    }
+
+    @Test
     void aTextTheModelRefusesDoesNotKeepTheOthersWaiting() {
         var model = new OutageModel();
         var store = freshStore(model);

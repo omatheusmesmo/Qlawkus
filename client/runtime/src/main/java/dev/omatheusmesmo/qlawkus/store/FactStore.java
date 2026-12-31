@@ -103,6 +103,12 @@ public interface FactStore {
     List<TextSegment> newestFacts(int limit);
 
     /**
+     * Those of {@link #newestFacts} that a search does not find, or not whole, because a vector of theirs is missing. It
+     * reads nothing while nothing is known to be missing, so it can be asked on every turn.
+     */
+    List<TextSegment> waitingFacts(int limit);
+
+    /**
      * Removes semantically near-duplicate facts, keeping one per cluster. The write-time hash dedup
      * only catches byte-identical facts; this catches reworded variants by cosine distance
      * ({@code maxCosineDistance = 1 - similarity}). Returns how many were removed.

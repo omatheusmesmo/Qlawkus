@@ -51,6 +51,7 @@ class SearchedFactDateTest {
         AgentConfig.Memory memory = mock(AgentConfig.Memory.class);
         when(config.memory()).thenReturn(memory);
         when(memory.maxResults()).thenReturn(5);
+        when(config.activeMemory()).thenReturn(mock(AgentConfig.ActiveMemory.class));
         return config;
     }
 
