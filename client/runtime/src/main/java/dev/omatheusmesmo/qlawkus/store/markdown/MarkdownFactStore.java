@@ -20,6 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import jakarta.annotation.PostConstruct;
@@ -48,10 +49,12 @@ import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactCorrection;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactListing;
+import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
 import io.quarkus.arc.DefaultBean;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.ObjectMapper;
@@ -374,6 +377,16 @@ public class MarkdownFactStore implements FactStore {
     @Override
     public List<FactView> listAll() {
         return FactListing.withoutTranscripts(files.loadAll().stream().map(MarkdownFactStore::view));
+    }
+
+    @Override
+    public void transcripts(TranscriptScan scan, Predicate<TranscriptScan.Message> reader) {
+        scan.walk(files.loadAll().stream()
+                .filter(fact -> MemorySource.TRANSCRIPT.value().equals(fact.metadata().get("source")))
+                .map(fact -> new TranscriptScan.Message(
+                        new TranscriptScan.Position(TranscriptScan.at(fact.metadata()), fact.id()),
+                        fact.metadata().get("memoryId"), fact.metadata().get(FactOrigin.KEY), fact.content())),
+                reader);
     }
 
     @Override

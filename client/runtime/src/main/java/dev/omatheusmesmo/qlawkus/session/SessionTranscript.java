@@ -82,7 +82,7 @@ public class SessionTranscript {
                 String text = userText(user);
                 boolean summarized = SUMMARY.matcher(text).find();
                 compacted |= summarized;
-                String owner = SUMMARY.matcher(text).replaceAll("").strip();
+                String owner = withoutSummary(text);
                 if (!owner.isEmpty()) {
                     visible.add(new SessionMessage("user", redactor.redact(owner)));
                 }
@@ -95,6 +95,11 @@ public class SessionTranscript {
         int start = Math.max(0, end - Math.min(size, MAX_LIMIT));
         return new SessionMessagesPage(memoryId, marked(visible.subList(start, end)),
                 start > 0 ? start : null, compacted, stored.size() >= retentionCap);
+    }
+
+    /** What the owner wrote, without the summary that a compaction puts in front of it. */
+    public static String withoutSummary(String text) {
+        return SUMMARY.matcher(text).replaceAll("").strip();
     }
 
     /** The messages of this turn, or none when the conversation does not hold a reply of it. */

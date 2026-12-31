@@ -72,7 +72,7 @@ Facts are written from several sources, each tagged so producers and purges neve
 * `remember-tool` - the agent explicitly records something with the `rememberFact` tool.
 * `semantic-extractor` - facts are distilled passively from each completed turn, on every channel (REST, Discord, Telegram).
 * `episodic-consolidator` - a nightly job summarizes each day into a journal.
-* `transcript` - every message is archived for full-text recall; transcripts are excluded from active memory so curated facts stay clean, and are searched on demand with the `searchTranscripts` tool.
+* `transcript` - every message is archived; transcripts are excluded from active memory so curated facts stay clean. The agent searches them by meaning with the `searchTranscripts` tool, and you <<_searching_past_conversations,search them by word>>.
 
 What the `semantic-extractor` stores is deliberately narrow:
 
@@ -132,6 +132,7 @@ All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 * `GET /api/admin/memory/facts` - the stored facts, newest first, in pages: `page` (from `0`), `size` (`50`, at most `200`), `text` (words anywhere in the fact, whatever the case or the accents) and `source` (one of the source tags above). Transcripts are listed only with `source=transcript`. The answer has the `facts` of the page and the `total` that match. An expired fact is listed until the review removes it.
 * `PUT /api/admin/memory/facts/{id}` - <<_correcting_one_fact,correct>> one fact, with `{"content": "..."}` or the form field `content`. The answer is the corrected fact, with its new id.
 * `GET /api/admin/memory/facts/{id}` and `DELETE /api/admin/memory/facts/{id}` - read or <<_forgetting_one_fact,forget>> one fact. `404` when there is none with that id.
+* `GET /api/admin/memory/transcripts` and `GET /api/admin/memory/transcripts/export` - <<_searching_past_conversations,search and export>> past conversations.
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
 
@@ -170,8 +171,50 @@ The id is the SHA-256 of the text of the fact, so it is the same on every storag
 What the agent learned from a fact before you deleted it stays:
 
 * The owner profile keeps what the nightly curation had already taken from it.
-* The messages in which you said it are still in the archive that `searchTranscripts` reads.
+* The messages in which you said it are still in the archive of past conversations. <<_searching_past_conversations,Find them by a word>> and delete each one by its `id`, in the same way.
 * If you say it again, the agent can learn it again.
+
+=== Searching past conversations
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -G http://localhost:8080/api/admin/memory/transcripts --data-urlencode 'q="living room" paint'
+----
+
+You find an old message by the words in it, without asking the agent and without the embedding model. All parameters are optional:
+
+[cols="1,3"]
+|===
+|Parameter |Meaning
+
+|`q` |Words that must all be in the message, in any order, up to 200 characters. Words between double quotes must follow each other. Case, accents and punctuation do not count, and a word is a whole word: `art` does not find `party`.
+|`from`, `to` |First and last day, such as `2026-12-31`. Both are included.
+|`zone` |The time zone of those days. The default is `qlawkus.agent.timezone`.
+|`session` |Only this conversation, by its `sessionId`.
+|`role` |`user` for what was said to the agent, `assistant` for what it answered.
+|`limit` |Messages in one answer: `50`, at most `200`.
+|`cursor` |The `nextCursor` of the answer before, to get the messages after it.
+|===
+
+The answer has the `hits`, newest first, and `nextCursor`, which is `null` when there are no more. Each hit has its `id`, `sessionId`, `role`, `at`, `text`, and an `origin` of `external` when the message rests on content from outside. A request that cannot be read gets `400` with the reason in `error`.
+
+To keep a range of days as one Markdown document, oldest message first:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -OJ 'http://localhost:8080/api/admin/memory/transcripts/export?from=2026-12-01&to=2026-12-31'
+----
+
+`from` and `to` are required and span at most 366 days. `q`, `zone`, `session` and `role` work as in the search. The document stops at 10,000 messages or 20 MiB, and its last line then says from which day to export the rest.
+
+What to expect from the archive:
+
+* The search and the export work the same on Markdown, Postgres and hybrid storage. Each request reads the archive, so it takes longer as the archive grows. A range of days or a `session` makes it faster on Postgres.
+* A message that was said again word for word is kept once, where it was first said.
+* On Postgres and hybrid storage, messages archived up to 0.12 have no date. They come last, with `at` as `null`, and are in no range, so they are not in an export either.
+* What the agent says to itself (heartbeat, crew workers) and the results of tools are not in it.
+* Secrets of the instance and known credential formats are shown as `[redacted]`, and a search for such a value finds nothing.
+* With `qlawkus.agent.transcript-archive.enabled=false` nothing new is archived.
 
 === Which facts a reply was given
 

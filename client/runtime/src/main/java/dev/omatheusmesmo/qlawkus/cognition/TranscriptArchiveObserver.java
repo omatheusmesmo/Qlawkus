@@ -1,5 +1,9 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +30,13 @@ import io.quarkus.logging.Log;
  * the agent can semantically search past conversations (Hermes' {@code session_search}). Distinct
  * from extracted facts: this preserves what was actually said. Hash dedup makes re-archival cheap,
  * so it is safe even though the same message may arrive in several events. What the agent answered after reading outside
- * content is marked as such; what the owner wrote is not.
+ * content is marked as such; what the owner wrote is not. Each message has a date later than the one before it, and all
+ * of them the same number of digits, so that they are found in the order they were said.
  */
 @ApplicationScoped
 public class TranscriptArchiveObserver {
+
+    private static final DateTimeFormatter SAID_AT = new DateTimeFormatterBuilder().appendInstant(6).toFormatter();
 
     private final FactStore factStore;
     private final AgentConfig agentConfig;
@@ -49,6 +56,7 @@ public class TranscriptArchiveObserver {
         }
         boolean readOutside = !event.messages().isEmpty() && !OutsideContent.isOfTheOwner(event.messages().getFirst())
                 && outside.sinceTheOwnerWrote(event.memoryId()).isPresent();
+        Instant saidAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         for (ChatMessage message : event.messages()) {
             readOutside = outside.broughtBy(message).isPresent()
                     || (readOutside && !OutsideContent.isOfTheOwner(message));
@@ -56,13 +64,15 @@ public class TranscriptArchiveObserver {
                 continue;
             }
             String text = ConversationFormatter.format(List.of(message)).trim();
-            if (text.isBlank()) {
+            if (text.equals(message.type().name() + ":")) {
                 continue;
             }
+            saidAt = saidAt.plus(1, ChronoUnit.MICROS);
             try {
                 Map<String, Object> metadata = new HashMap<>(Map.of(
                         "source", MemorySource.TRANSCRIPT.value(),
-                        "memoryId", event.memoryId()));
+                        "memoryId", event.memoryId(),
+                        FactStore.STORED_AT, SAID_AT.format(saidAt)));
                 if (message instanceof AiMessage ? readOutside : OutsideMarks.isIn(text)) {
                     metadata.put(FactOrigin.KEY, FactOrigin.EXTERNAL.value());
                 }
