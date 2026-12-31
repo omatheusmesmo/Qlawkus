@@ -18,7 +18,10 @@ public interface MemoryReviewConfig {
     @WithDefault("0.97")
     double similarityThreshold();
 
-    /** Maximum duplicate judge calls per memory review, starting with the closest pairs. */
+    /**
+     * Maximum pairs of facts the judge looks at per memory review, starting with the closest ones. A pair that is not a
+     * duplicate can take a second question, whether the two contradict each other.
+     */
     @WithDefault("256")
     @Min(1)
     int maxJudgeCalls();

@@ -9,6 +9,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
+import dev.omatheusmesmo.qlawkus.cognition.review.FactContradictions;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
@@ -30,15 +31,17 @@ public class MemoryReviewJob {
     private final AgentMeters meters;
     private final FactStore factStore;
     private final DuplicateJudges judges;
+    private final FactContradictions contradictions;
     private final MemoryReviewConfig config;
     private final ActivityLog activityLog;
 
     @Inject
-    public MemoryReviewJob(AgentMeters meters, FactStore factStore, DuplicateJudges judges, MemoryReviewConfig config,
-            ActivityLog activityLog) {
+    public MemoryReviewJob(AgentMeters meters, FactStore factStore, DuplicateJudges judges,
+            FactContradictions contradictions, MemoryReviewConfig config, ActivityLog activityLog) {
         this.meters = meters;
         this.factStore = factStore;
         this.judges = judges;
+        this.contradictions = contradictions;
         this.config = config;
         this.activityLog = activityLog;
     }
@@ -75,8 +78,10 @@ public class MemoryReviewJob {
             after = review.next();
             if (!after.equals(DuplicateReview.Position.START))
                 meters.turnGate("duplicate-fact", "deferred");
+            int contradicting = contradictions.prune(factStore);
             run.count("expired", expired).count("removed", removed).count("threshold", similarityThreshold)
-                    .count("judged", review.judged()).count("remaining", review.deferred());
+                    .count("judged", review.judged()).count("remaining", review.deferred())
+                    .count("contradictions", contradicting);
             run.finish();
             outcome = "ok";
             return removed;

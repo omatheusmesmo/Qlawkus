@@ -31,4 +31,13 @@ public interface OllamaDecisionConfig extends ExtractorThresholds {
     @DecimalMin("0")
     @DecimalMax("1")
     double duplicateThreshold();
+
+    /**
+     * Minimum yes score for the memory review to report that two facts contradict each other. Nothing is deleted, but
+     * each report asks for a decision of the owner.
+     */
+    @WithDefault("0.8")
+    @DecimalMin("0")
+    @DecimalMax("1")
+    double contradictionThreshold();
 }

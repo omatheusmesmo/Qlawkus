@@ -36,7 +36,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Maximum duplicate judge calls per memory review, starting with the closest pairs.
+Maximum pairs of facts the judge looks at per memory review, starting with the closest ones. A pair that is not a duplicate can take a second question, whether the two contradict each other.
 
 
 ifdef::add-copy-button-to-env-var[]

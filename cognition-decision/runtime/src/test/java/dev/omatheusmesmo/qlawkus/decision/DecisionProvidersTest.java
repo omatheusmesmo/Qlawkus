@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.decision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,7 +24,9 @@ import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.Question;
 import dev.langchain4j.model.decision.request.TextInput;
+import dev.langchain4j.model.decision.request.YesNoQuestion;
 import dev.langchain4j.model.decision.response.DecisionResponse;
 import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGates;
@@ -65,6 +68,40 @@ class DecisionProvidersTest {
     }
 
     @Test
+    void theLocalModelFindsContradictionsWithItsOwnThreshold() {
+        assertTrue(contradictions(OllamaSettings.on(0.5, 0.95), scoring(0.8)).contradicts("Example fact", "Another"));
+        assertFalse(contradictions(OllamaSettings.on(0.5, 0.75), scoring(0.79)).contradicts("Example fact", "Another"));
+        assertEquals(0, remoteCalls.get());
+    }
+
+    @Test
+    void theQuestionSaysWhatCountsAsAContradiction() {
+        List<Question> asked = new ArrayList<>();
+        DecisionModel recording = new DecisionModel() {
+            @Override
+            public DecisionResponse doDecide(DecisionRequest request) {
+                asked.addAll(request.questions().values());
+                return DecisionResponse.builder().answer("contradicting-fact", YesNoAnswer.from(0.1)).build();
+            }
+        };
+
+        contradictions(OllamaSettings.on(0.5, 0.75), recording).contradicts("Example fact", "Another");
+
+        YesNoQuestion question = assertInstanceOf(YesNoQuestion.class, asked.getFirst());
+        assertTrue(question.yesWhen().contains("both cannot be true today"));
+        assertTrue(question.noWhen().contains("different things"));
+    }
+
+    @Test
+    void withNoModelNothingIsAContradiction() {
+        DecisionProviders none = new DecisionProviders(new RemoteSettings(),
+                new NvidiaDecisionModel(new RemoteSettings(), new SmallRyeConfigBuilder().build(), Redaction.disabled()),
+                OllamaSettings.off(), null, Redaction.disabled());
+
+        assertFalse(new DecisionContradictionJudge(none, call()).contradicts("Example fact", "Another"));
+    }
+
+    @Test
     void aLocalModelThatFailsRunsTheGenerationAndNeverAsksTheRemoteOne() {
         DecisionModel failing = new DecisionModel() {
             @Override
@@ -84,6 +121,7 @@ class DecisionProvidersTest {
 
         assertEquals("nvidia", active.name());
         assertEquals(0.9, active.thresholds().duplicate());
+        assertEquals(0.9, active.thresholds().contradiction());
     }
 
     @Test
@@ -148,6 +186,10 @@ class DecisionProvidersTest {
         return new DecisionDuplicateJudge(providers(ollama, local), call());
     }
 
+    private DecisionContradictionJudge contradictions(OllamaDecisionConfig ollama, DecisionModel local) {
+        return new DecisionContradictionJudge(providers(ollama, local), call());
+    }
+
     private static DecisionCall call() {
         return new DecisionCall(AgentMeters.disabled(), OpenTelemetry.noop().getTracer("test"));
     }
@@ -195,6 +237,11 @@ class DecisionProvidersTest {
 
         @Override
         public double duplicateThreshold() {
+            return 0.9;
+        }
+
+        @Override
+        public double contradictionThreshold() {
             return 0.9;
         }
     }

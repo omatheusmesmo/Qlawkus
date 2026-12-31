@@ -1,11 +1,8 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +25,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.store.AtomicFiles;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -245,18 +243,7 @@ public class SkillMerges {
         }
         ArrayNode pairs = root.putArray("different");
         different.forEach(pair -> pairs.addArray().add(pair.one()).add(pair.other()));
-        Path temp = file.resolveSibling(FILE_NAME + ".tmp");
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(temp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
-            try {
-                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot write the skill merges at " + file, e);
-        }
+        AtomicFiles.write(file, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
     }
 
     private void load() {

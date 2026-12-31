@@ -32,8 +32,11 @@ class DecisionCall {
     }
 
     boolean yes(DecisionProvider provider, String questionId, String question, String input) {
-        var request = DecisionRequest.builder().input(input)
-                .question(questionId, YesNoQuestion.from(question)).build();
+        return yes(provider, questionId, YesNoQuestion.from(question), input);
+    }
+
+    boolean yes(DecisionProvider provider, String questionId, YesNoQuestion question, String input) {
+        var request = DecisionRequest.builder().input(input).question(questionId, question).build();
         long started = System.nanoTime();
         var span = tracer.spanBuilder("qlawkus.decision." + provider.name())
                 .setSpanKind(SpanKind.CLIENT)

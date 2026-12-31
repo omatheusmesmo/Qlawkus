@@ -317,7 +317,7 @@ Both settings are read at start, so the published image needs no rebuild. The se
 
 === Duplicate facts in the nightly review
 
-The memory review job nominates two facts as duplicates by embedding distance alone, and a correction such as "no longer prefers the dark theme" sits very close to the fact it corrects. With `decision.nvidia` present and a model active, each nominated pair is put to the same model as one more yes/no question: do the two statements state exactly the same fact, only worded differently? Answer No when one negates, corrects, updates or narrows the other. A fact is removed only when the answer is Yes with a probability of at least `qlawkus.decision.nvidia.duplicate-threshold` (default `0.9`, high on purpose because a deletion cannot be undone; `qlawkus.decision.ollama.duplicate-threshold`, default `0.75`, for the local model). Contradictions are left for the curation job.
+The memory review job nominates two facts as duplicates by embedding distance alone, and a correction such as "no longer prefers the dark theme" sits very close to the fact it corrects. With `decision.nvidia` present and a model active, each nominated pair is put to the same model as one more yes/no question: do the two statements state exactly the same fact, only worded differently? Answer No when one negates, corrects, updates or narrows the other. A fact is removed only when the answer is Yes with a probability of at least `qlawkus.decision.nvidia.duplicate-threshold` (default `0.9`, high on purpose because a deletion cannot be undone; `qlawkus.decision.ollama.duplicate-threshold`, default `0.75`, for the local model). What becomes of a contradiction is in <<_facts_that_contradict_each_other>>.
 
 If the judge times out, the provider is unavailable or probability data is missing, the review keeps both facts and can reconsider the pair on a later pass. The text of both facts is sent to NVIDIA while that provider is the active one. Without the capability, or with it disabled, the review trusts the distance alone, as before. The pairs are judged outside any database transaction, so the same code runs on the markdown, pgvector and hybrid backends.
 
@@ -327,7 +327,7 @@ The decisions appear in the Turn gate row under the question `duplicate-fact`: a
 
 Scheduled and manual reviews share a cursor. If a review is already running on this instance,
 another request returns zero immediately and leaves the active review in charge of the cursor.
-Each review can call the judge up to `qlawkus.memory-review.max-judge-calls` times (default 256,
+Each review can put up to `qlawkus.memory-review.max-judge-calls` pairs to the judge (default 256,
 minimum 1). Failed calls count too. PostgreSQL returns a bounded page of the closest pairs.
 
 Markdown examines up to 250,000 pairs per run in stable fact ID order. It asks about the closest
@@ -341,6 +341,16 @@ The cursor is in memory. Completing a pass or restarting begins a new pass. New 
 the cursor wait for the next pass. In the job log, `judged` counts judge calls and `remaining`
 counts known candidates beyond this page. On Markdown, a zero count can still leave unexamined groups.
 The `deferred` outcome under `duplicate-fact` increments once per run with another page.
+
+=== Facts that contradict each other
+
+"The user prefers the dark theme" and "the user no longer prefers the dark theme" are not duplicates, so the review keeps both, and the agent is then given both. When a decision model is active, a pair that is kept is therefore put to it once more: do the two contradict each other, so that both cannot be true today? The pair is reported when the score reaches `qlawkus.decision.nvidia.contradiction-threshold` (default `0.9`) or `qlawkus.decision.ollama.contradiction-threshold` (default `0.8`).
+
+A reported pair changes nothing by itself. Only you know which of the two holds, and the newer one can come from a page the agent read. The pairs are kept as fact ids, without the text, in `fact-contradictions.json` in the state folder. A pair is asked about until it is found to contradict, and it is dropped when one of its facts is corrected, deleted or expires. Journals and messages are never compared this way, because they say what was true on their day.
+
+`contradictions` in the job log is the number of pairs that wait. The answers appear in the Turn gate row under the question `contradicting-fact`: a pass is a contradiction, a skip is a pair that goes together, and an error is a pair that is looked at again later. This second question does not count toward `max-judge-calls`, so a review makes at most twice that many calls.
+
+On 48 made-up pairs in English and Portuguese, `tev1:0.8b` found 20 of the 24 contradictions at `0.8` and reported 2 of the 24 pairs that go together.
 
 == Outbound traffic
 
