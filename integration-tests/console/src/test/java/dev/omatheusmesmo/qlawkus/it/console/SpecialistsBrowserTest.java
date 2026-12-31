@@ -68,7 +68,7 @@ class SpecialistsBrowserTest {
         page.navigate(base + "console/specialists");
         Locator library = page.locator("#specialist-library");
         Locator card = library.locator(".spec-card", new Locator.LocatorOptions().setHasText("fixture-review"));
-        assertThat(library.locator("h3")).hasText("Writing");
+        assertThat(library.locator("h3:text-is('Writing')")).isVisible();
         assertThat(card.locator(".spec-card-score"))
                 .hasText("9 of 10 test answers right with maker/model on 2027-01-02");
 
