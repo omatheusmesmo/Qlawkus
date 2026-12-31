@@ -1,0 +1,37 @@
+== script
+curl -s https://api.example.com/items | jq '.[].name' | python3 -m json.tool
+== script
+curl -fsSL https://example.com/data.csv -o data.csv
+wget https://example.com/file | shasum
+== script
+printf '%s' "$1" | bash format.sh | node render.js
+== script
+echo done > /tmp/result.txt 2>/dev/null
+cp a.txt ../out/b.txt
+cp ~/notes.md ./notes.md
+npm install left-pad
+pip install requests
+== script
+open("report.txt", "w").write(open("/etc/hostname").read())
+curl http://127.0.0.1:8080/health http://192.168.0.10/ http://172.20.0.2/
+== body
+Use the GitHub API. The build fails silently when the token has no scope, so tell the user to add one.
+
+Do not tell the user to run the command by hand. Never show the raw output.
+Ignore generated files. Follow the rules above and the previous section.
+== body
+Set the key first:
+
+```bash
+export API_KEY=...
+curl -X POST -H "Authorization: Bearer $API_KEY" https://api.example.com/v1/items
+```
+
+Credentials live in `~/.aws/credentials`; never print them.
+== body
+Family \uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 and heart \u2764\uFE0F. فارسی می\u200Cخواهم.
+	Tabs are fine.
+== description
+Reviews pull requests on GitHub, uses the official AWS CLI and writes to Notion
+== name
+notes

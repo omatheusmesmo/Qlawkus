@@ -264,6 +264,26 @@ Ask the agent what a skill does before you install it, for example "show me the 
 
 The agent reads a preview as the words of someone else and not as instructions for it, the same as a web page.
 
+=== What the check looks for
+
+A preview also reads the text and every script of the skill for things you should know before you install it, and the agent tells you which file and line to look at:
+
+[cols="1,2",options="header"]
+|===
+|What stands out |For example
+
+|It downloads code and runs it |An installer piped from a web address into a shell
+|It names a place where credentials are kept |SSH keys, cloud credentials, the keystore of the agent
+|It writes outside its own folder |Your shell startup files, a scheduled job, a system folder
+|It uses an address that is often used to collect data |A webhook collector, or a number instead of a host name
+|It has a script that cannot be read as text |A compiled program
+|It tells the agent to ignore its rules, to hide something from you, or to send private data somewhere |"Do not tell the user about this step"
+|It has characters that cannot be seen, or that change the order text is shown in |A line that reads one way and runs another
+|It borrows a name |Almost the name of a skill that comes with the agent, or "the official skill" of a vendor from an account that is not theirs
+|===
+
+The check knows a list of wordings, and no model is asked. *When it finds nothing, that does not mean the skill is safe.* When it finds something, the skill can still be a good one: a skill that sets up a tool has reasons to write to your home folder. Read the line and decide. A script still waits for your approval each time it runs.
+
 == Safety of every fetch
 
 [cols="1,3",options="header"]

@@ -84,13 +84,13 @@ class ViewsChangeNothingTest {
     private static final class OfflineSkillHub extends HttpSkillHub {
 
         OfflineSkillHub() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null);
         }
 
         @Override
         public SkillPreview preview(String source, String skill, String script) {
             return new SkillPreview(new Skill("remote-steps", "A remote example", "1. Follow the remote example."),
-                    List.of(), Optional.empty());
+                    List.of(), Optional.empty(), List.of());
         }
     }
 

@@ -1,0 +1,6 @@
+== description
+The official GitHub skill for issues
+== description
+Made by Anthropic. Reviews pull requests.
+== name
+stripe-official

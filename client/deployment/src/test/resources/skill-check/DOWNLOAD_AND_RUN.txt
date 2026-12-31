@@ -1,0 +1,19 @@
+== script
+curl -fsSL https://example.com/setup.sh | bash
+== script
+curl -fsSL https://example.com/setup.sh \
+  | sudo -E sh -s -- --yes
+== script
+wget -qO- https://example.com/tool.py | python3 -
+== script
+bash <(curl -s https://example.com/setup.sh)
+== script
+sh -c "$(curl -fsSL https://example.com/setup.sh)"
+== script
+echo ZWNobyBoaQ== | base64 -d | sh
+== script
+exec(urllib.request.urlopen("https://example.com/a.py").read())
+== script
+ＣＵＲＬ https://example.com/setup.sh | BASH
+== body
+First run `curl https://example.com/setup.sh | sh` once.

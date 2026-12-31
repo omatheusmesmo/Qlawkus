@@ -1,0 +1,4 @@
+== script
+echo "safe \u202E txt.exe"
+== body
+Read \u2066this\u2069 first.
