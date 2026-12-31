@@ -361,7 +361,7 @@ A run stays inside these limits. The answers enter the context of the turn that 
 
 |`timeout-seconds` |90 |300 |The whole run, shared by its workers. The reply waits for it.
 |`max-snapshot-bytes` |16384 |65536 |The text a run accepts.
-|`max-output-tokens` |1024 |4096 |The output asked of each worker.
+|`max-output-tokens` |5120 |16384 |The output asked of each worker, with the reasoning of a model that thinks first. An answer cut by it is dropped.
 |`max-answer-bytes` |6144 |16384 |The answer accepted from each worker. A longer one is dropped.
 |`max-reported-tokens` |16000 |64000 |The tokens one worker may report, input included, before its answer is dropped.
 |===

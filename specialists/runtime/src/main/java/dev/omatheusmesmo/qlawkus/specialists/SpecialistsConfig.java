@@ -36,10 +36,13 @@ public interface SpecialistsConfig {
     @Max(300)
     int timeoutSeconds();
 
-    /** Requested output token ceiling for each specialist call. */
-    @WithDefault("1024")
+    /**
+     * Requested output token ceiling for each specialist call. A reasoning model spends the same ceiling on its
+     * reasoning, so a low one can end the call before the answer starts. An answer cut by it is dropped.
+     */
+    @WithDefault("5120")
     @Min(16)
-    @Max(4096)
+    @Max(16384)
     int maxOutputTokens();
 
     /** Largest text snapshot one run accepts, in bytes. */

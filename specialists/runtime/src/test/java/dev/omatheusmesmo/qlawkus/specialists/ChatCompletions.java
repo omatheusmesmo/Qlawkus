@@ -17,6 +17,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.FinishReason;
 import dev.langchain4j.model.output.TokenUsage;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -58,13 +59,12 @@ record ChatCompletions(String baseUrl, String key, String model, Duration timeou
         return model + " at " + baseUrl;
     }
 
-    /** An answer that was cut at the output limit comes back empty, so it counts as a wrong one. */
     private static ChatResponse response(JsonNode answer) {
         JsonNode usage = answer.path("usage");
         JsonNode choice = answer.at("/choices/0");
-        String text = "length".equals(choice.path("finish_reason").asString("")) ? ""
-                : choice.at("/message/content").asString("");
-        return ChatResponse.builder().aiMessage(AiMessage.from(text))
+        return ChatResponse.builder().aiMessage(AiMessage.from(choice.at("/message/content").asString("")))
+                .finishReason("length".equals(choice.path("finish_reason").asString("")) ? FinishReason.LENGTH
+                        : FinishReason.STOP)
                 .tokenUsage(new TokenUsage(usage.path("prompt_tokens").asInt(0), usage.path("completion_tokens").asInt(0)))
                 .build();
     }
