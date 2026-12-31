@@ -433,6 +433,15 @@ public class MarkdownFactStore implements FactStore {
         return newest(limit).map(fact -> segment(fact.content(), fact.metadata())).toList();
     }
 
+    @Override
+    public List<TextSegment> waitingFacts(int limit) {
+        if (unindexedFacts.isEmpty()) {
+            return List.of();
+        }
+        return newest(Integer.MAX_VALUE).filter(fact -> unindexedFacts.contains(fact.id())).limit(limit)
+                .map(fact -> segment(fact.content(), fact.metadata())).toList();
+    }
+
     private Stream<MarkdownFactFiles.FactRecord> newest(int limit) {
         record DatedFact(Instant saved, MarkdownFactFiles.FactRecord fact) {
         }

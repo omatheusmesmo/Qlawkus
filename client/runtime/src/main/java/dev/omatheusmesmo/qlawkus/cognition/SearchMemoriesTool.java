@@ -48,11 +48,13 @@ public class SearchMemoriesTool {
     }
 
     private List<TextSegment> found(String query) {
+        List<TextSegment> found;
         try {
-            return factStore.searchFacts(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore());
+            found = factStore.searchFacts(query, agentConfig.memory().maxResults(), agentConfig.memory().minScore());
         } catch (RuntimeException failure) {
             return outage.recall(query, failure);
         }
+        return Stream.concat(found.stream(), outage.waiting(query, found).stream()).toList();
     }
 
     private static String dated(TextSegment fact) {

@@ -155,6 +155,11 @@ public class PgFactStore implements FactStore {
     }
 
     @Override
+    public List<TextSegment> waitingFacts(int limit) {
+        return backfill != null && backfill.mayBeMissing() ? embeddingRepository.waitingFacts(limit) : List.of();
+    }
+
+    @Override
     public FactUpdate update(String id, String text) {
         return writer.replace(id, text, chunker, (content, metadata) -> FactWriter.FileSwap.NONE);
     }

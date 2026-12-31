@@ -161,6 +161,11 @@ public class HybridFactStore implements FactStore {
         return writer.delete(id, () -> deleteFiles(id));
     }
 
+    @Override
+    public List<TextSegment> waitingFacts(int limit) {
+        return backfill != null && backfill.mayBeMissing() ? embeddingRepository.waitingFacts(limit) : List.of();
+    }
+
     /** The files go first: while one is left, the fact is still listed and a reconcile would bring it back. */
     private boolean deleteFiles(String id) {
         List<String> names = files.namesOf(id);

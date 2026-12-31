@@ -116,7 +116,8 @@ class LearnedFromOutsideTest {
         WorkerMemoryPolicy policy = new DefaultWorkerMemoryPolicy();
 
         for (List<String> found : List.of(
-                new SearchMemoriesTool(facts, config, delivery, policy, null, Canary.off()).searchMemories("supplier"),
+                new SearchMemoriesTool(facts, config, delivery, policy, mock(OutageRecall.class), Canary.off())
+                        .searchMemories("supplier"),
                 new SearchTranscriptsTool(facts, config, delivery, policy).searchTranscripts("supplier"))) {
             assertTrue(found.getFirst().startsWith("<external-data kind=\"memory\""), found.getFirst());
             assertEquals(FACT, found.getLast());

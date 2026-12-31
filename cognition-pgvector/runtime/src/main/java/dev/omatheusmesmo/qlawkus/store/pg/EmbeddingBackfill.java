@@ -86,6 +86,11 @@ public class EmbeddingBackfill {
         missing.set(true);
     }
 
+    /** Whether a row may lack its vector, answered without a query. */
+    boolean mayBeMissing() {
+        return missing.get() || running.get() || refusedCount > 0;
+    }
+
     /**
      * {@link #reembedMissing} when a row is known to lack its vector: one just written, or what a run that stopped left.
      * Rows whose text the provider refuses do not count, they wait for the next boot.

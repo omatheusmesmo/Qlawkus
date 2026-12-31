@@ -37,6 +37,11 @@ public class EmbeddingRepository {
     private static final String FACT_COLUMNS = FACT_KEY + ", COALESCE(metadata->>'factText', text), "
             + "metadata->>'source', metadata->>'" + FactOrigin.KEY + "', metadata->>'" + FactStore.STORED_AT
             + "', metadata->>'" + FactListing.CREATED_AT + "', metadata->>'" + FactExpiry.KEY + "'";
+    private static final String WHOLE_FACTS = "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', "
+            + "metadata->>'stored_at', metadata->>'valid_until', metadata->>'origin' FROM embeddings "
+            + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
+            + "AND " + FIRST_SEGMENT + " ";
+    private static final String NEWEST_FIRST = "ORDER BY metadata->>'stored_at' DESC NULLS LAST, embedding_id LIMIT ?1";
 
     private final Instance<EntityManager> entityManagers;
 
@@ -307,14 +312,18 @@ public class EmbeddingRepository {
     /** The whole facts, newest first by the instant they were saved; one saved before that was recorded comes last. */
     @Transactional
     public List<TextSegment> newestFacts(int limit) {
-        List<?> rows = entityManagers.get().createNativeQuery(
-                "SELECT COALESCE(metadata->>'factText', text), metadata->>'source', metadata->>'stored_at', "
-                        + "metadata->>'valid_until', metadata->>'origin' FROM embeddings "
-                        + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
-                        + "AND COALESCE(metadata->>'chunkIndex', '0') = '0' "
-                        + "ORDER BY metadata->>'stored_at' DESC NULLS LAST, embedding_id LIMIT ?1")
-                .setParameter(1, limit)
-                .getResultList();
+        return wholeFacts(WHOLE_FACTS + NEWEST_FIRST, limit);
+    }
+
+    /** Those of {@link #newestFacts} with a vector missing in one of their segments. */
+    @Transactional
+    public List<TextSegment> waitingFacts(int limit) {
+        return wholeFacts(WHOLE_FACTS + "AND (embedding IS NULL OR content_hash IN "
+                + "(SELECT content_hash FROM embeddings WHERE embedding IS NULL)) " + NEWEST_FIRST, limit);
+    }
+
+    private List<TextSegment> wholeFacts(String query, int limit) {
+        List<?> rows = entityManagers.get().createNativeQuery(query).setParameter(1, limit).getResultList();
         return rows.stream().map(Object[].class::cast).map(row -> {
             Metadata metadata = new Metadata().put("source", (String) row[1]);
             if (row[2] instanceof String storedAt) {
