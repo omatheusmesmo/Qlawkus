@@ -1588,20 +1588,6 @@ p.ov-label { margin: 0 0 8px; }
 .voice-text input { flex: 1; min-width: 0; min-height: 40px; border: 0; background: transparent; font: inherit; font-size: 15px; color: var(--text); outline: none; }
 .voice-text input::placeholder { color: var(--muted); }
 .voice-text input:disabled { opacity: 0.5; }
-.voice-send {
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--text);
-  color: var(--surface);
-  cursor: pointer;
-}
-.voice-send:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.voice-send:disabled { opacity: 0.4; cursor: default; }
 
 .voice-error { margin: 16px 0 0; }
 .voice-footnote { margin: 12px 4px 0; font-size: 13px; color: var(--muted); }

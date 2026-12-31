@@ -46,7 +46,10 @@
             <form class="voice-text" id="voice-text-form">
                 <label class="sr-only" for="voice-text">Type a message instead of speaking</label>
                 <input type="text" id="voice-text" maxlength="{maxTextChars}" autocomplete="off" placeholder="Or type a message" disabled>
-                <button type="submit" class="voice-send" id="voice-send" disabled>Send</button>
+                <button type="submit" class="btn btn-primary chat-send" id="voice-send" title="Send" disabled>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+                    <span class="sr-only">Send</span>
+                </button>
             </form>
         </div>
     </div>
