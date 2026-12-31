@@ -368,7 +368,7 @@ A run stays inside these limits. The answers enter the context of the turn that 
 
 === Shipped roles
 
-An extension can ship specialists, one Markdown file each, in `META-INF/qlawkus/specialists/<id>.md`:
+Qlawkus ships the roles listed in xref:specialists.adoc[Ready made specialists]. An extension can ship more, one Markdown file each, in `META-INF/qlawkus/specialists/<id>.md`:
 
 [source,markdown]
 ----

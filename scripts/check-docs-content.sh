@@ -3,7 +3,8 @@
 # console.adoc and a screenshot in both themes, every diagram needs <title> and <desc>, every
 # image an page references must exist, every xref target must be a page that exists, every
 # setting the security pages name must be in the generated configuration reference, and that
-# reference must show the generated table of every setting of the core agent.
+# reference must show the generated table of every setting of the core agent. The page of the ready made
+# specialists must name every shipped role with the score that was measured.
 # Usage: scripts/check-docs-content.sh   (from anywhere; no build, no network)
 set -euo pipefail
 
@@ -77,6 +78,14 @@ grep -q "^== Connect a channel" "$content/messaging.adoc" || fail "messaging.ado
 grep -q "^== Add a capability and rebuild" "$content/composition.adoc" || fail "composition.adoc has no 'Add a capability and rebuild' guide"
 grep -q "^== Back up and restore state" "$content/storage.adoc" || fail "storage.adoc has no 'Back up and restore state' guide"
 grep -q "^=== Read an agent turn in Grafana" "$content/operations.adoc" || fail "operations.adoc has no 'Read an agent turn in Grafana' guide"
+
+for score in "$root"/specialists/runtime/src/main/resources/META-INF/qlawkus/specialists/*.score.yml; do
+  [ -e "$score" ] || continue
+  role="$(basename "$score" .score.yml)"
+  measured="$(awk '/^ +passed:/ { p += $2 } /^ +runs:/ { r += $2 } END { print p " of " r }' "$score")"
+  shown="$(grep -A4 -F "|\`$role\`" "$content/specialists.adoc" 2>/dev/null | sed -n '5s/^|//p' || true)"
+  [ "$shown" = "$measured" ] || fail "specialists.adoc says '$shown' and not '$measured' for $role"
+done
 
 [ "$status" -eq 0 ] && echo "docs content check passed"
 exit "$status"

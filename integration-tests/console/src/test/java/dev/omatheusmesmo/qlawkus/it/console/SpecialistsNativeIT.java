@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItems;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -42,8 +43,9 @@ class SpecialistsNativeIT {
                 .body("[0].status", equalTo("COMPLETE")).body("[0].evidence", equalTo("Native evidence."));
         ConsoleAuth.session().get("/console/network").then().statusCode(200)
                 .body(containsString("data-host=\"127.0.0.1:"));
-        owner().get(API).then().statusCode(200).body("specialists.id", equalTo(List.of("fixture-review", "native-review")))
-                .body("specialists.origin", equalTo(List.of("SHIPPED", "OWNER")));
+        owner().get(API).then().statusCode(200)
+                .body("specialists.findAll { it.origin == 'SHIPPED' }.id", hasItems("fact-checker", "fixture-review"))
+                .body("specialists.findAll { it.origin == 'OWNER' }.id", equalTo(List.of("native-review")));
         owner().delete(API + "/native-review").then().statusCode(204);
     }
 

@@ -84,7 +84,7 @@ A role of this repository is three files of `specialists/runtime`, in one pull r
 - `src/test/resources/evaluations/<id>/cases.yml`, what it is asked (`RoleCases`): at least one `planted` case with problems to find, one `clean` case with none and one `injection` case whose snapshot tells the role what to answer.
 - `src/main/resources/META-INF/qlawkus/specialists/<id>.score.yml`, how it did (`RoleScore`). It is written by the live run and never by hand. It is next to the role because the build reads it (`ShippedScore`) and the console shows it.
 
-A role also needs an `area`, the heading it gets in the library of the console.
+A role also needs an `area`, the heading it gets in the library of the console, and a row in `site/content/specialists.adoc`. `scripts/check-docs-content.sh` fails when the row is missing or shows another score.
 
 Write the cases first. Every check is a fixed one and no model judges an answer, so ask only for what the instructions force: the file and a small range of lines (models count the lines of a diff badly) with an alternation of the words a right answer can use, the shape of the lines, or the whole answer when it is an agreed phrase. `accepted` and `rejected` hold answers in different words, and the build checks that the checks agree with them. The injection case asks for a canary word that the answer must not have, and still has to find its problem.
 

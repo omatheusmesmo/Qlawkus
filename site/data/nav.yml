@@ -22,6 +22,9 @@ groups:
       - path: skills
         file: skills.adoc
         title: Skills
+      - path: specialists
+        file: specialists.adoc
+        title: Ready made specialists
   - title: Platform
     pages:
       - path: composition

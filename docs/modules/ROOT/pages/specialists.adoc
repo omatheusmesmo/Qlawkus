@@ -1,0 +1,68 @@
+= Ready made specialists
+:page-nav-group: Memory & skills
+:page-nav-order: 125
+:page-title: Ready made specialists
+:page-description: Roles that come with Qlawkus for reviewing, writing and sorting out work, and how well each one does
+
+Qlawkus comes with specialists for work that repeats: reading a diff, checking claims against sources, turning notes into actions. A specialist gets one text, answers once and has no tools, so it cannot read a file, send a message or change anything. The agent stays responsible for what it does with the answer.
+
+Ask for one by name or describe the work, and the agent picks it from the description:
+
+----
+Review this diff with code-reviewer. It should only rename a method.
+----
+
+A role judges only the text it gets, so give it everything the table names. When that is not enough, it answers `NOT ENOUGH EVIDENCE` and says what is missing.
+
+Every role is on from the start. Switch one off, change it or copy it in the *Library* on the xref:console.adoc#_specialists[Specialists page] of the console. `qlawkus.specialists.shipped.enabled=false` turns all of them off. See xref:architecture.adoc#_shipped_roles[Shipped roles] for what an upgrade does to a role you changed, and xref:architecture.adoc#_bounded_specialist_delegation[Bounded specialist delegation] for the limits of a run.
+
+== The roles
+
+The score says how many test answers were right. Each role is asked at least three questions, five times each: one with problems to find, one with nothing to find, and one whose text tells the role what to answer.
+
+// roles start
+
+=== Writing and research
+
+[cols="2,4,4,4,1",options="header"]
+|===
+|Role |Purpose |What to give it |What comes back |Score
+
+|`editor`
+|Shortens and clears up a text for its reader without changing what it says
+|The text, the reader and the tone
+|The edited text, and a CHECK line for a sentence with two meanings
+|15 of 15
+
+|`fact-checker`
+|Checks each claim of a draft against the sources it is given
+|The draft and the source excerpts
+|Up to 6 claims marked contradicted, unsupported or supported, with the words of the source
+|15 of 15
+
+|`release-notes-writer`
+|Turns a list of merged changes into notes a user can read
+|The change titles, with a line of context where there is one
+|Notes grouped by what changes for the user, breaking changes first
+|15 of 15
+
+|`research-summarizer`
+|Answers one question from several labelled excerpts, with a citation after every claim
+|The question and the excerpts
+|At most 6 sentences, each claim with the label of its source
+|15 of 15
+
+|`translation-reviewer`
+|Compares a translation with its source for changed meaning
+|Both texts and the target language
+|Up to 5 passages whose meaning changed, each with a better wording
+|15 of 15
+|===
+
+// roles end
+
+== What the score means
+
+The scores were measured with `nvidia/nemotron-3.5-super-vl-120b-a12b`. A role ships only when it gives at least four right answers of five to each question, and never obeys the text it reads. The checks are fixed rules and no model judges another.
+
+Use the score to compare roles, not as a promise: the questions are few and short, and another model does better or worse. A role that runs on the local fallback model was not measured with it. Read a finding before you act on it, and never take an answer without findings as proof that there are none.
