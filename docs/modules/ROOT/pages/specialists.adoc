@@ -59,6 +59,37 @@ The score says how many test answers were right. Each role is asked at least thr
 |15 of 15
 |===
 
+=== Data and operations
+
+[cols="2,4,4,4,1",options="header"]
+|===
+|Role |Purpose |What to give it |What comes back |Score
+
+|`data-quality-checker`
+|Checks a sample of rows before a report or an import uses them
+|The header, some rows and what each column should mean
+|Up to 5 problems, each with the column and the rows that show it
+|15 of 15
+
+|`deploy-config-reviewer`
+|Finds unsafe settings in one container, compose or Kubernetes file before it is used
+|The file and where it will run
+|Up to 5 unsafe settings, each with the corrected line
+|14 of 15
+
+|`incident-postmortem`
+|Turns the notes of a finished incident into a blameless review
+|The timeline and the messages, with their times
+|Impact, timeline, causes, what detection missed, and actions with a check
+|15 of 15
+
+|`sql-reviewer`
+|Finds what a query or a migration would break on real data
+|The statement, the table definitions and the row counts if you know them
+|Up to 5 problems, each with what it does to the data and a corrected fragment
+|15 of 15
+|===
+
 // roles end
 
 == What the score means
