@@ -95,7 +95,7 @@ public class FlaggedSkillAction implements OwnerAction {
                 case FromSource(String source) -> skillHub.install(source, accepted).name();
                 case Selected(String source, String candidate) -> skillHub
                         .installCandidate(SkillSelection.one(skillHub.discover(source), candidate, source), accepted).name();
-                case Update(String skill) -> SkillUpdates.refresh(skillHub, skillStore, skill, accepted).name();
+                case Update(String skill) -> SkillUpdates.refresh(skillHub, skillStore, skill, accepted).skill().name();
                 case FromText(String text) -> skillHub.installText(text, accepted).name();
             };
         } catch (SkillHeldException changed) {
@@ -103,14 +103,26 @@ public class FlaggedSkillAction implements OwnerAction {
         }
     }
 
+    private static boolean hasFindings(ApprovalRequest request) {
+        return !JsonMapper.shared().readTree(request.arguments()).path("found").isEmpty();
+    }
+
     @Override
     public Optional<ApprovalEffect> describe(ApprovalRequest request) {
+        if (!hasFindings(request)) {
+            return Optional.of(new ApprovalEffect("Update a skill that brings other scripts?", request.preview(), "Update",
+                    "Keep the installed one"));
+        }
         return Optional.of(new ApprovalEffect("Install a skill the check found something in?", request.preview(),
                 "Install anyway", "Don't install"));
     }
 
     @Override
     public Optional<ApprovalEffect> describe(ApprovalRequest request, String language) {
+        if (CardLanguage.isPortuguese(language) && !hasFindings(request)) {
+            return Optional.of(new ApprovalEffect("Atualizar uma skill que traz outros scripts?", request.preview(),
+                    "Atualizar", "Manter a instalada"));
+        }
         return CardLanguage.isPortuguese(language)
                 ? Optional.of(new ApprovalEffect("Instalar uma skill em que a checagem achou algo?", request.preview(),
                         "Instalar mesmo assim", "Não instalar"))
@@ -124,6 +136,9 @@ public class FlaggedSkillAction implements OwnerAction {
             case Selected(String source, String candidate) -> arguments.put("source", source).put("candidate", candidate);
             case Update(String skill) -> arguments.put("update", skill);
             case FromText(String text) -> arguments.put("text", text);
+        }
+        if (!held.changes().isEmpty()) {
+            arguments.put("changes", held.changes().describe());
         }
         ArrayNode found = arguments.putArray("found");
         List<SkillFinding> findings = held.findings();
@@ -149,9 +164,13 @@ public class FlaggedSkillAction implements OwnerAction {
     /** One line, because a card shows no more. All of what was found is in the arguments, which the console shows. */
     private static String preview(SkillHeldException held) {
         List<SkillFinding> findings = held.findings();
+        String skill = "Skill '" + shortened(held.skill(), LONGEST_NAME) + "' from "
+                + (held.source().isBlank() ? "a pasted text" : shortened(held.source(), LONGEST_SOURCE));
+        if (findings.isEmpty()) {
+            return skill + ": " + held.changes().describe();
+        }
         SkillFinding first = findings.getFirst();
-        return "Skill '" + shortened(held.skill(), LONGEST_NAME) + "' from "
-                + (held.source().isBlank() ? "a pasted text" : shortened(held.source(), LONGEST_SOURCE))
+        return skill
                 + (findings.size() == 1 ? "" : " (" + findings.size() + " findings, all in the console)") + ": "
                 + first.place() + ": " + first.excerpt();
     }

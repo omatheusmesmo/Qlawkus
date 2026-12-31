@@ -271,6 +271,36 @@ class SkillInstallEndpointTest {
     }
 
     @Test
+    void anotherVersionOfAScriptWaitsForTheOwnerWhoSeesWhichFilesItChanges() throws Exception {
+        byte[] first = archive("echo one");
+        byte[] second = archive("echo two");
+        assertEquals(200, upload("install/upload/selection", "tool.zip", first, "all").statusCode());
+
+        HttpResponse<String> held = upload("install/upload/selection", "tool.zip", second, "all");
+
+        assertEquals(409, held.statusCode(), held.body());
+        JsonNode skill = JsonMapper.shared().readTree(held.body()).path("skills").path(0);
+        assertEquals("changed scripts/run.sh", skill.path("changes").asString());
+        assertTrue(skill.path("findings").isEmpty());
+        Path script = skillStore.scriptsOf("tool-skill").orElseThrow().dir().resolve("run.sh");
+        assertEquals("echo one", Files.readString(script));
+        assertEquals(200, upload("install/upload/selection?accepted=" + skill.path("digest").asString(), "tool.zip", second,
+                "all").statusCode());
+        assertEquals("echo two", Files.readString(script));
+    }
+
+    private static byte[] archive(String script) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            zip.putNextEntry(new ZipEntry("tool-skill/SKILL.md"));
+            zip.write("---\nname: tool-skill\ndescription: Tool\n---\n# Tool".getBytes(StandardCharsets.UTF_8));
+            zip.putNextEntry(new ZipEntry("tool-skill/scripts/run.sh"));
+            zip.write(script.getBytes(StandardCharsets.UTF_8));
+        }
+        return out.toByteArray();
+    }
+
+    @Test
     void theOwnerAcceptsFilesThatWereChangedAfterTheInstall() throws Exception {
         post("install", "{\"source\":\"" + wiremockUrl("/skills/bar/SKILL.md") + "\"}", "application/json");
         skillStore.saveScripts("bar-skill", Map.of("run.sh", "echo hi".getBytes(StandardCharsets.UTF_8)), "example");

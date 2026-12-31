@@ -6,6 +6,7 @@ import java.util.Map;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
+import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 
 /**
  * A skill as it would be written, for {@link SkillCheck}.
@@ -20,6 +21,14 @@ public record SkillContent(String name, String description, String body, Map<Str
         body = body == null ? "" : body;
         scripts = Map.copyOf(scripts);
         source = source == null ? "" : source;
+    }
+
+    /** Each file with the digest of its content, named as {@link SkillStore#installedFiles(String)} does. */
+    public Map<String, String> fileDigests() {
+        Map<String, String> digests = new HashMap<>();
+        digests.put(SkillStore.TEXT, SkillDigests.ofText(new Skill(name, description, body)));
+        scripts.forEach((path, content) -> digests.put(SkillStore.SCRIPTS + path, SkillDigests.of(content)));
+        return digests;
     }
 
     /** The same for the same files, wherever they come from. An owner who accepts a skill accepts this. */

@@ -102,24 +102,31 @@
   function flaggedSkill(skill) {
     var section = element("div", "inst-flagged-skill", "");
     section.append(element("strong", "inst-name mono", skill.name));
+    if (skill.changes) {
+      section.append(element("p", "inst-changes", "Compared with the installed files: " + skill.changes + "."));
+    }
     var list = element("ul", "inst-findings", "");
     skill.findings.forEach(function (finding) {
       var item = element("li", "", finding.risk + " (" + finding.file + ":" + finding.line + ")");
       item.append(element("code", "inst-excerpt", finding.excerpt));
       list.append(item);
     });
-    section.append(list);
+    if (skill.findings.length > 0) {
+      section.append(list);
+    }
     return section;
   }
 
-  /* What the check found, and the way to install it anyway: the same request with the digests of what is shown here. */
+  /* What the check found or which files would change, and the way to install it anyway: the same request with the digests of what is shown here. */
   function showFlagged(form, body, request, onInstalled, label) {
     var installed = body.installed || [];
     if (installed.length > 0) {
       refreshInstalled();
     }
     show("result-err", (installed.length > 0 ? "Installed: " + installed.join(", ") + ". " : "")
-      + "The check found something you should see first. Nothing below was written.");
+      + (body.skills.some(function (skill) { return skill.findings.length > 0; })
+        ? "The check found something you should see first." : "This brings other scripts than the installed ones.")
+      + " Nothing below was written.");
     var details = element("div", "inst-flagged", "");
     body.skills.forEach(function (skill) {
       details.append(flaggedSkill(skill));

@@ -81,7 +81,7 @@
                     <div><dt>Files</dt><dd>{#if s.files}{s.files}{#else}<span class="muted">not recorded</span>{/if}</dd></div>
                 </dl>
                 <div class="row-actions">
-                    {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-ok="Updated {s.name}." data-refresh-installed>Update</button>{/if}
+                    {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-anyway="Update anyway" data-ok="{s.name} is now as it is at its source." data-refresh-installed>Update</button>{/if}
                     {#if s.changed}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/accept/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-confirm-action="Accept current files" data-confirm-target="{s.name}" data-confirm="The files as they are now count as the installed ones, and its scripts can run again. Look at them first." data-anyway="Accept anyway" data-ok="Accepted the files of {s.name}." data-refresh-installed>Accept current files</button>{/if}
                     <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Uninstall skill" data-confirm-target="{s.name}" data-confirm="The skill is removed from the owned skills and leaves the injected index from the next turn." hx-target="#install-result" hx-swap="innerHTML" data-ok="Uninstalled {s.name}." data-remove-row>Uninstall</button>
                 </div>

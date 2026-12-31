@@ -30,6 +30,11 @@ public record SkillChanges(List<String> added, List<String> changed, List<String
         return new TreeSet<>(files.keySet()).stream().filter(wanted).toList();
     }
 
+    /** Whether there is a script that was not there before, by its path or by its content. */
+    public boolean bringsScripts() {
+        return Stream.concat(added.stream(), changed.stream()).anyMatch(file -> file.startsWith(SkillStore.SCRIPTS));
+    }
+
     public boolean isEmpty() {
         return added.isEmpty() && changed.isEmpty() && removed.isEmpty();
     }

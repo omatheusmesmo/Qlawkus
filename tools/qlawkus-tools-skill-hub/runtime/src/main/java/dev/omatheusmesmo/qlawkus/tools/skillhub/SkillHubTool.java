@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
@@ -292,12 +293,13 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
         String skillName = name.strip();
         SkillOrigin recorded = SkillUpdates.recordedOrigin(skillStore, skillName);
         if (awaitsApproval()) {
-            return "Updating '" + skillName + "' from " + recorded.source() + " will overwrite its SKILL.md with the "
+            return "Updating '" + skillName + "' from " + recorded.source() + " will replace its files with the "
                     + "current version there. " + NOT_APPROVED;
         }
         try {
-            Skill updated = SkillUpdates.refresh(skillHub, skillStore, skillName, Set.of());
-            return "Updated skill: " + updated.name() + " from " + recorded.source();
+            SkillChanges changes = SkillUpdates.refresh(skillHub, skillStore, skillName, Set.of()).changes();
+            return changes.isEmpty() ? "'" + skillName + "' is already as it is at " + recorded.source() + "."
+                    : "Updated skill: " + skillName + " from " + recorded.source() + " (" + changes.describe() + ")";
         } catch (SkillHeldException held) {
             return flagged.ask(held, new Update(skillName));
         }
