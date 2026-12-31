@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.health;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,6 +14,7 @@ import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
 
+import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.Readiness;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,14 +86,16 @@ class ModelReadinessPermanentFailureTest {
     @Inject
     PermanentFailures failures;
 
+    /** Work an earlier test left behind can hold the only place of the batch workload, which rejects and never queues. */
     @BeforeEach
     void clearOutcomes() {
         CircuitBreakerMaintenance.get().resetAll();
         for (String workload : List.of(WorkloadContext.INTERACTIVE, WorkloadContext.BATCH)) {
-            WorkloadContext.runAs(workload, () -> {
-                chatGuard.call(() -> response("ok"), () -> response("fallback"));
-                embeddingGuard.call(() -> "vector", () -> "fallback-vector");
-            });
+            await().atMost(Duration.ofSeconds(30)).pollInSameThread().ignoreException(BulkheadException.class)
+                    .untilAsserted(() -> WorkloadContext.runAs(workload, () -> {
+                        chatGuard.call(() -> response("ok"), () -> response("fallback"));
+                        embeddingGuard.call(() -> "vector", () -> "fallback-vector");
+                    }));
         }
     }
 
