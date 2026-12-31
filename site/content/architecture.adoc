@@ -390,6 +390,25 @@ Shipped roles appear in the catalog next to your own, marked *Shipped*, and noth
 
 Your own specialists are limited to 24, and changes to shipped roles do not count. `qlawkus.specialists.shipped.enabled=false` turns every shipped role off and keeps the ones you changed as your own.
 
+=== Moving a specialist as a file
+
+A specialist can leave as one Markdown file and enter another instance, or come from a pull request or from another agent that keeps its roles in this shape:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD -OJ http://localhost:8080/api/admin/specialists/claim-review/file
+curl -u qlawkus:$PASSWORD -H 'Content-Type: text/markdown' --data-binary @claim-review.md \
+  http://localhost:8080/api/admin/specialists/import
+----
+
+The file is the one described in <<_shipped_roles>>, and these rules apply when it comes in:
+
+* *It is disabled* until you have read it and enable it on *Specialists* in the console. It never replaces a specialist: when the `name` is taken, the answer is `409`.
+* *It gets no tools.* A file that asks in `tools` for one that does more than read, or that is not known here, is refused. A tool that only reads is left out.
+* *`model` is a tier* (`default`, `fallback`, `primary` or `secondary`). The name of a model of another agent becomes `default`.
+* `description` may be missing, and other keys are left out. The answer names in `ignored` everything from the frontmatter that was left out.
+* The file has at most 32,768 characters, and instructions with a credential in them are refused.
+
 === Evaluation
 
 The design keeps Qlawkus single-owner and single-instance. The owner-facing agent chooses a fixed, read-only workflow and passes explicit snapshots to each specialist. The specialists receive only their assigned snapshot and fixed instructions. They return evidence, an outcome, and any approved artifact handles to the parent, which remains responsible for the reply, persona and owner profile.

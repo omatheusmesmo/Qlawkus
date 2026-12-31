@@ -82,6 +82,34 @@ class SpecialistsConsoleTest {
     }
 
     @Test
+    void aRoleLeavesAndComesBackAsOneFileAndWaitsForTheOwnerToEnableIt() {
+        String id = id();
+        given().get(API + "/" + id + "/file").then().statusCode(401);
+        given().contentType("text/markdown").body("---").post(API + "/import").then().statusCode(401);
+        given().auth().preemptive().basic("other", "other-test").contentType("text/markdown").body("---")
+                .post(API + "/import").then().statusCode(403);
+        try {
+            owner().body(profile(id, "Review the supplied changes.", true)).post(API).then().statusCode(201);
+            String file = owner().get(API + "/" + id + "/file").then().statusCode(200)
+                    .header("Content-Type", containsString("text/markdown"))
+                    .header("Content-Disposition", equalTo("attachment; filename=\"" + id + ".md\""))
+                    .extract().asString();
+            owner().delete(API + "/" + id).then().statusCode(204);
+            owner().get(API + "/" + id + "/file").then().statusCode(404);
+
+            owner().contentType("text/markdown").body(file).post(API + "/import").then().statusCode(201)
+                    .body("specialist.id", equalTo(id)).body("specialist.enabled", equalTo(false))
+                    .body("specialist.instructions", equalTo("Review the supplied changes."))
+                    .body("ignored.size()", equalTo(0));
+            owner().body(run(id)).post(API + "/runs").then().statusCode(409);
+            owner().contentType("text/markdown").body(file.replace("model:", "tools: [writeFile]\nmodel:"))
+                    .post(API + "/import").then().statusCode(400).body("error", containsString("tool"));
+        } finally {
+            owner().delete(API + "/" + id);
+        }
+    }
+
+    @Test
     void aShippedRoleRunsAsItIsAndGivesWayToTheOwnersEditUntilItIsRestored() {
         String shipped = "specialists.find { it.id == '" + SHIPPED + "' }";
         wiremock.register(post(urlEqualTo(PRIMARY)).withRequestBody(containing("that has no evidence next to it"))

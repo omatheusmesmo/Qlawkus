@@ -33,13 +33,15 @@ import io.smallrye.common.annotation.Blocking;
 public class SpecialistAdminResource {
 
     private final SpecialistCatalog catalog;
+    private final SpecialistFiles files;
     private final SpecialistRunner runner;
     private final SecurityIdentity identity;
     private final AdminAuthConfig admin;
 
-    public SpecialistAdminResource(SpecialistCatalog catalog, SpecialistRunner runner, SecurityIdentity identity,
-            AdminAuthConfig admin) {
+    public SpecialistAdminResource(SpecialistCatalog catalog, SpecialistFiles files, SpecialistRunner runner,
+            SecurityIdentity identity, AdminAuthConfig admin) {
         this.catalog = catalog;
+        this.files = files;
         this.runner = runner;
         this.identity = identity;
         this.admin = admin;
@@ -74,6 +76,24 @@ public class SpecialistAdminResource {
         requireOwner();
         catalog.delete(id);
         return Response.noContent().build();
+    }
+
+    /** The specialist as one Markdown file, to keep or to import elsewhere. */
+    @GET
+    @Path("/{id}/file")
+    public Response file(@PathParam("id") String id) {
+        requireOwner();
+        return Response.ok(files.write(id), "text/markdown;charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=\"" + id + ".md\"")
+                .header("Cache-Control", "private, no-store").build();
+    }
+
+    @POST
+    @Path("/import")
+    @Consumes({ "text/markdown", MediaType.TEXT_PLAIN })
+    public Response importFile(String file) {
+        requireOwner();
+        return Response.status(Response.Status.CREATED).entity(files.read(file)).build();
     }
 
     @POST
