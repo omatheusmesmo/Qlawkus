@@ -21,6 +21,8 @@ import dev.omatheusmesmo.qlawkus.cognition.EpisodicConsolidatorJob;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryAdminService;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryCurationJob;
 import dev.omatheusmesmo.qlawkus.cognition.MemoryReviewJob;
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionDecisions;
+import dev.omatheusmesmo.qlawkus.dto.Contradiction;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.dto.JournalSummary;
 import dev.omatheusmesmo.qlawkus.dto.MemorySummary;
@@ -35,18 +37,22 @@ import io.quarkus.security.Authenticated;
 @Authenticated
 public class AdminResource {
 
+    private static final int MAX_CONTRADICTIONS = 200;
+
     private final MemoryAdminService adminService;
     private final MemoryReviewJob memoryReviewJob;
     private final MemoryCurationJob memoryCurationJob;
     private final EpisodicConsolidatorJob episodicConsolidatorJob;
+    private final ContradictionDecisions contradictions;
 
     @Inject
     public AdminResource(MemoryAdminService adminService, MemoryReviewJob memoryReviewJob, MemoryCurationJob memoryCurationJob,
-            EpisodicConsolidatorJob episodicConsolidatorJob) {
+            EpisodicConsolidatorJob episodicConsolidatorJob, ContradictionDecisions contradictions) {
         this.adminService = adminService;
         this.memoryReviewJob = memoryReviewJob;
         this.memoryCurationJob = memoryCurationJob;
         this.episodicConsolidatorJob = episodicConsolidatorJob;
+        this.contradictions = contradictions;
     }
 
     @POST
@@ -142,6 +148,26 @@ public class AdminResource {
         return adminService.deleteFact(id) ? Response.noContent().build() : noSuchFact();
     }
 
+    @GET
+    @Path("/contradictions")
+    public List<Contradiction> listContradictions() {
+        return contradictions.open(MAX_CONTRADICTIONS);
+    }
+
+    /** Keeps the first fact and forgets the other one. */
+    @POST
+    @Path("/contradictions/{id}/{other}/keep")
+    public Response keepFact(@PathParam("id") String id, @PathParam("other") String other) {
+        return contradictions.keep(id, other) ? Response.noContent().build() : noSuchContradiction();
+    }
+
+    /** Keeps both facts, which are then not reported together again. */
+    @POST
+    @Path("/contradictions/{id}/{other}/keep-both")
+    public Response keepBothFacts(@PathParam("id") String id, @PathParam("other") String other) {
+        return contradictions.keepBoth(id, other) ? Response.noContent().build() : noSuchContradiction();
+    }
+
     @DELETE
     public Response purge(
             @QueryParam("source") String source,
@@ -163,6 +189,10 @@ public class AdminResource {
         }
 
         return error(Response.Status.BAD_REQUEST, "Specify source, includeJournals=true, or all=true");
+    }
+
+    private static Response noSuchContradiction() {
+        return error(Response.Status.NOT_FOUND, "These two facts are no longer waiting for a decision");
     }
 
     private static Response noSuchFact() {

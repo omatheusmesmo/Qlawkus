@@ -53,7 +53,7 @@ class ContradictionJudgesTest {
 
         assertEquals(List.of(PREFERENCE + "|" + CORRECTION + "|" + WorkloadContext.BATCH), asked);
         assertEquals(List.of(FactContradictions.Pair.of(FactChunker.factId(PREFERENCE), FactChunker.factId(CORRECTION))),
-                found.pairs());
+                found.open());
         assertEquals(1, count(AgentMeters.GATE_PASS));
     }
 
@@ -61,7 +61,7 @@ class ContradictionJudgesTest {
     void factsThatGoTogetherAreNotRemembered() {
         judges((fact, other) -> false).look(PREFERENCE, CORRECTION);
 
-        assertEquals(List.of(), found.pairs());
+        assertEquals(List.of(), found.open());
         assertEquals(1, count(AgentMeters.GATE_SKIP));
     }
 
@@ -71,7 +71,7 @@ class ContradictionJudgesTest {
             throw new IllegalStateException("decision model unavailable");
         }).look(PREFERENCE, CORRECTION);
 
-        assertEquals(List.of(), found.pairs());
+        assertEquals(List.of(), found.open());
         assertEquals(1, count(AgentMeters.GATE_ERROR));
     }
 
@@ -88,7 +88,7 @@ class ContradictionJudgesTest {
         judges.look(CORRECTION, "A fact deleted meanwhile");
 
         assertEquals(List.of(), asked);
-        assertEquals(List.of(), found.pairs());
+        assertEquals(List.of(), found.open());
     }
 
     @Test

@@ -25,8 +25,9 @@ import tools.jackson.databind.node.ArrayNode;
 
 /**
  * The pairs of facts that contradict each other, in one file under the state root whatever the backend is. It holds the
- * ids and never the text. A fact that is corrected gets another id, so its pairs are over by themselves. A file that
- * cannot be read counts as empty: the review then finds the pairs again.
+ * ids and never the text. A pair stays after the owner said that both facts are right, so nobody asks again. A fact that
+ * is corrected gets another id, so its pairs are over by themselves. A file that cannot be read counts as empty: the
+ * review then finds the pairs again.
  */
 @ApplicationScoped
 public class FactContradictions {
@@ -43,9 +44,12 @@ public class FactContradictions {
         }
     }
 
+    private record State(Instant at, boolean settled) {
+    }
+
     private final Path file;
     private final Clock clock;
-    private final Map<Pair, Instant> found = new LinkedHashMap<>();
+    private final Map<Pair, State> found = new LinkedHashMap<>();
 
     @Inject
     public FactContradictions(AgentConfig agent) {
@@ -62,9 +66,9 @@ public class FactContradictions {
         return found.containsKey(Pair.of(id, another));
     }
 
-    synchronized void add(String id, String another) {
+    public synchronized void add(String id, String another) {
         Pair pair = Pair.of(id, another);
-        if (found.putIfAbsent(pair, clock.instant()) == null) {
+        if (found.putIfAbsent(pair, new State(clock.instant(), false)) == null) {
             try {
                 save();
             } catch (RuntimeException e) {
@@ -74,14 +78,36 @@ public class FactContradictions {
         }
     }
 
-    public synchronized List<Pair> pairs() {
-        return List.copyOf(found.keySet());
+    /**
+     * Remembers that both facts are right.
+     *
+     * @return whether the pair was waiting for that
+     */
+    synchronized boolean settle(String id, String another) {
+        Pair pair = Pair.of(id, another);
+        State waiting = found.get(pair);
+        if (waiting == null || waiting.settled()) {
+            return false;
+        }
+        found.put(pair, new State(clock.instant(), true));
+        try {
+            save();
+        } catch (RuntimeException e) {
+            found.put(pair, waiting);
+            throw e;
+        }
+        return true;
+    }
+
+    /** The pairs that wait for the owner, in the order they were found. */
+    public synchronized List<Pair> open() {
+        return found.entrySet().stream().filter(pair -> !pair.getValue().settled()).map(Map.Entry::getKey).toList();
     }
 
     /**
      * Forgets the pairs that lost one of their facts, because it was corrected, deleted or expired.
      *
-     * @return how many pairs are left
+     * @return how many pairs wait for the owner
      */
     public synchronized int prune(FactStore facts) {
         if (found.isEmpty()) {
@@ -91,13 +117,13 @@ public class FactContradictions {
         if (found.keySet().removeIf(pair -> !stored.contains(pair.one()) || !stored.contains(pair.other()))) {
             save();
         }
-        return found.size();
+        return open().size();
     }
 
     private void save() {
         ArrayNode pairs = JSON.createArrayNode();
-        found.forEach((pair, at) -> pairs.addObject().put("one", pair.one()).put("other", pair.other()).put("at",
-                at.toString()));
+        found.forEach((pair, state) -> pairs.addObject().put("one", pair.one()).put("other", pair.other())
+                .put("at", state.at().toString()).put("settled", state.settled()));
         AtomicFiles.write(file,
                 JSON.writerWithDefaultPrettyPrinter().writeValueAsString(JSON.createObjectNode().set("pairs", pairs)));
     }
@@ -109,7 +135,7 @@ public class FactContradictions {
         try {
             for (JsonNode pair : JSON.readTree(Files.readString(file)).path("pairs")) {
                 found.put(Pair.of(pair.path("one").stringValue(), pair.path("other").stringValue()),
-                        Instant.parse(pair.path("at").stringValue()));
+                        new State(Instant.parse(pair.path("at").stringValue()), pair.path("settled").asBoolean(false)));
             }
         } catch (IOException | RuntimeException e) {
             Log.warnf("The contradicting facts at %s cannot be read (%s), so the review looks for them again", file,

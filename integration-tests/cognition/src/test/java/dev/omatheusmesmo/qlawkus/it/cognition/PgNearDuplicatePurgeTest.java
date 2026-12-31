@@ -222,7 +222,7 @@ class PgNearDuplicatePurgeTest {
         assertEquals(List.of(Status.STATUS_NO_TRANSACTION), statuses);
         assertEquals(1, review.judged());
         assertEquals(DuplicateReview.Position.START, review.next());
-        FactContradictions.Pair pair = contradictions.pairs().getFirst();
+        FactContradictions.Pair pair = contradictions.open().getFirst();
         assertEquals(Set.of(PREFERENCE, CORRECTION), Set.of(factStore.get(pair.one()).orElseThrow().text(),
                 factStore.get(pair.other()).orElseThrow().text()));
         assertEquals(1, contradictions.prune(factStore));
