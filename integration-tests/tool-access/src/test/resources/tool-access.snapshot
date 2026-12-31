@@ -95,6 +95,7 @@ searchWeb	READ	INFERRED	outside	stays
 sendArtifact	SEND	INFERRED	own	stays
 sendEmail	SEND	INFERRED	own	leaves
 sendInput	EXECUTE	DECLARED	own	leaves
+sendToSession	SEND	INFERRED	own	stays	outlives the turn
 shareFile	SEND	INFERRED	own	leaves
 startCrew	EXECUTE	DECLARED	own	stays
 startGoogleAuthorization	CREATE	DECLARED	own	stays

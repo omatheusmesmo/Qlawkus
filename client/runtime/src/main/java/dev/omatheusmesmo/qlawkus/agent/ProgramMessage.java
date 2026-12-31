@@ -13,7 +13,8 @@ public enum ProgramMessage {
     SCHEDULED_TASK("A task the owner asked you to schedule is due now (", true),
     ROUTINE(" routine is due now (it is ", true),
     APPROVAL_DECISION("Owner decision on approval request ", false),
-    AUTHORIZATION("Google authorization is now complete. ", false);
+    AUTHORIZATION("Google authorization is now complete. ", false),
+    SESSION_MESSAGE("Another session of the owner wrote to this one. ", true);
 
     private final String opening;
     private final boolean recurring;

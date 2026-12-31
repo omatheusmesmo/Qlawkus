@@ -1306,6 +1306,7 @@ p.ov-label { margin: 0 0 8px; }
 
 .msg { display: flex; flex-direction: column; gap: 4px; max-width: min(50rem, 92%); }
 .msg-user { align-self: flex-end; align-items: flex-end; }
+.msg-session { align-self: flex-start; }
 .msg-assistant {
   display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: start;
   align-self: stretch; max-width: min(50rem, 100%);
@@ -1321,6 +1322,7 @@ p.ov-label { margin: 0 0 8px; }
   padding: 11px 16px; border-radius: 16px 16px 4px 16px; white-space: pre-wrap; line-height: 1.55;
   background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 }
+.bubble-session { white-space: pre-wrap; background: var(--bg); border: 1px dashed var(--border-strong); }
 .bubble-assistant { padding: 0; background: none; border: 0; font-size: 15px; }
 .bubble-assistant.is-cut, .bubble-assistant.is-stopped { padding-left: 12px; border-left: 2px dashed var(--border-strong); }
 

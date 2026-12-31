@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
+import dev.omatheusmesmo.qlawkus.session.SessionMailbox;
 import dev.omatheusmesmo.qlawkus.session.SessionStatus;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
@@ -41,7 +42,8 @@ class ResetKeepsSessionTest {
         when(config.contextTtlMinutes()).thenReturn(60L);
         TaskLedgers ledgers = mock(TaskLedgers.class);
         ConversationLifecycle lifecycle = new ConversationLifecycle(store,
-                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers), ledgers);
+                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers), ledgers,
+                new SessionMailbox(sessions));
 
         ClearOutcome outcome = lifecycle.clear(ConversationId.SHARED);
 

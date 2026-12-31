@@ -85,7 +85,7 @@ class ToolAccessSnapshotTest {
     /** Tools that act on nothing the agent keeps to be read or run later, or on an account outside it. */
     private static final Set<String> KEEP_NOTHING_TO_READ = Set.of("addAchievement", "appendRows", "clearContext",
             "createEmailDraft", "createEvent", "deleteAchievement", "deleteEvent", "killProcess", "modifyEmailLabels",
-            "rememberFact", "replyToEmail", "runCommand", "runLocalTests", "sendEmail", "shareFile",
+            "rememberFact", "replyToEmail", "runCommand", "runLocalTests", "sendEmail", "sendToSession", "shareFile",
             "startGoogleAuthorization", "submitReview", "trashEmail", "trashFile", "untrashEmail", "untrashFile",
             "updateCell", "updateCoreIdentity", "updateCurrentState", "updateEvent", "updateMood", "updateName",
             "updateOwnerName", "updateUserProfile", "uploadFile", "uploadObject", "writeSheet");

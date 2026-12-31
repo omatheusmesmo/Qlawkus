@@ -10,7 +10,6 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
-import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.tool.BoundaryNotes.Author;
 import dev.omatheusmesmo.qlawkus.tool.BoundaryNotes.Note;
 
@@ -78,9 +77,7 @@ final class BoundaryNoteToolExecutor implements ToolExecutor {
         for (Author author : Author.values()) {
             List<Note> written = notes.stream().filter(note -> note.author() == author).toList();
             if (!written.isEmpty()) {
-                text.append("\n\n<").append(author.element()).append(">\n").append(author.introduction()).append('\n');
-                written.forEach(note -> text.append("- ").append(UntrustedFrame.defuse(note.text())).append('\n'));
-                text.append("</").append(author.element()).append('>');
+                text.append("\n\n").append(author.block(written));
             }
         }
         return text.toString();
