@@ -10,10 +10,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
@@ -257,6 +266,96 @@ class HybridFactStoreTest {
         assertEquals(new FactChunker(1200, 120).chunk(fact, Map.of("source", MemorySource.REMEMBER_TOOL.value())), waiting);
         assertEquals(List.of(), mirror.search(EmbeddingSearchRequest.builder()
                 .queryEmbedding(new FakeEmbeddingModel().embed(fact).content()).maxResults(5).build()).matches());
+    }
+
+    @Test
+    void aFactThatIsBeingEmbeddedIsNotKeptASecondTime() throws IOException {
+        List<FactChunker.Chunk> waiting = new ArrayList<>();
+        FakeRepo repo = new FakeRepo() {
+            @Override
+            public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
+                waiting.addAll(chunks);
+            }
+        };
+        AtomicReference<HybridFactStore> store = new AtomicReference<>();
+        InMemoryEmbeddingStore<TextSegment> mirror = new InMemoryEmbeddingStore<>();
+        store.set(new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel() {
+            @Override
+            public Response<List<Embedding>> embedAll(List<TextSegment> segments) {
+                store.get().keep("Lives in Lisbon", source(MemorySource.REMEMBER_TOOL));
+                store.get().keep("Has a boat", source(MemorySource.REMEMBER_TOOL));
+                return super.embedAll(segments);
+            }
+        }, mirror, repo, new RecordingWriteProbe(), JSON));
+
+        store.get().store("Lives in Lisbon", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(List.of("Has a boat"), waiting.stream().map(FactChunker.Chunk::text).toList());
+        assertEquals(2, markdownFileCount());
+        assertEquals(1, mirror.search(EmbeddingSearchRequest.builder()
+                .queryEmbedding(new FakeEmbeddingModel().embed("Lives in Lisbon").content()).maxResults(5).build())
+                .matches().size());
+    }
+
+    @Test
+    void aFactKeptAfterItsWriteWasAskedForIsWrittenOnce() throws IOException {
+        List<String> written = new ArrayList<>();
+        AtomicReference<HybridFactStore> store = new AtomicReference<>();
+        InMemoryEmbeddingStore<TextSegment> mirror = new InMemoryEmbeddingStore<>();
+        store.set(new HybridFactStore(tempDir.toString(), new FakeEmbeddingModel(), mirror, new FakeRepo() {
+            @Override
+            public boolean existsByContent(String content) {
+                return written.contains(content);
+            }
+
+            @Override
+            public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
+                chunks.forEach(chunk -> written.add(chunk.text()));
+            }
+        }, new RecordingWriteProbe(), JSON));
+        Map<String, Object> metadata = new AbstractMap<>() {
+            @Override
+            public Set<Map.Entry<String, Object>> entrySet() {
+                store.get().keep("Has a boat", source(MemorySource.REMEMBER_TOOL));
+                return source(MemorySource.REMEMBER_TOOL).entrySet();
+            }
+        };
+
+        store.get().store("Has a boat", metadata);
+
+        assertEquals(List.of("Has a boat"), written);
+        assertEquals(List.of(), store.get().search("Has a boat", 5, 0.0));
+    }
+
+    @Test
+    void aFactKeptTwiceAtTheSameMomentIsWrittenOnce() throws Exception {
+        List<String> written = new CopyOnWriteArrayList<>();
+        CyclicBarrier bothAsked = new CyclicBarrier(2);
+        HybridFactStore store = store(new FakeRepo() {
+            @Override
+            public boolean existsByContent(String content) {
+                boolean known = written.contains(content);
+                try {
+                    bothAsked.await(300, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException | BrokenBarrierException | TimeoutException alone) {
+                    return known;
+                }
+                return known;
+            }
+
+            @Override
+            public void insertWithoutVectors(List<FactChunker.Chunk> chunks) {
+                chunks.forEach(chunk -> written.add(chunk.text()));
+            }
+        });
+
+        try (ExecutorService imports = Executors.newFixedThreadPool(2)) {
+            for (int i = 0; i < 2; i++) {
+                imports.submit(() -> store.keep("Has a boat", source(MemorySource.REMEMBER_TOOL)));
+            }
+        }
+
+        assertEquals(List.of("Has a boat"), written);
     }
 
     @Test

@@ -20,6 +20,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ class ImportServiceTest {
 
     private final List<String> saved = new ArrayList<>();
     private final ConversationTurnGate turns = new ConversationTurnGate();
+    private final AtomicInteger indexed = new AtomicInteger();
     private boolean diskFull;
 
     /** One item for each entry, named after it. */
@@ -114,6 +116,27 @@ class ImportServiceTest {
     }
 
     @Test
+    void theFactsAreIndexedAfterTheImportAlsoWhenItStopsHalfway() throws IOException {
+        List<Integer> before = new ArrayList<>();
+        ImportService service = service(new Lines("a") {
+            @Override
+            public List<String> finish() {
+                before.add(indexed.get());
+                return List.of();
+            }
+        });
+
+        service.run(Archives.of(directory, "a/new", ""), ADD);
+        assertEquals(List.of(0), before);
+        assertEquals(1, indexed.get());
+
+        assertThrows(IllegalStateException.class, () -> service.alone(() -> {
+            throw new IllegalStateException("disk is full");
+        }));
+        assertEquals(2, indexed.get());
+    }
+
+    @Test
     void aTrialSaysTheSameAndWritesNothing() throws IOException {
         ImportReport trial = run(true, "a/new", "a/known", "b/new");
 
@@ -168,7 +191,7 @@ class ImportServiceTest {
             }
             saved.add("backup");
             return Path.of("before.zip");
-        }, ImportSource.Limits.DEFAULT);
+        }, ImportSource.Limits.DEFAULT, indexed::incrementAndGet);
     }
 
     @Test

@@ -23,20 +23,28 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
 @ApplicationScoped
 public class FactIndexJob {
 
+    private static final String NAME = "fact-index";
+
     private final FactStore facts;
+    private final StartupWork work;
 
     @Inject
-    public FactIndexJob(FactStore facts) {
+    public FactIndexJob(FactStore facts, StartupWork work) {
         this.facts = facts;
+        this.work = work;
     }
 
     /** Starts after the work of the startup report, which waits for all that started before it and not for this. */
-    public void onStart(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER + 2000) StartupEvent event,
-            StartupWork work) {
-        work.start("fact-index", this::run);
+    public void onStart(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER + 2000) StartupEvent event) {
+        runSoon();
     }
 
-    @Scheduled(identity = "fact-index", concurrentExecution = ConcurrentExecution.SKIP, every = "10m", delayed = "10m")
+    /** For facts that were kept without asking the model, see {@link FactStore#keep}. Nobody waits for it. */
+    public void runSoon() {
+        work.start(NAME, this::run);
+    }
+
+    @Scheduled(identity = NAME, concurrentExecution = ConcurrentExecution.SKIP, every = "10m", delayed = "10m")
     public void run() {
         try {
             long indexed = WorkloadContext.callAs(WorkloadContext.BATCH, facts::indexMissing);

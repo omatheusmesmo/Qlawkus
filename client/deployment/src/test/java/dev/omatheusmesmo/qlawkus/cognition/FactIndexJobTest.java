@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.enterprise.inject.spi.ObserverMethod;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.Test;
 import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.omatheusmesmo.qlawkus.ops.StartupReport;
-import dev.omatheusmesmo.qlawkus.ops.StartupWork;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
@@ -48,9 +48,6 @@ class FactIndexJobTest {
 
     @Inject
     Scheduler scheduler;
-
-    @Inject
-    StartupWork startupWork;
 
     @Inject
     BeanManager beanManager;
@@ -91,8 +88,26 @@ class FactIndexJobTest {
         assertTrue(facts.indexStatus().unindexed() >= 1);
         theEmbeddingModelIsBack();
 
-        job.onStart(new StartupEvent(), startupWork);
+        job.onStart(new StartupEvent());
 
+        waitUntilNothingIsMissing();
+    }
+
+    @Test
+    void aFactKeptWithoutTheModelIsFoundRightAfter() throws InterruptedException {
+        theEmbeddingModelIsBack();
+        wiremock.resetRequests();
+        facts.keep(FACT, Map.of("source", MemorySource.REMEMBER_TOOL.value()));
+        wiremock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/v1/embeddings"))
+                .withRequestBody(WireMock.containing("room 34")));
+
+        job.runSoon();
+
+        waitUntilNothingIsMissing();
+        assertEquals(List.of(FACT), facts.searchBySource("dentist", MemorySource.REMEMBER_TOOL.value(), 5, 0.7));
+    }
+
+    private void waitUntilNothingIsMissing() throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
         while (facts.indexStatus().unindexed() > 0 && System.nanoTime() < deadline) {
             Thread.sleep(20);

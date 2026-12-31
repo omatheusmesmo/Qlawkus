@@ -211,6 +211,16 @@ public class MarkdownFactStore implements FactStore {
     }
 
     @Override
+    public synchronized void keep(String text, Map<String, Object> metadata) {
+        String content = text.strip();
+        String id = idOf(content);
+        if (!files.exists(id)) {
+            files.write(id, content, stringify(metadata));
+            unindexedFacts.add(id);
+        }
+    }
+
+    @Override
     public long indexMissing() {
         if (!indexing.compareAndSet(false, true)) {
             return 0;

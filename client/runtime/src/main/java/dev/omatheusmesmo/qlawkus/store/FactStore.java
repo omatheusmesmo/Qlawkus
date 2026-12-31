@@ -36,7 +36,14 @@ public interface FactStore {
     void store(String content, Map<String, Object> metadata);
 
     /**
-     * Computes the embeddings that {@link #store} could not, and returns how many facts or segments
+     * Like {@link #store}, but it asks nothing of the model and leaves the embedding to {@link #indexMissing}, so that many
+     * facts can be saved at once in a time that does not depend on the model.
+     */
+    void keep(String content, Map<String, Object> metadata);
+
+    /**
+     * Computes the embeddings that {@link #store} could not and those {@link #keep} left, and returns how many facts or
+     * segments
      * got theirs. It asks nothing of the model or the database while nothing is known to be missing, and
      * stops at the first sign that the model is still down, so it can be called every few minutes.
      */

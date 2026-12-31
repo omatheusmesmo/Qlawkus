@@ -96,7 +96,7 @@ class JournalsImport implements ImportPart {
 
     /** The journal last: once it is there, the same import again takes the day for done. */
     private void save(JournalRecord journal) {
-        facts.store(journal.summary(), Map.of("source", MemorySource.EPISODIC_CONSOLIDATOR.value(), "date",
+        facts.keep(journal.summary(), Map.of("source", MemorySource.EPISODIC_CONSOLIDATOR.value(), "date",
                 journal.date().toString(), FactOrigin.KEY, FactOrigin.EXTERNAL.value()));
         journals.storeEpisode(journal.date(), journal.summary(), journal.messageCount());
     }

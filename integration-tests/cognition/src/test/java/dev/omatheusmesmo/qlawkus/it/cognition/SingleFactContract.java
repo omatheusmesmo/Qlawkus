@@ -130,6 +130,30 @@ abstract class SingleFactContract {
     }
 
     @Test
+    void aKeptFactIsListedAtOnceAndFoundAfterTheIndexRan() {
+        save("Has a boat", "2026-01-01T10:00:00Z");
+        wiremock.resetRequests();
+
+        store().keep("  Lives by the sea\n", Map.of("source", "import", "origin", "external"));
+        store().keep("Lives by the sea", Map.of("source", "remember-tool"));
+        store().keep("Has a boat", Map.of("source", "import"));
+
+        wiremock.verifyThat(0, WireMock.postRequestedFor(WireMock.urlEqualTo("/v1/embeddings"))
+                .withRequestBody(WireMock.containing("by the sea")));
+        FactPage page = store().list(FactQuery.first());
+        assertEquals(2, page.total());
+        assertEquals(List.of("import", "external"), page.facts().stream().filter(fact -> fact.text().equals("Lives by the sea"))
+                .flatMap(fact -> Stream.of(fact.source(), fact.origin())).toList());
+        assertEquals(1, store().indexStatus().unindexed());
+        assertEquals(List.of("Has a boat"), store().search("where", 10, 0));
+
+        assertEquals(1, store().indexMissing());
+
+        assertEquals(2, store().search("where", 10, 0).size());
+        assertEquals(new FactStore.IndexStatus(2, 2, 0, false, 0, null), store().indexStatus());
+    }
+
+    @Test
     void aFactWithoutItsVectorIsListedAndDeleted() {
         wiremock.register(WireMock.post(WireMock.urlEqualTo("/v1/embeddings")).atPriority(1)
                 .willReturn(WireMock.badRequest()));

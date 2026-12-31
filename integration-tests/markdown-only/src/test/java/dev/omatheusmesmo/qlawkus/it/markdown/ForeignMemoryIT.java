@@ -30,9 +30,7 @@ class ForeignMemoryIT extends ForeignMemoryTest {
                         "qlawkus.agent.working-memory.root", root.resolve("working-memory").toString(),
                         "qlawkus.skills.roots", root.resolve("skills").toString(),
                         "qlawkus.startup-thought.enabled", "false",
-                        "qlawkus.embedding.base-url", "http://localhost:1/v1",
-                        "qlawkus.model.retry-initial-delay", "10ms",
-                        "qlawkus.model.retry-max-delay", "20ms");
+                        "qlawkus.embedding.base-url", "http://localhost:1/v1");
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

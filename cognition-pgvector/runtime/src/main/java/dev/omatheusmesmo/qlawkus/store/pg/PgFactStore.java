@@ -32,7 +32,6 @@ import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
-import io.quarkus.logging.Log;
 
 /**
  * Postgres/pgvector-backed {@link FactStore}, active when {@code qlawkus.cognition.backend=pgvector}. Chosen at boot by
@@ -73,11 +72,14 @@ public class PgFactStore implements FactStore {
     @Override
     public void store(String text, Map<String, Object> metadata) {
         String content = text.strip();
-        if (embeddingRepository.existsByContent(content)) {
-            Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
-            return;
-        }
         writer.write(content, chunker.chunk(content, stringify(metadata)), () -> {
+        });
+    }
+
+    @Override
+    public void keep(String text, Map<String, Object> metadata) {
+        String content = text.strip();
+        writer.keep(content, chunker.chunk(content, stringify(metadata)), () -> {
         });
     }
 
